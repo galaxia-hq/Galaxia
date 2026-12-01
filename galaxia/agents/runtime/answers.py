@@ -23,12 +23,11 @@ from typing import Any, Dict, List, Optional
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import AnswerError  # noqa: F401 - raised by keys, expected and summary
 from galaxia.agents.harnesses.base import permission_choice, permission_summary
-from galaxia.agents.model.agent import harness_or_default
 from galaxia.agents.model.ask import PERMISSION, Asked, Choice
 
 
 def _harness(ask: Asked) -> harnesses.Harness:
-    h = harnesses.get(harness_or_default(ask.harness))
+    h = harnesses.get(ask.harness)
     if h is None:
         raise AnswerError(f"can't answer {ask.harness} here. Answer it in the terminal.")
     return h

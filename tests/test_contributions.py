@@ -37,8 +37,6 @@ class ArgsTest(unittest.TestCase):
                          [*claude.mcp_args("tools", URL), *claude.instruction_args("Use the tools."),
                           *claude.edit_guard_args(GUARD)])
         self.assertEqual(sessions.taken_tools(GIVEN, Agent.from_session(s)), GIVEN.tools)
-        default = sessions.contributed_args(GIVEN, Agent.from_session({**s, "harness": None}))     # none named: harness_kit's default
-        self.assertEqual(default, sessions.contributed_args(GIVEN, Agent.from_session({**s, "harness": harnesses.DEFAULT})))
 
     def test_one_that_takes_none_is_told_what_to_do_instead(self):
         agy = harnesses.get("antigravity")
@@ -89,7 +87,7 @@ class LaunchTest(SessionsBase):
         given = FakeContributions(GIVEN)
         self.s.close()
         self.s = sessions.Sessions(contributions=given)
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hi")
         self.until(lambda: os.path.exists(self.log) and self.argvs())
         [argv] = self.argvs()
@@ -100,7 +98,7 @@ class LaunchTest(SessionsBase):
 
     def test_with_no_provider_nothing_is_added(self):
         self.assertIs(self.s.contributions, NO_CONTRIBUTIONS)
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hi")
         self.until(lambda: os.path.exists(self.log) and self.argvs())
         [argv] = self.argvs()

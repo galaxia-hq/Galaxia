@@ -17,12 +17,13 @@ from galaxia.core import home as paths
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.view import placement
 from galaxia.agents.store import db as store
+from galaxia.agents.model.agent import GroupId
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.utils.files import who  # who changed which files lately, of the records read (the library's rules)
 
 IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 
-def image(group: str, row_id: int, call_id: str) -> Optional[tuple]:
+def image(group: GroupId, row_id: int, call_id: str) -> Optional[tuple]:
     """The image a call's result holds, as stored in event `row_id`: (media type, bytes), or None.
     Claude Code's {"type": "image", "source": {"media_type", "data"}}, or codex's input_image with a
     data URL."""

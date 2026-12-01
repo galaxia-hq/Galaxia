@@ -58,8 +58,9 @@ from galaxia.agents.model.state import (MEMORY_FIELDS, AgentState, Ask, AskKind,
                                        Option, StatusCode)
 from galaxia.agents.store.log import APP_RECORDS, RECORDS, TOLD
 from galaxia.agents.store.agent_records import GOES_ON, HUNG_UP, OVER, STREAMING
+from galaxia.agents.store.agents import harness_of
 from galaxia.agents.model import event_types
-from galaxia.agents.model.agent import Listed, harness_or_default
+from galaxia.agents.model.agent import HarnessName, Listed
 from galaxia.agents.model.event import Event
 from galaxia.agents.model.harness import HarnessInfo
 from galaxia.agents.model.plain import new_list
@@ -122,11 +123,11 @@ class Why:
 #: what runs the reducer -- the follower, given it by the agent service (service.py), and the view's reads -- so state/
 #: names no harness (DESIGN.md, "Step 20c"). None, or None for a name: a harness with neither flag the reducer reads
 #: (`queue_ends_with_process`, `record_ends_turns`).
-Lookup = Callable[[str], Optional[HarnessInfo]]
+Lookup = Callable[[HarnessName], Optional[HarnessInfo]]
 
 
 def _info(info: Optional[Lookup], m: Memory) -> Optional[HarnessInfo]:
-    return info(harness_or_default(m.harness)) if info is not None else None
+    return info(harness_of(m.harness)) if info is not None else None      # (its log naming none: the default's)
 
 
 def fresh(agent: str) -> AgentState:

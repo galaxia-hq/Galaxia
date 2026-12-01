@@ -41,18 +41,18 @@ from typing import Callable, Dict, List, Mapping, Optional, Tuple
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import registry
 from galaxia.agents.model import status as status_words
-from galaxia.agents.model.agent import Listed
+from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.api.types import AgentId, AgentNow, Change
 from galaxia.agents.model.state import AgentState
 from galaxia.agents.runtime import sessions
+from galaxia.agents.store import agents as kept_agents
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.core import home as paths
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.store.home_reads import AgentRead
 from galaxia.agents.view.records import Entry, now_of_entry
-from galaxia.agents.model.agent import harness_or_default
 
 
 def state(follower, agent: AgentId) -> AgentNow:
@@ -103,7 +103,7 @@ def _alone(follower, agent: AgentId, state: AgentState, now: float) -> AgentNow:
             opened[0].close()
 
 
-def now_of_state(agent: AgentId, state: AgentState, now: float, group: str,
+def now_of_state(agent: AgentId, state: AgentState, now: float, group: GroupId,
                  database: Callable[[], Optional[sqlite3.Connection]]) -> AgentNow:
     """The agent's AgentNow of its state alone (`state`, `changes`): its status fields as `with_state` makes them of the
     state read at `now` with nothing seen outside the log -- no process, no runtime row: the state as the follower has
@@ -176,7 +176,7 @@ def with_state(e: Entry, state, now: float, database: Callable[[], Optional[sqli
                               queued=bool(held is not None and held.queued))
     got, why = reducer.as_read(state, a.channel, now, listed, outside, registry.info)
     e.status = status_words.WORDS[got.status.value]
-    runs_on = harnesses.get(a.harness or "")             # (its harness's, where its calls named one)
+    runs_on = harnesses.get(a.harness)             # (its harness's, where its calls named one)
     e.state = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,
                "stop": dict(why.stop) if why.stop else None,
                "takes_back": bool(runs_on and runs_on.esc_takes_back),
@@ -196,7 +196,7 @@ def with_state(e: Entry, state, now: float, database: Callable[[], Optional[sqli
     e.running = bool(a.building) or e.status in (status_words.RUNNING, status_words.BACKGROUND)
     e.taken_back, wake = None, got.due
     e.stated, e.said = True, got
-    h = harnesses.get(harness_or_default(a.harness))
+    h = harnesses.get(kept_agents.harness_of(a.harness))
     conn = database() if why.cut is not None and h and h.esc_takes_back else None
     if conn is not None:
         try:
@@ -300,7 +300,7 @@ def shown_ask(shown: Optional[dict], harness: Optional[str], now: Optional[float
             "cursor": shown.get("cursor"), "menu": bool(shown.get("menu")), "restarts": list(shown.get("restarts") or [])}
 
 
-def asking_of(group: str, channel: str, cwd: Optional[str] = None, follower=None) -> Optional[dict]:
+def asking_of(group: GroupId, channel: str, cwd: Optional[str] = None, follower=None) -> Optional[dict]:
     """What the agent waits on the user for now, as its hook recorded it -- what its turn waits on, or a question asked
     as it goes on; its turn over, the plan it proposed (galaxia/agents/state/step.py's `asking`) -- as `ask_view` has it,
     None if nothing; `cwd`, where the session runs (no longer needed)."""
@@ -326,13 +326,13 @@ _RECORDED_LOCK = threading.Lock()                  # (home reads run in threads 
 RECORDED_KEPT = 4096                               # the most kept (the oldest let go first)
 
 
-def newest_row(group: str, channel: str) -> Optional[int]:
+def newest_row(group: GroupId, channel: str) -> Optional[int]:
     """The channel's newest row, as the home's index has it (home_index.py's `newest`): caught up by the read asking."""
     from galaxia.agents.view import home_index
     return home_index.newest(paths.db_path(group), channel)
 
 
-def answer_result(group: str, channel: str, call: Optional[str], newest: Optional[int] = None) -> Optional[str]:
+def answer_result(group: GroupId, channel: str, call: Optional[str], newest: Optional[int] = None) -> Optional[str]:
     """What the harness recorded as the answer to `call` -- as its own record says (`Record.result`), else the words of
     the tool's result once a call has carried it -- None before either has. The record's, once there, is kept: the home
     asks again on every read, for each session the platform answered, closed ones included, and the record's first

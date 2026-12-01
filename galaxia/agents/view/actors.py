@@ -28,7 +28,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 from galaxia.agents.coordination import reach as reaching
 from galaxia.agents.coordination.reach import Reach
 from galaxia.agents.model import status as status_words
-from galaxia.agents.model.agent import Listed
+from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents.store import db as store
 from galaxia.agents.view import calls as readings, events, files, home as view_home
@@ -38,7 +38,7 @@ from galaxia.agents.model import event_types
 WHO_SECONDS = 24 * 3600         # how far back `who` looks
 
 
-def latest(group: str, channel: str, cwd: Optional[str]) -> LatestTurn:
+def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
     """Of the actor's latest turn, read from its events (events.py: the agent layer knows no turn -- its latest message
     that opens one, and what came after it): {turns (how many of its messages opened one), asked (that message's
     words), said (the last it said since), now (what it is doing: {kind: "call", id, text} for its latest call with no
@@ -179,13 +179,13 @@ class Records:
     def __init__(self, given: Callable[[], "view_home.Given"] = lambda: view_home.NOTHING):
         self.given = given
 
-    def group(self, group: str, rows: List[Listed]) -> List[HomeAgent]:
+    def group(self, group: GroupId, rows: List[Listed]) -> List[HomeAgent]:
         return as_home_agents(view_home.group_agents(group, rows, self.given()), rows)
 
-    def of(self, group: str, channels: Iterable[str], rows: List[Listed]) -> List[HomeAgent]:
+    def of(self, group: GroupId, channels: Iterable[str], rows: List[Listed]) -> List[HomeAgent]:
         return as_home_agents(view_home.actors(group, set(channels), rows, self.given()), rows)
 
-    def latest(self, group: str, channel: str, cwd: Optional[str]) -> LatestTurn:
+    def latest(self, group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         return latest(group, channel, cwd)
 
 

@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 from galaxia.agents.api import types as wire
 from galaxia.agents.model import ports
 from galaxia.agents.model.plain import plain, typed
+from galaxia.agents.model.agent import GroupId
 
 
 def _as(kind: Any, value: Any) -> Any:
@@ -31,19 +32,19 @@ class ApplicationPort:
     def group_titles(self) -> Dict[str, str]:
         return self.application.group_titles()
 
-    def give_title(self, group: str, title: str) -> None:
+    def give_title(self, group: GroupId, title: str) -> None:
         self.application.give_title(group, title)
 
-    def saved(self, group: str) -> Dict[str, str]:
+    def saved(self, group: GroupId) -> Dict[str, str]:
         return self.application.saved(group)
 
-    def save(self, group: str, agent: str) -> None:
+    def save(self, group: GroupId, agent: str) -> None:
         self.application.save(group, agent)
 
-    def unsave(self, group: str, agent: str) -> None:
+    def unsave(self, group: GroupId, agent: str) -> None:
         self.application.unsave(group, agent)
 
-    def tasks(self, group: str) -> Dict[str, Any]:
+    def tasks(self, group: GroupId) -> Dict[str, Any]:
         return self.application.tasks(group)
 
     def runs_apps(self) -> bool:
@@ -52,17 +53,17 @@ class ApplicationPort:
     def apps(self) -> Dict[str, ports.App]:
         return {name: _as(ports.App, app) for name, app in self.application.apps().items()}
 
-    def app_instances(self, group: str) -> List[ports.AppInstance]:
+    def app_instances(self, group: GroupId) -> List[ports.AppInstance]:
         return [_as(ports.AppInstance, i) for i in self.application.app_instances(group)]
 
-    def start_app_agent(self, app: str, group: str, cwd: str, harness: str, model: Optional[str],
+    def start_app_agent(self, app: str, group: GroupId, cwd: str, harness: str, model: Optional[str],
                         name: Optional[str]) -> ports.AppAgent:
         return _as(ports.AppAgent, self.application.start_app_agent(app, group, cwd, harness, model, name))
 
     def groups_changed(self, change: ports.GroupChange) -> None:
         self.application.groups_changed(_as(wire.GroupChange, change))
 
-    def agent_discarded(self, group: str, agent: str) -> None:
+    def agent_discarded(self, group: GroupId, agent: str) -> None:
         self.application.agent_discarded(group, agent)
 
 

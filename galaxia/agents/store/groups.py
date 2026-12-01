@@ -38,6 +38,7 @@ from galaxia.core import home
 from galaxia.agents.model import event_types
 from galaxia.agents.model import group as model_group
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
+from galaxia.agents.model.agent import GroupId
 
 GROUP = event_types.GROUP                 # the record's event type
 
@@ -137,12 +138,12 @@ def _read(conn: sqlite3.Connection) -> Dict[str, Optional[str]]:
     return groups
 
 
-def members(groups: Mapping[str, Optional[str]], group: str) -> Set[str]:
+def members(groups: Mapping[str, Optional[str]], group: GroupId) -> Set[str]:
     """The channels whose latest record names `group`."""
     return {ch for ch, g in groups.items() if g == group}
 
 
-def members_in(conn: sqlite3.Connection, group: str) -> Optional[Set[str]]:
+def members_in(conn: sqlite3.Connection, group: GroupId) -> Optional[Set[str]]:
     """The channels of `group` in `conn`'s database: None -- every one -- while each group has a database of its own;
     in the home's one database, those whose latest `group` record names it."""
     if not paths.merged():
@@ -193,18 +194,18 @@ def settled(seconds: Optional[float] = None):
             CHANGING.release()
 
 
-def is_alone(group: str) -> bool:
+def is_alone(group: GroupId) -> bool:
     """Whether `group` is an actor's on its own (`alone`): a group of one, no group of the home's."""
     return model_group.alone(group)
 
 
-def runs_under(group: str) -> str:
+def runs_under(group: GroupId) -> str:
     """The group ag runs a write of `group`'s under (the log's writer, module doc): `group` -- or, for an actor on its
     own, the group it left (`launch_group`)."""
     return launch_group(group[len(ALONE):], group) if is_alone(group) else group
 
 
-def launch_group(channel: str, group: str) -> str:
+def launch_group(channel: str, group: GroupId) -> str:
     """The group a session's process starts under (`ag --gatherer`, sessions.py): its own -- or, for an actor on its
     own, the group it left, as its latest `group` record says (`was`; one started on its own: the one it was started
     under, `under`): ag runs a session in a group of the home, and what the actor shares is its record's, no one's.

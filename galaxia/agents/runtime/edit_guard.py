@@ -27,8 +27,9 @@ def command(url: str, harness: str) -> str:
 def main() -> int:
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE)))))   # galaxia's, at the top
     from galaxia.agents import harnesses
+    from galaxia.agents.model.agent import HarnessName
     try:
-        rules = harnesses.get(sys.argv[2] if len(sys.argv) > 2 else harnesses.DEFAULT)
+        rules = harnesses.get(HarnessName(sys.argv[2]) if len(sys.argv) > 2 else harnesses.DEFAULT)
         path = rules.guard_path(json.load(sys.stdin)) if rules is not None else None
         if not path:
             return 0

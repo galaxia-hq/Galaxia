@@ -23,6 +23,7 @@ from galaxia.agents.context import settings
 from galaxia.agents.context.settings import agents as home_settings
 from galaxia.agents.context.settings import text as settings_text
 from galaxia.agents.runtime import launch, sessions
+from galaxia.agents.model.agent import GroupId
 from galaxia.core import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.
@@ -65,7 +66,7 @@ def _sources() -> List[str]:
 
 
 def set_defaults(version: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
-                 group: Optional[str] = None) -> Dict[str, Any]:
+                 group: Optional[GroupId] = None) -> Dict[str, Any]:
     """[context] policy, [groups] context_sources, [start] group: each given set, the rest of the file kept."""
     home_settings.set_defaults(path(), version, policy, pollers, group, _sources())
     return read()

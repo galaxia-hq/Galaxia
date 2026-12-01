@@ -35,6 +35,7 @@ from galaxia.agents.view import placement
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.store import db as store
+from galaxia.agents.model.agent import GroupId
 
 from . import calls as readings
 
@@ -46,7 +47,7 @@ AROUND = 90                 # the characters `find` keeps on either side of a ma
 MOST_ROWS = 200_000         # the most rows one request may pick
 
 
-def _which(conn, group: str, agent: Optional[str], column: str = f"e.{CHANNEL}") -> Tuple[str, list]:
+def _which(conn, group: GroupId, agent: Optional[str], column: str = f"e.{CHANNEL}") -> Tuple[str, list]:
     """(" AND ...", its args): the named agent's rows alone; with none, in the home's one database, the group's
     (data.members) -- ("", []) for every channel of a database the group has to itself."""
     if agent is not None:
@@ -57,7 +58,7 @@ def _which(conn, group: str, agent: Optional[str], column: str = f"e.{CHANNEL}")
     return f" AND ifnull({column}, '') IN ({', '.join('?' * len(mine))})", sorted(mine)
 
 
-def _no_database(group: str) -> dict:
+def _no_database(group: GroupId) -> dict:
     return {"error": f"no database for gatherer {group!r}"}
 
 
@@ -75,7 +76,7 @@ def _preview(text: Optional[str], payload: Optional[str], preview: int) -> str:
     return " ".join((words or "").split())[:preview]
 
 
-def events(group: str, agent: Optional[str] = None, after: int = 0, limit: int = LIMIT,
+def events(group: GroupId, agent: Optional[str] = None, after: int = 0, limit: int = LIMIT,
            preview: int = PREVIEW) -> Dict[str, Any]:
     """{events: [{row_id, channel, type, tokens, at, text}], more} (module doc), or {"error"}."""
     conn = store.group_db(group)
@@ -115,7 +116,7 @@ def events(group: str, agent: Optional[str] = None, after: int = 0, limit: int =
 
 # ---------------------------------------------------------------- found by their words
 
-def find(group: str, query: str, agent: Optional[str] = None, around: int = AROUND,
+def find(group: GroupId, query: str, agent: Optional[str] = None, around: int = AROUND,
          limit: int = FIND_LIMIT) -> Dict[str, Any]:
     """{hits: [{row_id, text, before, after}], more} (module doc): `text` the words around the first match, `before`
     and `after` whether its words go on before and after it; or {"error"}."""
@@ -193,7 +194,7 @@ def _fetch(conn, rows: List[int]) -> list:
     return sorted(got, key=lambda r: r["row_id"])
 
 
-def stored(group: str, picked: Any) -> List[Dict[str, Any]]:
+def stored(group: GroupId, picked: Any) -> List[Dict[str, Any]]:
     """The events picked as stored, oldest first: each one's row_id, channel, type, at (as stored), tokens, text and
     payload (parsed, where it parses). Refused: none picked (`rows`), no database."""
     wanted = rows(picked)
@@ -215,7 +216,7 @@ def stored(group: str, picked: Any) -> List[Dict[str, Any]]:
     return events
 
 
-def picked(group: str, picked_rows: Any) -> Dict[str, Any]:
+def picked(group: GroupId, picked_rows: Any) -> Dict[str, Any]:
     """{rows, events, agents}: the rows picked as [first, last] runs (`rows`, `runs`); the events of them that are an
     agent's, oldest first, whole -- {row_id, channel, type, tokens, at (seconds), parts (parts.py's `parts`, nothing
     clipped)}; and of each of their agents {cwd: its working directory, as its newest model call had it (None: not

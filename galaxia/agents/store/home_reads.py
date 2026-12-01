@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 from galaxia.agents import harnesses as kinds
+from galaxia.agents.model.agent import HarnessName
 from galaxia.agents.store import agent_records, log as agent_log
 from galaxia.utils.processes import recorded
 
@@ -101,7 +102,7 @@ class AgentRead:
     since: Optional[float] = None
     called: bool = False
     holder: Optional[HolderRead] = None
-    harness: Optional[str] = None
+    harness: Optional[HarnessName] = None
     last_user_message: Optional[str] = None
     recap: Optional[RecapRead] = None
     name: Optional[NameRead] = None

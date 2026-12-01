@@ -44,6 +44,7 @@ from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.model.errors import Invalid, NotFound
 from galaxia.agents.api.types import AppEvent, Event, EventPage
+from galaxia.agents.store import agents as kept_agents
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.agents.view import parts as view_parts, reads as view_reads
@@ -51,7 +52,7 @@ from galaxia.core.log import query  # the log's read schema: direct reads (step 
 
 from . import calls as readings
 from galaxia.agents.model import event_types
-from galaxia.agents.model.agent import harness_or_default
+from galaxia.agents.model.agent import GroupId
 
 #: The most of a body sent (characters), unless asked otherwise: as much of a command's output as Chat shows.
 PREVIEW = 4000
@@ -207,7 +208,7 @@ def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], ha
     kept its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if
     stored). Read in the session's directory `cwd` (None: not), what a call says it does to files and what its result
     says of them (readings.py's `call_reading`, `result_reading`): each part's `files`."""
-    rules = harnesses.get(harness_or_default(harness))
+    rules = harnesses.get(kept_agents.harness_of(harness))
     for p in parts:
         if p.get("kind") == "call":
             p["label"] = readings.label(p, "")
@@ -467,7 +468,7 @@ def empty(after: int = 0, reads_after: Optional[int] = None) -> dict:
 PROPERTY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")   # a property's name, as ag's column for it (p_<name>) takes it
 
 
-def events(group: str, agent: str, after: int = 0, before: Optional[int] = None,
+def events(group: GroupId, agent: str, after: int = 0, before: Optional[int] = None,
            types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None, turns: Optional[int] = None,
            limit: int = LIMIT, preview: Optional[int] = PREVIEW, stored: bool = False,
            reads_after: Optional[int] = None, cwd: Optional[str] = None,
@@ -485,7 +486,7 @@ def events(group: str, agent: str, after: int = 0, before: Optional[int] = None,
     return EventPage.from_dict(got)
 
 
-def event_body(group: str, agent: str, row: int, path: Sequence[Any]) -> Any:
+def event_body(group: GroupId, agent: str, row: int, path: Sequence[Any]) -> Any:
     """`body`: NotFound as it says."""
     conn = store.group_db(group)
     if conn is None:
@@ -502,7 +503,7 @@ def _marks(values) -> str:
     return ", ".join("?" for _ in values)
 
 
-def app_events(group: str, types: Sequence[str], after: int = 0, agent: Optional[str] = None,
+def app_events(group: GroupId, types: Sequence[str], after: int = 0, agent: Optional[str] = None,
                agents: Optional[Sequence[str]] = None, properties: Optional[Dict[str, str]] = None,
                limit: Optional[int] = None) -> List[AppEvent]:
     """The group's database's events (store.py's: in the home's one database, every group's) of `types`, each with
@@ -553,12 +554,12 @@ def app_events(group: str, types: Sequence[str], after: int = 0, agent: Optional
     return out
 
 
-def agent_history(group: str, agent: str, first_row: int, last_row: Optional[int] = None) -> Dict[str, Any]:
+def agent_history(group: GroupId, agent: str, first_row: int, last_row: Optional[int] = None) -> Dict[str, Any]:
     """data.history: the agent's own events from row `first_row` (to `last_row`), each clipped; to its newest."""
     return view_reads.history(group, agent, first_row, last_row)
 
 
-def stored_events(group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
+def stored_events(group: GroupId, rows: Sequence[Any]) -> List[Dict[str, Any]]:
     """The events `rows` as stored, each payload parsed: given each as a row, or a run of them as [first, last]
     (group.py's `stored`). Refused for none, or more than one request may pick."""
     from . import group as group_events
@@ -567,18 +568,18 @@ def stored_events(group: str, rows: Sequence[Any]) -> List[Dict[str, Any]]:
 
 # ---- its model calls (the read log)
 
-def detail(group: str, agent: str, llm: Optional[List[dict]] = None) -> Dict[str, Any]:
+def detail(group: GroupId, agent: str, llm: Optional[List[dict]] = None) -> Dict[str, Any]:
     """data.agent: its calls and reads, what is pending, its tasks, builds and checks, the group's model calls for
     it, the tokens it was sent by kind, what the user wrote as it worked."""
     return view_reads.agent(group, agent, llm)
 
 
-def read(group: str, read_id: int) -> Dict[str, Any]:
+def read(group: GroupId, read_id: int) -> Dict[str, Any]:
     """data.context: every item the read put in the context, in order, each one's text clipped."""
     return view_reads.context(group, read_id)
 
 
-def read_by_kind(group: str, read_id: int) -> Dict[str, Any]:
+def read_by_kind(group: GroupId, read_id: int) -> Dict[str, Any]:
     """data.read: what the read put in the context, by kind -- each group's and each name's tokens and items."""
     return view_reads.read(group, read_id)
 
@@ -588,7 +589,7 @@ def read_by_kind(group: str, read_id: int) -> Dict[str, Any]:
 TRANSCRIPT_ITEMS = 400      # the most events `transcript` returns at once
 
 
-def transcript(group: str, channel: str, after: Optional[int] = None, before: Optional[int] = None) -> dict:
+def transcript(group: GroupId, channel: str, after: Optional[int] = None, before: Optional[int] = None) -> dict:
     """The channel's conversation as the transcript shows it: each event's row, type, time and
     `parts` (`parts`), oldest first, at most TRANSCRIPT_ITEMS of them -- those after row `after`,
     else the newest before row `before` (None: the newest of all). `earlier` says whether the

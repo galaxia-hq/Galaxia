@@ -70,11 +70,44 @@ class GroupTest(unittest.TestCase):
 
 
 class HarnessTest(unittest.TestCase):
-    def test_the_default_applied_in_one_place(self):
+    def test_the_store_gives_the_default_to_an_agent_nothing_recorded_a_harness_for(self):
+        import sqlite3
         from galaxia.agents import harnesses
-        self.assertEqual((agent.harness_or_default(None), agent.harness_or_default(""), agent.harness_or_default("codex")),
+        from galaxia.agents.store import agents as kept_agents
+        self.assertEqual((kept_agents.harness_of(None), kept_agents.harness_of(""), kept_agents.harness_of("codex")),
                          ("claude", "claude", "codex"))
         self.assertEqual(harnesses.DEFAULT, agent.DEFAULT_HARNESS)
+        self.assertFalse(hasattr(agent, "harness_or_default"))           # the store's, once: no fallback of the model's
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.execute(kept_agents.SCHEMA)
+        conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, status, "
+                     "role) VALUES ('a1', 'g', '', '/', 'auto', '', 'terminal', 'coordinator')")
+        made = kept_agents._agent(conn.execute(f"SELECT {', '.join(kept_agents.COLUMNS)} FROM sessions").fetchone(), {})
+        self.assertEqual((made.harness, made.status, made.role), ("claude", agent.RunPhase.TERMINAL, agent.Role.COORDINATOR))
+        self.assertEqual((type(made.status), type(made.role)), (agent.RunPhase, agent.Role))
+
+    def test_a_start_that_names_none_gets_the_default_where_its_spec_is_made(self):
+        from galaxia.agents.api.types import StartSpec
+        self.assertEqual(StartSpec(group="g", cwd="/").harness, agent.DEFAULT_HARNESS)
+        self.assertEqual(StartSpec.from_dict({"group": "g", "cwd": "/"}).harness, agent.DEFAULT_HARNESS)
+
+
+class EnumsTest(unittest.TestCase):
+    def test_an_agent_s_status_and_role_are_their_words_wherever_they_go(self):
+        """str enums: the store's columns, the log's records and AgentAPI's wire say their words, as before."""
+        made = Agent(id="a1", group="g", harness=agent.HarnessName("codex"), cwd="/", permission_mode="auto",
+                     created_at="", status=agent.RunPhase.IDLE, role=agent.Role.COORDINATOR)
+        said = made.session()
+        self.assertEqual((said["status"], said["role"], said["harness"]), ("idle", "coordinator", "codex"))
+        self.assertEqual((type(said["status"]), type(said["role"])), (str, str))
+        self.assertEqual(json.dumps([agent.RunPhase.IDLE, agent.Role.COORDINATOR]), '["idle", "coordinator"]')
+        self.assertEqual(f"{agent.RunPhase.FAILED} {agent.Role.COORDINATOR}", "failed coordinator")
+        back = Agent.from_session(said)
+        self.assertEqual((back.status, back.role, back.harness), (made.status, made.role, made.harness))
+        self.assertEqual((type(back.status), type(back.role)), (agent.RunPhase, agent.Role))
+        self.assertEqual({s.value for s in agent.RunPhase},
+                         {"starting", "running", "idle", "terminal", "stopped", "failed"})
 
 
 class AgentStateTest(unittest.TestCase):

@@ -29,6 +29,7 @@ from galaxia.agents.store import db as store, groups as store_groups
 from galaxia.core import home
 from galaxia.agents.view import placement
 from galaxia.agents.view import home as view_home
+from galaxia.agents.model.agent import GroupId
 
 
 
@@ -67,7 +68,7 @@ def read_only(root: str) -> Iterator[None]:
         store.write, store.transaction = saved
 
 
-def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
+def now_listed(group: Optional[GroupId] = None) -> Dict[str, Any]:
     """The home's agents now, by status, as the home lists them -- each group read alone, with the runtime's rows, their
     states from one follower that read the home once, as a platform's does: {agents, words: {the page's word: how
     many}, codes: {the reducer's StatusCode: how many}, seconds}."""
@@ -103,7 +104,7 @@ def now_listed(group: Optional[str] = None) -> Dict[str, Any]:
     return {"agents": sum(words.values()), "words": dict(words), "codes": dict(codes), "seconds": time.time() - began}
 
 
-def against_snapshot(group: Optional[str] = None) -> Optional[Dict[str, Any]]:
+def against_snapshot(group: Optional[GroupId] = None) -> Optional[Dict[str, Any]]:
     """Each agent's state in the snapshot a platform kept, set beside a replay of its database from the start to the
     snapshot's last row there, each as it stood when last stepped: {compared, agree, disagreements: [{source, agent,
     kept, replayed, row, fields}], pairs: {(kept, replayed): how many}}; None where no snapshot is kept."""

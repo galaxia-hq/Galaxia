@@ -6,6 +6,11 @@
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
 
+/** a harness's name: "claude", "codex", "antigravity", "pi", "opencode", or one of the user's own their settings name
+ * (the agent layer's model's HarnessName)
+ */
+export type HarnessName = string;
+
 /** a point in the `changes` feed; every command answers the one its effect appears at */
 export type Version = number;
 
@@ -168,8 +173,8 @@ export interface Contributions {
 export interface StartSpec {
   group: string;
   cwd: string;
-  /** "": the default one (Harness's `default`) */
-  harness: string;
+  /** the default one, Claude Code, where a start names none (Harness's `default`) */
+  harness: HarnessName;
   model: string | null;
   name: string | null;
   permission_mode: string;

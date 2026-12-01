@@ -14,12 +14,13 @@ from typing import Any, Dict, List, Optional
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind, USERS
 from galaxia.agents.harnesses.base import output_of as _output
+from galaxia.agents.store import agents as kept_agents
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.agents.model import event_types
-from galaxia.agents.model.agent import harness_or_default
+from galaxia.agents.model.agent import GroupId
 
 
-def event_parts(group: str, row: int) -> Dict[str, Any]:
+def event_parts(group: GroupId, row: int) -> Dict[str, Any]:
     conn = store.group_db(group)
     if conn is None:
         return {"error": f"no database for gatherer {group!r}"}
@@ -81,7 +82,7 @@ def parts(event_type: Optional[str], payload_json: Optional[str], text: Optional
     except ValueError:
         p = None
     role = ROLES.get(event_type) if event_type is not None else None
-    h = harnesses.get(harness_or_default(harness))
+    h = harnesses.get(kept_agents.harness_of(harness))
     if role is None:                         # not the conversation: a system message, the harness's or ag's notices
         out: List[Dict[str, Any]] = [{"kind": "note", "name": event_type, "text": text or agent_log.readable(payload_json)}]
         said = next(iter(_read(h, p, kind)), None)

@@ -14,6 +14,7 @@ typed into the agent's terminal (galaxia/agents/runtime/answers.py, runner.py's 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, cast
 
+from .agent import HarnessName
 from .plain import new_dict, new_list
 
 QUESTION, PLAN, PERMISSION = "question", "plan", "permission"
@@ -24,7 +25,7 @@ DIALOG = "dialog"                # an ask only a terminal's screen shows (status
 class Asked:
     id: Optional[str]
     kind: str
-    harness: Optional[str] = None
+    harness: HarnessName                       # the asking agent's (the store's: never empty)
     at: Optional[float] = None
     call: Optional[str] = None
     goes_on: bool = False                      # its turn goes on as it asks (the view's `async`)
@@ -34,10 +35,11 @@ class Asked:
     described: Dict[str, Any] = field(default_factory=new_dict)
 
     @classmethod
-    def of(cls, said: Mapping[str, Any]) -> "Asked":
-        """What the view says an agent asks (status.py's `ask_view` or `shown_ask`), typed."""
+    def of(cls, said: Mapping[str, Any], harness: HarnessName) -> "Asked":
+        """What the view says an agent asks (status.py's `ask_view` or `shown_ask`), typed: of the agent whose harness is
+        `harness` (its Agent's)."""
         options: Any = said.get("options")
-        return cls(id=said.get("id"), kind=str(said.get("kind") or QUESTION), harness=said.get("harness"),
+        return cls(id=said.get("id"), kind=str(said.get("kind") or QUESTION), harness=harness,
                    at=said.get("at"), call=said.get("call"), goes_on=bool(said.get("async")),
                    title=str(said.get("title") or ""), question=str(said.get("said") or ""),
                    options=[str(o) for o in cast(List[Any], options)] if isinstance(options, list) else [],

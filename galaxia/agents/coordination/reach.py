@@ -31,7 +31,7 @@ from galaxia.agents.coordination import messages as messaging, scopes
 from galaxia.agents.coordination.errors import CoordinationError  # noqa: F401 - named here for the rest
 from galaxia.agents.coordination.scopes import Scopes, alone as _alone
 from galaxia.agents.model import status as status_words
-from galaxia.agents.model.agent import Agent, Listed
+from galaxia.agents.model.agent import Agent, GroupId, Listed
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents.model.ports import Application
 from galaxia.agents.runtime import sessions
@@ -116,13 +116,13 @@ class Records(Protocol):
     """What the reacher reads of agents, from the view (module doc): a group's agents as the home lists them, some of
     them, an agent's latest turn (view/actors.py's Records)."""
 
-    def group(self, group: str, rows: List[Listed]) -> List[HomeAgent]:
+    def group(self, group: GroupId, rows: List[Listed]) -> List[HomeAgent]:
         ...
 
-    def of(self, group: str, channels: Iterable[str], rows: List[Listed]) -> List[HomeAgent]:
+    def of(self, group: GroupId, channels: Iterable[str], rows: List[Listed]) -> List[HomeAgent]:
         ...
 
-    def latest(self, group: str, channel: str, cwd: Optional[str]) -> LatestTurn:
+    def latest(self, group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         ...
 
 
@@ -132,7 +132,7 @@ class Reacher:
     def __init__(self, started: "sessions.Sessions", application: Application, records: Records):
         self.started, self.application, self.records = started, application, records
 
-    def saved(self, group: str) -> Dict[str, Any]:
+    def saved(self, group: GroupId) -> Dict[str, Any]:
         """{channel: when saved} of `gatherer`'s actors: the application's."""
         return self.application.saved(group)
 
@@ -175,7 +175,7 @@ class Reacher:
     def is_coordinator(a: Optional[HomeAgent]) -> bool:
         return a is not None and a.coordinator
 
-    def find(self, group: str, ref: str, agents: List[HomeAgent]) -> Optional[HomeAgent]:
+    def find(self, group: GroupId, ref: str, agents: List[HomeAgent]) -> Optional[HomeAgent]:
         """The agent `ref` names among `agents`: an alias of a coordinator agent (the first among them; None for none),
         an id or its start, the id it was started under, or a name."""
         ref = (ref or "").strip()

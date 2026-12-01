@@ -5,23 +5,23 @@ library only."""
 
 from typing import Optional
 
-from .agent import COORDINATOR
+from .agent import Role
 
-ROLES = (COORDINATOR,)          # the agent layer's own roles
+ROLES = tuple(Role)          # the agent layer's own roles
 
 
-def parse(said: Optional[str]) -> Optional[str]:
+def parse(said: Optional[str]) -> Optional[Role]:
     """A role as AgentAPI says it (StartSpec's `role`) -> the agent layer's: COORDINATOR, or None for none. ValueError for
     any other -- an app's attachment among them, which is the platform's to keep."""
     if not said:
         return None
     if said in ROLES:
-        return said
+        return Role(said)
     raise ValueError(f"role {said!r}: {', '.join(ROLES)}, or none (an app's own agent is the platform's to record)")
 
 
-def kept(said: Optional[str]) -> Optional[str]:
+def kept(said: Optional[str]) -> Optional[Role]:
     """A role as a row keeps it, read: COORDINATOR, or None for any other -- a row from before attachments were the
     platform's kept an app's as JSON there, which is no role of the agent layer's (the platform reads it: its
     folders/kept.py's `app_agents`)."""
-    return said if said in ROLES else None
+    return Role(said) if said in ROLES else None

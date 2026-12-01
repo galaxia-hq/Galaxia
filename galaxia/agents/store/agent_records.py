@@ -34,7 +34,8 @@ from galaxia.agents.store import db as store, log as agent_log
 from galaxia.core import home as paths
 from galaxia.core.log import query
 from galaxia.agents.model import event_types
-from galaxia.agents.model.agent import Answered
+from galaxia.agents.model.agent import Answered, GroupId, HarnessName
+from galaxia.agents.store.agents import harness_of
 from galaxia.agents.model.records import HungUp, NewestRead, Reply, TakenBack, Typed
 
 
@@ -570,7 +571,7 @@ def _answered(p: Dict[str, Any]) -> Answered:
 _ANSWERS_READ: Dict[Tuple[str, str], Optional[Answered]] = {}   # (database, channel) -> its stored answer, read once
 
 
-def answer_given(group: str, channel: str) -> Optional[Answered]:
+def answer_given(group: GroupId, channel: str) -> Optional[Answered]:
     """The session's newest stored answer (`answer_of`), read once for each: only this platform stores one, and it
     keeps the answers it gives since it started (sessions.py's `answered`, the session row's `answer`, which the
     caller takes first) -- so the stored one is only what came before, and it does not change. The home reads
@@ -628,7 +629,7 @@ def answers_given(conn: sqlite3.Connection) -> Dict[str, Answered]:
     return got
 
 
-def typed_at(group: str, channel: str) -> Optional[float]:
+def typed_at(group: GroupId, channel: str) -> Optional[float]:
     """When keys were last typed into the session's terminal from a page, as the platform kept it (`terminal_input`)."""
     conn = store.group_db(group)
     if conn is None:
@@ -642,7 +643,7 @@ def typed_at(group: str, channel: str) -> Optional[float]:
         conn.close()
 
 
-def result_of(group: str, channel: str, call: Optional[str]) -> Optional[str]:
+def result_of(group: GroupId, channel: str, call: Optional[str]) -> Optional[str]:
     """The words of the tool's result for `call` once a call has carried it, None before."""
     conn = store.group_db(group) if call else None
     if conn is None or not call:
@@ -674,21 +675,23 @@ def result_in(conn: sqlite3.Connection, channel: str, call: str, after: Optional
     return (r["text"] or agent_log.readable(r["payload_json"]) or "") if r else None
 
 
-def harness_in(conn: sqlite3.Connection, channel: str) -> Optional[str]:
+def harness_in(conn: sqlite3.Connection, channel: str) -> Optional[HarnessName]:
     """The harness the channel runs on: as its hook recorded it with its newest model call (`model_call`), or for a
     session from before, as its group's old tables were copied into records (`harness`); None: neither says."""
     said = newest_facts(conn, channel, ["model_call", "harness"], 1)     # (kept: read on from the newest row)
-    return (agent_log.parsed(said[0][2]) or {}).get("harness") if said else None
+    got = (agent_log.parsed(said[0][2]) or {}).get("harness") if said else None
+    return HarnessName(got) if isinstance(got, str) else None
 
 
-def agent_harness(group: str, channel: str) -> Optional[str]:
-    """The harness a channel of the gatherer runs on (`_harness`), its database opened for it; None: not known."""
+def agent_harness(group: GroupId, channel: str) -> HarnessName:
+    """The harness a channel of the group runs on (`harness_in`), its database opened for it: the default where none is
+    recorded (agents.py's `harness_of`) -- what an Agent made of its log is given."""
     conn = store.group_db(group)
     if conn is None:
-        return None
+        return harness_of(None)
     try:
-        return harness_in(conn, channel) if agent_log.CHANNEL in agent_log.columns(conn, "events") else None
+        return harness_of(harness_in(conn, channel) if agent_log.CHANNEL in agent_log.columns(conn, "events") else None)
     except sqlite3.Error:
-        return None
+        return harness_of(None)
     finally:
         conn.close()

@@ -38,6 +38,10 @@
    "doc": "an agent's id: the session id its harness keeps it under (ag's channel)",
    "alias": "string"
   },
+  "HarnessName": {
+   "doc": "a harness's name: \"claude\", \"codex\", \"antigravity\", \"pi\", \"opencode\", or one of the user's own their settings name (the agent layer's model's HarnessName)",
+   "alias": "string"
+  },
   "Version": {
    "doc": "a point in the `changes` feed; every command answers the one its effect appears at",
    "alias": "integer"
@@ -529,8 +533,9 @@
     },
     {
      "name": "harness",
-     "type": "string",
-     "doc": "\"\": the default one (Harness's `default`)"
+     "type": "HarnessName",
+     "default": "claude",
+     "doc": "the default one, Claude Code, where a start names none (Harness's `default`)"
     },
     {
      "name": "model",
@@ -5677,7 +5682,7 @@
   },
   "save_for_harness": {
    "group": "history",
-   "doc": "What the group's model made of picked history -- an AGENTS.md (\"agents\"), memories (\"memory\"), a skill (\"skill\"): `made` {output, memories, name} -- saved where `harness` reads it, its paths and formats the harness's: `target` \"dir\" (the sessions of `directory`) or \"user\" (every one of this user's). Without `version`, the plan: {files: [{path, action, text}], where, note, home, harness, version}; with the plan's `version`, written -> {saved: [paths], where}. Refused: what can't be saved there, or a file changed since the plan.",
+   "doc": "What the group's model made of picked history -- an AGENTS.md (\"agents\"), memories (\"memory\"), a skill (\"skill\"): `made` {output, memories, name} -- saved where `harness` reads it (the default one, Claude Code, where the caller names none), its paths and formats the harness's: `target` \"dir\" (the sessions of `directory`) or \"user\" (every one of this user's). Without `version`, the plan: {files: [{path, action, text}], where, note, home, harness, version}; with the plan's `version`, written -> {saved: [paths], where}. Refused: what can't be saved there, or a file changed since the plan.",
    "params": [
     {
      "name": "kind",
@@ -5699,10 +5704,8 @@
     },
     {
      "name": "harness",
-     "type": {
-      "optional": "string"
-     },
-     "default": null,
+     "type": "HarnessName",
+     "default": "claude",
      "keyword": true
     },
     {

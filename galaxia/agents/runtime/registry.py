@@ -22,7 +22,8 @@ from typing import Any, Callable, Dict, List, Literal, Optional, overload
 from galaxia.agents import harnesses
 from galaxia.agents.model import roles
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
-from galaxia.agents.model.agent import NOTHING_RUNNING, Agent, Answered, Listed, Running, SentMessage
+from galaxia.agents.model.agent import (NOTHING_RUNNING, Agent, RunPhase, Answered, GroupId, HarnessName, Listed,
+                                         Running, SentMessage)
 from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.runtime import actions, facts, launch, sessions
 from galaxia.agents.runtime.drivers import held
@@ -31,7 +32,6 @@ from galaxia.agents.runtime.errors import SessionError
 from galaxia.agents.runtime.runner import Runner
 from galaxia.agents.runtime.sessions import ALONE, GROUP_NAME, PERMISSION_MODES, SESSION_ID, SENT_KEPT
 from galaxia.agents.store import agents, db as store
-from galaxia.agents.model.agent import DEFAULT_HARNESS
 
 CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told
 
@@ -138,7 +138,7 @@ class Sessions:
                 facts.state(row.group, session_id, row)
             self._changed(row.group, session_id)
 
-    def _changed(self, group: str, session_id: str) -> None:
+    def _changed(self, group: GroupId, session_id: str) -> None:
         if self.on_change is not None:
             try:
                 self.on_change(group, session_id)
@@ -211,7 +211,7 @@ class Sessions:
 
     # -- sessions made
 
-    def create(self, group: str, cwd: str, permission_mode: str = "auto", harness: str = DEFAULT_HARNESS,
+    def create(self, group: GroupId, cwd: str, permission_mode: str = "auto", *, harness: HarnessName,
                model: Optional[str] = None, role: Optional[str] = None, alone: bool = False) -> Agent:
         """A new session of `harness` in `gatherer` (a new group if none has the name), to run in `cwd`
         on `model` (None: the harness's default), for `role` (roles.py's `parse`: a role of the agent layer's own;
@@ -238,13 +238,13 @@ class Sessions:
         session_id = str(uuid.uuid4())
         its_group = ALONE + session_id if alone else group
         made = agents.add(Agent(id=session_id, group=its_group, started_in=its_group, harness=harness, cwd=cwd,
-                                permission_mode=permission_mode, created_at=sessions.timestamp(), status="stopped",
+                                permission_mode=permission_mode, created_at=sessions.timestamp(), status=RunPhase.STOPPED,
                                 model=model, role=own))
         facts.made(made.group, session_id, made)
         self._changed(its_group, session_id)
         return made
 
-    def adopt(self, group: str, session_id: str) -> Agent:
+    def adopt(self, group: GroupId, session_id: str) -> Agent:
         """A session of `gatherer` not started here, taken into the table so the page can message it:
         resumed in the directory its calls named, permissions auto. The one there already, if it is."""
         if not GROUP_NAME.fullmatch(group or "") or not SESSION_ID.fullmatch(session_id or ""):

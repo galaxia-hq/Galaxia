@@ -34,7 +34,7 @@ from galaxia.core.log import writer
 from galaxia.agents.store import groups as store_groups
 from galaxia.core import home
 from galaxia.agents.model import event_types
-from galaxia.agents.model.agent import Answered
+from galaxia.agents.model.agent import Answered, GroupId
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = event_types.CHAT_SENT, event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT
 ASK_SETTLED = event_types.ASK_SETTLED     # a harness's fact (Facts), kept here for a permission answered here
@@ -61,7 +61,7 @@ def _event(kind: str, **payload) -> Dict[str, Any]:
     return {"type": kind, "id": f"{kind}:{uuid.uuid4().hex}", "payload": {"at": time.time(), **payload}}
 
 
-def insert(group: str, events: List[Dict[str, Any]]) -> List[Optional[int]]:
+def insert(group: GroupId, events: List[Dict[str, Any]]) -> List[Optional[int]]:
     """`events` put in in one insert, waited for, whether or not a page is served -- each in the channel its own
     `properties` name ({"channel": ...}; none: no channel's), under the group ag runs the group's writes under -> each
     one's row (None: stored already). RuntimeError if ag did not take them, in its words: what keeps state in the
@@ -72,7 +72,7 @@ def insert(group: str, events: List[Dict[str, Any]]) -> List[Optional[int]]:
         raise RuntimeError(str(exc)) from None
 
 
-def record(group: Optional[str], channel: Optional[str], events: List[Dict[str, Any]], wait: bool = False) -> None:
+def record(group: Optional[GroupId], channel: Optional[str], events: List[Dict[str, Any]], wait: bool = False) -> None:
     """`events` put in the actor's channel, in the background, in their place in the order (`wait`: before returning).
     A new group's, before its first call made its database: tried again, AGAIN_SECONDS apart, for
     NEW_GROUP_SECONDS, while its home is there; any other failure a line in the log."""
@@ -120,25 +120,25 @@ def _later(fn) -> None:
     timer.start()
 
 
-def chat_sent(group: str, channel: str, text: str, at: Optional[float] = None, cid: Optional[str] = None) -> None:
+def chat_sent(group: GroupId, channel: str, text: str, at: Optional[float] = None, cid: Optional[str] = None) -> None:
     """`at`: when it was sent, where that was before now (as the platform took it, before typing it; a new codex
     session's, kept until it had its thread). `cid`: the send's id (sessions.py's `send`)."""
     record(group, channel, [_event(CHAT_SENT, text=text, **({"at": at} if at is not None else {}),
                                       **({"cid": cid} if cid else {}))])
 
 
-def answer_given(group: str, channel: str, sent: Answered) -> None:
+def answer_given(group: GroupId, channel: str, sent: Answered) -> None:
     """`sent`: the answer as the registry's `answer` gives it."""
     record(group, channel, [_event(ANSWER_GIVEN, call=sent.call, summary=sent.summary, expect=sent.expect)])
 
 
-def ask_settled(group: Optional[str], channel: str, call: Optional[str], summary: Optional[str] = None) -> None:
+def ask_settled(group: Optional[GroupId], channel: str, call: Optional[str], summary: Optional[str] = None) -> None:
     """A permission (`call`, its ask's key) answered here, its dialog seen closed: no longer asked."""
     record(group, channel, [_event(ASK_SETTLED, call=call, how="answered", result=None, by="platform",
                                    summary=summary)])
 
 
-def terminal_input(group: Optional[str], channel: str, now: Optional[float] = None) -> None:
+def terminal_input(group: Optional[GroupId], channel: str, now: Optional[float] = None) -> None:
     """Keys typed into the session's terminal: recorded once QUIET_SECONDS passed with none."""
     now = time.time() if now is None else now
     with _lock:

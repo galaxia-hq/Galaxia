@@ -17,6 +17,7 @@ from galaxia.agents.model.errors import Invalid
 from galaxia.agents.api.types import AgentId
 from galaxia.utils.terminal.ptys import Printed      # output_after's: the bytes, their end, a start over, an exit code
 from galaxia.agents.view import terminal as view_terminal
+from galaxia.agents.model.agent import GroupId
 
 from .parts import AgentParts
 from .today import today_errors
@@ -26,7 +27,7 @@ class TerminalCalls:
     parts: AgentParts
 
     def open_terminal(self, agent: AgentId, cols: int, rows: int, *, fullscreen: bool = False,
-                      group: Optional[str] = None) -> str:
+                      group: Optional[GroupId] = None) -> str:
         """The agent's terminal, its harness's own screen, started unless it runs already -- in its classic screen, or
         with `fullscreen` the screen its settings choose -- `cols` x `rows` (sessions.py's `terminal`): its id, the
         agent's. An agent of `group` not started here is taken into the platform's table first (`adopt`), as `send`

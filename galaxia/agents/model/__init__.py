@@ -3,8 +3,8 @@
 (tests/test_layers.py). What AgentAPI takes and answers is the wire's (galaxia/agents/api/types.py, generated from its
 data), which the view and api/local map these to and from. A module per concept:
 
-    agent          an agent (Agent, its Role -- COORDINATOR -- AgentId, Driver, the variables its
-                   environment names it by) and the default harness (DEFAULT_HARNESS, `harness_or_default`)
+    agent          an agent (Agent, its Role -- COORDINATOR -- its RunPhase, AgentId, GroupId, HarnessName,
+                   Driver, the variables its environment names it by) and the default harness (DEFAULT_HARNESS)
     group          a group, and an agent's group of one (ALONE, `alone`, `of_one`)
     scope          a coordinator's scope (Scope, Covering)
     watch          what an agent asked to be told of another (Watch)

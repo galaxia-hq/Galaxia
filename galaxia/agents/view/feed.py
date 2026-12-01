@@ -25,6 +25,8 @@ import threading
 import time
 from typing import Any, Callable, Dict, Optional, Tuple, cast
 
+from galaxia.agents.model.agent import GroupId
+
 from galaxia.core import home
 from galaxia.utils.processes import recorded
 
@@ -37,7 +39,7 @@ _RUNNING: Dict[Tuple[str, str], tuple] = {}         # (group, channel) -> its pr
 _RECORDS_LOCK = threading.Lock()
 
 
-def group_key(group: Optional[str]) -> str:
+def group_key(group: Optional[GroupId]) -> str:
     """The gatherer's directory name, as ag names it (a message names the gatherer as ag was given it)."""
     return os.path.basename(home.group_dir(group or ""))
 
@@ -46,7 +48,7 @@ class Watch:
     """One open stream: what it shows -- the home, the actor picked (`gatherer`, `channel`), and the page's
     other actors (`also`: [(group, channel)], its other panes) -- and what has changed since it last looked."""
 
-    def __init__(self, group: Optional[str], channel: Optional[str], also=()):
+    def __init__(self, group: Optional[GroupId], channel: Optional[str], also=()):
         self.group = group_key(group) if group else None
         self.channel = channel
         self.also = [(group_key(g), c) for g, c in also]
@@ -77,7 +79,7 @@ class Hub:
         """`fn(gatherer)` on every change rung (None: any gatherer): the apps' host follows its instances' events so."""
         self.listeners.append(fn)
 
-    def watch(self, group: Optional[str], channel: Optional[str], also=()) -> Watch:
+    def watch(self, group: Optional[GroupId], channel: Optional[str], also=()) -> Watch:
         w = Watch(group, channel, also)
         with self.lock:
             self.watches.add(w)
@@ -93,7 +95,7 @@ class Hub:
             watches = list(self.watches)
         return {(w.group, w.channel) for w in watches if w.group and w.channel} | {a for w in watches for a in w.also}
 
-    def ring(self, group: Optional[str], channel: Optional[str] = None, what: str = "",
+    def ring(self, group: Optional[GroupId], channel: Optional[str] = None, what: str = "",
              row: Optional[int] = None) -> None:
         """Something of `gatherer` changed (None: unknown, every group), for `channel` (None:
         unknown, every channel): every stream's home, and the streams watching it. `what` "llm": the

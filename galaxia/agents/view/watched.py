@@ -24,13 +24,14 @@ import time
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents import harnesses
+from galaxia.agents.store import agents as kept_agents
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import groups as store_groups, log as agent_log
 from galaxia.core import home as paths
 from galaxia.agents.view import placement
 from galaxia.agents.view import parts as view_parts
+from galaxia.agents.model.agent import GroupId
 from galaxia.core.log import query
-from galaxia.agents.model.agent import harness_or_default
 
 KEPT_CALLS = 2000           # script calls kept per feed, for their results that come later
 
@@ -89,7 +90,7 @@ class Feed:
         finally:
             conn.close()
 
-    def belongs(self, group: str, channel: str) -> bool:
+    def belongs(self, group: GroupId, channel: str) -> bool:
         """Whether agent `channel` is of `group`: in the home's one database, its latest `group` record names it;
         else it has an event in the group's own."""
         db = paths.home_db() if paths.merged() else paths.db_path(group)
@@ -107,7 +108,7 @@ class Feed:
         finally:
             conn.close()
 
-    def read_before(self, db: str, group: Optional[str], channel: str, before: int, types: Sequence[str],
+    def read_before(self, db: str, group: Optional[GroupId], channel: str, before: int, types: Sequence[str],
                     limit: int) -> List[dict]:
         """One agent's newest rows of some types before row `before`, newest first (`limit` at most): what a source
         looks back for -- the answer whose results came while it was not following."""
@@ -138,7 +139,7 @@ class Feed:
         finally:
             conn.close()
 
-    def read(self, db: str, group: Optional[str], after: int, types: Sequence[str], limit: int) -> Tuple[List[dict], int]:
+    def read(self, db: str, group: Optional[GroupId], after: int, types: Sequence[str], limit: int) -> Tuple[List[dict], int]:
         try:
             conn = self._open(db)
         except sqlite3.Error:
@@ -196,7 +197,7 @@ class Feed:
             self.harnesses[key] = got
         return got
 
-    def _event(self, conn, db: str, r, typ: str, channel: str, properties: dict, group: Optional[str]) -> dict:
+    def _event(self, conn, db: str, r, typ: str, channel: str, properties: dict, group: Optional[GroupId]) -> dict:
         raw, text = r["payload_json"], r["text"]
         record = typ in agent_log.RECORDS or typ in agent_log.APP_RECORDS or "." in typ
         payload = agent_log.parsed(raw) if record else None
@@ -209,7 +210,7 @@ class Feed:
         out = {"db": db, "row": r["row_id"], "type": typ, "at": agent_log.seconds(r["inserted_at"]), "agent": channel,
                "group": group, "cwd": cwd, "harness": harness, "properties": properties, "parts": parts,
                "payload": payload}
-        rules = harnesses.get(harness_or_default(harness))
+        rules = harnesses.get(kept_agents.harness_of(harness))
         for p in parts:
             if p.get("kind") == "call" and p.get("calls") and p.get("id"):
                 with self.lock:

@@ -82,7 +82,7 @@ def start(agents, node: str, cwd: Optional[str] = None, harness: Optional[str] =
         if row is not None:
             return with_over(row)
         if not above:
-            spec = StartSpec(group=t.group_of(node) or "", cwd=cwd or "", harness=harness or "", role=COORDINATOR)
+            spec = StartSpec(group=t.group_of(node) or "", cwd=cwd or "", role=COORDINATOR)
         else:
             reads = t.reads(node)
             latest = sorted((r for r in rows if r["gatherer"] in reads and r.get("role") != COORDINATOR),
@@ -90,7 +90,9 @@ def start(agents, node: str, cwd: Optional[str] = None, harness: Optional[str] =
             under = latest[0]["gatherer"] if latest else (reads or t.groups or [""])[0]   # the group latest at work
             if not under:
                 raise Refused("no group in this home to run a coordinator agent under")
-            spec = StartSpec(group=under, cwd=cwd or "", harness=harness or "", role=COORDINATOR, alone=True)
+            spec = StartSpec(group=under, cwd=cwd or "", role=COORDINATOR, alone=True)
+        if harness:
+            spec.harness = harness                     # (none named: StartSpec's default)
         agent = agents.start(spec).agent
         if kind(node) != "group":
             kept.set_over([agent], node)

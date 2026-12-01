@@ -120,7 +120,7 @@ from typing import Any, Dict, List, Optional, cast
 from galaxia.agents.model import ask as ask_model
 
 from galaxia.agents import harnesses
-from galaxia.agents.model.agent import Agent, Listed
+from galaxia.agents.model.agent import Agent, GroupId, Listed
 from galaxia.agents.model import roles
 from galaxia.agents.store import agents
 from galaxia.agents.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
@@ -134,7 +134,7 @@ from galaxia.agents.context.settings import agents as home_settings   # the sett
 from galaxia.utils.processes import recorded
 from galaxia.utils.terminal import ptys
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
-from galaxia.agents.model.agent import DEFAULT_HARNESS
+from galaxia.agents.model.agent import DEFAULT_HARNESS, HarnessName
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
 HARNESSES = tuple(harnesses.runnable())     # the harnesses a session can be started on here (harness_kit's)
@@ -160,7 +160,7 @@ def stored() -> List[Listed]:
     return [Listed(a) for a in agents.every()]
 
 
-def _has_calls(group: str, session_id: str) -> bool:
+def _has_calls(group: GroupId, session_id: str) -> bool:
     """Whether the session made a model call: Claude Code has saved it, so it can be resumed."""
     conn = store.group_db(group)
     if conn is None:
@@ -190,7 +190,7 @@ def resumes(s: Agent) -> bool:
 SESSION_ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 
-def holder(group: str, session_id: str) -> Optional[dict]:
+def holder(group: GroupId, session_id: str) -> Optional[dict]:
     """The process that has the session open, as the group says, and still runs: {pid, by} -- its
     `_open` row (ag's launcher's claim, or a call's), else the process its newest call named. None:
     none, or none that can be told."""
@@ -219,7 +219,7 @@ def holder(group: str, session_id: str) -> Optional[dict]:
     return None
 
 
-def _session_cwd(group: str, session_id: str) -> Optional[str]:
+def _session_cwd(group: GroupId, session_id: str) -> Optional[str]:
     """Where the session's calls said it works: the newest read's `cwd`."""
     conn = store.group_db(group)
     if conn is None:
@@ -234,29 +234,30 @@ def _session_cwd(group: str, session_id: str) -> Optional[str]:
     return r[0] if r else None
 
 
-def _headless_of(harness: Optional[str]) -> Optional[str]:
+def _headless_of(harness: Optional[HarnessName]) -> Optional[str]:
     """How `harness` runs headless (harness_kit's `headless`: "session", "turn"), None where it cannot: a message to a
     session of it then opens its terminal, whatever `chat_mode` says."""
     h = harnesses.get(harness)
     return h.headless if h is not None else None
 
 
-def takes_back(harness: Optional[str]) -> bool:
+def takes_back(harness: Optional[HarnessName]) -> bool:
     """Whether `harness`, stopped (Esc) before any of its answer came, puts the message back in its message box
     (harness_kit's `esc_takes_back`): `took_back` then asks whether it has."""
     h = harnesses.get(harness)
     return bool(h and h.esc_takes_back)
 
 
-def _session_harness(group: str, session_id: str) -> str:
-    """The harness a session of the group runs on, as its hook recorded it (agent_records.py's `agent_harness`): harness_kit's
-    DEFAULT when none says."""
+def _session_harness(group: GroupId, session_id: str) -> HarnessName:
+    """The harness a session of the group runs on, as the store makes it of its log (agent_records.py's
+    `agent_harness`: the default where nothing recorded one); one that runs in no terminal here, the default too, as it
+    always was taken in."""
     from galaxia.agents.store.agent_records import agent_harness  # data imports this module: asked here, once it is loaded
     got = agent_harness(group, session_id)
     return got if got in HARNESSES else DEFAULT_HARNESS
 
 
-def _named_id(group: str, channel: str) -> Optional[str]:
+def _named_id(group: GroupId, channel: str) -> Optional[str]:
     """The harness's own id for the session kept in `channel` under another (`ag --channel`), as the newest of its
     turns' calls recorded it (its `model_call`'s `session`); None: none named (one kept under its own id, or no call
     yet)."""
@@ -313,7 +314,7 @@ def new_group(name: str) -> dict:
     return {"name": name}
 
 
-def hold(group: str, session_id: str, pid: int, yields: bool) -> Optional[bool]:
+def hold(group: GroupId, session_id: str, pid: int, yields: bool) -> Optional[bool]:
     """The process `pid`, which has the session open, gives way to another's claim (`yields`: idle, it may be stopped)
     or stops giving way (a turn begins), by the context code (ag's store, here: what `ag home hold` does): whether it
     still has the session -- False once another took it (or it never had it); None where that cannot be told."""
@@ -372,7 +373,7 @@ _models: Dict[str, dict] = {}           # harness -> {"at": when asked, "models"
 MODELS_KEEP = 600                       # how long a harness's list of models is kept before it is asked again
 
 
-def models(harness: str) -> dict:
+def models(harness: HarnessName) -> dict:
     """The models a new session of `harness` can run on, as the harness says (harness_kit's `models`): {"models":
     [{slug, name, description}], "default": the one its config names, if any}. Codex's from its catalog; none for
     Claude Code, which runs its own default. Kept MODELS_KEEP once a harness has listed some."""
@@ -393,7 +394,7 @@ def timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def took_back(group: str, channel: str, stopped: float) -> bool:
+def took_back(group: GroupId, channel: str, stopped: float) -> bool:
     """Whether Claude Code has put the message it was stopped on back in its input box, untouched: its newest call
     was hung up on before the answer came (the hook server's HUNG_UP), and the last thing typed into its terminal was
     the key that stopped it (`stopped`, its time; 0: something else was), after the call before that one -- in this

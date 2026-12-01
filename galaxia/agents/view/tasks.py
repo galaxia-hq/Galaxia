@@ -14,11 +14,12 @@ from typing import Any, Dict, List, Optional
 
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.store import db as store
+from galaxia.agents.model.agent import GroupId
 
 from .group import CHANNEL, _which
 
 
-def of(conn, group: str, agent: Optional[str]) -> List[dict]:
+def of(conn, group: GroupId, agent: Optional[str]) -> List[dict]:
     """The tasks (module doc), of a database open."""
     if "tasks" not in agent_log.tables(conn):
         return []
@@ -30,7 +31,7 @@ def of(conn, group: str, agent: Optional[str]) -> List[dict]:
                                   f"FROM tasks {where} ORDER BY channel_key, task_index", args)]
 
 
-def builds(conn, group: str, agent: Optional[str]) -> Dict[str, dict]:
+def builds(conn, group: GroupId, agent: Optional[str]) -> Dict[str, dict]:
     """Each agent's latest build and its user messages since (module doc), of a database open."""
     tables = agent_log.tables(conn)
     which, args = _which(conn, group, agent)
@@ -56,7 +57,7 @@ def builds(conn, group: str, agent: Optional[str]) -> Dict[str, dict]:
     return out
 
 
-def tasks(group: str, agent: Optional[str] = None) -> Dict[str, Any]:
+def tasks(group: GroupId, agent: Optional[str] = None) -> Dict[str, Any]:
     """{tasks, builds} (module doc)."""
     conn = store.group_db(group)
     if conn is None:

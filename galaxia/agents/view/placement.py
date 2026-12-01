@@ -27,6 +27,7 @@ from galaxia.core import home
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.model import event_types
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
+from galaxia.agents.model.agent import GroupId
 
 GROUP = event_types.GROUP
 OPENED, REGROUPED = event_types.APP_OPENED, event_types.APP_REGROUPED
@@ -42,7 +43,7 @@ class Placement:
     _members: Optional[Dict[Optional[str], Set[str]]] = field(default=None, repr=False, compare=False)
     _instances: Optional[Dict[str, Set[str]]] = field(default=None, repr=False, compare=False)
 
-    def members(self, group: str) -> Set[str]:
+    def members(self, group: GroupId) -> Set[str]:
         """The channels whose latest `group` record names `group` (the caller's to change)."""
         if self._members is None:
             by: Dict[Optional[str], Set[str]] = {}
@@ -55,7 +56,7 @@ class Placement:
         """The groups of one of the actors on their own (`self:<channel>`), by name."""
         return sorted({g for g in self.groups.values() if isinstance(g, str) and g.startswith(ALONE)})
 
-    def instances(self, group: str) -> Set[str]:
+    def instances(self, group: GroupId) -> Set[str]:
         """The app instances in `group` now (the caller's to change)."""
         if self._instances is None:
             by: Dict[str, Set[str]] = {}
@@ -159,7 +160,7 @@ def _read(conn: sqlite3.Connection) -> Placement:
     return p
 
 
-def members(conn, group: str) -> Optional[set]:
+def members(conn, group: GroupId) -> Optional[set]:
     """The channels of `gatherer` in its database: None -- every one -- while each group has a database of its own;
     in the home's one database (ag's `paths.merged`), those whose latest `group` record names it (placement.py)."""
     if not home.merged():

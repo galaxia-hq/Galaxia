@@ -31,6 +31,7 @@ from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
 from galaxia.core import home as paths
 from galaxia.agents.view import parts as view_parts
+from galaxia.agents.model.agent import GroupId
 
 
 _USAGE: Dict[tuple, Tuple[Any, dict]] = {}   # (database, channel) -> (its last read, its usage): reads only add up
@@ -122,7 +123,7 @@ def _usage(conn, channel: str, tables: set) -> dict:
 
 # ---------------------------------------------------------------- one agent over time
 
-def agent(group: str, channel: str, llm: Optional[List[dict]] = None) -> dict:
+def agent(group: GroupId, channel: str, llm: Optional[List[dict]] = None) -> dict:
     """One agent over time, as the module says. `llm` is the context model calls
     (`llm_calls()`), when the caller has them already."""
     conn = store.group_db(group)
@@ -136,7 +137,7 @@ def agent(group: str, channel: str, llm: Optional[List[dict]] = None) -> dict:
         conn.close()
 
 
-def _agent(conn, group: str, channel: str, llm: List[dict]) -> dict:
+def _agent(conn, group: GroupId, channel: str, llm: List[dict]) -> dict:
     tables, read_cols = agent_log.tables(conn), agent_log.columns(conn, "_reads")
     sizes = [c for c in ("est_tokens", "real_tokens", "limit_tokens") if c in read_cols]
     recorded = "sent_tokens" if "sent_tokens" in read_cols else "NULL"
@@ -341,7 +342,7 @@ def _items(conn, read_id: int):
     return meta, cut, items
 
 
-def read(group: str, read_id: int) -> dict:
+def read(group: GroupId, read_id: int) -> dict:
     """What read `read_id` put in the context: each item's kind and size (the manager's own
     count; all of them add up to its `sent_tokens`), grouped as the agent's own events,
     verbatim, by event type -- RECENT (since the cut of the read's build) and KEPT (before
@@ -370,7 +371,7 @@ def read(group: str, read_id: int) -> dict:
 HISTORY_ITEMS = 3000        # the most events `history` returns at once
 
 
-def history(group: str, channel: str, first_row: int, last_row: Optional[int] = None) -> dict:
+def history(group: GroupId, channel: str, first_row: int, last_row: Optional[int] = None) -> dict:
     """The channel's own events from row `first_row` to `last_row` (None: to its newest), in
     order, as `context` lists items: each one's type, size, time and text (at most
     TEXT_CHARS; `clipped` says how much more), at most HISTORY_ITEMS of them (`more` counts
@@ -401,7 +402,7 @@ def history(group: str, channel: str, first_row: int, last_row: Optional[int] = 
         conn.close()
 
 
-def context(group: str, read_id: int) -> dict:
+def context(group: GroupId, read_id: int) -> dict:
     """Every item read `read_id` put in the context, in the order the model got them: its
     group, name, size and text (at most TEXT_CHARS of it; `clipped` says how much more)."""
     conn = store.group_db(group)
@@ -470,7 +471,7 @@ def llm_calls() -> List[dict]:
     return out
 
 
-def _belongs(call: dict, group: str, channel: str, builds: List[dict], checks: List[dict]) -> bool:
+def _belongs(call: dict, group: GroupId, channel: str, builds: List[dict], checks: List[dict]) -> bool:
     """Whether a model call was made for this agent: as its job says, else (a log from before
     jobs were named) by time -- within one of its builds, or one of its new-task checks."""
     job = call.get("job")

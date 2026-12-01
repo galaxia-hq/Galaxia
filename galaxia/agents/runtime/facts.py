@@ -25,7 +25,7 @@ import threading
 import time
 from typing import Any, Dict, Iterable, List, Optional
 
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, GroupId
 from galaxia.agents.runtime import actions
 from galaxia.agents.store import db as store
 from galaxia.agents.model import event_types
@@ -56,19 +56,19 @@ def _state(agent: Agent) -> Dict[str, Any]:
             "ended": agent.ended}
 
 
-def made(group: str, channel: str, agent: Agent, adopted: bool = False) -> None:
+def made(group: GroupId, channel: str, agent: Agent, adopted: bool = False) -> None:
     _put(group, channel, SESSION_MADE, adopted=adopted, **_made(agent))
 
 
-def state(group: str, channel: str, agent: Agent) -> None:
+def state(group: GroupId, channel: str, agent: Agent) -> None:
     _put(group, channel, SESSION_STATE, **_state(agent))
 
 
-def discarded(group: str, channel: str) -> None:
+def discarded(group: GroupId, channel: str) -> None:
     _put(group, channel, SESSION_DISCARDED)
 
 
-def _put(group: Optional[str], channel: Optional[str], kind: str, **payload) -> None:
+def _put(group: Optional[GroupId], channel: Optional[str], kind: str, **payload) -> None:
     if not actions.ENABLED or not group or not channel:
         return
     event = actions._event(kind, seq=next(_order), **payload)

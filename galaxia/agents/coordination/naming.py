@@ -18,6 +18,7 @@ from galaxia.agents import harnesses
 from galaxia.core.log import writer
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import groups as store_groups
+from galaxia.agents.model.agent import GroupId, HarnessName
 from galaxia.core import home
 
 NAME_CHARS = 120                # the longest name kept, as the home shows names
@@ -33,7 +34,7 @@ def clean(name: Optional[str]) -> str:
     return " ".join((name or "").split())[:NAME_CHARS].strip()
 
 
-def record(group: str, channel: str, name: str) -> None:
+def record(group: GroupId, channel: str, name: str) -> None:
     """The reader's name for the actor (or "": none), a `name` event in its channel, put in with ag's code (the log's
     writer), waited for. NamingError, in ag's words, where it was not."""
     if not group or not channel:
@@ -45,7 +46,7 @@ def record(group: str, channel: str, name: str) -> None:
         raise NamingError(str(exc)) from None
 
 
-def in_store(harness: Optional[str], channel: str, name: str, cwd: Optional[str] = None) -> str:
+def in_store(harness: Optional[HarnessName], channel: str, name: str, cwd: Optional[str] = None) -> str:
     """The name given in the harness's own store: what was done, in a few words. Raises harnesses.RenameError where
     it was not (no rules for the harness, its record not found, it refused the name)."""
     h = harnesses.get(harness)

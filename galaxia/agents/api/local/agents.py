@@ -23,9 +23,9 @@ from galaxia.agents.view import actors as view_actors, agents as view_agents, ho
 
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.api.types import AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
-from galaxia.agents.model.agent import COORDINATOR
+from galaxia.agents.model.agent import COORDINATOR, GroupId
 from galaxia.agents.model.ask import PLAN, Asked, Choice
-from galaxia.agents.model.agent import harness_or_default
+from galaxia.agents.model.agent import HarnessName
 from .parts import AgentParts
 from .today import today_errors
 
@@ -57,7 +57,7 @@ class AgentsCalls:
         if row is None or now is None or rules is None or not rules.messages_answer_asks or not now.terminal:
             return None
         said = view_status.asking_of(row.agent.group, agent, row.agent.cwd, self.parts.follower)
-        ask = Asked.of(said) if said is not None else None
+        ask = Asked.of(said, row.agent.harness) if said is not None else None
         if ask is None or ask.goes_on or (now.since or 0) > (ask.at or 0) or (now.typed and now.typed >= (ask.at or 0)):
             return None                              # answered as it works; or not shown there, or touched since
         return ask
@@ -65,30 +65,30 @@ class AgentsCalls:
     # -- commands ------------------------------------------------------------------------------------------------------
 
     def start(self, spec: StartSpec) -> Started:
-        """A new session in the platform's table (sessions.py's `create`), its harness harness_kit's default where
-        `spec` names none; its agent starts with its first message. In a group of its own (`alone`), run under `group`
+        """A new session in the platform's table (sessions.py's `create`), on the harness `spec` names (StartSpec's
+        default where its maker named none); its agent starts with its first message. In a group of its own (`alone`), run under `group`
         (groups.py's `start_alone`). A coordinator agent (role COORDINATOR): a new one in `group`, or on its own run
         under it (`alone`), with no message yet, its harness the first that runs here where `spec` names none
         (coordination's actors.py `start`) -- covering no one until its scope is set (`set_scope`). Of `spec`, today's code
         does not take the message, the name, the driver or the contributions: the platform sends the first message
         itself, and gives every agent its tools (stage 5)."""
         started = self.parts.sessions
-        harness = harness_or_default(spec.harness)
+        harness = HarnessName(spec.harness)
         with _refused():
             if spec.role == COORDINATOR:
                 if self.parts.coordination is None:
                     raise Refused("this platform runs no coordinator agents")
-                made = self.parts.coordination.start(spec.group, spec.cwd or None, spec.harness or None, spec.model,
+                made = self.parts.coordination.start(spec.group, spec.cwd or None, harness, spec.model,
                                                      alone=spec.alone)
             elif spec.alone:
                 made = groups.start_alone(started, spec.group, spec.cwd, harness, spec.permission_mode, spec.model)
             else:
-                made = started.create(spec.group, spec.cwd, spec.permission_mode, harness, spec.model,
+                made = started.create(spec.group, spec.cwd, spec.permission_mode, harness=harness, model=spec.model,
                                       role=spec.role)
         return Started(agent=made.id, v=self._version())
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
-             group: Optional[str] = None, cols: int = 120, rows: int = 32,
+             group: Optional[GroupId] = None, cols: int = 120, rows: int = 32,
              fullscreen: Optional[bool] = False) -> Sent:
         """The message typed into its terminal, or one opened for it (`cols` x `rows`, `fullscreen`; None: its
         harness's own way, harness_kit's `fullscreen`), or given to its agent (sessions.py's `send`); one of `group` not
@@ -136,7 +136,8 @@ class AgentsCalls:
             shown = view_status.shown_ask(row.now.shown if row.now is not None else None, row.agent.harness)
             said = shown if shown and shown["id"] == ask_id else \
                 view_status.asking_of(row.agent.group, agent, row.agent.cwd, self.parts.follower)
-        ask = Asked.of(said) if said else None        # (typed here, at AgentAPI's edge: the wire's its id and a choice)
+        ask = Asked.of(said, row.agent.harness) if said else None   # (typed here, at AgentAPI's edge: the wire's its id
+        #                                                              and a choice)
         if ask is None or ask.names != ask_id:
             raise Refused("that question is no longer open")
         with _refused():
@@ -155,21 +156,22 @@ class AgentsCalls:
         self.parts.hub.ring(None, what="list")
         return self._version()
 
-    def rename(self, agent: AgentId, name: str, *, group: Optional[str] = None, harness: Optional[str] = None,
+    def rename(self, agent: AgentId, name: str, *, group: Optional[GroupId] = None, harness: Optional[str] = None,
                cwd: Optional[str] = None) -> Renamed:
         """The reader's name for it ("": none): a `name` event in `group`, put in by ag (naming.py), given to its
         harness's own store too (`store`: what was done there, `error`: why not), and -- where the platform runs its
         terminal -- typed there as the harness's own command once its turn is over (sessions.py's `rename`; `terminal`:
         held for it). Its pages told."""
         given = naming.clean(name)
+        named = HarnessName(harness) if harness else None      # (the wire's: the harness the page says it runs)
         with _refused():
             naming.record(group or "", agent, given)
         store = error = None
         try:
-            store = naming.in_store(harness, self.parts.sessions.own(agent), given, cwd)
+            store = naming.in_store(named, self.parts.sessions.own(agent), given, cwd)
         except harnesses.RenameError as exc:
             error = str(exc)
-        rules = harnesses.get(harness)
+        rules = harnesses.get(named)
         command = rules.rename_command(given) if rules is not None else None
         terminal = bool(command) and self.parts.sessions.rename(agent, command)
         self.parts.hub.ring(group, agent)                 # every open page's home: one types it, once it may
@@ -195,7 +197,7 @@ class AgentsCalls:
         """The agent's session, as `sessions` lists it (the view's agents.session)."""
         return view_agents.session_of(view_agents.session(self.parts.sessions, agent))
 
-    def home_records(self, group: str, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
+    def home_records(self, group: GroupId, agents: Sequence[AgentId]) -> List[Dict[str, Any]]:
         """Those agents of the group as the home lists them (the view's agents.home_records)."""
         return view_home.home_records(self.parts.sessions, group, agents, self._given())
 

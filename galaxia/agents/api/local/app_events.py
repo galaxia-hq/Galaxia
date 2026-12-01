@@ -16,6 +16,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents.api.types import AgentId, AppEvent, Version
 from galaxia.agents.view import agents as view_agents, events as view_events, files
+from galaxia.agents.model.agent import GroupId
 
 from .parts import AgentParts
 
@@ -27,7 +28,7 @@ class AppEventsCalls:
 
     # -- AgentAPI ------------------------------------------------------------------------------------------------------
 
-    def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
+    def app_events(self, group: GroupId, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
                    limit: Optional[int] = None) -> List[AppEvent]:
         """The group's events of `types`, each with every property ag keeps beside it (the view's
@@ -37,11 +38,11 @@ class AppEventsCalls:
 
     # -- transitional (module doc) -------------------------------------------------------------------------------------
 
-    def runs_under(self, group: str) -> str:
+    def runs_under(self, group: GroupId) -> str:
         """The group ag runs a write of `group`'s under (the view's agents.runs_under)."""
         return view_agents.runs_under(group)
 
-    def has_calls(self, agent: AgentId, *, group: str) -> bool:
+    def has_calls(self, agent: AgentId, *, group: GroupId) -> bool:
         """Whether the agent has made a model call (the view's agents.has_calls)."""
         return view_agents.has_calls(group, agent)
 

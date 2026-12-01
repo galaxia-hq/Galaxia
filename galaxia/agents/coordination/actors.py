@@ -57,10 +57,11 @@ from galaxia.agents.model.ports import Application, NoApplication
 from galaxia.agents.model.errors import AgentAPIError
 from galaxia.agents.model.scope import Scope
 from galaxia.agents.runtime import actions, sessions
-from galaxia.agents.store import db as store, groups as store_groups, log as agent_log, scopes as kept_scopes
+from galaxia.agents.store import agents as kept_agents, db as store, groups as store_groups, log as agent_log, \
+    scopes as kept_scopes
 from galaxia.core import home
 from galaxia.agents.model import event_types
-from galaxia.agents.model.agent import DEFAULT_HARNESS, Agent, Listed, harness_or_default
+from galaxia.agents.model.agent import Agent, DEFAULT_HARNESS, GroupId, HarnessName, Listed
 from galaxia.agents.model.home_agent import HomeAgent
 
 
@@ -123,10 +124,10 @@ class Coordination:
             self._mark_roles([row])
         return changed
 
-    def start(self, group: str, cwd: Optional[str] = None, harness: Optional[str] = None,
-              model: Optional[str] = None, alone: bool = False) -> Agent:
-        """A new coordinator agent, with no message yet: in `cwd` (else the user's home), on `harness` (else the first
-        harness that can run here, in harness_kit's order) and `model` -- a session of the group `group`, or (`alone`)
+    def start(self, group: GroupId, cwd: Optional[str], harness: HarnessName, model: Optional[str] = None,
+              alone: bool = False) -> Agent:
+        """A new coordinator agent, with no message yet: in `cwd` (else the user's home), on `harness` where it can run
+        here (else the first harness that can, in harness_kit's order) and `model` -- a session of the group `group`, or (`alone`)
         one on its own run under `group`, its `group` record and its role record put in before its first call, as an
         actor started on its own (groups.py's `start_alone`). Its scope is the application's to set (`set_scope`):
         none, it covers no one. -> it, as the store keeps it."""
@@ -138,11 +139,11 @@ class Coordination:
                                     "`ag home merge` first")
         can = sessions.available() or list(sessions.HARNESSES)
         fits = [h for h in sessions.HARNESSES if h in can]
-        harness = harness if harness in fits else fits[0] if fits else \
+        harness = harness if harness in fits else HarnessName(fits[0]) if fits else \
             harness if harness in sessions.HARNESSES else DEFAULT_HARNESS
         cwd = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
         if not alone:
-            made = self.started.create(group, cwd, "auto", harness, model, role=reaching.COORDINATOR)
+            made = self.started.create(group, cwd, "auto", harness=harness, model=model, role=reaching.COORDINATOR)
         else:
             made = self._alone(group, cwd, harness, model)
         if self.ring is not None:
@@ -150,12 +151,13 @@ class Coordination:
         threading.Thread(target=self._mark_roles, name="ag-private", daemon=True).start()   # before its first call
         return made
 
-    def _alone(self, under: str, cwd: str, harness: str, model: Optional[str]) -> Agent:
+    def _alone(self, under: str, cwd: str, harness: HarnessName, model: Optional[str]) -> Agent:
         """A new coordinator agent on its own, run under the group `under`: its `group` and `role` records put in
         before its first call."""
         if not under:
             raise reaching.CoordinationError("no group in this home to run a coordinator agent under")
-        row: Agent = self.started.create(under, cwd, "auto", harness, model, role=reaching.COORDINATOR, alone=True)
+        row: Agent = self.started.create(under, cwd, "auto", harness=harness, model=model, role=reaching.COORDINATOR,
+                                         alone=True)
         ch = row.id
         role = self._role_payload(row)
         events = [{"type": groups.GROUP, "id": f"{groups.GROUP}:{ch}:{uuid.uuid4().hex[:12]}", "properties": {"channel": ch},
@@ -199,7 +201,7 @@ class Coordination:
 
     def new(self, actor: str, text: str, cwd: Optional[str] = None, harness: Optional[str] = None,
             model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
-            group: Optional[str] = None, **app: bool) -> Dict[str, Any]:
+            group: Optional[GroupId] = None, **app: bool) -> Dict[str, Any]:
         """A new actor (module doc), in the asker's group -- a coordinator agent's on its own: `group`, one its scope
         covers whole (CoordinationError for none). `app`, {<name>: True}: the actor of a new one of that app (an app that
         starts an agent of its own: `starters`), as `galaxia actors new --<name>` asks. Where in the list it goes is the
@@ -220,7 +222,7 @@ class Coordination:
         base = self.reacher.find(sc.g, like, sc.agents) if like else None
         base = base or me
         bs = base.agent                          # its row, where it was started here
-        harness = harness_or_default(harness or base.harness or (bs.harness if bs is not None else None))
+        harness = kept_agents.harness_of(harness or base.harness or (bs.harness if bs is not None else None))
         if harness not in sessions.HARNESSES:
             raise reaching.CoordinationError(f"harness {harness!r}: one of {', '.join(sessions.HARNESSES)}")
         cwd = os.path.abspath(os.path.expanduser(cwd)) if cwd else base.cwd or (bs.cwd if bs is not None else None) \
@@ -233,7 +235,7 @@ class Coordination:
         if chosen:
             row, made = self._new_with_app(chosen[0].name, g, cwd or "", harness, model, name)
         else:
-            row = self.started.create(g, cwd or "", mode, harness, model)
+            row = self.started.create(g, cwd or "", mode, harness=harness, model=model)
             if name:
                 threading.Thread(target=_name_it, args=(g, row.id, name), daemon=True).start()
         to = HomeAgent(id=row.id, agent=row, harness=harness, cwd=row.cwd, status=status_words.IDLE, name=name or None,
@@ -247,7 +249,7 @@ class Coordination:
                                                                                  "label": chosen[0].label, **made}}
                                                   if made else {})}
 
-    def _group_for(self, sc: "reaching.Reach", group: Optional[str]) -> str:
+    def _group_for(self, sc: "reaching.Reach", group: Optional[GroupId]) -> str:
         """The group a new actor the asker starts goes in: its own -- or, a coordinator agent's on its own, `group`, one
         its scope covers whole. CoordinationError otherwise."""
         group = str(group or "").strip() or None
@@ -261,7 +263,7 @@ class Coordination:
                                     + (", ".join(reads) or "none"))
         return group
 
-    def _new_with_app(self, app: str, group: str, cwd: str, harness: str, model: Optional[str],
+    def _new_with_app(self, app: str, group: GroupId, cwd: str, harness: HarnessName, model: Optional[str],
                       name: Optional[str]) -> Tuple[Agent, Dict[str, Any]]:
         """A new instance of the app on `cwd` and its actor (the application's side's `start_app_agent`), named
         `name`, else as the app names it: (its actor's session, as the platform's table has it; {key, root})."""
@@ -276,7 +278,7 @@ class Coordination:
 
     # ---- for the application's own answers to `galaxia actors` (the list's folders: module doc)
 
-    def _rang(self, group: str) -> None:
+    def _rang(self, group: GroupId) -> None:
         """The pages told: what the list shows besides its actors' data changed (feed.py's "list")."""
         if self.ring is not None:
             self.ring(group, what="list")
@@ -298,7 +300,7 @@ class Coordination:
 
     # ---- delivering, and keeping what was sent
 
-    def _deliver(self, group: str, to: HomeAgent, body: str) -> Listed:
+    def _deliver(self, group: GroupId, to: HomeAgent, body: str) -> Listed:
         """`body` typed into the actor `to`'s terminal, as Chat sends a message (sessions.py's `send`): its session
         taken into the platform's table first, if it was not started here (`adopt`). Refused (NotAtBox), nothing typed,
         while its message box cannot take it -- a dialog or a question open in its terminal, or something typed there
@@ -316,7 +318,7 @@ class Coordination:
                                     f"typed there and not sent (the user may be at it). Nothing was typed; try again "
                                     f"in a while.", exc.box) from None
 
-    def _keep(self, group: str, sender: str, kind: str, to: HomeAgent, text: str) -> None:
+    def _keep(self, group: GroupId, sender: str, kind: str, to: HomeAgent, text: str) -> None:
         actions.record(group, sender, [{"type": ACTOR_MESSAGE, "id": f"{ACTOR_MESSAGE}:{uuid.uuid4().hex}",
                                            "payload": {"at": time.time(), "kind": kind, "to": to.id,
                                                        "to_name": to.name or (scopes.COORDINATOR_NAME if to.coordinator else None),
@@ -391,7 +393,7 @@ class Coordination:
             self.thread.join(STOP_WAIT)
 
 
-def _role_in(group: str, channel: str) -> Optional[Dict[str, Any]]:
+def _role_in(group: GroupId, channel: str) -> Optional[Dict[str, Any]]:
     """The latest `role` record's payload in the channel, as ag keeps it; None for none (or not read)."""
     conn = store.group_db(store_groups.runs_under(group))
     if conn is None:
@@ -417,7 +419,7 @@ def _message(text: Optional[str]) -> str:
     return text
 
 
-def _name_it(group: str, channel: str, name: str) -> None:
+def _name_it(group: GroupId, channel: str, name: str) -> None:
     try:
         naming.record(group, channel, name)
     except naming.NamingError:

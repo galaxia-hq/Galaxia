@@ -139,7 +139,7 @@ class OwnAgTest(OwnAgBase):
         self.assertEqual(self.decoy_ran(), "")
         again = sessions.agent_env(env)                       # an agent's own, made again: the folder once
         self.assertEqual(again["PATH"], env["PATH"])
-        actor = sessions.actor_env(Agent.from_session({"session_id": "a1"}), env)
+        actor = sessions.actor_env(Agent.from_session({"session_id": "a1", "harness": "claude"}), env)
         self.assertEqual(actor["PATH"], env["PATH"])
 
     def test_the_folder_of_this_ag_itself_is_no_other(self):

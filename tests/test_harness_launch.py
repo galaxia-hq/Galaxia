@@ -146,7 +146,7 @@ class RuntimeLaunchTest(Home):
             started.append((hook, upstream, port))
             return "http://127.0.0.1:9", True
         with unittest.mock.patch.object(HookServers, "serving", serving):
-            sid = self.s.create("g", self.work).id
+            sid = self.s.create("g", self.work, harness="claude").id
             self.s.terminal(sid, 100, 30)
             until(lambda: "fake claude ready" in self.screen(sid))
         run = self.ran()[0]
@@ -164,7 +164,7 @@ class RuntimeLaunchTest(Home):
     def test_a_launch_it_cannot_do_is_said_in_its_terminal(self):
         with open(os.path.join(platform_home.HOME, "config.toml"), "a") as fh:
             fh.write('\n[harnesses.claude]\nlauncher = "galaxia.agents.context.calls.harnesses.claude.setup.launch:ClaudeLauncher"\n')
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30)
         try:
             until(lambda: "which does not exist" in self.screen(sid))
@@ -198,7 +198,7 @@ class StubTest(Home):
             return []
 
     def test_a_terminal_runs_the_stand_in_and_nothing_real(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30)
         until(lambda: "the stub, standing in for claude" in self.screen(sid))
         said = self.stood_in()[0]
@@ -217,7 +217,7 @@ class StubTest(Home):
             text = fh.read()
         with open(sessions_conf, "w") as fh:
             fh.write(text.replace('chat = "terminal"', 'chat = "headless"'))
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hello")
         until(lambda: any(x.get("message") == "hello" for x in self.stood_in()))
         until(lambda: self.s.list()[0].agent.turns == 1)

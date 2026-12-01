@@ -16,25 +16,41 @@ phase 5 types it.
 
 import enum
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, NewType, Optional
 
 from .plain import new_list
 
 
 AgentId = str      # an agent's id: the session id its harness keeps it under (ag's channel)
+GroupId = str      # a group's name: what its agents' `group` records say, `self:<its id>` for an agent alone (group.py)
+
+#: A harness's name: "claude", "codex", "antigravity", "pi", "opencode", or one of the user's own their settings name
+#: (galaxia/agents/harnesses/registry.py). An agent's is never empty: the store gives the default to one nothing recorded.
+HarnessName = NewType("HarnessName", str)
+
+#: The harness of an agent whose harness nothing recorded (an agent from before the harness was recorded), and of a
+#: start that names none: Claude Code, the first ag ran. Given once for each: by the store, as it makes an Agent of a row
+#: or of the log (store/agents.py, store/agent_records.py), and by StartSpec, its `harness`'s default.
+DEFAULT_HARNESS = HarnessName("claude")
 
 
-COORDINATOR = "coordinator"      # the role of a coordinator agent (StartSpec's `role`, AgentSummary's)
-
-#: The harness an agent runs on whose harness is not known (nothing recorded it: an agent from before the harness was
-#: recorded) or not named (a start that names none): Claude Code, the first ag ran -- applied in one place,
-#: `harness_or_default`, wherever an agent's harness is read.
-DEFAULT_HARNESS = "claude"
+class Role(enum.StrEnum):
+    """An agent's role, the agent layer's own (roles.py): a coordinator; None, an agent's that has none."""
+    COORDINATOR = "coordinator"
 
 
-def harness_or_default(name: Optional[str]) -> str:
-    """The harness `name` names, else the default one (DEFAULT_HARNESS)."""
-    return name or DEFAULT_HARNESS
+COORDINATOR = Role.COORDINATOR      # the role of a coordinator agent (StartSpec's `role`, AgentSummary's)
+
+
+class RunPhase(enum.StrEnum):
+    """An agent's run phase (the glossary's): what the runtime last did with its process -- Agent.status, the store's
+    `status` column, as the runtime sets it. Not what it is doing: that is its status (state.py's StatusCode)."""
+    STARTING = "starting"          # its process starting, or its first message on its way
+    RUNNING = "running"            # a headless turn running
+    IDLE = "idle"                  # a headless turn over
+    TERMINAL = "terminal"          # its terminal open
+    STOPPED = "stopped"            # no process: never run, or its process ended well
+    FAILED = "failed"              # it could not start, or its process ended badly (`last_error` says why)
 
 
 #: What ties a process to an agent the agent layer runs, in its environment: who the agent is (the id it was started
@@ -51,21 +67,21 @@ class Driver(str, enum.Enum):
 @dataclass
 class Agent:
     id: str                        # the session's id: its channel in the log, as the agent layer started it
-    group: str                     # its group now (module doc)
-    harness: str
+    group: GroupId                 # its group now (module doc)
+    harness: HarnessName           # never empty (DEFAULT_HARNESS)
     cwd: str
     permission_mode: str
     created_at: str                # ISO, UTC
     turns: int = 0                 # how many turns it has had (0: none; it starts anew, not resumed)
-    status: str = "stopped"        # what the runtime last did with it: starting, running, idle, terminal, stopped, failed
+    status: RunPhase = RunPhase.STOPPED    # its run phase: what the runtime last did with it
     last_error: Optional[str] = None
     kept: float = 0.0              # when it was closed and kept to open again (0: not)
     model: Optional[str] = None
     started_as: Optional[str] = None   # the id it was started under, where its harness keeps it under another
     ended: float = 0.0             # when its process last ended (0: it runs, or never ran)
-    role: Optional[str] = None     # COORDINATOR or None
+    role: Optional[Role] = None    # COORDINATOR or None
     harness_id: Optional[str] = None   # the harness's own id for it, where that is not `id`
-    started_in: str = ""           # the group it was started in (module doc)
+    started_in: GroupId = ""       # the group it was started in (module doc)
 
     @property
     def coordinator(self) -> bool:
@@ -73,25 +89,25 @@ class Agent:
 
     @classmethod
     def from_session(cls, s: Dict[str, Any]) -> "Agent":
-        """The agent AgentAPI's `session` gave as `s` (`session`'s inverse: the wire's, until step 20c's phase 5): its
-        role the agent layer's own (roles.py's `kept`), the fields it lacks their defaults."""
+        """The agent AgentAPI's `session` gave as `s` (`session`'s inverse): its harness the one it names (never empty:
+        the store's), its role the agent layer's own (roles.py's `kept`), the fields it lacks their defaults."""
         from .roles import kept
         role = kept(s.get("role"))
         group = str(s.get("gatherer") or "")
-        return cls(id=s["session_id"], group=group, harness=s.get("harness") or "", cwd=s.get("cwd") or "",
+        return cls(id=s["session_id"], group=group, harness=HarnessName(s["harness"]), cwd=s.get("cwd") or "",
                    permission_mode=s.get("permission_mode") or "auto", created_at=s.get("created_at") or "",
-                   turns=s.get("turns") or 0, status=s.get("status") or "stopped", last_error=s.get("last_error"),
-                   kept=s.get("kept") or 0, model=s.get("model"), started_as=s.get("started_as"),
-                   ended=s.get("ended") or 0, role=role,
+                   turns=s.get("turns") or 0, status=RunPhase(s.get("status") or RunPhase.STOPPED),
+                   last_error=s.get("last_error"), kept=s.get("kept") or 0, model=s.get("model"),
+                   started_as=s.get("started_as"), ended=s.get("ended") or 0, role=role,
                    harness_id=s.get("harness_id"), started_in=group)
 
     def session(self) -> Dict[str, Any]:
-        """The agent as AgentAPI's `session` gives it (module doc)."""
+        """The agent as AgentAPI's `session` gives it (module doc): its enums their words."""
         return {"session_id": self.id, "gatherer": self.group, "harness": self.harness, "cwd": self.cwd,
                 "permission_mode": self.permission_mode, "created_at": self.created_at, "turns": self.turns,
-                "status": self.status, "last_error": self.last_error, "kept": self.kept, "model": self.model,
+                "status": self.status.value, "last_error": self.last_error, "kept": self.kept, "model": self.model,
                 "started_as": self.started_as, "ended": self.ended,
-                "role": self.role,
+                "role": self.role.value if self.role is not None else None,
                 "harness_id": self.harness_id}
 
     def ids(self) -> List[str]:

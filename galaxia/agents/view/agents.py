@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.errors import NotFound
-from galaxia.agents.model.agent import NOTHING_RUNNING, Listed
+from galaxia.agents.model.agent import GroupId, HarnessName, Listed, NOTHING_RUNNING
 from galaxia.agents.api.types import AgentId, Harness
 from galaxia.agents.runtime import sessions as runtime
 from galaxia.agents.store import db as store, groups as store_groups, home_reads
@@ -71,12 +71,12 @@ def group_names() -> List[str]:
     return store_groups.group_names()
 
 
-def has_calls(group: str, agent: AgentId) -> bool:
+def has_calls(group: GroupId, agent: AgentId) -> bool:
     """Whether the agent has made a model call (sessions.py's `_has_calls`): its harness has saved it then."""
     return runtime._has_calls(group, agent)
 
 
-def runs_under(group: str) -> str:
+def runs_under(group: GroupId) -> str:
     """The group ag runs a write of `group`'s under (groups.py's `runs_under`): `group` -- or, an agent on its own's
     (`self:<id>`), the group it left: ag keeps a log for the home's groups alone."""
     return store_groups.runs_under(group)
@@ -87,7 +87,7 @@ def harnesses() -> List[Harness]:
     whether it runs in a terminal and headless; harness_kit's DEFAULT first, the one `start` takes for none."""
     out = []
     for name in sorted(runtime.available(), key=lambda n: n != kinds.DEFAULT):
-        h = kinds.get(name)
+        h = kinds.get(HarnessName(name))
         if h is not None:
             out.append(Harness(name=name, label=h.label or name, default=name == kinds.DEFAULT,
                                terminal=h.runs_in_terminal, headless=bool(h.headless)))
@@ -95,8 +95,8 @@ def harnesses() -> List[Harness]:
 
 
 def models(harness: str) -> Dict[str, Any]:
-    """As the harness lists them (sessions.py's `models`)."""
-    return runtime.models(harness)
+    """As the harness lists them (sessions.py's `models`): `harness` the wire's, named."""
+    return runtime.models(HarnessName(harness))
 
 
 def start_options() -> Dict[str, Any]:
@@ -129,11 +129,11 @@ def harness_info() -> Dict[str, dict]:
                              "stopped": dict(i.stopped_says), "ask_says": dict(i.ask_says),
                              "asks_shown_again": i.asks_shown_again, "reply_block": i.reply_block, "mcp": i.mcp,
                              "memory_folder": i.memory_folder, "saves": dict(i.saves)}
-                         for n in registry.load() for p in [registry.get(n)] if p is not None for i in [p.info]}
+                         for n in registry.load() for p in [registry.get(HarnessName(n))] if p is not None for i in [p.info]}
     return _HARNESS_INFO
 
 
-def has_conversation(group: str, channel: str) -> bool:
+def has_conversation(group: GroupId, channel: str) -> bool:
     """Whether `group` holds a conversation of the agent `channel` (the store's home_reads.py `has_conversation`): a
     model call of it, or an event of its conversation. sqlite3.Error: the database could not be read."""
     conn = store.group_db(group)
@@ -145,7 +145,7 @@ def has_conversation(group: str, channel: str) -> bool:
         conn.close()
 
 
-def app_records(conn, group: Optional[str], types: Sequence[str]) -> List[home_reads.AppRecordRead]:
+def app_records(conn, group: Optional[GroupId], types: Sequence[str]) -> List[home_reads.AppRecordRead]:
     """The records of `types` (some of APP_RECORDS) the app host kept of the group's app instances, oldest first
     (the store's home_reads.py `app_records`): what the application reads an instance's state from, as `_status` reads an
     agent's from its facts -- its notifications, sent and not settled since, its instance not closed
@@ -155,7 +155,7 @@ def app_records(conn, group: Optional[str], types: Sequence[str]) -> List[home_r
     return home_reads.app_records(conn, types, mine)
 
 
-def _instances_of(conn, group: str) -> set:
+def _instances_of(conn, group: GroupId) -> set:
     """The app instances in `gatherer` now, by id (placement.py's `apps`): opened in it, or moved to it since -- as the
     app host reads them, so a notification is listed in the group that lists its app."""
     return placement.of(conn).instances(group)

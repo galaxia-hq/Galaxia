@@ -24,6 +24,7 @@ from galaxia.agents.model.errors import Invalid, NotFound, Refused
 from galaxia.agents.api.types import AgentId, Covering, Scope, Version
 from galaxia.agents.model import scope as domain_scope
 from galaxia.agents.model.plain import plain
+from galaxia.agents.model.agent import GroupId
 from .parts import AgentParts
 from .today import today_errors
 
@@ -68,7 +69,7 @@ class OrganizationCalls:
         _ring(self.parts)
         return made
 
-    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Dict[str, Any]:
+    def move(self, agents: Sequence[AgentId], group: GroupId, *, source: Optional[str] = None) -> Dict[str, Any]:
         """groups.py's `move`: the agents of `source` moved to `group` -- the rest of each one's task, and the apps that
         go with them, too -> {actors, apps, joined, from, to}."""
         if source is None:
@@ -86,7 +87,7 @@ class OrganizationCalls:
         _ring(self.parts)
         return merged
 
-    def split_group(self, group: str, agents: Sequence[AgentId], into: Optional[str], *,
+    def split_group(self, group: GroupId, agents: Sequence[AgentId], into: Optional[str], *,
                     settings: bool = False) -> Dict[str, Any]:
         """The agents of `group` made a group of their own, named after `into` (what the reader calls it, as
         `make_group`'s `as_title`), the rest of their tasks with them (groups.py's `split`) -- `settings`: given
@@ -144,7 +145,7 @@ class OrganizationCalls:
 
     # -- transitional (module doc) --------------------------------------------------------------------------------------
 
-    def move_plan(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None) -> Dict[str, Any]:
+    def move_plan(self, agents: Sequence[AgentId], group: GroupId, *, source: Optional[str] = None) -> Dict[str, Any]:
         """What `move` would do, nothing done, for the page to ask first (groups.py's `plan`): {actors, from, to,
         before, after, apps}."""
         if source is None:

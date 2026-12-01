@@ -6,13 +6,14 @@ library only."""
 from dataclasses import dataclass
 from typing import Optional
 
+from .agent import GroupId
 from .plain import Base
 
 
 @dataclass
 class Job(Base):
     id: str
-    group: str
+    group: GroupId
     purpose: str                    # what the call is logged as
     agent: Optional[str]            # the agent it is put to too, where one is named
     prompt_tokens: int              # its prompt's characters / 4

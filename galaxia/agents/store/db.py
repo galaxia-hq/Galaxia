@@ -35,6 +35,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Generator, Iterable, Iterator, List, Optional, Sequence, Set, Tuple, Union
 
+from galaxia.agents.model.agent import GroupId
+
 from galaxia.core import home
 from galaxia.core import home as own
 
@@ -239,7 +241,7 @@ def _tidy(conn: sqlite3.Connection, changed: Iterable[Table], *groups: str) -> N
                 t.tidy(conn, g)
 
 
-def move_actors(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[str],
+def move_actors(conn: sqlite3.Connection, group: GroupId, to: str, actors: Sequence[str],
                 within: Optional[Sequence[str]] = None) -> None:
     """In `conn`'s transaction: the rows of `actors` (channels, and so session ids) moved from the group `gatherer` to
     `to`, in every table that keeps any -- of those the modules of the packages `within` declared (None: every
@@ -260,7 +262,7 @@ def move_actors(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[
     _tidy(conn, changed, group, to)
 
 
-def merge_group(conn: sqlite3.Connection, group: str, to: str, within: Optional[Sequence[str]] = None) -> None:
+def merge_group(conn: sqlite3.Connection, group: GroupId, to: str, within: Optional[Sequence[str]] = None) -> None:
     """In `conn`'s transaction: every table's rows of the group `gatherer`, merged into `to`, as each says -- of the
     tables the modules of the packages `within` declared (None: every one) (module doc)."""
     changed: List[Table] = []
@@ -277,7 +279,7 @@ def merge_group(conn: sqlite3.Connection, group: str, to: str, within: Optional[
     _tidy(conn, changed, to)
 
 
-def discard_actor(conn: sqlite3.Connection, group: str, actor: str) -> None:
+def discard_actor(conn: sqlite3.Connection, group: GroupId, actor: str) -> None:
     """In `conn`'s transaction: every row kept of the actor `actor` of `gatherer`, gone (module doc)."""
     changed: List[Table] = []
     for t in list(_present(conn)):

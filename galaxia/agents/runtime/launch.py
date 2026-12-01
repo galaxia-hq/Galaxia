@@ -37,7 +37,7 @@ from urllib.parse import urlsplit
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import launching, stub
 from galaxia.agents.model.ports import EDIT
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, HarnessName
 from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR
 from galaxia.agents.model.ports import Contributions, ToolServer
 from galaxia.agents.runtime import edit_guard
@@ -47,7 +47,6 @@ from galaxia.core import home
 from galaxia.agents.context.settings import agents as home_settings   # the settings, read anew at each call
 from galaxia.utils.terminal import ptys
 from galaxia.core.home import agent_bin_folder as bin_folder
-from galaxia.agents.model.agent import harness_or_default
 from galaxia.agents.harnesses import registry
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination's reach.py,
@@ -239,7 +238,7 @@ def entry_env(harness: str) -> Dict[str, str]:
     return launching.extra_env(entry) if isinstance(entry, dict) and isinstance(entry.get("env"), dict) else {}
 
 
-def picks_id(harness: Optional[str]) -> bool:
+def picks_id(harness: Optional[HarnessName]) -> bool:
     """Whether `harness` picks its session's id itself, at its first call (its class's `picks_session_id`: codex's
     thread, agy's conversation): a session started here is kept under one of ours all the same (its launch's channel),
     its harness's own id named by that call (sessions.py's `own_id`)."""
@@ -271,7 +270,7 @@ def instructions(s: Agent, told: Optional[Callable[[str, str], str]]) -> Optiona
 def taken_tools(given: Contributions, s: Agent) -> List[ToolServer]:
     """The tool servers the agent `s` is given (`given`) that its harness takes, as MCP servers
     (harness_kit's `mcp_args`)."""
-    h = harnesses.get(harness_or_default(s.harness))
+    h = harnesses.get(s.harness)
     if h is None:
         return []
     return [server for server in given.tools if h.mcp_args(server.name, server.url) is not None]
@@ -285,7 +284,7 @@ def contributed_args(given: Contributions, s: Agent) -> List[str]:
     is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or, given a
     url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no rules
     for."""
-    h = harnesses.get(harness_or_default(s.harness))
+    h = harnesses.get(s.harness)
     if h is None:
         return []
     out: List[str] = []

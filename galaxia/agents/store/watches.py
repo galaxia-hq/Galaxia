@@ -17,6 +17,7 @@ import time
 from typing import Any, List, Optional
 
 from galaxia.agents.model.watch import Watch
+from galaxia.agents.model.agent import GroupId
 
 from . import db
 
@@ -49,7 +50,7 @@ def _db() -> sqlite3.Connection:
     return db.write("watches", rows=True)
 
 
-def add(group: str, watcher: str, target: str, note: str = "", seen_running: bool = False,
+def add(group: GroupId, watcher: str, target: str, note: str = "", seen_running: bool = False,
         created: Optional[float] = None) -> int:
     """A new watch, waiting -> its number."""
     conn = _db()

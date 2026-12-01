@@ -365,7 +365,7 @@ class TypedTest(SessionsBase):
         return "".join(x["typed"] for x in self.logged() if "typed" in x)
 
     def started(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: "fake terminal" in self.s.output(sid, -1)[0].decode("utf-8", "replace"))
         self.sid = sid

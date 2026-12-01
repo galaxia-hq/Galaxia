@@ -260,7 +260,7 @@ class GroupsCallsTest(unittest.TestCase):
     def crew(self, group, created, alone=False):
         """A coordinator agent of `group` (on its own, run under it), made at `created`."""
         sid = f"k-{group}-{created}"
-        self.registry.create(group, "/", role=COORDINATOR, alone=alone)
+        self.registry.create(group, "/", role=COORDINATOR, alone=alone, harness="claude")
         row = max(self.registry.list(), key=lambda r: r.agent.created_at).agent
         conn = agent_store.write("sessions")                     # (the agent layer's table, as a test makes it)
         try:

@@ -5,11 +5,13 @@ Standard library only."""
 from dataclasses import dataclass
 from typing import Optional
 
+from .agent import GroupId
+
 
 @dataclass(frozen=True)
 class Watch:
     id: int                        # its number, as `galaxia actors watches` lists it
-    group: str                     # the watcher's group when it asked
+    group: GroupId                 # the watcher's group when it asked
     watcher: str                   # who asked
     target: str                    # whom it watches
     note: str = ""

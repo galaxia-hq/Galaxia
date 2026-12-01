@@ -42,8 +42,10 @@ def start(agents, body: dict) -> dict:
     codex) -> the session. `alone`: an actor on its own from its start, run under `gatherer` (groups.py's
     `start_alone`). By keyword: `start_alone` and `create` take their options in different orders."""
     spec = StartSpec(group=str(body.get("gatherer") or ""), cwd=str(body.get("cwd") or ""),
-                     harness=str(body.get("harness") or ""), model=str(body.get("model") or "") or None,
+                     model=str(body.get("model") or "") or None,
                      permission_mode=str(body.get("permission_mode") or "auto"), alone=bool(body.get("alone")))
+    if body.get("harness"):
+        spec.harness = str(body["harness"])        # (none named: StartSpec's default)
     return agents.session(agents.start(spec).agent)
 
 

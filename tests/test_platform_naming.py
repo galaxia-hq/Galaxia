@@ -235,7 +235,7 @@ class TerminalRenameTest(SessionsBase):
         return "".join(x["typed"] for x in self.logged() if "typed" in x)
 
     def open_terminal(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: b"fake terminal" in (self.s.output(sid, -1) or (b"",))[0])
         return sid
@@ -264,7 +264,7 @@ class TerminalRenameTest(SessionsBase):
         self.assertEqual(self.s.rename_due([sid]), [])
 
     def test_nothing_held_without_its_terminal(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.assertFalse(self.s.rename(sid, "/rename X"))
         self.assertEqual(self.s.renames, {})
 
@@ -317,7 +317,7 @@ class EndpointTest(SessionsBase):
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
     @socket_mode.in_process('the sessions (Sessions.create, .terminal), called')
     def test_a_session_in_the_platform_s_terminal_is_told_once_idle(self):
-        sid = agent_parts(self.httpd.agent_api).sessions.create("g", self.work).id
+        sid = agent_parts(self.httpd.agent_api).sessions.create("g", self.work, harness="claude").id
         agent_parts(self.httpd.agent_api).sessions.terminal(sid, 100, 30)
         with unittest.mock.patch.object(ClaudeCode, "record_path", lambda self, session, cwd=None, config=None: None):
             code, got = self.post({"gatherer": "g", "channel": sid, "name": "Keeper", "harness": "claude"})

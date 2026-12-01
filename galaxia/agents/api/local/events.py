@@ -12,6 +12,7 @@ from typing import Any, Callable, Optional, Sequence
 
 from galaxia.agents.api.types import AgentId, AgentNow, EventPage
 from galaxia.agents.view import events as view_events, home as view_home
+from galaxia.agents.model.agent import GroupId
 
 from .parts import AgentParts
 
@@ -20,7 +21,7 @@ class EventsCalls:
     _given: Callable[[], Any]                               # LocalAgentAPI's
     parts: AgentParts
 
-    def events(self, agent: AgentId, *, group: str, after: int = 0, before: Optional[int] = None,
+    def events(self, agent: AgentId, *, group: GroupId, after: int = 0, before: Optional[int] = None,
                types: Optional[Sequence[str]] = None, skip: Optional[Sequence[str]] = None,
                turns: Optional[int] = None, limit: int = view_events.LIMIT,
                preview: Optional[int] = view_events.PREVIEW, stored: bool = False,
@@ -31,10 +32,10 @@ class EventsCalls:
                                   limit=limit, preview=preview, stored=stored, reads_after=reads_after, cwd=cwd,
                                   calls=calls)
 
-    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Any:
+    def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: GroupId) -> Any:
         """One value of an event, whole (the view's events.event_body)."""
         return view_events.event_body(group, agent, row, path)
 
-    def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
+    def agent_now(self, agent: AgentId, *, group: GroupId) -> AgentNow:
         """What is the agent's own now beside its events (the view's status.agent_now)."""
         return view_home.agent_now(self.parts.sessions, group, agent, self._given())

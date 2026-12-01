@@ -73,7 +73,7 @@ from typing import Dict, List, Optional, Tuple
 from .base import (MODELS, USERS, Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower,  # noqa: F401 - the
                    Harness, InstructionsError, Kind, Named, Part, RenameError, SaveError, Shape, ToolCall, TrustError,
                    ToolResult, follow)  # package's API
-from galaxia.agents.model.agent import DEFAULT_HARNESS
+from galaxia.agents.model.agent import DEFAULT_HARNESS, HarnessName
 
 from .agy import Agy
 from .claude import Claude
@@ -82,8 +82,8 @@ from .opencode import Opencode
 from .pi import Pi
 
 HARNESSES: Dict[str, Harness] = {h.name: h for h in (Claude(), Codex(), Agy(), Pi(), Opencode())}
-#: The harness a session that names none ran on: the model's (agent.py's DEFAULT_HARNESS, applied by its
-#: `harness_or_default`).
+#: The harness of an agent nothing recorded one for, and of a start that names none: the model's (agent.py's
+#: DEFAULT_HARNESS, given by the store and by StartSpec).
 DEFAULT = DEFAULT_HARNESS
 
 
@@ -94,7 +94,7 @@ def runnable() -> List[str]:
     return [n for n, h in load().items() if h.runs_in_terminal]
 
 
-def get(name: Optional[str]) -> Optional[Harness]:
+def get(name: Optional[HarnessName]) -> Optional[Harness]:
     """The harness named `name` ("claude", "codex", "antigravity", or one of the user's own its settings name: the
     registry's, registry.py); None for none."""
     from .registry import harness

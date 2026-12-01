@@ -28,7 +28,7 @@ from typing import Any, Callable, Dict, List, Optional
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses.base import AT_DENY, AT_OPTION, Box
 from galaxia.utils.terminal.screen import Screen
-from galaxia.agents.model.agent import Agent, Answered
+from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName
 
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.runtime.errors import NotAtBox, SessionError
@@ -96,8 +96,8 @@ class Terminal(ptys.Pty):
         self.prompted = 0.0             # when it was started with its first message on its command line: a stop key
         #                                 waits until the harness has begun that turn (`unsent`)
         self.session_id = ""            # the session it runs, its harness and group, as it was started
-        self.harness: Optional[str] = None
-        self.group: Optional[str] = None
+        self.harness: Optional[HarnessName] = None
+        self.group: Optional[GroupId] = None
         self.row: Callable[[], Optional[Agent]] = lambda: None   # the session's agent now, while this is its terminal
         self.ahead: Callable[[], bool] = lambda: False   # whether the platform's own keys are handed to its runner and
         #                                 not typed yet -- a message, an answer, keys: a stop key waits for them (`type`)
@@ -280,7 +280,7 @@ class Terminal(ptys.Pty):
     def box(self) -> Optional[str]:
         """What a message typed into it now would go into, as its screen shows (harness_kit's `box`): a Box; None where
         that is not known -- a harness with no rule for it, a screen not drawn yet, or one not read."""
-        h = harnesses.get(self.harness or "")
+        h = harnesses.get(self.harness)
         if not self.redrawn.is_set():                    # its screen read from what was kept: not known yet
             return None
         with self.screen_lock:
@@ -294,7 +294,7 @@ class Terminal(ptys.Pty):
     def dialog(self, menus: bool = False) -> Optional[dict]:
         """The permission dialog its screen shows now (harness_kit's `permission_shown`) -- or, with `menus`, a menu its
         harness shows as it starts (`menu_shown`, marked `menu`); None: none, or not known."""
-        h = harnesses.get(self.harness or "")
+        h = harnesses.get(self.harness)
         if not self.redrawn.is_set():
             return None
         with self.screen_lock:
@@ -397,7 +397,7 @@ class Terminal(ptys.Pty):
     def undrawn(self) -> bool:
         """Whether its harness reads its message box from its screen (its class's `box`) and its screen has nothing on
         it yet: its process not launched, or not drawn -- what is typed then may be lost as it takes its terminal."""
-        h = harnesses.get(self.harness or "")
+        h = harnesses.get(self.harness)
         if h is None or type(h).box is harnesses.Harness.box:
             return False
         with self.screen_lock:
@@ -570,7 +570,7 @@ class Terminal(ptys.Pty):
                 raise SessionError(f"its cursor is not on the option picked ({got and got['options'][got['cursor']]!r})")
             time.sleep(0.1)
 
-    def watch_closing(self, group: Optional[str], sent: Answered, shown: Optional[Dict[str, Any]] = None) -> None:
+    def watch_closing(self, group: Optional[GroupId], sent: Answered, shown: Optional[Dict[str, Any]] = None) -> None:
         """Once a permission's keys are in: its dialog (`shown`) gone from its screen within CLOSE_SECONDS settles it --
         recorded in `gatherer` (actions.py's `ask_settled`), `sent` (the answer) marked `closed`, the page told. The tool
         it allowed may run long before its harness calls its model again, which settles it too. Its dialog still shown

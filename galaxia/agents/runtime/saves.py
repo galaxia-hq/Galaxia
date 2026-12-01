@@ -20,7 +20,7 @@ import re
 from typing import Optional
 
 from galaxia.agents import harnesses
-from galaxia.agents.model.agent import harness_or_default
+from galaxia.agents.model.agent import HarnessName
 #: Where a record can be saved: one directory's sessions, or every session of this user.
 TARGETS = ("dir", "user")
 SUFFIX = ".ag-platform"            # a file is written whole beside where it goes, then put in place
@@ -58,12 +58,12 @@ def _hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def plan(kind: str, made: dict, target: str, directory: str = "", harness: Optional[str] = None) -> dict:
+def plan(kind: str, made: dict, target: str, directory: str, harness: HarnessName) -> dict:
     """What saving `made`, a `kind` ("agents", "memory", "skill": harness_kit's `saves`), at `target` where `harness`
-    (else harness_kit's DEFAULT) reads it writes, as it would be written now (module doc): {files: [{path, action
+    reads it writes, as it would be written now (module doc): {files: [{path, action
     (create / append / replace), text (what the file gets: all of it, or what is added at its end)}], where, note (what
     may keep it from being read, or ""), home (the harness's folder, for every directory), harness, version}."""
-    h = harnesses.get(harness_or_default(harness))
+    h = harnesses.get(harness)
     if h is None:
         raise SaveRefused(f"no harness {harness!r}")
     if kind not in h.saves:
@@ -92,8 +92,7 @@ def plan(kind: str, made: dict, target: str, directory: str = "", harness: Optio
             "harness": h.name, "version": version}
 
 
-def save(kind: str, made: dict, target: str, directory: str = "", harness: Optional[str] = None,
-         version: str = "") -> dict:
+def save(kind: str, made: dict, target: str, directory: str, harness: HarnessName, version: str = "") -> dict:
     """`made` saved where `harness` reads it (module doc): {saved: [paths], where}. Without `version`, the plan alone
     (`plan`). Refused when the plan no longer says what the reader saw: a file changed since. Each file is written
     whole to a file beside it, then put in place."""

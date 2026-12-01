@@ -393,7 +393,7 @@ class TypedTest(SessionsBase):
         return [x["typed"] for x in self.logged() if "typed" in x]
 
     def started(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: "fake terminal" in self.s.output(sid, -1)[0].decode("utf-8", "replace"))
         return sid
@@ -429,7 +429,7 @@ class TypedTest(SessionsBase):
         self.until(lambda: self.typed() == ["1"])
 
     def test_no_terminal_here_no_answer(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         with self.assertRaisesRegex(sessions.SessionError, "doesn't run this session's terminal"):
             typed_asks.answer(self.s, sid, ask(COLOR), {"answers": [{"options": [0]}]})
 

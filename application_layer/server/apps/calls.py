@@ -424,9 +424,10 @@ def _start(c: _Ctx, a: dict) -> str:
     where = a.get("folder") or c.inst.folder
     if not where or not os.path.isdir(where):
         raise AppError(f"agents.start: which folder it works in{f' ({where}: no such folder)' if where else ''}", 400)
-    agent = c.agents.start(StartSpec(group=c.inst.gatherer, cwd=os.path.realpath(where),
-                                     harness=a.get("harness") or "", model=a.get("model"),   # "": the default
-                                     name=a.get("name"))).agent
+    spec = StartSpec(group=c.inst.gatherer, cwd=os.path.realpath(where), model=a.get("model"), name=a.get("name"))
+    if a.get("harness"):
+        spec.harness = a["harness"]                    # (none named: StartSpec's default)
+    agent = c.agents.start(spec).agent
     c.host.agents.send(c.inst.gatherer, agent, text, sender=c.app)
     return agent
 

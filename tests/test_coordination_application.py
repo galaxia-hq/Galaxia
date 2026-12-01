@@ -75,7 +75,7 @@ class FakeApplication:
         self.asked.append((app, group, cwd, harness, model, name))
         if self.refusal:
             raise Refused(self.refusal)
-        row = self.started.create(group, cwd, "auto", harness, model)
+        row = self.started.create(group, cwd, "auto", harness=harness, model=model)
         self.own[row.id] = (app, "i1")                  # (the application's record of whom its instance was started for)
         return AppAgent(agent=row.id, instance="i1", directory=cwd)
 

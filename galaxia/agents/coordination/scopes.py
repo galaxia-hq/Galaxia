@@ -37,7 +37,7 @@ import os
 from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
 from galaxia.agents.coordination.errors import CoordinationError
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, GroupId
 from galaxia.agents.model.agent import COORDINATOR
 from galaxia.agents.model.scope import Scope
 from galaxia.agents.store import groups as store_groups, scopes as kept_scopes
@@ -47,7 +47,7 @@ from galaxia.agents.model.group import ALONE as ALONE, alone  # an agent on its 
 EMPTY = Scope()
 
 
-def unset(group: Optional[str]) -> Scope:
+def unset(group: Optional[GroupId]) -> Scope:
     """The scope of a coordinator agent in `group` whose scope was never set (module doc)."""
     return EMPTY if alone(group) or not group else Scope(groups=[str(group)], label=str(group))
 
@@ -73,7 +73,7 @@ class Scopes:
 
     # ---- covering
 
-    def covers(self, scope: Scope, agent: str, group: Optional[str], started_as: Optional[str] = None) -> bool:
+    def covers(self, scope: Scope, agent: str, group: Optional[GroupId], started_as: Optional[str] = None) -> bool:
         if scope.all and group and not alone(group):
             return True
         if group and group in scope.groups:
@@ -106,7 +106,7 @@ class Scopes:
         got = self.nearest_first(ids)
         return got[0] if got else None
 
-    def over(self, agent: str, group: Optional[str], started_as: Optional[str] = None) -> List[str]:
+    def over(self, agent: str, group: Optional[GroupId], started_as: Optional[str] = None) -> List[str]:
         """The coordinator agents whose scopes cover the agent (not it), nearest first."""
         return self.nearest_first(c for c in self.coordinators if c != agent and self.covers(self.of(c), agent, group,
                                                                                              started_as))
@@ -134,7 +134,7 @@ INSTRUCTIONS_FILE = "coordinator.md"     # what the coordinator agent is told (`
 INSTRUCTIONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), INSTRUCTIONS_FILE)
 
 
-def _kind(scope: Scope, group: str) -> str:
+def _kind(scope: Scope, group: GroupId) -> str:
     """What a coordinator agent's scope is over, for its words alone (`instructions`, its name): "all"; "groups", one
     on its own (it was started so over several groups); "group", one whose scope covers its group whole; else "part"
     (part of its group: the actors the application listed)."""
@@ -145,7 +145,7 @@ def _kind(scope: Scope, group: str) -> str:
     return "group" if group in scope.groups else "part"
 
 
-def _described(scope: Scope, group: str, reads: List[str]) -> str:
+def _described(scope: Scope, group: GroupId, reads: List[str]) -> str:
     """A scope at more length, for a coordinator agent's instructions: 'the scope Figures, in the group paper'."""
     kind, label = _kind(scope, group), scope.label
     if scope.empty():
@@ -160,7 +160,7 @@ def _described(scope: Scope, group: str, reads: List[str]) -> str:
     return f"the scope {own}, in the group {group}"
 
 
-def coordinator_name(scope: Scope, group: str, titles: Dict[str, str]) -> str:
+def coordinator_name(scope: Scope, group: GroupId, titles: Dict[str, str]) -> str:
     """A coordinator agent's name, after its scope: "Figures coordinator" (its label's last name), "Paper coordinator"
     (over its group whole: the group's title, `titles`'s), "Everything coordinator"."""
     kind = _kind(scope, group)
@@ -183,7 +183,7 @@ def names(rows: Iterable[Agent], titles: Dict[str, str]) -> Dict[str, str]:
     return {r.id: coordinator_name(sc.of(r.id), str(r.group or ""), titles) for r in coordinators}
 
 
-def instructions(group: str, channel: Optional[str] = None) -> str:
+def instructions(group: GroupId, channel: Optional[str] = None) -> str:
     """What the coordinator agent of the session `channel` in `gatherer` is told, on every run, besides its harness's
     own instructions: the INSTRUCTIONS file -- the home's own (<home>/agent_layer/gatherer_agent.md: the store's
     own.py), else the platform's -- read anew for each run, so a change to it is what the next run is told. In it, its

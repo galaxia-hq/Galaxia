@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.agent import Agent, Answered, Listed, Running, SentMessage  # noqa: E402
+from galaxia.agents.store.agents import harness_of  # noqa: E402
 
 #: What the runtime holds of a session beside its row (the model's Running), as the wire names it.
 RUNNING = ("queued", "terminal", "answer", "typed", "stopped_at", "shown", "box", "fullscreen", "pid", "since", "sent")
@@ -14,8 +15,8 @@ RUNNING = ("queued", "terminal", "answer", "typed", "stopped_at", "shown", "box"
 
 def listed(row: dict) -> Listed:
     """The session `row` says (its fields as AgentAPI's `session` names them; a row with none of the runtime's -- the
-    store's alone -- has no Running)."""
-    agent = Agent.from_session({"session_id": "", **row})
+    store's alone -- has no Running). A row naming no harness, as the store gives it: the default (its `harness_of`)."""
+    agent = Agent.from_session({"session_id": "", **row, "harness": harness_of(row.get("harness"))})
     if not any(k in row for k in RUNNING):
         return Listed(agent)
     answer = row.get("answer")

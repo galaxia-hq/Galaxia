@@ -76,8 +76,10 @@ def start(agents: AgentAPI, host, app: str, gatherer: str, cwd: str, harness: st
         raise AppError(f"no directory {cwd}")
     inst = host.open(app, gatherer, cwd, {}, by="user")
     try:
-        agent = agents.start(StartSpec(group=gatherer, cwd=cwd, harness=harness, model=model,
-                                       permission_mode="auto")).agent
+        spec = StartSpec(group=gatherer, cwd=cwd, model=model, permission_mode="auto")
+        if harness:
+            spec.harness = harness                     # (none named: StartSpec's default)
+        agent = agents.start(spec).agent
     except AgentAPIError as exc:
         host.close_instance(gatherer, inst.id)
         raise AppError(str(exc)) from None
@@ -120,8 +122,10 @@ class Messenger:
     def start(self, host, instance: Instance, text: str, name: str, harness: Optional[str], model: Optional[str],
               cwd: str) -> str:
         try:
-            agent = self.agents.start(StartSpec(group=instance.gatherer, cwd=cwd, model=model, permission_mode="auto",
-                                                harness=harness or "")).agent      # "": the default
+            spec = StartSpec(group=instance.gatherer, cwd=cwd, model=model, permission_mode="auto")
+            if harness:
+                spec.harness = harness                 # (none named: StartSpec's default)
+            agent = self.agents.start(spec).agent
         except AgentAPIError as exc:
             raise AppError(str(exc)) from None
         own_agents.put(agent, instance.app, instance.id)                   # the instance's own agent

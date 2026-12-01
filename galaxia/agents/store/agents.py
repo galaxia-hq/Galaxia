@@ -15,12 +15,13 @@ platform's own database, dropping them here.)
 
 Nothing else reads or writes this table: the agent layer asks these calls."""
 
+import enum
 import json
 import sqlite3
 import time
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, RunPhase, DEFAULT_HARNESS, GroupId, HarnessName
 from galaxia.agents.model.roles import kept
 
 from . import db, groups, scopes
@@ -60,19 +61,29 @@ def _added(conn: sqlite3.Connection, column: str) -> None:
                      (time.time(),))
 
 
-def _stays(conn: sqlite3.Connection, group: str, to: str, actors: Sequence[str]) -> None:
+def _stays(conn: sqlite3.Connection, group: GroupId, to: str, actors: Sequence[str]) -> None:
     """An agent moved to another group: its row as it was -- the move is the log's record (module doc)."""
 
 
 db.table(TABLE, SCHEMA, added=ADDED, on_added=_added, actor="session_id", merged=db.MOVE, on_move=_stays)
 
 
+def harness_of(recorded: Optional[str]) -> HarnessName:
+    """An agent's harness as the store gives it: the one its row or its log records -- the default (the model's
+    DEFAULT_HARNESS) where nothing does, an agent from before the harness was recorded having been Claude Code's. The one
+    place an agent's harness is defaulted: its Agent made of its row (`_agent`), of its log (agent_records.py's
+    `agent_harness`), and the rules a channel's events are read by where its log names none (the view's, the
+    reducer's)."""
+    return HarnessName(recorded) if recorded else DEFAULT_HARNESS
+
+
 def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
     r: Dict[str, Any] = dict(row)
     started_in = r["group_name"]
     return Agent(id=r["session_id"], group=groups.group_of(recorded, r["session_id"], r.get("started_as")) or started_in,
-                 harness=r["harness"], cwd=r["cwd"], permission_mode=r["permission_mode"], created_at=r["created_at"],
-                 turns=r["turns"], status=r["status"], last_error=r["last_error"], kept=r.get("kept") or 0,
+                 harness=harness_of(r["harness"]), cwd=r["cwd"],
+                 permission_mode=r["permission_mode"], created_at=r["created_at"],
+                 turns=r["turns"], status=RunPhase(r["status"]), last_error=r["last_error"], kept=r.get("kept") or 0,
                  model=r.get("model"), started_as=r.get("started_as"), ended=r.get("ended") or 0,
                  role=kept(r.get("role")),
                  harness_id=r.get("harness_id"), started_in=started_in)
@@ -92,11 +103,11 @@ def add(agent: Agent) -> Agent:
     not the agent layer's own (COORDINATOR or None)."""
     if kept(agent.role) != agent.role:
         raise ValueError(f"role {agent.role!r}: an agent layer's own, or none")
-    row = {"session_id": agent.id, "group_name": agent.started_in or agent.group, "harness": agent.harness,
+    row = {"session_id": agent.id, "group_name": agent.started_in or agent.group, "harness": str(agent.harness),
            "cwd": agent.cwd, "permission_mode": agent.permission_mode, "created_at": agent.created_at,
-           "turns": agent.turns, "status": agent.status, "last_error": agent.last_error, "kept": agent.kept,
-           "model": agent.model, "started_as": agent.started_as, "ended": agent.ended, "role": agent.role,
-           "harness_id": agent.harness_id}
+           "turns": agent.turns, "status": agent.status.value, "last_error": agent.last_error, "kept": agent.kept,
+           "model": agent.model, "started_as": agent.started_as, "ended": agent.ended,
+           "role": agent.role.value if agent.role is not None else None, "harness_id": agent.harness_id}
     conn = _db()
     try:
         conn.execute(f"INSERT INTO sessions ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
@@ -137,7 +148,7 @@ def change(agent_id: str, **values: Any) -> Optional[Agent]:
         raise ValueError(f"no such field of an agent to change: {', '.join(sorted(unknown))}")
     if "role" in values and kept(values["role"]) != values["role"]:
         raise ValueError(f"role {values['role']!r}: an agent layer's own, or none")
-    columns = dict(values)
+    columns = {k: v.value if isinstance(v, enum.Enum) else v for k, v in values.items()}   # (an enum: its word)
     if columns:
         conn = _db()
         try:

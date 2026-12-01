@@ -207,7 +207,7 @@ class SessionsBase(unittest.TestCase):
 
 class TableTest(SessionsBase):
     def test_a_new_session_is_a_row(self):
-        made = self.s.create("g", self.work)
+        made = self.s.create("g", self.work, harness="claude")
         conn = sqlite3.connect(platform_home.agent_database())                                    # its own
         rows = conn.execute("SELECT session_id, group_name, harness, cwd, permission_mode, turns, status FROM sessions").fetchall()
         conn.close()
@@ -218,22 +218,22 @@ class TableTest(SessionsBase):
         for gatherer, cwd, mode in (("a b", self.work, "auto"), ("g", os.path.join(self.work, "none"), "auto"),
                                     ("g", self.work, "yolo")):
             with self.assertRaises(sessions.SessionError):
-                self.s.create(gatherer, cwd, mode)
+                self.s.create(gatherer, cwd, mode, harness="claude")
         with self.assertRaises(sessions.SessionError):
             self.s.send("no-such-session", "hi")
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         with self.assertRaises(sessions.SessionError):
             self.s.send(sid, "   ")
 
     def test_a_platform_restarted_finds_its_sessions_stopped(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s._set(sid, status="running")
         self.assertEqual([x.agent.status for x in sessions.Sessions().list()], ["stopped"])
 
 
 class AgentTest(SessionsBase):
     def test_the_first_message_starts_the_agent_through_ag(self):
-        sid = self.s.create("g", self.work, "acceptEdits").id
+        sid = self.s.create("g", self.work, "acceptEdits", harness="claude").id
         self.s.send(sid, "hello")
         self.until(lambda: self.session(sid)["turns"] == 1)
         run, said = self.logged()
@@ -249,7 +249,7 @@ class AgentTest(SessionsBase):
         self.assertTrue(os.path.exists(sessions.log_path(sid)))
 
     def test_a_send_is_kept_with_its_id_before_it_is_typed_and_recorded_with_it(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         rang = []
         self.s.on_change = lambda g, c: rang.append((g, c))
         with unittest.mock.patch.object(actions, "chat_sent") as kept, \
@@ -267,7 +267,7 @@ class AgentTest(SessionsBase):
         self.assertEqual(self.session(sid)["sent"], [x])                    # in the home's row of it too
 
     def test_a_send_that_fails_is_not_kept(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         with unittest.mock.patch.object(self.s, "_send", side_effect=sessions.SessionError("no")), \
                 unittest.mock.patch.object(actions, "chat_sent") as kept:
             with self.assertRaises(sessions.SessionError):
@@ -276,7 +276,7 @@ class AgentTest(SessionsBase):
         kept.assert_not_called()
 
     def test_an_idle_agent_closed_from_the_page_ends_and_the_next_message_resumes_it(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         with self.assertRaises(sessions.SessionError):                      # no process yet
             self.s.stop(sid)
         os.environ["FAKE_AG_DELAY"] = "0.4"
@@ -294,7 +294,7 @@ class AgentTest(SessionsBase):
     def test_one_that_ran_listed_idle_with_no_process_is_closed_now_unless_a_process_outside_has_it(self):
         """Its process ended long since, but an app's note to it after that lists it Idle (the view): its × closes it,
         its end recorded now -- not refused for want of a process."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s._set(sid, turns=1, ended=1000.0)
         with unittest.mock.patch.object(sessions, "holder", return_value={"pid": 4242, "by": "call"}):
             with self.assertRaisesRegex(sessions.SessionError, "another process"):
@@ -305,7 +305,7 @@ class AgentTest(SessionsBase):
             self.s.stop(sid)
         self.assertGreaterEqual(self.session(sid)["ended"], before)
         self.assertIsNone(self.agent(sid))                                # nothing started for it
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         os.environ["FAKE_AG_DELAY"] = "5"
         self.s.send(sid, "one")
         self.s.send(sid, "two")                                             # waits: dropped with the turn
@@ -322,7 +322,7 @@ class AgentTest(SessionsBase):
 
     def test_one_agent_takes_every_turn_and_a_message_waits_for_the_turn(self):
         os.environ["FAKE_AG_DELAY"] = "0.4"
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "one")
         self.assertEqual(session_of(self.s.send(sid, "two"))["queued"], ["two"])      # the first turn still runs
         self.until(lambda: self.session(sid)["turns"] == 2)
@@ -332,7 +332,7 @@ class AgentTest(SessionsBase):
         self.assertEqual(self.session(sid)["queued"], [])
 
     def test_the_next_message_goes_on_the_same_process_which_stops_giving_way_first(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "one")
         self.until(lambda: self.agent(sid).yielding)
         self.s.send(sid, "two")
@@ -342,7 +342,7 @@ class AgentTest(SessionsBase):
         self.assertEqual([h[-1] for h in self.held()][:3], ["--yields", "--keeps", "--yields"])
 
     def test_an_agent_gone_is_started_again_resuming_the_session(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "one")
         self.until(lambda: self.agent(sid).yielding)
         self.agent(sid).proc.terminate()                                  # taken over: stopped as it gave way
@@ -358,7 +358,7 @@ class AgentTest(SessionsBase):
         rung = []
         s = sessions.Sessions(on_change=lambda g, sid: rung.append((g, sid)))
         try:
-            sid = s.create("g", self.work).id
+            sid = s.create("g", self.work, harness="claude").id
             s.send(sid, "hello")
             self.until(lambda: next(x.agent.turns for x in s.list() if x.agent.id == sid) == 1)
         finally:
@@ -402,7 +402,7 @@ class TerminalTest(SessionsBase):
         """Once the terminal has ended, a late write -- a paste's Enter, typed a moment after the paste -- or a resize
         reaches nothing: its fd's number is free then, and whatever is opened next takes it (here a pipe's end, put
         there), a page's connection or a gatherer's database as likely."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         t = self.term(sid)
         t.hang_up()
@@ -430,7 +430,7 @@ class TerminalTest(SessionsBase):
                 os.close(fd)
 
     def test_a_terminal_runs_the_interactive_ui_through_ag_in_a_pseudo_terminal(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid, 100, 30)
         self.assertIn("fake terminal 100x30 tty=True term=xterm-256color alt=1", self.screen(sid))     # Claude Code's classic screen
         run = self.logged()[0]
@@ -444,7 +444,7 @@ class TerminalTest(SessionsBase):
         """Claude Code keeps its record of a session once its first message is entered, before any call reaches ag, and
         then refuses that session's id as a new one ("Session ID ... is already in use"): a terminal closed in that
         moment, opened again, resumes it -- else it would exit at once, each time it is opened."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         self.s.stop(sid)
         self.started(sid)                                    # no record yet: a new session still
@@ -472,7 +472,7 @@ class TerminalTest(SessionsBase):
         self.assertEqual(run["argv"][i + 1], self.session(sid)["cwd"])
 
     def test_a_terminal_asked_for_full_screen_runs_the_screen_its_settings_choose(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.assertFalse(self.session(sid)["fullscreen"])
         classic = harnesses.get("claude").screen_env(False)                  # the platform's own environment classic
         with unittest.mock.patch.dict(os.environ, classic):
@@ -482,7 +482,7 @@ class TerminalTest(SessionsBase):
         self.assertTrue(self.session(sid)["fullscreen"])
 
     def test_what_is_typed_and_the_size_reach_it_and_what_it_prints_comes_back(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid, 100, 30)
         _, at, _, _ = self.s.output(sid, -1)
         self.s.type(sid, "\x1b")                       # Esc, as typed
@@ -499,7 +499,7 @@ class TerminalTest(SessionsBase):
         return self.term(sid).size()
 
     def test_a_full_screen_whose_last_whole_drawing_is_no_longer_kept_is_drawn_again(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30, fullscreen=True)
         self.until(lambda: "fake terminal" in self.screen(sid))
         self.s.redraw(sid)                                        # all it printed is kept: nothing to draw again
@@ -519,7 +519,7 @@ class TerminalTest(SessionsBase):
         self.assertEqual(self.s.output(sid, -1)[1], at)
 
     def test_the_page_s_own_size_given_while_it_is_drawn_again_stays(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30, fullscreen=True)
         self.until(lambda: "fake terminal" in self.screen(sid))
         with unittest.mock.patch.object(terminal, "TERM_KEEP", 100):
@@ -531,7 +531,7 @@ class TerminalTest(SessionsBase):
         self.assertEqual(self.size(sid), (90, 20))
 
     def test_the_classic_screen_is_not_drawn_again(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid, 100, 30)
         with unittest.mock.patch.object(terminal, "TERM_KEEP", 100):
             self.s.type(sid, "x" * 200)
@@ -541,7 +541,7 @@ class TerminalTest(SessionsBase):
         self.assertNotIn("[resized", self.screen(sid))
 
     def test_a_message_from_another_view_is_pasted_into_it_then_entered(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         self.s.send(sid, "two\nlines")
         self.until(lambda: "[got \r]" in self.screen(sid))
@@ -554,7 +554,7 @@ class TerminalTest(SessionsBase):
     def test_a_stop_key_typed_as_a_message_goes_in_waits_for_its_enter(self):
         """Esc from the page (Chat's interrupt) while the platform pastes a message: typed after the message's Enter, not
         between them; and the session says when a key that stops a turn was last typed (`stopped_at`)."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         self.assertIsNone(self.session(sid)["stopped_at"])
         self.s.send(sid, "hello")
@@ -583,7 +583,7 @@ class TerminalTest(SessionsBase):
         its box (a dialog, a redraw: `at_box`, up to BOX_SETTLE): the key goes to the terminal at once -- answered in
         milliseconds, not behind the send -- and is held there, the send counted in the runner's `keys_ahead`: typed
         after the message and its Enter, the message whole, the turn marked stopped as before (`stopped_at`)."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         shown = time.time() + 0.4                                       # a dialog up, then the box empty
         with unittest.mock.patch.object(self.term(sid), "box",
@@ -604,7 +604,7 @@ class TerminalTest(SessionsBase):
     def test_a_stop_key_mid_send_refused_on_a_dialog_goes_in_after_the_refusal(self):
         """The send refused (its terminal shows a dialog: NotAtBox, after BOX_SETTLE): the Esc held for it goes in then --
         as it went in after the refused send's turn in the runner's queue before -- and nothing else does."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         with unittest.mock.patch.object(self.term(sid), "box", return_value=Box.AWAY):
             thread, came = self.sending(sid, "hello")
@@ -622,7 +622,7 @@ class TerminalTest(SessionsBase):
         """Keys the page typed, still with the runner (behind a send waiting on the screen), go in first: the stop key
         given to the terminal at once keeps its place after them, and after the message's Enter. (A key that is no stop
         key goes in as its command runs, which may be before the Enter the paste types a moment later: as before.)"""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         shown = time.time() + 0.3
         with unittest.mock.patch.object(self.term(sid), "box",
@@ -644,7 +644,7 @@ class TerminalTest(SessionsBase):
         """Esc from the page just after a message from Chat: while its message box holds the message still (the harness
         not started on it: it would let the key go by), the key waits; once the box is empty, it goes in. Chat's view
         is told the box after it (the session as `listed` has it: `stopped_at`, `box`)."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         self.s.send(sid, "hello")
         boxes = iter([Box.HOLDS] * 6)
@@ -657,7 +657,7 @@ class TerminalTest(SessionsBase):
         self.assertEqual((row["box"], row["stopped_at"] is not None), (Box.EMPTY, True))
 
     def test_a_stop_key_waits_for_the_box_no_longer_than_its_hold(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         self.s.send(sid, "hello")
         with unittest.mock.patch.object(self.term(sid), "box", return_value=Box.HOLDS), \
@@ -667,7 +667,7 @@ class TerminalTest(SessionsBase):
 
     def test_a_message_pasted_just_after_an_esc_is_kept_apart_from_it(self):
         """Not read with the paste's opening as one key (Alt+...)."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         self.s.type(sid, "\x1b")
         self.s.send(sid, "hi")
@@ -676,7 +676,7 @@ class TerminalTest(SessionsBase):
         self.assertEqual("".join(self.chunks()), "\x1b\x1b[200~hi\x1b[201~\r")
 
     def test_a_stop_key_typed_as_an_answer_goes_in_waits_for_it(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         self.term(sid).answering = True                                  # an answer's keys going in
         self.s.type(sid, "\x1b")
@@ -686,7 +686,7 @@ class TerminalTest(SessionsBase):
         self.until(lambda: "[got ESC]" in self.screen(sid))
 
     def test_closing_it_hangs_it_up_and_the_session_shows_stopped(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         self.s.stop(sid)
         self.until(lambda: self.session(sid)["status"] == "stopped")
@@ -696,7 +696,7 @@ class TerminalTest(SessionsBase):
             self.s.type(sid, "x")
 
     def test_once_closed_it_can_be_opened_again_straight_away_in_the_other_screen(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.started(sid)
         first = self.term(sid)
         self.s.stop(sid)                                                # returns once it has gone
@@ -708,7 +708,7 @@ class TerminalTest(SessionsBase):
         self.assertTrue(self.session(sid)["fullscreen"])
 
     def test_it_ends_the_idle_agent_first_and_is_refused_mid_turn(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hi")
         self.until(lambda: self.session(sid)["status"] == "idle")
         self.started(sid)
@@ -725,7 +725,7 @@ class TerminalTest(SessionsBase):
             self.s.terminal(sid)
 
     def test_a_platform_restarted_finds_its_terminals_stopped(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s._set(sid, status="terminal")
         self.assertEqual([x.agent.status for x in sessions.Sessions().list()], ["stopped"])
 
@@ -760,7 +760,7 @@ class ChatTerminalTest(SessionsBase):
     def test_a_stop_key_after_the_message_a_terminal_starts_with_waits_for_its_turn_s_first_call(self):
         """Esc from the page just after a message that started the terminal (its first prompt, on the command line):
         while the harness starts up, it lets the key go by -- the key waits until the turn's first call (`_began`)."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         began = []
         with unittest.mock.patch.object(terminal.Terminal, "began", lambda t: len(began) > 0):
             self.s.send(sid, "hello")
@@ -775,7 +775,7 @@ class ChatTerminalTest(SessionsBase):
         """A reader that does not take the lock (`type`'s `_unsent`, for a stop key) finds a new terminal with what it was
         started with on it from the moment it is in `terms`: its message, and when that was given on its command line.
         Looked at here in the first step after it is registered (its status set)."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         seen = []
         set_status = self.s._set
 
@@ -790,7 +790,7 @@ class ChatTerminalTest(SessionsBase):
         self.assertEqual(seen[:1], [("hello", True, True)])
 
     def test_its_turn_has_begun_once_its_first_call_is_recorded(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hello")
         self.until(lambda: "fake terminal" in self.screen(sid))
         t = self.term(sid)
@@ -820,7 +820,7 @@ class ChatTerminalTest(SessionsBase):
         conn.close()
 
     def test_a_message_opens_its_terminal_with_the_message_as_its_first_prompt(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         s = session_of(self.s.send(sid, "-p is not an option\nhere", 90, 25, fullscreen=True))
         self.assertEqual((s["terminal"], s["status"], s["fullscreen"]), (True, "terminal", True))
         self.until(lambda: "fake terminal" in self.screen(sid))
@@ -848,7 +848,7 @@ class ChatTerminalTest(SessionsBase):
         with open(os.path.join(platform_home.HOME, "config.toml"), "w") as fh:
             fh.write("[agents]\ntrust_folders = false\n")
         self.assertFalse(sessions.trusts_folders())
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid)
         self.until(lambda: "fake terminal" in self.screen(sid))
         self.assertIsNone(trusted())                                     # it asks, as before
@@ -867,7 +867,7 @@ class ChatTerminalTest(SessionsBase):
             self.assertIn("its folder not trusted ahead (it has no settings file yet", fh.read())
 
     def test_one_closed_is_opened_again_resuming_the_session(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid)
         self.until(lambda: "fake terminal" in self.screen(sid))
         self.s._set(sid, turns=1)                                        # it had a turn
@@ -879,7 +879,7 @@ class ChatTerminalTest(SessionsBase):
 
     def test_an_idle_agent_is_ended_and_the_terminal_takes_the_session(self):
         self.chat("headless")
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "one")
         self.until(lambda: self.session(sid)["status"] == "idle")
         self.chat("terminal")
@@ -894,7 +894,7 @@ class ChatTerminalTest(SessionsBase):
     def test_a_turn_running_takes_the_message_after_it(self):
         self.chat("headless")
         os.environ["FAKE_AG_DELAY"] = "0.5"
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "one")
         self.chat("terminal")
         self.assertEqual(session_of(self.s.send(sid, "two"))["queued"], ["two"])    # waits for the turn, in the agent
@@ -955,7 +955,7 @@ class ChatToolsTest(SessionsBase):
         self.given.list_tools(self.AT)
 
     def test_the_first_message_waits_for_its_tools_to_be_listed(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hi", 90, 25)
         [argv] = self.until(self.argvs)
         self.assertEqual(argv[-2:], ["--session-id", sid])               # not on its command line
@@ -969,7 +969,7 @@ class ChatToolsTest(SessionsBase):
 
     def test_a_list_from_before_its_start_does_not_count(self):
         self.list_tools()                                                # an earlier run's
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hi", 90, 25)
         time.sleep(0.6)
         self.assertEqual(self.typed(), "")
@@ -978,7 +978,7 @@ class ChatToolsTest(SessionsBase):
 
     def test_without_its_tools_it_goes_after_a_while(self):
         with unittest.mock.patch.object(runner, "TOOLS_WAIT", 0.5):
-            sid = self.s.create("g", self.work).id
+            sid = self.s.create("g", self.work, harness="claude").id
             self.s.send(sid, "hi", 90, 25)
             self.until(lambda: self.typed() == "\x1b[200~hi\x1b[201~\r")
         self.noted(sid, f"its tools not listed 0.5s after its message box showed ({self.AT})")
@@ -997,7 +997,7 @@ class ChatToolsTest(SessionsBase):
         """The box looked for as for any message (`_at_box`): not typed while it is away (a trust prompt)."""
         away = [True]
         with self.at_box_after(away):
-            sid = self.s.create("g", self.work).id
+            sid = self.s.create("g", self.work, harness="claude").id
             self.s.send(sid, "hi", 90, 25)
             self.list_tools()
             time.sleep(0.8)
@@ -1010,7 +1010,7 @@ class ChatToolsTest(SessionsBase):
         TOOLS_WAIT still has the message wait for the tools listed after it."""
         away = [True]
         with self.at_box_after(away), unittest.mock.patch.object(runner, "TOOLS_WAIT", 0.5):
-            sid = self.s.create("g", self.work).id
+            sid = self.s.create("g", self.work, harness="claude").id
             self.s.send(sid, "hi", 90, 25)
             time.sleep(0.8)                                              # the dialog outlasts TOOLS_WAIT
             away[0] = False
@@ -1022,7 +1022,7 @@ class ChatToolsTest(SessionsBase):
 
     def test_a_session_given_no_tools_starts_with_the_message_on_its_command_line(self):
         self.given.given = Contributions()
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hi", 90, 25)
         [argv] = self.until(self.argvs)
         self.assertEqual(argv[-2:], ["--", "hi"])
@@ -1031,7 +1031,7 @@ class ChatToolsTest(SessionsBase):
         """A tool server its harness does not take as an MCP server (`taken_tools`: none): nothing to wait for, the
         message on its command line."""
         with unittest.mock.patch.object(type(sessions.harnesses.get("claude")), "mcp_args", lambda h, name, url: None):
-            sid = self.s.create("g", self.work).id
+            sid = self.s.create("g", self.work, harness="claude").id
             self.s.send(sid, "hi", 90, 25)
             [argv] = self.until(self.argvs)
         self.assertEqual(argv[-2:], ["--", "hi"])
@@ -1114,10 +1114,10 @@ class KeptTest(SessionsBase):
     """What the platform's own end takes is kept -- shown Idle after a restart -- and what is closed is not."""
 
     def test_the_platform_s_end_keeps_its_idle_agent_and_its_terminal(self):
-        chat = self.s.create("g", self.work).id
+        chat = self.s.create("g", self.work, harness="claude").id
         self.s.send(chat, "hi")
         self.until(lambda: self.session(chat)["status"] == "idle")
-        term = self.s.create("g", self.work).id
+        term = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(term)
         self.until(lambda: self.s.output(term, -1) and b"fake terminal" in self.s.output(term, -1)[0])
         before = time.time()
@@ -1129,7 +1129,7 @@ class KeptTest(SessionsBase):
             self.assertGreaterEqual(row["kept"], before)
 
     def test_closed_from_the_list_or_exited_by_itself_it_is_not_kept(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hi")
         self.until(lambda: self.session(sid)["status"] == "idle")
         self.s.stop(sid)
@@ -1138,14 +1138,14 @@ class KeptTest(SessionsBase):
         self.assertEqual(self.session(sid)["kept"], 0)
 
     def test_a_platform_gone_without_closing_keeps_what_it_last_had_running(self):
-        live, closed = (self.s.create("g", self.work).id for _ in range(2))
+        live, closed = (self.s.create("g", self.work, harness="claude").id for _ in range(2))
         self.s._set(live, status="terminal")
         rows = {x.agent.id: session_of(x) for x in sessions.Sessions().list()}
         self.assertGreater(rows[live]["kept"], 0)
         self.assertEqual(rows[closed]["kept"], 0)
 
     def test_a_kept_session_is_closed_from_the_list_or_cleared_by_opening_it(self):
-        a, b = (self.s.create("g", self.work).id for _ in range(2))
+        a, b = (self.s.create("g", self.work, harness="claude").id for _ in range(2))
         for sid in (a, b):
             self.s._set(sid, kept=time.time())
         self.s.stop(a)                                       # no process: closed at once
@@ -1179,13 +1179,13 @@ class RestTest(SessionsBase):
     ended as the platform's own end ends it -- kept, shown Idle -- and resumed by its next message."""
 
     def idle_agent(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "hi")
         self.until(lambda: self.session(sid)["status"] == "idle")
         return sid
 
     def open_terminal(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid)
         self.until(lambda: self.s.output(sid, -1) and b"fake terminal" in self.s.output(sid, -1)[0])
         return sid
@@ -1223,7 +1223,7 @@ class RestTest(SessionsBase):
         self.assertTrue(self.session(term)["terminal"])
         self.assertFalse(self.s.put_away("nothing-here", time.time()))
         os.environ["FAKE_AG_DELAY"] = "5"
-        busy = self.s.create("g", self.work).id
+        busy = self.s.create("g", self.work, harness="claude").id
         self.s.send(busy, "hi")
         self.until(lambda: self.session(busy)["status"] == "running")
         self.assertFalse(self.s.put_away(busy, time.time() + 1))     # mid-turn
@@ -1320,20 +1320,20 @@ class EndedTest(SessionsBase):
     """Where ag cannot tell whether a process runs (no /proc: macOS), what the platform saw end shows Closed."""
 
     def test_closed_from_the_list_or_its_terminal_hung_up_it_has_ended(self):
-        chat = self.s.create("g", self.work).id
+        chat = self.s.create("g", self.work, harness="claude").id
         self.s.send(chat, "hi")
         self.until(lambda: self.session(chat)["status"] == "idle")
         self.assertEqual(self.session(chat)["ended"], 0)        # running: not ended
         before = time.time()
         self.s.stop(chat)
         self.until(lambda: self.session(chat)["ended"] >= before)
-        term = self.s.create("g", self.work).id
+        term = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(term)
         self.s.stop(term)                                    # its end recorded before this returns
         self.assertGreaterEqual(self.session(term)["ended"], before)
 
     def test_a_kept_session_closed_from_the_list_ended_when_it_was_kept(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s._set(sid, kept=123.0)
         self.s.stop(sid)
         self.assertEqual((self.session(sid)["kept"], self.session(sid)["ended"]), (0, 123.0))
@@ -1408,8 +1408,8 @@ class DiscardTest(SessionsBase):
             conn.close()
 
     def test_made_and_never_started_it_is_forgotten_with_every_row_kept_of_it(self):
-        sid = self.s.create("g", self.work).id
-        other = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
+        other = self.s.create("g", self.work, harness="claude").id
         for c in (sid, other):
             saved.choose("g", c, True)
             seen.look([["g", c, 1.0]])
@@ -1429,19 +1429,19 @@ class DiscardTest(SessionsBase):
 
     def test_forgotten_out_of_a_task_of_two_the_task_goes(self):
         # a task is two items or more: its other one is on its own again, as when taken out
-        sid = self.s.create("g", self.work).id
-        other = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
+        other = self.s.create("g", self.work, harness="claude").id
         tasks.add("g", other, [sid])
         self.s.discard(sid)
         self.assertEqual(tasks.of("g"), {"tasks": [], "tasked": {}})
 
     def test_no_table_of_the_others_yet_is_nothing_to_forget(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.discard(sid)
         self.assertEqual(self.s.list(), [])
 
     def test_a_terminal_opened_and_closed_with_nothing_said_is_still_never_started(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid)
         with self.assertRaises(sessions.SessionError):                      # open: close it first
             self.s.discard(sid)
@@ -1450,13 +1450,13 @@ class DiscardTest(SessionsBase):
         self.assertEqual(self.s.list(), [])
 
     def test_running_or_once_it_has_had_a_turn_it_is_kept(self):
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         os.environ["FAKE_AG_DELAY"] = "5"
         self.s.send(sid, "one")
         with self.assertRaises(sessions.SessionError):                      # its turn runs
             self.s.discard(sid)
         os.environ["FAKE_AG_DELAY"] = "0"
-        done = self.s.create("g", self.work).id
+        done = self.s.create("g", self.work, harness="claude").id
         self.s.send(done, "hi")
         self.until(lambda: self.session(done)["turns"] == 1)
         self.s.stop(done)
@@ -1468,7 +1468,7 @@ class DiscardTest(SessionsBase):
 
 class HomeTest(SessionsBase):
     def test_a_session_with_no_calls_yet_is_listed_in_its_new_gatherer(self):
-        made = self.s.create("brand_new", self.work)
+        made = self.s.create("brand_new", self.work, harness="claude")
         h = view_home.home(self.s.list())
         g = next(x for x in h["gatherers"] if x["name"] == "brand_new")
         a, = g["agents"]

@@ -21,6 +21,7 @@ settings' `class` ([harnesses.<name>] class = "module:Class", or "file.py:Class"
 import threading
 from typing import Any, Dict, Optional
 
+from galaxia.agents.model.agent import HarnessName
 from galaxia.agents.model.harness import HarnessInfo
 
 from .base import Harness
@@ -89,7 +90,7 @@ def plugin_of(h: Harness) -> HarnessPlugin:
                          record=h, calls=h if h.hook else None, files=h)
 
 
-def get(name: Optional[str], home: Optional[str] = None) -> Optional[HarnessPlugin]:
+def get(name: HarnessName, home: Optional[str] = None) -> Optional[HarnessPlugin]:
     """The plugin of the harness `name` names (module doc); None for none. One a process."""
     h = harness(name, home)
     if h is None:
@@ -104,7 +105,7 @@ def get(name: Optional[str], home: Optional[str] = None) -> Optional[HarnessPlug
     return got
 
 
-def info(name: Optional[str], home: Optional[str] = None) -> Optional[HarnessInfo]:
+def info(name: HarnessName, home: Optional[str] = None) -> Optional[HarnessInfo]:
     """The info of the harness `name` names (module doc); None for none."""
     got = get(name, home)
     return got.info if got is not None else None

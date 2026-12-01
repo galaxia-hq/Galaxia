@@ -7,6 +7,7 @@ import enum
 from dataclasses import dataclass, field, fields
 from typing import Any, Dict, List, Optional
 
+from .agent import HarnessName
 from .plain import Base, new_dict, new_list, plain
 
 
@@ -76,7 +77,7 @@ class Memory(Base):
         return new
     now: float = 0.0               # the latest time told
     row: int = 0                   # the row of the newest event read
-    harness: Any = None            # as its newest model call (or `harness` record) says
+    harness: Optional[HarnessName] = None   # as its newest model call (or `harness` record) says
     created: Any = None            # its first event of the conversation or of what it is told
     events: int = 0                # how many of those
     last_event: Any = None         # when the newest came

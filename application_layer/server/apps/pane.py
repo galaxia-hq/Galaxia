@@ -304,9 +304,10 @@ def job(c: Any, a: dict) -> dict:
 
 
 def save(c: Any, a: dict) -> dict:
+    named = {"harness": str(a["harness"])} if a.get("harness") else {}     # (none named: AgentAPI's default)
     return c.agents.save_for_harness(str(a["kind"]), dict(a["made"]), str(a["target"]),
-                                     directory=str(a.get("directory") or ""), harness=a.get("harness") or None,
-                                     version=str(a.get("version") or ""))
+                                     directory=str(a.get("directory") or ""), version=str(a.get("version") or ""),
+                                     **named)
 
 
 def _channel(a: dict) -> str:

@@ -15,6 +15,7 @@ from typing import Iterator, Optional
 from galaxia.agents.view import feed
 
 from galaxia.agents.api.types import Ring, Version
+from galaxia.agents.model.agent import GroupId
 
 KEPT = 10_000               # the changes kept for a feed that falls behind; one further back is told everything changed
 WAIT = 1.0                  # how long a feed's wait for the next change is, between looks at whether the hub closed
@@ -40,7 +41,7 @@ class RingsHub(feed.Hub):
     def version(self, value: Version) -> None:
         """feed.Hub's own count (its `__init__` and each `ring`): this hub counts after the ring instead."""
 
-    def ring(self, group: Optional[str], channel: Optional[str] = None, what: str = "",
+    def ring(self, group: Optional[GroupId], channel: Optional[str] = None, what: str = "",
              row: Optional[int] = None) -> None:
         super().ring(group, channel, what, row)
         if what == "llm":                               # the call log: no change of the home, not counted

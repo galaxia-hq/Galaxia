@@ -18,7 +18,7 @@ from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
 from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.model.agent import Agent  # noqa: E402
+from galaxia.agents.model.agent import Agent, HarnessName  # noqa: E402
 from galaxia.agents.coordination import groups
 from galaxia.agents.coordination import reach as crew_reach  # noqa: E402
 from galaxia.agents.view import actors as view_actors
@@ -49,7 +49,7 @@ class AgentsBase(SessionsBase):
 
 class StartTest(AgentsBase):
     def test_a_new_session_in_its_group_on_the_default_harness_where_none_is_named(self):
-        got = self.api.start(StartSpec(group="g", cwd=self.work, harness="", permission_mode="plan", model="sonnet"))
+        got = self.api.start(StartSpec(group="g", cwd=self.work, permission_mode="plan", model="sonnet"))  # (none named)
         self.assertIsInstance(got, Started)
         row = self.api.session(got.agent)
         self.assertEqual([row[k] for k in ("gatherer", "cwd", "harness", "permission_mode", "model", "role")],
@@ -64,7 +64,7 @@ class StartTest(AgentsBase):
         self.assertEqual(self.api.sessions(), [])
 
     def test_on_its_own_it_is_started_by_groups(self):
-        row = self.s.create("g", self.work, "acceptEdits", "codex", "m1", alone=True)
+        row = self.s.create("g", self.work, "acceptEdits", harness="codex", model="m1", alone=True)
         with unittest.mock.patch.object(groups, "start_alone", return_value=row) as alone:
             got = self.made(alone=True, harness="codex", permission_mode="acceptEdits", model="m1")
         alone.assert_called_once_with(self.s, "g", self.work, "codex", "acceptEdits", "m1")
@@ -75,10 +75,10 @@ class StartTest(AgentsBase):
                 self.made(alone=True)
 
     def test_a_coordinator_is_started_in_its_group_or_on_its_own(self):
-        row = self.s.create("g", self.work, role=COORDINATOR)
+        row = self.s.create("g", self.work, role=COORDINATOR, harness="claude")
         self.coordination.start.return_value = row
-        got = self.api.start(StartSpec(group="g", cwd="", harness="", role=COORDINATOR))
-        self.coordination.start.assert_called_once_with("g", None, None, None, alone=False)
+        got = self.api.start(StartSpec(group="g", cwd="", role=COORDINATOR))
+        self.coordination.start.assert_called_once_with("g", None, harnesses.DEFAULT, None, alone=False)
         self.assertEqual(got.agent, row.id)
         self.coordination.start.side_effect = crew_reach.CoordinationError("an actor on its own has no coordinator agent")
         with self.assertRaisesRegex(Refused, "no coordinator agent"):
@@ -86,7 +86,7 @@ class StartTest(AgentsBase):
         self.assertEqual(self.coordination.start.call_args.args, ("self:x", self.work, "codex", None))
         self.api.parts.coordination = None
         with self.assertRaisesRegex(Refused, "no coordinator agents"):
-            self.api.start(StartSpec(group="g", cwd="", harness="", role=COORDINATOR))
+            self.api.start(StartSpec(group="g", cwd="", role=COORDINATOR))
 
 
 class SendTest(AgentsBase):
@@ -110,7 +110,7 @@ class SendTest(AgentsBase):
 
     def test_while_its_terminal_asks_about_its_plan_the_message_is_what_to_change(self):
         sid = self.made()
-        self.asks[sid] = Asked.of({"kind": "plan", "id": "p1", "harness": "codex"})
+        self.asks[sid] = Asked.of({"kind": "plan", "id": "p1", "harness": "codex"}, HarnessName("codex"))
         with unittest.mock.patch.object(self.s, "answer") as answered:
             got = self.api.send(sid, "make step 2\nsay goodbye")
         answered.assert_called_once_with(sid, self.asks[sid], Choice({"plan": "change", "text": "make step 2 say goodbye"}))
@@ -118,7 +118,7 @@ class SendTest(AgentsBase):
 
     def test_refused_while_its_terminal_asks_a_question_or_with_nothing_to_send(self):
         sid = self.made()
-        self.asks[sid] = Asked.of({"kind": "question", "id": "q1", "harness": "codex"})
+        self.asks[sid] = Asked.of({"kind": "question", "id": "q1", "harness": "codex"}, HarnessName("codex"))
         with self.assertRaisesRegex(Refused, "Codex is asking a question in the terminal"):
             self.api.send(sid, "hi")
         del self.asks[sid]
@@ -152,7 +152,7 @@ class StopAnswerDiscardTest(AgentsBase):
         with unittest.mock.patch.object(view_status, 'asking_of', return_value=asked) as asking, \
                 unittest.mock.patch.object(self.s, "answer") as answered:
             self.assertIsInstance(self.api.answer(sid, "q1", {"answers": [{"text": "Mango"}]}), int)
-            answered.assert_called_once_with(sid, Asked.of(asked), Choice({"answers": [{"text": "Mango"}]}))
+            answered.assert_called_once_with(sid, Asked.of(asked, harnesses.DEFAULT), Choice({"answers": [{"text": "Mango"}]}))
             asking.assert_called_once_with("g", sid, self.work, None)     # (no follower: none watching)
             for other in ("q2", ""):
                 with self.assertRaisesRegex(Refused, "that question is no longer open"):
@@ -162,7 +162,7 @@ class StopAnswerDiscardTest(AgentsBase):
                 unittest.mock.patch.object(view_status, 'asking_of') as asking, \
                 unittest.mock.patch.object(self.s, "answer") as answered:
             self.api.answer(sid, "d1", {"pick": 1})
-        answered.assert_called_once_with(sid, Asked.of(shown), Choice({"pick": 1}))
+        answered.assert_called_once_with(sid, Asked.of(shown, harnesses.DEFAULT), Choice({"pick": 1}))   # (its agent's)
         asking.assert_not_called()
         with self.assertRaises(NotFound):
             self.api.answer("nope", "q1", {})

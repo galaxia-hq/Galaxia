@@ -38,7 +38,7 @@ from galaxia.agents.context.settings import context as group_settings
 from galaxia.agents.coordination import scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
-from galaxia.agents.model.agent import Answered, Listed
+from galaxia.agents.model.agent import Answered, GroupId, Listed
 from galaxia.agents.api.types import AgentId, AgentNow
 from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import agent_records
@@ -76,12 +76,12 @@ def agents(registry, known, app_record_types: Sequence[str] = (), given: Given =
         raise Refused(str(exc)) from exc
 
 
-def _made(group: str) -> Optional[float]:
+def _made(group: GroupId) -> Optional[float]:
     """When the gatherer's config was written: when it was made, for one no session has run in yet."""
     return group_settings.group_made(paths.group_dir(group))
 
 
-def _policy(group: str) -> Optional[str]:
+def _policy(group: GroupId) -> Optional[str]:
     """The policy the group's settings name, as the settings read them (context.py's `group_policy_named`)."""
     return group_settings.group_policy_named(paths.group_dir(group))
 
@@ -187,7 +187,7 @@ class _Reading:
         self.records: Dict[str, Dict[Optional[str], List[home_reads.AppRecordRead]]] = {}
         self.every: Dict[str, List[AgentRead]] = {}      # each database's agents, read once (`agents`)
 
-    def conn(self, group: str) -> Optional[sqlite3.Connection]:
+    def conn(self, group: GroupId) -> Optional[sqlite3.Connection]:
         """The group's database, read-only; None while it has none. sqlite3.Error: it could not be opened (tried
         once: each group of it told the same)."""
         path = paths.db_path(group)
@@ -202,7 +202,7 @@ class _Reading:
             self.opened[path] = conn
         return self.opened[path]
 
-    def agents(self, conn, group: str, now: float) -> List[AgentRead]:
+    def agents(self, conn, group: GroupId, now: float) -> List[AgentRead]:
         """The group's agents as the store's home_reads.py `agents_of` reads them, with nothing kept between reads: in the
         home's one database, the database read once for every group of it and each group given its members -- not
         read again for each group (its whole-database queries, a home's every group's names, recaps and user
@@ -237,7 +237,7 @@ class _Reading:
             self.stored[key] = agent_records.answers_given(conn)
         return self.stored[key]
 
-    def app_records(self, conn, group: str, types: Sequence[str]) -> List[dict]:
+    def app_records(self, conn, group: GroupId, types: Sequence[str]) -> List[dict]:
         """`app_records(conn, gatherer, types)`: the database's read once, each group handed its instances' (as the
         wire says each)."""
         if not types:
@@ -264,14 +264,14 @@ class _Reading:
         self.opened.clear()
 
 
-def actors(group: str, channels: set, started: List[Listed], given: Given = NOTHING) -> List[dict]:
+def actors(group: GroupId, channels: set, started: List[Listed], given: Given = NOTHING) -> List[dict]:
     """The agents `channels` of `gatherer`, each as home() has it, with `started`'s sessions of them (sessions.py's
     `list`) -- read for them alone, so at a small part of its cost; nothing is watched from it from now on (home()'s
     wakes stay as they were). sqlite3.Error: the group's database could not be read."""
     return [wire(a) for a in entries(group, channels, started, given)]
 
 
-def entries(group: str, channels: set, started: List[Listed], given: Given = NOTHING) -> List[Entry]:
+def entries(group: GroupId, channels: set, started: List[Listed], given: Given = NOTHING) -> List[Entry]:
     """`actors`' agents as the read's Entries (records.py), before they are made the wire's records."""
     now = time.time()
     conn = store.group_db(group)
@@ -286,14 +286,14 @@ def entries(group: str, channels: set, started: List[Listed], given: Given = NOT
     return g[0]["agents"]                            # (what home() would watch: not from here)
 
 
-def agent_record(group: str, channel: str, started: List[Listed], given: Given = NOTHING) -> Optional[dict]:
+def agent_record(group: GroupId, channel: str, started: List[Listed], given: Given = NOTHING) -> Optional[dict]:
     """The agent's record as home() lists it -- `actors`' read of it alone, with `started`'s sessions of it -- or None:
     the group lists no such agent. What AgentAPI's agent_now makes its AgentNow of. sqlite3.Error: the group's
     database could not be read."""
     return next(iter(actors(group, {channel}, started, given)), None)
 
 
-def agent_now(registry, group: str, agent: AgentId, given: Given = NOTHING) -> AgentNow:
+def agent_now(registry, group: GroupId, agent: AgentId, given: Given = NOTHING) -> AgentNow:
     """`agent_record`'s read, with the platform's sessions (none, where it runs none), as AgentAPI's AgentNow (records.py's
     `now_of_entry`: its state's version, context and recap with it): NotFound where the home lists no such agent of
     the group; Refused where its database could not be read."""
@@ -306,7 +306,7 @@ def agent_now(registry, group: str, agent: AgentId, given: Given = NOTHING) -> A
     return now_of_entry(group, found[0])
 
 
-def home_records(registry, group: str, agents: Sequence[AgentId], given: Given = NOTHING) -> List[Dict[str, Any]]:
+def home_records(registry, group: GroupId, agents: Sequence[AgentId], given: Given = NOTHING) -> List[Dict[str, Any]]:
     """The records of those agents of the group, each with its session, as the home lists them
     (`actors`): read for them alone."""
     try:
@@ -315,7 +315,7 @@ def home_records(registry, group: str, agents: Sequence[AgentId], given: Given =
         raise Refused(f"{group}'s records were not read: {exc}") from exc
 
 
-def group_agents(group: str, started: List[Listed], given: Given = NOTHING) -> List[dict]:
+def group_agents(group: GroupId, started: List[Listed], given: Given = NOTHING) -> List[dict]:
     """Every agent of `gatherer`, each as home() has it, with `started`'s sessions of it (sessions.py's `list`) -- the
     group read alone; nothing is watched from it from now on (home()'s wakes stay as they were). [] for a group
     with no database yet but for its sessions started here. sqlite3.Error: its database could not be read."""
@@ -352,14 +352,14 @@ class Kept:
     (`wake_at`). Only what ag records of each agent is kept: nothing of the reader's own (what they hid, named, saved or
     looked at: the application's, read with every home) nor the apps' records, read with every home too."""
 
-    def changed(self, group: Optional[str], channel: Optional[str], what: str = "", row: Optional[int] = None) -> None:
+    def changed(self, group: Optional[GroupId], channel: Optional[str], what: str = "", row: Optional[int] = None) -> None:
         """Something of `gatherer` (its directory's name; None: any) changed, for `channel` (None: not named) -- `what`
         ag wrote, `row` its row (galaxia/agents/context/notify.py's)."""
         if what == "counts":
             from galaxia.agents.view import home_index
             home_index.counted(paths.db_path(group) if group else None, channel, row)
 
-    def agents(self, conn, group: str, now: float) -> List[AgentRead]:
+    def agents(self, conn, group: GroupId, now: float) -> List[AgentRead]:
         """The group's agents as `_agents` reads them, newest created first: the caller's to change. sqlite3.Error:
         its database could not be read."""
         from galaxia.agents.view import home_index

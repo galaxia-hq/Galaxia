@@ -22,6 +22,7 @@ import uuid
 from typing import Any, Dict, Optional
 
 from galaxia.agents.model.job import Job
+from galaxia.agents.model.agent import GroupId
 
 from . import sessions
 
@@ -33,7 +34,7 @@ _over: Dict[str, threading.Event] = {}         # each running job's: set as it e
 _procs: Dict[str, "subprocess.Popen[str]"] = {}   # each running job's `ag home complete`
 
 
-def complete(group: str, prompt: str, system: str, purpose: str = "complete", agent: Optional[str] = None) -> Job:
+def complete(group: GroupId, prompt: str, system: str, purpose: str = "complete", agent: Optional[str] = None) -> Job:
     job = Job(id=uuid.uuid4().hex[:12], group=group, purpose=purpose, agent=agent, prompt_tokens=len(prompt) // 4)
     with _lock:
         _jobs[job.id], _over[job.id] = job, threading.Event()

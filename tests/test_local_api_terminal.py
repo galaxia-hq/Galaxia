@@ -44,7 +44,7 @@ class TerminalBase(SessionsBase):
         return got[0].decode("utf-8", "replace") if got else ""
 
     def opened(self, cols=120, rows=32):
-        agent = self.s.create("g", self.work).id
+        agent = self.s.create("g", self.work, harness="claude").id
         self.assertEqual(self.api.open_terminal(agent, cols, rows), agent)        # its id the agent's
         self.until(lambda: "fake terminal" in self.screen(agent))
         return agent
@@ -59,7 +59,7 @@ class TerminalCallsTest(TerminalBase):
         self.assertEqual((row["terminal"], row["status"], row["fullscreen"]), (True, "terminal", False))
 
     def test_full_screen_it_runs_the_screen_its_settings_choose(self):
-        agent = self.s.create("g", self.work).id
+        agent = self.s.create("g", self.work, harness="claude").id
         with unittest.mock.patch.dict(os.environ, harnesses.get("claude").screen_env(False)):
             self.api.open_terminal(agent, 100, 30, fullscreen=True)
         self.until(lambda: "fake terminal" in self.screen(agent))
@@ -67,7 +67,7 @@ class TerminalCallsTest(TerminalBase):
         self.assertTrue(self.api.session(agent)["fullscreen"])
 
     def test_one_not_started_here_is_taken_in_by_its_group_first(self):
-        agent = self.s.create("g", self.work).id
+        agent = self.s.create("g", self.work, harness="claude").id
         with unittest.mock.patch.object(self.s, "adopt", return_value=Agent.from_session(self.api.session(agent))) as adopted, \
                 unittest.mock.patch.object(self.s, "terminal") as started:
             self.assertEqual(self.api.open_terminal(agent, 80, 24, group="g"), agent)
@@ -113,7 +113,7 @@ class TerminalCallsTest(TerminalBase):
         self.until(lambda: self.api.output_after(agent, -1) is None)
 
     def test_what_it_refuses(self):
-        agent = self.s.create("g", self.work).id
+        agent = self.s.create("g", self.work, harness="claude").id
         self.assertIsNone(self.api.output_after(agent, -1))                 # no terminal
         with self.assertRaisesRegex(Refused, "the session has no terminal open"):
             self.api.type(agent, b"x")

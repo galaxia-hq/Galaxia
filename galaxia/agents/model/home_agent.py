@@ -8,7 +8,7 @@ latest turn, what it was asked, said and is doing (LatestTurn). Standard library
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from .agent import COORDINATOR, Agent, AgentId
+from .agent import Agent, AgentId, COORDINATOR, GroupId, HarnessName
 from .plain import new_list
 
 
@@ -16,7 +16,7 @@ from .plain import new_list
 class HomeAgent:
     id: AgentId                        # its channel
     agent: Optional[Agent] = None      # its row, where the agent layer started it (None: one seen in the log alone)
-    harness: Optional[str] = None
+    harness: Optional[HarnessName] = None   # as its log records it (None: nothing recorded one)
     cwd: Optional[str] = None
     status: Optional[str] = None       # the home's word for it (model/status.py)
     name: Optional[str] = None         # its name's words: the reader's, else its harness's
@@ -24,7 +24,7 @@ class HomeAgent:
     recap: Optional[str] = None        # its newest recap's words
     last: Optional[float] = None       # its latest activity
     role: Optional[str] = None         # its role, as its row says it (AgentAPI's)
-    group: Optional[str] = None        # the group it was found in
+    group: Optional[GroupId] = None        # the group it was found in
     over: Optional[str] = None         # a coordinator agent's: its scope's label
     you: bool = False                  # the one asking
 

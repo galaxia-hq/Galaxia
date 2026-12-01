@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Dict
 
 from galaxia.agents.store import db as store
+from galaxia.agents.model.agent import GroupId
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS merged_groups (
     group_name TEXT PRIMARY KEY,
@@ -30,7 +31,7 @@ def stored() -> Dict[str, str]:
         return {g: into for g, into in conn.execute("SELECT group_name, into_group FROM merged_groups")}
 
 
-def add(conn: sqlite3.Connection, group: str, into: str) -> None:
+def add(conn: sqlite3.Connection, group: GroupId, into: str) -> None:
     """`group` kept as merged into `into`, on `conn` (the platform's database, in the caller's transaction, which
     made the table: store.transaction("merged_groups", ...))."""
     conn.execute("INSERT INTO merged_groups (group_name, into_group, at) VALUES (?, ?, ?) "

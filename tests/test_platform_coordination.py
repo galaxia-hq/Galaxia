@@ -170,8 +170,8 @@ class CoordinationBase(SessionsBase):
         super().setUp()
         with open(os.path.join(self.tmp.name, "fake_ag.py"), "w") as fh:
             fh.write(FAKE)
-        self.a = self.s.create("g", self.work).id
-        self.b = self.s.create("g", self.work).id
+        self.a = self.s.create("g", self.work, harness="claude").id
+        self.b = self.s.create("g", self.work, harness="claude").id
         self.status, self.names = {}, {self.a: "Fix the editor", self.b: "Write the docs"}
         self.kept = []
         for target, fake in ((view_home, "group_agents"), (store_groups, "group_names"), (view_home, "actors"),
@@ -323,7 +323,7 @@ class CoordinationTest(CoordinationBase):
     def test_a_new_actor_starts_like_another_with_the_message(self):
         other = os.path.join(self.tmp.name, "other")
         os.makedirs(other)
-        c = self.s.create("g", other, permission_mode="acceptEdits").id
+        c = self.s.create("g", other, permission_mode="acceptEdits", harness="claude").id
         self.names[c] = "In other"
         got = self.coordination.new(self.a, "Take over the docs: README.md is half done.", like=c[:8])
         new = got["actor"]["channel"]
@@ -465,9 +465,9 @@ class NodesTest(CoordinationBase):
 
     def setUp(self):
         super().setUp()
-        self.c = self.s.create("h", self.work).id
-        self.d = self.s.create("g", self.work).id
-        self.e = self.s.create("g", self.work).id
+        self.c = self.s.create("h", self.work, harness="claude").id
+        self.d = self.s.create("g", self.work, harness="claude").id
+        self.e = self.s.create("g", self.work, harness="claude").id
         self.names.update({self.c: "Lab work", self.d: "Chat fixes", self.e: "Top work"})
         self.editor = folders.find_or_make("g", "Editor")
         self.latex = folders.find_or_make("g", "Editor/LaTeX")
@@ -485,7 +485,7 @@ class NodesTest(CoordinationBase):
         """A coordinator agent's session over `node`, as the platform's `start` would make it (one above groups: on its
         own), its node kept and every scope set after (folders/coordinators.py's `follow`)."""
         above = folder_tree.above_groups(node)
-        sid = self.s.create(gatherer, self.work, role=sessions.COORDINATOR, alone=above).id
+        sid = self.s.create(gatherer, self.work, role=sessions.COORDINATOR, alone=above, harness="claude").id
         if not node.startswith("group:"):
             kept.set_over([sid], node)
         coordinators.follow(self.api)
@@ -821,7 +821,7 @@ class CommandTest(CoordinationBase):
         self.assertEqual(code, 1)
         self.assertIn(f"galaxia actors: No coordinator agent is over you and actor {self.b}: no coordinator agent's scope "
                       "holds you all", err)
-        crew = self.s.create("g", self.work, role=sessions.COORDINATOR).id     # the user's, over the group
+        crew = self.s.create("g", self.work, role=sessions.COORDINATOR, harness="claude").id     # the user's, over the group
         code, out, err = self.run_cli("send", "coordinator", "--with", self.b[:8], "We both edit x.py")
         self.assertEqual((code, err), (0, ""))
         self.assertIn(f'Sent to the coordinator agent over "g" ({crew})', out)

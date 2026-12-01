@@ -12,6 +12,7 @@ import subprocess
 from typing import Any, Dict
 
 from galaxia.agents.runtime import sessions
+from galaxia.agents.model.agent import GroupId
 from galaxia.core import home
 
 # (In the runtime, beside jobs.py's `ag home complete`, since step 20c's phase 6: the context part imports none of the
@@ -26,7 +27,7 @@ class BuildError(ValueError):
     """A build not asked: why."""
 
 
-def build(group: str, agent: str) -> Dict[str, Any]:
+def build(group: GroupId, agent: str) -> Dict[str, Any]:
     if not agent:
         raise BuildError("which actor's history to build")
     from galaxia.agents.context import client as context

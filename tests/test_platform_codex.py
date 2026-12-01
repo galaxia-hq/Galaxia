@@ -120,7 +120,7 @@ class CreateTest(CodexBase):
         self.assertEqual((made.harness, made.model, made.started_as, made.harness_id),
                          ("codex", "gpt-5.6-luna", None, None))           # its thread's, once its first call names it
         self.assertEqual(sessions.channel_of(made), made.id)
-        claude = self.s.create("g", self.work)
+        claude = self.s.create("g", self.work, harness="claude")
         self.assertEqual((claude.started_as, sessions.channel_of(claude)), (None, None))   # its id is its own
         for bad in ({"harness": "pi"}, {"harness": "codex", "model": "a b"}):
             with self.assertRaises(sessions.SessionError):

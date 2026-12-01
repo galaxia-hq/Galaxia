@@ -19,10 +19,10 @@ from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tupl
 from .definition import Call, Param
 from .types import (ActorShown, ActorsAnswer, AgentDetail, AgentHistory, AgentId, AgentNow, AgentRecord, AgentSummary,
                     App, AppAgent, AppEvent, AppInstance, Change, Config, Contributions, Covering, Event, EventInParts,
-                    EventPage, Failed, Found, GroupChange, GroupEvents, GroupNamed, GroupTasks, Harness, HomeRead,
-                    JobNow, Json, MergePlan, ModelSet, Models, MovePlan, Moved, Picked, PolicyAnswer, ReadByKind,
-                    ReadItems, Regrouped, Renamed, Ring, Saving, Scope, Sent, SessionRow, Snapshot, StartOptions,
-                    StartSpec, Started, StoredEvent, ToolServer, Transcript, Version, Writer)
+                    EventPage, Failed, Found, GroupChange, GroupEvents, GroupNamed, GroupTasks, Harness, HarnessName,
+                    HomeRead, JobNow, Json, MergePlan, ModelSet, Models, MovePlan, Moved, Picked, PolicyAnswer,
+                    ReadByKind, ReadItems, Regrouped, Renamed, Ring, Saving, Scope, Sent, SessionRow, Snapshot,
+                    StartOptions, StartSpec, Started, StoredEvent, ToolServer, Transcript, Version, Writer)
 
 PROTOCOL_VERSION = 7
 
@@ -212,12 +212,13 @@ class AgentAPI(Protocol):
         logged as `purpose` and put to `agent` too where one is named: a job's id, its result in `changes`."""
 
     def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
-                         harness: Optional[str] = None, version: str = "") -> Saving:
+                         harness: HarnessName = "claude", version: str = "") -> Saving:
         """What the group's model made of picked history -- an AGENTS.md ("agents"), memories ("memory"), a skill
-        ("skill"): `made` {output, memories, name} -- saved where `harness` reads it, its paths and formats the
-        harness's: `target` "dir" (the sessions of `directory`) or "user" (every one of this user's). Without `version`,
-        the plan: {files: [{path, action, text}], where, note, home, harness, version}; with the plan's `version`,
-        written -> {saved: [paths], where}. Refused: what can't be saved there, or a file changed since the plan."""
+        ("skill"): `made` {output, memories, name} -- saved where `harness` reads it (the default one, Claude Code,
+        where the caller names none), its paths and formats the harness's: `target` "dir" (the sessions of `directory`)
+        or "user" (every one of this user's). Without `version`, the plan: {files: [{path, action, text}], where, note,
+        home, harness, version}; with the plan's `version`, written -> {saved: [paths], where}. Refused: what can't be
+        saved there, or a file changed since the plan."""
 
     # -- Apps' events
 
@@ -460,12 +461,13 @@ class Calls:
                                        "agent": agent})
 
     def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
-                         harness: Optional[str] = None, version: str = "") -> Saving:
+                         harness: HarnessName = "claude", version: str = "") -> Saving:
         """What the group's model made of picked history -- an AGENTS.md ("agents"), memories ("memory"), a skill
-        ("skill"): `made` {output, memories, name} -- saved where `harness` reads it, its paths and formats the
-        harness's: `target` "dir" (the sessions of `directory`) or "user" (every one of this user's). Without `version`,
-        the plan: {files: [{path, action, text}], where, note, home, harness, version}; with the plan's `version`,
-        written -> {saved: [paths], where}. Refused: what can't be saved there, or a file changed since the plan."""
+        ("skill"): `made` {output, memories, name} -- saved where `harness` reads it (the default one, Claude Code,
+        where the caller names none), its paths and formats the harness's: `target` "dir" (the sessions of `directory`)
+        or "user" (every one of this user's). Without `version`, the plan: {files: [{path, action, text}], where, note,
+        home, harness, version}; with the plan's `version`, written -> {saved: [paths], where}. Refused: what can't be
+        saved there, or a file changed since the plan."""
         return self._call("save_for_harness", {"kind": kind, "made": made, "target": target, "directory": directory,
                                                "harness": harness, "version": version})
 
@@ -802,7 +804,7 @@ CALLS: Dict[str, Call] = {
         Param("made", Dict[str, Any]),
         Param("target", str),
         Param("directory", str, "", keyword=True),
-        Param("harness", Optional[str], None, keyword=True),
+        Param("harness", HarnessName, "claude", keyword=True),
         Param("version", str, "", keyword=True),
     ), Saving),
     "app_events": Call("app_events", (

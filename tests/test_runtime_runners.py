@@ -26,7 +26,7 @@ class RunnersBase(SessionsBase):
 
     def opened(self):
         """A session with its terminal open, its message box empty."""
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid, 100, 30)
         self.until(lambda: self.term(sid) is not None and self.term(sid).box() == Box.EMPTY)
         return sid
@@ -88,7 +88,7 @@ class SideBySideTest(RunnersBase):
         """Each send asks, under its runner's lock, whether a process outside has its session (`holder`): both are in
         that step at once -- with one lock over every session, the first would wait there for the second, in vain."""
         self.chat("headless")
-        first, second = (self.s.create("g", self.work).id for _ in range(2))
+        first, second = (self.s.create("g", self.work, harness="claude").id for _ in range(2))
         both = threading.Barrier(2, timeout=5)
 
         def held(gatherer, session_id):
@@ -139,7 +139,7 @@ class InOrderTest(RunnersBase):
 class EndsTest(RunnersBase):
     def test_a_runner_whose_process_ends_records_it_and_takes_the_next_command(self):
         self.chat("headless")
-        sid = self.s.create("g", self.work).id
+        sid = self.s.create("g", self.work, harness="claude").id
         with unittest.mock.patch.object(runner, "IDLE_SECONDS", 0.2):
             self.s.send(sid, "one")
             self.until(lambda: self.agent(sid) and self.agent(sid).yielding)

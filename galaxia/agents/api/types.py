@@ -37,6 +37,11 @@ Number = Union[int, float]
 AgentId = str
 
 
+#: a harness's name: "claude", "codex", "antigravity", "pi", "opencode", or one of the user's own their settings name
+#: (the agent layer's model's HarnessName)
+HarnessName = str
+
+
 #: a point in the `changes` feed; every command answers the one its effect appears at
 Version = int
 
@@ -351,8 +356,8 @@ class StartSpec(Base):
     role (a coordinator, whose scope is then set: `set_scope`), and what it is given."""
     group: str
     cwd: str
-    harness: str
-    """"": the default one (Harness's `default`)"""
+    harness: HarnessName = "claude"
+    """the default one, Claude Code, where a start names none (Harness's `default`)"""
     model: Optional[str] = None
     name: Optional[str] = None
     permission_mode: str = "auto"

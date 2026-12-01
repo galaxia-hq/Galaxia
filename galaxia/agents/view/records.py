@@ -19,6 +19,7 @@ from galaxia.agents.api.types import AgentNow, AgentTerminal, ContextSize, Statu
 from galaxia.agents.model.plain import new_list
 from galaxia.agents.model.state import AgentState
 from galaxia.agents.store.home_reads import AgentRead
+from galaxia.agents.model.agent import GroupId
 
 
 @dataclass(slots=True)
@@ -115,7 +116,7 @@ _CODES = {"running": "running", "background": "background", "asking": "asking", 
           "closed": "closed"}
 
 
-def now_of(group: str, record: Dict[str, Any], said: Optional[AgentState] = None) -> AgentNow:
+def now_of(group: GroupId, record: Dict[str, Any], said: Optional[AgentState] = None) -> AgentNow:
     """The agent's record as the home lists it (its `status` and the rest, its `state` -- the state's own words -- and
     its `session`, the runtime's row) as AgentAPI's AgentNow; with its state's version, context and recap where `said`
     (its state as read) is given."""
@@ -141,6 +142,6 @@ def now_of(group: str, record: Dict[str, Any], said: Optional[AgentState] = None
                     recap=said.recap if said is not None else None)
 
 
-def now_of_entry(group: str, e: Entry) -> AgentNow:
+def now_of_entry(group: GroupId, e: Entry) -> AgentNow:
     """The agent's AgentNow, of its Entry: its record's (`now_of` of `wire`), with its state as read."""
     return now_of(group, wire(e), e.said)
