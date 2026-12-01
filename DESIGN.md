@@ -3674,6 +3674,40 @@ As built (step 20c, phase 3: the harness one plugin):
   stream told of a new agent in 0.04-0.05 s. (The rehearsal's agents run on the stub, whose launch the old service
   has loaded; the window's real launches are the simulation's above.)
 
+As built (step 20c, phase 4: no dicts past the store -- landing 1, pyright and model/ and store/):
+
+- *pyright, a test*: `pyright==1.1.414` in a `dev` extra (CI's Python job installs `.[platform,dev]`);
+  pyproject.toml's `[tool.pyright]` names the parts checked -- each once it passes domain types alone, `strict` where
+  it allows -- and tests/test_types.py runs it (skipped where pyright is not installed), checks the pinned version
+  runs, and that a file of a strict part checked less says why (`# pyright: standard`, then its reason). A dataclass
+  field's empty list or dict is plain.py's `new_list` / `new_dict`: `list` and `dict` themselves, typed (`list[str]`
+  as a factory cost a field 130 ns a record). Checked: model/ and store/, strict -- but model/roles.py, standard: an
+  app's attachment as a role says it, held for the user's decision on where attachments live.
+- *The store's functions annotated* (its connections, a fact (type, payload), a row as `rows_of` keeps it).
+- *A fix with it*: the log's identity index (core/log/schema.py's `events_index`) is checked and made under the
+  write lock -- in the caller's transaction, else one of its own (BEGIN IMMEDIATE). ag on its own (no log service
+  named: a process without GALAXIA_LOG_SOCKET) made it outside any transaction, its check, DROP and CREATE each a
+  statement of its own, so a writer that made it between them (writes.py's, or the log service's) had ag's CREATE
+  fail "index events_id already exists" -- in the suite, test_platform_actions' new group's first action (its
+  writer's thread) beside the test's own `manager.init`. In a home under the supervisor every agent-layer process
+  names the log service, which writes each database from one thread under BEGIN IMMEDIATE: only an `ag` run by hand
+  on the home without the socket, as a group's database is first made, could meet it. A test forces the
+  interleaving (tests/test_log_core.py) and fails without the fix.
+- *The same as before*, old (origin/main 209f05d5) against new on a read-only copy of the live home (539 agents): every
+  agent's status, its reach and coordinators, GET /api/home but its path, what changed after a write, Chat's view of
+  the 40 sessions and their first pages: identical. The Python suite 1,966 (four new) as on origin/main -- the load's
+  flakes alike on both (TerminalTest, runtime_runners' CloseTest, passing alone on both), WatchTest (FSEvents in the
+  tool's sandbox), and test_platform_groups' coordinator over everything, a race of the coordination's own (its role
+  record marked by its start's thread and by `set_scope` at once: 1 in 6 alone on origin/main); ag_tests 1,285 OK.
+- *Measured*, old then new: the home read, warm, median of five, 13.8 / 10.9 -> 7.4 / 8.5 s (the machine's load:
+  the same reads); an agent's start to a usable pane, median of ten a run, 9.7 / 18.5 / 14.3 -> 9.0 / 10.1 / 20.5 ms;
+  Chat's view of the 40 sessions 18 -> 19 s; the reducer 6.0 / 6.0 -> 6.1 / 5.9 us an event.
+- *Live update*: `galaxia restart --agents --context --hooks --web`, no page reload (AgentAPI 6). Rehearsed as phase
+  3's: in the window the old service started an agent and a coordinator agent, their terminals echoing; the restart
+  (1.1 s) kept the supervisor and the agent's process; the sessions, the ten agents' reach and the Sidebar's home the
+  same; a page's stream told of a new agent in 0.04-0.05 s. And an old process, the new tree swapped in under it,
+  launches every harness as before the swap.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
