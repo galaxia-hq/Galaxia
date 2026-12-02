@@ -68,8 +68,7 @@ def cmd_list(h) -> int:
         print(f"  {spec.name:18s} {spec.origin:34s}{mark}")
         if spec.options:
             print(f"  {'':18s} options: {spec.options}")
-    print(f"\npollers:  (a new gatherer's: {', '.join(h.default_pollers()) or '-'}; names alone since step 20: a "
-          f"gatherer listing any has the context sources on by default)")
+    print(f"\ncontext sources:  (a new group's, [groups] context_sources: {', '.join(h.default_pollers()) or '-'})")
     for spec in pollers.values():
         print(f"  {spec.name}")
     problems = h.problems()
@@ -113,7 +112,7 @@ def cmd_groups(h) -> int:
             policy, pollers = cfg.policy, ", ".join(cfg.pollers) or "-"
         except ConfigError as exc:
             policy, pollers = "?", str(exc)
-        print(f"  {name:{width}s}  {policy:14s} pollers: {pollers}")
+        print(f"  {name:{width}s}  {policy:14s} context sources: {pollers}")
     stats = log_stats()
     if "error" in stats:
         print(f"the log ({paths.log_db()}): unreadable: {stats['error']}")
@@ -128,13 +127,13 @@ def cmd_groups(h) -> int:
 
 def cmd_show(h, group: str) -> int:
     cfg = h.group(group, create=False)
-    print(f"gatherer:    {group}\nconfig:  {cfg.path}\ndatabase: {paths.log_db()}"
+    print(f"group:    {group}\nconfig:  {cfg.path}\ndatabase: {paths.log_db()}"
           f"{'' if os.path.exists(paths.db_path(group)) else '  (not yet)'}")
     print(f"policy:  {cfg.policy}" + (f"  (read with {h.locked_policy(group)})" if h.locked_policy(group) else ""))
     if cfg.options:
         print(f"options: {cfg.options}")
     known = h.pollers()
-    print("pollers:")
+    print("context sources:")
     for name in cfg.pollers:
         spec = known.get(name)
         print(f"  {name:18s} " + (f"{spec.origin}  args: {spec.args}" if spec else "NOT KNOWN"))
@@ -363,7 +362,7 @@ def cmd_migrate(h, groups, vacuum: bool, now: bool = False) -> int:
     h.ensure()
     with open(os.path.join(h.root, "migrate.lock"), "w") as lock:
         if not _locked(lock):
-            print("another `ag home migrate` is running in this home", flush=True)
+            print("another `galaxia config migrate` is running in this home", flush=True)
             return 0
         # the context side's one database, every group's (step 21): moved once, under any group's name -- the first
         # group's whose settings there are, else "home"
@@ -397,15 +396,15 @@ def logged_error(root: str, purpose: str) -> str:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m galaxia.agents.context.home")
+    ap = argparse.ArgumentParser(prog="galaxia config")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("path")
     sub.add_parser("list")
     sub.add_parser("gatherers")
     show = sub.add_parser("show")
-    show.add_argument("gatherer")
+    show.add_argument("gatherer", metavar="group")
     new = sub.add_parser("new")
-    new.add_argument("gatherer")
+    new.add_argument("gatherer", metavar="group")
     new.add_argument("--policy")
     new.add_argument("--poller", action="append", default=[])
     new.add_argument("--no-pollers", action="store_true")
@@ -443,8 +442,8 @@ def main(argv=None) -> int:
     bu.add_argument("--min-messages", type=int, default=0, help="only with this many user messages since the last build")
     mi = sub.add_parser("migrate")
     mi.add_argument("gatherer", nargs="*")
-    mi.add_argument("--no-vacuum", action="store_true", help="keep the space freed in the file (ag fills it first)")
-    mi.add_argument("--now", action="store_true", help="move the read log without waiting for an older ag to stop")
+    mi.add_argument("--no-vacuum", action="store_true", help="keep the space freed in the file (Galaxia fills it first)")
+    mi.add_argument("--now", action="store_true", help="move the read log without waiting for an older Galaxia to stop")
     co = sub.add_parser("complete")
     co.add_argument("--purpose", default="ask", help="the call's name in the call log")
     co.add_argument("--system", default="", help="the system message")

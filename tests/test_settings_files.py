@@ -498,15 +498,24 @@ MODULE_NAMES = (("ag.ag_policies", "galaxia.agents.context.policies"), ("ag.ag_t
 BUILT_IN = group_settings.BUILT_IN
 
 
+#: The command's words, old -> new (its text since step 21's release: group for gatherer, galaxia for ag).
+WORDS = (("is ag's own command", "is a galaxia command"), ("the Gatherer's model ", "the context model "),
+         ("A gatherer keeps its policy", "A group keeps its policy"))
+
+
 def renamed_words(value):
     """An old reader's result with what it names in step 21's names: its sections' (in its words: `[cli.harnesses.x]`),
-    the modules', a group's file's path (groups/<g>/gatherer.toml -> groups/<g>.toml) -- at any depth."""
+    the modules', a group's file's path (groups/<g>/gatherer.toml -> groups/<g>.toml), the command's words (WORDS; a
+    group named "gatherer <g>" in its messages) -- at any depth."""
     import re as _re
     if isinstance(value, str):
         for old, new in SECTION_NAMES:
             value = _re.sub(r"\[" + _re.escape(old) + r"(?=[.\]])", "[" + new, value)
         for old, new in MODULE_NAMES:
             value = value.replace(old, new)
+        for old, new in WORDS:
+            value = value.replace(old, new)
+        value = _re.sub(r"^gatherer (\S+)(: | was read with policy )", r"group \1\2", value)
         return _re.sub(r"groups/([^/]+)/gatherer\.toml", r"groups/\1.toml", value)
     if isinstance(value, (list, tuple)):
         return type(value)(renamed_words(v) for v in value)

@@ -323,7 +323,7 @@ class Home:
         if self.model_settings().own_class or model.partition("/")[0] != "codex":
             return ""
         if importlib.util.find_spec("openai_codex") is None:
-            return (f"the Gatherer's model {model} runs through OpenAI's Codex SDK, which is not installed "
+            return (f"the context model {model} runs through OpenAI's Codex SDK, which is not installed "
                     f"for {sys.executable}: pip install openai-codex")
         return ""
 
@@ -394,7 +394,7 @@ class Home:
         path = self.group_path(group)
         if not settings_files.exists(path):
             if not create:
-                raise ConfigError(f"gatherer {group}: no {path}")
+                raise ConfigError(f"group {group}: no {path}")
             policy = self.default_policy()
             spec = self.policies().get(policy)
             if spec is None:
@@ -421,15 +421,17 @@ class Home:
         return path
 
     def locked_policy(self, group: str) -> Optional[str]:
-        """The policy the gatherer's reads were made by, if any."""
+        """The policy the group's reads were made by, if any. A gap in the read log (store's `record_gap`: a call whose
+        read was cut off) was made by no policy, so it is passed over: else one gap would refuse every later request."""
         import sqlite3
+        from ..store.operations import GAP
         db = paths.db_path(group)
         if not os.path.exists(db):
             return None
         conn = sqlite3.connect(db)
         try:
-            row = conn.execute("SELECT manager FROM _reads WHERE manager IS NOT NULL ORDER BY read_id DESC LIMIT 1") \
-                .fetchone()
+            row = conn.execute("SELECT manager FROM _reads WHERE manager IS NOT NULL AND manager != ? "
+                               "ORDER BY read_id DESC LIMIT 1", (GAP,)).fetchone()
         except sqlite3.Error:
             row = None
         finally:
@@ -443,12 +445,12 @@ class Home:
         cfg = self.group(group)
         spec = self.policies().get(cfg.policy)
         if spec is None:
-            raise ConfigError(f"gatherer {group}: policy {cfg.policy!r} is not known ({cfg.path})")
+            raise ConfigError(f"group {group}: policy {cfg.policy!r} is not known ({cfg.path})")
         policy = self.build_policy(spec, cfg.options)
         locked = self.locked_policy(group)
         if locked and locked != policy.name:
-            raise ConfigError(f"gatherer {group} was read with policy {locked!r}; {cfg.path} asks for "
-                              f"{cfg.policy!r} ({policy.name}). A gatherer keeps its policy: start a new one.")
+            raise ConfigError(f"group {group} was read with policy {locked!r}; {cfg.path} asks for "
+                              f"{cfg.policy!r} ({policy.name}). A group keeps its policy: start a new one.")
         return Manager(policy)
 
     def problems(self) -> List[str]:

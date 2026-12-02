@@ -25,7 +25,7 @@ class AgError(Exception):
 
 
 def say(msg: str) -> None:
-    print(f"ag: {msg}", file=sys.stderr)
+    print(f"galaxia: {msg}", file=sys.stderr)
 
 
 def parse(argv: List[str]):
@@ -54,7 +54,7 @@ def parse(argv: List[str]):
         elif a in ("-h", "--help"):
             return opts, "help", []
         elif a.startswith("-"):
-            raise AgError(f"unknown option {a} (ag's options come before the harness; `ag --help`)")
+            raise AgError(f"unknown option {a} (galaxia's options come before the harness; `galaxia --help`)")
         else:
             return opts, a, argv[i + 1:]
         i += 1
@@ -87,17 +87,17 @@ def prepare_group(group: str, policy: Optional[str], pollers: List[str], none: b
         if made.returncode != 0:
             raise AgError((made.stderr or made.stdout).strip())
         if not quiet:
-            say(f"made gatherer {group}: {made.stdout.strip()}")
+            say(f"made group {group}: {made.stdout.strip()}")
         return
     lines = shown.stdout.splitlines()
     has = next((l.split()[1] for l in lines if l.startswith("policy:")), None)
-    config_path = next((l.split(None, 1)[1] for l in lines if l.startswith("config:")), "its gatherer.toml")
-    at = next((n for n, l in enumerate(lines) if l.startswith("pollers:")), len(lines))
+    config_path = next((l.split(None, 1)[1] for l in lines if l.startswith("config:")), f"groups/{group}.toml")
+    at = next((n for n, l in enumerate(lines) if l.startswith("context sources:")), len(lines))
     has_pollers = [l.split()[0] for l in lines[at + 1:] if l.startswith("  ")]
     if policy and policy != has:
-        raise AgError(f"gatherer {group} exists with policy {has}; name a new gatherer for {policy}")
+        raise AgError(f"group {group} exists with policy {has}; name a new group for {policy}")
     if (pollers or none) and sorted([] if none else pollers) != sorted(has_pollers):
-        raise AgError(f"gatherer {group} exists with pollers {', '.join(has_pollers) or '-'}; "
+        raise AgError(f"group {group} exists with context sources {', '.join(has_pollers) or '-'}; "
                       f"edit {config_path} to change them")
 
 
@@ -108,11 +108,11 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
     group = opts["gatherer"] or settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
     group = None if group == PER_SESSION else group
     if group and not GROUP_NAME.match(group):
-        raise AgError(f"a gatherer may hold letters, digits, '.', '_' and '-' only: {group}")
+        raise AgError(f"a group's name may hold letters, digits, '.', '_' and '-' only: {group}")
     if opts["no_pollers"] and opts["pollers"]:
         raise AgError("--no-pollers and --poller: one or the other")
     if (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not group:
-        raise AgError("--policy, --poller and --no-pollers make a named gatherer, not one per session (--gatherer .)")
+        raise AgError("--policy, --poller and --no-pollers make a named group, not one per session (--group .)")
     dry = opts["dry_run"]
     if group and (opts["policy"] or opts["pollers"] or opts["no_pollers"]) and not dry:
         prepare_group(group, opts["policy"], opts["pollers"], opts["no_pollers"], opts["quiet"])
@@ -129,7 +129,7 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
         for note in out.notes:
             say(note)
         if group:
-            say(f"gatherer {group}")
+            say(f"group {group}")
     if dry:
         changed = {k: v for k, v in out.env.items() if os.environ.get(k) != v}
         print(" ".join([*(f"{k}={shlex.quote(v)}" for k, v in sorted(changed.items())), *map(shlex.quote, out.argv)]))
@@ -163,7 +163,7 @@ def show_config(settings) -> int:
     print(f"home:       {config.home()}")
     print(f"config:     {config.path()}  ([start], [harnesses]: the command's; [context], [groups]: `galaxia config list`)")
     group = settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
-    print(f"gatherer:   {'(one per harness session)' if group == PER_SESSION else group}")
+    print(f"group:      {'(one per harness session)' if group == PER_SESSION else group}")
     for harness, entry in settings["harnesses"].items():
         print(f"\n[harnesses.{harness}]")
         for line in launching.describe(harness, config.home(), entry):
@@ -185,7 +185,7 @@ def status(settings) -> int:
     """What each harness's launch keeps running (its hook servers)."""
     lines = [f"{name}: {line}" for name, h, section in each_harness(settings)
              for line in h.status(section, config.home())]
-    print("\n".join(lines) or "nothing ag started is running")
+    print("\n".join(lines) or "nothing Galaxia started is running")
     return 0
 
 
@@ -195,16 +195,16 @@ def stop(settings, args: List[str]) -> int:
     the shell this runs in calls through -- an actor's own -- is not stopped without --force: it would cut that
     session off mid-turn, with nothing to tell ag its turn ended."""
     if any(a != "--force" for a in args):
-        raise AgError(f"ag stop takes only --force, not {' '.join(a for a in args if a != '--force')}")
+        raise AgError(f"stop takes only --force, not {' '.join(a for a in args if a != '--force')}")
     found = list(each_harness(settings))
     if "--force" not in args:
         own = calling_through([url for _, h, section in found for url in h.serving(section, config.home())])
         if own:
             raise AgError(f"not stopped: this shell runs in a session that calls its model through {', '.join(own)}, "
-                          "which ag stop would stop, cutting that session off mid-turn (its calls refused until ag "
-                          "starts a harness again). Run ag stop from a terminal outside it, or ag stop --force.")
+                          "which stop would stop, cutting that session off mid-turn (its calls refused until a "
+                          "harness is started again). Stop from a terminal outside it, or with --force.")
     lines = [f"{name}: {line}" for name, h, section in found for line in h.stop(section, config.home())]
-    print("\n".join(lines) or "nothing ag started is running")
+    print("\n".join(lines) or "nothing Galaxia started is running")
     return 0
 
 
@@ -259,10 +259,10 @@ def migrations(quiet: bool = False) -> None:
                              stderr=subprocess.STDOUT, start_new_session=True)
         moving = [g for g, what in found.items() if what == "move"]
         if moving and not quiet:
-            say(f"moving gatherer{'s' if len(moving) > 1 else ''} {', '.join(moving)} to the current layout "
+            say(f"moving group{'s' if len(moving) > 1 else ''} {', '.join(moving)} to the current layout "
                 f"in the background (log: {log})")
     except Exception as exc:  # noqa: BLE001
-        say(f"could not start moving gatherers to the current layout: {exc}")
+        say(f"could not start moving groups to the current layout: {exc}")
 
 
 def _migrate_module():

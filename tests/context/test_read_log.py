@@ -385,7 +385,7 @@ class StartTest(OldFile):
         argv = popen.call_args.args[0]
         self.assertEqual(argv[1:], ["-m", "galaxia.agents.context.home", "migrate", "home"])   # the one file
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
-        self.assertIn("moving gatherer home", said.call_args.args[0])
+        self.assertIn("moving group home", said.call_args.args[0])
 
     def test_nothing_started_when_nothing_is_due(self):
         from galaxia.cli import config as cli_config, main as cli

@@ -4819,7 +4819,7 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
     --ag-* CSS names, data-ag-theme, agKit/agPage, the ag-theme events, the panel messages' `ag` field, a notice's
     `show: ["ag"]`, the context's group key "ag's sections" the page labels "Summarized history"), comments and the
     code's own docs; and the `galaxia` command's own words (its help, usage.py, the config template's comments, some
-    messages: about 24 strings in galaxia/cli/ still say `ag`), which are the command's, not the page's. The screenshots
+    messages: about 24 strings in galaxia/cli/ still said `ag`: renamed after the release, below), which are the command's, not the page's. The screenshots
     showing them written again, on macOS (Chrome; no harness on PATH, as CI's runners) and on Linux (Playwright's
     v1.64.1-noble image, as CI): settings.spec's menu and settings, views.spec's details -- each looked at.
   - *Is step 21 slower than the live version? Measured interleaved, and one cause fixed.* The fourth worker's rehearsal
@@ -4884,6 +4884,34 @@ by galaxia-switch/step21-switch.sh, beside the checkout):
     branch: `galaxia claude` in a pty held by a script -- attached, typed into (the stand-in echoed it), Ctrl-\ as the
     byte: detached (exit 0, its line), the agent `terminal` still; `galaxia attach <agent>` again, Ctrl-\ as CSI 92;5u:
     detached, the agent running; attached once more and the pty closed: the client gone, the agent running still.
+- *After the release, on main: the `galaxia` command's own words* (the fifth worker's leftover). What the command says
+  -- `galaxia --help` (usage.py's commands, in the command's words: `galaxia config groups | show | new | model`,
+  `galaxia status / stop`, `galaxia attach`; ag's `ag gatherers`, `ag show`, `ag home path`, `ag status / ag stop
+  [--force]` gone from it), the per-command help (platform.py's: "Galaxia's home", the client commands on "this home"),
+  `galaxia config` ("group:", no "gatherer:"), `galaxia config list | groups | show | new` (context/home/__main__.py:
+  "context sources" for pollers, "group" for gatherer, its usage named `galaxia config`), the errors and notes
+  (main.py's `galaxia:` prefix -- was `ag:` --, "group G exists with policy ...", "a group's name may hold ...",
+  "--group ." for "--gatherer .", a launch's "no LLM model set: ... `galaxia config model ...`" -- was `ag model` --,
+  "use --group", "is a galaxia command"; context/home's "group G: no ...", "A group keeps its policy", "the context
+  model ... runs through OpenAI's Codex SDK"), `galaxia apps` ("this actor's group", "comes with Galaxia", "Galaxia's
+  index", "Galaxia doesn't sandbox it"), the config template's comments a new home gets ("The harnesses Galaxia can
+  run"; the contract check said as it is now: the adaptor's types against the group's policy), and config.py's
+  ENVIRONMENT (its descriptions in Galaxia's words, and the ten GALAXIA_* variables read that it did not list: the
+  context test's check of them had looked for AG_* since step 21, so held nothing). What agents are told: the policy's
+  guide said "ag sends it to the coordinator agent" (now "Galaxia sends it": the guide's one `ag`; its "the gatherer"
+  for the context manager is the policy's own word, kept -- a change there is the guide's whole text again for every
+  agent, and its history messages', PARALLEL_MESSAGE's, which a change would make differ from what agents were shown);
+  coordination's refusals that `galaxia actors move | alone | folder` hand agents ("Galaxia couldn't make the move",
+  "Galaxia didn't move ...", "Galaxia did not take it"); agapps' doc (`help(agapps)`: run/address.json, "Galaxia puts
+  this file's folder on PYTHONPATH"). No `ag actors` or `ag apps` was left in coordinator.md, the guide, the
+  platform's MCP instructions or `galaxia actors`' answers. Left, each not text a reader sees or not the command's:
+  the code's docs and comments; the policy interface's names; flags (`--poller`, `--no-pollers`) and the home
+  CLI's subcommand `gatherers` (`galaxia config groups` names it); the runtime's `ag: <error>` a failed launch writes
+  in an agent's terminal (sessions.py reads its log by that prefix: why it ended), pi's status words, the hook's and
+  the worker's log lines, unreachable refusals (`run \`ag home merge\` first`: the home is always merged since step 21),
+  AgentAPI's and the routes' docs (the wire's definition, generated into the front end's types). A test of the
+  context suite that failed on main since the detach key (test_layout's: galaxia/cli/config.py imports the model's
+  settings, DEFAULT_DETACH_KEY) allows the model's settings beside the context's.
 - *The home move* (galaxia-switch/home-move/move.py, outside the repository; section 5): checks (stopped, the migration
   reader done: _migrated "records" and "stays"), the split (the context side's 16 tables, their view and triggers copied
   into agents/context.db with their sqlite_sequence, rows counted both sides, then dropped from the file, which becomes

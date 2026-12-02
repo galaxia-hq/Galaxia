@@ -163,6 +163,11 @@ class ContextServerTest(unittest.TestCase):
             conn.close()
         self.assertEqual(row, ("gap", "r9", "2026-11-29T10:00:00+00:00", "c1"))
         self.assertEqual(stays, 0)                                  # what the read before made goes on
+        # and the calls after it are read as before, in its group and in another: a gap is made by no policy
+        for group, channel in (("g", "c1"), ("h", "c2")):
+            got, = self.ask(("rewrite", {"gatherer": group, "properties": {"channel": channel}, "events": events(2, "b")}))
+            self.assertFalse(got.get("error"), got)
+            self.assertTrue(got.get("context"), got)
 
     def test_a_server_gone_answers_an_error_at_once_and_is_found_again(self):
         self.ask(("ping", {}))

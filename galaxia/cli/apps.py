@@ -46,12 +46,12 @@ POLL = 2.0
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="galaxia apps", description="The apps of this actor's gatherer: their tools, and a "
+    ap = argparse.ArgumentParser(prog="galaxia apps", description="The apps of this actor's group: their tools, and a "
                                  "call of one.")
     ap.add_argument("--as", dest="who", help="ask as this actor (its id), not the session the command runs in")
     ap.add_argument("--json", action="store_true", help="print the answer as JSON")
     sub = ap.add_subparsers(dest="op")
-    ls = sub.add_parser("list", help="the gatherer's apps and their tools")
+    ls = sub.add_parser("list", help="the group's apps and their tools")
     ls.add_argument("--all", action="store_true",
                     help="every app installed, those that couldn't load, those to install")
     h = sub.add_parser("help", help="an app's instructions and its tools")
@@ -61,8 +61,8 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("tool", help="<app>_<tool>, as `galaxia apps` lists it")
     c.add_argument("args", nargs="?", default="{}", help="its arguments, a JSON object (- reads it from stdin)")
     c.add_argument("--instance", help="which one, when you may use more than one")
-    i = sub.add_parser("install", help="install an app: a folder, a git URL, or the name of one that comes with ag")
-    i.add_argument("source", help="a folder, a git URL, or the name of an app that comes with ag, uninstalled")
+    i = sub.add_parser("install", help="install an app: a folder, a git URL, or the name of one that comes with Galaxia")
+    i.add_argument("source", help="a folder, a git URL, or the name of an app that comes with Galaxia, uninstalled")
     i.add_argument("--yes", action="store_true", help="install it without asking")
     u = sub.add_parser("uninstall", help="uninstall an app: its windows close, agents lose its tools")
     u.add_argument("name")
@@ -284,7 +284,7 @@ def installing(url: str, op: str, opts) -> int:
 
 
 def _where(a: dict) -> str:
-    return {"builtin": "comes with ag", "path": "in GALAXIA_APPS_PATH", "index": "ag's index"}.get(
+    return {"builtin": "comes with Galaxia", "path": "in GALAXIA_APPS_PATH", "index": "Galaxia's index"}.get(
         a.get("origin") or "", a.get("source") or "installed")
 
 
@@ -322,7 +322,7 @@ def staged_said(st: dict) -> str:
         out.append(f"  it can: {c}")
     for s in st.get("schedules") or []:
         out.append(f"  it works on its own: {s}")
-    out.append("Installing runs its code on this computer with your permissions: ag doesn't sandbox it.")
+    out.append("Installing runs its code on this computer with your permissions: Galaxia doesn't sandbox it.")
     return "\n".join(out)
 
 
@@ -342,6 +342,6 @@ def uninstall_said(a: dict, data: bool) -> str:
     out = [f"{a['label']} ({a['name']}): " + (f"its {windows} open window(s) close; " if windows else "")
            + "agents lose its tools when their terminal next starts; what it put in your history stays."]
     if a.get("origin") == "builtin":
-        out.append("It comes with ag: `galaxia apps install " + a["name"] + "` brings it back.")
+        out.append("It comes with Galaxia: `galaxia apps install " + a["name"] + "` brings it back.")
     out.append(f"Its data ({a['data']['path']}) is " + ("deleted." if data else "kept."))
     return "\n".join(out)
