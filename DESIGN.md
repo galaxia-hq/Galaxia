@@ -6230,6 +6230,38 @@ before the move of 2026-11-01 (every stay ended at their last read) keep their n
   `ensure`s, `galaxia start`/`status` from the declared list (22.3); a caller's identity checked (22.4); calls back
   through a pool's front (none needs them: the agent service is not pooled).
 
+##### As built (22.6, the policies' part)
+
+Landed 2026-12-02, live with `--context` (the built-in is named by its name, `proactive_context_manager`, so no home's
+settings change). The toolkit is `context/policies/toolkit/`, 9 modules from `tools/`' 17: `history.py` (with
+`tasks.py` and `turns.py`), `type_groups.py` (`TypeGroups`, the config's and the policy's `type_groups`; `groups`
+kept as a property for a release), `properties.py` (`channel_of`, `channel_filter`, `cwd_of`, `same_place`),
+`render.py` (with `ends_inward`), `answers.py`, `segmentation.py` (given the policy's `log`), `summarize.py` (its
+`RETENTION`, the one table `render.task_header` and `ranking.carries` read), `boundary.py`, `ranking.py`; `options.py`'s
+`config_from` is `ProactiveContextManagerConfig.from_options`. `policies/tools/` stays one release, for a plugin's
+imports: each old module made of the toolkit's names (`Groups`, `channel.of`, `tasks.locate`, ...). The built-in by
+role: `policy.py` lists every entry point (`init`, `read`, `request_build`, `bulk_loaded`, and the worker's `build` and
+`check`, still called by those names) as a delegation, with a table of who calls each when and of the state its parts
+share (the mixins kept: step 2 of the audit's finding, composition, not done); `config.py`, `prompts.py`, `tables.py`,
+`limits.py` and `events.py` at its top; `read/` (assembly, adoption, left_out, sections, visibility, parallel,
+external_events, messages: the made items' names and `make_message`) and `build/` (builds, jobs); `core/`, `utils/`
+and `db/` gone, `db/report.py` the tests' `policy_report.py`. The standard event types -- the eight, in their order,
+and `CHANNEL_PROPERTY`, `CWD_PROPERTY`, `SOURCE_PROPERTY` (stored `poller`) -- are the catalog's
+(`model/standard_types.py`, with `Property` and `EventType` moved to `model/type_declaration.py` so the model stays
+standard library only); the interface's `event_types` re-exports them, and a policy of one's own (the interface's
+sketch, `tests/test_policy_plugins.py`'s) imports them from there. Gone, nothing calling them: `Policy.append` (and the
+built-in's, `tables.append`), `TypeIds.text`, `groups.TYPES`, `history.merge`, `turns.turns_between`,
+`render.render_full`, the built-in's `gatherers` and `log` arguments, `tools/log.py`. `GroupStore` and `GroupStores`
+alias `GathererStore` and `Gatherers`. Stored names (`gatherer_guide`, `p_poller`, the tables) and every text a model
+reads are as they were. Checked on a copy of the user's home: 1,900 model calls (each of 475 channels' last call, with
+the limit it stated, none, 120k and 40k: cuts and left-out notes among them), read as `context_only` reads them, gave
+the same contexts item for item (3.2 million items in 1,868 contexts), refs, basis, sizes and made items too, in the
+same time run side by side; the 77 channels read most lately, read on the store itself nine times over, the
+same, and as quick (best of nine summed 27.00 s before, 27.09 s after; median read 174 and 177 ms); and a build of
+each kind -- an ordinary one, `limit`, `join`, and a `check` that built -- with a model answering from its prompt:
+the 29 prompts, the 126 tasks, the cleaned messages, builds and verdicts stored, and the reads that took them up, the
+same.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
