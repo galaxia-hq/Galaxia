@@ -22,7 +22,7 @@ not among them, and `call_ag` refuses to send any other. adaptor.ts is the
 same in TypeScript.
 """
 
-import importlib
+from galaxia.utils import imports
 from abc import ABC, abstractmethod
 from typing import ClassVar, Dict, List, Tuple
 
@@ -144,9 +144,8 @@ def part_properties(part: Part) -> Dict[str, str]:
 
 
 def load_adaptor(spec: str) -> "Adaptor":
-    """An adaptor from its class's "module:Class" (a hook's `adaptor` option)."""
-    module, _, attr = spec.partition(":")
-    cls = getattr(importlib.import_module(module), attr)
+    """An adaptor from its class's "module:Class" (a hook's `adaptor` option; galaxia/utils/imports.py's `load`)."""
+    cls = imports.load(spec)
     if not (isinstance(cls, type) and issubclass(cls, Adaptor)):
         raise TypeError(f"{spec} is not an Adaptor")
     return cls()

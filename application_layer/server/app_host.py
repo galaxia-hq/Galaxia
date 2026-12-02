@@ -1437,7 +1437,8 @@ def _git_dir(folder: str, *ask: str) -> Optional[str]:
 
 def _import(m: Manifest) -> App:
     """The backend class of an app in the host's process, imported from its folder as a package of its own (so two
-    apps' modules of one name never meet): `python = "module:Class"`, module a file or package in the folder."""
+    apps' modules of one name never meet): `python = "module:Class"`, module a file or package in the folder. (Not
+    galaxia/utils/imports.py's `load`, which puts a folder on sys.path: two apps' modules of one name would be one.)"""
     module, cls = m.backend.python.split(":", 1)
     pkg = f"_ag_app_{m.name}"
     if pkg not in sys.modules:

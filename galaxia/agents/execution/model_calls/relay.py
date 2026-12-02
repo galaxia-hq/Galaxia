@@ -78,7 +78,6 @@ import argparse
 import asyncio
 import base64
 import binascii
-import importlib
 import inspect
 import itertools
 import json
@@ -91,6 +90,7 @@ from typing import Any, Callable, Optional
 
 from aiohttp import ClientSession, ClientTimeout, web
 
+from galaxia.utils import imports
 from galaxia.utils.logstamp import stamped
 from galaxia.utils.processes import peer, recorded
 from .trace import ModelTrace, response_of, streamed_of
@@ -523,13 +523,10 @@ def serve(hook: Callable, port: int = 4013, upstream: str = "http://127.0.0.1:40
 
 
 def load_hook(spec: str, options: dict, paths=()) -> Callable:
-    """The hook `module:attr` names: the attribute itself, or -- a class --
-    an instance of it built with `options`."""
-    for path in paths:
-        if path not in sys.path:
-            sys.path.insert(0, path)
-    module, _, attr = spec.partition(":")
-    obj = getattr(importlib.import_module(module), attr)
+    """The hook `module:attr` names (galaxia/utils/imports.py's `load`: each of `paths` first on sys.path, the last of
+    them first, as --path put them before): the attribute itself, or -- a class -- an instance of it built with
+    `options`."""
+    obj = imports.load(spec, list(reversed(paths)))
     if inspect.isclass(obj):
         return obj(**options)
     if options:
