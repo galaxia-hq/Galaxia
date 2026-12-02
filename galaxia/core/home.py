@@ -40,7 +40,7 @@ import json
 import os
 import re
 import tempfile
-from typing import List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from galaxia.utils.processes import running
 
@@ -295,7 +295,7 @@ def runs_under(pid, root) -> bool:
     return False
 
 
-def hook_servers() -> List[dict]:
+def hook_servers() -> List[Dict[str, Any]]:
     """The hook servers that are still running: {port, pid, upstream}. Their records
     are only read: a dead one's is left for ag to remove."""
     d = hook_records(HOME)

@@ -23,7 +23,7 @@ import queue
 import sys
 import threading
 import time
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from galaxia.agents.model.agent import Agent, GroupId
 from galaxia.agents.runtime import actions
@@ -38,7 +38,7 @@ KEPT_ALL = "runtime_facts_kept"         # agent.db: when every session from befo
 store.table(KEPT_ALL, "CREATE TABLE IF NOT EXISTS runtime_facts_kept (at REAL NOT NULL)")
 
 _order = itertools.count(1)
-_waiting: "queue.Queue" = queue.Queue()
+_waiting: "queue.Queue[Tuple[Optional[GroupId], Optional[str], Dict[str, Any]]]" = queue.Queue()
 _writer: Optional[threading.Thread] = None
 _writer_lock = threading.Lock()
 
@@ -68,10 +68,10 @@ def discarded(group: GroupId, channel: str) -> None:
     _put(group, channel, SESSION_DISCARDED)
 
 
-def _put(group: Optional[GroupId], channel: Optional[str], kind: str, **payload) -> None:
+def _put(group: Optional[GroupId], channel: Optional[str], kind: str, **payload: Any) -> None:
     if not actions.ENABLED or not group or not channel:
         return
-    event = actions._event(kind, seq=next(_order), **payload)
+    event = actions.new_event(kind, seq=next(_order), **payload)
     _waiting.put((group, channel, event))
     _ensure_writer()
 
@@ -106,8 +106,8 @@ def keep_all_once(agents: Iterable[Agent]) -> int:
         conn.close()
     by_group: Dict[str, List[Dict[str, Any]]] = {}
     for a in agents:
-        made = actions._event(SESSION_MADE, seq=next(_order), adopted=False, **_made(a))
-        now = actions._event(SESSION_STATE, seq=next(_order), **_state(a))
+        made = actions.new_event(SESSION_MADE, seq=next(_order), adopted=False, **_made(a))
+        now = actions.new_event(SESSION_STATE, seq=next(_order), **_state(a))
         for event in (made, now):
             event["properties"] = {"channel": a.id}
         by_group.setdefault(a.group, []).extend((made, now))

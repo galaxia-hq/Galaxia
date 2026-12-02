@@ -23,7 +23,7 @@ import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses.base import AT_DENY, AT_OPTION, Box
@@ -84,7 +84,7 @@ def clamped(cols: int, rows: int):
 class Terminal(ptys.Pty):
     """One session's terminal: the process in its pseudo-terminal, what it printed, and its screen (module doc)."""
 
-    def __init__(self, pid: int, fd: int, log, fullscreen: bool = False, cols: int = 0, rows: int = 0):
+    def __init__(self, pid: int, fd: int, log: TextIO, fullscreen: bool = False, cols: int = 0, rows: int = 0):
         super().__init__(pid, fd)
         self.log, self.fullscreen = log, fullscreen
         self.since = time.time()        # when it started
@@ -104,7 +104,7 @@ class Terminal(ptys.Pty):
         self.on_change: Callable[[str, str], None] = lambda group, session_id: None   # (group, session id): what
         #                                 the page shows of it changed
         self.boxed: Optional[str] = None     # its message box as last seen after a stop key (`follow`)
-        self.shown: Optional[dict] = None    # the permission dialog its screen shows (`watch_shown`), and `since` --
+        self.shown: Optional[Dict[str, Any]] = None    # the permission dialog its screen shows (`watch_shown`), and `since` --
         #                                      or, as it starts, a menu of its harness's (`menu`)
         self.ready = False              # its message box seen with the keys READY_SECONDS on end: started (`watch_ready`)
         self.box_seen = 0.0             # since when its message box has had the keys, until then; 0: it has not now
@@ -291,7 +291,7 @@ class Terminal(ptys.Pty):
             except Exception:  # noqa: BLE001 - a rule that fails on a screen says nothing of it
                 return None
 
-    def dialog(self, menus: bool = False) -> Optional[dict]:
+    def dialog(self, menus: bool = False) -> Optional[Dict[str, Any]]:
         """The permission dialog its screen shows now (harness_kit's `permission_shown`) -- or, with `menus`, a menu its
         harness shows as it starts (`menu_shown`, marked `menu`); None: none, or not known."""
         h = harnesses.get(self.harness)
@@ -321,7 +321,8 @@ class Terminal(ptys.Pty):
         if not look:
             return
         got = self.dialog(menus=not self.ready)
-        sig = lambda d: (d["title"], d["question"], tuple(d["options"])) if d else None    # noqa: E731
+        sig: Callable[[Optional[Dict[str, Any]]], Optional[Tuple[Any, ...]]] = \
+            lambda d: (d["title"], d["question"], tuple(d["options"])) if d else None    # noqa: E731
         if sig(got) == sig(self.shown):
             return
         self.shown = {**got, "since": time.time()} if got else None
@@ -575,7 +576,7 @@ class Terminal(ptys.Pty):
         recorded in `gatherer` (actions.py's `ask_settled`), `sent` (the answer) marked `closed`, the page told. The tool
         it allowed may run long before its harness calls its model again, which settles it too. Its dialog still shown
         (the keys not taken) leaves it to that."""
-        same = lambda d: d is not None and shown is not None and (d["title"], d["question"]) == (shown["title"], shown["question"]) \
+        same: Callable[[Optional[Dict[str, Any]]], bool] = lambda d: d is not None and shown is not None and (d["title"], d["question"]) == (shown["title"], shown["question"]) \
             and d["options"][:d["deny"]] == shown["options"][:shown["deny"]]      # noqa: E731 - its No may hold the words
         end = time.time() + CLOSE_SECONDS
         while time.time() < end:

@@ -257,7 +257,8 @@ class Client:
     def list(self) -> List[Dict[str, Any]]:
         return self.call("list")["processes"]
 
-    def output(self, name: str, after: int, wait: float = 0.0, most: Optional[int] = None):
+    def output(self, name: str, after: int, wait: float = 0.0,
+               most: Optional[int] = None) -> Tuple[bytes, int, int, bool, Optional[int]]:
         """(bytes, start, end, reset, code): what `name` printed after `after` (module doc's `output`)."""
         got = self.call("output", name=name, after=after, wait=wait, _wait=wait + CALL_WAIT,
                         **({"max": most} if most else {}))

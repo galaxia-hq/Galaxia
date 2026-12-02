@@ -30,7 +30,7 @@ import os
 import sqlite3
 import subprocess
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import galaxia.agents.context.settings as home_settings
 from galaxia.agents.context.settings import agents as agent_settings
@@ -90,7 +90,7 @@ def config_path(home: str) -> str:
     return home_settings.config_file(home)
 
 
-def entries(home: str) -> Optional[Dict[str, dict]]:
+def entries(home: str) -> Optional[Dict[str, Dict[str, Any]]]:
     """[harnesses] of the home's config.toml, {name: its section}, as the settings read it (agents.py's
     `harness_sections`); None where it has no [cli] yet (none written: every built-in harness with its defaults).
     LaunchError for a file that cannot be read as TOML."""
@@ -390,7 +390,7 @@ def claim(home: str, group: str, session: str, pid: int) -> Optional[str]:
 
 
 def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = None, *, check: bool = True,
-           policy: Optional[str] = None, pollers=(), no_pollers: bool = False) -> Launch:
+           policy: Optional[str] = None, pollers: Sequence[str] = (), no_pollers: bool = False) -> Launch:
     """The harness `name` started for `run` (module doc): its class and settings, the contract checked (`check`; with
     the policy and pollers a new group is made with, where given), the environment it runs in (its settings' `env`, the
     home, the agent's own Python modules), the class's launch -- again in the channel a platform keeps its session in,

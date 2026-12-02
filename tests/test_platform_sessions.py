@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.store import db as store  # noqa: E402
 from galaxia.agents.store import agents as agents_table  # noqa: E402
+from galaxia.agents.store.home_reads import HolderRead  # noqa: E402
 from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server import store as application_store  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
@@ -227,7 +228,7 @@ class TableTest(SessionsBase):
 
     def test_a_platform_restarted_finds_its_sessions_stopped(self):
         sid = self.s.create("g", self.work, harness="claude").id
-        self.s._set(sid, status="running")
+        self.s.set_fields(sid, status="running")
         self.assertEqual([x.agent.status for x in sessions.Sessions().list()], ["stopped"])
 
 
@@ -295,8 +296,8 @@ class AgentTest(SessionsBase):
         """Its process ended long since, but an app's note to it after that lists it Idle (the view): its × closes it,
         its end recorded now -- not refused for want of a process."""
         sid = self.s.create("g", self.work, harness="claude").id
-        self.s._set(sid, turns=1, ended=1000.0)
-        with unittest.mock.patch.object(sessions, "holder", return_value={"pid": 4242, "by": "call"}):
+        self.s.set_fields(sid, turns=1, ended=1000.0)
+        with unittest.mock.patch.object(sessions, "holder", return_value=HolderRead(pid=4242, by="call")):
             with self.assertRaisesRegex(sessions.SessionError, "another process"):
                 self.s.stop(sid)
         self.assertEqual(self.session(sid)["ended"], 1000.0)
@@ -726,7 +727,7 @@ class TerminalTest(SessionsBase):
 
     def test_a_platform_restarted_finds_its_terminals_stopped(self):
         sid = self.s.create("g", self.work, harness="claude").id
-        self.s._set(sid, status="terminal")
+        self.s.set_fields(sid, status="terminal")
         self.assertEqual([x.agent.status for x in sessions.Sessions().list()], ["stopped"])
 
 
@@ -777,14 +778,14 @@ class ChatTerminalTest(SessionsBase):
         Looked at here in the first step after it is registered (its status set)."""
         sid = self.s.create("g", self.work, harness="claude").id
         seen = []
-        set_status = self.s._set
+        set_status = self.s.set_fields
 
         def watched(session_id, **values):
             t = self.term(session_id)
             if t is not None and values.get("status") == "terminal":
                 seen.append((t.prompt, t.prompted > 0, t.typed > 0))
             return set_status(session_id, **values)
-        with unittest.mock.patch.object(self.s, "_set", side_effect=watched):
+        with unittest.mock.patch.object(self.s, "set_fields", side_effect=watched):
             self.s.send(sid, "hello")
             self.until(lambda: "fake terminal" in self.screen(sid))
         self.assertEqual(seen[:1], [("hello", True, True)])
@@ -870,7 +871,7 @@ class ChatTerminalTest(SessionsBase):
         sid = self.s.create("g", self.work, harness="claude").id
         self.s.terminal(sid)
         self.until(lambda: "fake terminal" in self.screen(sid))
-        self.s._set(sid, turns=1)                                        # it had a turn
+        self.s.set_fields(sid, turns=1)                                        # it had a turn
         self.s.stop(sid)
         self.s.send(sid, "again")
         self.until(lambda: len(self.argvs()) == 2)
@@ -1139,7 +1140,7 @@ class KeptTest(SessionsBase):
 
     def test_a_platform_gone_without_closing_keeps_what_it_last_had_running(self):
         live, closed = (self.s.create("g", self.work, harness="claude").id for _ in range(2))
-        self.s._set(live, status="terminal")
+        self.s.set_fields(live, status="terminal")
         rows = {x.agent.id: session_of(x) for x in sessions.Sessions().list()}
         self.assertGreater(rows[live]["kept"], 0)
         self.assertEqual(rows[closed]["kept"], 0)
@@ -1147,7 +1148,7 @@ class KeptTest(SessionsBase):
     def test_a_kept_session_is_closed_from_the_list_or_cleared_by_opening_it(self):
         a, b = (self.s.create("g", self.work, harness="claude").id for _ in range(2))
         for sid in (a, b):
-            self.s._set(sid, kept=time.time())
+            self.s.set_fields(sid, kept=time.time())
         self.s.stop(a)                                       # no process: closed at once
         self.assertEqual(self.session(a)["kept"], 0)
         self.s.send(b, "hi")
@@ -1334,7 +1335,7 @@ class EndedTest(SessionsBase):
 
     def test_a_kept_session_closed_from_the_list_ended_when_it_was_kept(self):
         sid = self.s.create("g", self.work, harness="claude").id
-        self.s._set(sid, kept=123.0)
+        self.s.set_fields(sid, kept=123.0)
         self.s.stop(sid)
         self.assertEqual((self.session(sid)["kept"], self.session(sid)["ended"]), (0, 123.0))
 

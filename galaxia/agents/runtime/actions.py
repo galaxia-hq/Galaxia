@@ -28,7 +28,7 @@ import sys
 import threading
 import time
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from galaxia.core.log import writer
 from galaxia.agents.store import groups as store_groups
@@ -53,11 +53,11 @@ def keep(on: bool) -> bool:
     """The actions kept from now on (`on`), or not -> whether they were: the agent service's switch, as it starts
     following ag and as it stops (service.py's `start_watching`, `shutdown`). The runtime's facts with them (facts.py)."""
     global ENABLED
-    was, ENABLED = ENABLED, bool(on)
+    was, ENABLED = ENABLED, bool(on)  # pyright: ignore[reportConstantRedefinition] - a switch, as the module says
     return was
 
 
-def _event(kind: str, **payload) -> Dict[str, Any]:
+def new_event(kind: str, **payload: Any) -> Dict[str, Any]:
     return {"type": kind, "id": f"{kind}:{uuid.uuid4().hex}", "payload": {"at": time.time(), **payload}}
 
 
@@ -113,7 +113,7 @@ def record(group: Optional[GroupId], channel: Optional[str], events: List[Dict[s
             time.sleep(AGAIN_SECONDS)
 
 
-def _later(fn) -> None:
+def _later(fn: Callable[[], None]) -> None:
     """`fn` run AGAIN_SECONDS from now, on a timer's thread: the writer's never held up for it."""
     timer = threading.Timer(AGAIN_SECONDS, fn)
     timer.daemon = True
@@ -123,18 +123,18 @@ def _later(fn) -> None:
 def chat_sent(group: GroupId, channel: str, text: str, at: Optional[float] = None, cid: Optional[str] = None) -> None:
     """`at`: when it was sent, where that was before now (as the platform took it, before typing it; a new codex
     session's, kept until it had its thread). `cid`: the send's id (sessions.py's `send`)."""
-    record(group, channel, [_event(CHAT_SENT, text=text, **({"at": at} if at is not None else {}),
+    record(group, channel, [new_event(CHAT_SENT, text=text, **({"at": at} if at is not None else {}),
                                       **({"cid": cid} if cid else {}))])
 
 
 def answer_given(group: GroupId, channel: str, sent: Answered) -> None:
     """`sent`: the answer as the registry's `answer` gives it."""
-    record(group, channel, [_event(ANSWER_GIVEN, call=sent.call, summary=sent.summary, expect=sent.expect)])
+    record(group, channel, [new_event(ANSWER_GIVEN, call=sent.call, summary=sent.summary, expect=sent.expect)])
 
 
 def ask_settled(group: Optional[GroupId], channel: str, call: Optional[str], summary: Optional[str] = None) -> None:
     """A permission (`call`, its ask's key) answered here, its dialog seen closed: no longer asked."""
-    record(group, channel, [_event(ASK_SETTLED, call=call, how="answered", result=None, by="platform",
+    record(group, channel, [new_event(ASK_SETTLED, call=call, how="answered", result=None, by="platform",
                                    summary=summary)])
 
 
@@ -144,4 +144,4 @@ def terminal_input(group: Optional[GroupId], channel: str, now: Optional[float] 
     with _lock:
         last, _typed[(group or "", channel)] = _typed.get((group or "", channel)), now
     if last is None or now - last >= QUIET_SECONDS:
-        record(group, channel, [_event(TERMINAL_INPUT)])
+        record(group, channel, [new_event(TERMINAL_INPUT)])

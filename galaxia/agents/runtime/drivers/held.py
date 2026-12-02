@@ -24,7 +24,7 @@ the drivers hold them themselves, as before (the runtime's ptys, subprocess).
 import errno
 import subprocess
 from dataclasses import dataclass
-from typing import Any, Dict, Iterator, List, Optional, Self, Tuple, cast
+from typing import Any, Callable, Dict, Iterator, List, Optional, Self, Tuple
 
 from galaxia.core.clients import supervisor as sv
 from galaxia.utils.terminal import ptys
@@ -48,7 +48,7 @@ class Listing:
     fullscreen: bool = False
     since: Optional[float] = None  # when its agent began having it
     read: int = 0
-    headless: str = ""             # a headless agent's way (sessions.py's `_headless_of`): a process a session, or a turn
+    headless: str = ""             # a headless agent's way (sessions.py's `headless_of`): a process a session, or a turn
 
     @classmethod
     def of(cls, listed: Dict[str, Any]) -> "Listing":
@@ -123,12 +123,12 @@ def let_go(name: str) -> None:
         pass
 
 
-def _call(do: Any, *args: Any) -> Any:
+def _call(do: Callable[[sv.Client], Any]) -> Any:
     c = client()
     if c is None:
         raise OSError(errno.EBADF, "the terminal is gone: no supervisor")
     try:
-        return do(c, *args)
+        return do(c)
     except sv.Gone as exc:
         raise OSError(errno.EBADF, f"the terminal is gone: {exc}") from None
     except sv.Refused as exc:
@@ -148,7 +148,7 @@ class Held(ptys.Pty):
         self.held_name, self.held_seq = name, seq
         return self
 
-    def use_fd(self, act):
+    def use_fd(self, act: Callable[[int], Any]) -> Any:
         raise OSError(errno.EBADF, "a terminal the supervisor holds has no fd here")
 
     def write(self, data: bytes) -> None:
@@ -183,7 +183,7 @@ class Held(ptys.Pty):
         if c is None:
             raise Detached("no supervisor")
         try:
-            data, start, end, reset, code = c.output(self.held_name, self.held_seq, wait=wait)
+            data, start, end, _reset, code = c.output(self.held_name, self.held_seq, wait=wait)
         except sv.Gone as exc:
             raise Detached(str(exc)) from None
         except sv.Refused:                              # not held there now (collected): over
@@ -288,7 +288,7 @@ class _Lines:
 
     def __iter__(self) -> Iterator[str]:
         held = Held(self.proc.pid, -1).bind(self.proc.name, self.seq)
-        buf = b""
+        buf: bytes = b""
         while True:
             data = held.read()
             if not data:

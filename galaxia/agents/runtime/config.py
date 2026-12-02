@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 from galaxia.agents.context import settings
 from galaxia.agents.context.settings import agents as home_settings
 from galaxia.agents.context.settings import text as settings_text
-from galaxia.agents.runtime import launch, sessions
+from galaxia.agents.runtime import launch
 from galaxia.agents.model.agent import GroupId
 from galaxia.core import home
 

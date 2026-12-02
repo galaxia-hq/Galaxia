@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 import re
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from galaxia.agents import harnesses
 from galaxia.agents.model.agent import HarnessName
@@ -58,7 +58,7 @@ def _hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def plan(kind: str, made: dict, target: str, directory: str, harness: HarnessName) -> dict:
+def plan(kind: str, made: Dict[str, Any], target: str, directory: str, harness: HarnessName) -> Dict[str, Any]:
     """What saving `made`, a `kind` ("agents", "memory", "skill": harness_kit's `saves`), at `target` where `harness`
     reads it writes, as it would be written now (module doc): {files: [{path, action
     (create / append / replace), text (what the file gets: all of it, or what is added at its end)}], where, note (what
@@ -79,20 +79,22 @@ def plan(kind: str, made: dict, target: str, directory: str, harness: HarnessNam
         if not os.path.isdir(directory):
             raise SaveRefused(f"no directory {directory}")
         directory = os.path.realpath(directory)
-    given = {"output": str((made or {}).get("output") or ""), "memories": list((made or {}).get("memories") or [])}
+    given: Dict[str, Any] = {"output": str((made or {}).get("output") or ""),
+                             "memories": list((made or {}).get("memories") or [])}
     if kind == "skill":
         given["name"] = _slug(str((made or {}).get("name") or "")) or skill_name(given["output"])
     try:
         got = h.save_files(kind, directory if target == "dir" else None, given)
     except harnesses.SaveError as exc:
         raise SaveRefused(str(exc)) from None
-    files = got["files"]
+    files: List[Dict[str, Any]] = got["files"]
     version = _hash(json.dumps([h.name, files, [_read(f["path"]) for f in files]]))
     return {"files": files, "where": got["where"], "note": got.get("note") or "", "home": got.get("home"),
             "harness": h.name, "version": version}
 
 
-def save(kind: str, made: dict, target: str, directory: str, harness: HarnessName, version: str = "") -> dict:
+def save(kind: str, made: Dict[str, Any], target: str, directory: str, harness: HarnessName,
+         version: str = "") -> Dict[str, Any]:
     """`made` saved where `harness` reads it (module doc): {saved: [paths], where}. Without `version`, the plan alone
     (`plan`). Refused when the plan no longer says what the reader saw: a file changed since. Each file is written
     whole to a file beside it, then put in place."""
@@ -101,11 +103,12 @@ def save(kind: str, made: dict, target: str, directory: str, harness: HarnessNam
         return got
     if version != got["version"]:
         raise SaveRefused("a file changed since the preview. Preview it again.")
-    for f in got["files"]:
+    files: List[Dict[str, Any]] = got["files"]
+    for f in files:
         os.makedirs(os.path.dirname(f["path"]), exist_ok=True)
         whole = ((_read(f["path"]) or "") + f["text"]) if f["action"] == "append" else f["text"]
         tmp = f["path"] + SUFFIX
         with open(tmp, "w", encoding="utf-8") as fh:
             fh.write(whole)
         os.replace(tmp, f["path"])
-    return {"saved": [f["path"] for f in got["files"]], "where": got["where"]}
+    return {"saved": [f["path"] for f in files], "where": got["where"]}

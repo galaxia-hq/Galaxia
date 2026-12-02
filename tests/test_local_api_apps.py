@@ -251,7 +251,7 @@ class TransitionalTest(unittest.TestCase):
             self.assertEqual(api.group_names(), ["g", "h"])
         with unittest.mock.patch.object(store_groups, "runs_under", lambda g: "a" if g == "self:c1" else g):
             self.assertEqual((api.runs_under("self:c1"), api.runs_under("g")), ("a", "g"))
-        with unittest.mock.patch.object(sessions, "_has_calls", lambda g, c: (g, c) == ("g", "c1")):
+        with unittest.mock.patch.object(sessions, "has_calls", lambda g, c: (g, c) == ("g", "c1")):
             self.assertEqual((api.has_calls("c1", group="g"), api.has_calls("c2", group="g")), (True, False))
         found = {"x.py": [{"gatherer": "g", "channel": "c1", "at": 1.0, "how": "modified"}]}
         with unittest.mock.patch.object(files, "writers", return_value=found) as writers:

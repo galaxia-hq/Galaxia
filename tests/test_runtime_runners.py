@@ -203,7 +203,7 @@ class CloseTest(RunnersBase):
         ends, before it records that end -- and is waited for all the same."""
         sid = self.opened()
         t = self.term(sid)
-        real_set, real_finish = self.s._set, runner.Runner.finish_close
+        real_set, real_finish = self.s.set_fields, runner.Runner.finish_close
         recording, go = threading.Event(), threading.Event()
 
         def held_set(session_id, **values):
@@ -215,7 +215,7 @@ class CloseTest(RunnersBase):
         def finish_once_recording(r):                           # the terminal let go of by then
             recording.wait(10)
             return real_finish(r)
-        with unittest.mock.patch.object(self.s, "_set", held_set), \
+        with unittest.mock.patch.object(self.s, "set_fields", held_set), \
                 unittest.mock.patch.object(runner.Runner, "finish_close", finish_once_recording):
             closing, _ = self.in_thread(self.s.close)
             self.assertTrue(recording.wait(10))

@@ -72,8 +72,8 @@ def group_names() -> List[str]:
 
 
 def has_calls(group: GroupId, agent: AgentId) -> bool:
-    """Whether the agent has made a model call (sessions.py's `_has_calls`): its harness has saved it then."""
-    return runtime._has_calls(group, agent)
+    """Whether the agent has made a model call (sessions.py's `has_calls`): its harness has saved it then."""
+    return runtime.has_calls(group, agent)
 
 
 def runs_under(group: GroupId) -> str:

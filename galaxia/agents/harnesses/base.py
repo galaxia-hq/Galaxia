@@ -31,9 +31,14 @@ import zlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from galaxia.agents.model import event_types
+
+if TYPE_CHECKING:
+    from galaxia.utils.terminal.screen import Screen
+
+    from .launching import Launch, Run
 
 
 class Kind:
@@ -454,7 +459,7 @@ class InfoBase:
     #: directory reads at its start), "skill", "memory" --: each {where: who reads it, in a line ("there": the directory
     #: it is saved in), user: True where it can be saved for every directory of the user's at once, else why not}. A
     #: kind not listed it has no place for.
-    saves: Dict[str, dict] = {}
+    saves: Dict[str, Dict[str, Any]] = {}
     # ---- run headless: no terminal, its messages on its stdin, its events on its stdout
 
     #: How it runs headless, where it can: "session" (one process for the session, each message a line on its stdin,
@@ -481,7 +486,7 @@ class FilesBase:
         """The folders and files it keeps for itself (its sessions' records, settings, memory), absolute, as `env` (else
         this process's environment) has them: what changes there is not a session's work. None by default."""
         return []
-    def guard_path(self, given) -> Optional[str]:
+    def guard_path(self, given: Dict[str, Any]) -> Optional[str]:
         """The file an edit is of, from what its hook gives the guard it runs before the edit (`given`, read from its
         stdin); None: none said."""
         return None
@@ -557,7 +562,7 @@ class RecordBase:
         `cwd`, where the session runs, as `record_path` finds it); `env`, the environment the harness runs in. What
         was done, in a few words. Raises RenameError where it cannot."""
         raise RenameError(f"{self.label or self.name or 'this harness'} keeps no name ag can set")
-    def save_files(self, kind: str, directory: Optional[str], made: dict) -> dict:
+    def save_files(self, kind: str, directory: Optional[str], made: Dict[str, Any]) -> Dict[str, Any]:
         """What saving `made` -- a record of `kind`: {output: the model's answer, memories: [{name, title, description,
         type, body}], name: a skill's} -- where it reads it writes, as it would be written now: {files: [{path, action
         ("create", "append", "replace"), text: all the file gets, or what is added at its end}], where (who reads it),
@@ -577,7 +582,7 @@ class RecordBase:
         return None
     # ---- the permission it asks in its terminal before a tool runs, as a hook of its own reports it (to HOOK_PATH)
 
-    def hooked(self, report: dict, at: float) -> List["Fact"]:
+    def hooked(self, report: Dict[str, Any], at: float) -> List["Fact"]:
         """The facts one of its hooks' reports says (`report`, as the hook posted it; `at`, when it came): a permission
         asked -- an `asked` fact of kind "permission" (Facts). None by default."""
         return []
@@ -597,34 +602,34 @@ class TerminalBase:
     def headless_message(self, text: str) -> str:
         """What goes on its stdin for a message, headless: by default the text as it is."""
         return text
-    def headless_event(self, event: dict) -> Optional[dict]:
+    def headless_event(self, event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """What one event it writes on its stdout, headless (a JSON line), says: {"ended": True, "error": its words, or
         None} for a turn's end; {"error": ...} for a turn that failed; {"session": its own id for the session}; None
         for anything else."""
         return None
-    def answer_keys(self, ask: dict, choice: dict) -> List[str]:
+    def answer_keys(self, ask: Dict[str, Any], choice: Dict[str, Any]) -> List[str]:
         """The keys that answer `ask` -- what it asks in its terminal ({kind: "question", questions} or {kind:
         "plan"}, as an `asked` event has it) -- with `choice` (`picked`'s; a plan's {"plan": how, "text"}), each typed
         on its own into the dialog as it first shows. Raises AnswerError where the choice does not fit."""
         raise AnswerError(f"{self.label or self.name or 'this harness'} can't be answered from here")
-    def answer_expected(self, ask: dict, choice: dict) -> List[str]:
+    def answer_expected(self, ask: Dict[str, Any], choice: Dict[str, Any]) -> List[str]:
         """What the harness records as the answer once it has `choice`: each of these strings, somewhere in it."""
         return []
-    def box(self, screen) -> Optional[str]:
+    def box(self, screen: "Screen") -> Optional[str]:
         """Where a message typed into its terminal now would go, as `screen` -- galaxia.utils.terminal.screen's Screen, fed what
         the terminal printed -- shows it: a Box. None by default: the harness does not say (typed in, as it is)."""
         return None
-    def answer_summary(self, ask: dict, choice: dict) -> str:
+    def answer_summary(self, ask: Dict[str, Any], choice: Dict[str, Any]) -> str:
         """The answer in a line: "Which color? → Blue · Which pets? → Cat, Fish"."""
         return " · ".join(f"{p['question']} → {p['text'].strip() if p['text'] is not None else ', '.join(p['labels'])}"
                           for p in picked(ask, choice))
-    def permission_keys(self, choice: dict, shown: Optional[dict] = None) -> List[str]:
+    def permission_keys(self, choice: Dict[str, Any], shown: Optional[Dict[str, Any]] = None) -> List[str]:
         """The keys that answer a permission it asks in its terminal (`hooked`'s) with `choice` -- {"allow": bool,
         "text": why not, on one line, or None} -- each typed on its own into its dialog as its screen shows it now
         (`shown`: `permission_shown`'s; None: as it first shows). AT_DENY among them: before going on, the dialog's
         cursor must be on its option that denies. Raises AnswerError where it can't be answered so."""
         raise AnswerError(f"{self.label or self.name or 'this harness'}'s permissions can't be answered from here")
-    def permission_shown(self, screen) -> Optional[dict]:
+    def permission_shown(self, screen: "Screen") -> Optional[Dict[str, Any]]:
         """The permission dialog its terminal's screen (galaxia.utils.terminal.screen's) shows now: {title (its head: "Bash
         command"), question ("Do you want to proceed?"), lines (what it shows between them), options (their labels, in
         order), cursor (the place of the option the cursor is on), deny (the place of the option that denies)}; None
@@ -632,7 +637,7 @@ class TerminalBase:
         return None
     # ---- what it asks in its terminal as it starts, before its message box first has the keys
 
-    def menu_shown(self, screen) -> Optional[dict]:
+    def menu_shown(self, screen: "Screen") -> Optional[Dict[str, Any]]:
         """A menu its terminal's screen shows as it starts -- an update it offers, a folder to trust, a project's MCP
         server to use, a way to sign in -- with the keys, its cursor hidden: {title (its head), question (the row it
         asks in, or ""), lines (what it shows besides), options (their labels, in order), cursor (the place of the
@@ -642,7 +647,7 @@ class TerminalBase:
         return None
     #: The keys that move a menu's cursor one option up and down, and pick the one it is on.
     _menu_up, _menu_down, _menu_enter = "\x1b[A", "\x1b[B", "\r"
-    def pick_keys(self, shown: dict, place: int) -> List[str]:
+    def pick_keys(self, shown: Dict[str, Any], place: int) -> List[str]:
         """The keys that pick option `place` of a menu or dialog its screen shows (`menu_shown`'s, or
         `permission_shown`'s), each typed on its own: its cursor moved from where it is to that option, `at_option`
         (the cursor there, as its screen shows, before going on), then Enter. Raises AnswerError for no such option."""
@@ -674,7 +679,7 @@ class LauncherBase:
     #: The environment variables its launch points at its hook server (its API's base URL): one a process's own
     #: environment has pointing at a hook server is a session's of it, not passed on to an agent the platform starts.
     hooked_env: Tuple[str, ...] = ()
-    def launch(self, run, settings: Dict[str, Any], home: str):
+    def launch(self, run: "Run", settings: Dict[str, Any], home: str) -> "Launch":
         """The command and environment that run it once (launching.py's `Run` -> `Launch`), with what it is told
         to start first (its hook server) started; launching.LaunchError where it cannot be set up. A harness this has
         no launch for cannot be started here."""
@@ -728,7 +733,7 @@ class LauncherBase:
         """Its own options that add `text` to the instructions it gives its model, for one run -- given again on each
         run, as the harness keeps none of it with the session. Raises InstructionsError where it takes none."""
         raise InstructionsError(f"{self.label or self.name or 'this harness'} takes no instructions ag can add")
-    def models(self, env: Optional[Dict[str, str]] = None) -> dict:
+    def models(self, env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
         """The models a new session can run on, as the harness lists them: {"models": [{slug, name, description}],
         "default": the one its config names, if any}. None listed by default: it runs its own default."""
         return {"models": [], "default": None}
@@ -787,7 +792,7 @@ def at_option(place: int) -> str:
     return f"{AT_OPTION}{place}"
 
 
-def permission_choice(choice) -> Tuple[bool, Optional[str]]:
+def permission_choice(choice: Any) -> Tuple[bool, Optional[str]]:
     """(whether a permission's `choice` lets the tool run, the reader's reason when it doesn't, None for none) from
     {"allow": bool, "text": why not}. Raises AnswerError where it says neither, or the reason is not one line."""
     if not isinstance(choice, dict) or not isinstance(choice.get("allow"), bool):
@@ -798,7 +803,7 @@ def permission_choice(choice) -> Tuple[bool, Optional[str]]:
     return choice["allow"], (text.strip() or None) if text is not None else None
 
 
-def permission_summary(choice: dict) -> str:
+def permission_summary(choice: Dict[str, Any]) -> str:
     """A permission's answer in a line, for the page: "Allowed", "Denied", "Denied: <why>"."""
     allow, why = permission_choice(choice)
     return "Allowed" if allow else f"Denied: {why}" if why else "Denied"

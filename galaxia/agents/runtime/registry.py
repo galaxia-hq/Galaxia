@@ -17,9 +17,8 @@ import sys
 import threading
 import time
 import uuid
-from typing import Any, Callable, Dict, List, Literal, Optional, overload
+from typing import Any, Callable, Dict, Iterable, List, Literal, Optional, overload
 
-from galaxia.agents import harnesses
 from galaxia.agents.model import roles
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.agent import (NOTHING_RUNNING, Agent, RunPhase, Answered, GroupId, HarnessName, Listed,
@@ -31,7 +30,7 @@ from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
 from galaxia.agents.runtime.errors import SessionError
 from galaxia.agents.runtime.runner import Runner
 from galaxia.agents.runtime.sessions import ALONE, GROUP_NAME, PERMISSION_MODES, SESSION_ID, SENT_KEPT
-from galaxia.agents.store import agents, db as store
+from galaxia.agents.store import agents
 
 CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told
 
@@ -131,7 +130,7 @@ class Sessions:
                 facts.state(row.group, session_id, row)
         self.stopped_at_start = []
 
-    def _set(self, session_id: str, **values) -> None:
+    def set_fields(self, session_id: str, **values: Any) -> None:
         row = agents.change(session_id, **values)
         if row is not None:
             if set(values) & set(facts.STATE_FIELDS):            # what it did, kept as a fact for `state` (facts.py)
@@ -155,7 +154,7 @@ class Sessions:
         where the row had none."""
         got = sessions.own_id(s)
         if got != s.id and not s.harness_id:
-            self._set(s.id, harness_id=got)
+            self.set_fields(s.id, harness_id=got)
         return got
 
     # -- what the page reads: no runner waited for
@@ -391,7 +390,7 @@ class Sessions:
             return False
         return runner.call(runner.rename, command)
 
-    def rename_due(self, idle) -> List[str]:
+    def rename_due(self, idle: Iterable[str]) -> List[str]:
         """Each command held by `rename` typed into its session's terminal, where the session is in `idle` -- its turn
         over and nothing asked, so its terminal waits on a prompt, not in a dialog where Enter would pick an option --
         and its input box is the harness's alone (its driver's `box_is_free`); a session with a command of its own
@@ -399,7 +398,7 @@ class Sessions:
         idle = set(idle)
         with self.lock:
             due = [r for sid, r in self.runners.items() if sid in idle and r.rename_held is not None]
-        typed = []
+        typed: List[str] = []
         for runner in due:
             try:
                 done, was_typed = runner.call_if_free(runner.type_rename)
@@ -431,7 +430,7 @@ class Sessions:
         """What the supervisor held for this process's sessions while no agent service was there taken back, each
         session's newest process (runner.py's `reattach`): its terminal, or its headless agent. The others -- an
         older one ending as the newest started -- let go of. -> the sessions taken back."""
-        taken = []
+        taken: List[str] = []
         for sid, listings in list(self.held.items()):
             newest, *older = sorted(listings, key=lambda p: (p.state == "running", p.started), reverse=True)
             for listing in older:

@@ -45,11 +45,11 @@ class ActionsTest(HomeBase):
             conn.close()
 
     def test_each_action_an_event_of_its_own_put_in_its_channel(self):
-        actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="hi")], wait=True)
+        actions.record("g", "s1", [actions.new_event(actions.CHAT_SENT, text="hi")], wait=True)
         [(channel, payload)] = self.stored("chat_sent")
         self.assertEqual((channel, payload["text"]), ("s1", "hi"))
         with unittest.mock.patch.object(actions, "ENABLED", False):                # no page served: none kept
-            actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="again")], wait=True)
+            actions.record("g", "s1", [actions.new_event(actions.CHAT_SENT, text="again")], wait=True)
         self.assertEqual(len(self.stored("chat_sent")), 1)
 
     def test_in_the_background_in_the_order_taken(self):
@@ -69,7 +69,7 @@ class ActionsTest(HomeBase):
     def test_a_new_group_s_first_action_is_kept_at_once(self):
         """The home's one log (step 21): a new group's first action is kept at once -- no database of its own to wait
         for."""
-        actions.record("fresh", "s1", [actions._event(actions.CHAT_SENT, text="first")])
+        actions.record("fresh", "s1", [actions.new_event(actions.CHAT_SENT, text="first")])
         self.assertTrue(until(lambda: self.stored("chat_sent", "fresh")))
         self.assertEqual(self.stored("chat_sent", "fresh")[0][1]["text"], "first")
 
@@ -91,14 +91,14 @@ class ActionsTest(HomeBase):
                 redirect_stderr(said):
             started = time.time()
             threading.Timer(0.2, lambda: os.rmdir(gone)).start()
-            actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="lost")], wait=True)
+            actions.record("g", "s1", [actions.new_event(actions.CHAT_SENT, text="lost")], wait=True)
         self.assertLess(time.time() - started, actions.NEW_GROUP_SECONDS / 2)
         self.assertIn("chat_sent not kept for s1: no database for gatherer g", said.getvalue())
 
     def test_what_is_never_kept_is_a_line_in_the_log(self):
         said = io.StringIO()
         with self.nowhere(), unittest.mock.patch.object(actions, "NEW_GROUP_SECONDS", 0), redirect_stderr(said):
-            actions.record("nowhere", "s1", [actions._event(actions.CHAT_SENT, text="lost")], wait=True)
+            actions.record("nowhere", "s1", [actions.new_event(actions.CHAT_SENT, text="lost")], wait=True)
         self.assertIn("chat_sent not kept for s1: no database for gatherer nowhere", said.getvalue())
 
     def test_what_keeps_state_is_waited_for_and_refused_in_ag_s_words(self):

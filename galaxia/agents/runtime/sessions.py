@@ -123,18 +123,22 @@ from galaxia.agents import harnesses
 from galaxia.agents.model.agent import Agent, GroupId, Listed
 from galaxia.agents.model import roles
 from galaxia.agents.store import agents
-from galaxia.agents.runtime.errors import NotAtBox, SessionError  # noqa: F401 - the runtime's errors, by these names
-from galaxia.agents.runtime.launch import (ACTOR_VAR, PLATFORM_VAR, PARENT_SESSION, actor_env, agent_env, channel_of,
-                                           contributed_args, entry_env, home_command, instructions, picks_id,
-                                           taken_tools, trusts_folders)
+from galaxia.agents.runtime.errors import NotAtBox as NotAtBox, SessionError  # the runtime's errors, by these names
+from galaxia.agents.runtime.launch import (ACTOR_VAR as ACTOR_VAR, PLATFORM_VAR as PLATFORM_VAR,
+                                           PARENT_SESSION as PARENT_SESSION, actor_env as actor_env, agent_env,
+                                           channel_of as channel_of, contributed_args as contributed_args, entry_env,
+                                           home_command as home_command, instructions as instructions, picks_id,
+                                           taken_tools as taken_tools, trusts_folders as trusts_folders)
 from galaxia.agents.store import db as store
+from galaxia.agents.store import home_reads
+from galaxia.agents.store.home_reads import HolderRead
 from galaxia.core import home
 from galaxia.core import home as own
 from galaxia.agents.context.settings import agents as home_settings   # the settings, read anew at each call
-from galaxia.utils.processes import recorded
 from galaxia.utils.terminal import ptys
-from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
+from galaxia.agents.model.group import ALONE as ALONE  # an agent on its own's group of one
 from galaxia.agents.model.agent import DEFAULT_HARNESS, HarnessName
+from galaxia.agents.model.plain import as_list
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
 HARNESSES = tuple(harnesses.runnable())     # the harnesses a session can be started on here (harness_kit's)
@@ -160,7 +164,7 @@ def stored() -> List[Listed]:
     return [Listed(a) for a in agents.every()]
 
 
-def _has_calls(group: GroupId, session_id: str) -> bool:
+def has_calls(group: GroupId, session_id: str) -> bool:
     """Whether the session made a model call: Claude Code has saved it, so it can be resumed."""
     conn = store.group_db(group)
     if conn is None:
@@ -178,7 +182,7 @@ def resumes(s: Agent) -> bool:
     harness keeps a record of it already (harness_kit's `record_path`). Claude Code writes its record once its first
     message is entered, before any call, and then refuses to start a session of that id again ("Session ID ... is
     already in use"): one closed before its first call was recorded is resumed so."""
-    if s.turns or _has_calls(s.group, s.id):
+    if s.turns or has_calls(s.group, s.id):
         return True
     h = harnesses.get(s.harness)
     try:
@@ -190,36 +194,21 @@ def resumes(s: Agent) -> bool:
 SESSION_ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 
-def holder(group: GroupId, session_id: str) -> Optional[dict]:
-    """The process that has the session open, as the group says, and still runs: {pid, by} -- its
-    `_open` row (ag's launcher's claim, or a call's), else the process its newest call named. None:
-    none, or none that can be told."""
+def holder(group: GroupId, session_id: str) -> Optional[HolderRead]:
+    """The process that has the session open, as the group says, and still runs (the store's `session_holder`: its pid,
+    and what opened it). None: none, or none that can be told."""
     conn = store.group_db(group)
     if conn is None:
         return None
     try:
-        from galaxia.core.log import query
-        tables = query.tables(conn)
-        rows = []
-        if "_open" in tables:
-            rows += [(r["pid"], r["pid_started"], r["opened_by"]) for r in conn.execute(
-                "SELECT pid, pid_started, opened_by FROM _open WHERE session = ?", (session_id,))]
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(_reads)")} if "_reads" in tables else set()
-        if {"pid", "pid_started", "p_channel"} <= cols:
-            rows += [(r["pid"], r["pid_started"], "call") for r in conn.execute(
-                "SELECT pid, pid_started FROM _reads WHERE ifnull(p_channel, '') = ? AND pid IS NOT NULL ORDER BY read_id DESC LIMIT 1",
-                (session_id,))]
+        return home_reads.session_holder(conn, session_id)
     except sqlite3.Error:
         return None
     finally:
         conn.close()
-    for pid, started, by in rows:
-        if recorded.alive(pid, started):
-            return {"pid": pid, "by": by}
-    return None
 
 
-def _session_cwd(group: GroupId, session_id: str) -> Optional[str]:
+def session_cwd(group: GroupId, session_id: str) -> Optional[str]:
     """Where the session's calls said it works: the newest read's `cwd`."""
     conn = store.group_db(group)
     if conn is None:
@@ -234,7 +223,7 @@ def _session_cwd(group: GroupId, session_id: str) -> Optional[str]:
     return r[0] if r else None
 
 
-def _headless_of(harness: Optional[HarnessName]) -> Optional[str]:
+def headless_of(harness: Optional[HarnessName]) -> Optional[str]:
     """How `harness` runs headless (harness_kit's `headless`: "session", "turn"), None where it cannot: a message to a
     session of it then opens its terminal, whatever `chat_mode` says."""
     h = harnesses.get(harness)
@@ -248,7 +237,7 @@ def takes_back(harness: Optional[HarnessName]) -> bool:
     return bool(h and h.esc_takes_back)
 
 
-def _session_harness(group: GroupId, session_id: str) -> HarnessName:
+def session_harness(group: GroupId, session_id: str) -> HarnessName:
     """The harness a session of the group runs on, as the store makes it of its log (agent_records.py's
     `agent_harness`: the default where nothing recorded one); one that runs in no terminal here, the default too, as it
     always was taken in."""
@@ -285,7 +274,7 @@ def own_id(s: Agent) -> str:
     return (picks_id(s.harness) and _named_id(s.group, s.id)) or s.id
 
 
-def _why(session_id: str) -> Optional[str]:
+def why_ended(session_id: str) -> Optional[str]:
     """What ag said last, in the session's log ("ag: ..."): why its process ended, if it said."""
     try:
         with open(log_path(session_id), encoding="utf-8", errors="replace") as fh:
@@ -296,7 +285,7 @@ def _why(session_id: str) -> Optional[str]:
     return said[-1] if said else None
 
 
-def new_group(name: str) -> dict:
+def new_group(name: str) -> Dict[str, str]:
     """A new group named `name`, made by the context code (ag's home, here: what `ag new` does) with the home's
     default policy and pollers: {name}. Refused when one has the name already."""
     name = (name or "").strip()
@@ -320,8 +309,8 @@ def hold(group: GroupId, session_id: str, pid: int, yields: bool) -> Optional[bo
     still has the session -- False once another took it (or it never had it); None where that cannot be told."""
     from galaxia.agents.context.store import operations, paths, schema
     from galaxia.agents.context.feed import changed as notify
-    from galaxia.utils.processes.recorded import identity
-    process = identity(pid)
+    from galaxia.utils.processes import recorded                 # (the supervisor's library: typed here, as read)
+    process: Optional[Dict[str, Any]] = cast(Any, recorded).identity(pid)
     try:
         with paths.at(home.HOME):
             if process is None or not os.path.exists(paths.db_path(group)):
@@ -342,7 +331,7 @@ def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
     if sections is None:                          # unreadable, or not TOML: ag runs none
         return []
     path = agent_env(environ).get("PATH")
-    found = []
+    found: List[str] = []
     for name in HARNESSES:
         section = sections.get(name)
         if section is None:
@@ -353,8 +342,9 @@ def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
         given: Any = entry.get("env")
         env: Dict[str, Any] = cast(Dict[str, Any], given) if isinstance(given, dict) else {}
         where = env.get("PATH") or path
-        if isinstance(command, list) and command and shutil.which(os.path.expanduser(str(command[0])),
-                                                                   path=os.path.expanduser(str(where)) if where else None):
+        listed = as_list(command)
+        if listed and shutil.which(os.path.expanduser(str(listed[0])),
+                                   path=os.path.expanduser(str(where)) if where else None):
             found.append(name)
     return found
 
@@ -369,11 +359,11 @@ def chat_mode() -> str:
     return mode if mode in CHAT_MODES else "terminal"
 
 
-_models: Dict[str, dict] = {}           # harness -> {"at": when asked, "models": [...]}
+_models: Dict[str, Dict[str, Any]] = {}           # harness -> {"at": when asked, "models": [...]}
 MODELS_KEEP = 600                       # how long a harness's list of models is kept before it is asked again
 
 
-def models(harness: HarnessName) -> dict:
+def models(harness: HarnessName) -> Dict[str, Any]:
     """The models a new session of `harness` can run on, as the harness says (harness_kit's `models`): {"models":
     [{slug, name, description}], "default": the one its config names, if any}. Codex's from its catalog; none for
     Claude Code, which runs its own default. Kept MODELS_KEEP once a harness has listed some."""

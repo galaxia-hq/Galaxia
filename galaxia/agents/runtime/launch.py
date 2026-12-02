@@ -31,13 +31,14 @@ import subprocess
 import sys
 import tempfile
 import threading
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import launching, stub
 from galaxia.agents.model.ports import EDIT
 from galaxia.agents.model.agent import Agent, HarnessName
+from galaxia.agents.model.plain import as_object
 from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR
 from galaxia.agents.model.ports import Contributions, ToolServer
 from galaxia.agents.runtime import edit_guard
@@ -73,7 +74,7 @@ COMMAND = "galaxia"
 HOME = ("-P", "-m", "galaxia.agents.context.home")
 _OWN: Dict[str, Optional[Dict[str, str]]] = {}      # this Python -> its own ag (`own_ag`), asked once
 _OWN_ASKED = threading.Lock()
-_SAID: set = set()                                  # what was said of which ag runs (`_say_once`)
+_SAID: Set[str] = set()                                  # what was said of which ag runs (`_say_once`)
 # What `own_ag` asks a Python of its own: where it finds ag's command, and the distribution that installed it (Galaxia's
 # since step 16: ag is one of its packages) with its version.
 _FIND_AG = """import importlib.metadata as m, importlib.util as u, json, os
@@ -95,7 +96,7 @@ def serve_at(url: Optional[str]) -> None:
     """Where this platform serves, from now on (PLATFORM): what every agent launched after is told (PLATFORM_VAR), so its
     `galaxia actors` reaches it -- AgentAPI's `serve_at`, as the newest application that said so serves."""
     global PLATFORM
-    PLATFORM = url
+    PLATFORM = url  # pyright: ignore[reportConstantRedefinition] - where this platform serves, set as it says
 
 
 def _say_once(text: str) -> None:
@@ -123,7 +124,8 @@ def _own_ag() -> Optional[Dict[str, str]]:
             found = json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0 else None
         except (OSError, subprocess.SubprocessError, ValueError, IndexError):
             found = None
-        _OWN[sys.executable] = found if isinstance(found, dict) and found.get("package") else None
+        own = as_object(found)
+        _OWN[sys.executable] = own if own is not None and own.get("package") else None
     return _OWN[sys.executable]
 
 

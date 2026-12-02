@@ -59,12 +59,11 @@ include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coord
            "galaxia/agents/context/sources", "galaxia/agents/context/settings", "galaxia/agents/api/local",
            "galaxia/agents/service.py", "galaxia/agents/view"]
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
-          "galaxia/agents/context/settings"]
+          "galaxia/agents/context/settings", "galaxia/agents/runtime"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.galaxia.types.standard]
 # The parts [tool.pyright] checks with its standard checks, not strict: each with why (tests/test_types.py).
-"galaxia/agents/runtime" = "its harnesses' answers (answer_keys, headless_event, the dialogs its screens show) and the supervisor's listings come as JSON objects, read where they are used"
 "galaxia/agents/context/server.py" = "the context side's JSON-lines protocol is untyped"
 "galaxia/agents/context/client/__init__.py" = "the context side's JSON-lines protocol is untyped"
 "galaxia/agents/context/sources" = "the policy interface (its Event, EventType, its store's operations) and the context sources' JSON protocol are untyped"

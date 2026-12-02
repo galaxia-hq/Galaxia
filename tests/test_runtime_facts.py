@@ -42,8 +42,8 @@ class FactsTest(SessionsBase):
     def test_made_then_each_state_then_discarded_in_order(self):
         made = self.s.create("g", self.work, harness="claude")
         sid = made.id
-        self.s._set(sid, status="failed", last_error="could not run ag")
-        self.s._set(sid, harness_id="h-1")                       # no state field: no fact
+        self.s.set_fields(sid, status="failed", last_error="could not run ag")
+        self.s.set_fields(sid, harness_id="h-1")                       # no state field: no fact
         self.s.discard(sid)
         got = self.facts_of(sid)
         self.assertEqual([k for k, _ in got], [facts.SESSION_MADE, facts.SESSION_STATE, facts.SESSION_DISCARDED])
@@ -57,12 +57,12 @@ class FactsTest(SessionsBase):
     def test_none_kept_where_actions_are_not(self):
         with unittest.mock.patch.object(actions, "ENABLED", False):
             sid = self.s.create("g", self.work, harness="claude").id
-            self.s._set(sid, status="failed")
+            self.s.set_fields(sid, status="failed")
         self.assertEqual(self.facts_of(sid), [])
 
     def test_what_a_process_from_before_left_running_is_kept_once_facts_are(self):
         sid = self.s.create("g", self.work, harness="claude").id
-        self.s._set(sid, status="terminal")
+        self.s.set_fields(sid, status="terminal")
         self.s.close()
         with unittest.mock.patch.object(actions, "ENABLED", False):
             self.s = sessions.Sessions()                         # a new process: what ran is stopped and kept
@@ -77,7 +77,7 @@ class FactsTest(SessionsBase):
     def test_every_session_from_before_given_its_facts_once(self):
         first = self.s.create("g", self.work, harness="claude").id
         other = self.s.create("h", self.work, harness="claude").id
-        self.s._set(first, status="stopped", turns=3, ended=12.0)
+        self.s.set_fields(first, status="stopped", turns=3, ended=12.0)
         inserted = []
         with unittest.mock.patch.object(actions, "insert", side_effect=lambda group, events: inserted.append(
                 (group, events))):

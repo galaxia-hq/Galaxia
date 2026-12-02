@@ -15,12 +15,13 @@ import json
 import os
 import sys
 import time
+from typing import Any, Dict, List
 
 SAID = 0.2                               # how long a launch that failed waits, once it has said why, before it ends
 
 
 def main(fd: int) -> int:
-    chunks = []
+    chunks: List[bytes] = []
     while True:
         try:
             got = os.read(fd, 1 << 16)
@@ -53,11 +54,11 @@ class Later:
         self._sent = False
 
     @property
-    def argv(self) -> list:
+    def argv(self) -> List[str]:
         return [sys.executable, "-I", "-S", os.path.abspath(__file__), str(self.fd)]
 
     @staticmethod
-    def env() -> dict:
+    def env() -> Dict[str, str]:
         """What it runs in until its launch: only what finds this Python's libraries, nothing of the agent's."""
         return {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "TMPDIR", "SYSTEMROOT")}
 
@@ -68,7 +69,7 @@ class Later:
         except OSError:
             pass
 
-    def go(self, argv: list, env: dict) -> None:
+    def go(self, argv: List[str], env: Dict[str, str]) -> None:
         """It execs `argv` in `env`."""
         self._send({"argv": list(argv), "env": dict(env)})
 
@@ -85,7 +86,7 @@ class Later:
             except OSError:
                 pass
 
-    def _send(self, launch: dict) -> None:
+    def _send(self, launch: Dict[str, Any]) -> None:
         if self._sent:
             return
         self._sent = True

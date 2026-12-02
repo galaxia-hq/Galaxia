@@ -271,6 +271,26 @@ def _holders(conn: sqlite3.Connection, channel: Optional[str] = None) -> Dict[st
             for ch, pid, started, by, opened in rows if _alive(pid, started) is not False}
 
 
+def session_holder(conn: sqlite3.Connection, session_id: str) -> Optional[HolderRead]:
+    """The process that has the session open, as the group says, and still runs -- its `_open` row (a launcher's claim,
+    or a call's), else the process its newest call named; None: none, or none that can be told (the runtime's check
+    before it opens a session: sessions.py's `holder`). sqlite3.Error as the database raises it."""
+    tables = agent_log.tables(conn)
+    rows: List[Tuple[Any, Any, str]] = []
+    if "_open" in tables:
+        rows += [(r[0], r[1], r[2]) for r in conn.execute(
+            "SELECT pid, pid_started, opened_by FROM _open WHERE session = ?", (session_id,))]
+    cols: Set[str] = {r[1] for r in conn.execute("PRAGMA table_info(_reads)")} if "_reads" in tables else set()
+    if {"pid", "pid_started", "p_channel"} <= cols:
+        rows += [(r[0], r[1], "call") for r in conn.execute(
+            "SELECT pid, pid_started FROM _reads WHERE ifnull(p_channel, '') = ? AND pid IS NOT NULL ORDER BY read_id DESC LIMIT 1",
+            (session_id,))]
+    for pid, started, by in rows:
+        if _alive(pid, started):
+            return HolderRead(pid=pid, by=by)
+    return None
+
+
 def app_records(conn: sqlite3.Connection, types: Sequence[str], instances: Optional[Set[str]] = None) -> List[AppRecordRead]:
     """The records of `types` (some of APP_RECORDS) the app host kept of app instances, oldest first -- of `instances`
     alone, where given. Read by type (its index): few rows. [] for no types, or a database that keeps no app's

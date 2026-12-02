@@ -28,7 +28,7 @@ import shlex
 import subprocess
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple, TypeVar, cast
 
 from galaxia.agents import harnesses
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage
@@ -68,6 +68,12 @@ def _write(log: Any, text: str) -> None:
         pass
 
 
+T = TypeVar("T")
+#: The terminal library's spawn (galaxia/utils/terminal/ptys.py), which the supervisor imports too: its signature
+#: left as it is there, so a change of it is none of the supervisor's (it is typed here, where the runtime calls it).
+SPAWN = cast(Callable[..., Tuple[int, int]], cast(Any, ptys).spawn)
+
+
 class _Command:
     """A command handed to a runner: what it does, and once done, what it returned or raised."""
 
@@ -103,7 +109,7 @@ class Runner:
 
     # -- its commands, in order on its own thread
 
-    def call(self, do: Callable[..., Any], *args, **kwargs) -> Any:
+    def call(self, do: Callable[..., T], *args: Any, **kwargs: Any) -> T:
         """`do(*args, **kwargs)` run on this runner's thread, after the commands handed to it before: what it returns,
         or what it raises, once it has. On the runner's own thread (a command of its own), at once. SessionError
         (CLOSING) at the platform's end."""
@@ -114,7 +120,7 @@ class Runner:
             self._hand(command, only_if_free=False)
             return self._answer(command)
 
-    def call_if_free(self, do: Callable[..., Any], *args) -> Tuple[bool, Any]:
+    def call_if_free(self, do: Callable[..., T], *args: Any) -> Tuple[bool, Optional[T]]:
         """`call`, only where no command runs or waits now: (True, what it returned), or (False, None) at once -- what
         is done only when nothing else is (a rename typed where a turn is over, a process put away)."""
         command = _Command(lambda: do(*args))
@@ -204,8 +210,8 @@ class Runner:
         """The session as the registry's `list` has it: what a command answers."""
         return self.registry.listed(self.session_id)
 
-    def _set(self, **values) -> None:
-        self.registry._set(self.session_id, **values)
+    def _set(self, **values: Any) -> None:
+        self.registry.set_fields(self.session_id, **values)
 
     def _changed(self, group: GroupId) -> None:
         self.registry._changed(group, self.session_id)
@@ -222,12 +228,12 @@ class Runner:
         s = self.row()
         if s is not None:
             return s
-        cwd = sessions._session_cwd(group, self.session_id)
+        cwd = sessions.session_cwd(group, self.session_id)
         if not cwd or not os.path.isdir(cwd):
             raise SessionError(f"can't resume session {self.session_id}: its directory is missing"
                                + (f" ({cwd})" if cwd else ""))
         taken = agents.add(Agent(id=self.session_id, group=group, started_in=group,
-                                 harness=sessions._session_harness(group, self.session_id), cwd=cwd,
+                                 harness=sessions.session_harness(group, self.session_id), cwd=cwd,
                                  permission_mode="auto", created_at=sessions.timestamp(), turns=1,
                                  status=RunPhase.STOPPED))
         facts.made(group, self.session_id, taken, adopted=True)
@@ -245,7 +251,7 @@ class Runner:
             a = self.agent
             s = self.row()
             opens = self.terminal is None and s is not None \
-                and (sessions.chat_mode() == "terminal" or not sessions._headless_of(s.harness)) \
+                and (sessions.chat_mode() == "terminal" or not sessions.headless_of(s.harness)) \
                 and not (a is not None and a.running() and (a.busy or a.queue))
         if opens:                                    # outside the lock: an idle agent's end is recorded by its reader
             return self.open_terminal(cols, rows, fullscreen, prompt=text)
@@ -263,14 +269,14 @@ class Runner:
                 t.paste(text, clear=clear)
                 return self.listed()
             a = self.agent
-            if sessions._headless_of(s.harness) == "turn":     # a process per turn: this one now, or after the one running
+            if sessions.headless_of(s.harness) == "turn":     # a process per turn: this one now, or after the one running
                 if a is not None and a.running():
                     a.queue.append(text)
                     self._changed(s.group)
                 else:
                     held = sessions.holder(s.group, sid) if s.turns else None
                     if held is not None:
-                        raise SessionError(f"the session is open in another process ({held['pid']}). Close it there first.")
+                        raise SessionError(f"the session is open in another process ({held.pid}). Close it there first.")
                     self._exec(s, text)
                 return self.listed()
             if a is not None and a.kept and a.running():   # being put away: the process after it takes it
@@ -282,7 +288,7 @@ class Runner:
             if a is None or not a.running():
                 held = sessions.holder(s.group, sid)
                 if held is not None:
-                    raise SessionError(f"the session is open in another process ({held['pid']}). Close it there first.")
+                    raise SessionError(f"the session is open in another process ({held.pid}). Close it there first.")
                 a = self._start(s)
             a.queue.append(text)
             if not a.busy:
@@ -311,7 +317,7 @@ class Runner:
                 # ended (an app's note to it, say): closed now, as asked, unless a process outside has it open
                 held = sessions.holder(s.group, sid)
                 if held is not None:
-                    raise SessionError(f"the session is open in another process ({held['pid']}). Close it there.")
+                    raise SessionError(f"the session is open in another process ({held.pid}). Close it there.")
                 self._set(ended=time.time())
                 return self.listed()
         if t is not None:                            # its end recorded by its reader, which takes the lock
@@ -397,7 +403,7 @@ class Runner:
             if self.terminal is None:
                 held = sessions.holder(s.group, sid)
                 if held is not None:
-                    raise SessionError(f"the session is open in another process ({held['pid']}). Close it there first.")
+                    raise SessionError(f"the session is open in another process ({held.pid}). Close it there first.")
                 row = self._agent_now()
                 tools = launch.taken_tools(self.registry.contributions.launch(row.session()), row) if prompt else []
                 t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools))
@@ -543,7 +549,8 @@ class Runner:
                                  size=(cols, rows), keep_fd=later.fd)
                 pid, fd = got["pid"], -1
             else:
-                pid, fd = ptys.spawn(later.argv, later.env(), s.cwd, cols, rows, keep_fd=later.fd)
+                spawned: Tuple[int, int] = SPAWN(later.argv, later.env(), s.cwd, cols, rows, keep_fd=later.fd)
+                pid, fd = spawned
         except OSError as exc:
             later.started()
             later.drop()
@@ -572,12 +579,12 @@ class Runner:
                          name="ag-launch", daemon=True).start()
         return t
 
-    def _labels(self, kind: str, s: Agent, fullscreen: bool = False) -> dict:
+    def _labels(self, kind: str, s: Agent, fullscreen: bool = False) -> Dict[str, Any]:
         """What the supervisor keeps of a process it holds for this session (drivers/held.py), to take it back by
         after a restart: its kind, the session, its harness and group, its screen, when it started."""
         return {"kind": kind, "session": self.session_id, "gatherer": s.group, "harness": s.harness,
                 "fullscreen": bool(fullscreen), "since": time.time(),
-                **({"headless": sessions._headless_of(s.harness)} if kind == held.HEADLESS else {})}
+                **({"headless": sessions.headless_of(s.harness)} if kind == held.HEADLESS else {})}
 
     def _wire(self, t: Terminal, s: Agent) -> None:
         """The terminal `t` of the session `s`'s told what it is and whom it tells."""
@@ -586,7 +593,8 @@ class Runner:
         t.on_change = self.registry._changed
         t.ahead = self.keys_ahead
 
-    def _launch(self, s: Agent, args: List[str], env: dict, pid: int, later: Later, log, told: Optional[str],
+    def _launch(self, s: Agent, args: List[str], env: Dict[str, str], pid: int, later: Later, log: TextIO,
+                told: Optional[str],
                 first: int) -> None:
         """The session `s` launched by its harness's class (launch.py's `launched`) for its process `pid`, which waits for
         it (`later`) -- on a thread of its own, the terminal there meanwhile -- then exec'd with what the launch gives,
@@ -663,7 +671,7 @@ class Runner:
             self.terminal = None
             s = self.row()
             self._set(status=RunPhase.STOPPED, ended=time.time(), kept=time.time() if closing or t.kept else 0,
-                      **({"turns": max(1, s.turns)} if s and sessions._has_calls(s.group, self.session_id) else {}))
+                      **({"turns": max(1, s.turns)} if s and sessions.has_calls(s.group, self.session_id) else {}))
             if t.restart and code == 0 and not closing and s is not None:     # it updated itself (`_pick`)
                 threading.Thread(target=self._restart, args=(t,), daemon=True).start()
 
@@ -780,7 +788,7 @@ class Runner:
             self._set(turns=s.turns, status=RunPhase.STOPPED if ok or a.ended else "failed",
                       **({"ended": time.time()} if a.ended else      # a turn's own end leaves it ready, not closed:
                          {"kept": time.time()} if ok else {}),       # Idle, though its process is gone
-                      **({} if ok or a.ended else {"last_error": error or sessions._why(sid) or
+                      **({} if ok or a.ended else {"last_error": error or sessions.why_ended(sid) or
                                                    f"{h.label if h else 'the agent'} exited ({code}); see {sessions.log_path(sid)}"}))
             if a.queue and not a.ended and not self.registry.closing:     # what was sent meanwhile: the next turn
                 b = self._exec(self._agent_now(), a.queue.pop(0))
@@ -846,11 +854,11 @@ class Runner:
             waiting = bool(a.queue) and not a.taken
             ok = a.ended or closing or a.kept or ((code == 0 or a.yielding or a.taken) and not a.busy)   # as asked
             s = self.row()
-            if a.ended and a.busy and s and not s.turns and sessions._has_calls(s.group, sid):
+            if a.ended and a.busy and s and not s.turns and sessions.has_calls(s.group, sid):
                 self._set(turns=1)                   # cut off in its first turn, after a call: Claude Code kept it, resumed
             self._set(status=RunPhase.STOPPED if ok else "failed", ended=time.time(),
                       kept=time.time() if (closing or a.kept) and not a.taken else 0,
-                      **({} if ok else {"last_error": sessions._why(sid) or
+                      **({} if ok else {"last_error": sessions.why_ended(sid) or
                                         f"the agent exited ({code}); see {sessions.log_path(sid)}"}))
             if waiting:                              # messages sent while it was ending: a new process takes them
                 try:
