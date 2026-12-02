@@ -224,6 +224,39 @@ class CounterTest(Base):
         self.assertEqual(len(self.asked), asked)
 
 
+    async def test_an_endpoint_that_is_not_there_is_not_asked_again_though_it_answers_no_json(self):
+        """A gateway with no count endpoint answers 404 or 405 with a page of its own, not JSON. Taken for a count that
+        failed, it was asked again on every call, and since it seemed to count, the calls' own counts were never
+        differenced either: nothing was counted. Not there, as a JSON 404 says: the calls' own counts tell instead."""
+        for status, text, kind in ((404, "404 page not found", "text/plain"),
+                                   (405, "<html><body><h1>405 Not Allowed</h1></body></html>", "text/html")):
+            with self.subTest(status=status):
+                asked = []
+
+                async def input_tokens(req, status=status, text=text, kind=kind):
+                    asked.append(await req.read())
+                    return web.Response(status=status, text=text, content_type=kind)
+
+                app = web.Application()
+                app.router.add_post("/v1/responses/input_tokens", input_tokens)
+                server = TestServer(app)
+                await server.start_server()
+                self.request.upstream = str(server.make_url("")).rstrip("/")
+                counter, items, client = Counter(CodexAdaptor()), turn(), Client()
+                await self.run_call(counter, items[:2])
+                self.assertFalse(counter.can_count(self.request, body_of(items)))
+                once = len(asked)
+                counter.reported(self.request, client, "g", "c", 1, 1000, body_of(items[:2]))
+                await counter.close()
+                await self.run_call(counter, items, read_id=2)
+                counter.reported(self.request, client, "g", "c", 2, 1300, body_of(items))
+                await counter.close()
+                self.assertEqual(len(asked), once)                      # not asked again
+                counted = [b for op, b in client.asked if op == "counted"]
+                self.assertEqual(sum(counted[-1]["counts"].values()), 300)      # the calls' own counts, differenced
+                self.assertEqual(set(counted[-1]["counts"]), {codex.item_id(i) for i in items[2:]})
+                await server.close()
+
 class ReasoningTest(Base):
     """What the endpoint does not count, the call's own count does: the reasoning, by the difference."""
 

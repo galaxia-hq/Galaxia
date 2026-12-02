@@ -223,6 +223,28 @@ class CounterTest(Base):
         self.assertEqual(len(self.asked), asked)
 
 
+    async def test_an_endpoint_that_is_not_there_is_not_asked_again_though_it_answers_no_json(self):
+        """A gateway with no :countTokens answers 404 with a page of its own, not JSON: not there, as a JSON 404 says --
+        not a count that failed, asked again on every call while no call's own count was differenced."""
+        asked = []
+
+        async def count_tokens(req):
+            asked.append(await req.read())
+            return web.Response(status=404, text="<html><body>Not Found</body></html>", content_type="text/html")
+
+        app = web.Application()
+        app.router.add_post("/v1beta/models/{model}:countTokens", count_tokens)
+        server = TestServer(app)
+        await server.start_server()
+        self.request.upstream = str(server.make_url("")).rstrip("/")
+        counter, items = Counter(AntigravityAdaptor()), turn()
+        await self.run_call(counter, items)
+        self.assertFalse(counter.can_count(self.request, body_of(items)))
+        once = len(asked)
+        await self.run_call(counter, items, read_id=2)
+        self.assertEqual(len(asked), once)
+        await server.close()
+
 class SignatureTest(Base):
     """What the endpoint does not count, the call's own count does: the thought signatures, at a rate a character."""
 

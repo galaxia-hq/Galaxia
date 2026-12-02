@@ -286,7 +286,14 @@ class Counter:
             async with session.post(url, json=self.payload(request, body), headers=headers) as resp:
                 if self.STATUS_FIRST and resp.status in self.CANNOT_COUNT:
                     return self.cannot(url, resp.status)
-                answer = await resp.json(content_type=None)
+                try:
+                    answer = await resp.json(content_type=None)
+                except ValueError:
+                    # no JSON (a gateway's own page), but a status that says the endpoint is not there: it is not --
+                    # taken for a failed count, it was asked on every call, and no call's own count was differenced
+                    if resp.status in self.CANNOT_COUNT:
+                        return self.cannot(url, resp.status)
+                    raise
         except (ClientError, OSError, ValueError, asyncio.TimeoutError) as exc:
             print(f"counting tokens failed: {exc!r}", file=sys.stderr, flush=True)
             return None
