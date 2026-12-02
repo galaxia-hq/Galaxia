@@ -184,8 +184,6 @@ class TypeAdded(TypedDict):
 class Opened(TypedDict):
     """a group set up, and what it is"""
     group: NotRequired[str]
-    gatherer: NotRequired[str]
-    """the group, by its name of before (one release)"""
     properties: NotRequired[Properties]
     policy: NotRequired[str]
     pollers: NotRequired[Any]

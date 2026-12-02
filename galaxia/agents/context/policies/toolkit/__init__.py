@@ -32,6 +32,6 @@ What a policy makes of the tools' results -- which sections, in what words; whic
 policy's (e.g. galaxia/agents/context/policies/proactive_context_manager/read/sections.py and tables.py). The tools
 return tasks, a ranking, a verdict, text.
 
-(galaxia.agents.context.policies.tools, the toolkit's name until step 22, still imports, for one release:
-its modules are this package's, by their old names.)
+(galaxia.agents.context.policies.tools, the toolkit's name until step 22, imported for a plugin until step 22.5b's full
+restart; no home's plugin named it.)
 """

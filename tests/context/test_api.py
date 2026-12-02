@@ -248,39 +248,17 @@ class StandardTypesTest(unittest.TestCase):
         self.assertIs(InterfaceEventType, standard_types.EventType)
 
 
-class ToolkitAliasTest(unittest.TestCase):
-    """`galaxia.agents.context.policies.tools`, the toolkit's name before step 22, still imports for one release, its
-    modules with the names they had (a plugin's imports): the toolkit's own objects."""
-
-    def test_the_old_modules_import_with_their_names(self):
-        import warnings
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", DeprecationWarning)
-            from galaxia.agents.context.policies.tools import channel, cwd, groups, history, options, poller, render, \
-                sequences, segmentation, tasks, turns
-            from galaxia.agents.context.policies.tools.channel import of
-        from galaxia.agents.context.interface import event_types as catalog
-        from galaxia.agents.context.policies import toolkit
-        from galaxia.agents.context.policies.toolkit import history as new_history, properties, type_groups
-        self.assertIs(history, new_history)
-        self.assertIs(segmentation, toolkit.segmentation)
-        self.assertIs(of, properties.channel_filter)
-        self.assertEqual(of("c1"), {"channel": "c1"})
-        self.assertIs(channel.CHANNEL_PROPERTY, catalog.CHANNEL_PROPERTY)
-        self.assertIs(cwd.same_place, properties.same_place)
-        self.assertIs(poller.POLLER_PROPERTY, catalog.SOURCE_PROPERTY)
-        self.assertIs(groups.Groups, type_groups.TypeGroups)
-        self.assertIs(tasks.locate, new_history.locate)
-        self.assertIs(turns.by_turn, new_history.by_turn)
-        self.assertIs(sequences.ends_inward, toolkit.render.ends_inward)
-        self.assertIs(render.fit_task, toolkit.render.fit_task)
-        self.assertEqual(render.RETENTION_LABELS, toolkit.summarize.RETENTION)
-        llm = NoLLM()
-        llm.model = "m"
-        config = options.config_from(ProactiveContextManagerConfig, {"rank_turns": 2}, llm)
-        self.assertEqual((config.rank_turns, config.segment_model, config.summarize_model), (2, "m", ""))
-        self.assertEqual(config, ProactiveContextManagerConfig.from_options({"rank_turns": 2}, llm))
-
+class ToolkitTest(unittest.TestCase):
+    def test_the_toolkit_alone_by_its_name(self):
+        """The toolkit is galaxia.agents.context.policies.toolkit; its name before step 22 (policies.tools), kept for
+        a plugin until step 22.5b's full restart, is gone -- and the config and the policy say `type_groups` alone."""
+        import importlib
+        with self.assertRaises(ModuleNotFoundError):
+            importlib.import_module("galaxia.agents.context.policies.tools")
+        from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager
+        from galaxia.agents.context.policies.proactive_context_manager.config import ProactiveContextManagerConfig
+        self.assertFalse(hasattr(ProactiveContextManager, "groups"))
+        self.assertFalse(hasattr(ProactiveContextManagerConfig, "groups"))
 
 if __name__ == "__main__":
     unittest.main()

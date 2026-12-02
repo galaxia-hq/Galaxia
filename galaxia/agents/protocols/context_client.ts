@@ -171,8 +171,6 @@ export interface TypeAdded {
 /** a group set up, and what it is */
 export interface Opened {
 	group?: string;
-	/** the group, by its name of before (one release) */
-	gatherer?: string;
 	properties?: Properties;
 	policy?: string;
 	pollers?: unknown;

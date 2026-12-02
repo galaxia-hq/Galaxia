@@ -9,7 +9,6 @@
                     returns -- `environment_update` notified when the conversation refers
                     to its subject, `context_stream` shown where it arrived; and the user's
                     requests to the session's other channels, shown during a task
-    tools/          the toolkit's name before step 22, kept for one release (a plugin's imports)
 
 A policy imports galaxia.agents.context.interface -- the contract -- and nothing of the context
 manager (galaxia.agents.context.manager): everything it works with is given to it.

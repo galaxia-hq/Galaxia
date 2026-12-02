@@ -535,7 +535,7 @@ class Ops:
     @_settled
     def open(self, group: str, properties: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         self.manager(group)
-        return dict({"gatherer": group, "group": group, "properties": properties_of(properties)},
+        return dict({"group": group, "properties": properties_of(properties)},
                     **self.describe(group))
 
     @_settled

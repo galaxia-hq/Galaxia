@@ -171,11 +171,6 @@ class ProactiveContextManagerConfig:
         return cls(**{**base, **options})
 
     @property
-    def groups(self) -> TypeGroups:
-        """`type_groups`, by its name before step 22 (kept for one release)."""
-        return self.type_groups
-
-    @property
     def section_budgets(self) -> int:
         """Every section's budget, added up: the most the sections can hold."""
         return (self.all_task_tokens + self.parallel_index_tokens + self.keep_temporal_relevant_tokens

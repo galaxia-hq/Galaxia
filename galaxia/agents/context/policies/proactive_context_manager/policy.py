@@ -86,11 +86,6 @@ class ProactiveContextManager(Assembly, Policy):
     def type_groups(self) -> TypeGroups:
         return self.config.type_groups
 
-    @property
-    def groups(self) -> TypeGroups:
-        """`type_groups`, by its name before step 22 (kept for one release)."""
-        return self.type_groups
-
     # ---- the entry points (the module's table)
 
     def init(self, conn) -> None:
