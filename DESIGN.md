@@ -7106,6 +7106,86 @@ table names, with 22.6's if it needs one). Landed 2026-12-02.
   the agent service of before starts) asks for context 1.1 (22.6's), which a service of before refuses: its calls go out
   unmanaged for those seconds, as at any restart of the context service. Reload the page after.
 
+##### As built (22.6, the guide for every policy)
+
+Landed 2026-12-02, live with `--context` (below). What every agent is told of the other agents -- the built-in
+policy's "Other actors, and coordinator agents" and "Coordinator agents" paragraphs, the end of its guide -- is the
+agent layer's, and a policy of one's own puts it in its contexts as the built-in does; every context of the built-in's
+the same, byte for byte. And the policies' copy of the `module:attr` loader is utils/imports.py's.
+
+- **Where the guide lives, and how a policy gets it** (the plan had service/actor_guide.md): the text is
+  model/actor_guide.py's ACTOR_GUIDE, a Python string, word for word as prompts.py had it; the policy interface
+  re-exports it (interface/actor_guide.py: ACTOR_GUIDE, and GUIDE -- `gatherer_guide`, the made item's name a context's
+  guide is kept under, what History shows as "Gatherer guide"), as it re-exports the standard event types, and the
+  Policy contract says to put it in (its doc's "What every agent is told"; its sketch does). *Why the model, not
+  service/*: the context side, where every policy runs, imports no part (tests/test_layers.py), and the model is what
+  both import. *Why not an input on the read* (`Read.guide`, "the group's guide for this session"): the text is the
+  same for every agent -- the built-in gives a coordinator agent the guide every actor gets, and what a coordinator
+  agent is told as one (coordinator.md, its scope's words filled in) is execution's, on its harness's own instructions
+  at every run (launch.py's `instructions`, given service/guide.py's), whatever its group's policy -- so every Read (the
+  manager's, a job's, the tests') would carry one constant; *nor handed over context.json by the agent service*: the
+  context service would have to keep it, and a read before it was handed would go without it. *Why a string, not a
+  .md file beside coordinator.md*: the model does no I/O, and a home's own copy, read anew for each run (coordinator.md
+  has one), the guide never had. Varying it by agent later (its role, its harness: the Codex sentence) is an addition
+  to the interface, a field of Read defaulting to this text.
+- **The built-in**: prompts.py's GROUP_GUIDE is its own words (CONTEXT_GUIDE: "About this context, from the gatherer"
+  to "the requests you answer.") + a blank line + ACTOR_GUIDE (its braces doubled, the config's text being
+  `format`ted: none today), the config's `gatherer_guide` default as before; the made item `gatherer_guide`
+  (messages.py's GUIDE, the interface's now), at the same place: the same text in the same item, so no running agent's
+  context or prompt cache sees a change. A group's options that set `gatherer_guide` still replace the whole guide.
+- **The loader**: building.py's `_load` puts plugins/ first on sys.path with `imports.on_path`, and runs a policy's (or
+  the context model's) file with `imports.module(path, name="galaxia_plugins.<stem>", keep=True, file=True)` --
+  `file`, new: the path loaded as a file whatever its ending (a compiled .pyc in plugins/, as the copy loaded it), where
+  `module` alone decides by ".py" for its other callers. A `module` setting is imported as before
+  (`importlib.import_module`: imports.module would take a name ending ".py" for a file). settings/context.py's
+  `class_of` keeps its own split: the settings import of Galaxia the model alone (test_settings_files). The plugins'
+  module prefix, `galaxia_plugins.<stem>`, the same.
+- **The same contexts**, on clones of a copy of the user's home (one APFS clone a run; the home's own path in the
+  context -- the guide names its log -- taken as one), origin/main e18670d2 against this change: every channel's last
+  call at the limit it stated, as `Manager.context_only` reads it -- 476 calls, the four coordinator agents' channels
+  among them, 468 contexts, 846,648 items -- identical item for item, sizes, basis and sent tokens; the 60 channels
+  read most lately, read and logged as `Manager.read_logged` does: the answers, the 60 reads logged, 30,171 stays,
+  1,639 made items (the guide's among them, its text hashed), the same. Every text of the built-in's -- prompts.py's
+  104 strings, the config's defaults, the made items' names -- the same, two names added (CONTEXT_GUIDE,
+  ACTOR_GUIDE); the guide as `sections.guide` makes it, with no database, with one, with a group, with a coordinator
+  agent's groups read: byte for byte the same.
+- **No slower**, old and new interleaved on fresh clones at one path, the order alternated each round, four rounds (the
+  machine at load 7-12: other sessions' work): the 24 channels read most lately, read only, best of three a round --
+  best of four summed 5.26 s old, 5.35 s new, per call new over old of the best 0.992 at the median (each round's
+  total: old 7.68 / 5.97 / 5.90 / 5.95 s, new 6.32 / 5.84 / 5.91 / 6.22 s) -- and the 60 read and logged: best of four
+  summed 25.07 / 24.74 s, medians summed 31.50 / 29.76 s, per call 1.001 (old 37.9 / 35.0 / 32.2 / 30.7 s, new 39.7 /
+  29.6 / 31.3 / 31.1 s). The guide is joined once, as prompts.py is imported; a read runs the code it ran.
+- **The loader the same**: old and new asked the same 21 things -- a plugins/ file, one that raises, one with a syntax
+  error, one that imports another plugin, a dataclass (in sys.modules first), an absolute path, "~/..." (not there),
+  a compiled .pyc, no such class, a module and a class, a module and no such class, no such module, a module name
+  ending ".py", neither `file` nor `module`, no `class`, the same file twice (one module), sys.path after -- and
+  each gave or said the same but one: a `file` Python has no loader for (a .txt), which ended the load with
+  importlib's AttributeError ("'NoneType' object has no attribute 'loader'"), is now "failed to load" as a file that
+  raises is.
+- **Tests**: tests/test_policy_plugins.py -- its policy of one's own, from plugins/ and from a package, opens each
+  context with the interface's guide; the interface's own sketch, copied into plugins/ from Policy's doc, runs from
+  settings alone and gives it too; a coordinator agent in a group under such a policy is launched with coordinator.md's
+  text, its scope's words filled in (launch.py's `instructions` with service/guide.py's, on Claude Code's
+  `--append-system-prompt`), and its context opens with the guide; and the built-in's guide is its own words, the
+  interface's text, then the database hint. test_platform_coordination.py reads what every actor is told from the
+  model's text (the built-in's guide ending with it); test_platform_apps.py's TOLD holds model/actor_guide.py (no app
+  named in what agents are told). The context suite, 947 OK; test_policy_plugins, test_layers,
+  test_platform_coordination, test_platform_apps, test_settings_files, test_context_service, test_galaxia_home,
+  test_harness_launch, test_agent_parts, test_rpc: 201 OK; pyright strict, 0 errors over 165 files.
+- **Found, not fixed**: since step 21 a home's groups share one context.db, and `Home.manager`'s check that a group
+  keeps its policy (`locked_policy`) reads the latest read of the whole database, any group's. A manager is made for
+  each request (ops.py's `manager`), so in a home where one group runs a policy of one's own and another a different
+  one (the built-in), every call of a group whose policy did not make the database's latest read is refused ("group B
+  was read with policy 'A' ... A group keeps its policy: start a new one"), its messages sent unchanged -- and, refused,
+  it logs no read, so the other policy keeps it out: a home runs one policy at a time. The user's home runs the
+  built-in alone, so it never fires there; tests/test_policy_plugins.py reads its third policy's group alone in its home
+  for it. To fix: the latest read of the group's own channels (the log's `group` records), or the policy kept per
+  group.
+- **Live**: `update-platform.sh --context` (the context service's workers, which load the policies), or at the next
+  update -- no context changes meanwhile: the old workers' guide is the same text, and a policy's job a worker of before
+  starts runs this tree, its guide the same. Nothing in the agent service reads the guide; the plugins' loader is the
+  context side's.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
