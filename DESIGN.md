@@ -6985,6 +6985,127 @@ sources/, policies/.
   finds `galaxia.agents.context.home:manager`, and the agent service's `home build|model` run as before (its `home
   complete`, a History summary asked in those seconds, refused: ask it again after).
 
+##### As built (22.5a, the model-call path)
+
+22.5 is two batches: **22.5a** (this) the path every model call takes, out of context/ into
+galaxia/agents/execution/model_calls/, live with `--all-services` (no full restart); **22.5b** runtime/ and harnesses/
+under execution/, with what launching and the runtime still import of context and knowledge (the full restart the
+table names, with 22.6's if it needs one). Landed 2026-12-02.
+
+- **The layout** (git mv, a renames-only commit first):
+
+  | before | after: galaxia/agents/execution/model_calls/ |
+  |---|---|
+  | context/hook_server/hook_server.py, trace.py | relay.py (`python -m galaxia.agents.execution.model_calls.relay`), trace.py |
+  | harnesses/hook_servers.py | relays.py: what starts a relay (HookServers, `declared`, `declare_again`; REPO its own, as the harnesses' launchers import it) |
+  | context/calls/proxy_hook.py | hook.py: ProxyHook, the hooks' base -- what is recorded of each call (the call, its answer's parts and end, a failure, asks and tasks, permission reports, the harness's record followed, `channel_of`, `process_ended`) |
+  | proxy_hook.py's context part; call_ag.py's request-state helpers | turn.py: Turns, ProxyHook's mixin -- `turn` (the read; from COUNT_FROM of the budget counted exactly and read again if over), `count`, `kept`, `sending`, `counting`, `hung_up`, `measured`; `keep_read`, `read_of`, `report_measured`, `keep_stored`, `report_withdrawn`, READ, STORED, HUNG_UP (the relay's 499, a copy: the relay imports nothing of its hooks) |
+  | context/calls/call_ag.py, call_ag.ts | call.py (`call_ag`, `preamble_of`); call.ts (`call_ag`, its types) and recording.ts (`record`, `called`, `answered_ag`: what a plugin records of its calls) |
+  | context/calls/adaptor.py, adaptor.ts; context/client/protocol.ts | adaptor.py (Adaptor, HarnessAdaptor, `part_properties`, `load_adaptor`), adaptor.ts, protocol.ts |
+  | context/calls/counting.py, and harnesses/claude/hook.py's own Channel and Counter | counting.py: one Counter |
+  | context/calls/measured.ts, reach.py, reach.ts, __init__.py | the same names (__init__.py the how-to, its words brought up to date) |
+
+  context/calls/ and context/client/ are gone (the last of ag_client's: protocol.ts); context/hook_server/ holds the
+  relay's forwarder alone. The two `module:attr` loader copies 22.4c left in these files (relay.py's `load_hook`,
+  adaptor.py's `load_adaptor`) moved as they were, free now to fold into galaxia/utils/imports.py.
+- **One counter.** counting.py's machinery, once -- asking an endpoint (`target`, `ask`; one that cannot count, or a
+  model it does not know, not asked again), counting a call's new steps, the context manager's own items and the
+  preamble in the background after it is sent (`start`, `count_call`, `counts`, `counted` sent), exactly before it
+  (`exact`), and by the call's own count (`sent`, `reported`, `hidden_counts`, `differenced`) -- is general over an
+  item's *pieces*: a piece is an event, an item is the harness's unit of a request (an input item, a Gemini content,
+  a Claude Code message), and a step's pieces are costed in place (`split`: cut to a word, taken out, or a share of
+  what is left; `in_history`: by size). Codex's and agy's items are one piece each, as before. Claude Code's Counter is
+  now its subclass (harnesses/claude/hook.py: 254 lines out, 117 in), Anthropic's half and its shape alone:
+  count_tokens at the request's own upstream (`where`, `payload`, `tokens_of`, `base_of`, `bare_of`), a message's
+  blocks as its pieces (`pieces_of`, `hidden`: thinking, `role`, `cut_piece`, `without`, `step_of`: a message left
+  with no block counted whole, `event_ids`, `items_of`), its thinking counted with and without (`after_steps`), what
+  its hook left out of a call counted 0 (`found`), the context manager's items as user text (`made_item`); a refusal
+  (404, 405, 501) read from the status before the answer (`STATUS_FIRST`: a gateway's may be no JSON), and nothing
+  learnt from a call's own count (`BY_OWN_COUNT`: no future kept for it, `reported` does nothing). What it counts and
+  reports is what it did (below; tests/context/test_counting.py, unchanged, drives it as before).
+- **Context is asked, never imported.** reach.py found the home's context service, where none was named, through the
+  service's own declaration (`socket_for`, which ensured it). Now `running_at`: the socket core's home.py puts it at,
+  where the home's supervisor runs and something answers there, looked for again every 30 s while none does. The agent
+  service ensures the context service as it starts and the supervisor starts it again, so a relay started by `galaxia
+  <harness>` from a shell finds it as before; it no longer starts one itself.
+- **The rules** (tests/test_layers.py): execution is execution/, runtime/ and harnesses/ (PARTS); the 24 exceptions
+  named for this phase are gone -- context and the harnesses' hooks and adaptors import each other in none -- and
+  `test_context_and_execution_import_nothing_of_each_other` holds it with no list: context imports nothing of
+  execution, the runtime or the harnesses; model_calls/ and the hooks and adaptors nothing of context; no TypeScript
+  under execution/ or harnesses/ imports from context/. The relay's forwarder is FORWARDERS' (nothing imports it, it
+  imports the relay) and the part rule passes it by. tests/context/test_layout.py's harness side is model_calls/ (no
+  longer context's calls/, client/, hook_server/). 26 exceptions are left, each named with its phase (22.5b, 22.6).
+- **Forwarders, and why** -- one: galaxia/agents/context/hook_server/hook_server.py runs the relay, for one release.
+  Every relay a supervisor runs was started by `-m galaxia.agents.context.hook_server.hook_server`, and its supervisor
+  starts it again by that spec should it end before `galaxia restart --hooks` declares it anew (which rebuilds the
+  command line from the relay's labels and the new module); and an agent service of before, still running while
+  update-platform.sh builds the page, starts a new relay by that module. None for the rest: nothing running names
+  them. The relays load their hooks at start, and the hook modules (harnesses/<h>/hook.py) did not move; Claude Code's
+  and codex's settings name no module of these (the permission hook is an HTTP POST to the relay; the edit guard is
+  runtime/edit_guard.py, unmoved); pi and opencode load their plugin by harnesses/<h>/setup.ts, which did not move: a
+  running one holds the module graph it resolved at load (its one dynamic import is its adaptor's, under harnesses/),
+  and one started after the update loads the new paths. No home's settings name an adaptor of their own.
+- **Found on the way, kept as it is**: claude/hook.py's `continuity` asks the channel's latest events with
+  `counted=[...if t in COUNTED]`, and the module's own COUNTED (count_tokens' fields) shadows the adaptor's (the event
+  types counted), so it asks with `counted=[]`. Kept, as every request must stay the same here; a fix of its own.
+- **The same**, on a copy of the user's home (the shared read-only snapshot, an APFS clone a run at the same path -- the
+  policy's guide names its home's path --, the context model a class that fails at once, the built-in policy with no
+  background work so a read waits on no build): 8 channels' conversations up to their last read (4 Claude Code's from 4
+  groups, 3 agy's, codex's one; their requests 0.11 to 11.8 MB), each as its harness sends it next, through each tree's
+  relay app and hooks (`make_app`, in a driver's process) to the home's own log and context services, a stand-in for the
+  providers answering streams in each one's format and the count endpoints; each channel three turns with the answers
+  carried back (a tool call and its result, words), one answered 529, and for Claude Code one hung up on once it went on
+  (Esc: what it stored withdrawn) and a side call. origin/main at 7595f81f (what this was built on: 22.4c and 22.6,
+  landed since, change nothing a hook runs but the context client's new op, `complete`, and its version, 1.1) against
+  this change, and against itself: all three the same -- the 40 model calls sent upstream byte for byte (41.5 MB, in
+  order), the 6,792 count requests (215 count_tokens, 2,364 input_tokens, 4,213 countTokens), the 245 calls of the
+  context service (48 rewrite, 101 insert, 36 measured, 36 counted -- Claude Code's 20 with 195 counts, codex's 4 with
+  2,463, agy's 12 with 4,381 --, 20 latest, 4 withdraw) per channel and op in order with their answers (each run's
+  random ids and clock times by name), the 151 records (40 model_call, 75 reply_part, 24 reply_end, 12 call_failed), and
+  what each harness got back.
+- **No slower.** The relay's per-call time end to end (both trees at once on clones, interleaved round by round, 6
+  rounds of 8 calls; the machine at load 6-10): a Claude Code turn of 0.78 MB 130.7 against 136.3 ms (old's rounds
+  116-147, new's 114-157), one of 0.2 MB 78.6 / 77.0 ms, a side call (the relay alone) 2.33 / 2.28 ms, agy's turn 683
+  / 677 ms, codex's 4.05 / 5.71 s (its group's read 2.7-8.6 s either side: the context service's, not the relay's).
+  The hooks' own time, apart from the context service (stood in by the replay's answers) and the load: interleaved, 16
+  rounds of 10, each order of the two processes -- old first: the hook before the call goes on 21.47 / 21.55 ms
+  (Claude Code, 0.78 MB), 3.18 / 3.22, 55.80 / 56.05 (codex), 15.01 / 15.12 (agy), the counting after 8.76 / 8.87,
+  2.84 / 2.98, 16.98 / 17.24, 11.05 / 11.08; new first: 21.60 / 21.55 (new / old), 3.21 / 3.22, 56.19 / 56.40, 14.97
+  / 15.31, counting 8.86 / 9.00, 2.94 / 2.88, 17.05 / 17.29, 11.01 / 11.30 -- the first process 0.5-2% the quicker
+  either way, the trees the same; the same tree against itself differs as much (21.86 / 21.68). Profiled: the hooks
+  make the same calls, Claude Code's 17 more of its ~12,000 a request (its counter asking `can_count`, the endpoint
+  and its credentials, as every counter does), and the counting 1% more (an item's pieces asked for).
+- **The update rehearsed** on a scratch home: main (at 089d18ba) running -- the supervisor, its log service, agent
+  service, context pool, the platform, a stub agent in a terminal -- with a relay in use (codex's hook, started as
+  main's agent service starts one, a codex stand-in calling through it every 0.3 s to a provider's stand-in) and pi's
+  plugin of before (its context manager imported from main's tree in Node, calling every 0.4 s); the tree replaced by
+  this change; then, before the restart, the relay killed -- its supervisor started it again by its spec of before, the
+  forwarder, in 0.6 s (listening 0.8 s after the kill), the three calls of that moment refused and every one after
+  answered -- and a relay started by main's code still loaded, the tree replaced (its SERVER the old module): it ran,
+  through the forwarder, and answered; then `galaxia restart --agents --context --hooks --web` from it (3.4 s): the
+  supervisor and the agent's process the same, its terminal echoing before and after; both relays declared again from
+  their labels, each now `-m galaxia.agents.execution.model_calls.relay`; every module path the supervisor's processes
+  run by found in the new tree, before the restart and after; codex's calls through the relay, 59 of them, each answered
+  but those three -- 5 of 5 during the restart, 20 of 20 after; pi's plugin of before answered every call before and
+  after (28 of 28, 23 of 23), but 3 in the second the context pool changed hands (none: the harness's own messages, as
+  at any restart of the context service), one of now (the new paths) 12 of 12; the old module path run from the new tree
+  (`--help`) the relay's; `galaxia status` listing both relays as declared.
+- **Tests**: tests/test_layers.py (the part rule, FORWARDERS, the new test), tests/context/test_layout.py and
+  test_harness_kit.py (the harness side's place), test_context_service.py (the plugin client of now by its path); the
+  tests that reached the old modules reach the new; test_counting.py and the counting tests of codex and agy as they
+  were. The Python suite as CI runs it (on main after 22.4b and 22.6 landed), 3,039 tests: all pass but two under the
+  load that pass alone (test_platform's CommandTest, a known one; test_galaxia_supervised's File activity source not yet
+  started) -- and WatchTest, FSEvents in the tool's sandbox, failing in one run of three; the context suite, 947 OK; the
+  TypeScript plugins' 46; pyright strict, 0 errors over 164 files.
+- **Live**: `update-platform.sh --all-services` (`galaxia restart --agents --context --hooks --web`): the agent service
+  starts relays from relays.py, and `--hooks` declares each running relay again on the relay's new module (the forwarder
+  covers the moment before). A module of the agent service moved (harnesses/hook_servers.py), so the script insists on
+  --agents; pyproject.toml changes (pyright's paths, the package data's TypeScript), so Galaxia is installed again. The
+  supervisor and every agent's process go on; running pi and opencode keep the plugin they loaded. A relay the new tree
+  starts before `--context` has started the context service again (the forwarder's, should a relay end meanwhile, or one
+  the agent service of before starts) asks for context 1.1 (22.6's), which a service of before refuses: its calls go out
+  unmanaged for those seconds, as at any restart of the context service. Reload the page after.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
