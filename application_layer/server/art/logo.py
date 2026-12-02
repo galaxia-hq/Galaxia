@@ -4,10 +4,11 @@ each antenna meets its arm -- with the avatars' own kit (avatars/kit.py: its pal
 where it is used:
 
 - frontend/compositor/src/app/logo.ts, between /*LOGO*/ and /*/LOGO*/: the mark in the page's top bar (the App draws it:
-  src/app/Chrome.tsx); it brings its own sky, so it is the same on the light and dark themes;
-- frontend/compositor/index.html, between <!--FAVICON--> and <!--/FAVICON-->: the same as the page's icon;
+  src/app/Chrome.tsx); it brings its own sky, so it is the same on the light and dark themes, and a frame in the robots'
+  colours round it, so it stands apart from a bar as dark as it;
+- frontend/compositor/index.html, between <!--FAVICON--> and <!--/FAVICON-->: the same, framed, as the page's icon;
 - application_layer/server/icons/galaxia.svg: that icon, as a file;
-- the app's icon, the sky the icon itself, as pictures (PNG, drawn by a headless Chrome: $CHROME, else where it is
+- the app's icon, the sky the icon itself (no frame: the Dock's own edge is its), as pictures (PNG, drawn by a headless Chrome: $CHROME, else where it is
   installed): application_layer/server/icons/, what the page's manifest names -- the icon a browser installs the page as an app
   with, as Chrome's "Install" does, and puts in the Dock or the task bar -- and frontend/desktop/icon.png, the desktop app's
   in the Dock, drawn as a macOS app's icon is (its rounded square inset, a shadow under it), with frontend/desktop/icon.icns,
@@ -144,12 +145,14 @@ def sparkle(cx, cy, r, fill):
 # the robots, round the core: (hue, kind, where, degrees round from the right); each turned so its antenna points in
 ROBOTS = (("teal", "tv", 270), ("pink", "box", 30), ("sky", "dome", 150))
 R, SCALE, SWEEP = 21, .35, 150  # how far out they float, their size, how far round each arm winds
+FRAME = 1.6  # the frame's width, inside the sky's edge
 
 
-def mark(ground=ROUNDED, inset=1):
+def mark(ground=ROUNDED, inset=1, frame=False):
     """The mark on a 64x64 canvas: the sky (`ground`'s shape), a tilted haze, the galaxy's arms, strands and stars, the
     core, and the three robots, each arm ending at a robot's antenna bulb. `inset`: everything but the sky that much
-    smaller, about the middle (a mask's safe zone)."""
+    smaller, about the middle (a mask's safe zone). `frame`: the sky's edge drawn in the robots' colours, pink at the top
+    to sky to teal at the bottom, so the square stands apart from a page as dark as it (the page's mark, its icon)."""
     rnd = random.Random(7)  # the stars along the arms: scattered, the same each time
     defs = ('<radialGradient id="galaxia-night" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#2d2a6e"/>'
             '<stop offset="1" stop-color="#141634"/></radialGradient>'
@@ -200,16 +203,22 @@ def mark(ground=ROUNDED, inset=1):
     if inset != 1:
         inner = f'<g transform="translate(32 32) scale({inset}) translate(-32 -32)">{inner}</g>'
         bots = [f'<g transform="translate(32 32) scale({inset}) translate(-32 -32)">{"".join(bots)}</g>']
-    return f'<defs>{defs}</defs><g clip-path="url(#galaxia-ground)">{sky[0]}{inner}</g>{"".join(bots)}'
+    rim = ""
+    if frame:
+        defs += (f'<linearGradient id="galaxia-frame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{P("pink").main}"/>'
+                 f'<stop offset=".5" stop-color="{P("sky").main}"/><stop offset="1" stop-color="{P("teal").main}"/></linearGradient>')
+        rim = (f'<rect x="{f(.5 + FRAME / 2)}" y="{f(.5 + FRAME / 2)}" width="{f(63 - FRAME)}" height="{f(63 - FRAME)}" '
+               f'rx="{f(14 - FRAME / 2)}" fill="none" stroke="url(#galaxia-frame)" stroke-width="{f(FRAME)}"/>')
+    return f'<defs>{defs}</defs><g clip-path="url(#galaxia-ground)">{sky[0]}{inner}</g>{rim}{"".join(bots)}'
 
 
 def page_mark():
-    return f'<svg class="ag-logo" viewBox="0 0 64 64" aria-hidden="true">{mark()}</svg>'
+    return f'<svg class="ag-logo" viewBox="0 0 64 64" aria-hidden="true">{mark(frame=True)}</svg>'
 
 
 def icon():
     """The mark as a file."""
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">{mark()}</svg>\n'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">{mark(frame=True)}</svg>\n'
 
 
 def put(text, name, inner, where=PAGE):
