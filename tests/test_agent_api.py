@@ -1,10 +1,11 @@
-"""galaxia.agents.api, described as data (galaxia/agents/api/data/agent_api.json, definition.py): the data well formed, every
-type it names described; what is generated of it (calls.py, types.py: every type of the wire) current and what the data
-says; what is written by hand -- LocalAgentAPI's calls, errors.py's errors, the services' interfaces -- what the data
-says, and the model's records the view and api/local map to and from the wire's of the same names field for field;
-the calls the ones DESIGN.md's tables name, no more, no fewer. And its types turn into JSON and back unchanged (as they
-go over the agent layer's socket), its errors too; and every read's answer, on a home of recorded sessions, is what the
-data says it answers (definition.check: AnswersTest)."""
+"""galaxia.agents.api, described as data (galaxia/agents/protocols/agent_api.json, in utils/rpc's interface format): the
+data well formed (rpc's Interface), every type it names described; what is generated of it by rpc's generator
+(protocols/agent_api.py: every type of the wire, the Handlers Protocol, the services' Callbacks, the client) current and
+what the data says; what is written by hand -- LocalAgentAPI's calls, errors.py's errors, the services' interfaces --
+what the data says, and the model's records the view and api/local map to and from the wire's of the same names field
+for field; the calls the ones DESIGN.md's tables name, no more, no fewer. And its types turn into JSON and back
+unchanged (as they go over the agent layer's socket), its errors too; and every read's answer, on a home of recorded
+sessions, is what the data says it answers (the interface's `check`: AnswersTest)."""
 
 import collections.abc
 import dataclasses
@@ -17,19 +18,76 @@ import typing
 import unittest
 
 from galaxia.agents import api
+from galaxia.agents.api import declared
 from galaxia.agents.model import errors, ports
-from galaxia.agents.api import calls, definition, generate
-from galaxia.agents.api import types as t
+from galaxia.agents.protocols import agent_api as t
 from galaxia.agents.model.plain import plain, typed
-
-try:
-    import jsonschema
-except ImportError:                                  # (CI's and the venv's have it; the check is skipped without)
-    jsonschema = None
+from galaxia.utils.rpc import generate
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = definition.load()
-PRIMITIVES = set(definition.PRIMITIVES)
+INTERFACE = declared.interface()
+RAW = INTERFACE.data
+#: The data as the tests below read it: AgentAPI's calls (the interface's ops but the agent service's own), the
+#: services the application registers (its callbacks) and the agent service's own ops
+DATA = {"version": RAW["version"], "groups": RAW["groups"], "errors": RAW["errors"], "types": RAW["types"],
+        "calls": {n: c for n, c in RAW["ops"].items() if n not in declared.SERVICE},
+        "services": {n: {"calls": s["ops"]} for n, s in RAW["callbacks"].items()},
+        "daemon": {"calls": {n: RAW["ops"][n] for n in declared.SERVICE}}}
+PRIMITIVES = {"string", "integer", "number", "boolean", "null", "any", "bytes", "object"}
+
+
+def _is_typeddict(kind):
+    try:
+        import typing_extensions
+        if typing_extensions.is_typeddict(kind):
+            return True
+    except ImportError:
+        pass
+    return typing.is_typeddict(kind)
+
+
+def expression(kind):
+    """A Python annotation as a type expression: what a check compares with the data's (a Sequence, a List or a Tuple
+    of any length all {"list": ...}, a Mapping a "map", Dict[str, Any] and dict "object"; AgentId and Version are str
+    and int at run time: "string", "integer")."""
+    simple = {str: "string", int: "integer", float: "number", bool: "boolean", bytes: "bytes", dict: "object",
+              type(None): "null", typing.Any: "any"}
+    if kind in simple:
+        return simple[kind]
+    origin, args = typing.get_origin(kind), typing.get_args(kind)
+    if origin is typing.Union:
+        inner = [a for a in args if a is not type(None)]
+        if len(inner) == 1 and len(args) == 2:
+            return {"optional": expression(inner[0])}
+        if all(_is_typeddict(a) for a in inner):            # told apart by their shapes: a dict record's `either`
+            return {"either": [expression(a) for a in inner]}
+        return {"union": [expression(a) for a in inner]}
+    if origin in (list, collections.abc.Sequence, collections.abc.Iterator):
+        return {"list": expression(args[0]) if args else "any"}
+    if origin is tuple:
+        if len(args) == 2 and args[1] is Ellipsis:
+            return {"list": expression(args[0])}
+        return {"tuple": [expression(a) for a in args]}
+    if origin in (dict, collections.abc.Mapping):
+        return "object" if not args or args[1] is typing.Any else {"map": expression(args[1])}
+    if isinstance(kind, type) and (dataclasses.is_dataclass(kind) or issubclass(kind, enum.Enum)
+                                   or _is_typeddict(kind)):
+        return kind.__name__
+    raise ValueError(f"no type expression of {kind!r}")
+
+
+def plain_expression(expr, types):
+    """`expr` with each alias made what it names, and a union of records spelled out: as `expression` makes it of
+    the Python annotation."""
+    if isinstance(expr, str):
+        known = types.get(expr) or {}
+        if "alias" in known:
+            return known["alias"]
+        if "union" in known:
+            return {"union": list(known["union"])}
+        return expr
+    return {key: ([plain_expression(e, types) for e in value] if isinstance(value, list)
+                  else plain_expression(value, types)) for key, value in expr.items()}
 
 
 def _through_json(value):
@@ -42,12 +100,12 @@ def _design() -> str:
 
 
 def _plain(expr):
-    return _loose(definition.plain_expression(expr, DATA["types"]))
+    return _loose(plain_expression(expr, DATA["types"]))
 
 
-#: The data's dict records, and the aliases the api's types.py makes: generated (generate.py), each a JSON object (or
-#: value) at run time -- held to the data by `--check`, and to what the calls answer by AnswersTest.
-DICT_RECORDS = {n for n, k in DATA["types"].items() if k.get("dict")}
+#: The data's records of JSON as it comes (no class of their own), and the aliases agent_api.py makes: generated, each
+#: a JSON object (or value) at run time -- held to the data by `--check`, and to what the calls answer by AnswersTest.
+DICT_RECORDS = {n for n, k in DATA["types"].items() if "fields" in k and not k.get("class")}
 
 
 def _loose(expr):
@@ -64,7 +122,7 @@ def _loose(expr):
 
 def _said(kind):
     """A Python annotation's expression, as `_plain` makes the data's."""
-    return _loose(definition.expression(kind))
+    return _loose(expression(kind))
 
 
 def _expressions(expr):
@@ -149,14 +207,14 @@ class TypesTest(unittest.TestCase):
 class DataTest(unittest.TestCase):
     """The data itself: its format, every name it uses described, and the protocol's version the wire checks."""
 
-    def test_the_data_is_what_its_schema_says(self):
-        if jsonschema is None:
-            self.skipTest("no jsonschema here")
-        with open(definition.SCHEMA, encoding="utf-8") as fh:
-            schema = json.load(fh)
-        jsonschema.Draft202012Validator.check_schema(schema)
-        errs = list(jsonschema.Draft202012Validator(schema).iter_errors(DATA))
-        self.assertEqual([f"{'/'.join(map(str, e.path))}: {e.message}" for e in errs], [])
+    def test_the_data_is_an_interface_of_utils_rpc(self):
+        """rpc's Interface reads it, its faults none (interface.py: its format); every op's group one it names; a
+        call back's rule with no application there."""
+        from galaxia.utils import rpc
+        made = rpc.Interface.load(declared.DATA)
+        self.assertEqual((made.name, made.version), ("agent_api", DATA["version"]))
+        for name, op in RAW["ops"].items():
+            self.assertIn(op["group"], RAW["groups"], name)
 
     def test_every_type_named_is_a_primitive_or_described(self):
         named = set()
@@ -181,36 +239,35 @@ class DataTest(unittest.TestCase):
         for name, service in DATA["services"].items():
             self.assertTrue(all("away" in c for c in service["calls"].values()), name)
 
-    def test_the_wire_speaks_the_data_s_protocol(self):
-        from galaxia.agents.api import wire
-        self.assertEqual(api.PROTOCOL_VERSION, DATA["protocol"])
-        self.assertEqual(wire.hello()["protocol"], DATA["protocol"])
+    def test_the_wire_speaks_the_data_s_version(self):
+        self.assertEqual(api.PROTOCOL_VERSION, DATA["version"])
+        self.assertEqual((t.INTERFACE, t.VERSION), ("agent_api", DATA["version"]))
 
-    def test_calls_py_is_what_the_data_makes(self):
-        with open(generate.OUT, encoding="utf-8") as fh:
-            self.assertEqual(fh.read(), generate.made(), "stale: python -m galaxia.agents.api.generate")
-        with open(generate.TYPES_OUT, encoding="utf-8") as fh:
-            self.assertEqual(fh.read(), generate.types_made(), "stale: python -m galaxia.agents.api.generate")
-        self.assertEqual(generate.main(["--check"]), 0)
+    def test_what_is_generated_is_what_the_data_makes(self):
+        """protocols/agent_api.py and Chat's backend's agent_api.gen.ts: rpc's generator's (`--check`)."""
+        for path, text in generate.outputs(INTERFACE).items():
+            with self.subTest(os.path.basename(path)), open(path, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), text, f"stale: python -m galaxia.utils.rpc.generate {declared.DATA}")
+        self.assertEqual(generate.main([declared.DATA, "--check"]), 0)
 
     def test_the_dict_records_are_the_data_s(self):
         """Each dict record a TypedDict of the api's types.py: its keys the record's fields, in order, those that may be
         left out not required; each alias the api's types.py makes, what it names."""
-        from galaxia.agents.api import types as made
+        made = t
         for name in sorted(DICT_RECORDS):
             with self.subTest(name):
                 kind = getattr(made, name)
                 described = DATA["types"][name]["fields"]
-                self.assertTrue(definition._is_typeddict(kind))
+                self.assertTrue(_is_typeddict(kind))
                 self.assertEqual(list(typing.get_type_hints(kind)), [f["name"] for f in described])
                 self.assertEqual(set(kind.__optional_keys__), {f["name"] for f in described if f.get("optional")})
         for name, described in DATA["types"].items():
             if "alias" in described and name not in ("AgentId", "Version"):
-                self.assertEqual(definition.expression(getattr(made, name)), described["alias"], name)
+                self.assertEqual(expression(getattr(made, name)), described["alias"], name)
 
     def test_only_a_dict_record_has_fields_left_out_or_others(self):
         for name, described in DATA["types"].items():
-            if not described.get("dict"):
+            if described.get("class"):
                 self.assertNotIn("extra", described, name)
                 for f in described.get("fields", []):
                     self.assertNotIn("optional", f, f"{name}.{f['name']}")
@@ -247,16 +304,20 @@ class HeldToTheDataTest(unittest.TestCase):
                 self.assertSignature(local[name], DATA["calls"][name], name)
 
     def test_the_generated_calls_are_the_data_s(self):
-        """The Protocol, the client's calls and the table each side types a call by."""
-        protocol = {n for n, f in inspect.getmembers(calls.AgentAPI, inspect.isfunction) if not n.startswith("_")}
-        self.assertEqual(protocol, {n for n, c in DATA["calls"].items() if not c.get("transitional")})
+        """The Protocol (every op), the client's calls (each served) and the table each side types a call by."""
+        protocol = {n for n, f in inspect.getmembers(t.Handlers, inspect.isfunction) if not n.startswith("_")}
+        self.assertEqual(protocol, set(RAW["ops"]))
         served = {n for n, c in DATA["calls"].items() if c.get("served", True)}
-        self.assertEqual(set(calls.CALLS), served)
+        self.assertEqual(set(declared.CALLS), served)
+        client = {n for n, f in inspect.getmembers(t.Client, inspect.isfunction) if not n.startswith("_")}
+        self.assertEqual(client, served | set(declared.SERVICE))
         for name in sorted(served):
             with self.subTest(name):
-                self.assertSignature(getattr(calls.Calls, name), DATA["calls"][name], name)
-                self.assertEqual([p.name for p in calls.CALLS[name].params],
+                self.assertSignature(getattr(t.Handlers, name), DATA["calls"][name], name)
+                self.assertEqual([p.name for p in declared.CALLS[name].params],
                                  [p["name"] for p in DATA["calls"][name]["params"]])
+                params = list(inspect.signature(getattr(t.Client, name)).parameters)[1:]
+                self.assertEqual(params, [p["name"] for p in DATA["calls"][name]["params"]] + ["timeout"])
 
     def test_the_services_interfaces_are_the_data_s(self):
         for name, interface in (("application", ports.Application),
@@ -268,7 +329,7 @@ class HeldToTheDataTest(unittest.TestCase):
                     self.assertSignature(fn, DATA["services"][name]["calls"][call], f"{name}.{call}")
 
     def test_the_types_are_the_data_s(self):
-        """Every dataclass and enum of the wire (the api's types.py, generated) described, each as the data says: a
+        """Every dataclass and enum of the wire (agent_api.py, generated) described, each as the data says: a
         record's fields in order, their types and defaults, its tag, whether it is frozen; an enum's values; an alias,
         what it names; a union, its records."""
         written = {name: kind for name, kind in vars(t).items()
@@ -282,7 +343,7 @@ class HeldToTheDataTest(unittest.TestCase):
                 continue
             with self.subTest(name):
                 if "alias" in described:
-                    self.assertEqual(definition.expression(aliases[name]), described["alias"])
+                    self.assertEqual(expression(aliases[name]), described["alias"])
                 elif "union" in described:
                     self.assertEqual([a.__name__ for a in typing.get_args(unions[name])], described["union"])
                 elif "enum" in described:
@@ -319,6 +380,8 @@ class HeldToTheDataTest(unittest.TestCase):
     def test_the_errors_are_the_data_s(self):
         written = {c.kind: c for c in (errors.AgentAPIError, errors.NotFound, errors.Refused, errors.Gone,
                                        errors.Invalid)}
+        from galaxia.utils import rpc
+        self.assertEqual(set(written) - {"gone"}, set(written) & set(rpc.KINDS), "rpc's kinds, but gone: its own")
         self.assertEqual({k: c.__name__ for k, c in written.items()},
                          {k: e["class"] for k, e in DATA["errors"].items()})
         for kind, cls in written.items():
@@ -375,30 +438,31 @@ class CallsTest(unittest.TestCase):
 
 
 class CheckTest(unittest.TestCase):
-    """definition.check: what a JSON value has that a type expression does not say."""
+    """The interface's check (rpc's interface.py): what a JSON value has that a type expression does not say."""
 
     def test_a_record_s_fields_are_there_but_those_left_out_and_none_besides(self):
         good = {"channel": "a", "harness": None}
-        self.assertEqual(definition.check({"text": "x", "by": None}, "Name"), [])
-        self.assertEqual(definition.check({"text": "x"}, "Name"), ["$: no by (Name)"])
-        self.assertEqual(definition.check({"text": "x", "by": "u", "and": 1}, "Name"), ["$: ['and'] not of Name"])
-        self.assertEqual(definition.check({"pid": 3, "by": None}, "Holder"), [])          # (`platform` left out)
-        self.assertEqual(definition.check({"pid": 3, "by": None, "platform": None}, "Holder"),
+        self.assertEqual(INTERFACE.check({"text": "x", "by": None}, "Name"), [])
+        self.assertEqual(INTERFACE.check({"text": "x"}, "Name"), ["$: no by (Name)"])
+        self.assertEqual(INTERFACE.check({"text": "x", "by": "u", "and": 1}, "Name"), ["$: ['and'] not of Name"])
+        self.assertEqual(INTERFACE.check({"pid": 3, "by": None}, "Holder"), [])          # (`platform` left out)
+        self.assertEqual(INTERFACE.check({"pid": 3, "by": None, "platform": None}, "Holder"),
                          ["$.platform: NoneType, not boolean"])
-        self.assertTrue(definition.check(good, "AgentRecord"))
+        self.assertTrue(INTERFACE.check(good, "AgentRecord"))
 
     def test_kinds_lists_maps_and_eithers(self):
-        self.assertEqual(definition.check(True, "integer"), ["$: bool, not integer"])
-        self.assertEqual(definition.check(1, "number"), [])
-        self.assertEqual(definition.check([1, "x"], {"list": "integer"}), ["$[1]: str, not integer"])
-        self.assertEqual(definition.check({"a": [1]}, {"map": {"list": "integer"}}), [])
-        self.assertEqual(definition.check({"error": "no database"}, {"either": ["Transcript", "Failed"]}), [])
-        self.assertEqual(definition.check("x", {"optional": "StatusCode"}), ["$: 'x', not one of StatusCode"])
+        self.assertEqual(INTERFACE.check(True, "integer"), ["$: bool, not integer"])
+        self.assertEqual(INTERFACE.check(1, "number"), [])
+        self.assertEqual(INTERFACE.check([1, "x"], {"list": "integer"}), ["$[1]: str, not integer"])
+        self.assertEqual(INTERFACE.check({"a": [1]}, {"map": {"list": "integer"}}), [])
+        self.assertEqual(INTERFACE.check({"error": "no database"}, {"either": ["Transcript", "Failed"]}), [])
+        self.assertEqual(INTERFACE.check("x", {"optional": "StatusCode"}), ["$: 'x', not one of StatusCode"])
 
 
 class AnswersTest(unittest.TestCase):
     """Every read of AgentAPI, on a home of two recorded sessions (application_layer/testing/home.py's, the browser
-    tests'), answers what the data says it answers -- as the wire carries it (definition.check of `plain` of it)."""
+    tests'), answers what the data says it answers -- as the wire carries it (the interface's `check` of `plain` of
+    it)."""
 
     @classmethod
     def setUpClass(cls):
@@ -425,7 +489,7 @@ class AnswersTest(unittest.TestCase):
     def assertAnswers(self, call, *args, **kwargs):
         got = plain(getattr(self.api, call)(*args, **kwargs))
         said = DATA["calls"][call].get("returns", "null")
-        self.assertEqual(definition.check(json.loads(json.dumps(got)), said), [], call)
+        self.assertEqual(INTERFACE.check(json.loads(json.dumps(got)), said), [], call)
         return got
 
     def test_every_read_answers_its_declared_type(self):

@@ -45,7 +45,7 @@ from galaxia.agents.model.plain import NO_OBJECT, is_list, is_object
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.model.errors import Invalid, NotFound
-from galaxia.agents.api.types import AppEvent, EventPage
+from galaxia.agents.protocols.agent_api import AppEvent, EventPage
 from galaxia.agents.store import agents as kept_agents
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log

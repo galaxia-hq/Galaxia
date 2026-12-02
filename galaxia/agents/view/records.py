@@ -15,7 +15,7 @@ AgentRecord), made once, at the end (`wire`), its keys in the order they always 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from galaxia.agents.api.types import AgentNow, AgentTerminal, ContextSize, StatusCode
+from galaxia.agents.protocols.agent_api import AgentNow, AgentTerminal, ContextSize, StatusCode
 from galaxia.agents.model.plain import new_list
 from galaxia.agents.model.state import AgentState
 from galaxia.agents.store.home_reads import AgentRead

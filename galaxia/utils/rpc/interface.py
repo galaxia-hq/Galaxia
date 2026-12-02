@@ -12,13 +12,20 @@ whose type expressions it takes as they are. Standard library only.
                                         those that may make it, the connection's kind as the server's `caller` tells
       "errors": {"<kind>": {"doc"}},    its own errors, beside rpc's (errors.py's KINDS)
       "types": {"<Name>": ...},         its named types: an alias {"alias": T}, an enum {"enum": [{"value", "doc"}]},
-                                        a record {"fields": [{"name", "type", "doc"?, "optional"?}], "extra"?: T,
-                                        "tag"?: "..."} (a JSON object of those fields; "optional": may be left out,
-                                        never null unless its type says so; "extra": the type of any other key), a
-                                        union {"union": [record, ...]} (told apart by each member's "tag" field)
+                                        a record {"fields": [{"name", "type", "doc"?, "optional"?, "default"?}],
+                                        "extra"?: T, "tag"?: "..."} (a JSON object of those fields; "optional": may be
+                                        left out, never null unless its type says so; "extra": the type of any other
+                                        key), a union {"union": [record, ...]} (told apart by each member's "tag"
+                                        field). `"class": true` on a record or an enum: a value of its own class each
+                                        side, made JSON and back by values.py (Python: a dataclass -- `"frozen"`: not
+                                        changed once made, its lists tuples; a field's "default" its own -- or a str
+                                        Enum); without, a record is a JSON object as it comes (a TypedDict), an enum
+                                        its values (a Literal)
       "ops": {"<name>": {
           "doc": "...",
-          "params": [{"name", "type", "doc"?, "default"?}],     in order; one with no default is required
+          "params": [{"name", "type", "doc"?, "default"?, "keyword"?}],     in order; one with no default is
+                                        required; "keyword": named alone, never by its place (Python's keyword-only:
+                                        after the others, a required one after one with a default)
           "returns": T,                 its answer's type (a feed's: each item's); none: null
           "feed"?: true,                answered by a feed of items
           "tell"?: true,                answered by nothing
@@ -26,9 +33,17 @@ whose type expressions it takes as they are. Standard library only.
           "key"?: "<param>",            the parameter its header's key is (the generated clients fill it in)
           "lane"?: "<param>",           ... and its lane
           "errors"?: ["<kind>"],        the errors it raises, of the interface's own or rpc's
-          "callers"?: ["<kind>"]        who may make it (none: every caller)
+          "callers"?: ["<kind>"],       who may make it (none: every caller)
+          "served"?: false              declared, not served yet: answered Invalid by the server itself (no handler),
+                                        left out of the generated clients
       }},
-      "generated"?: {"python": "<file>", "typescript": "<file>"}   where generate.py writes its clients, beside this file
+      "callbacks"?: {"<service>": {"doc", "ops": {"<name>": {...}}}}
+                                        what the server asks of its client (calls back, over the client's connection:
+                                        server.py's `Request.ask`, link.py's `call`), by the service the client
+                                        answers them as -- the op `<service>.<name>` on the wire; each op as above
+      "generated"?: {"python": "<file>", "typescript": "<file>" | [{"file", "client"?: false}, ...]}
+                                        where generate.py writes its clients, beside this file (a TypeScript file
+                                        with "client": false its types alone)
     }
 
 A type expression: "string" "integer" "number" "boolean" "null" "any" "bytes" (base64 text) "object" (a JSON
@@ -71,6 +86,7 @@ class Param:
     type: Any
     doc: str = ""
     default: Any = REQUIRED
+    keyword: bool = False       # named alone (Python's keyword-only)
 
 
 @dataclass(frozen=True)
@@ -86,6 +102,8 @@ class Op:
     lane: Optional[str] = None
     errors: Tuple[str, ...] = ()
     callers: Optional[Tuple[str, ...]] = None
+    served: bool = True
+    group: str = ""
 
     def param(self, name: str) -> Optional[Param]:
         return next((p for p in self.params if p.name == name), None)
@@ -121,6 +139,7 @@ class Interface:
     types: Dict[str, Any] = field(init=False)
     callers: Dict[str, str] = field(init=False)
     errors: Dict[str, Any] = field(init=False)
+    callbacks: Dict[str, Dict[str, Op]] = field(init=False)
 
     def __post_init__(self) -> None:
         faults = _faults(self.data)
@@ -132,6 +151,8 @@ class Interface:
         self.callers = dict(self.data.get("callers") or {})
         self.errors = dict(self.data.get("errors") or {})
         self.ops = {name: _op(name, spec) for name, spec in self.data["ops"].items()}
+        self.callbacks = {service: {name: _op(name, spec) for name, spec in (given.get("ops") or {}).items()}
+                          for service, given in (self.data.get("callbacks") or {}).items()}
 
     @classmethod
     def load(cls, path: str) -> "Interface":
@@ -174,12 +195,14 @@ class Interface:
 
 
 def _op(name: str, spec: Mapping[str, Any]) -> Op:
-    params = tuple(Param(p["name"], p["type"], str(p.get("doc") or ""), p["default"] if "default" in p else REQUIRED)
+    params = tuple(Param(p["name"], p["type"], str(p.get("doc") or ""), p["default"] if "default" in p else REQUIRED,
+                         bool(p.get("keyword")))
                    for p in spec.get("params") or ())
     callers = spec.get("callers")
     return Op(name, str(spec.get("doc") or ""), params, spec.get("returns", "null"), bool(spec.get("feed")),
               bool(spec.get("tell")), spec.get("ordered", True) is not False, spec.get("key"), spec.get("lane"),
-              tuple(spec.get("errors") or ()), tuple(callers) if callers is not None else None)
+              tuple(spec.get("errors") or ()), tuple(callers) if callers is not None else None,
+              spec.get("served", True) is not False, str(spec.get("group") or ""))
 
 
 # -------------------------------------------------------------------------------------------- the data's own check
@@ -211,47 +234,66 @@ def _faults(data: Any) -> List[str]:
     if not isinstance(ops, dict) or not ops:
         return out + ["no ops"]
     for name, spec in cast(Dict[str, Any], ops).items():
-        where = f"op {name}"
-        if not NAME.match(name) or name in RESERVED:
-            out.append(f"{where}: not a name an op may have (lower case, digits, _; not {', '.join(RESERVED)})")
-        if not isinstance(spec, dict):
-            out.append(f"{where}: not an object")
+        out += _op_faults(f"op {name}", name, spec, types, callers, known_errors)
+    given_callbacks: Any = data.get("callbacks") or {}
+    if not isinstance(given_callbacks, dict):
+        return out + ["callbacks: an object, {service: {doc, ops}}"]
+    for service, given in cast(Dict[str, Any], given_callbacks).items():
+        if not NAME.match(service) or not isinstance(given, dict) or \
+                not isinstance(cast(Dict[str, Any], given).get("ops"), dict):
+            out.append(f"callbacks {service}: a name, and {{doc, ops}}")
             continue
-        spec = cast(Dict[str, Any], spec)
-        given: Any = spec.get("params") or []
-        params: List[Any] = cast(List[Any], given) if isinstance(given, list) else []
-        seen: List[str] = []
-        defaulted = False
-        for p in params:
-            if not isinstance(p, dict) or not isinstance(cast(Dict[str, Any], p).get("name"), str) or "type" not in p:
-                out.append(f"{where}: a parameter is {{name, type, doc?, default?}}")
-                continue
-            p = cast(Dict[str, Any], p)
-            if not NAME.match(p["name"]) or p["name"] in seen:
-                out.append(f"{where}: parameter {p['name']!r} (a name, once)")
-            seen.append(p["name"])
-            if "default" in p:
-                defaulted = True
-            elif defaulted:
-                out.append(f"{where}: {p['name']}, required, after a parameter with a default")
-            out += [f"{where}.{p['name']}: {f}" for f in _expr_faults(p["type"], types)]
-        out += [f"{where} returns: {f}" for f in _expr_faults(spec.get("returns", "null"), types)]
-        if spec.get("feed") and spec.get("tell"):
-            out.append(f"{where}: a feed or a tell, not both")
-        for header in ("key", "lane"):
-            if header in spec and spec[header] not in seen:
-                out.append(f"{where}: its {header} names no parameter of its")
-            elif header in spec:
-                named = [cast(Dict[str, Any], p) for p in params if isinstance(p, dict)]
-                kind: Any = next(p["type"] for p in named if p.get("name") == spec[header])
-                if kind not in ("string", {"optional": "string"}):
-                    out.append(f"{where}: its {header}, {spec[header]}, is text (\"string\", or optional)")
-        for error in cast(List[Any], spec.get("errors") or []):
-            if error not in known_errors:
-                out.append(f"{where}: no error {error!r}")
-        for caller in cast(List[Any], spec.get("callers") or []):
-            if caller not in callers:
-                out.append(f"{where}: no caller {caller!r}")
+        for name, spec in cast(Dict[str, Any], cast(Dict[str, Any], given)["ops"]).items():
+            out += _op_faults(f"callback {service}.{name}", name, spec, types, callers, known_errors)
+    return out
+
+
+def _op_faults(where: str, name: str, spec: Any, types: Dict[str, Any], callers: Any,
+               known_errors: Any) -> List[str]:
+    out: List[str] = []
+    if not NAME.match(name) or name in RESERVED:
+        out.append(f"{where}: not a name an op may have (lower case, digits, _; not {', '.join(RESERVED)})")
+    if not isinstance(spec, dict):
+        return out + [f"{where}: not an object"]
+    spec = cast(Dict[str, Any], spec)
+    given: Any = spec.get("params") or []
+    params: List[Any] = cast(List[Any], given) if isinstance(given, list) else []
+    seen: List[str] = []
+    defaulted = keyword = False
+    for p in params:
+        if not isinstance(p, dict) or not isinstance(cast(Dict[str, Any], p).get("name"), str) or "type" not in p:
+            out.append(f"{where}: a parameter is {{name, type, doc?, default?, keyword?}}")
+            continue
+        p = cast(Dict[str, Any], p)
+        if not NAME.match(p["name"]) or p["name"] in seen:
+            out.append(f"{where}: parameter {p['name']!r} (a name, once)")
+        seen.append(p["name"])
+        if p.get("keyword"):
+            keyword = True
+        elif keyword:
+            out.append(f"{where}: {p['name']}, named by its place, after one named alone (keyword)")
+        if "default" in p:
+            defaulted = True
+        elif defaulted and not p.get("keyword"):
+            out.append(f"{where}: {p['name']}, required, after a parameter with a default")
+        out += [f"{where}.{p['name']}: {f}" for f in _expr_faults(p["type"], types)]
+    out += [f"{where} returns: {f}" for f in _expr_faults(spec.get("returns", "null"), types)]
+    if spec.get("feed") and spec.get("tell"):
+        out.append(f"{where}: a feed or a tell, not both")
+    for header in ("key", "lane"):
+        if header in spec and spec[header] not in seen:
+            out.append(f"{where}: its {header} names no parameter of its")
+        elif header in spec:
+            named = [cast(Dict[str, Any], p) for p in params if isinstance(p, dict)]
+            kind: Any = next(p["type"] for p in named if p.get("name") == spec[header])
+            if kind not in ("string", {"optional": "string"}):
+                out.append(f"{where}: its {header}, {spec[header]}, is text (\"string\", or optional)")
+    for error in cast(List[Any], spec.get("errors") or []):
+        if error not in known_errors:
+            out.append(f"{where}: no error {error!r}")
+    for caller in cast(List[Any], spec.get("callers") or []):
+        if caller not in callers:
+            out.append(f"{where}: no caller {caller!r}")
     return out
 
 

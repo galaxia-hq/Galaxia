@@ -7,13 +7,21 @@ galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail
     ERRORS           its own errors' classes, by kind (rpc's own are rpc's)
 """
 
-from typing import Any, Dict, Iterator, List, NotRequired, Optional, Protocol, Sequence, Type, TypedDict, cast
+from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Type, Union, cast
+
+try:
+    from typing_extensions import NotRequired, TypedDict
+except ImportError:                                  # (the standard library's, where it is not there)
+    from typing import NotRequired, TypedDict
 
 from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "context"
 VERSION = "1.0"
+
+#: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
+Number = Union[int, float]
 
 
 #: properties by name: what the group's event types declare (the harness's `channel`, its `cwd`, ...); a request's are
@@ -228,7 +236,7 @@ class Change(TypedDict):
     """read, counts, open, build, tasks, boundary, events, llm, or a policy's own"""
     properties: NotRequired[Properties]
     row: NotRequired[Optional[int]]
-    at: NotRequired[float]
+    at: NotRequired[Number]
 
 
 class Task(TypedDict):
@@ -240,9 +248,9 @@ class Task(TypedDict):
     first_row: Optional[int]
     last_row: Optional[int]
     tokens: Optional[int]
-    started: NotRequired[Optional[float]]
+    started: NotRequired[Optional[Number]]
     """(reads) when its first event was stored"""
-    ended: NotRequired[Optional[float]]
+    ended: NotRequired[Optional[Number]]
     """(reads) when its last was"""
 
 
@@ -251,8 +259,8 @@ class Build(TypedDict):
     build_id: NotRequired[int]
     status: NotRequired[Optional[str]]
     reason: NotRequired[Optional[str]]
-    started: NotRequired[Optional[float]]
-    finished: NotRequired[Optional[float]]
+    started: NotRequired[Optional[Number]]
+    finished: NotRequired[Optional[Number]]
     through_row: NotRequired[Optional[int]]
     error: NotRequired[Optional[str]]
     since: NotRequired[int]
@@ -269,7 +277,7 @@ class Tasks(TypedDict):
 class ReadOf(TypedDict):
     """one read of an agent's, as the read log keeps it"""
     read_id: int
-    at: Optional[float]
+    at: Optional[Number]
     row_id: Optional[int]
     basis: Any
     est_tokens: Optional[int]
@@ -289,8 +297,8 @@ class ReadOf(TypedDict):
 class Check(TypedDict):
     """a boundary check: whether an event began a new task"""
     row_id: int
-    asked: Optional[float]
-    decided: Optional[float]
+    asked: Optional[Number]
+    decided: Optional[Number]
     new_task: Optional[bool]
     why: Optional[str]
 
@@ -315,7 +323,7 @@ class ReadItem(TypedDict):
     tokens: int
     row_id: Optional[int]
     made_id: Optional[int]
-    at: Optional[float]
+    at: Optional[Number]
     text: str
 
 
@@ -326,7 +334,7 @@ class ReadItems(TypedDict):
     """whether the read log has it"""
     cut: Optional[int]
     """where the build the read was made from cut the history"""
-    at: Optional[float]
+    at: Optional[Number]
     basis: Any
     real_tokens: Optional[int]
     items: List[ReadItem]

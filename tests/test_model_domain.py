@@ -88,7 +88,7 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual((type(made.status), type(made.role)), (agent.RunPhase, agent.Role))
 
     def test_a_start_that_names_none_gets_the_default_where_its_spec_is_made(self):
-        from galaxia.agents.api.types import StartSpec
+        from galaxia.agents.protocols.agent_api import StartSpec
         self.assertEqual(StartSpec(group="g", cwd="/").harness, agent.DEFAULT_HARNESS)
         self.assertEqual(StartSpec.from_dict({"group": "g", "cwd": "/"}).harness, agent.DEFAULT_HARNESS)
 
@@ -130,7 +130,7 @@ class AgentStateTest(unittest.TestCase):
 
     def test_the_reducer_s_state_is_the_domain_s_and_the_view_answers_the_wire_s(self):
         from test_state_step import event
-        from galaxia.agents.api import types as wire
+        from galaxia.agents.protocols import agent_api as wire
         from galaxia.agents.model.state import SAYS, says
         from galaxia.agents.view import status
         s = reducer.step(None, event("user_message", 1, 5.0, "a1", text="hi"))

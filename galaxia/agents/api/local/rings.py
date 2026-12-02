@@ -14,7 +14,7 @@ from typing import Iterator, Optional
 
 from galaxia.agents.view import feed
 
-from galaxia.agents.api.types import Ring, Version
+from galaxia.agents.protocols.agent_api import Ring, Version
 from galaxia.agents.model.agent import GroupId
 
 KEPT = 10_000               # the changes kept for a feed that falls behind; one further back is told everything changed

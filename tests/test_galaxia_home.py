@@ -13,7 +13,7 @@ import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from galaxia.agents.api import where, wire  # noqa: E402
+from galaxia.agents.api import daemon as agent_service, where  # noqa: E402
 from application_layer.installer import finding, first_run, installing  # noqa: E402
 from application_layer.server import galaxia_home, store  # noqa: E402
 from galaxia.agents.store import db as agent_store  # noqa: E402
@@ -46,7 +46,7 @@ class LayoutTest(HomeTest):
                          (f"{h}/apps", f"{h}/apps/notes/data", f"{h}/first_run.json"))
         self.assertEqual((own.agent_folder(), agent_store.path(), own.coordinator_instructions_file()),
                          (f"{h}/agents", f"{h}/agents/agents.db", f"{h}/agents/coordinator.md"))
-        self.assertEqual(wire.paths(h), {"socket": f"{h}/run/galaxia.sock", "lock": f"{h}/run/agents.lock",
+        self.assertEqual(agent_service.paths(h), {"socket": f"{h}/run/galaxia.sock", "lock": f"{h}/run/agents.lock",
                                          "pid": f"{h}/run/agents.pid", "log": f"{h}/logs/agents.log"})
 
     def test_the_agents_it_starts_are_told_its_home(self):

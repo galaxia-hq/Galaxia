@@ -1,18 +1,19 @@
 """What the agent layer calls back over its socket (DESIGN.md, "The socket"): the services the application registers as
-it connects (client.py), each a named interface whose calls the daemon makes of it (galaxia/agents/service.py), and what
-each call does while no application is connected.
+it connects (client.py: its hello names them), each a named interface whose calls the agent service makes of it
+(galaxia/agents/service.py) -- `<service>.<call>` on the wire, agent_api.json's `callbacks` -- and what each call does
+while no application is connected.
 
     SERVICES             {name: Service}: "contributions" (contributions.py's ContributionsProvider) and
                          "application" (application.py's Application)
     Service              a service: its interface, each call's rule with no application (`away`), what answers for none,
                          and the events the application sends the daemon of it
-    declared(service, call)   a call back as AgentAPI's data declares it (calls.py's CALLBACKS, generated from
-                         data/agent_api.json): its parameters, their types and its answer's, which its values are made
-                         again by
+    declared(service, call)   a call back as AgentAPI's data declares it (declared.py's CALLBACKS, read off the
+                         generated Protocols of protocols/agent_api.json): its parameters, their types and its
+                         answer's, which its values are made again by
     serve(service, implementation, call, args)
                          a call back, as the application answers it: its arguments made their types, its answer plain
 
-With no application connected, each call back does what its rule says (`away`, the data's: calls.py's AWAY):
+With no application connected, each call back does what its rule says (`away`, the data's: declared.py's AWAY):
 
     QUEUE      it answers nothing (a write, or the application told of a change): kept, in order, and told to the next
                application to connect before anything else (the daemon says it is ready only then)
@@ -29,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List
 
 from galaxia.agents.model.ports import Application, NoApplication
-from .calls import AWAY, CALLBACKS, TOLD, Call
+from .declared import AWAY, CALLBACKS, Call
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.errors import AgentAPIError
 from galaxia.agents.model.plain import typed
@@ -43,16 +44,16 @@ class Service:
     interface: type                                     # the Protocol whose methods are its calls (held to the data)
     absent: Any                                         # what answers for no application (NOTHING's, LAST's default)
     away: Dict[str, str] = field(default_factory=dict)  # each call's rule with no application connected
-    told: Dict[str, Call] = field(default_factory=dict)  # the events the application sends the daemon of it
 
 
 SERVICES: Dict[str, Service] = {
-    # launch: as an agent is launched. listed: the application tells the daemon, as an event, each time one of its
-    # tool servers lists its tools (the server by its url, when), which the daemon keeps and answers `listed` from.
-    "contributions": Service(ContributionsProvider, NO_CONTRIBUTIONS, AWAY["contributions"], TOLD["contributions"]),
+    # launch: as an agent is launched. listed: the application tells the agent service (its op `listed`, answered by
+    # nothing) each time one of its tool servers lists its tools (the server by its url, when), which the agent
+    # service keeps and answers `listed` from.
+    "contributions": Service(ContributionsProvider, NO_CONTRIBUTIONS, AWAY["contributions"]),
     # reads and writes answered; groups_changed answered too, made under the change's lock (so the application answers
-    # it without calling the daemon on anything that waits for that lock: `home_agents`).
-    "application": Service(Application, NoApplication(), AWAY["application"], TOLD["application"]),
+    # it without calling the agent service on anything that waits for that lock: `home_agents`).
+    "application": Service(Application, NoApplication(), AWAY["application"]),
 }
 
 
@@ -75,9 +76,9 @@ def arguments(kinds: Dict[str, Any], args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def serve(service: str, implementation: Any, call: str, args: Dict[str, Any]) -> Any:
-    """A call back of `service`, answered by the application's `implementation`: its answer. Its arguments go by the
-    data's names, and are handed on as the interface takes them -- by position, but for those only named -- as an
-    implementation may name its own parameters otherwise."""
+    """A call back of `service`, answered by the application's `implementation`: its answer (as Python has it: the
+    client makes it plain). Its arguments go by the data's names, and are handed on as the interface takes them -- by
+    position, but for those only named -- as an implementation may name its own parameters otherwise."""
     if service not in SERVICES:
         raise AgentAPIError(f"no service {service!r}")
     spec = declared(service, call)

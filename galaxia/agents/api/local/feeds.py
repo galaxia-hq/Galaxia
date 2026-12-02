@@ -10,7 +10,7 @@ still to come.
 from typing import List, Optional
 
 from galaxia.agents.harnesses import registry
-from galaxia.agents.api.types import AgentNow, Change
+from galaxia.agents.protocols.agent_api import AgentNow, Change
 from galaxia.agents.state.follow import Follower
 from galaxia.agents.view import status
 

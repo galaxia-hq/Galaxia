@@ -14,7 +14,7 @@ today_errors makes it.
 from typing import Optional
 
 from galaxia.agents.model.errors import Invalid
-from galaxia.agents.api.types import AgentId
+from galaxia.agents.protocols.agent_api import AgentId
 from galaxia.utils.terminal.ptys import Printed      # output_after's: the bytes, their end, a start over, an exit code
 from galaxia.agents.view import terminal as view_terminal
 from galaxia.agents.model.agent import GroupId

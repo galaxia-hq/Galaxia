@@ -15,6 +15,9 @@ library only.
     link.wait(waiting, timeout)    its next message: (header, body) -- the answer, an error, or a feed's next; a lost
                                    connection is an error of the kind "lost"; queue.Empty after `timeout`
     link.cancel(id)                a request of its own no longer wanted: the other side told, its answers dropped
+    link.call(op, body, timeout)   a request sent and its one answer waited for: (header, body) -- an error among them
+                                   (a lost connection's, "lost"); TimedOut after `timeout`, the request cancelled. What a
+                                   server asks of a client outside a request (a call back: server.py's `Request.ask`)
     link.send(header, body)        a frame (an answer, a feed's item); Lost: the connection has ended
     link.close(why)                ended: what waits is answered Lost
 """
@@ -26,7 +29,7 @@ import threading
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from . import frames
-from .errors import Lost, Refused
+from .errors import Invalid, Lost, Refused, TimedOut
 from .frames import Header
 
 Message = Tuple[Header, bytes]
@@ -110,6 +113,19 @@ class Link:
 
     def wait(self, waiting: Waiting, timeout: Optional[float] = None) -> Message:
         return waiting.messages.get(timeout=timeout)
+
+    def call(self, op: str, body: bytes = b"", timeout: Optional[float] = None) -> Message:
+        """`op` asked and its one answer waited for (module doc)."""
+        waiting = self.ask(op, body)
+        try:
+            header, got = self.wait(waiting, timeout)
+        except Exception:
+            self.cancel(waiting.id)
+            raise TimedOut(f"{op}: no answer in {timeout:g} s") from None
+        if header.get("feed"):
+            self.cancel(waiting.id)
+            return {"id": waiting.id, **Invalid(f"{op}: answered by a feed, not a value").header()}, b""
+        return header, got
 
     def forget(self, number: int) -> None:
         with self._state:

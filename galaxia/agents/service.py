@@ -13,20 +13,28 @@ COPY_MARK) has the stub stand in for every harness here, whatever the environmen
 ALONE (a test's, `python -m galaxia.agents.service` by hand, the platform starting one where it finds none): it holds
 its agents itself, and its end ends them, as below.
 
-It builds the agent side (`build`, below: the one place the agent layer's parts are made and wired) with the application's callbacks made over the socket
-(Remote: each call made of the application connected, or as callbacks.py's rule says while none is), follows ag
-(`start_watching`), and serves AgentAPI on `<home>/agent.sock` (mode 0600; `<home>` Galaxia's: ag's is <home>/ag) in the
-socket's protocol (galaxia/agents/api/ wire.py) to the applications that connect -- the platform, through
-galaxia/agents/api/client.py, which starts it, detached, when none runs. It holds the agents' processes and their
-terminals.
+DECLARED (`declared()`, core/services' Service "agents": its socket run/galaxia.sock, needing the log service,
+restarted always, given a supervisor token of its own): `galaxia start` starts it, `galaxia restart --agents` starts it
+again on the code on disk (a process of its name not started from this declaration -- one of before -- replaced).
 
-    one per home      it holds `<home>/agent-daemon.lock` (flock) while it runs, and writes its pid in
-                      `<home>/agent-daemon.pid`; a second one for the home exits at once, saying which runs
-    its log           `<home>/logs/agent-daemon.log`: what it says, and its output and errors
+It builds the agent side (`build`, below: the one place the agent layer's parts are made and wired) with the
+application's callbacks made over the socket (Remote: each call made of the application connected, or as callbacks.py's
+rule says while none is), follows the log (`start_watching`), and only then serves AgentAPI -- its interface
+galaxia/agents/protocols/agent_api.json, utils/rpc's frames -- on the home's run/galaxia.sock (mode 0600) to the
+applications that connect: the platform, through galaxia/agents/api/client.py, which starts it, detached, when none
+runs. A connection's hello names its caller and the services it answers; its `attach` is answered once what was called
+back while none was connected has been told it. Each request runs on a thread of its own (no lanes: a call back made
+while a call waits is answered meanwhile); a feed ends at its next item once its client cancels it or goes. It holds
+the agents' processes and their terminals.
+
+    one per home      it holds run/agents.lock (flock) while it runs, and writes its pid in run/agents.pid
+                      (api/daemon.py's `paths`); a second one for the home exits at once, saying which runs
+    its log           logs/agents.log: what it says, and its output and errors
     its end           SIGTERM (or SIGINT, SIGHUP), `--stop`, or its socket or its lock gone (its home removed -- the
-                      socket of a home at a long path is in the temporary folder: wire.py's `paths` -- or replaced): its
-                      connections closed, the agent side shut down -- every agent's process ended, as the platform's
-                      end did before -- its socket and pid file removed. The platform's going does not end it.
+                      socket of a home at a long path is in the temporary folder: core's home.py's `socket_path` -- or
+                      replaced): its connections closed, the agent side shut down -- every agent's process ended, as the
+                      platform's end did before; under the supervisor, let go of -- its socket and pid file removed.
+                      The platform's going does not end it.
 
 THE WIRING: `build` makes the agent side's parts and hands them to one another -- the one place in the agent layer
 where that is done (tests/test_layers.py) -- and `start_watching` and `shutdown` start and stop what follows ag, and
@@ -35,34 +43,42 @@ with the agent layer in its own process (api/local's `build`, `start_watching`, 
 through a module's global: each is given what it reads of the others (coordination its records of agents, the
 runtime what a coordinator agent is told, each read of the home the state follower and the application's titles).
 
-What it answers itself, of AgentAPI's: `start_watching` (it follows ag from its start: nothing more), `serve_at` (where
-the newest application that said so serves: where agents' `galaxia actors` reach it) and `shutdown` (refused: it stops as
-above). And, of its own service "daemon": `leave`, the connection asking no longer counted, how many others are
-left answered (a platform that stops the daemon with it, as the tests' do, stops it only when none is); `version`,
-how far its `rings` have gone (the tests' `testing.version`).
+What it answers itself, of AgentAPI's: `start_watching` (it follows the log from its start: nothing more), `serve_at`
+(where the newest application that said so serves: where agents' `galaxia actors` reach it) and `shutdown` (refused:
+it stops as above). And its own ops (agent_api.json's group "service"): `attach` (above), `leave`, the connection asking
+no longer counted, how many others are left answered (a platform that stops the agent service with it, as the tests'
+do, stops it only when none is); `version`, how far its `rings` have gone (the tests' `testing.version`); `listed`,
+one of the application's tool servers listed its tools.
 """
 
 import argparse
+import collections.abc
 import fcntl
 import functools
 import json
 import os
 import signal
-import socket
 import subprocess
 import sys
 import threading
 import time
 import io
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple, cast
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Set, Tuple, cast
 
-from galaxia.utils import processes
+from galaxia.core.services import Service
+from galaxia.utils import processes, rpc
+from galaxia.utils.rpc import frames
 
 if TYPE_CHECKING:
-    from galaxia.agents.api import wire
     from galaxia.agents.api.local import AgentParts, LocalAgentAPI
     from galaxia.agents.model.ports import Application, ContributionsProvider
 
+NAME = "agents"             # its name in the supervisor
+SOCKET = "galaxia.sock"     # in the home's run/ (core's home.py's `agents_socket`)
+LOG = "agents.log"          # in the home's logs/
+
+START_WAIT = 60.0           # how long `ensure` waits for one it started to answer (it builds the agent side first)
+STOP_WAIT = 30.0            # how long the supervisor gives it to let go of its agents
 LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # the tests': "1", stopped with its last platform
 ALONE_GRACE = 5.0           # how long such a daemon waits for a platform to connect again before it stops
@@ -71,29 +87,52 @@ SOCKET_CHECK = 2.0          # how often it looks that its socket is still its ow
 MISSING = object()
 
 
+def declared(live_updates: bool = True) -> Service:
+    """The agent service as core/services runs it (module doc): one process -- it holds runners and terminals --
+    on run/galaxia.sock, needing the log service, restarted always, a client of the supervisor's (its agents' terminals
+    are held there), stopped before the others (stop_order)."""
+    return Service(NAME, "galaxia.agents.service", SOCKET, needs=("log",), restart="always", stop_wait=STOP_WAIT,
+                   log=LOG, labels={"kind": "agent_service", "live_updates": live_updates},
+                   args=() if live_updates else ("--no-live-updates",),
+                   start_wait=START_WAIT, stop_order=-1, client=True)
+
+
+class Lost(Exception):
+    """A call back's connection ended, or it was not answered in time: nothing known of it."""
+
+
+def made_plain(value: Any, where: str) -> Any:
+    """`value` as JSON takes it (model/plain.py's `plain`); TypeError for a dict keyed by what is not text."""
+    from galaxia.agents.api import loopback
+    from galaxia.agents.model.plain import plain
+    made = plain(value)
+    loopback.text_keys(made, where)
+    return made
+
+
+def rpc_error(exc: BaseException) -> rpc.Error:
+    """An exception as it goes over the socket: an AgentAPIError its kind, message and details; any other the kind
+    "error", its words (errors.py's form, as the agent layer's client makes it again)."""
+    from galaxia.agents.model.errors import AgentAPIError
+    if isinstance(exc, rpc.Error):
+        return exc
+    if isinstance(exc, AgentAPIError):
+        return rpc.Error(str(exc), exc.details, kind=exc.kind)
+    return rpc.Error(str(exc), {}, kind=AgentAPIError.kind)
+
+
 def say(text: str) -> None:
     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} agent daemon {os.getpid()}: {text}", flush=True)
 
 
 class Connection:
-    """One connection: its link, and what its application said of itself."""
+    """One connection: its link (rpc's), and what its application said of itself in its hello."""
 
-    def __init__(self):
-        self._link: Optional["wire.Link"] = None
-        self.pid: Optional[int] = None
-        self.services: Set[str] = set()            # the services it registered: an application, if any
+    def __init__(self, link: Any, pid: Optional[int] = None, services: Optional[Set[str]] = None):
+        self.link = link
+        self.pid = pid
+        self.services: Set[str] = set(services or ())   # the services it answers: an application, if any
         self.url: Optional[str] = None             # where it serves (`serve_at`)
-
-    @property
-    def link(self) -> "wire.Link":
-        """Its link: set as it is made (`_greet`), before anything reads it."""
-        if self._link is None:
-            raise RuntimeError("a connection with no link yet")
-        return self._link
-
-    @link.setter
-    def link(self, link: "wire.Link") -> None:
-        self._link = link
 
 
 class Remote:
@@ -119,10 +158,12 @@ class RemoteContributions(Remote):
 
 
 class Daemon:
-    def __init__(self, home: str, live_updates: bool = True):
-        from galaxia.agents.api import wire
+    def __init__(self, home: str, live_updates: bool = True, socket_path: Optional[str] = None):
+        from galaxia.agents.api import daemon as files
         self.home, self.live_updates = home, live_updates
-        self.where = wire.paths(home)
+        self.where = files.paths(home)
+        if socket_path:
+            self.where["socket"] = socket_path
         self.stopping = threading.Event()
         self.lock = threading.Lock()                # the connections, the queue, the last answers
         self.attaching = threading.Lock()           # one application told what was queued at a time
@@ -132,7 +173,7 @@ class Daemon:
         self.last: Dict[Tuple[str, str, str], Any] = {}          # each read's last answer, by its arguments
         self.listed: Dict[str, float] = {}          # when each of the application's tool servers (by url) last listed
         self.local: Optional["LocalAgentAPI"] = None
-        self.listener: Optional[socket.socket] = None
+        self.server: Optional[rpc.Server] = None
         self.inode: Optional[int] = None
         self.lock_inode: Optional[int] = None       # its lock's, in the home: gone with the home, wherever its socket is
         self.started = time.time()
@@ -166,21 +207,22 @@ class Daemon:
 
     def _log_service(self) -> None:
         """The home's log service (galaxia/core/log/service.py): through the supervisor, unless it runs (`galaxia start`
-        starts it first); or, where this service runs alone, one of its own, ending with it -- unless one answers for the
-        home already. Its socket then named in this process's environment, which its writes (galaxia/core/log/writer.py)
-        and what it starts -- the context server, the hook servers, the harnesses and the context code's commands --
-        go by (ag's store/log.py)."""
-        from galaxia.core import home as homes
+        starts it first: core/services' `ensure`, its declaration the log's); or, where this service runs alone, one
+        of its own, ending with it -- unless one answers for the home already. Its socket then named in this process's
+        environment, which its writes (galaxia/core/log/writer.py) and what it starts -- the context service, the hook
+        relays, the harnesses and the context code's commands -- go by."""
+        from galaxia.core import home as homes, services
         from galaxia.core.clients import log as log_client
         from galaxia.core.log import service as log_service
         path = homes.log_socket(self.home)
         if self.supervisor is not None:
             from galaxia.core.clients import supervisor as sv
-            said = log_service.ensure(self.supervisor, self.home, sv.without_own(dict(os.environ)), self.home)
+            said = services.ensure(log_service.declared(), self.home, self.supervisor,
+                                   env=sv.without_own(dict(os.environ))).said
         elif log_client.ping(path):
             said = f"the log service answers at {path} (another's)"
         else:
-            spec = log_service.spec(self.home, dict(os.environ), self.home)
+            spec = services.spec(log_service.declared(), self.home, dict(os.environ), self.home)
             os.makedirs(os.path.dirname(spec["log"]), exist_ok=True)
             with open(spec["log"], "ab") as out:
                 self.own_log = subprocess.Popen(spec["argv"] + ["--parent", str(os.getpid())], env=spec["env"],
@@ -216,7 +258,6 @@ class Daemon:
     # -- its life
 
     def run(self) -> None:
-        self._listen()                              # bound first, while nothing else runs (its umask); accepted later
         self._supervised()                          # its agents the supervisor's, where one started it
         if self.supervisor is None:
             self._log_service()                     # (under one: as it took its client)
@@ -229,9 +270,9 @@ class Daemon:
                 say(f"took back {len(taken)} agent(s) the supervisor held: {', '.join(t[:8] for t in taken)}")
         self.local.start_watching()
         self._sources()
-        say(f"serving {self.where['socket']} for {self.home} (live updates: {self.live_updates}; ag followed by "
-            f"{self.local.listening()})")
-        threading.Thread(target=self._accept, name="agent-daemon-accept", daemon=True).start()
+        self._listen()                              # served once it is built: a client waits for its socket
+        say(f"serving {self.where['socket']} for {self.home} (agent_api {self._interface().version}; live updates: "
+            f"{self.live_updates}; the log followed by {self.local.listening()})")
         threading.Thread(target=self._watch_socket, name="agent-daemon-socket", daemon=True).start()
         try:
             while not self.stopping.wait(1.0):
@@ -239,21 +280,16 @@ class Daemon:
         finally:
             self._stop()
 
+    @staticmethod
+    def _interface() -> rpc.Interface:
+        from galaxia.agents.api import declared as calls
+        return calls.interface()
+
     def _listen(self) -> None:
-        path = self.where["socket"]
-        try:
-            os.unlink(path)                         # a daemon's before, ended: this one holds the lock
-        except FileNotFoundError:
-            pass
-        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        before = os.umask(0o177)
-        try:
-            listener.bind(path)
-        finally:
-            os.umask(before)
-        os.chmod(path, 0o600)
-        listener.listen(64)
-        self.listener, self.inode = listener, os.stat(path).st_ino
+        """AgentAPI served on its socket (a daemon's before, ended, replaced: this one holds the lock), mode 0600."""
+        self.server = rpc.serve(self.where["socket"], self._interface(), self._handlers(), check_args=False,
+                                hello={"side": "agent layer", "home": self.home}, name="agent-daemon")
+        self.inode = self.server.inode
         try:
             self.lock_inode = os.stat(self.where["lock"]).st_ino
         except OSError:
@@ -277,17 +313,10 @@ class Daemon:
             self.local.parts.sessions.detach()      # none ended, no end recorded: the next one takes them back
         else:
             say("stopping: its connections closed, its agents ended")
-        if self.listener is not None:
-            self.listener.close()
-        try:
-            if os.stat(self.where["socket"]).st_ino == self.inode:
-                os.unlink(self.where["socket"])
-        except OSError:
-            pass
-        with self.lock:
-            connections = list(self.connections)
-        for connection in connections:
-            connection.link.close("the agent layer's daemon stopped")
+        if self.server is not None:
+            for link in list(self.server.links):    # (their feeds ended: none is waited for)
+                link.close("the agent layer's daemon stopped")
+            self.server.stop(0.2)                   # its socket gone with it
         if self.sources is not None:                # (their processes the supervisor's: left running)
             self.sources.close()
         if self.local is not None:
@@ -303,69 +332,71 @@ class Daemon:
                 self.own_log.kill()
         say("stopped")
 
-    # -- the connections
+    # -- the connections: what a client asks
 
-    def _accept(self) -> None:
-        listener = self.listener
-        if listener is None:
-            return
-        while not self.stopping.is_set():
-            try:
-                sock, _ = listener.accept()
-            except OSError:
-                if self.stopping.is_set():
-                    return
-                time.sleep(0.1)
-                continue
-            threading.Thread(target=self._greet, args=(sock,), name="agent-daemon-hello", daemon=True).start()
+    def _handlers(self) -> Dict[str, Any]:
+        """The agent service's handlers (rpc's): each AgentAPI call it serves (`_call`), and its own ops."""
+        from galaxia.agents.api import declared as calls
+        made: Dict[str, Any] = {name: functools.partial(self._call, name) for name in calls.CALLS}
+        made.update(attach=self._attach_op, leave=self._leave_op, version=self._version_op, listed=self._listed_op)
+        return made
 
-    def _greet(self, sock: socket.socket) -> None:
-        from galaxia.agents.api import callbacks, wire
-        connection = Connection()
-        link = wire.Link(sock, serve=functools.partial(self._serve, connection),
-                         tell=functools.partial(self._told, connection),
-                         closed_then=functools.partial(self._gone, connection), name="agent-daemon")
-        connection.link = link
-        try:
-            theirs = link.greeted()
-        except wire.Lost as exc:
-            say(f"a connection said no hello: {exc}")
-            return
-        connection.pid = theirs.get("pid")
-        mine = wire.hello(side="agent layer", home=self.home, version=self._api()._version(),  # pyright: ignore[reportPrivateUsage] started=self.started,
-                          supervised=self.supervisor is not None)
-        why = wire.refusal(mine, theirs)
-        if why:
-            say(f"refused: {why}")
-            try:
-                link.send({"hello": {**mine, "refused": why}})
-            except wire.Lost:
-                pass
-            link.close(why)
-            return
-        link.hello = theirs
-        connection.services = {str(s) for s in theirs.get("services") or ()} & set(callbacks.SERVICES)
+    def _connection(self) -> Connection:
+        """The connection the request being answered came by (one made for it where it has not attached)."""
+        request = rpc.current()
+        link = request.link if request is not None else None
+        with self.lock:
+            found = next((c for c in self.connections if c.link is link), None)
+        return found if found is not None else Connection(link)
+
+    def _attach_op(self) -> Dict[str, Any]:
+        """A connection attached (module doc): counted, an application's told what was queued for it, then called back
+        from now on -> what this service says of itself (agent_api.json's Attached)."""
+        from galaxia.agents.api import callbacks
+        request = rpc.current()
+        if request is None:
+            raise rpc.Invalid("attach: no connection")
+        link = request.link
+        hello: Dict[str, Any] = link.data.get("hello") or {}
+        pid = hello.get("pid")
+        services = {str(s) for s in hello.get("services") or ()} & set(callbacks.SERVICES)
+        connection = Connection(link, pid if isinstance(pid, int) else None, services)
         with self.lock:
             self.connections.append(connection)
-        try:
-            link.send({"hello": mine})
-        except wire.Lost:
-            self._gone(connection, link)
-            return
-        link.start()
+        threading.Thread(target=self._until_gone, args=(connection,), name="agent-daemon-connection",
+                         daemon=True).start()
+        attached = {"version": self._api()._version(),  # pyright: ignore[reportPrivateUsage] - the agent side's count
+                    "supervised": self.supervisor is not None, "started": self.started, "home": self.home,
+                    "pid": os.getpid()}
         say(f"{'an application' if connection.services else 'a client'} connected (pid {connection.pid}; its services: "
             f"{', '.join(sorted(connection.services)) or 'none'})")
         if connection.services and not self._attach(connection):
-            return
-        try:
-            link.send({"ready": True})
-        except wire.Lost:
-            pass
+            raise rpc.Lost("it went away as it was told what was queued for it")
+        return attached
+
+    def _until_gone(self, connection: Connection) -> None:
+        connection.link.closed.wait()
+        self._gone(connection, connection.link.why)
+
+    def _leave_op(self) -> int:
+        """This connection gone from here on: how many others are left."""
+        connection = self._connection()
+        self._gone(connection, why="it left")
+        with self.lock:
+            return len(self.connections)
+
+    def _version_op(self) -> int:
+        return self._api()._version()  # pyright: ignore[reportPrivateUsage] - the agent side's own count
+
+    def _listed_op(self, url: str, at: float) -> None:
+        """One of the application's tool servers listed its tools (callbacks.py: `listed` answered from it)."""
+        if isinstance(url, str) and isinstance(at, (int, float)) and not isinstance(at, bool):
+            self.listed[url] = float(at)
 
     def _attach(self, connection: Connection) -> bool:
         """The application told, in order, what was called back while none was connected; then the one called back
         from now on. False: it went away meanwhile (what it was not told stays queued)."""
-        from galaxia.agents.api import AgentAPIError, wire
+        from galaxia.agents.api import AgentAPIError
         with self.attaching:
             told = 0
             while True:
@@ -377,9 +408,9 @@ class Daemon:
                         break
                     service, call, arguments = self.queued.pop(0)
                 try:
-                    connection.link.call(service, call, arguments, wait=CALL_BACK_WAIT)
+                    self._ask(connection, service, call, arguments)
                     told += 1
-                except wire.Lost:
+                except Lost:
                     with self.lock:
                         self.queued.insert(0, (service, call, arguments))
                     return False
@@ -391,7 +422,7 @@ class Daemon:
         self._platform_url()
         return True
 
-    def _gone(self, connection: Connection, link: "wire.Link", why: Optional[str] = None) -> None:
+    def _gone(self, connection: Connection, why: Optional[str] = None) -> None:
         """A connection ended, or said it leaves (`leave`): no longer counted, nor called back."""
         with self.lock:
             if connection not in self.connections:
@@ -400,7 +431,8 @@ class Daemon:
             was_application = connection in self.applications
             if was_application:
                 self.applications.remove(connection)
-        say(f"{'an application' if was_application else 'a client'} left (pid {connection.pid}: {why or link.why})")
+        say(f"{'an application' if was_application else 'a client'} left (pid {connection.pid}: "
+            f"{why or connection.link.why})")
         self._platform_url()
         if os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0") and self.supervisor is None:
             # tests' daemons: stopped with their last platform, even one killed without leaving (under the
@@ -436,47 +468,50 @@ class Daemon:
 
     # -- what an application asks
 
-    def _serve(self, connection: Connection, service: str, call: str, args: Dict[str, Any]) -> Any:
-        from galaxia.agents.api import AgentAPIError, Refused, loopback
-        if service == "daemon":
-            if call == "leave":                     # this connection gone from here on: how many others are left
-                self._gone(connection, connection.link, why="it left")
-                with self.lock:
-                    return len(self.connections)
-            if call == "version":                   # the agent side's count of changes: how far its `rings` have gone
-                return self._api()._version()  # pyright: ignore[reportPrivateUsage] - the agent side's own count
-            raise AgentAPIError(f"the daemon has no call {call!r}")
-        if service != "agents":
-            raise AgentAPIError(f"the daemon serves no service {service!r}")
-        if call not in loopback.CALLS:
-            raise AgentAPIError(f"no call {call!r}")
-        arguments = loopback.arguments(call, args)
-        if call == "start_watching":
-            return None                             # ag followed since the daemon started
-        if call == "shutdown":
-            raise Refused("the agent layer's daemon stops with SIGTERM, or python -m galaxia.agents.service --stop")
-        if call == "serve_at":
-            connection.url = arguments.get("url")
-            self._platform_url()
-            return None
-        return getattr(self.local, call)(**arguments)
+    def _call(self, call: str, **args: Any) -> Any:
+        """An AgentAPI call of the agent side's (`local`), its arguments made their types again, its answer plain (a
+        feed's items, each as it comes); an error its kind (`rpc_error`)."""
+        from galaxia.agents.api import Refused, loopback
+        try:
+            arguments = loopback.arguments(call, args)
+            if call == "start_watching":
+                return None                         # the log followed since the service started
+            if call == "shutdown":
+                raise Refused("the agent layer's daemon stops with SIGTERM, or python -m galaxia.agents.service --stop")
+            if call == "serve_at":
+                connection = self._connection()
+                connection.url = arguments.get("url")
+                self._platform_url()
+                return None
+            value = getattr(self.local, call)(**arguments)
+            if isinstance(value, collections.abc.Iterator):
+                return self._items(call, cast(Iterator[Any], value))
+            return made_plain(value, f"{call}'s answer")
+        except Exception as exc:  # noqa: BLE001 - every error goes back, as its kind
+            raise rpc_error(exc) from None
 
-    def _told(self, connection: Connection, service: str, call: str, args: Dict[str, Any]) -> None:
-        from galaxia.agents.api import callbacks
-        known = callbacks.SERVICES.get(service)
-        if known is None or call not in known.told:
-            say(f"an event no one takes: {service}.{call}")
-            return
-        arguments = callbacks.arguments(known.told[call].kinds(), args)
-        if (service, call) == ("contributions", "listed"):
-            self.listed[arguments["url"]] = float(arguments["at"])
+    @staticmethod
+    def _items(call: str, items: Iterator[Any]) -> Iterator[Any]:
+        """A feed's items, each plain as it comes; its own iterator closed once the feed ends (cancelled, its client
+        gone: at its next item)."""
+        try:
+            for item in items:
+                yield made_plain(item, f"{call}'s item")
+        except GeneratorExit:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise rpc_error(exc) from None
+        finally:
+            close = getattr(items, "close", None)
+            if close is not None:
+                close()
 
     # -- calling the application back
 
     def call_back(self, service: str, call: str, *args: Any, **kwargs: Any) -> Any:
         """`call` of the application's `service` (callbacks.py), made of the newest application connected; with none,
         or should it go away before it answers, as the call's rule says."""
-        from galaxia.agents.api import Refused, callbacks, wire
+        from galaxia.agents.api import Refused, callbacks
         from galaxia.agents.model.plain import typed
         known = callbacks.SERVICES[service]
         declared = callbacks.declared(service, call)
@@ -488,8 +523,8 @@ class Daemon:
             if connection is None:
                 break
             try:
-                got = connection.link.call(service, call, arguments, wait=CALL_BACK_WAIT)
-            except wire.Lost as exc:
+                got = self._ask(connection, service, call, arguments)
+            except Lost as exc:
                 if connection.link.closed.is_set():
                     say(f"{service}.{call}: the application went away before it answered ({exc})")
                     continue                        # another may be connected still
@@ -525,9 +560,28 @@ class Daemon:
         return typed(kind, plain(getattr(known.absent, call)(**arguments)))
 
     @staticmethod
+    def _ask(connection: Connection, service: str, call: str, arguments: Dict[str, Any],
+             wait: float = CALL_BACK_WAIT) -> Any:
+        """`call` of the application's `service`, over `connection`: its answer as JSON gave it. Lost: the connection
+        ended, or no answer came in `wait` seconds; its error, the agent layer's (AgentAPIError's kinds)."""
+        from galaxia.agents.api import AgentAPIError
+        body = frames.dumps(made_plain(arguments, f"{service}.{call}'s arguments"))
+        try:
+            header, got = connection.link.call(f"{service}.{call}", body, wait)
+        except rpc.TimedOut:
+            raise Lost(f"{service}.{call}: no answer in {wait:g}s") from None
+        except rpc.Lost as exc:
+            raise Lost(exc.message) from None
+        if "error" in header:
+            if header["error"] in (rpc.Lost.kind, rpc.TimedOut.kind):
+                raise Lost(str(header.get("message") or "the connection ended"))
+            raise AgentAPIError.from_dict({"error": header["error"], "message": header.get("message", ""),
+                                           "details": header.get("details")})
+        return frames.loads(got)
+
+    @staticmethod
     def _key(service: str, call: str, arguments: Dict[str, Any]) -> Tuple[str, str, str]:
-        from galaxia.agents.api import wire
-        return service, call, json.dumps(wire.made_plain(arguments, f"{service}.{call}"), sort_keys=True)
+        return service, call, json.dumps(made_plain(arguments, f"{service}.{call}"), sort_keys=True)
 
 
 # -------------------------------------------------------------------------------------------- the process
@@ -675,8 +729,9 @@ def _log_to(path: str) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m galaxia.agents.service",
                                  description="The agent layer in its own process: it runs the agents, and serves "
-                                             "AgentAPI to the platform on <home>/agent.sock.")
-    ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia); ag's is its ag/")
+                                             "AgentAPI to the platform on the home's run/galaxia.sock.")
+    ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia)")
+    ap.add_argument("--socket", help="its socket (default: the home's run/galaxia.sock)")
     ap.add_argument("--live-updates", action=argparse.BooleanOptionalAction, default=True,
                     help="follow ag's notifications (--no-live-updates: not, as a platform served without them)")
     ap.add_argument("--stop", action="store_true", help="stop the home's daemon (its agents end), and wait for it")
@@ -688,31 +743,34 @@ def main(argv: Optional[List[str]] = None) -> int:
         real = time.time
         time.time = lambda: real() - args.clock_behind
     home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("GALAXIA_HOME") or "~/.galaxia"))
-    os.environ["GALAXIA_HOME"] = home               # before the agent layer's and ag's modules read them, and in all
-    os.environ["GALAXIA_HOME"] = home    # it starts: ag's home is Galaxia's (the store's home.py)
-    from galaxia.agents.api import wire
+    os.environ["GALAXIA_HOME"] = home               # before the agent layer's modules read it, and in all it starts
+    from galaxia.agents.api import daemon as files
     if args.stop:
-        pid = wire.stop(home)
+        pid = files.stop(home)
         print(f"agent daemon: {'stopped the one of ' + home + f' (pid {pid})' if pid else 'none runs for ' + home}",
               file=sys.stderr)
         return 0
-    where = wire.paths(home)
+    where = files.paths(home)
+    if args.socket:
+        where["socket"] = args.socket
     os.makedirs(home, exist_ok=True)
     lock = _locked(where["lock"], where["pid"])
     if lock is None:
-        print(f"agent daemon: one runs already for {home} (pid {wire.running(home)})", file=sys.stderr)
-        return wire.ALREADY_RUNS
+        print(f"agent daemon: one runs already for {home} (pid {files.running(home)})", file=sys.stderr)
+        return files.ALREADY_RUNS
+    from galaxia.agents.api import declared as calls
+    version = calls.interface().version
     try:
         with open(where["pid"], "w", encoding="utf-8") as fh:
-            json.dump({"pid": os.getpid(), "started": time.time(), "protocol": wire.hello()["protocol"],
+            json.dump({"pid": os.getpid(), "started": time.time(), "protocol": version,
                        "socket": where["socket"], "home": home}, fh)
         _log_to(where["log"])
         from galaxia.agents.api.where import point_at
         point_at(home)
-        daemon = Daemon(home, args.live_updates)
+        daemon = Daemon(home, args.live_updates, where["socket"])
         for name in ("SIGTERM", "SIGINT", "SIGHUP"):
             signal.signal(getattr(signal, name), lambda signum, frame: daemon.stopping.set())
-        say(f"started on {home} (protocol {wire.hello()['protocol']})")
+        say(f"started on {home} (agent_api {version})")
         from galaxia.agents.harnesses import launching
         for problem in launching.config_problems(home):   # no agent of it starts until it is fixed
             say(f"no agent of this harness can start: {problem}")

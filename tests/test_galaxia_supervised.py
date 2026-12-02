@@ -279,7 +279,7 @@ class SupervisedTest(unittest.TestCase):
     def test_start_refuses_beside_an_agent_daemon_outside_a_supervisor(self):
         self.galaxia("stop", "--all")
         self.supervisor.wait(30)
-        from galaxia.agents.api import wire
+        from galaxia.agents.api import daemon as wire
         daemon = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.service", "--home", self.home,
                                    "--no-live-updates"], env=self.env, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

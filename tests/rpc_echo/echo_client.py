@@ -7,14 +7,21 @@ galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail
     ERRORS           its own errors' classes, by kind (rpc's own are rpc's)
 """
 
-from typing import (Any, Dict, Iterator, List, Literal, NotRequired, Optional, Protocol, Tuple, Type, TypedDict, Union,
-                    cast)
+from typing import Any, Dict, Iterator, List, Literal, Optional, Protocol, Tuple, Type, Union, cast
+
+try:
+    from typing_extensions import NotRequired, TypedDict
+except ImportError:                                  # (the standard library's, where it is not there)
+    from typing import NotRequired, TypedDict
 
 from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "echo"
 VERSION = "1.2"
+
+#: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
+Number = Union[int, float]
 
 
 #: a name
@@ -27,7 +34,7 @@ Color = Literal["red", "green"]
 
 class Circle(TypedDict):
     """a circle"""
-    r: float
+    r: Number
     """its radius"""
     color: NotRequired[Optional[Color]]
     """its colour, if it has one"""
@@ -36,7 +43,7 @@ class Circle(TypedDict):
 
 class Square(TypedDict):
     """a square"""
-    side: float
+    side: Number
     tag: Literal["square"]
 
 
@@ -50,9 +57,9 @@ class Seen(TypedDict):
     lane: Optional[str]
     n: int
     """the asker's number of it"""
-    started: float
+    started: Number
     """when it began (time.time())"""
-    ended: float
+    ended: Number
     """when it ended"""
 
 

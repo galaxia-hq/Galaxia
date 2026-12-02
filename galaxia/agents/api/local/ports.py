@@ -12,7 +12,7 @@ process and over the agent layer's socket alike (service.py's `build` wraps what
 
 from typing import Any, Dict, List, Optional
 
-from galaxia.agents.api import types as wire
+from galaxia.agents.protocols import agent_api as wire
 from galaxia.agents.model import ports
 from galaxia.agents.model.plain import plain, typed
 from galaxia.agents.model.agent import GroupId

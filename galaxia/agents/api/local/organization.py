@@ -21,7 +21,7 @@ from galaxia.agents.coordination import groups as today_groups
 from galaxia.agents.runtime import sessions
 
 from galaxia.agents.model.errors import Invalid, NotFound, Refused
-from galaxia.agents.api.types import AgentId, Covering, Scope, Version
+from galaxia.agents.protocols.agent_api import AgentId, Covering, Scope, Version
 from galaxia.agents.model import scope as domain_scope
 from galaxia.agents.model.plain import plain
 from galaxia.agents.model.agent import GroupId

@@ -32,7 +32,7 @@ import time
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-from galaxia.agents.api import environment, wire
+from galaxia.agents.api import daemon as agent_service, environment
 from galaxia.agents.api.where import point_at
 from galaxia.utils.processes import running as process_runs
 
@@ -72,7 +72,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     log = os.path.join(galaxia_home.logs_folder(), LOG)
     os.makedirs(os.path.dirname(log), exist_ok=True)
     if old:
-        daemon = wire.running(galaxia_home.home())
+        daemon = agent_service.running(galaxia_home.home())
         kept = (f"its agents go on running in the home's agent daemon (pid {daemon}); its apps' shells close"
                 if daemon else "the terminals it runs close")
         print(f"{MARK} stopping the platform at {old['url']} (pid {old['pid']}): {kept}, this one too "

@@ -24,9 +24,10 @@ CLIENT_TS = os.path.join(HERE, "client.ts")
 WIDTH = 120
 PY = {"string": "str", "integer": "int", "number": "float", "boolean": "bool", "null": "None", "any": "Any",
       "bytes": "str", "object": "Dict[str, Any]"}
-TYPING = ("Any", "Dict", "Iterator", "List", "Literal", "Mapping", "NotRequired", "Optional", "Protocol", "Sequence",
-          "Tuple", "Type", "TypedDict", "Union", "cast")
+TYPING = ("Any", "ClassVar", "Dict", "Iterator", "List", "Literal", "Mapping", "NotRequired", "Optional", "Protocol",
+          "Sequence", "Tuple", "Type", "TypedDict", "Union", "cast")
 TYPING_LINE = "<typing>"
+VALUES_LINE = "<values {}>"
 TS = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean", "null": "null",
       "any": "unknown", "bytes": "string", "object": "Record<string, unknown>"}
 
@@ -50,10 +51,16 @@ def camel(name: str) -> str:
 # -------------------------------------------------------------------------------------------- Python
 
 
+#: Python's names of the primitives where the interface's values are of classes of their own (`_values`): bytes are
+#: bytes, made base64 text and back by its values module; a parameter's map a Dict, as `typed` makes it
+PY_TYPED = {**PY, "bytes": "bytes"}
+_typed_values = False                                   # (set while an interface of classed values is written)
+
+
 def py(expr: Any, where: str = "answer") -> str:
     """A type expression as a Python annotation (a parameter's lists Sequences, its maps Mappings)."""
     if isinstance(expr, str):
-        return PY.get(expr, expr)
+        return (PY_TYPED if _typed_values else PY).get(expr, expr)
     expr = cast(Dict[str, Any], expr)
     if "optional" in expr:
         return f"Optional[{py(expr['optional'], where)}]"
@@ -62,7 +69,7 @@ def py(expr: Any, where: str = "answer") -> str:
     if "tuple" in expr:
         return f"Tuple[{', '.join(py(e, where) for e in expr['tuple'])}]"
     if "map" in expr:
-        return f"{'Mapping' if where == 'param' else 'Dict'}[str, {py(expr['map'], where)}]"
+        return f"{'Mapping' if where == 'param' and not _typed_values else 'Dict'}[str, {py(expr['map'], where)}]"
     if "either" in expr:
         return f"Union[{', '.join(py(e, where) for e in expr['either'])}]"
     raise ValueError(f"not a type expression: {expr!r}")
@@ -133,20 +140,34 @@ def _records_in_order(types: Mapping[str, Any]) -> List[str]:
     return done
 
 
+def _field_docs(fields: Sequence[Mapping[str, Any]]) -> str:
+    said = [f"`{f['name']}`: {f['doc']}" for f in fields if f.get("doc")]
+    return (" Its fields: " + "; ".join(said) + ".") if said else ""
+
+
 def _py_record(name: str, kind: Mapping[str, Any]) -> List[str]:
+    """A record of JSON as it comes: a TypedDict, its fields in order (those left out NotRequired), a number whole or
+    not (Number), each field's doc under it; a field named by a word Python keeps (`from`) makes it by TypedDict's
+    call, its docs in its __doc__."""
     fields = list(kind["fields"]) + ([{"name": "tag", "type": "string"}] if kind.get("tag") else [])
 
     def annotation(f: Mapping[str, Any]) -> str:
-        made = py(f["type"])
+        made = re.sub(r"\bfloat\b", "Number", py(f["type"]))     # (a number as it came: whole or not)
         if f["name"] == "tag" and kind.get("tag"):
             made = f"Literal[{_q(kind['tag'])}]"
         return f"NotRequired[{made}]" if f.get("optional") else made
+    doc = str(kind.get("doc") or "")
+    if "extra" in kind and kind["extra"] != "any":                # (what other keys there may be, said)
+        doc += f" (And any other key, a {kind['extra']}: {kind.get('extra_doc', 'its older form')}.)"
     if any(not f["name"].isidentifier() or keyword.iskeyword(f["name"]) for f in fields):
         head = f"{name} = TypedDict({_q(name)}, {{"
         out = _wrapped(head, [f"{_q(f['name'])}: {annotation(f)}" for f in fields], "})", len(head))
-        return _comment(str(kind.get("doc") or "")) + out
+        return out + [f"{name}.__doc__ = ("] + [f"    {_q(line)}" for line in
+                                                 textwrap.wrap(doc + _field_docs(fields), WIDTH - 6,
+                                                               break_long_words=False, break_on_hyphens=False,
+                                                               drop_whitespace=False)] + [")"]
     out = [f"class {name}(TypedDict):"]
-    out += _doc(str(kind.get("doc") or ""), 4)
+    out += _doc(doc, 4)
     for f in fields:
         out.append(f"    {f['name']}: {annotation(f)}")
         if f.get("doc"):
@@ -154,16 +175,100 @@ def _py_record(name: str, kind: Mapping[str, Any]) -> List[str]:
     return out
 
 
-def _signature(op: Op, prefix: str, answer: str, extra: Sequence[str]) -> List[str]:
-    parts = ["self"]
-    for p in op.params:
+# -- a record or an enum of its own class (`"class": true`): a value of it made JSON and back by the interface's
+#    values module (its "generated" says which: `Base`, `plain`, `typed`, `new_list`, `new_dict`)
+
+
+def _member(value: str) -> str:
+    return value.upper().replace("-", "_")
+
+
+def _py_enum(name: str, kind: Mapping[str, Any]) -> List[str]:
+    out = [f"class {name}(str, enum.Enum):"]
+    out += _doc(str(kind.get("doc") or name), 4)
+    for v in kind["enum"]:
+        out.append(f"    {_member(v['value'])} = {_q(v['value'])}")
+        if v.get("doc"):
+            out += _doc(v["doc"], 4)
+    return out
+
+
+def _frozen_type(expr: Any) -> str:
+    """A field's annotation in a frozen record: its lists tuples (a value of it is not changed once made)."""
+    if isinstance(expr, dict) and "list" in expr:
+        return f"Tuple[{_frozen_type(cast(Dict[str, Any], expr)['list'])}, ...]"
+    if isinstance(expr, dict) and "optional" in expr:
+        return f"Optional[{_frozen_type(cast(Dict[str, Any], expr)['optional'])}]"
+    if isinstance(expr, dict) and "map" in expr:
+        return f"Dict[str, {_frozen_type(cast(Dict[str, Any], expr)['map'])}]"
+    return py(expr)
+
+
+def _field_default(f: Mapping[str, Any], types: Mapping[str, Any], frozen: bool) -> str:
+    """A dataclass field's default, as Python writes it (" = ..."), from the data's JSON default; "" for none."""
+    if "default" not in f:
+        return ""
+    value, kind = f["default"], f["type"]
+    if isinstance(value, list):
+        if value:
+            raise ValueError(f"a list's default is empty ({f['name']})")
+        return " = ()" if frozen else " = field(default_factory=new_list)"
+    if isinstance(value, dict):
+        record = types.get(kind) if isinstance(kind, str) else None
+        if record is not None and "fields" in record and record.get("class"):
+            own = {d["name"]: d.get("default", "(none)") for d in record["fields"]}
+            if own != value:
+                raise ValueError(f"{f['name']}'s default is not {kind}'s own")
+            return f" = field(default_factory={kind})"
+        if value:
+            raise ValueError(f"a map's default is empty ({f['name']})")
+        return " = field(default_factory=new_dict)"
+    if isinstance(value, str) and isinstance(kind, str) and "enum" in types.get(kind, {}) \
+            and types[kind].get("class"):
+        return f" = {kind}.{_member(value)}"
+    return f" = {_q(value) if isinstance(value, str) else repr(value)}"      # (a number as JSON wrote it: 0.0 a float)
+
+
+def _py_class(name: str, kind: Mapping[str, Any], types: Mapping[str, Any]) -> List[str]:
+    frozen = bool(kind.get("frozen"))
+    out = ["@dataclass(frozen=True)" if frozen else "@dataclass", f"class {name}(Base):"]
+    out += _doc(str(kind.get("doc") or name), 4)
+    if kind.get("tag"):
+        out.append(f"    TAG: ClassVar[str] = {_q(kind['tag'])}")
+    for f in kind["fields"]:
+        annotation = _frozen_type(f["type"]) if frozen else py(f["type"])
+        out.append(f"    {f['name']}: {annotation}{_field_default(f, types, frozen)}")
+        if f.get("doc"):
+            out += _doc(f["doc"], 4)
+    return out
+
+
+# -- ops
+
+
+def _params(params: Sequence[Param], extra: Sequence[str] = ()) -> List[str]:
+    """A method's parameters after self: in order, those named alone (keyword) after a `*`, then `extra` (named
+    alone too)."""
+    parts: List[str] = []
+    starred = False
+    for p in params:
+        if p.keyword and not starred:
+            parts.append("*")
+            starred = True
         made = f"{p.name}: {py(p.type, 'param')}"
         if p.default is not REQUIRED:
             made += f" = {_default(p.default)}"
         parts.append(made)
-    parts += ["*", *extra]
+    if extra:
+        if not starred:
+            parts.append("*")
+        parts += list(extra)
+    return parts
+
+
+def _signature(op: Op, prefix: str, answer: str, extra: Sequence[str]) -> List[str]:
     head = f"    {prefix}def {op.name}("
-    return _wrapped(head, parts, f") -> {answer}:", len(head))
+    return _wrapped(head, ["self", *_params(op.params, extra)], f") -> {answer}:", len(head))
 
 
 def _header_args(op: Op) -> List[str]:
@@ -179,21 +284,28 @@ def _args_dict(params: Sequence[Param]) -> str:
     return "{" + ", ".join(f"{_q(p.name)}: {p.name}" for p in params) + "}"
 
 
-def _call_lines(op: Op, aware: str) -> List[str]:
-    """The body of a client's method: `aware` "" for the threads' client, "await " for asyncio's."""
+def _call_lines(op: Op, aware: str, typed: bool = False) -> List[str]:
+    """The body of a client's method: `aware` "" for the threads' client, "await " for asyncio's; `typed`, its values
+    made JSON and back (`plain`, `typed`)."""
     args = _args_dict(op.params)
+    if typed and op.params:
+        args = f"plain({args})"
     headers = _header_args(op)
     if op.tell:
         head = f"        {aware}self.rpc.tell({_q(op.name)}, "
         return _wrapped(head, [args, *headers], ")", len(head))
     kind = "feed" if op.feed else "call"
     answer = _answer_type(op)
-    if op.feed:
+    if typed and op.feed:
+        head, tail = f"        return _typed_items({answer}, {aware}self.rpc.feed({_q(op.name)}, ", "))"
+    elif op.feed:
         head, tail = f"        return {aware}self.rpc.feed({_q(op.name)}, ", ")"
     elif answer == "None":
         head, tail = f"        {aware}self.rpc.call({_q(op.name)}, ", ")"
     elif answer == "Any":
         head, tail = f"        return {aware}self.rpc.call({_q(op.name)}, ", ")"
+    elif typed:
+        head, tail = f"        return typed({answer}, {aware}self.rpc.{kind}({_q(op.name)}, ", "))"
     else:
         head, tail = f"        return cast({answer}, {aware}self.rpc.{kind}({_q(op.name)}, ", "))"
     return _wrapped(head, [args, *headers, "timeout=timeout"], tail, len(head))
@@ -203,31 +315,93 @@ def _answer_type(op: Op) -> str:
     return py(op.returns)
 
 
+def _protocol(name: str, doc: str, ops: Mapping[str, Op]) -> List[str]:
+    """A Protocol of `ops`: each a method, its arguments as Python takes them, its answer (a feed's an Iterator)."""
+    out = [f"class {name}(Protocol):"]
+    out += _doc(doc, 4)
+    for op in ops.values():
+        answer = f"Iterator[{py(op.returns)}]" if op.feed else ("None" if op.tell else py(op.returns))
+        head = f"    def {op.name}("
+        out += [""] + _wrapped(head, ["self", *_params(op.params)], f") -> {answer}:", len(head))
+        out += _doc(op.doc + ("" if op.served else " (Not served yet.)"), 8)
+        out.append("        ...")
+    return out
+
+
+def _values(interface: Interface) -> str:
+    """The module a classed value is made JSON and back by (module doc), where the interface has one."""
+    classed = any(k.get("class") for k in interface.types.values())
+    module = str(cast(Dict[str, Any], interface.data.get("generated") or {}).get("values") or "")
+    if classed and not module:
+        raise ValueError(f"{interface.name}: a type of its own class needs \"generated\"'s \"values\": the module of "
+                         "its Base, plain and typed")
+    return module if classed else ""
+
+
 def python_made(interface: Interface) -> str:
+    global _typed_values
+    values = _values(interface)
+    _typed_values = bool(values)
+    try:
+        return _python_made(interface, values)
+    finally:
+        _typed_values = False
+
+
+def _python_made(interface: Interface, values: str) -> str:
     types = interface.types
+    typed = bool(values)
+    callbacks = interface.callbacks
+    served = {name: op for name, op in interface.ops.items() if op.served}
     own_errors = {k: v for k, v in interface.errors.items()}
-    out = [f'"""{interface.name} {interface.version}\'s clients and types: GENERATED from {_rel(interface)} by `python -m',
-           'galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).',
-           "",
-           "    Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name",
-           "    Client           its ops over client.py's Client (`connect(path, **options)`); AsyncClient over aio.py's",
-           "                     (`aconnect(path, **options)`, connected on its first call)",
-           "    ERRORS           its own errors' classes, by kind (rpc's own are rpc's)",
-           '"""', "",
-           TYPING_LINE, "",
-           "from galaxia.utils import rpc",
-           "from galaxia.utils.rpc import aio", "",
-           f"INTERFACE = {_q(interface.name)}",
-           f"VERSION = {_q(interface.version)}"]
+    lines = [f'"""{interface.name} {interface.version}\'s clients and types: GENERATED from {_rel(interface)} by `python -m',
+             'galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).',
+             "",
+             "    Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name"]
+    if callbacks:
+        lines += ["    <Service>Callbacks   what its client answers as each service it registers (a Protocol): each",
+                  "                     call back a method (`<service>.<op>` on the wire)"]
+    if typed:
+        lines += ["    Client           its ops over client.py's Client (`connect(path, **options)`): its values made JSON",
+                  f"                     and back by {values} (`plain`, `typed`)"]
+    elif callbacks:
+        lines += ["    Client           its ops over client.py's Client (`connect(path, **options)`)"]
+    else:
+        lines += ["    Client           its ops over client.py's Client (`connect(path, **options)`); AsyncClient over aio.py's",
+                  "                     (`aconnect(path, **options)`, connected on its first call)"]
+    lines += ["    ERRORS           its own errors' classes, by kind (rpc's own are rpc's)", '"""', ""]
+    out = lines
+    if any("enum" in k and k.get("class") for k in types.values()):
+        out.append("import enum")
+    if any("fields" in k and k.get("class") for k in types.values()):
+        out.append("from dataclasses import dataclass, field")
+    out += [TYPING_LINE, ""]
+    if any("fields" in k and not k.get("class") for k in types.values()):
+        out += ["try:", "    from typing_extensions import NotRequired, TypedDict",
+                "except ImportError:                                  # (the standard library's, where it is not there)",
+                "    from typing import NotRequired, TypedDict", ""]
+    out.append("from galaxia.utils import rpc")
+    async_client = not callbacks
+    if async_client:
+        out.append("from galaxia.utils.rpc import aio")
+    if typed:
+        out.append(VALUES_LINE.format(values))
+    out += ["", f"INTERFACE = {_q(interface.name)}", f"VERSION = {_q(interface.version)}"]
+    if any("fields" in k and not k.get("class") for k in types.values()):
+        out += ["", "#: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)",
+                "Number = Union[int, float]"]
     for name, kind in types.items():
         if "alias" in kind:
             out += ["", ""] + _comment(str(kind.get("doc") or name)) + [f"{name} = {py(kind['alias'])}"]
+        elif "enum" in kind and kind.get("class"):
+            out += ["", ""] + _py_enum(name, kind)
         elif "enum" in kind:
-            values = ", ".join(_q(v["value"]) for v in kind["enum"])
+            values_ = ", ".join(_q(v["value"]) for v in kind["enum"])
             out += ["", ""] + _comment(str(kind.get("doc") or name)) + \
-                _wrapped(f"{name} = Literal[", values.split(", "), "]", len(f"{name} = Literal["))
+                _wrapped(f"{name} = Literal[", values_.split(", "), "]", len(f"{name} = Literal["))
     for name in _records_in_order(types):
-        out += ["", ""] + _py_record(name, types[name])
+        kind = types[name]
+        out += ["", ""] + (_py_class(name, kind, types) if kind.get("class") else _py_record(name, kind))
     for name, kind in types.items():
         if "union" in kind:
             out += ["", ""] + _comment(str(kind.get("doc") or name)) + [f"{name} = Union[{', '.join(kind['union'])}]"]
@@ -239,46 +413,57 @@ def python_made(interface: Interface) -> str:
         out += _doc(str(said.get("doc") or kind), 4)
         out.append(f"    kind = {_q(kind)}")
     out += ["", "", "ERRORS: Dict[str, Type[rpc.Error]] = {" + ", ".join(f"{_q(k)}: {camel(k)}" for k in mine) + "}"]
-    out += ["", "", "class Handlers(Protocol):"]
-    out += _doc(f"What a server of {interface.name} implements: each op, its arguments by name.", 4)
-    for op in interface.ops.values():
-        answer = f"Iterator[{py(op.returns)}]" if op.feed else ("None" if op.tell else py(op.returns))
-        parts = ["self"] + [f"{p.name}: {py(p.type, 'param')}" + (f" = {_default(p.default)}" if p.default
-                                                                   is not REQUIRED else "") for p in op.params]
-        head = f"    def {op.name}("
-        out += [""] + _wrapped(head, parts, f") -> {answer}:", len(head))
-        out += _doc(op.doc, 8)
-        out.append("        ...")
-    for aware, cls, rpc_cls, feed_cls in (("", "Client", "rpc.Client", "rpc.Feed[{}]"),
-                                          ("await ", "AsyncClient", "aio.AsyncClient", "aio.AsyncFeed")):
+    out += ["", ""] + _protocol("Handlers", f"What a server of {interface.name} implements: each op, its arguments by "
+                                "name.", interface.ops)
+    for service, ops in callbacks.items():
+        doc = str(cast(Dict[str, Any], interface.data["callbacks"][service]).get("doc") or service)
+        out += ["", ""] + _protocol(f"{camel(service)}Callbacks", f"What a client of {interface.name} answers as its "
+                                    f"service `{service}` (each call back `{service}.<op>` on the wire): {doc}", ops)
+    if typed and any(op.feed for op in served.values()):
+        out += ["", "", "def _typed_items(kind: Any, feed: Any) -> Iterator[Any]:",
+                '    """A feed\'s items, each made `kind` again; the feed closed once no longer read."""',
+                "    try:", "        for item in feed:", "            yield typed(kind, item)", "    finally:",
+                "        feed.close()"]
+    clients = [("", "Client", "rpc.Client", "rpc.Feed[{}]")]
+    if async_client:
+        clients.append(("await ", "AsyncClient", "aio.AsyncClient", "aio.AsyncFeed"))
+    for aware, cls, rpc_cls, feed_cls in clients:
         out += ["", "", f"class {cls}:"]
         out += _doc(f"{interface.name}'s ops, typed, over {rpc_cls}" + (" (connected on its first call)" if aware
-                                                                         else "") + ".", 4)
+                                                                         else "") +
+                    (": its values made JSON and back" if typed else "") + ".", 4)
         out += ["", f"    def __init__(self, link: {rpc_cls}) -> None:", "        self.rpc = link"]
-        for op in interface.ops.values():
+        for op in served.values():
             if op.feed:
-                answer = feed_cls.format(py(op.returns))
+                answer = f"Iterator[{py(op.returns)}]" if typed else feed_cls.format(py(op.returns))
             else:
                 answer = "None" if op.tell else py(op.returns)
             extra = [] if op.tell else ["timeout: Optional[float] = None"]
             out += [""] + _signature(op, "async " if aware else "", answer, extra)
-            if not extra:
-                out[-1] = out[-1].replace(", *)", ")").replace("(self, *)", "(self)")
             out += _doc(op.doc, 8)
-            out += _call_lines(op, aware)
+            out += _call_lines(op, aware, typed)
     out += ["", "", "def connect(path: str, **options: Any) -> Client:",
             f'    """A Client of the {interface.name} server at `path`, connected (client.py\'s options)."""',
-            "    return Client(rpc.connect(path, interface=INTERFACE, version=VERSION, errors=ERRORS, **options))",
-            "", "", "def aconnect(path: str, **options: Any) -> AsyncClient:",
-            f'    """An AsyncClient of the {interface.name} server at `path`, connected on its first call (aio.py\'s '
-            'options)."""',
-            "    return AsyncClient(aio.AsyncClient(path, interface=INTERFACE, version=VERSION, errors=ERRORS, "
-            "**options))", ""]
+            "    return Client(rpc.connect(path, interface=INTERFACE, version=VERSION, errors=ERRORS, **options))", ""]
+    if async_client:
+        out += ["", "def aconnect(path: str, **options: Any) -> AsyncClient:",
+                f'    """An AsyncClient of the {interface.name} server at `path`, connected on its first call (aio.py\'s '
+                'options)."""',
+                "    return AsyncClient(aio.AsyncClient(path, interface=INTERFACE, version=VERSION, errors=ERRORS, "
+                "**options))", ""]
     text = "\n".join(out)
-    used = [n for n in TYPING if re.search(rf"\b{n}\b", text.replace(TYPING_LINE, ""))]
+    used = [n for n in TYPING if re.search(rf"\b{n}\b", text.replace(TYPING_LINE, "").replace(
+        "from typing import NotRequired, TypedDict", "").replace("from typing_extensions import NotRequired, "
+                                                                  "TypedDict", ""))]
+    if any("fields" in k and not k.get("class") for k in types.values()):
+        used = [n for n in used if n not in ("NotRequired", "TypedDict")]
     line = f"from typing import {', '.join(used)}"
     if len(line) > WIDTH:
         line = "\n".join(_wrapped("from typing import (", used, ")", len("from typing import (")))
+    if typed:
+        wanted = [n for n in ("Base", "new_dict", "new_list", "plain", "typed") if
+                  re.search(rf"\b{n}\b", text.replace(VALUES_LINE.format(values), ""))]
+        text = text.replace(VALUES_LINE.format(values), f"from {values} import {', '.join(wanted)}")
     return text.replace(TYPING_LINE, line)
 
 
@@ -315,6 +500,45 @@ def _ts_doc(text: str, indent: str) -> List[str]:
 
 def _key(name: str) -> str:
     return name if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", name) else _q(name)
+
+
+def _ts_types(interface: Interface, indent: str = "\t", open_extra: bool = False) -> List[str]:
+    """Its types as TypeScript: each record an interface of its fields (one that may be left out optional, `?`; one
+    that may be null `| null`), an enum its values, a union of records its members, each naming itself by its tag.
+    `open_extra`: a record's other keys `unknown` whatever its "extra" says (where a key it names is of another type)."""
+    out: List[str] = []
+    for name, kind in interface.types.items():
+        out.append("")
+        out += _ts_doc(str(kind.get("doc") or ""), "")
+        if "alias" in kind:
+            out.append(f"export type {name} = {ts(kind['alias'])};")
+        elif "enum" in kind:
+            out.append(f"export type {name} = {' | '.join(_q(v['value']) for v in kind['enum'])};")
+        elif "union" in kind:
+            out.append(f"export type {name} = {' | '.join(kind['union'])};")
+        else:
+            out.append(f"export interface {name} {{")
+            if kind.get("tag"):
+                out.append(f"{indent}tag: {_q(kind['tag'])};")
+            for f in kind["fields"]:
+                out += _ts_doc(str(f.get("doc") or ""), indent)
+                out.append(f"{indent}{_key(f['name'])}{'?' if f.get('optional') else ''}: {ts(f['type'])};")
+            if "extra" in kind:
+                out.append(f"{indent}[key: string]: {'unknown' if open_extra else ts(kind['extra'])};")
+            out.append("}")
+    return out
+
+
+def typescript_types_made(interface: Interface) -> str:
+    """Its types alone, as TypeScript (`_ts_types`): for a package that reads its answers (no client)."""
+    out = [f"// {interface.name} {interface.version}'s types, as its answers carry them in JSON: GENERATED from "
+           f"{_rel(interface)}",
+           "// by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it "
+           "is stale).",
+           "// Each record an interface of its fields: one that may be left out optional (`?`), one that may be null",
+           "// `| null`; an enum its values; a union of records its members, each naming itself by its `tag`."]
+    out += _ts_types(interface, "  ", open_extra=True)
+    return "\n".join(out) + "\n"
 
 
 def typescript_made(interface: Interface, out_path: str) -> str:
@@ -395,14 +619,17 @@ def typescript_made(interface: Interface, out_path: str) -> str:
 
 def outputs(interface: Interface) -> Dict[str, str]:
     """{path: its text} of what the interface's "generated" names, beside its file."""
-    where = cast(Dict[str, str], interface.data.get("generated") or {})
+    where = cast(Dict[str, Any], interface.data.get("generated") or {})
     base = os.path.dirname(interface.path or ".")
     out: Dict[str, str] = {}
     if where.get("python"):
-        out[os.path.join(base, where["python"])] = python_made(interface)
-    if where.get("typescript"):
-        path = os.path.join(base, where["typescript"])
-        out[path] = typescript_made(interface, path)
+        out[os.path.normpath(os.path.join(base, where["python"]))] = python_made(interface)
+    given: Any = where.get("typescript") or []
+    for each in (cast(List[Any], given) if isinstance(given, list) else [given]):
+        spec: Dict[str, Any] = cast(Dict[str, Any], each) if isinstance(each, dict) else {"file": each}
+        path = os.path.normpath(os.path.join(base, str(spec["file"])))
+        out[path] = typescript_made(interface, path) if spec.get("client", True) is not False else \
+            typescript_types_made(interface)
     return out
 
 

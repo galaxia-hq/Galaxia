@@ -4,7 +4,7 @@ import inside a function counts as much as one at the top.
     ag, galaxia           import nothing of the application layer (application_layer), nor of agent_layer/ (since
                           step 19b only the edit guard's old path: a script, for the agents launched before it)
     the application layer imports of galaxia only core (galaxia.core), its libraries of no layer (galaxia.utils) and
-                          AgentAPI (galaxia.agents.api), and of AgentAPI
+                          AgentAPI (galaxia.agents.api, and its contract, galaxia.agents.protocols), and of AgentAPI
                           never the tests' way to the agent side behind it (galaxia.agents.api.local.testing), nor
                           reaches its parts (`.parts`); and nothing of ag -- in every one of its packages (cli, server,
                           installer, interface, sdk, testing), at any depth; nor names the agent layer's own folder of
@@ -47,7 +47,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WIRE = "galaxia.agents.api.types"               # AgentAPI's wire types, generated: the view and api/local map to them
+WIRE = "galaxia.agents.protocols.agent_api"     # AgentAPI's wire types, generated: the view and api/local map to them
 
 AG = ("galaxia",)                                    # the agent layer, core, the supervisor, the utilities, the command
 APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
@@ -241,13 +241,15 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(gone, [], "the agent layer's folders: the platform's (application_layer/server/folders/)")
 
     def test_the_application_layer_uses_only_agent_api(self):
-        """Of galaxia's agents, the application imports AgentAPI (galaxia.agents.api) alone."""
+        """Of galaxia's agents, the application imports AgentAPI (galaxia.agents.api) and its contract alone (step
+        22.3: galaxia.agents.protocols, its data and what is generated of it)."""
         found = set()
         for package in APPLICATION:
             for path in _files(package):
                 for module in _imported(path):
                     if (module == "galaxia.agents" or module.startswith("galaxia.agents.")) and not (
-                            module == "galaxia.agents.api" or module.startswith("galaxia.agents.api.")) \
+                            module == "galaxia.agents.api" or module.startswith("galaxia.agents.api.")
+                            or module == "galaxia.agents.protocols" or module.startswith("galaxia.agents.protocols.")) \
                             and not module.startswith("galaxia.agents.harnesses"):     # (the harness: listed below)
                         found.add((os.path.relpath(path, ROOT), module))
         self.assertOnly(found, APPLICATION_STILL_IMPORTS)
@@ -263,7 +265,7 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(found, APPLICATION_PACKAGES)
         def core_or_api(module):
             return any(module == p or module.startswith(p + ".")
-                       for p in ("galaxia.core", "galaxia.utils", "galaxia.agents.api"))
+                       for p in ("galaxia.core", "galaxia.utils", "galaxia.agents.api", "galaxia.agents.protocols"))
         self.assertOnly(_crossings(APPLICATION, AG, allowed=core_or_api), APPLICATION_STILL_IMPORTS_AG)
 
     def test_core_imports_nothing_of_the_layers_above(self):
@@ -302,7 +304,7 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(found, set())
 
     def test_the_view_and_api_local_alone_import_the_wire(self):
-        """The wire's types (api/types.py, generated from AgentAPI's data: DESIGN.md, "Step 20c") are made of the
+        """The wire's types (protocols/agent_api.py, generated from AgentAPI's data: DESIGN.md, "Step 20c") are made of the
         domain's, and the domain's of them, by the view and api/local alone -- the rest of api/ declares and carries
         them -- so the doing side, the model and the agent service name none of them."""
         allowed = (os.path.join("galaxia", "agents", "view") + os.sep, os.path.join("galaxia", "agents", "api") + os.sep)

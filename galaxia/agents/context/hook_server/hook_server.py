@@ -538,8 +538,9 @@ def load_hook(spec: str, options: dict, paths=()) -> Callable:
 
 
 def _own_record() -> None:
-    """A hook server the supervisor runs (galaxia/agents/harnesses/hook_servers.py): its own pid written into its
-    record (GALAXIA_HOOK_RECORD) as it starts -- again, where the supervisor started it again."""
+    """A hook server the supervisor ran before step 22.3 (galaxia/agents/harnesses/hook_servers.py), started again by
+    its spec of before: its own pid written into its record (GALAXIA_HOOK_RECORD) as it starts. One declared since
+    has no record: its labels in the supervisor say what it is."""
     path = os.environ.get("GALAXIA_HOOK_RECORD")
     if not path:
         return

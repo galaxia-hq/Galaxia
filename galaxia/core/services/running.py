@@ -6,8 +6,12 @@ galaxia.core and galaxia.utils alone.
     environment(home, base, more)       what a service or a job runs in (the rest of `spec`'s)
     spec(service, home, env, cwd)       the supervisor's spec of a service -- of a pool's front, for a pooled one
     ensure(service, home, client, ...)  started through the supervisor `client` reaches unless it runs, and waited for
-                                        until it answers a ping (its pool's workers with it) -> Ensured; a process of
-                                        its name not started from its declaration (one of before) replaced first
+                                        until it answers (a ping, for an rpc service: its pool's workers with it; else
+                                        as its `answers` says) -> Ensured; a process of its name not started from its
+                                        declaration (one of before) replaced first
+    restart(service, home, client, ...) started again on the code on disk, from its declaration (a pool's front and
+                                        workers stopped first), and waited for until it answers -> Ensured
+    answers(service, home)              whether it answers now, as its `answers` says
     start_all(services, home, client)   each ensured in the order of their `needs`; one whose need does not answer is
                                         not started
     stop(service, client)               stopped, its pool's workers after its front
@@ -22,6 +26,7 @@ galaxia.core and galaxia.utils alone.
 import itertools
 import json
 import os
+import socket
 import sys
 import time
 from dataclasses import dataclass, field
@@ -88,7 +93,7 @@ def spec(service: Service, home: str, env: Optional[Mapping[str, str]] = None,
          cwd: Optional[str] = None) -> Dict[str, Any]:
     """The supervisor's spec of `service` (module doc); a pooled one's is its front's, which starts its workers."""
     made = environment(home, env, service.env)
-    path = socket_path(home, service.socket)
+    path = socket_path(home, service.socket) if service.socket else ""
     log = os.path.join(homes.logs(home), service.log_name)
     labels: Dict[str, Any] = {**service.labels, "process": "service", "service": service.name, "socket": path}
     if service.pool is not None:
@@ -104,12 +109,36 @@ def spec(service: Service, home: str, env: Optional[Mapping[str, str]] = None,
         argv = [sys.executable, "-P", "-m", pool.front, "--declared", json.dumps(declared)]
         labels["pool"] = pool.workers
         client = True
+    elif service.argv is not None:
+        argv = [sys.executable, "-P", "-m", service.run, *service.argv]
+        client = service.client
     else:
         argv = [sys.executable, "-P", "-m", service.run, "--home", home, "--socket", path, *service.args]
         client = service.client
-    return {"name": service.name, "argv": argv, "env": made, "cwd": cwd or home, "restart": service.restart,
-            "stop_wait": service.stop_wait, "stop_order": service.stop_order, "log": log, "labels": labels,
-            "client": client}
+    return {**service.more, "name": service.name, "argv": argv, "env": made, "cwd": cwd or service.cwd or home,
+            "restart": service.restart, "stop_wait": service.stop_wait, "stop_order": service.stop_order, "log": log,
+            "labels": labels, "client": client}
+
+
+def answers(service: Service, home: str, timeout: float = 0.5) -> bool:
+    """Whether `service` answers now, as its `answers` says (declared.py): a ping on its socket, its socket taking a
+    connection, a port taking one; "none": never (its caller looks itself)."""
+    how = service.answers
+    if how == "rpc":
+        return rpc.ping(socket_path(home, service.socket), timeout) is not None
+    if how == "socket":
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(timeout)
+            try:
+                s.connect(socket_path(home, service.socket))
+                return True
+            except OSError:
+                return False
+    if how.startswith("port:"):
+        with socket.socket() as s:
+            s.settimeout(timeout)
+            return s.connect_ex(("127.0.0.1", int(how[5:]))) == 0
+    return False
 
 
 def _listed(client: sv.Client, name: str) -> Optional[Dict[str, Any]]:
@@ -143,7 +172,7 @@ def ensure(service: Service, home: str, client: sv.Client, env: Optional[Mapping
            cwd: Optional[str] = None, wait: Optional[float] = None) -> Ensured:
     """`service` started through the supervisor unless it runs, and waited for until it answers (module doc). A
     process of its name its declaration did not start is replaced (`replace_foreign`)."""
-    path = socket_path(home, service.socket)
+    path = socket_path(home, service.socket) if service.socket else ""
     replaced = replace_foreign(service, client)
     listed = _listed(client, service.name)
     started, pid = False, (listed or {}).get("pid")
@@ -156,23 +185,58 @@ def ensure(service: Service, home: str, client: sv.Client, env: Optional[Mapping
         except sv.Refused as exc:                   # (another client started it meanwhile)
             if "runs already" not in str(exc):
                 raise
-    elif rpc.ping(path, 0.5) is not None:
+    elif service.answers == "none" or answers(service, home):
         return Ensured(service.name, path, pid, False, True, "")
+    return _waited(service, home, client, path, pid, started, replaced, wait)
+
+
+def _waited(service: Service, home: str, client: sv.Client, path: str, pid: Optional[int], started: bool,
+            replaced: Optional[Dict[str, Any]], wait: Optional[float]) -> Ensured:
+    """`service`, started (or found not answering), waited for until it answers -- or ends, or `wait` (its
+    `start_wait`) is up."""
     log = os.path.join(homes.logs(home), service.log_name)
+    where = path or service.answers
     how = (f" (started, pid {pid}" + (f", in place of pid {replaced.get('pid')}, not of its declaration"
                                       if replaced is not None else "") + ")") if started else ""
+    if service.answers == "none":
+        return Ensured(service.name, path, pid, started, True, f"{service.name} started{how}" if started else "")
     limit = service.start_wait if wait is None else wait
     end = time.monotonic() + limit
     while time.monotonic() < end:
-        if rpc.ping(path, 0.5) is not None:
-            return Ensured(service.name, path, pid, started, True, f"{service.name} answers at {path}{how}")
+        if answers(service, home):
+            return Ensured(service.name, path, pid, started, True, f"{service.name} answers at {where}{how}")
         now = _listed(client, service.name)
         if now is not None and now["state"] == "exited":
             return Ensured(service.name, path, pid, started, False,
                            f"{service.name} ended ({now.get('code')}) before it answered; its log: {log}")
         time.sleep(0.05)
     return Ensured(service.name, path, pid, started, False,
-                   f"{service.name} did not answer at {path} in {limit:g} s{how}; its log: {log}")
+                   f"{service.name} did not answer at {where} in {limit:g} s{how}; its log: {log}")
+
+
+def restart(service: Service, home: str, client: sv.Client, env: Optional[Mapping[str, str]] = None,
+            cwd: Optional[str] = None, wait: Optional[float] = None) -> Ensured:
+    """`service` started again on the code on disk, from its declaration -- what runs under its name (of its
+    declaration or of before) replaced by the supervisor in one step, its spec made anew; a pool's front and workers
+    stopped, then ensured -- and waited for until the new one answers (module doc)."""
+    if service.pool is not None:
+        stop(service, client)
+        return ensure(service, home, client, env, cwd, wait)
+    listed = _listed(client, service.name)
+    if listed is None or listed["state"] == "exited":
+        return ensure(service, home, client, env, cwd, wait)
+    before = listed.get("pid")
+    client.restart(service.name, spec(service, home, env, cwd))     # (answered at once: the new one starts once the
+    path = socket_path(home, service.socket) if service.socket else ""   # old has ended)
+    end = time.monotonic() + max(service.stop_wait + 5.0, 5.0)
+    while time.monotonic() < end:
+        now = _listed(client, service.name)
+        if now is not None and now.get("pid") != before and now["state"] in ("running", "exited"):
+            return _waited(service, home, client, path, now.get("pid"), True, None, wait)
+        time.sleep(0.05)
+    return Ensured(service.name, path, before, False, False,
+                   f"{service.name} did not start again in {service.stop_wait + 5.0:g} s; its log: "
+                   f"{os.path.join(homes.logs(home), service.log_name)}")
 
 
 def in_order(services: Sequence[Service]) -> List[Service]:
@@ -202,7 +266,7 @@ def start_all(services: Sequence[Service], home: str, client: sv.Client, env: Op
     for s in in_order(services):
         failed = [n for n in s.needs if not results[n].answers]
         if failed:
-            results[s.name] = Ensured(s.name, socket_path(home, s.socket), None, False, False,
+            results[s.name] = Ensured(s.name, socket_path(home, s.socket) if s.socket else "", None, False, False,
                                       f"{s.name} not started: {', '.join(failed)} does not answer")
         else:
             results[s.name] = ensure(s, home, client, env, cwd)

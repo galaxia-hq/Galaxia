@@ -88,7 +88,8 @@ def raised(header: Mapping[str, Any], kinds: Optional[Mapping[str, Type[Error]]]
     kind = str(header.get("error") or Error.kind)
     details = header.get("details")
     cls = (kinds or KINDS).get(kind) or KINDS.get(kind)
-    message = str(header.get("message") or kind)
+    said = header.get("message")
+    message = kind if said is None else str(said)                  # (an empty message kept empty)
     made = (cls or Error)(message, cast(Dict[str, Any], details) if isinstance(details, dict) else None)
     if cls is None:
         made.kind = kind

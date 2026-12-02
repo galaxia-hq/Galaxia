@@ -27,7 +27,7 @@ from galaxia.agents.runtime import launch
 from galaxia.agents.view import feed
 from galaxia.agents.view import agents as view_agents, home as view_home
 
-from galaxia.agents.api.types import Ring, Version
+from galaxia.agents.protocols.agent_api import Ring, Version
 from .parts import AgentParts
 
 

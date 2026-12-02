@@ -26,7 +26,7 @@ import atexit
 import time
 
 from galaxia.agents.harnesses import registry
-from galaxia.agents.api.types import EventPage
+from galaxia.agents.protocols.agent_api import EventPage
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.store import home_reads

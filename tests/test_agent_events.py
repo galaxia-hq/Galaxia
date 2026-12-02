@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 
 from joined import joined  # noqa: E402
-from galaxia.agents.api.types import AgentNow, ContextSize, EventPage, StatusCode  # noqa: E402
+from galaxia.agents.protocols.agent_api import AgentNow, ContextSize, EventPage, StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.store import agent_records
 from galaxia.agents.view import parts as view_parts

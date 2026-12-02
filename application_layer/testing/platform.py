@@ -115,7 +115,7 @@ def ended_left(home: str) -> None:
     it does not end: a test leaves nothing running. Only a home in the temporary folder, a test's."""
     if not home or not os.path.realpath(home).startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
         return
-    from galaxia.agents.api import wire
+    from galaxia.agents.api import daemon as agent_service
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)
     if pid:
@@ -133,8 +133,8 @@ def ended_left(home: str) -> None:
                 os.killpg(pid, signal.SIGKILL)
             except OSError:
                 pass
-    if wire.running(home):
-        wire.stop(home)
+    if agent_service.running(home):
+        agent_service.stop(home)
 
 
 class Platform:

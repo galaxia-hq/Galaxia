@@ -1,10 +1,16 @@
 """What a layer declares of the processes it runs (DESIGN.md, "Step 22", "How it runs"): a Service, a Pool and a Job,
 as data -- running.py starts them through the supervisor, from one place. Standard library and galaxia.core alone.
 
-    Service(name, run, socket, needs, restart, stop_wait, log, labels, pool, args, env, start_wait, stop_order, client)
-                 a long-running process serving `socket` (python -P -m <run> --home H --socket S): its name in the
-                 supervisor; what must answer before it starts (`needs`, other services' names); its restart rule and
-                 its stop's grace; its log, in the home's logs/; `pool`: run as a pool's front and workers
+    Service(name, run, socket, needs, restart, stop_wait, log, labels, pool, args, env, start_wait, stop_order, client,
+            argv, cwd, answers, more)
+                 a long-running process serving `socket` (python -P -m <run> --home H --socket S, or `argv` after
+                 the module where it takes another command line): its name in the supervisor; what must answer before
+                 it starts (`needs`, other services' names); its restart rule and its stop's grace; its log, in the
+                 home's logs/ (or a path of its own); `pool`: run as a pool's front and workers; how `ensure` tells it
+                 answers (`answers`: "rpc", a ping on its socket; "socket", its socket takes a connection -- a service
+                 of another protocol, a context source; "port:<n>", 127.0.0.1:<n> takes one -- an HTTP server, a hook
+                 relay; "none", never asked: its caller looks itself, the platform); `more`, the supervisor's spec's
+                 other keys (`ends_all`)
     Pool(workers, key, idle, front)
                  `workers` processes of the service's `run`, behind a front on its socket (front.py): a request goes
                  to the worker its header's `key` field is held by, else the least busy, and the key stays there while
@@ -13,19 +19,13 @@ as data -- running.py starts them through the supervisor, from one place. Standa
     Job(name, run, log)
                  one-off work through the supervisor (python -P -m <run> <args>), its output in its log
     socket_path(home, name)   a socket's path in the home's run/, or -- too long for a socket -- in the temporary
-                 folder, named by a hash of the home's real path (core's home.py's rule, its `_socket`)
+                 folder, named by a hash of the home's real path (core's home.py's `socket_path`, named here)
 """
 
-import hashlib
-import os
-import tempfile
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional, Tuple
 
 from galaxia.core import home as homes
-
-SOCKET_MAX = homes.SOCKET_MAX
-
 
 FRONT = "galaxia.core.services.front"
 
@@ -55,6 +55,11 @@ class Service:
     stop_order: int = 0         # the supervisor's: at its end, the lowest stopped first
     client: bool = False        # given a supervisor token of its own (a pool's front always is; its workers where
     #                             this says so: what starts jobs through the supervisor)
+    argv: Optional[Tuple[str, ...]] = None    # its command line after `python -P -m <run>`, where it is not
+    #                                           `--home H --socket S` and `args` (a process of another's making)
+    cwd: str = ""               # its working directory (none: the home)
+    answers: str = "rpc"        # how `ensure` tells it answers (module doc)
+    more: Dict[str, Any] = field(default_factory=lambda: {})    # the supervisor's spec's other keys
 
     @property
     def log_name(self) -> str:
@@ -73,16 +78,8 @@ class Job:
         return self.log or f"{self.name}.log"
 
 
-def socket_path(home: str, name: str) -> str:
-    """`name` in the home's run/, or in the temporary folder where that path is too long for a socket (module doc)."""
-    sock, real = os.path.join(home, homes.RUN, name), os.path.realpath(home)
-    if len(os.fsencode(os.path.join(real, homes.RUN, name))) >= SOCKET_MAX:
-        key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
-        stem = name[:-5] if name.endswith(".sock") else name
-        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-{stem}.sock")
-    if len(os.fsencode(sock)) >= SOCKET_MAX:
-        return os.path.join(real, homes.RUN, name)
-    return sock
+#: A socket's path in the home's run/, or in the temporary folder where too long: core's home.py's one rule.
+socket_path = homes.socket_path
 
 
 def worker_socket(home: str, service: Service, n: int) -> str:

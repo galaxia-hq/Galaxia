@@ -136,14 +136,14 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
 
 
 def stop(everything: bool = False) -> int:
-    from galaxia.agents.api import where, wire
+    from galaxia.agents.api import daemon as agent_service, where
     from application_layer.server import restart
     from . import supervised
     code = supervised.stop(where.home(), everything)
     if code != -1:
         return code
-    if everything and wire.running(where.home()):
-        pid = wire.stop(where.home())
+    if everything and agent_service.running(where.home()):
+        pid = agent_service.stop(where.home())
         print(f"galaxia: stopped the agent daemon (pid {pid}): its agents ended", file=sys.stderr)
     old, problem = platform()
     if problem:
@@ -154,7 +154,7 @@ def stop(everything: bool = False) -> int:
     said = restart.stop(old["pid"])
     if said:
         return _error(said)
-    daemon = wire.running(where.home())
+    daemon = agent_service.running(where.home())
     print(f"galaxia: stopped the platform at {old['url']} (pid {old['pid']})"
           + (f"; its agents go on running in the home's agent daemon (pid {daemon})" if daemon else ""),
           file=sys.stderr)
@@ -162,36 +162,48 @@ def stop(everything: bool = False) -> int:
 
 
 def status() -> int:
-    from galaxia.agents.api import where, wire
+    """What runs on the home (supervised.py's `status`): the platform's address, the supervisor, every declared service
+    (one not running "absent"), a pool's workers -- the groups each holds, its requests in flight -- the jobs running,
+    the hook relays and context sources, the agents' terminals and headless processes, and what else it holds."""
+    from galaxia.agents.api import daemon as agent_service, where
     from . import supervised
     old, problem = platform()
-    daemon = wire.running(where.home())
+    alone = agent_service.running(where.home())
     platform_said = f"{old['url']} (pid {old['pid']})" if old else problem or "not running"
     print(f"home:          {where.home()}")
     print(f"platform:      {platform_said}")
     held = supervised.status(where.home())
     if held is None:
         print("supervisor:    not running")
-        print(f"agent daemon:  {'pid %d (outside a supervisor)' % daemon if daemon else 'not running'}")
+        print(f"agent daemon:  {'pid %d (outside a supervisor)' % alone if alone else 'not running'}")
         return 0 if old else 1
     procs = held["processes"]
     print(f"supervisor:    pid {held['pid']}")
+    shown = set()
+    for r in held["services"]:
+        shown.add(r.name)
+        if r.process == "worker":
+            what = f"  worker {r.worker}"
+        elif r.process == "job":
+            what = f"job {r.job or ''}".strip()
+        else:
+            what = r.name
+        line = f"  {what + ':':<16}{r.name}  " + (f"pid {r.pid}  {r.state}" if r.state != "absent" else "absent")
+        line += f" (exit {r.code})" if r.state == "exited" else ""
+        line += f"  restarted {r.restarts}x" if r.restarts else ""
+        if r.process == "worker":
+            line += f"  {r.in_flight} in flight" + (f", holds {', '.join(r.keys)}" if r.keys else "")
+        print(line)
     kinds = {}
     for p in procs:
         kind = (p.get("labels") or {}).get("kind") or "other"
         kinds.setdefault(kind, []).append(p)
-    for p in procs:
-        kind = (p.get("labels") or {}).get("kind") or "other"
-        if kind in ("terminal", "headless"):
+        if p["name"] in shown or kind in ("terminal", "headless"):
             continue
-        process = (p.get("labels") or {}).get("process")
         what = {"agent_service": "agent service", "web": "web server", "context_server": "context service",
-                "hook_server": "hook server"}.get(kind, kind)
-        if process == "worker":
-            what = "  worker"                       # (its pool's: under its service)
-        elif process == "job":
-            what = f"job {(p.get('labels') or {}).get('job') or ''}".strip()
-        print(f"  {what + ':':<16}{p['name']}  pid {p['pid']}  {p['state']}"
+                "hook_server": "hook relay", "log_service": "log service",
+                "context_source": "context source"}.get(kind, kind)
+        print(f"  {what + ':':<16}{p['name']}  pid {p['pid']}  {p['state']}  (as before its declaration)"
               + (f" (exit {p['code']})" if p["state"] == "exited" else "")
               + (f"  restarted {p['restarts']}x" if p.get("restarts") else ""))
     agents = kinds.get("terminal", []) + kinds.get("headless", [])

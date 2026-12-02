@@ -98,6 +98,7 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 # import; each harness's mark, and Pi's and OpenCode's TypeScript plugins, and the event types' copy they import
 "galaxia.agents.context" = ["client/*.ts", "calls/*.ts"]
 "galaxia.agents.protocols" = ["*.json", "*.ts"]
+"galaxia.core.log" = ["*.json"]
 "galaxia.agents.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/coordination/coordinator.md), and AgentAPI as data
 # (galaxia/agents/api/data/: what calls.py is generated from, read by the checks); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app

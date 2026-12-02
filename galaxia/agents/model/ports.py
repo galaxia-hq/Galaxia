@@ -22,7 +22,7 @@ A refusal the application answers -- no app started, say -- is AgentAPI's own er
 application turns its own refusals into it at its edge.
 
 These are the agent layer's own (the domain's): the application gives and takes AgentAPI's wire types of the same
-names (galaxia/agents/api/types.py, generated), which api/local maps to and from these (its ports.py) -- in this
+names (galaxia/agents/protocols/agent_api.py, generated), which api/local maps to and from these (its ports.py) -- in this
 process, and over the agent layer's socket (galaxia/agents/api/callbacks.py), each call the agent layer's call back to
 the application, its values in JSON. Each GroupChange names itself by its TAG, so that the other side knows which it
 is.

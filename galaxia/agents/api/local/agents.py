@@ -22,7 +22,7 @@ from galaxia.agents.view import status as view_status
 from galaxia.agents.view import actors as view_actors, agents as view_agents, home as view_home
 
 from galaxia.agents.model.errors import Refused
-from galaxia.agents.api.types import AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
+from galaxia.agents.protocols.agent_api import AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
 from galaxia.agents.model.agent import COORDINATOR, GroupId
 from galaxia.agents.model.ask import PLAN, Asked, Choice
 from galaxia.agents.model.agent import HarnessName

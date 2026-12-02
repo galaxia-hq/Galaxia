@@ -12,7 +12,7 @@ that can answer {error} instead (its gatherer has no database yet, or nothing st
 A field not named here is kept (`extra="allow"`): the models say what the page reads, not all there is.
 
 What the agent layer answers is not written here: its records are AgentAPI's, generated from its data
-(galaxia/agents/api/types.py, TypedDicts: NotRequired a field sometimes left out), named here as the routes have named
+(galaxia/agents/protocols/agent_api.py, TypedDicts: NotRequired a field sometimes left out), named here as the routes have named
 them (`Agent`, `Session`, `Context`, `History`, `Event`); `Actor` is the agent layer's record with what the platform adds
 (its avatar, the node a coordinator agent is over)."""
 
@@ -20,12 +20,35 @@ from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
-# What the agent layer answers, its records as AgentAPI describes them (galaxia/agents/api/data/agent_api.json), GENERATED
-# (galaxia/agents/api/types.py): not copied here -- the home's agents and their sessions, a harness's description, an
-# agent over time, its reads, transcript and history, an event in parts (DESIGN.md, "Step 20c", phase 5)
-from galaxia.agents.api.types import (AgentDetail, AgentHistory, AgentRecord, AskView, EventInParts, FailingNow,
-                                      HarnessInfo, HookServer, Item, PYDANTIC, ReadItems, SessionRow, Transcript)
-from galaxia.agents.api.types import NotRequired
+# What the agent layer answers, its records as AgentAPI describes them (galaxia/agents/protocols/agent_api.json),
+# GENERATED (galaxia/agents/protocols/agent_api.py): not copied here -- the home's agents and their sessions, a
+# harness's description, an agent over time, its reads, transcript and history, an event in parts (DESIGN.md, "Step
+# 20c", phase 5)
+from galaxia.agents.protocols import agent_api
+from galaxia.agents.protocols.agent_api import (AgentDetail, AgentHistory, AgentRecord, AskView, EventInParts,
+                                                FailingNow, HarnessInfo, HookServer, Item, NotRequired, ReadItems,
+                                                SessionRow, Transcript)
+
+#: How a schema is made of AgentAPI's records (their TypedDicts: Pydantic's, which describes the routes' answers with
+#: them): each field described by the docstring under it -- a record made by TypedDict's call (a field named `from`)
+#: by its own doc -- and a key a record does not name kept (what is added to an answer on its way: the platform's own)
+PYDANTIC = {"use_attribute_docstrings": True, "extra": "allow"}
+
+
+def _described(made: Any) -> None:
+    """AgentAPI's TypedDicts (agent_api.py's records of JSON as it comes) given Pydantic's config (PYDANTIC)."""
+    import inspect
+    for _name, record in vars(made).items():
+        if not (isinstance(record, type) and hasattr(record, "__required_keys__")):
+            continue
+        try:
+            inspect.getsource(record)
+            record.__pydantic_config__ = PYDANTIC  # type: ignore[attr-defined]
+        except (OSError, TypeError):            # made by TypedDict's call: no source to read docstrings of
+            record.__pydantic_config__ = {"extra": "allow"}  # type: ignore[attr-defined]
+
+
+_described(agent_api)
 
 T = TypeVar("T")
 

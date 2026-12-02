@@ -1,62 +1,30 @@
-"""The log service (DESIGN.md, "Steps 16-21", 3.2 and 3.3): the only writer of events, one per home, on a Unix socket,
-`run/log.sock` (galaxia/core/home.py's `log_socket`). On the existing database files until step 21 makes them one
-log.db: the home's one (ag/context.db), or a group's own where the home has none yet (core's home.py `log_db`). Every
-event write of the home's processes comes here -- the context server's (each model call's new messages, in one
-request), the agent service's (the runtime's facts), the platform's (apps' events, after its capability check) -- and
-`follow` tells who follows what was written: the agent service's state, the platform's apps. Standard library and
-galaxia.core alone.
+"""The log service (DESIGN.md, "Steps 16-21", 3.2 and 3.3; "Step 22"): the home's only writer of events, in its one
+log.db, on a Unix socket, `run/log.sock` (galaxia/core/home.py's `log_socket`). Every event write of the home's
+processes comes here -- the context service's workers (each model call's new messages, in one request), the agent
+service's (the runtime's facts, the context sources' events), the platform's (apps' events, after its capability
+check) -- and `follow` tells who follows what was written: the agent service's state, the platform's apps. Standard
+library, galaxia.core and galaxia.utils alone.
 
-    python -P -m galaxia.core.log.service --home <Galaxia's home> [--parent PID]
+    python -P -m galaxia.core.log.service --home <Galaxia's home> [--socket S] [--parent PID]
 
-Started by `galaxia start` (and `galaxia restart`, and the agent service where none runs) through the supervisor
-(`ensure`), which starts it again if it dies; an agent service that runs alone starts one of its own, ending with it
-(--parent). While it is down, a writer's call fails at once (the clients' LogDown): the context server answers
-{"error"} and builds nothing, the harness's own messages going through, logged; the agent service's writes retry.
+DECLARED (`declared()`): core's one service, "log", needing none -- `galaxia start` starts it first, `galaxia restart`
+and the agent service ensure it (galaxia/core/services), and the supervisor starts it again if it dies; an agent
+service that runs alone starts one of its own, ending with it (--parent). While it is down, a writer's call fails at
+once (the client's LogDown: galaxia/core/clients/log.py): the context service answers {"error"} and builds nothing, the
+harness's own messages going through, logged; the agent service's writes retry.
+
+THE PROTOCOL: utils/rpc's, its interface log.json (log 2.0; its client generated beside it, log_client.py): open,
+declare, insert, withdraw, counts, body, query, follow (a feed), stats -- each request on a thread of its own, side by
+side. A connection whose first line is no hello is a client of before (JSON lines, log 1): answered in its own lines
+on the same socket, by the same service (legacy.py), for one release.
 
 WRITES, AND THE GROUP COMMIT. Each database has one connection and one thread that writes it. A write is queued there
 and answered once committed -- so a writer reads its own writes the moment it is answered. The thread commits at once
 when it is idle; otherwise, once a commit is done, it takes whatever queued meanwhile into the next, each request in a
 savepoint of its own (one that fails is undone alone, and answered its error). A commit takes at most MAX_REQUESTS
 requests, MAX_EVENTS events, and BOUND seconds of work: what is left waits for the next, so the write lock is never
-held long -- the context server writes its own tables in the same file until step 21, and its reads' logging must
-not wait behind a long commit. No request waits for others to come: a batch adds no delay of its own.
-
-THE PROTOCOL (version PROTOCOL): JSON lines, each request {"id", "op", ...} answered {"id", ...} or {"id", "error"},
-in the order they are ready, requests side by side. `db` is the database file, under the home.
-
-    ping {}                          -> {pong, pid, protocol, schema}
-    open {db, create?}               -> {created}       the file's events side made or upgraded; with `create`, the
-                                                        file made where there is none, else "no database"
-    declare {db, types, add?, also?, tag?} -> {types: {name: id}, new: [property]}   types declared ({"name", "properties":
-                                        [{"name", "required"?, "identifies"?}]}), each new property a column of events
-                                        and of each table of `also` (the context side's that carry properties), in the
-                                        same transaction; the identity's index made again. `add`: properties given a
-                                        column of their own, whatever type declares them
-    insert {db, events, tag?, add_types?, bulk?, create?}
-                                     -> {rows: [row or null], kept: [row]}     events, each {"type_id" | "type",
-                                        "id"?, "payload_json" | "payload", "text"?, "tokens"?, "properties"?, "at"?,
-                                        "stored"?}: stored in order unless stored already (the identity rule) -- one
-                                        withdrawn and sent again is revived, its rows in `kept`; `stored`: one its
-                                        writer found stored (no payload sent: revived alone); `tokens` the writer's
-                                        count (none: schema.RULES' rough one); `at` when it happened (now by default).
-                                        `add_types`: a type not declared is, with the properties its events carry,
-                                        and a property an event carries is declared on its type (all optional) but
-                                        those of `given`, the request's own for all its events.
-                                        `bulk`: a history loaded at once, nothing revived (duplicates skipped). All or
-                                        nothing: one event refused, none is stored
-    withdraw {db, rows, read_id?, properties?, tag?}  -> {withdrawn}
-    counts {db, counts: {event_id: tokens}, properties?, tag?}   -> {events}   the provider's counts (counted = 1)
-    body {db, row}                   -> {row, type, event_id, payload_json, text, tokens, inserted_at, properties}
-    query {db, after?, types?, match?, limit?, withdrawn?}   -> {rows: [...]}   raw paging: the rows after `after`, of
-                                        those types (names), with those property values, oldest first (as `body`
-                                        less payload_json), the withdrawn left out (the kept rule) unless asked
-    follow {}                        -> {following: true}, then {"id": the follow's, "change": {db, kind, ...}} after
-                                        each commit: "rows" (row: the last, first, count, properties, tag), "revived"
-                                        and "withdrawn" (rows, properties, tag), "counts" (events, properties, tag),
-                                        "types" (types, new: the properties added)
-    stats {}                         -> {commits, requests, events, batch_max, lock_wait_max, lock_waits_slow, ...}
-
-`tag` is the writer's own ({"gatherer": ...}), told back in `follow` alone.
+held long. No request waits for others to come: a batch adds no delay of its own. `tag` is the writer's own
+({"gatherer": ...}), told back in `follow` alone.
 """
 
 import argparse
@@ -70,22 +38,26 @@ import sqlite3
 import sys
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
 from galaxia.core import home as homes
 from galaxia.core.log import schema, store
+from galaxia.core.services import Service as Declared
+from galaxia.utils import rpc
 
-PROTOCOL = 1
+PROTOCOL = 1                        # the lines' of before (legacy.py), which their `ping` says
 NAME = "log"                        # its name in the supervisor
+SOCKET = homes.LOG_SOCKET           # in the home's run/
 LOG = "log-service.log"             # in the home's logs/
 ENV = "GALAXIA_LOG_SOCKET"          # where its clients find it (galaxia/core/clients/log.py)
+INTERFACE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "log.json")
 MAX_REQUESTS = 256                  # the most requests one commit takes
 MAX_EVENTS = 20000                  # ... and events
 BOUND = 0.05                        # once a commit's work has run this long, what is left waits for the next (seconds)
 BUSY_MS = 8000                      # how long a commit waits for the write lock another writer holds
 SLOW = 0.5                          # a commit (or a wait for the lock) this long is said in the log
 FOLLOW_QUEUE = 10000                # changes a follower may be behind by: then it is let go (it follows again)
-START_WAIT = 3.0                    # how long `ensure` waits for one it started to answer
+START_WAIT = 5.0                    # how long `ensure` waits for one it started to answer
 STOP_WAIT = 15.0                    # how long the supervisor gives it to commit what it has, at its stop
 LIMIT = 1 << 30                     # the longest line
 
@@ -443,12 +415,13 @@ def _query(path: str, req: dict) -> dict:
 
 
 class Follower:
-    def __init__(self, send: Callable[[dict], bool], request_id):
-        self.send, self.id = send, request_id
+    """One follower's changes, queued as they commit until it takes them (`take`): let go of (`gone`) once it is
+    FOLLOW_QUEUE behind -- its feed ends, and it follows again, reading what it missed."""
+
+    def __init__(self) -> None:
         self.queue: "collections.deque[dict]" = collections.deque()
         self.cond = threading.Condition()
         self.gone = False
-        threading.Thread(target=self._run, name="log-follower", daemon=True).start()
 
     def tell(self, changes: List[dict]) -> None:
         with self.cond:
@@ -458,25 +431,24 @@ class Follower:
                 self.queue.extend(changes)
             self.cond.notify()
 
-    def _run(self) -> None:
-        while True:
-            with self.cond:
-                while not self.queue and not self.gone:
-                    self.cond.wait()
-                if self.gone:
-                    break
-                changes = list(self.queue)
-                self.queue.clear()
-            for c in changes:
-                if not self.send({"id": self.id, "change": c}):
-                    self.gone = True
-                    break
-            if self.gone:
-                break
-        self.send(None)                                 # (closes the connection: it follows again)
+    def take(self, wait: float) -> List[dict]:
+        """What is queued, waited for (`wait` seconds at most): [] for nothing yet."""
+        with self.cond:
+            if not self.queue and not self.gone:
+                self.cond.wait(wait)
+            changes = list(self.queue)
+            self.queue.clear()
+            return changes
+
+    def end(self) -> None:
+        with self.cond:
+            self.gone = True
+            self.cond.notify()
 
 
 class Service:
+    """The service's state: its databases, its followers, its counts (module doc)."""
+
     def __init__(self, home: str):
         self.home = home
         self.real = os.path.realpath(home)
@@ -509,112 +481,144 @@ class Service:
         for f in followers:
             f.tell(changes)
 
-    def handle(self, req: dict, reply: Callable[[dict], None], send: Callable[[Optional[dict]], bool]) -> None:
-        op = req.get("op")
-        if op == "ping":
-            reply({"pong": True, "pid": os.getpid(), "protocol": PROTOCOL, "schema": schema.VERSION})
-        elif op == "stats":
-            reply({**self.stats, "databases": sorted(self.databases), "followers": len(self.followers),
-                   "up": time.time() - self.started})
-        elif op == "follow":
-            f = Follower(send, req.get("id"))
-            with self.lock:
-                self.followers.append(f)
-            self.stats["follows"] += 1
-            reply({"following": True})
-        elif op in ("open", "declare", "insert", "withdraw", "counts"):
-            self.database(req).submit(Pending(op, req, reply))
-        elif op == "body":
-            reply(_body(self.database(req).path, req))
-        elif op == "query":
-            reply(_query(self.database(req).path, req))
-        else:
-            raise Refused(f"no op {op!r}")
+    def follower(self) -> Follower:
+        f = Follower()
+        with self.lock:
+            self.followers.append(f)
+        self.stats["follows"] += 1
+        return f
 
-    def connection(self, sock: socket.socket) -> None:
-        sending = threading.Lock()
-        closed = [False]
+    def ping(self) -> dict:
+        """What the lines' `ping` of before answered."""
+        return {"pong": True, "pid": os.getpid(), "protocol": PROTOCOL, "schema": schema.VERSION}
 
-        def send(obj: Optional[dict]) -> bool:
-            if obj is None:
-                closed[0] = True
-                try:
-                    sock.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-                return False
-            try:
-                line = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8") + b"\n"
-            except (TypeError, ValueError) as exc:
-                line = json.dumps({"id": obj.get("id"), "error": f"the answer is not JSON: {exc}"}).encode() + b"\n"
-            with sending:
-                if closed[0]:
-                    return False
-                try:
-                    sock.sendall(line)
-                    return True
-                except OSError:
-                    closed[0] = True
-                    return False
+    def counts(self) -> dict:
+        return {**self.stats, "databases": sorted(self.databases), "followers": len(self.followers),
+                "up": time.time() - self.started}
 
-        reader = sock.makefile("rb")
-        try:
-            while True:
-                try:
-                    raw = reader.readline(LIMIT)
-                except (OSError, ValueError):
-                    break
-                if not raw:
-                    break
-                raw = raw.strip()
-                if not raw:
-                    continue
-                try:
-                    req = json.loads(raw)
-                except ValueError as exc:
-                    send({"id": None, "error": f"not JSON: {exc}"})
-                    continue
-                if not isinstance(req, dict):
-                    send({"id": None, "error": "not an object"})
-                    continue
-                rid = req.get("id")
+    def submit(self, op: str, req: dict, reply: Callable[[dict], None]) -> None:
+        """A write (open, declare, insert, withdraw, counts) queued on its database: `reply` told its answer -- or
+        {"error"} -- once committed."""
+        self.database(req).submit(Pending(op, req, reply))
 
-                def reply(result: dict, rid=rid) -> None:
-                    send(dict(result, id=rid))
-                try:
-                    self.handle(req, reply, send)
-                except Refused as exc:
-                    reply({"error": str(exc)})
-                except Exception as exc:  # noqa: BLE001 - this request's alone
-                    reply({"error": f"{type(exc).__name__}: {exc}"})
-        finally:
-            closed[0] = True
-            try:
-                reader.close()
-                sock.close()
-            except OSError:
-                pass
+    def read(self, op: str, req: dict) -> dict:
+        """A read (body, query), answered here and now."""
+        if op == "body":
+            return _body(self.database(req).path, req)
+        return _query(self.database(req).path, req)
 
     def stop(self) -> None:
         with self.lock:
             dbs = list(self.databases.values())
+            followers, self.followers = self.followers, []
+        for f in followers:
+            f.end()
         for db in dbs:
             db.stop()
         for db in dbs:
             db.thread.join(STOP_WAIT)
 
 
-def serve(home: str, parent: Optional[int] = None) -> int:
-    from galaxia.core import lifeline
-    run = homes.run(home, make=True)
-    lock = open(homes.log_lock(home), "a")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        say(f"another log service runs for {home}: not started")
-        time.sleep(2.0)
-        return 3
-    path = homes.log_socket(home)
+def _words(exc: BaseException) -> str:
+    """An exception as the service says it: a refusal in its own words, anything else its type first."""
+    return str(exc) if isinstance(exc, Refused) else f"{type(exc).__name__}: {exc}"
+
+
+class Handlers:
+    """log.json's ops, answered by the service (rpc's handlers: each a method, its arguments by name). A refusal, or
+    a write that failed, is the error kind `refused`, its words the service's."""
+
+    WAIT = 600.0                    # how long a write waits for its commit (its writer's own wait is shorter)
+
+    def __init__(self, service: Service):
+        self.service = service
+
+    def _write(self, op: str, req: Dict[str, Any]) -> Any:
+        done = threading.Event()
+        answer: List[dict] = []
+
+        def reply(result: dict) -> None:
+            answer.append(result)
+            done.set()
+        try:
+            self.service.submit(op, req, reply)
+        except Exception as exc:  # noqa: BLE001 - said as the service of before said it
+            raise rpc.Refused(_words(exc)) from None
+        if not done.wait(self.WAIT):
+            raise rpc.Unavailable(f"{op} not committed in {self.WAIT:g} s")
+        got = answer[0]
+        if "error" in got:
+            raise rpc.Refused(str(got["error"]))
+        return got
+
+    def open(self, db: str, create: bool = False) -> Any:
+        return self._write("open", {"db": db, "create": create})
+
+    def declare(self, db: str, types: List[Any], add: List[Any] = [], also: List[Any] = [],  # noqa: B006
+                tag: Any = {}) -> Any:  # noqa: B006 - (rpc gives every argument: its defaults are never used)
+        return self._write("declare", {"db": db, "types": types, "add": add, "also": also, "tag": tag})
+
+    def insert(self, db: str, events: List[Any], tag: Any = {}, add_types: bool = False,  # noqa: B006
+               given: List[Any] = [], bulk: bool = False, create: bool = False) -> Any:  # noqa: B006
+        return self._write("insert", {"db": db, "events": events, "tag": tag, "add_types": add_types,
+                                      "given": given, "bulk": bulk, "create": create})
+
+    def withdraw(self, db: str, rows: List[Any], read_id: Any = None, properties: Any = {},  # noqa: B006
+                 tag: Any = {}) -> Any:  # noqa: B006
+        return self._write("withdraw", {"db": db, "rows": rows, "read_id": read_id, "properties": properties,
+                                        "tag": tag})
+
+    def counts(self, db: str, counts: Dict[str, Any], properties: Any = {}, tag: Any = {}) -> Any:  # noqa: B006
+        return self._write("counts", {"db": db, "counts": counts, "properties": properties, "tag": tag})
+
+    def _read(self, op: str, req: Dict[str, Any]) -> dict:
+        try:
+            return self.service.read(op, req)
+        except Exception as exc:  # noqa: BLE001
+            raise rpc.Refused(_words(exc)) from None
+
+    def body(self, db: str, row: Any) -> dict:
+        return self._read("body", {"db": db, "row": row})
+
+    def query(self, db: str, after: Any = 0, types: Any = None, match: Any = None, limit: Any = 500,
+              withdrawn: bool = False) -> dict:
+        return self._read("query", {"db": db, "after": after, "types": types, "match": match, "limit": limit,
+                                    "withdrawn": withdrawn})
+
+    def follow(self) -> Iterator[dict]:
+        request = rpc.current()
+        f = self.service.follower()
+        try:
+            while not f.gone and not self.service.stopping.is_set():
+                changes = f.take(1.0)
+                if request is not None and request.stopped():
+                    return
+                yield from changes
+        finally:
+            f.end()
+
+    def stats(self) -> dict:
+        return self.service.counts()
+
+
+_interface: Optional[rpc.Interface] = None
+
+
+def interface() -> rpc.Interface:
+    global _interface
+    if _interface is None:
+        _interface = rpc.Interface.load(INTERFACE_FILE)
+    return _interface
+
+
+def declared() -> Declared:
+    """The log service as core/services runs it: needing none, restarted if it dies, stopped after every writer
+    (stop_order), given STOP_WAIT to commit what it has."""
+    return Declared(NAME, "galaxia.core.log.service", SOCKET, needs=(), restart="always", stop_wait=STOP_WAIT, log=LOG,
+                    labels={"kind": "log_service"}, start_wait=START_WAIT, stop_order=1)
+
+
+def _listen(path: str) -> socket.socket:
     try:
         os.unlink(path)
     except FileNotFoundError:
@@ -628,8 +632,29 @@ def serve(home: str, parent: Optional[int] = None) -> int:
     os.chmod(path, 0o600)
     listener.listen(512)                            # (the system caps it: somaxconn)
     listener.settimeout(0.25)                       # (a stop is seen within it)
-    inode = os.stat(path).st_ino
+    return listener
+
+
+def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -> int:
+    """The service on `path` (the home's log socket by default), until it is stopped (SIGTERM, SIGINT, SIGHUP), its
+    socket or its run/ folder is gone, its supervisor is gone, or -- `parent` -- that process is no longer its parent;
+    then what is queued committed, and it ends."""
+    from galaxia.core import lifeline
+    from galaxia.core.log import legacy
+    run = homes.run(home, make=True)
+    lock = open(homes.log_lock(home), "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        say(f"another log service runs for {home}: not started")
+        time.sleep(2.0)
+        return 3
+    path = path or homes.log_socket(home)
     service = Service(home)
+    server = rpc.Server(path, interface(), Handlers(service), name="log", hello={"schema": schema.VERSION})
+    listener = _listen(path)
+    inode = os.stat(path).st_ino
+    server.inode = inode                            # (listened on here: each connection told apart first)
     stop = service.stopping
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda *_: stop.set())
@@ -640,7 +665,8 @@ def serve(home: str, parent: Optional[int] = None) -> int:
                 time.sleep(1.0)
             stop.set()
         threading.Thread(target=parent_gone, name="log-parent", daemon=True).start()
-    say(f"serving {path} for {home} (protocol {PROTOCOL}, read schema {schema.VERSION}): the home's one writer of events")
+    say(f"serving {path} for {home} (log {interface().version}, and the lines of before; read schema "
+        f"{schema.VERSION}): the home's one writer of events")
     while not stop.is_set():
         try:
             sock, _ = listener.accept()
@@ -655,8 +681,8 @@ def serve(home: str, parent: Optional[int] = None) -> int:
             if stop.is_set():
                 break
             continue
-        sock.settimeout(None)
-        threading.Thread(target=service.connection, args=(sock,), name="log-connection", daemon=True).start()
+        legacy.sniffed(sock, lambda s, got: server.adopt(s, got) and None,
+                       lambda s, got: legacy.Lines(service, s, got).start())
     say("stopping: what is queued committed first")
     listener.close()
     try:
@@ -665,60 +691,19 @@ def serve(home: str, parent: Optional[int] = None) -> int:
     except OSError:
         pass
     service.stop()
+    server.stop(1.0)
     say(f"stopped ({service.stats['commits']:.0f} commits, {service.stats['requests']:.0f} requests)")
     return 0
 
 
-# -------------------------------------------------------------------------------------------- started by its owners
-
-
-def spec(home: str, env: Dict[str, str], cwd: str) -> Dict[str, Any]:
-    """The supervisor's spec of the home's log service: restarted if it dies, stopped after every writer (stop_order)."""
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    env = dict(env)
-    env["PYTHONPATH"] = os.pathsep.join([root] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
-                                                  if p and p != root])
-    env.pop(ENV, None)
-    return {"name": NAME, "argv": [sys.executable, "-P", "-m", "galaxia.core.log.service", "--home", home],
-            "env": env, "cwd": cwd, "restart": "always", "stop_order": 1, "stop_wait": STOP_WAIT,
-            "log": os.path.join(homes.logs(home), LOG), "labels": {"kind": "log_service"}}
-
-
-def ensure(client: Any, home: str, env: Dict[str, str], cwd: str, wait: float = START_WAIT) -> Optional[str]:
-    """The home's log service started through the supervisor `client` reaches, unless it runs, and waited for until it
-    answers (`wait` at most) -> what to say of it, or None where it ran already and answers."""
-    from galaxia.core.clients import log as log_client
-    path = homes.log_socket(home)
-    listed = next((p for p in client.list() if p["name"] == NAME), None)
-    started = ""
-    if listed is None or listed["state"] == "exited":
-        if listed is not None:
-            client.collect(NAME)
-        try:
-            got = client.start(spec(home, env, cwd))
-            started = f" (started, pid {got['pid']})"
-        except Exception as exc:  # noqa: BLE001 - another client's (the owner's, a client sees its own alone)
-            if "runs already" not in str(exc):
-                raise
-            if log_client.ping(path):
-                return None
-    elif log_client.ping(path):
-        return None
-    end = time.time() + wait
-    while time.time() < end:
-        if log_client.ping(path):
-            return f"the log service answers at {path}{started}"
-        time.sleep(0.05)
-    return f"the log service did not answer at {path} in {wait:g} s{started}; its log: " \
-           f"{os.path.join(homes.logs(home), LOG)}"
-
-
-def main(argv=None) -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m galaxia.core.log.service")
     ap.add_argument("--home", required=True, help="Galaxia's home")
+    ap.add_argument("--socket", help="its socket (default: the home's run/log.sock)")
     ap.add_argument("--parent", type=int, default=0, help="end once this process is no longer its parent")
     a = ap.parse_args(argv)
-    return serve(os.path.abspath(os.path.expanduser(a.home)), a.parent or None)
+    home = os.path.abspath(os.path.expanduser(a.home))
+    return serve(home, a.socket, a.parent or None)
 
 
 if __name__ == "__main__":

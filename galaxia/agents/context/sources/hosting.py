@@ -1,13 +1,14 @@
-"""The context sources' host in the agent service (DESIGN.md "Steps 16-21", 3.6): each source the agent layer runs
-(found.py's `runnable`) is a process of the supervisor's, started through the client the agent service holds its
-processes through -- no change of the supervisor's: the same `start` its agents and the context server are started
-with -- restarted if it dies ("always"), and left running when the agent service restarts (taken back then, as its
-record in run/ says). For each, a thread of the host's:
+"""The context sources' host in the agent service (DESIGN.md "Steps 16-21", 3.6; "Step 22"): each source the agent
+layer runs (found.py's `runnable`) is a service declared as the groups have it on (`declared`: core/services' Service
+"source-<app>", answering once its socket takes a connection -- it speaks the apps' protocol, not utils/rpc's),
+ensured through the client the agent service holds its processes through, restarted by the supervisor if it dies
+("always"), and left running when the agent service restarts (taken back then, as its record in run/ says). For each,
+a thread of the host's:
 
-    its process       started unless it runs ("source-<app>"), with a token of its own (GALAXIA_SOURCE_TOKEN), its
-                      data folder (<home>/apps/<app>/data) and log (<home>/apps/<app>/source.log); its record written
-                      (run/source-<app>.json, 0600: socket, token, what it asks) for the context server's workers,
-                      which ask it before calls (asking.py)
+    its process       ensured ("source-<app>": started unless it runs, one of before step 22.3 replaced), with a
+                      token of its own (GALAXIA_SOURCE_TOKEN), its data folder (<home>/apps/<app>/data) and log
+                      (<home>/apps/<app>/source.log); its record written (run/source-<app>.json, 0600: socket, token,
+                      what it asks) for the context service's workers, which ask it before calls (asking.py)
     its connection    the host's, as "host": what it asks up it answered -- `events.insert {events, group}` checked
                       (types it declares; a group it is on; an event naming an agent, one of that group) and passed to
                       the log service (core's writes), `events.query` (rows of its `watches` types after a row, or one
@@ -37,6 +38,7 @@ if TYPE_CHECKING:
     from galaxia.core.log.writes import Writes
 
 from galaxia.core import home as homes
+from galaxia.core.services import Service
 
 from galaxia.agents.model.agent import GroupId
 from galaxia.agents.model.plain import as_object
@@ -67,6 +69,8 @@ FIRST_CATCH_UP = 120.0              # seconds of the log a source's first run is
                                     # results of calls the processes it takes over from may not have finished with)
 LOOK = 1.0                          # seconds between looks for new rows besides the log's feed (and at its crashes)
 STOP_WAIT = 5.0
+START_WAIT = 0.0                    # how long `ensure` waits for one it started to answer: not at all (its host
+                                    # connects as it can, CONNECT_AGAIN)
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 _DROPPED_ENV = ("GALAXIA_APP", "GALAXIA_AGENT", "GALAXIA_AGENT", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_PLATFORM",
                 "GALAXIA_CONTEXT_SOCKET")
@@ -143,35 +147,44 @@ class SourceHost:
     def _kept_token(self) -> str:
         return str(self._kept().get("token") or "")
 
+    def declared(self, token: str) -> Service:
+        """The source as core/services runs it (module doc): its command line the apps' library's, its token and data
+        folder in its environment, answering once its socket takes a connection."""
+        base = {k: v for k, v in self.h.env().items() if k not in _DROPPED_ENV}
+        sdk = os.path.join(_ROOT, "application_layer", "sdk")
+        path = os.pathsep.join([_ROOT, sdk] + [p for p in base.get("PYTHONPATH", "").split(os.pathsep)
+                                              if p and p not in (_ROOT, sdk)])
+        return Service(self.name, "galaxia_app.context_source", os.path.basename(self.socket), restart="always",
+                       stop_wait=STOP_WAIT, log=self.log_path, labels={"kind": "context_source", "app": self.s.name},
+                       argv=("--folder", self.s.folder, "--entry", self.s.entry, "--socket", self.socket, "--name",
+                             self.s.name),
+                       env={"PYTHONPATH": path, "PYTHONUNBUFFERED": "1", "GALAXIA_SOURCE_TOKEN": token,
+                            "GALAXIA_SOURCE_DATA": self.data, "GALAXIA_SOURCE_NAME": self.s.name},
+                       cwd=self.s.folder, answers="socket", start_wait=START_WAIT)
+
     def ensure(self) -> None:
+        from galaxia.core.services import declared_by, ensure
         client = self.h.supervisor()
         listed = next((p for p in client.list() if p["name"] == self.name), None)
-        if listed is not None and listed["state"] != "exited" and self._kept_token():
-            self.token = self._kept_token()
-            self.seen_restarts = listed.get("restarts") or 0
-            self._record(listed.get("pid"))
-            self.h.say(f"context source {self.s.name}: runs (pid {listed.get('pid')}), taken back")
-            return
-        if listed is not None:
-            if listed["state"] != "exited":
-                client.stop(self.name, STOP_WAIT)
-            client.collect(self.name)
-        self.token = secrets.token_hex(16)
-        env = {k: v for k, v in self.h.env().items() if k not in _DROPPED_ENV}
-        sdk = os.path.join(_ROOT, "application_layer", "sdk")
-        env["PYTHONPATH"] = os.pathsep.join([_ROOT, sdk] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
-                                                            if p and p not in (_ROOT, sdk)])
-        env.update(GALAXIA_HOME=self.h.home, PYTHONUNBUFFERED="1",
-                   GALAXIA_SOURCE_TOKEN=self.token, GALAXIA_SOURCE_DATA=self.data, GALAXIA_SOURCE_NAME=self.s.name)
+        kept = self._kept_token()
+        mine = listed is not None and listed["state"] != "exited" and bool(kept) and \
+            declared_by(listed, self.declared(kept))
+        if listed is not None and listed["state"] != "exited" and not kept:
+            client.stop(self.name, STOP_WAIT)       # (its token not known: started again with one)
+            client.wait(self.name, STOP_WAIT + 5.0)
+        self.token = kept if mine else secrets.token_hex(16)
         os.makedirs(self.data, exist_ok=True)
-        got = client.start({"name": self.name, "argv": [sys.executable, "-P", "-m", "galaxia_app.context_source",
-                                                        "--folder", self.s.folder, "--entry", self.s.entry,
-                                                        "--socket", self.socket, "--name", self.s.name],
-                            "env": env, "cwd": self.s.folder, "restart": "always", "stop_wait": STOP_WAIT,
-                            "log": self.log_path, "labels": {"kind": "context_source", "app": self.s.name}})
+        base = {k: v for k, v in self.h.env().items() if k not in _DROPPED_ENV}
+        got = ensure(self.declared(self.token), self.h.home, client, env=base)
+        if not got.started:
+            self.seen_restarts = (listed or {}).get("restarts") or 0
+            self._record(got.pid)
+            self.h.say(f"context source {self.s.name}: runs (pid {got.pid}), taken back")
+            return
         self.seen_restarts = 0
-        self._record(got.get("pid"))
-        self.h.say(f"context source {self.s.name}: started (pid {got.get('pid')}); its log {self.log_path}")
+        self._record(got.pid)
+        self.h.say(f"context source {self.s.name}: started (pid {got.pid}); its log {self.log_path}"
+                   + ("" if got.answers else f" -- {got.said}"))
 
     def _crashed(self) -> bool:
         """Whether it has died CRASHES times in CRASH_SPAN (the supervisor's count of its restarts): then stopped, and

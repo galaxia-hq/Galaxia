@@ -138,7 +138,7 @@ class KeptTest(unittest.TestCase):
             self.rows, self.asked, self.stored = [], [], 0
 
         def add(self, kind, inst, payload, app="bell"):
-            from galaxia.agents.api.types import Event
+            from galaxia.agents.protocols.agent_api import Event
             self.stored += 1                                # (when it was stored: later than any before, as ag's)
             self.rows.append(Event(row=len(self.rows) + 1, type=kind, at=f"2026-11-27T00:{self.stored:05d}",
                                    agent=None, text=None, payload=payload, properties={"app": app, "instance": inst}))

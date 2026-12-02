@@ -67,10 +67,12 @@ class LoopbackTest(unittest.TestCase):
         for live in ("parts", "hub", "settled", "_version"):
             with self.subTest(live), self.assertRaises(AttributeError):
                 getattr(self.api, live)
-        from galaxia.agents.api.calls import Calls
         from galaxia.agents.api.client import SocketAgentAPI
-        for kind in (loopback.Loopback, SocketAgentAPI):            # each the generated call, none its own words
-            self.assertEqual({n for n in loopback.CALLS if getattr(kind, n) is not getattr(Calls, n)}, set())
+        from galaxia.agents.protocols.agent_api import Client
+        for kind in (loopback.Loopback, SocketAgentAPI):            # each the generated call, none its own words --
+            own = {n for n in loopback.CALLS if getattr(kind, n) is not getattr(Client, n)}
+            self.assertEqual(own, set() if kind is loopback.Loopback else {"rings", "serve_at", "shutdown"})
+            #                                                         (but the socket's own: across connections)
         self.assertIs(local(self.api), self.local)                   # the tests' way to the agent side, only theirs
         self.assertIs(agent_parts(self.api), self.local.parts)
 

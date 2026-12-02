@@ -108,7 +108,7 @@ def _api():
 
 def start(harness: str, args: List[str], group: Optional[str], cwd: str) -> str:
     """The agent started through AgentAPI, in a terminal the supervisor holds -> its id."""
-    from galaxia.agents.api.types import StartSpec
+    from galaxia.agents.protocols.agent_api import StartSpec
     api = _api()
     spec = StartSpec(group=group or "", cwd=cwd, harness=harness)
     if args:

@@ -1,6 +1,6 @@
-// AgentAPI's types, as its answers carry them in JSON: GENERATED from galaxia/agents/api/data/agent_api.json by
-// `python -m galaxia.agents.api.generate` -- not edited by hand (`--check`, and tests/test_agent_api.py, fail when it is
-// stale). Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
+// agent_api 8.0's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
+// Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
@@ -1562,4 +1562,16 @@ export interface AppEvent {
    * changed, trees} (readings.py's touch_reading); {} for none
    */
   reading: Reading;
+}
+
+/** What the agent service says of itself as a connection attaches (`attach`). */
+export interface Attached {
+  /** how far its `rings` have gone */
+  version: Version;
+  /** under the supervisor: it ends with the platform there */
+  supervised: boolean;
+  /** when it started (epoch seconds) */
+  started: number;
+  home: string;
+  pid: number;
 }

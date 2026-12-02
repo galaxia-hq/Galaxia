@@ -1,19 +1,24 @@
-"""`galaxia start`, `stop`, `restart` and `status` on a home the supervisor runs (DESIGN.md, "Steps 16-21", 3.3): the
-supervisor (galaxia/core/supervisor/), started once for the home, runs its processes -- the log service (`log`: core's, the
-home's one writer of events, galaxia/core/log/service.py), the agent service (`agents`), which holds the agents'
-terminals there and starts the context server and the hook servers through it, and the web server (`web`), the
-platform -- each started again if it dies.
+"""`galaxia start`, `stop`, `restart` and `status` on a home the supervisor runs (DESIGN.md, "Steps 16-21", 3.3; "Step
+22", "How it runs"): the supervisor (galaxia/core/supervisor/), started once for the home, runs its processes, each
+declared by its layer as core/services runs it (`declared`) and started again if it dies -- core's log service (`log`,
+the home's one writer of events, galaxia/core/log/service.py), the agent layer's agent service (`agents`, which holds
+the agents' terminals there and ensures the hook relays and context sources as they are wanted) and context service
+(`context`, a pool's front and its workers), and the application's platform (`web`, the web server).
 
-    start(home, args)    the supervisor started if none runs, then the log service, the agent service and the web server
-                         unless they run;
-                         returns once the platform answers (its URL said; --open: the browser opened on it)
+    declared(home, ...)  the home's services, as each layer declares them: log; agents and context, each needing log;
+                         web, needing agents
+    start(home, args)    the supervisor started if none runs, then the declared services in the order of their `needs`
+                         (core/services' `start_all`: each unless it runs, one of before replaced); returns once the
+                         platform answers (its URL said; --open: the browser opened on it)
     stop(home, all)      the web server stopped -- its agents go on running in the supervisor -- or, with `all`,
                          everything: every agent ends
-    restart(home, ...)   what is named started again on the code now on disk, the rest left running: the log service,
-                         the agent service (its agents go on, taken back as it starts), the context service (its
-                         pool's front and workers), the hook servers, the web server (the default; `galaxia restart`, as update-platform.sh does) -- the
-                         log service started first wherever it does not run (an update from before it)
-    status(home)         what runs
+    restart(home, ...)   what is named started again on the code now on disk, from its declaration, the rest left
+                         running: the log service, the agent service (its agents go on, taken back as it starts), the
+                         context service (its pool's front and workers), the hook relays, the web server (the default;
+                         `galaxia restart`, as update-platform.sh does) -- the log service ensured first wherever it
+                         does not run, or runs as before its declaration (an update from before it)
+    status(home)         what runs: every declared service, a pool's workers (the keys each holds, its requests in
+                         flight), the jobs, the hook relays and context sources, and the rest the supervisor holds
 
 Where `galaxia start` is asked what a test's server is (--port 0, --ready-file, --watch-stdin, --test-control, another
 --agents, GALAXIA_AGENT_API set) or a one-off (--out, --routes, --openapi), it runs the server in its own process as
@@ -23,13 +28,14 @@ import os
 import sys
 import time
 import webbrowser
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 START_WAIT = 120.0          # how long the web server has to answer (a checkout's builds its page first)
-AGENTS_WAIT = 60.0          # how long the agent service has to listen again after a restart
+AGENTS_WAIT = 60.0          # how long the agent service has to answer again after a restart
 STOP_WAIT = 60.0            # how long a stop of everything is waited for
 FOREGROUND = ("--out", "--routes", "--openapi", "--ready-file", "--watch-stdin", "--test-control")
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"     # a test's: everything ends with its platform
+WEB = "web"
 
 
 def say(text: str) -> None:
@@ -81,54 +87,80 @@ def _url(host: str, port: int) -> str:
 
 
 def _env(home: str) -> Dict[str, str]:
-    """What the agent service and the web server run in: this command's environment less what ties it to an agent
-    (or to another supervisor), the homes named, this Galaxia first on PYTHONPATH (as client.py's start_daemon)."""
+    """What the services run in: this command's environment less what ties it to an agent (or to another supervisor),
+    the home named (core/services' `environment` puts this Galaxia first on PYTHONPATH)."""
     from galaxia.agents.api import environment
     from galaxia.core.clients import supervisor as sv
     env = sv.without_own(environment.without_agent())
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    env["PYTHONPATH"] = os.pathsep.join([root] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
-                                                  if p and p != root])
     env["GALAXIA_HOME"] = home
     return env
 
 
+# -------------------------------------------------------------------------------------------- the declared services
+
+
+def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optional[Dict[str, str]] = None) -> Any:
+    """The platform, the application layer's one service: `python -P -m application_layer.server` serving the home at
+    `host`:`port`, its agents the supervisor's agent service's (--agents supervised); asked for nothing by `ensure`
+    (an HTTP server: `_answers` looks that it is this home's), its end ending everything where the environment says
+    so (a test's)."""
+    from galaxia.core.services import Service
+    ends = (env if env is not None else os.environ).get(STOPS_WITH_PLATFORM, "") not in ("", "0")
+    return Service(WEB, "application_layer.server", "", needs=("agents",), restart="never" if ends else "always",
+                   stop_wait=30.0, log="platform.log",
+                   labels={"kind": "web", "url": _url(host, port), "host": host, "port": port, "passed": passed,
+                           "cwd": cwd},
+                   argv=("--home", home, "--host", host, "--port", str(port), "--no-open", "--agents", "supervised",
+                         *passed),
+                   cwd=cwd, answers="none", more={"ends_all": ends})
+
+
+def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port: int = 4200,
+             passed: Optional[List[str]] = None, cwd: str = "", env: Optional[Dict[str, str]] = None) -> List[Any]:
+    """The home's services, as each layer declares them (module doc), in the order `galaxia start` takes them."""
+    from galaxia.agents import service as agents
+    from galaxia.agents.context import service as context
+    from galaxia.core.log import service as log
+    return [log.declared(), agents.declared(live_updates), context.declared(home=home),
+            web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
+
+
+def _declared_named(home: str, name: str) -> Any:
+    return next(s for s in declared(home) if s.name == name)
+
+
+# -- what a test's harness starts as `galaxia start` would (application_layer/testing/serve.py)
+
+
 def agents_spec(home: str, env: Dict[str, str], cwd: str, live_updates: bool = True) -> dict:
-    from galaxia.agents.api import wire
-    return {"name": "agents", "argv": [sys.executable, "-P", "-m", "galaxia.agents.service", "--home", home]
-            + ([] if live_updates else ["--no-live-updates"]),
-            "env": env, "cwd": cwd, "restart": "always", "client": True, "stop_order": -1, "stop_wait": 30,
-            "log": wire.paths(home)["log"], "labels": {"kind": "agent_service"}}
+    from galaxia.agents import service as agents
+    from galaxia.core import services
+    return services.spec(agents.declared(live_updates), home, env, cwd)
 
 
 def web_spec(home: str, env: Dict[str, str], cwd: str, host: str, port: int, passed: List[str]) -> dict:
-    from galaxia.core import home as homes
-    ends = env.get(STOPS_WITH_PLATFORM, "") not in ("", "0")
-    return {"name": "web", "argv": [sys.executable, "-P", "-m", "application_layer.server", "--home", home, "--host",
-                                    host, "--port", str(port), "--no-open", "--agents", "supervised", *passed],
-            "env": env, "cwd": cwd, "restart": "never" if ends else "always", "ends_all": ends, "stop_wait": 30,
-            "log": os.path.join(homes.logs(home), "platform.log"),
-            "labels": {"kind": "web", "url": _url(host, port), "host": host, "port": port, "passed": passed,
-                       "cwd": cwd}}
+    from galaxia.core import services
+    return services.spec(web(home, host, port, passed, cwd, env), home, env, cwd)
 
 
-def log_service(client, home: str, env: Dict[str, str], cwd: str) -> bool:
-    """The home's log service started through the supervisor unless it runs, and waited for (core's `ensure`): whether
-    it answers -- said otherwise."""
+def log_service(client: Any, home: str, env: Dict[str, str], cwd: str) -> bool:
+    """The home's log service ensured through the supervisor (core/services' `ensure`: started unless it runs, one of
+    before its declaration replaced): whether it answers -- said otherwise."""
+    from galaxia.core import services
     from galaxia.core.log import service as log
-    said = log.ensure(client, home, env, cwd)
-    if said and "did not answer" in said:
-        say(said)
+    got = services.ensure(log.declared(), home, client, env, cwd)
+    if not got.answers:
+        say(got.said)
         return False
     return True
 
 
-def _client(home: str):
+def _client(home: str) -> Any:
     from galaxia.core.clients import supervisor as sv
     return sv.connect(home)
 
 
-def _listed(client, name: str) -> Optional[dict]:
+def _listed(client: Any, name: str) -> Optional[dict]:
     return next((p for p in client.list() if p["name"] == name), None)
 
 
@@ -156,14 +188,14 @@ def serves(url: str, home: str, timeout: float = 2.0) -> bool:
     return isinstance(said, str) and os.path.realpath(said) == os.path.realpath(home)
 
 
-def _answers(client, url: str, spec: dict, wait: float = START_WAIT) -> bool:
+def _answers(client: Any, url: str, spec: dict, wait: float = START_WAIT) -> bool:
     """Whether the web server comes to answer at `url` within `wait` -- said otherwise, with its log's end."""
     home = spec["env"]["GALAXIA_HOME"]
     end = time.time() + wait
     while time.time() < end:
         if serves(url, home):
             return True
-        p = _listed(client, "web")
+        p = _listed(client, WEB)
         if p is not None and p["state"] == "exited":
             say(f"the platform ended (exit {p['code']}) before it answered; its log, {spec['log']}:\n"
                 f"{_log_tail(spec['log'])}")
@@ -174,14 +206,15 @@ def _answers(client, url: str, spec: dict, wait: float = START_WAIT) -> bool:
 
 
 def start(home: str, rest: List[str]) -> int:
-    from galaxia.agents.api import wire
+    from galaxia.agents.api import daemon as agent_service
+    from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     host, port, opened, passed = _options(rest)
     url = _url(host, port)
     pid = sv.running(home)
-    daemon = wire.running(home)
-    if pid is None and daemon:
-        say(f"an agent daemon runs for {home} outside a supervisor (pid {daemon}): stop it first (python -m "
+    alone = agent_service.running(home)
+    if pid is None and alone:
+        say(f"an agent service runs for {home} outside a supervisor (pid {alone}): stop it first (python -m "
             f"galaxia.agents.service --home {home} --stop -- its agents end), then start again")
         return 1
     os.makedirs(home, exist_ok=True)
@@ -194,26 +227,28 @@ def start(home: str, rest: List[str]) -> int:
     client = _client(home)
     try:
         env, cwd = _env(home), os.getcwd()
-        log_service(client, home, env, cwd)         # first: every writer of events writes through it
-        agents = _listed(client, "agents")
-        if not _runs(agents):
-            client.start(agents_spec(home, env, cwd, live_updates="--no-live-updates" not in passed))
-        web = _listed(client, "web")
-        spec = web_spec(home, env, cwd, host, port, passed)
-        if _runs(web):
-            there = (web.get("labels") or {}).get("url")
+        listed = declared(home, "--no-live-updates" not in passed, host, port, passed, cwd, env)
+        running_web = _listed(client, WEB)
+        if _runs(running_web):
+            there = ((running_web or {}).get("labels") or {}).get("url")
             if there and there != url and any(a in rest for a in ("--port", "--host")):
                 say(f"the platform of {home} runs at {there}: `galaxia restart --port {port}` moves it")
                 return 1
-            url = there or url
+        got = services.start_all(listed, home, client, env, cwd)      # in the order of their needs
+        for ensured in got:
+            if ensured.service != WEB and not ensured.answers:
+                say(ensured.said)
+        web_made = services.spec(listed[-1], home, env, cwd)
+        if _runs(running_web) and not got[-1].started:
+            url = ((running_web or {}).get("labels") or {}).get("url") or url
             say(f"the platform runs already: {url} (home {home})")
         else:
-            if web is not None:
-                client.collect("web")
-            client.start(spec)
-            if not _answers(client, url, spec):
+            if not got[-1].started:
+                say(got[-1].said)
                 return 1
-            print(f"platform: {url}  (home {home}; supervisor pid {sv.running(home)}; its log: {spec['log']})",
+            if not _answers(client, url, web_made):
+                return 1
+            print(f"platform: {url}  (home {home}; supervisor pid {sv.running(home)}; its log: {web_made['log']})",
                   file=sys.stderr, flush=True)
         if opened:
             webbrowser.open(url)
@@ -232,14 +267,14 @@ def stop(home: str, everything: bool = False) -> int:
         if everything:
             client.shutdown()
         else:
-            web = _listed(client, "web")
-            if not _runs(web):
+            running_web = _listed(client, WEB)
+            if not _runs(running_web):
                 say(f"no platform runs on {home}; its agents run in the supervisor (pid {pid})")
                 return 0
-            client.stop("web")
-            client.wait("web", STOP_WAIT)
-            say(f"stopped the platform at {(web.get('labels') or {}).get('url')}; its agents go on running in the "
-                f"supervisor (pid {pid}: galaxia stop --all ends them)")
+            client.stop(WEB)
+            client.wait(WEB, STOP_WAIT)
+            say(f"stopped the platform at {((running_web or {}).get('labels') or {}).get('url')}; its agents go on "
+                f"running in the supervisor (pid {pid}: galaxia stop --all ends them)")
             return 0
     finally:
         client.close()
@@ -254,102 +289,106 @@ def stop(home: str, everything: bool = False) -> int:
 
 
 def restart(home: str, what: List[str], host: Optional[str], port: Optional[int], opened: bool) -> int:
-    """What is named started again (module doc): "web", "agents", "context", "hooks". -1: no supervisor runs."""
-    from galaxia.agents.api import wire
+    """What is named started again (module doc): "log", "agents", "context", "hooks", "web". -1: no supervisor runs."""
+    from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)
     if pid is None:
         return -1
     client = _client(home)
     code = 0
+    env, cwd = _env(home), os.getcwd()
     try:
-        if "log" not in what and not log_service(client, home, _env(home), os.getcwd()):
-            code = 1                                # (where it did not run: an update from before it)
+        if "log" not in what and not log_service(client, home, env, cwd):
+            code = 1                                # (where it did not run, or ran as before: an update from before)
         for name in what:
             if name == "log":
-                from galaxia.core.log import service as log
-                from galaxia.core import home as homes
-                from galaxia.core.clients import log as log_client
-                listed = _listed(client, log.NAME)
-                if listed is None:
-                    log_service(client, home, _env(home), os.getcwd())
-                else:
-                    client.restart(log.NAME)        # (answered at once: the new one starts once the old has ended)
-                end = time.time() + AGENTS_WAIT
-                again = False
-                while time.time() < end and not again:
-                    now = _listed(client, log.NAME)
-                    again = (listed is None or (now is not None and now["pid"] != listed["pid"]
-                                                and now["state"] == "running")) and \
-                        log_client.ping(homes.log_socket(home))
-                    if not again:
-                        time.sleep(0.05)
-                if again:
+                got = services.restart(_declared_named(home, "log"), home, client, env, cwd, wait=AGENTS_WAIT)
+                if got.answers:
                     say("the log service runs again: writes waited for it")
                 else:
-                    say(f"the log service did not answer again in {AGENTS_WAIT:g} s; its log: "
-                        f"{os.path.join(homes.logs(home), log.LOG)}")
+                    say(f"the log service did not answer again: {got.said}")
                     code = 1
-                continue
-            if name == "web":
-                web = _listed(client, "web")
-                labels = (web or {}).get("labels") or {}
-                host_now, port_now = host or labels.get("host") or "127.0.0.1", port or labels.get("port") or 4200
-                spec = web_spec(home, _env(home), labels.get("cwd") or os.getcwd(), host_now, port_now,
-                                list(labels.get("passed") or []))
-                url = _url(host_now, port_now)
-                if web is None:
-                    client.start(spec)
-                else:
-                    client.restart("web", spec)
-                say(f"restarting the platform at {url}: its agents go on running")
-                time.sleep(0.3)
-                if not _answers(client, url, spec):
+            elif name == WEB:
+                if not _restart_web(client, home, env, host, port, opened):
                     code = 1
-                    continue
-                say(f"the platform runs again at {url}; reload the open page for its new script")
-                if opened:
-                    webbrowser.open(url)
             elif name == "agents":
-                before = wire.running(home)
-                client.restart("agents")
-                end = time.time() + AGENTS_WAIT
-                while time.time() < end:
-                    now = wire.running(home)
-                    if now and now != before and os.path.exists(wire.paths(home)["socket"]):
-                        break
-                    time.sleep(0.05)
-                else:
-                    say(f"the agent service did not start again in {AGENTS_WAIT:g} s; its log: {wire.paths(home)['log']}")
+                from galaxia.agents import service as agents
+                listed = _listed(client, agents.NAME)
+                live = ((listed or {}).get("labels") or {}).get("live_updates") is not False
+                got = services.restart(agents.declared(live), home, client, env, cwd, wait=AGENTS_WAIT)
+                if not got.answers:
+                    say(f"the agent service did not start again: {got.said}")
                     code = 1
                     continue
-                say(f"the agent service runs again (pid {wire.running(home)}): its agents went on, taken back")
+                say(f"the agent service runs again (pid {got.pid}): its agents went on, taken back")
             elif name == "context":
                 if not context_service(client, home):
                     code = 1
             elif name == "hooks":
-                names = [p["name"] for p in client.list() if _runs(p) and
-                         (p.get("labels") or {}).get("kind") == "hook_server"]
-                for n in names:
-                    client.restart(n)
+                from galaxia.agents.harnesses.hook_servers import HookServers
+                with _as_client(client):
+                    names = HookServers(home).declare_again(client)
                 say(f"restarted {', '.join(names) or 'nothing (none runs)'}")
     finally:
         client.close()
     return code
 
 
-def context_service(client, home: str) -> bool:
+class _as_client:
+    """The supervisor's client this command holds, as the one the agent layer's code starts its processes through
+    (galaxia/core/clients/supervisor.py's `use`), for as long as it is in the `with`."""
+
+    def __init__(self, client: Any):
+        self.client = client
+
+    def __enter__(self) -> Any:
+        from galaxia.core.clients import supervisor as sv
+        self.before = sv.current()
+        sv.use(self.client)
+        return self.client
+
+    def __exit__(self, *_: Any) -> None:
+        from galaxia.core.clients import supervisor as sv
+        sv.use(self.before)
+
+
+def _restart_web(client: Any, home: str, env: Dict[str, str], host: Optional[str], port: Optional[int],
+                 opened: bool) -> bool:
+    """The web server started again on the code now on disk, from its declaration: where it listens (`host`, `port`,
+    else as it does), its options passed on as they were; waited for until it answers."""
+    from galaxia.core import services
+    running_web = _listed(client, WEB)
+    labels = (running_web or {}).get("labels") or {}
+    host_now, port_now = host or labels.get("host") or "127.0.0.1", port or labels.get("port") or 4200
+    made = web(home, host_now, int(port_now), list(labels.get("passed") or []), labels.get("cwd") or os.getcwd(), env)
+    spec = services.spec(made, home, env, made.cwd)
+    url = _url(host_now, int(port_now))
+    if running_web is None:
+        client.start(spec)
+    else:
+        client.restart(WEB, spec)
+    say(f"restarting the platform at {url}: its agents go on running")
+    time.sleep(0.3)
+    if not _answers(client, url, spec):
+        return False
+    say(f"the platform runs again at {url}; reload the open page for its new script")
+    if opened:
+        webbrowser.open(url)
+    return True
+
+
+def context_service(client: Any, home: str) -> bool:
     """The context service started again on the code now on disk (galaxia/agents/context/service.py): its pool's front
     and workers stopped -- what they have read answered first; a call cut off goes out unmanaged, logged as a gap --
     and the declared service started in their place (or in place of the context server of before step 22.2, whatever
     its spec); waited for until it answers. Whether it does."""
     from galaxia.agents.context import service as context
-    from galaxia.core.services import ensure, stop
-    declared = context.declared(home=home)
-    stop(declared, client)
-    got = ensure(declared, home, client)
+    from galaxia.core.services import restart as restart_service
+    made = context.declared(home=home)
+    got = restart_service(made, home, client)
     if got.answers:
-        say(f"the context service runs again ({declared.pool.workers if declared.pool else 1} workers): "
+        say(f"the context service runs again ({made.pool.workers if made.pool else 1} workers): "
             f"{got.said or 'it answers'}")
     else:
         say(got.said)
@@ -357,7 +396,10 @@ def context_service(client, home: str) -> bool:
 
 
 def status(home: str) -> Optional[Dict[str, object]]:
-    """What the supervisor runs for the home, or None where none runs."""
+    """What the supervisor runs for the home, or None where none runs: {pid, processes (the supervisor's list),
+    services (core/services' Running records: every declared service -- "absent" where it does not run -- a pool's
+    workers with their keys and requests in flight, the jobs, the hook relays and context sources)}."""
+    from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)
     if pid is None:
@@ -365,6 +407,7 @@ def status(home: str) -> Optional[Dict[str, object]]:
     client = _client(home)
     try:
         listed = client.list()
+        running = services.status(client, declared(home))
     finally:
         client.close()
-    return {"pid": pid, "processes": listed}
+    return {"pid": pid, "processes": listed, "services": running}

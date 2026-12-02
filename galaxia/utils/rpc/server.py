@@ -56,7 +56,7 @@ from collections import deque
 from typing import Any, Callable, Deque, Dict, Hashable, Iterator, List, Mapping, Optional, Protocol, Set, Union, cast
 
 from . import frames
-from .errors import Error, Invalid, Mismatch, Refused, TimedOut, Unavailable, failure, raised
+from .errors import Error, Invalid, Mismatch, Refused, Unavailable, failure, raised
 from .frames import Header
 from .interface import Interface, Op, compatible
 from .link import Link
@@ -127,15 +127,7 @@ class Request:
     def ask(self, op: str, args: Optional[Mapping[str, Any]] = None, timeout: Optional[float] = 30.0) -> Any:
         """`op` of its client's -- a call back, over the connection it came by -- answered (its value). Raises the
         error it is answered with; Lost: the connection ends first; TimedOut after `timeout` seconds."""
-        waiting = self.link.ask(op, frames.dumps(args) if args else b"")
-        try:
-            header, body = self.link.wait(waiting, timeout)
-        except Exception:
-            self.link.cancel(waiting.id)
-            raise TimedOut(f"{op}: no answer in {timeout:g} s") from None
-        if header.get("feed"):
-            self.link.cancel(waiting.id)
-            raise Invalid(f"{op}: a call back is answered by a value, not a feed")
+        header, body = self.link.call(op, frames.dumps(args) if args else b"", timeout)
         if "error" in header:
             raise raised(header)
         return frames.loads(body)
@@ -361,14 +353,24 @@ class Lanes:
 # -------------------------------------------------------------------------------------------- answering
 
 
+def _not_served(name: str) -> Handler:
+    def refuse(**_: Any) -> Any:
+        raise Invalid(f"{name} is declared, not served yet")
+    return refuse
+
+
 def _handlers(interface: Optional[Interface], handlers: Handlers) -> Dict[str, Handler]:
     if isinstance(handlers, collections.abc.Mapping):
         table = dict(cast(Mapping[str, Handler], handlers))
     elif interface is None:
         raise ValueError("handlers with no interface: a mapping of op to function")
     else:
-        table = {name: getattr(handlers, name) for name in interface.ops if callable(getattr(handlers, name, None))}
+        table = {name: getattr(handlers, name) for name, op in interface.ops.items()
+                 if op.served and callable(getattr(handlers, name, None))}
     if interface is not None:
+        for name, op in interface.ops.items():
+            if not op.served:
+                table.setdefault(name, _not_served(name))
         missing = sorted(set(interface.ops) - set(table))
         extra = sorted(set(table) - set(interface.ops))
         if missing or extra:
@@ -382,8 +384,8 @@ class Answerer:
     """Requests answered by their handlers (module doc): a server's, and a client's that answers calls back."""
 
     def __init__(self, interface: Optional[Interface], handlers: Handlers, check_answers: bool = False,
-                 done: Optional[Callable[[Request], None]] = None):
-        self.interface, self.check_answers, self.done = interface, check_answers, done
+                 done: Optional[Callable[[Request], None]] = None, check_args: bool = True):
+        self.interface, self.check_answers, self.done, self.check_args = interface, check_answers, done, check_args
         self.handlers = _handlers(interface, handlers)
 
     def op(self, name: str) -> Optional[Op]:
@@ -414,7 +416,7 @@ class Answerer:
                 raise Refused(f"{request.op} is not for {request.caller or 'this caller'} to make",
                               {"callers": list(op.callers)})
             args = request.args
-            if op is not None and self.interface is not None:
+            if op is not None and self.interface is not None and self.check_args:
                 args = self.interface.args(op, args)
             elif not isinstance(args, dict):
                 raise Invalid(f"{request.op}: its arguments are an object")
@@ -491,9 +493,10 @@ class Server:
                  lanes: Optional[LanePolicy] = None, caller: Optional[Caller] = None,
                  hello: Optional[Dict[str, Any]] = None, check_answers: bool = False, linger: float = LINGER,
                  body_limit: int = frames.BODY_LIMIT, max_connections: int = MAX_CONNECTIONS,
-                 thread_end: Optional[Callable[[], None]] = None, relays: bool = False, name: str = "rpc"):
+                 thread_end: Optional[Callable[[], None]] = None, relays: bool = False, check_args: bool = True,
+                 name: str = "rpc"):
         self.path, self.interface, self.name, self.relays = path, interface, name, relays
-        self.answerer = Answerer(interface, handlers, check_answers, done=self._done)
+        self.answerer = Answerer(interface, handlers, check_answers, done=self._done, check_args=check_args)
         self.caller = caller or default_caller(interface)
         self.extra = dict(hello or {})
         self.body_limit, self.max_connections = body_limit, max_connections
@@ -740,5 +743,6 @@ class Server:
 
 def serve(path: str, interface: Optional[Interface], handlers: Handlers, **options: Any) -> Server:
     """`handlers` serving `interface` on the Unix socket `path` (made 0600; one there already replaced), started.
-    Options: Server's (lanes, caller, hello, check_answers, linger, body_limit, max_connections, thread_end, name)."""
+    Options: Server's (lanes, caller, hello, check_answers, linger, body_limit, max_connections, thread_end,
+    relays, check_args -- False: a request's arguments handed on as they came, unchecked, no default put in -- name)."""
     return Server(path, interface, handlers, **options).start()

@@ -1,6 +1,7 @@
 {
- "$schema": "./agent_api.schema.json",
- "protocol": 7,
+ "interface": "agent_api",
+ "version": "8.0",
+ "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service.py) on the home's run/galaxia.sock, utils/rpc's frames; its client the platform's (galaxia/agents/api/client.py). A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) is 8.0 here: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`).",
  "groups": {
   "agents": "Agents",
   "terminal": "An agent's terminal",
@@ -9,7 +10,11 @@
   "app_events": "Apps' events",
   "settings": "Settings, identity",
   "feeds": "Feeds",
-  "lifecycle": "The agent side's own life (transitional)"
+  "lifecycle": "The agent side's own life (transitional)",
+  "service": "The agent service's own: a connection attached, left, and what it is told"
+ },
+ "callers": {
+  "platform": "the application layer's platform: every call; its hello names the services it answers (`callbacks`)"
  },
  "errors": {
   "error": {
@@ -48,6 +53,7 @@
   },
   "StatusCode": {
    "doc": "What an agent is doing. Only what the agent layer knows: whether the person has seen a finished turn (Finished) or kept the agent for later (Saved) is the application layer's to add.",
+   "class": true,
    "enum": [
     {
      "value": "starting",
@@ -89,6 +95,7 @@
   },
   "Driver": {
    "doc": "What holds an agent's process.",
+   "class": true,
    "enum": [
     {
      "value": "terminal",
@@ -102,6 +109,7 @@
   },
   "ContextSize": {
    "doc": "How much of its model's context an agent's conversation takes: its tokens, of the model's limit.",
+   "class": true,
    "fields": [
     {
      "name": "tokens",
@@ -119,6 +127,7 @@
   },
   "AgentSummary": {
    "doc": "An agent as a list shows it.",
+   "class": true,
    "fields": [
     {
      "name": "agent",
@@ -186,6 +195,7 @@
   },
   "AgentTerminal": {
    "doc": "What the terminal the platform runs for an agent shows (`AgentNow`'s): whether it has one open, the dialog its screen shows that no hook reported (its driver's, as seen: title, question, lines, options, cursor, menu, since), what its message box shows since a key that stops a turn was typed (harness_kit's Box: \"empty\", \"holds\"; None: not known, or no such key the last typed), and when that key, and any key, were last typed there.",
+   "class": true,
    "fields": [
     {
      "name": "open",
@@ -224,6 +234,7 @@
   },
   "AgentNow": {
    "doc": "What is an agent's now and not an event: its status in the page's words and its state's own code, how its turn stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal shows. `agent_now` answers it as the home lists the agent (the view's home.py `now_of`): its state read with the runtime's row and what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its state alone (the view's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.",
+   "class": true,
    "fields": [
     {
      "name": "agent",
@@ -395,6 +406,7 @@
   },
   "Harness": {
    "doc": "A harness an agent can run on here (`harnesses`): one the home can start -- ag's config.toml has an entry for it whose command is on the PATH.",
+   "class": true,
    "fields": [
     {
      "name": "name",
@@ -428,6 +440,7 @@
   },
   "ToolServer": {
    "doc": "A tool server the application gives the agents it starts: an MCP server, or, for a harness that takes none, what its agent is told instead.",
+   "class": true,
    "fields": [
     {
      "name": "name",
@@ -448,6 +461,7 @@
   },
   "Hook": {
    "doc": "What an agent's harness runs at a point of its own (`when`): a url asked, or a command run, with what the harness says of it -- an edit's guard (contributions.py's EDIT), which may refuse the edit.",
+   "class": true,
    "fields": [
     {
      "name": "when",
@@ -470,6 +484,7 @@
   },
   "PollerSpec": {
    "doc": "A poller the application gives ag for a group: its name, the class ag loads, its arguments.",
+   "class": true,
    "fields": [
     {
      "name": "name",
@@ -491,6 +506,7 @@
   },
   "Contributions": {
    "doc": "What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it, and its pollers for ag.",
+   "class": true,
    "fields": [
     {
      "name": "tools",
@@ -522,6 +538,7 @@
   },
   "StartSpec": {
    "doc": "How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role (a coordinator, whose scope is then set: `set_scope`), and what it is given.",
+   "class": true,
    "fields": [
     {
      "name": "group",
@@ -593,6 +610,7 @@
   },
   "Started": {
    "doc": "What `start` answers: the new agent, and the version it appears at.",
+   "class": true,
    "fields": [
     {
      "name": "agent",
@@ -606,6 +624,7 @@
   },
   "Sent": {
    "doc": "What `send` answers: the version the message appears at, and whether it waits for the agent's turn to end.",
+   "class": true,
    "fields": [
     {
      "name": "v",
@@ -620,6 +639,7 @@
   },
   "Renamed": {
    "doc": "What `rename` answers: the name as kept, and what came of it in the harness's own store and terminal.",
+   "class": true,
    "fields": [
     {
      "name": "v",
@@ -656,6 +676,7 @@
   },
   "ModelSet": {
    "doc": "What `set_model` answers: the version, and what ag says the model now runs on.",
+   "class": true,
    "fields": [
     {
      "name": "v",
@@ -671,6 +692,7 @@
   },
   "Change": {
    "doc": "One change in the `changes` feed: a record of a kind (an agent, a group, a job) set or deleted, at a version.",
+   "class": true,
    "fields": [
     {
      "name": "v",
@@ -700,6 +722,7 @@
   },
   "Event": {
    "doc": "One event of ag's log: its row, type, time, the agent whose channel it is in, its text and payload, and the properties ag keeps beside it -- and, as `events` answers it, a conversation's event as its harness's rules read it (`parts`) and where its bodies were cut (`cut`).",
+   "class": true,
    "fields": [
     {
      "name": "row",
@@ -766,6 +789,7 @@
   },
   "Cut": {
    "doc": "Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: [\"parts\", 3, \"text\"]), its whole size (a string's characters, a list's items) and how much of it was kept. `event_body` answers it whole.",
+   "class": true,
    "fields": [
     {
      "name": "path",
@@ -785,6 +809,7 @@
   },
   "Withdrawn": {
    "doc": "An event of the agent's ag withdrew: stored for a model call hung up on (Esc) and not sent again -- in no context since. `read`: the call's read (None: not known); `at`: when.",
+   "class": true,
    "fields": [
     {
      "name": "row",
@@ -808,6 +833,7 @@
   },
   "Read": {
    "doc": "One model call of the agent's, as ag's read log has it: its id, when ag read its context, and the row of the event it answered (the newest it carried).",
+   "class": true,
    "fields": [
     {
      "name": "id",
@@ -830,6 +856,7 @@
   },
   "EventPage": {
    "doc": "A page of an agent's events (`events`): those from row `first` on, oldest first; `next` the cursor -- every event of the agent from `first` to it is in this page -- and `more` whether more came before the page's end (past its limit: read on from `next`); `newest` the database's newest row when it was read, which bounds it; `remade` a database with fewer rows than the cursor (made again: read it from its start). With them what changes in place, whole: the agent's events withdrawn now; and its model calls after the read cursor asked (`reads_next` the cursor on, `reads_more` more past the limit).",
+   "class": true,
    "fields": [
     {
      "name": "events",
@@ -888,6 +915,7 @@
   },
   "Ring": {
    "doc": "A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any of its agents), `what` it was -- \"list\" (what the list shows besides its agents' records), \"file\" (a group's files), what ag wrote (\"events\", \"counts\", ...), or \"\" (the agent layer's own) -- at version `v`.",
+   "class": true,
    "fields": [
     {
      "name": "v",
@@ -916,6 +944,7 @@
   },
   "Scope": {
    "doc": "Whom a coordinator agent coordinates: every agent of the home's groups (`all`), the agents of some groups (`groups`), some agents (`agents`, by id) -- `label` the application's name for it, which agents are told.",
+   "class": true,
    "fields": [
     {
      "name": "all",
@@ -945,6 +974,7 @@
   },
   "Covering": {
    "doc": "A coordinator agent whose scope covers an agent (`covering`): its id and its scope.",
+   "class": true,
    "fields": [
     {
      "name": "coordinator",
@@ -958,6 +988,7 @@
   },
   "App": {
    "doc": "An app the application runs.",
+   "class": true,
    "frozen": true,
    "fields": [
     {
@@ -985,6 +1016,7 @@
   },
   "AppInstance": {
    "doc": "One opened copy of an app, in a group.",
+   "class": true,
    "frozen": true,
    "fields": [
     {
@@ -1035,6 +1067,7 @@
   },
   "AppAgent": {
    "doc": "A new instance of an app, and the agent it started to work with it.",
+   "class": true,
    "frozen": true,
    "fields": [
     {
@@ -1058,6 +1091,7 @@
   },
   "GroupMade": {
    "doc": "A new group, made after what the user called it (a folder made a group of its own, or one made on the list): `group` its name as ag took it, `title` what the user called it -- the same, where ag took that.",
+   "class": true,
    "tag": "group_made",
    "frozen": true,
    "fields": [
@@ -1073,6 +1107,7 @@
   },
   "AgentsMoved": {
    "doc": "Agents moved from the group `source` into `group`: by a move, a folder made a group of its own, an agent taken out of every group (`group` its group of one, \"self:<channel>\") or back. The rest of each one's task went with it, and the apps of its task or folder. Told once ag's records and the agent layer's own rows have them in `group`.",
+   "class": true,
    "tag": "agents_moved",
    "frozen": true,
    "fields": [
@@ -1117,6 +1152,7 @@
   },
   "GroupMerged": {
    "doc": "The group `source` merged into `group`: every agent of it `group`'s, its apps moved or closed for `group`'s own one (`replaced`, as AgentsMoved's), and `source` gone from the list.",
+   "class": true,
    "tag": "group_merged",
    "frozen": true,
    "fields": [
@@ -1163,7 +1199,6 @@
   },
   "Name": {
    "doc": "An agent's name (the view's agents.py `names_of`): the reader's (`by` \"user\"), else its harness's own, or the platform's.",
-   "dict": true,
    "fields": [
     {
      "name": "text",
@@ -1179,7 +1214,6 @@
   },
   "Recap": {
    "doc": "What its harness said it did while the user was away (its recap), cut to a line.",
-   "dict": true,
    "fields": [
     {
      "name": "text",
@@ -1195,7 +1229,6 @@
   },
   "Holder": {
    "doc": "The process that has its session open (ag's launcher, its calls).",
-   "dict": true,
    "fields": [
     {
      "name": "pid",
@@ -1217,7 +1250,6 @@
   },
   "AskOption": {
    "doc": "An option of a question, as its harness recorded it.",
-   "dict": true,
    "fields": [
     {
      "name": "label",
@@ -1235,7 +1267,6 @@
   },
   "AskQuestion": {
    "doc": "A question of an ask: its title, words, whether several options may be picked, the options.",
-   "dict": true,
    "fields": [
     {
      "name": "id",
@@ -1267,7 +1298,6 @@
   },
   "AskView": {
    "doc": "What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them.",
-   "dict": true,
    "fields": [
     {
      "name": "id",
@@ -1392,7 +1422,6 @@
   },
   "AnswerShown": {
    "doc": "The last answer typed from the page to what an agent asked, as the runtime says it (the model's Answered's `said`): the call answered, the answer in a few words, what its harness's result for the call will hold, when; and once a permission's dialog was seen closed, when.",
-   "dict": true,
    "fields": [
     {
      "name": "call",
@@ -1427,7 +1456,6 @@
   },
   "AnswerNow": {
    "doc": "The last answer typed from the page to what an agent asked, with what its harness made of it: its result for the call (clipped; None: none yet) and whether that holds what was picked (None: not known yet).",
-   "dict": true,
    "fields": [
     {
      "name": "call",
@@ -1474,7 +1502,6 @@
   },
   "StoppedNow": {
    "doc": "How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on -- when, its words, its HTTP status -- or cut off at a time alone.",
-   "dict": true,
    "fields": [
     {
      "name": "kind",
@@ -1504,7 +1531,6 @@
   },
   "FailingNow": {
    "doc": "Its model calls failing, retried (the reducer's `trouble`): since when, how often, the latest's error, whether it is retried.",
-   "dict": true,
    "fields": [
     {
      "name": "at",
@@ -1536,7 +1562,6 @@
   },
   "TaskRunning": {
    "doc": "A task its harness runs in the background (the reducer's), with its last sign of life.",
-   "dict": true,
    "fields": [
     {
      "name": "id",
@@ -1594,7 +1619,6 @@
   },
   "TakenBackNow": {
    "doc": "The message its harness put back in its box, stopped (Esc) before any of its answer came: its words, when, and when ag read the call before.",
-   "dict": true,
    "fields": [
     {
      "name": "text",
@@ -1614,7 +1638,6 @@
   },
   "TurnStop": {
    "doc": "How its harness's record says the turn stopped, where that ended it (the reducer's `stop`): how, when, its error and HTTP status.",
-   "dict": true,
    "fields": [
     {
      "name": "how",
@@ -1640,7 +1663,6 @@
   },
   "StateWords": {
    "doc": "The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its harness.",
-   "dict": true,
    "fields": [
     {
      "name": "code",
@@ -1679,7 +1701,6 @@
   },
   "Shown": {
    "doc": "A dialog an agent's terminal shows that no hook reported (its driver's, as seen): its title, question, lines, options, the one its cursor is on, whether it is a menu shown as it starts, since when, and the options its harness ends after to update itself.",
-   "dict": true,
    "fields": [
     {
      "name": "title",
@@ -1739,7 +1760,6 @@
   },
   "SentShown": {
    "doc": "A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when.",
-   "dict": true,
    "fields": [
     {
      "name": "cid",
@@ -1759,7 +1779,6 @@
   },
   "SessionRow": {
    "doc": "An agent started from the platform, as AgentAPI's `session` and `sessions` give it (the view's agents.py `session_of`): its row under the table's names -- its role as AgentAPI says it, an app's attachment as its JSON -- and, where a runtime runs, what it holds of it now.",
-   "dict": true,
    "fields": [
     {
      "name": "session_id",
@@ -1920,7 +1939,6 @@
   },
   "AgentRecord": {
    "doc": "An agent as the home lists it (the view's home.py: agents.py's `agents_of`, or the home's index, with the sessions started here and every agent's status): its events and model calls and their sizes, its process, its name, harness and last message; its session, if the platform started it; its status and what it came of. One started here with no event yet is listed all the same, without what only its events say (`pid`, `alive`, `said_at`).",
-   "dict": true,
    "fields": [
     {
      "name": "channel",
@@ -2133,7 +2151,6 @@
   },
   "AppRecord": {
    "doc": "A record the app host kept of one of a group's app instances (the view's agents.py `app_records`): its type, app, instance and payload.",
-   "dict": true,
    "fields": [
     {
      "name": "type",
@@ -2159,7 +2176,6 @@
   },
   "GroupRecord": {
    "doc": "A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its config's time), last active, last changed; the records its app instances' host kept, where asked for.",
-   "dict": true,
    "fields": [
     {
      "name": "name",
@@ -2218,7 +2234,6 @@
   },
   "HookServer": {
    "doc": "A hook server ag started that still runs.",
-   "dict": true,
    "fields": [
     {
      "name": "port",
@@ -2242,7 +2257,6 @@
   },
   "PlanChoice": {
    "doc": "A way to take a plan its harness proposed.",
-   "dict": true,
    "fields": [
     {
      "name": "id",
@@ -2266,7 +2280,6 @@
   },
   "PlanChange": {
    "doc": "How a reader asks for a change to the plan.",
-   "dict": true,
    "fields": [
     {
      "name": "label",
@@ -2282,7 +2295,6 @@
   },
   "AskSays": {
    "doc": "How a reader answers what a harness asks: its words, the ways to take a plan.",
-   "dict": true,
    "fields": [
     {
      "name": "plan_verb",
@@ -2306,7 +2318,6 @@
   },
   "StoppedSays": {
    "doc": "A harness's words for a turn stopped short: the mark before them, an interruption, an error (with its HTTP status, `{status}`, when known), and other reasons, by their names.",
-   "dict": true,
    "fields": [
     {
      "name": "lead",
@@ -2336,7 +2347,6 @@
   },
   "ReplyBlock": {
    "doc": "A block its model writes in a reply that its terminal draws apart (a proposed plan, say).",
-   "dict": true,
    "fields": [
     {
      "name": "open",
@@ -2354,7 +2364,6 @@
   },
   "SaveKind": {
    "doc": "What History can save where a harness reads it, of one kind: where, and whether the user may save it (true), else why not.",
-   "dict": true,
    "fields": [
     {
      "name": "where",
@@ -2369,7 +2378,6 @@
   },
   "HarnessInfo": {
    "doc": "What the page shows of a harness (its plugin's info): its label and mark, what it can do, how it words a stop or a question, where it keeps memory, what History saves for it.",
-   "dict": true,
    "fields": [
     {
      "name": "label",
@@ -2431,7 +2439,6 @@
   },
   "HomeRead": {
    "doc": "Every group and its agents, at once (the view's home.py `home`): the hook servers ag started, what each harness is, the harness taken for an agent that names none.",
-   "dict": true,
    "fields": [
     {
      "name": "home",
@@ -2476,7 +2483,6 @@
   },
   "Failed": {
    "doc": "A read's answer where it has none to give: the group has no database yet, or nothing is stored.",
-   "dict": true,
    "fields": [
     {
      "name": "error",
@@ -2486,7 +2492,6 @@
   },
   "Item": {
    "doc": "An item of a context (the view's reads.py `context`), or one the next call will carry: an event, ag's made item, a preamble's part -- its kind's group, its size and text (`clipped`: how much more there is).",
-   "dict": true,
    "fields": [
     {
      "name": "position",
@@ -2536,7 +2541,6 @@
   },
   "ReadSizes": {
    "doc": "A model call ag answered (a read) and its sizes.",
-   "dict": true,
    "fields": [
     {
      "name": "read_id",
@@ -2607,7 +2611,6 @@
   },
   "TypedText": {
    "doc": "What the user wrote to the session as it worked, or sent between turns (the store's agent_records.py `typed`).",
-   "dict": true,
    "fields": [
     {
      "name": "text",
@@ -2638,7 +2641,6 @@
   },
   "AgentTask": {
    "doc": "A task ag made of the agent's history.",
-   "dict": true,
    "fields": [
     {
      "name": "index",
@@ -2684,7 +2686,6 @@
   },
   "BuildRun": {
    "doc": "A build of the agent's history (an analysis): why it started, how long it took, how it ended.",
-   "dict": true,
    "fields": [
     {
      "name": "build_id",
@@ -2728,7 +2729,6 @@
   },
   "TaskCheck": {
    "doc": "A check of whether a message began a new task.",
-   "dict": true,
    "fields": [
     {
      "name": "row_id",
@@ -2764,7 +2764,6 @@
   },
   "LlmRow": {
    "doc": "ag's own model calls for the agent, for one purpose.",
-   "dict": true,
    "fields": [
     {
      "name": "purpose",
@@ -2808,7 +2807,6 @@
   },
   "LlmTotal": {
    "doc": "ag's own model calls for the agent, all told.",
-   "dict": true,
    "fields": [
     {
      "name": "calls",
@@ -2838,7 +2836,6 @@
   },
   "LlmCall": {
    "doc": "One of ag's own model calls for the agent.",
-   "dict": true,
    "fields": [
     {
      "name": "purpose",
@@ -2870,7 +2867,6 @@
   },
   "Llm": {
    "doc": "ag's own model calls for the agent, by what they were for.",
-   "dict": true,
    "fields": [
     {
      "name": "by_purpose",
@@ -2892,7 +2888,6 @@
   },
   "UsageEntry": {
    "doc": "One kind of what all calls sent, added up.",
-   "dict": true,
    "fields": [
     {
      "name": "group",
@@ -2914,7 +2909,6 @@
   },
   "Usage": {
    "doc": "Every item every call of the agent sent, added up by kind (the view's reads.py `_usage`).",
-   "dict": true,
    "fields": [
     {
      "name": "tokens",
@@ -2946,7 +2940,6 @@
   },
   "AgentDetail": {
    "doc": "One agent over time (`detail`; the view's reads.py `agent`): its calls and their sizes, what is pending, what the user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent.",
-   "dict": true,
    "fields": [
     {
      "name": "gatherer",
@@ -3025,7 +3018,6 @@
   },
   "ReadItems": {
    "doc": "The context a call sent (`read`; the view's reads.py `context`), in order; what the harness sent besides its messages (`preamble`).",
-   "dict": true,
    "fields": [
     {
      "name": "read_id",
@@ -3077,7 +3069,6 @@
   },
   "KindSize": {
    "doc": "The items of one kind a read put in its context, and their size.",
-   "dict": true,
    "fields": [
     {
      "name": "name",
@@ -3095,7 +3086,6 @@
   },
   "GroupSize": {
    "doc": "The items of one group of kinds a read put in its context, by kind.",
-   "dict": true,
    "fields": [
     {
      "name": "group",
@@ -3119,7 +3109,6 @@
   },
   "ReadByKind": {
    "doc": "What a read put in its context, by kind (`read_by_kind`; the view's reads.py `read`).",
-   "dict": true,
    "fields": [
     {
      "name": "read_id",
@@ -3151,7 +3140,6 @@
   },
   "HistoryItem": {
    "doc": "An event of an agent's own history (the view's reads.py `history`): its type (`name`), size, time and text (`clipped`: how much more there is); after its newest, what is pending, as a context lists it.",
-   "dict": true,
    "fields": [
     {
      "name": "row_id",
@@ -3204,7 +3192,6 @@
   },
   "AgentHistory": {
    "doc": "An agent's own events from a row (`agent_history`); `more` counts the rest.",
-   "dict": true,
    "fields": [
     {
      "name": "first_row",
@@ -3230,7 +3217,6 @@
   },
   "ToolCall": {
    "doc": "A call a script makes (codex's code mode), as its harness's rules read it.",
-   "dict": true,
    "fields": [
     {
      "name": "name",
@@ -3254,7 +3240,6 @@
   },
   "PartSaid": {
    "doc": "What its harness's rules read of a note: its kind, and the detail of it.",
-   "dict": true,
    "fields": [
     {
      "name": "kind",
@@ -3268,7 +3253,6 @@
   },
   "Spawned": {
    "doc": "The agent a result says a call spawned: its id, name, and whether it runs on after.",
-   "dict": true,
    "fields": [
     {
      "name": "id",
@@ -3286,7 +3270,6 @@
   },
   "Part": {
    "doc": "A part of an event, as its harness's rules read it, whatever harness wrote it (the view's parts.py `parts`), by `kind`: \"text\" (`role`: user, assistant, system), \"thinking\" (\"\" when encrypted), \"call\" (`id`, `name`, `input`; what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), \"result\" (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), \"note\" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that loaded it.",
-   "dict": true,
    "fields": [
     {
      "name": "kind",
@@ -3392,7 +3375,6 @@
   },
   "EventInParts": {
    "doc": "One event in parts, as the transcript shows it (`event_parts`; the view's parts.py `event_parts`).",
-   "dict": true,
    "fields": [
     {
      "name": "row_id",
@@ -3412,7 +3394,6 @@
   },
   "TranscriptItem": {
    "doc": "An event of the transcript: stored (its row), or pending (none).",
-   "dict": true,
    "fields": [
     {
      "name": "row_id",
@@ -3440,7 +3421,6 @@
   },
   "Transcript": {
    "doc": "An agent's transcript (`transcript`): its events, oldest first; whether it has earlier ones, and whether these reach its newest.",
-   "dict": true,
    "fields": [
     {
      "name": "items",
@@ -3460,7 +3440,6 @@
   },
   "StoredEvent": {
    "doc": "An event as stored (`stored_events`): its row, agent, type, time as stored (ISO text), size, text and payload, parsed.",
-   "dict": true,
    "fields": [
     {
      "name": "row_id",
@@ -3502,7 +3481,6 @@
   },
   "GroupEvent": {
    "doc": "An event of a group, light (the view's group.py `events`): its row, agent, type, size, time and a preview of its words.",
-   "dict": true,
    "fields": [
     {
      "name": "row_id",
@@ -3536,7 +3514,6 @@
   },
   "GroupEvents": {
    "doc": "A group's events after a row (`group_events`), and whether more came past the limit.",
-   "dict": true,
    "fields": [
     {
      "name": "events",
@@ -3552,7 +3529,6 @@
   },
   "FoundEvent": {
    "doc": "An event whose words hold a query (the view's group.py `find`): its row, its words around the first match, and whether they go on before and after.",
-   "dict": true,
    "fields": [
     {
      "name": "row_id",
@@ -3574,7 +3550,6 @@
   },
   "Found": {
    "doc": "The events whose words hold a query (`find`), and whether there were more.",
-   "dict": true,
    "fields": [
     {
      "name": "hits",
@@ -3590,7 +3565,6 @@
   },
   "GroupTask": {
    "doc": "A task ag made of an agent's history (the view's tasks.py), from its first row.",
-   "dict": true,
    "fields": [
     {
      "name": "channel",
@@ -3628,7 +3602,6 @@
   },
   "BuildState": {
    "doc": "How an agent's latest build of its own history stands, and the user messages since.",
-   "dict": true,
    "fields": [
     {
      "name": "since",
@@ -3680,7 +3653,6 @@
   },
   "GroupTasks": {
    "doc": "Each agent's tasks (`tasks`), oldest first, and its latest build.",
-   "dict": true,
    "fields": [
     {
      "name": "tasks",
@@ -3698,7 +3670,6 @@
   },
   "PickedEvent": {
    "doc": "An event picked whole (the view's group.py `picked`), in parts.",
-   "dict": true,
    "fields": [
     {
      "name": "row_id",
@@ -3734,7 +3705,6 @@
   },
   "PickedAgent": {
    "doc": "An agent of the events picked: its working directory, and the rows of all its user messages.",
-   "dict": true,
    "fields": [
     {
      "name": "cwd",
@@ -3752,7 +3722,6 @@
   },
   "Picked": {
    "doc": "The events a request picks, whole, in parts (`picked_events`), with their agents.",
-   "dict": true,
    "fields": [
     {
      "name": "rows",
@@ -3781,7 +3750,6 @@
   },
   "GroupNamed": {
    "doc": "A group made (`make_group`): its name, and its title -- what the reader called it.",
-   "dict": true,
    "fields": [
     {
      "name": "group",
@@ -3795,7 +3763,6 @@
   },
   "Moved": {
    "doc": "A move of agents between groups done (`move`): the agents moved, the app instances that went with them, those closed for the other group's own one of their app ({id: its id}), from where, to where.",
-   "dict": true,
    "fields": [
     {
      "name": "actors",
@@ -3827,7 +3794,6 @@
   },
   "Regrouped": {
    "doc": "A group's agents gone into another (`merge_groups`), some made a group of their own, or one on its own (`split_group`): the group they are in now, the agents, the app instances that went with them, those closed for the group's own one of their app (not for one on its own), and the group they left.",
-   "dict": true,
    "fields": [
     {
      "name": "group",
@@ -3860,7 +3826,6 @@
   },
   "AppJoins": {
    "doc": "The other group's own instance of an app, which one moving is closed for.",
-   "dict": true,
    "fields": [
     {
      "name": "id",
@@ -3874,7 +3839,6 @@
   },
   "AppPlanned": {
    "doc": "An app instance a move or merge would take along: its id, app and title; and the other group's own one it would be closed for.",
-   "dict": true,
    "fields": [
     {
      "name": "id",
@@ -3897,7 +3861,6 @@
   },
   "MovePlan": {
    "doc": "What `move` would do, nothing done (`move_plan`): the agents, from where, to where, each group's agents before and after, the app instances it takes.",
-   "dict": true,
    "fields": [
     {
      "name": "actors",
@@ -3935,7 +3898,6 @@
   },
   "MergePlan": {
    "doc": "What `merge_groups` would do, nothing done (`merge_plan`): from where, to where, how many agents move, each group's agents before, the app instances it takes.",
-   "dict": true,
    "fields": [
     {
      "name": "from",
@@ -3965,7 +3927,6 @@
   },
   "LlmSettings": {
    "doc": "The model ag's policies call, as config.toml says it.",
-   "dict": true,
    "fields": [
     {
      "name": "model",
@@ -3983,7 +3944,6 @@
   },
   "PoliciesSettings": {
    "doc": "The policies there are, and the one a new group gets.",
-   "dict": true,
    "fields": [
     {
      "name": "default",
@@ -3999,7 +3959,6 @@
   },
   "PollersSettings": {
    "doc": "The pollers there are, and those a new group gets.",
-   "dict": true,
    "fields": [
     {
      "name": "default",
@@ -4017,7 +3976,6 @@
   },
   "CliSettings": {
    "doc": "ag's [cli]: the group it runs in, and each harness's entry (its plain values).",
-   "dict": true,
    "fields": [
     {
      "name": "gatherer",
@@ -4033,7 +3991,6 @@
   },
   "Config": {
    "doc": "config.toml as the page shows it (`config`, and what `set_defaults` and `save_config` leave): its path, text and `version`, and what it says -- `error`, why it does not parse; `exists` false before ag first ran here; the model variables set in the agent layer's environment.",
-   "dict": true,
    "fields": [
     {
      "name": "path",
@@ -4081,7 +4038,6 @@
   },
   "ModelListed": {
    "doc": "A model a harness lists: its id, name and words.",
-   "dict": true,
    "fields": [
     {
      "name": "slug",
@@ -4099,7 +4055,6 @@
   },
   "Models": {
    "doc": "A harness's models, as it lists them (`models`), and the one it takes by default.",
-   "dict": true,
    "fields": [
     {
      "name": "models",
@@ -4117,7 +4072,6 @@
   },
   "StartOptions": {
    "doc": "What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal, the harnesses it can run on.",
-   "dict": true,
    "fields": [
     {
      "name": "permission_modes",
@@ -4143,7 +4097,6 @@
   },
   "JobNow": {
    "doc": "A `complete` job (`job`; the model's Job): what it was given, and once it is over, its answer.",
-   "dict": true,
    "fields": [
     {
      "name": "id",
@@ -4194,7 +4147,6 @@
   },
   "SaveFile": {
    "doc": "A file a save writes: its path, what is done (create, append, replace), the text it gets.",
-   "dict": true,
    "fields": [
     {
      "name": "path",
@@ -4212,7 +4164,6 @@
   },
   "Saving": {
    "doc": "What `save_for_harness` does, or would: planned (no `version`) -- its files, where, what may keep it from being read, the harness's folder, its harness and the plan's version -- or, written, the files saved and where.",
-   "dict": true,
    "fields": [
     {
      "name": "files",
@@ -4258,7 +4209,6 @@
   },
   "Writer": {
    "doc": "An agent that changed a file lately (`writers`; galaxia/utils/files/who.py's): its group, id, when, how (created, modified, deleted) -- its latest change of the file.",
-   "dict": true,
    "fields": [
     {
      "name": "gatherer",
@@ -4280,7 +4230,6 @@
   },
   "AppShown": {
    "doc": "The app an agent is the own agent of, as `ag actors` names it.",
-   "dict": true,
    "fields": [
     {
      "name": "name",
@@ -4294,7 +4243,6 @@
   },
   "ActorShown": {
    "doc": "An agent as `ag actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory, what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`).",
-   "dict": true,
    "fields": [
     {
      "name": "saved",
@@ -4444,7 +4392,6 @@
   },
   "WatchShown": {
    "doc": "A watch an agent keeps (`ag actors watches`): its number, note, when made, whom it watches.",
-   "dict": true,
    "fields": [
     {
      "name": "watch",
@@ -4470,7 +4417,6 @@
   },
   "AppStarter": {
    "doc": "An app that starts an agent of its own (`ag actors apps`).",
-   "dict": true,
    "fields": [
     {
      "name": "name",
@@ -4490,7 +4436,6 @@
   },
   "SentTo": {
    "doc": "How a message sent was taken: the agent's runtime status, and whether a terminal runs it.",
-   "dict": true,
    "fields": [
     {
      "name": "status",
@@ -4504,7 +4449,6 @@
   },
   "ActorsAnswer": {
    "doc": "What `ag actors <op>` answers (`actors_op`), its fields by op: list -- gatherer, you, node, actors, over, closed; coordinators -- you, node, over, under; show and find -- the agent shown; who -- path, actors; send -- sent, to, session; new -- started, actor, an app's agent's app (and its older form, `<app>:` what the app made); apps -- apps; when -- watch, target, note; watches -- watches; unwatch -- dropped; reach -- gatherer, you, coordinator, label, agents, over (their ids).",
-   "dict": true,
    "fields": [
     {
      "name": "gatherer",
@@ -4644,7 +4588,6 @@
   },
   "Reading": {
    "doc": "What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's (the view's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the same kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this call, the session's own]); {} for none.",
-   "dict": true,
    "fields": [
     {
      "name": "ags",
@@ -4673,7 +4616,6 @@
   },
   "Snapshot": {
    "doc": "The agents' part of a page that stands alone (`snapshot`; the view's home.py `snapshot`): the home, every agent over time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by a NUL.",
-   "dict": true,
    "fields": [
     {
      "name": "home",
@@ -4720,6 +4662,7 @@
   },
   "AppEvent": {
    "doc": "An event of the app host's records, or an app's own (`app_events`): Event's fields, its time as the log stored it (ISO text) -- what the app host hands its apps -- and nothing read of it (no parts, cuts nor reading).",
+   "class": true,
    "fields": [
     {
      "name": "row",
@@ -4784,9 +4727,37 @@
      "doc": "what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags, changed, trees} (readings.py's touch_reading); {} for none"
     }
    ]
+  },
+  "Attached": {
+   "doc": "What the agent service says of itself as a connection attaches (`attach`).",
+   "fields": [
+    {
+     "name": "version",
+     "type": "Version",
+     "doc": "how far its `rings` have gone"
+    },
+    {
+     "name": "supervised",
+     "type": "boolean",
+     "doc": "under the supervisor: it ends with the platform there"
+    },
+    {
+     "name": "started",
+     "type": "number",
+     "doc": "when it started (epoch seconds)"
+    },
+    {
+     "name": "home",
+     "type": "string"
+    },
+    {
+     "name": "pid",
+     "type": "integer"
+    }
+   ]
   }
  },
- "calls": {
+ "ops": {
   "start": {
    "group": "agents",
    "doc": "A new agent, started as `spec` says (a coordinator: role \"coordinator\", in `group` or on its own run under it; whom it coordinates its scope, `set_scope`).",
@@ -6355,12 +6326,47 @@
    "doc": "Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does it as it starts, and answers the call with nothing",
    "params": [],
    "returns": "null"
+  },
+  "attach": {
+   "group": "service",
+   "doc": "This connection attached: counted as the agent service's (a platform that stops the agent service with it stops it only when none is left), and -- its hello naming the services it answers -- called back from now on, once told, in order, what was called back while no application was connected (each `queue` call back). -> what the agent service says of itself then: `version`, how far its `rings` have gone (a platform's `rings` go on from there), `supervised`, `started`, `home`, `pid`.",
+   "params": [],
+   "returns": "Attached"
+  },
+  "leave": {
+   "group": "service",
+   "doc": "this connection no longer counted: how many others are left (a platform that stops the daemon with it, as the tests' do, stops it only when none is)",
+   "params": [],
+   "returns": "integer"
+  },
+  "version": {
+   "group": "service",
+   "doc": "how far the agent side's `rings` have gone",
+   "params": [],
+   "returns": "Version"
+  },
+  "listed": {
+   "group": "service",
+   "doc": "one of the application's tool servers listed its tools to an agent (the server by its url), which the daemon keeps and answers `listed` from (Answered by nothing; told in order for each `url`.)",
+   "params": [
+    {
+     "name": "url",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": "number"
+    }
+   ],
+   "returns": "null",
+   "tell": true,
+   "key": "url"
   }
  },
- "services": {
+ "callbacks": {
   "contributions": {
    "doc": "what the application gives each agent it starts (galaxia/agents/model/ports.py): asked as an agent is launched",
-   "calls": {
+   "ops": {
     "launch": {
      "doc": "What the session's agent is given at launch (contributions.py's module doc).",
      "params": [
@@ -6389,26 +6395,11 @@
      },
      "away": "daemon"
     }
-   },
-   "events": {
-    "listed": {
-     "doc": "one of the application's tool servers listed its tools to an agent (the server by its url), which the daemon keeps and answers `listed` from",
-     "params": [
-      {
-       "name": "url",
-       "type": "string"
-      },
-      {
-       "name": "at",
-       "type": "number"
-      }
-     ]
-    }
    }
   },
   "application": {
    "doc": "What coordination asks of the application (application.py's module doc). Every call answers at once; none is the agent layer's to retry.",
-   "calls": {
+   "ops": {
     "group_titles": {
      "doc": "{group: the user's title for it}, of the groups given one.",
      "params": [],
@@ -6577,19 +6568,14 @@
    }
   }
  },
- "daemon": {
-  "doc": "the daemon's own calls, which the application asks of it besides AgentAPI's (galaxia/agents/service.py)",
-  "calls": {
-   "leave": {
-    "doc": "this connection no longer counted: how many others are left (a platform that stops the daemon with it, as the tests' do, stops it only when none is)",
-    "params": [],
-    "returns": "integer"
-   },
-   "version": {
-    "doc": "how far the agent side's `rings` have gone",
-    "params": [],
-    "returns": "Version"
+ "generated": {
+  "python": "agent_api.py",
+  "values": "galaxia.agents.model.plain",
+  "typescript": [
+   {
+    "file": "../../../apps/chat/backend/src/view/agent_api.gen.ts",
+    "client": false
    }
-  }
+  ]
  }
 }

@@ -39,7 +39,7 @@ from galaxia.agents.coordination import scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
 from galaxia.agents.model.agent import Answered, GroupId, Listed
-from galaxia.agents.api.types import AgentId, AgentNow
+from galaxia.agents.protocols.agent_api import AgentId, AgentNow
 from galaxia.agents.runtime import answers, sessions
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, groups as store_groups, home_reads, log as agent_log

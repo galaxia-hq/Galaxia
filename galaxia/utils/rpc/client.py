@@ -25,9 +25,9 @@ import time
 from typing import Any, Dict, Generic, Iterator, Mapping, Optional, Type, TypeVar, Union, cast
 
 from . import frames
-from .errors import KINDS, Error, Invalid, Lost, TimedOut, raised
+from .errors import KINDS, Error, Invalid, Lost, Mismatch, TimedOut, raised
 from .frames import Header
-from .interface import Interface
+from .interface import Interface, compatible
 from .link import Link, Waiting
 from .server import Answerer, Handlers, Request, Threads
 
@@ -150,8 +150,30 @@ class Client:
                 link.close("refused")
                 raise self.raised(header)
             self.server = cast(Dict[str, Any], frames.loads(body) or {})
+            why = self.refusal(self.server)
+            if why:
+                link.close("refused")
+                raise Mismatch(why, {"server": self.server})
             self._link = link
             return link
+
+    def refusal(self, server: Dict[str, Any]) -> Optional[str]:
+        """Why this client refuses a server that did not refuse it (its hello's words, as a server's `refusal` says
+        them): another protocol, another interface, or a version that does not serve this client's."""
+        mine = self.said
+        if server.get("protocol") != frames.PROTOCOL:
+            return (f"the server at {self.path} (pid {server.get('pid')}) speaks rpc protocol "
+                    f"{server.get('protocol')!r}, its client protocol {frames.PROTOCOL}: they refuse each other")
+        wanted = mine.get("interface")
+        if wanted is not None and server.get("interface") not in (None, wanted):
+            return f"the server at {self.path} serves {server.get('interface')}, not {wanted}"
+        version = mine.get("version")
+        if version is not None and server.get("version") is not None and \
+                not compatible(str(server["version"]), str(version)):
+            return (f"the server at {self.path} (pid {server.get('pid')}) serves {server.get('interface')} "
+                    f"{server['version']}, its client speaks {version}: they refuse each other (a server serves the "
+                    f"same major, its minor or older)")
+        return None
 
     def raised(self, header: Header) -> Error:
         return raised(header, self.kinds)

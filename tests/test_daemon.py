@@ -1,7 +1,8 @@
-"""The agent layer's daemon (galaxia/agents/service.py) and its socket (galaxia/agents/api/wire.py, client.py, callbacks.py):
-the platform in socket mode leaves its agents running in the daemon when it stops, and finds them there when it starts
-again; one daemon per home; a platform and a daemon of different protocols refuse each other; the socket's own
-messages (errors, feeds, calls back both ways); and what each call back does while no application is connected.
+"""The agent layer's daemon (galaxia/agents/service.py) and its socket (utils/rpc's frames, agent_api.json; client.py,
+callbacks.py): the platform in socket mode leaves its agents running in the daemon when it stops, and finds them there
+when it starts again; one daemon per home; a platform and a daemon of different versions of agent_api refuse each
+other; what crosses the socket (errors by their kind, feeds, calls back both ways); and what each call back does while
+no application is connected.
 
 Every daemon runs on a scratch home, with the fake ag the sessions tests use: no real agent runs."""
 
@@ -26,7 +27,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents import service as agent_daemon  # noqa: E402
 from galaxia.agents.api import (AgentAPIError, Contributions, NotFound, Refused, Ring, ToolServer, callbacks, client,
-                                wire)
+                                daemon as wire)
+from galaxia.agents.protocols import agent_api  # noqa: E402
+from galaxia.utils import rpc  # noqa: E402
 from galaxia.agents.api import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
 from galaxia.agents.model.plain import plain, typed  # noqa: E402
 from galaxia.agents.runtime import launch  # noqa: E402
@@ -320,7 +323,7 @@ class LongHomeTest(DaemonBase):
         with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "GALAXIA_STUB_HARNESS": self.env["GALAXIA_STUB_HARNESS"]}):
             api = client.SocketAgentAPI(os.path.join(short, "home"), {}, live_updates=False, start=False)
             try:                                            # another, by the other spelling: the same daemon
-                self.assertEqual(api._link.hello["pid"], daemon)
+                self.assertEqual(api._attached[id(api._client)]["pid"], daemon)
                 self.assertIn(made["session_id"], [s["session_id"] for s in api.sessions()])
             finally:
                 api.shutdown()
@@ -367,7 +370,7 @@ class OneDaemonTest(DaemonBase):
         self.assertEqual(failed, [])
         for api in made:
             self.addCleanup(api.shutdown)
-        self.assertEqual({api._link.hello["pid"] for api in made}, {wire.running(self.home)})
+        self.assertEqual({api._attached[id(api._client)]["pid"] for api in made}, {wire.running(self.home)})
         self.assertEqual(self.daemon_log().count("started on"), 1, self.daemon_log())
 
     def test_one_started_beside_a_running_daemon_gives_way_at_once(self):
@@ -420,10 +423,11 @@ class OneDaemonTest(DaemonBase):
 
 
 class ProtocolTest(DaemonBase):
-    def start_daemon(self, protocol=None):
+    def start_daemon(self, version=None):
         code = "import sys; from galaxia.agents import service as daemon; sys.exit(daemon.main(sys.argv[1:]))"
-        if protocol is not None:
-            code = f"from galaxia.agents.api import wire; wire.PROTOCOL_VERSION = {protocol}; " + code
+        if version is not None:
+            code = (f"from galaxia.agents.api import declared; declared.interface().version = {version!r}; "
+                    + code)
         proc = subprocess.Popen([PYTHON, "-c", code, "--home", self.home, "--no-live-updates"], env=self.env,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.platforms.append(proc)
@@ -432,14 +436,14 @@ class ProtocolTest(DaemonBase):
         return proc
 
     def test_a_platform_refuses_a_daemon_of_another_protocol_and_says_how_to_go_on(self):
-        self.start_daemon(protocol=wire.PROTOCOL_VERSION + 1)
-        with self.assertRaises(wire.Mismatch) as refused:
+        other = f"{int(agent_api.VERSION.split('.')[0]) + 1}.0"
+        self.start_daemon(version=other)
+        with self.assertRaises(client.Mismatch) as refused:
             client.SocketAgentAPI(self.home, {}, live_updates=False)
         said = str(refused.exception)
-        self.assertIn(f"protocol {wire.PROTOCOL_VERSION}", said)
-        self.assertIn(f"protocol {wire.PROTOCOL_VERSION + 1}", said)
+        self.assertIn(f"agent_api {other}, its client speaks {agent_api.VERSION}", said)
+        self.assertIn("they refuse each other", said)
         self.assertIn("--stop", said)
-        self.assertIn("refused", self.daemon_log())
         env = {**self.env}                                # the platform itself: says so, and does not start
         port = _free_port()
         got = subprocess.run([PYTHON, "-m", "application_layer.server", "--home", self.home, "--port", str(port), "--no-open"],
@@ -449,10 +453,10 @@ class ProtocolTest(DaemonBase):
 
     def test_a_daemon_refuses_a_platform_of_another_protocol(self):
         self.start_daemon()
-        with mock.patch.object(wire, "PROTOCOL_VERSION", wire.PROTOCOL_VERSION + 1):
-            with self.assertRaisesRegex(wire.Mismatch, "they refuse each other"):
+        newer = f"{int(agent_api.VERSION.split('.')[0]) + 1}.0"
+        with mock.patch.object(agent_api, "VERSION", newer):
+            with self.assertRaisesRegex(client.Mismatch, f"its client speaks {newer}: they refuse each other"):
                 client.SocketAgentAPI(self.home, {}, live_updates=False)
-        self.assertIn("refused: the agent layer's daemon for", self.daemon_log())
 
     def test_the_platform_refuses_a_daemon_of_another_protocol_even_when_it_does_not_refuse(self):
         path = wire.paths(self.home)["socket"]
@@ -463,12 +467,13 @@ class ProtocolTest(DaemonBase):
 
         def answer():
             sock, _ = listener.accept()
-            with sock, sock.makefile("rb") as lines:
-                lines.readline()
-                sock.sendall((json.dumps({"hello": {"protocol": "zero"}}) + "\n").encode())
-                lines.readline()                        # until the platform leaves
+            with sock:
+                header = json.loads(sock.makefile("rb").readline())
+                body = json.dumps({"protocol": 1, "interface": "agent_api", "version": "1.0", "pid": 1}).encode()
+                sock.sendall(json.dumps({"id": header["id"], "bytes": len(body)}).encode() + b"\n" + body)
+                sock.recv(1)                            # until the platform leaves
         threading.Thread(target=answer, daemon=True).start()
-        with self.assertRaisesRegex(wire.Mismatch, "protocol 'zero'"):
+        with self.assertRaisesRegex(client.Mismatch, "serves agent_api 1.0, its client speaks"):
             client.SocketAgentAPI(self.home, {}, live_updates=False, start=False)
 
 
@@ -572,8 +577,9 @@ class _Local:
         return 8
 
 
-class CallsBackTest(unittest.TestCase):
-    """What the daemon calls back of the application, as it is connected, and as it is not (callbacks.py)."""
+class _Served(unittest.TestCase):
+    """A daemon of a fake agent side, served on a socket of the test's, and applications connected to it as client.py
+    connects them."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="ag-daemon-")
@@ -585,29 +591,42 @@ class CallsBackTest(unittest.TestCase):
         self.daemon.local = _Local()
         self.application = agent_daemon.Remote(self.daemon, "application")
         self.contributions = agent_daemon.RemoteContributions(self.daemon, "contributions")
+        self.path = os.path.join(self.tmp.name, "a.sock")
+        self.server = rpc.serve(self.path, self.daemon._interface(), self.daemon._handlers(), check_args=False)
         self.links = []
         self.addCleanup(self._clean)
 
     def _clean(self):
         for link in self.links:
-            link.close("the test ended")
+            link.close()
+        self.server.stop(1.0)
         self.tmp.cleanup()
 
-    def connect(self, application, contributions=None):
-        """An application connected to the daemon, as client.py connects (over a pair of sockets): its link."""
-        ours, theirs = socket.socketpair()
-        services = {"application": application, **({"contributions": contributions} if contributions else {})}
+    def connect(self, application=None, contributions=None):
+        """An application connected to the daemon, as client.py connects (its hello naming its services, then
+        `attach`): its rpc client."""
+        services = {**({"application": application} if application else {}),
+                    **({"contributions": contributions} if contributions else {})}
+        link = rpc.Client(self.path, interface=agent_api.INTERFACE, version=agent_api.VERSION, caller="platform",
+                          hello={"side": "application", "services": sorted(services)},
+                          handlers=client.handlers_for(services), timeout=10.0, reconnect=False, name="test-app")
         if contributions is not None:
-            contributions.tell_through(lambda call, **args: link.event("contributions", call, args))
-        answer = lambda service, call, args: callbacks.serve(service, services[service], call, args)   # noqa: E731
-        link = wire.Link(ours, serve=answer, tell=answer, name="test-application")
+            contributions.tell_through(lambda call, **args: getattr(agent_api.Client(link), call)(**args))
         self.links.append(link)
-        threading.Thread(target=self.daemon._greet, args=(theirs,), daemon=True).start()
-        hello = link.greet(wire.hello(side="application", services=sorted(services)))
-        self.assertEqual(hello["version"], 7)
-        link.start()
-        self.assertTrue(link.ready.wait(10))
+        attached = link.call("attach", {})
+        self.assertEqual(attached["version"], 7)
         return link
+
+    def call(self, link, op, args=None):
+        """`op` over `link`, its error the agent layer's (as client.py makes it)."""
+        try:
+            return link.call(op, args or {})
+        except rpc.Error as exc:
+            raise client.agent_error(exc) from None
+
+
+class CallsBackTest(_Served):
+    """What the daemon calls back of the application, as it is connected, and as it is not (callbacks.py)."""
 
     def test_with_no_application_reads_answer_as_last_seen_writes_wait_and_a_start_is_refused(self):
         self.assertEqual(self.application.group_titles(), {})             # never seen: as with none
@@ -633,7 +652,7 @@ class CallsBackTest(unittest.TestCase):
         self.assertEqual(app.told[-1], ("groups_changed", GroupMade(group="h", title="Hue")))
         with self.assertRaisesRegex(Refused, "docwriter starts no agent"):  # its refusal, the agent layer's
             self.application.start_app_agent("docwriter", "g", "/w", "claude", None, None)
-        link.close("the platform stopped")
+        link.close()                                    # the platform stopped
         self.until_gone()
         self.assertEqual(self.application.group_titles(), {"g": "Green"})     # gone: as last seen
         self.assertTrue(self.application.runs_apps())
@@ -658,97 +677,99 @@ class CallsBackTest(unittest.TestCase):
         while self.contributions.listed({}, got.tools[0]) is None and time.time() < end:
             time.sleep(0.02)
         self.assertEqual(self.contributions.listed({}, got.tools[0]), 123.5)
-        link.close("gone")
+        link.close()
         self.until_gone()
         self.assertEqual(self.contributions.listed({}, got.tools[0]), 123.5)   # kept, the application gone
         self.assertEqual(self.contributions.launch({"session_id": "a2"}), Contributions())
         self.assertIn("contributions.launch: no application connected: as with none", self.said)
 
+
     def test_agentapi_over_the_link_and_what_the_daemon_answers_itself(self):
         link = self.connect(_Application())
-        self.assertEqual(link.call("agents", "sessions", {}), [{"session_id": "a1"}])
-        self.assertIsNone(link.call("agents", "start_watching", {}))              # watching since it started
+        self.assertEqual(self.call(link, "sessions"), [{"session_id": "a1"}])
+        self.assertIsNone(self.call(link, "start_watching"))                       # watching since it started
         with self.assertRaisesRegex(Refused, "stops with SIGTERM"):
-            link.call("agents", "shutdown", {})
-        with self.assertRaisesRegex(AgentAPIError, "no call 'insert'"):           # step 19: the platform writes
-            link.call("agents", "insert", {"group": "g", "events": [], "types": []})   # to the log service itself
-        link.call("agents", "serve_at", {"url": "http://127.0.0.1:4999"})
+            self.call(link, "shutdown")
+        with self.assertRaisesRegex(AgentAPIError, "no op 'insert'"):             # step 19: the platform writes
+            self.call(link, "insert", {"group": "g", "events": [], "types": []})  # to the log service itself
+        self.call(link, "serve_at", {"url": "http://127.0.0.1:4999"})
         self.assertEqual(self.daemon.local.served_at, "http://127.0.0.1:4999")
-        self.assertEqual(link.call("daemon", "leave", {}), 0)                     # no other left: it is no longer
+        self.assertEqual(self.call(link, "leave"), 0)                             # no other left: it is no longer
         self.assertEqual(self.daemon.applications, [])                            # called back
-        with self.assertRaisesRegex(AgentAPIError, "no call 'nope'"):
-            link.call("agents", "nope", {})
+        with self.assertRaisesRegex(AgentAPIError, "no op 'nope'"):
+            self.call(link, "nope")
+        with self.assertRaisesRegex(AgentAPIError, "takes no wrong"):           # its arguments' names checked
+            self.call(link, "sessions", {"wrong": 1})
 
 
-class WireTest(unittest.TestCase):
-    """One connection's messages, both ways (wire.py)."""
+class _Answers(_Local):
+    """The agent side answering as the socket's tests want: errors of each kind, a feed, keys JSON would make text."""
 
-    def setUp(self):
-        left, right = socket.socketpair()
+    def __init__(self):
+        super().__init__()
         self.served = {}
 
-        def serve(service, call, args):
-            if call == "boom":
-                raise NotFound("no such agent", {"agent": args.get("agent")})
-            if call == "odd":
-                raise KeyError("rows")
-            if call == "count":
-                return iter(range(args["n"]))
-            if call == "forever":
-                def forever():
-                    n = 0
-                    while True:
-                        self.served["at"] = n
-                        yield n
-                        n += 1
-                        time.sleep(0.01)
-                return forever()
-            if call == "keys":
-                return {1: "x"}
-            return {"echo": args, "bytes": b"\x00\xff"}
-        self.a = wire.Link(left, name="a").start()
-        self.b = wire.Link(right, serve=serve, tell=lambda s, c, a: self.served.setdefault("told", []).append((c, a)),
-                           name="b").start()
-        self.addCleanup(self.a.close)
-        self.addCleanup(self.b.close)
+    def session(self, agent):
+        raise NotFound("no such agent", {"agent": agent})
 
-    def test_answers_errors_by_kind_and_events(self):
-        got = self.a.call("s", "echo", {"t": (1, 2)})
-        self.assertEqual(got, {"echo": {"t": [1, 2]}, "bytes": "AP8="})
-        self.assertEqual(typed(bytes, got["bytes"]), b"\x00\xff")
+    def sessions(self):
+        raise KeyError("rows")
+
+    def scopes(self):
+        return {1: "x"}
+
+    def rings(self, since=None):
+        def forever():
+            n = 0
+            while True:
+                self.served["at"] = n
+                yield Ring(v=n)
+                n += 1
+                time.sleep(0.01)
+        return forever()
+
+
+class SocketTest(_Served):
+    """What crosses the agent service's socket, its values and errors as the agent layer's (service.py's `_call`,
+    client.py's `agent_error`): errors by their kind, a feed item by item until it is cancelled, a lost connection."""
+
+    def setUp(self):
+        super().setUp()
+        self.daemon.local = _Answers()
+
+    def test_errors_come_back_as_their_kind_with_their_details(self):
+        link = self.connect()
         with self.assertRaises(NotFound) as caught:
-            self.a.call("s", "boom", {"agent": "a9"})
+            self.call(link, "session", {"agent": "a9"})
         self.assertEqual(caught.exception.details, {"agent": "a9"})
         with self.assertRaises(AgentAPIError) as caught:
-            self.a.call("s", "odd", {})
-        self.assertEqual((type(caught.exception), str(caught.exception)), (AgentAPIError, "'rows'"))
+            self.call(link, "sessions")
+        self.assertEqual((type(caught.exception), str(caught.exception), caught.exception.details),
+                         (AgentAPIError, "'rows'", {}))
         with self.assertRaisesRegex(AgentAPIError, "not text"):
-            self.a.call("s", "keys", {})
-        self.a.event("s", "hello", {"x": 1})
-        end = time.time() + 5
-        while "told" not in self.served and time.time() < end:
-            time.sleep(0.01)
-        self.assertEqual(self.served["told"], [("hello", {"x": 1})])
+            self.call(link, "scopes")
 
     def test_a_feed_comes_item_by_item_and_stops_when_cancelled(self):
-        self.assertEqual(list(self.a.call("s", "count", {"n": 3})), [0, 1, 2])
-        feed = self.a.call("s", "forever", {})
-        self.assertEqual([next(feed) for _ in range(3)], [0, 1, 2])
+        link = self.connect()
+        feed = link.call("rings", {"since": None})
+        self.assertEqual([typed(Ring, next(feed)) for _ in range(3)], [Ring(v=0), Ring(v=1), Ring(v=2)])
         feed.close()
         time.sleep(0.2)
-        at = self.served["at"]
+        at = self.daemon.local.served["at"]
         time.sleep(0.2)
-        self.assertEqual(self.served["at"], at, "cancelled: no more served")
+        self.assertEqual(self.daemon.local.served["at"], at, "cancelled: no more served")
 
     def test_what_waits_is_lost_with_the_connection(self):
-        feed = self.a.call("s", "forever", {})
+        link = self.connect()
+        feed = link.call("rings", {"since": None})
         next(feed)
-        self.b.close("gone")
-        with self.assertRaises(wire.Lost):
-            for _ in feed:
-                pass
-        with self.assertRaises(wire.Lost):
-            self.a.call("s", "echo", {})
+        self.server.stop(0.1)
+        with self.assertRaises(client.Lost):
+            try:
+                for _ in feed:
+                    pass
+            except rpc.Error as exc:
+                raise client.agent_error(exc) from None
 
     def test_the_group_changes_go_tagged_and_come_back_as_themselves(self):
         moved = AgentsMoved(source="g", group="h", items=("a1",), agents=("a1",), apps=(), replaced={"i": "j"})

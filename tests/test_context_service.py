@@ -82,8 +82,8 @@ class ServiceBase(unittest.TestCase):
         self.proc = sv.start(self.home, watch_stdin=True, env=env)
         self.client = sv.connect(self.home)
         from galaxia.core.log import service as log_service
-        said = log_service.ensure(self.client, self.home, services.environment(self.home, env), self.home)
-        self.assertNotIn("did not", said or "")
+        said = services.ensure(log_service.declared(), self.home, self.client, services.environment(self.home, env))
+        self.assertTrue(said.answers, said.said)
         self.path = homes.context_socket(self.home)
         self.start()
 
@@ -175,7 +175,7 @@ class ContextServiceTest(ServiceBase):
         self.assertIsNone(got["context"])
         self.assertIn("log service is down", got["error"])
         self.client.collect(log_service.NAME)
-        log_service.ensure(self.client, self.home, services.environment(self.home), self.home)
+        services.ensure(log_service.declared(), self.home, self.client, services.environment(self.home))
         got = self.run_with(lambda c: c.rewrite(group="g", events=events(2, "d"), properties={"channel": "c1"}))
         self.assertFalse(got.get("error"), got)
         self.assertTrue(got["context"])

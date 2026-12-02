@@ -10,7 +10,7 @@ backend does, where the agent layer makes no conversation of them.
 
 from typing import Any, Callable, Optional, Sequence
 
-from galaxia.agents.api.types import AgentId, AgentNow, EventPage
+from galaxia.agents.protocols.agent_api import AgentId, AgentNow, EventPage
 from galaxia.agents.view import events as view_events, home as view_home
 from galaxia.agents.model.agent import GroupId
 

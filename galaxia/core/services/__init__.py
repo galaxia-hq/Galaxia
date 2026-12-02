@@ -9,14 +9,15 @@ listed with its pool's workers and its jobs (`status`). Standard library, galaxi
     process.py     a service's own process: `main(interface, handlers, ...)`, from its module's __main__
     front.py       a pool's front: `python -P -m galaxia.core.services.front`, started by `ensure`
 
-The context service runs on it from step 22.2 (galaxia/agents/context/service.py: a pool of 4, its jobs); the log
-service, the agent service and the rest move onto it in 22.3, replacing the `ensure`s written by hand.
+Every service of a home is declared so (step 22.3): the log service (core's), the agent service, the context service
+(a pool of 4, its jobs), each hook relay and context source (declared as they are wanted), and the platform -- `galaxia
+start` starts the list in the order of `needs`, `galaxia status` lists it (galaxia/cli/supervised.py).
 """
 
 from .declared import FRONT, Job, Pool, Service, socket_path, worker_name, worker_socket
-from .running import (Ensured, JobRun, Running, declared_by, ensure, environment, in_order, job_done, replace_foreign,
-                      run_job, spec, start_all, status, stop)
+from .running import (Ensured, JobRun, Running, answers, declared_by, ensure, environment, in_order, job_done,
+                      replace_foreign, restart, run_job, spec, start_all, status, stop)
 
 __all__ = ["FRONT", "Job", "Pool", "Service", "socket_path", "worker_name", "worker_socket", "Ensured", "JobRun",
-           "Running", "declared_by", "ensure", "replace_foreign", "environment", "in_order", "job_done", "run_job",
-           "spec", "start_all", "status", "stop"]
+           "Running", "answers", "declared_by", "ensure", "replace_foreign", "restart", "environment", "in_order",
+           "job_done", "run_job", "spec", "start_all", "status", "stop"]

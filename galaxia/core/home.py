@@ -14,6 +14,7 @@ what the platform keeps in the home is its own (application_layer/server/galaxia
       logs/                 core's processes' logs: the supervisor's, the services', the platform's
 
     run(home)               <home>/run, made 0700
+    socket_path(home, name) a socket's path: run/<name>, or a file in the temporary folder where that is too long
     supervisor_socket(home) the supervisor's socket: run/supervisor.sock, or a temporary file where that is too long
     supervisor_token(home)  the owner's token, run/supervisor.token (the `galaxia` command's)
     supervisor_pid(home)    run/supervisor.pid
@@ -60,20 +61,24 @@ def run(home: str, make: bool = False) -> str:
     return path
 
 
-def _socket(home: str, name: str, short: str) -> str:
-    """run/<name> in the home, or -- where that path is too long for a socket -- a file in the temporary folder named
-    by a hash of the home's real path (the supervisor's `socket_path` computes the same for its own)."""
+def socket_path(home: str, name: str) -> str:
+    """`name` (a socket's file name, e.g. "log.sock") in the home's run/, or -- where that path is too long for a
+    socket -- a file in the temporary folder named by a hash of the home's real path, galaxia-<hash>-<name less
+    .sock>.sock, so that every process of the home finds the same one however it spells the home's path (the
+    supervisor's own `socket_path` computes the same for its socket). Every socket of a home is placed by it: the
+    supervisor's clients', each declared service's (galaxia/core/services), a context source's."""
     sock, real = os.path.join(home, RUN, name), os.path.realpath(home)
     if len(os.fsencode(os.path.join(real, RUN, name))) >= SOCKET_MAX:
         key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
-        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-{short}.sock")
+        stem = name[:-5] if name.endswith(".sock") else name
+        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-{stem}.sock")
     if len(os.fsencode(sock)) >= SOCKET_MAX:
         return os.path.join(real, RUN, name)
     return sock
 
 
 def supervisor_socket(home: str) -> str:
-    return _socket(home, SUPERVISOR_SOCKET, "supervisor")
+    return socket_path(home, SUPERVISOR_SOCKET)
 
 
 def supervisor_token(home: str) -> str:
@@ -85,7 +90,7 @@ def supervisor_pid(home: str) -> str:
 
 
 def context_socket(home: str) -> str:
-    return _socket(home, CONTEXT_SOCKET, "context")
+    return socket_path(home, CONTEXT_SOCKET)
 
 
 #: Where a process finds the home's context service (galaxia/agents/context/service.py): what the agent service sets,
@@ -104,7 +109,7 @@ def context_socket_named(env: Optional[Mapping[str, str]] = None) -> Optional[st
 
 
 def log_socket(home: str) -> str:
-    return _socket(home, LOG_SOCKET, "log")
+    return socket_path(home, LOG_SOCKET)
 
 
 def log_lock(home: str) -> str:
@@ -117,7 +122,7 @@ HOOK_RECORDS, RUNS = "hook_servers", "runs"
 
 
 def agents_socket(home: str) -> str:
-    return _socket(home, AGENTS_SOCKET, "galaxia")
+    return socket_path(home, AGENTS_SOCKET)
 
 
 def agents_lock(home: str) -> str:
@@ -169,7 +174,7 @@ def runs_dir(home: str, harness: str) -> str:
 
 def source_socket(home: str, name: str) -> str:
     """Context source `name`'s socket (step 20): run/source-<name>.sock, or a temporary file where too long."""
-    return _socket(home, f"source-{name}.sock", f"source-{name}")
+    return socket_path(home, f"source-{name}.sock")
 
 
 def source_record(home: str, name: str) -> str:

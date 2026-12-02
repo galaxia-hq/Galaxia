@@ -44,7 +44,7 @@ from galaxia.agents.harnesses import registry
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.model.errors import NotFound
-from galaxia.agents.api.types import AgentId, AgentNow, Change
+from galaxia.agents.protocols.agent_api import AgentId, AgentNow, Change
 from galaxia.agents.model.state import AgentState
 from galaxia.agents.runtime import sessions
 from galaxia.agents.store import agents as kept_agents
