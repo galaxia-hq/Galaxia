@@ -6643,6 +6643,82 @@ loader to utils). Landed 2026-12-02, live with `--all-services` (below).
   pyright parts, coordinator.md's package) so Galaxia is installed again (the script does it). The supervisor and every
   agent's process go on. Reload the page after.
 
+##### As built (22.4c, first part)
+
+Three of the things that leave the agent layer, out; no change of behaviour. Landed 2026-12-02, live with
+`--all-services` (below). The rest of 22.4c (view/work.py to Chat, the stream hub and placement's app half to the
+platform) is its second part.
+
+- **Which files git commands changed** -- the cache of it (agents.db's `git_read`, `git_found`), what a process holds
+  of it, its rules -- is galaxia/utils/files/git_found.py (git mv from knowledge/history/), a plain library that knows
+  neither the log nor agents: `git(db, top, find, mark, kept)` gives what is held of the database `db`, else what is
+  kept of it (`load`), read on by the reader's `find` from the row it was read up to, what it found kept with the rest
+  (`save`); `Kept` is the reader's database (`reading`, `writing(timeout)`), the two tables made in it at their first
+  write (`CREATE TABLE IF NOT EXISTS` in the write's transaction); `forget(db)` for a reader that put rows in below
+  its newest (a replay's) or a test's platform started again; RULES, KEEP_ROWS, WAIT and NO_GIT as before. Knowledge
+  still reads the records -- calls.py's `git` finds the calls that ran git (each channel's harness's rules) and what
+  the touches say git did (`_git_near`, `_git_far`, GIT_FAR, `mark`: the log's SQL) and hands that in, as it hands
+  who.py the file records -- and gives agents.db as where it is kept (calls.py's KEPT, db.py's openers and timeouts).
+  The tables keep their names, columns and keys, so the live home's rows are read as they are; db.py no longer
+  declares them (OWNERS, TABLES) and says whose they are. tests/test_layers.py: knowledge's history/ may import
+  galaxia.utils.files.git_found (FILES_READ_BY). *Not the file activity app*, as the plan had it: the one reader is
+  AgentAPI's `events` with a session's directory (a file touch's `reading`: Chat's Files view, `galaxia actors show`'s
+  files changed), answered in the agent service's process; the app is a context source, a process of its own whose
+  protocol has no call the agent service could ask, and for the app to work it out would be to record it -- the
+  records, and with them `events`' answers, would change: a change of behaviour, for a later step if wanted. *Nor the
+  log's reading with it*: a utility knows nothing of the log (galaxia/utils/'s rule), so that SQL stayed knowledge's.
+- **The replay tool** is a developer's tool, tests/probe/replay.py (git mv from service/): `python tests/probe/replay.py
+  [--home H] [--group G] [--show N]`, this checkout's galaxia first on sys.path; tests/test_state_follow.py's ReplayTest
+  imports it from there, and tests/test_layers.py's three exceptions for it (its own follower; its read-only guard's
+  patches of the store and of sqlite3.connect) are gone.
+- **The `module:attr` loader** is galaxia/utils/imports.py (git mv of context/imports.py; standard library only):
+  `split(spec, last)` ("module", "attr", at the first colon or the last), `load(spec, paths, last)` (the module
+  imported, each path first on sys.path, the attribute read off it), `module(target, folder, name, keep)` (a dotted
+  name imported, or a .py file run as a module of its own, put in sys.modules first with `keep`), `file_path`,
+  `on_path`, and `call` (a factory called with as many arguments as it takes). Its users: the context's factory
+  (context/service.py's and jobs.py's `--factory`) and the harnesses' (launching.py: a harness of one's own, `class =
+  "file.py:Class"` or "module:Class"; an adaptor's declarations; and the spec splits of `_named_file`, `is_typescript`,
+  `resolve_adaptor`). It raises what importing raised, and each caller says it in its own words as before. Left, each a
+  copy to fold in once the files are free (others were editing them): the policies' and the context model's
+  (context/home's `_load`: a plugins/ file kept in sys.modules as ag_plugins.<stem>, or a module; its split in
+  settings/context.py's `class_of`, whose package imports of Galaxia the model alone, test_settings_files), the hook
+  relay's `load_hook` (context/hook_server/: its paths put first the other way round, the last of them first),
+  context/calls/adaptor.py's `load_adaptor`, and the application's: a context source's class (the SDK's
+  galaxia_app.context_source `load`, a package of its own) and an app's backend (application_layer/server/app_host.py's
+  `_import`, a package made of the app's folder). service/__init__.py's list still names the replay tool there (22.4b's
+  file at the time).
+- **The same**, on clones of a copy of the user's home (22.3's tools: each side's agent service alone on its clone,
+  its clock held while each call ran, the platform's own client of it over its socket; the live home's git rows keyed
+  to each clone's log): origin/main 7595f81f against this change, every call whose answer holds files touched or reads
+  the harnesses' classes -- the harnesses, the start options, the settings, the sessions, the models, the home, and of
+  80 channels (the 20 with the most touches, 40 at random, 20 where git changed files) every touch, 2,000 a page with
+  its session's directory (89,214 touches: 13,945 with git's changes beside them, 48,142 in work trees git made), the
+  first 200 events with that directory, and `galaxia actors show` of itself; `writers` of every session's directory --
+  272 answers, 111 MB, byte for byte the same (but `kept`, the moment each run's own agent service marked a session it
+  found, as 22.3 compared it). The live home's kept rows read by each tree's code: the same 68,033 (2,615 calls, 65,168
+  files changed, 250 work trees, read up to row 843,455). Its git tables emptied, the whole log read again by each
+  tree and kept: the same found and the same 68,033 rows kept, then read back as kept in a process of its own, the
+  same again; the read from nothing 38-64 s either way, both trees taking turns on one clone (old 64.0 / 38.7 / 38.1,
+  new 60.6 / 43.7 / 29.8; load 10), the read back as kept 0.1-0.4 s. Every loader asked old and new the same 41 things
+  -- a harness's class of one's own by 12 specs good and bad (no colon, no file, a file that raises, no such class,
+  "a:b:C", ~), the harnesses named in config.toml, adaptors' declarations, the specs' splits, the context's factory
+  (`--factory` in a worker and in a job's own process), a policy from settings (a plugins/ file, a module, a bad
+  module, no such class), File activity's context source -- and each gave or said the same.
+- **Tests**: tests/test_platform_files.py (what git did, kept for a platform started again: the library's `forget` for
+  a restart, its RULES), test_platform_store.py (every table the agent layer makes declared: the git tables no longer
+  among them), test_state_follow.py's ReplayTest (the tool from tests/probe/), test_layers.py, tests/context/
+  test_layout.py; the replay tool itself, old and new on a clone of the copy (`--group`): the same lines, nothing
+  written. The Python suite as CI runs it, 3,023 tests: all pass but WatchTest (FSEvents in the tool's sandbox) and the
+  25 that need the page and panels built (`page_build`, which CI runs first; failing the same on origin/main's tree
+  unbuilt); pyright strict, 0 errors over 160 files (galaxia/utils/imports.py and files/git_found.py checked now;
+  service/replay.py and knowledge's git_found.py no longer in the agent layer).
+- **Live**: `update-platform.sh --all-services` (the agent service at least: knowledge's reading and launching.py are
+  what it loaded), or at the next update -- no answer changes meanwhile. No module path a supervisor's spec names
+  moved, and nothing running imports the ones that did lazily but at its start (a context worker its factory, a job
+  its own process: each of the new tree); the agent service of before imports the git cache's old module with the
+  first events it reads, so a move or a merge, which imports every table's owner, finds it loaded. The live home's git
+  rows are read as they are: nothing to move, no first read again.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
