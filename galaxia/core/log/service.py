@@ -15,8 +15,8 @@ harness's own messages going through, logged; the agent service's writes retry.
 
 THE PROTOCOL: utils/rpc's, its interface log.json (log 2.0; its client generated beside it, log_client.py): open,
 declare, insert, withdraw, counts, body, query, follow (a feed), stats -- each request on a thread of its own, side by
-side. A connection whose first line is no hello is a client of before (JSON lines, log 1): answered in its own lines
-on the same socket, by the same service (legacy.py), for one release.
+side. (Its clients of before -- JSON lines, log 1 -- were answered on the same socket by legacy.py until step 22.5b's
+full restart ended every process that spoke them.)
 
 WRITES, AND THE GROUP COMMIT. Each database has one connection and one thread that writes it. A write is queued there
 and answered once committed -- so a writer reads its own writes the moment it is answered. The thread commits at once
@@ -45,7 +45,6 @@ from galaxia.core.log import schema, store
 from galaxia.core.services import Service as Declared
 from galaxia.utils import rpc
 
-PROTOCOL = 1                        # the lines' of before (legacy.py), which their `ping` says
 NAME = "log"                        # its name in the supervisor
 SOCKET = homes.LOG_SOCKET           # in the home's run/
 LOG = "log-service.log"             # in the home's logs/
@@ -493,10 +492,6 @@ class Service:
         self.stats["follows"] += 1
         return f
 
-    def ping(self) -> dict:
-        """What the lines' `ping` of before answered."""
-        return {"pong": True, "pid": os.getpid(), "protocol": PROTOCOL, "schema": schema.VERSION}
-
     def counts(self) -> dict:
         return {**self.stats, "databases": sorted(self.databases), "followers": len(self.followers),
                 "up": time.time() - self.started}
@@ -656,7 +651,6 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
     socket or its run/ folder is gone, its supervisor is gone, or -- `parent` -- that process is no longer its parent;
     then what is queued committed, and it ends."""
     from galaxia.core import lifeline
-    from galaxia.core.log import legacy
     run = homes.run(home, make=True)
     lock = open(homes.log_lock(home), "a")
     try:
@@ -671,7 +665,7 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
                         check_args=False)          # (its arguments checked by the service, as they always were)
     listener = _listen(path)
     inode = os.stat(path).st_ino
-    server.inode = inode                            # (listened on here: each connection told apart first)
+    server.inode = inode                            # (listened on here: its socket's stop and its home's seen)
     stop = service.stopping
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda *_: stop.set())
@@ -682,8 +676,8 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
                 time.sleep(1.0)
             stop.set()
         threading.Thread(target=parent_gone, name="log-parent", daemon=True).start()
-    say(f"serving {path} for {home} (log {interface().version}, and the lines of before; read schema "
-        f"{schema.VERSION}): the home's one writer of events")
+    say(f"serving {path} for {home} (log {interface().version}; read schema {schema.VERSION}): the home's one "
+        f"writer of events")
     while not stop.is_set():
         try:
             sock, _ = listener.accept()
@@ -698,8 +692,8 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
             if stop.is_set():
                 break
             continue
-        legacy.sniffed(sock, lambda s, got: server.adopt(s, got) and None,
-                       lambda s, got: legacy.Lines(service, s, got).start())
+        sock.settimeout(None)
+        server.adopt(sock)
     say("stopping: what is queued committed first")
     listener.close()
     try:
