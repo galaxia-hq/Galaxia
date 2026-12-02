@@ -1,9 +1,11 @@
-"""Knowing when the home changed, the moment it does: what `/api/stream` waits on.
+"""Knowing when the home changed, the moment it does: the agent layer's own change feed. What the page's streams and the
+apps' subscriptions wait on is the platform's hub (application_layer/server/hub.py: since step 22.4c the only one with
+streams), rung by this one's changes as AgentAPI's `rings` carries them (service/handlers/rings.py's RingsHub: each
+change counted once all it does here is done).
 
-    Hub        the open streams, each watching a group's channel (and the home); `ring` marks
-               the ones a change concerns and wakes them, counts it (`version`: the home one read
-               serves every stream until the next), and tells what changed (`on_change`: the
-               actors kept between reads of the home, home.py's `Kept`)
+    Hub        every change rung (`ring`): counted (`version`: what the state follower and `rings` are at), told to
+               what the agent layer keeps of it (`on_change`: the actors kept between reads of the home, home.py's
+               `Kept`; `on_llm`: the call log's cache) and to its listeners (`listen`: the state follower)
     LogFollower  the log service's `follow` (galaxia/core/log/service.py), where the home runs one: each
                commit's new events, revived, withdrawn and counted rung on the hub as "events" and "counts" of
                the group their writer named, as the doorbell rang them before
@@ -15,13 +17,13 @@
                no word of it (`wake_at`), rung once then; and every PROCESS_SECONDS, each actor whose process the
                home last saw running (`watch_processes`), rung once it has ended -- an end nothing writes of
 
-A message only says that something changed; the stream reads what from the database. So a
-lost message delays an update and never makes one wrong. Standard library and galaxia.core only."""
+A message only says that something changed; a reader reads what from the database. So a lost message delays an update
+and never makes one wrong. Standard library and galaxia.core only."""
 
 import os
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, cast
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from galaxia.agents.model.plain import is_object
 from galaxia.agents.model.agent import GroupId
@@ -43,31 +45,9 @@ def group_key(group: Optional[GroupId]) -> str:
     return os.path.basename(home.group_dir(group or ""))
 
 
-class Watch:
-    """One open stream: what it shows -- the home, the actor picked (`gatherer`, `channel`), and the page's
-    other actors (`also`: [(group, channel)], its other panes) -- and what has changed since it last looked."""
-
-    def __init__(self, group: Optional[GroupId], channel: Optional[str], also: Iterable[Tuple[str, str]] = ()):
-        self.group = group_key(group) if group else None
-        self.channel = channel
-        self.also = [(group_key(g), c) for g, c in also]
-        self.wake = threading.Event()
-        self.home = self.agent = True               # a new stream sends them all at once
-        self.others: Set[int] = set(range(len(self.also)))
-        self.wake.set()
-
-    def take(self) -> Tuple[bool, bool, Set[int]]:
-        """(home changed, agent changed, which of `also` changed: their indexes) since the last take, cleared."""
-        self.wake.clear()
-        got = self.home, self.agent, self.others
-        self.home, self.agent, self.others = False, False, set()
-        return got
-
-
 class Hub:
     def __init__(self):
         self.lock = threading.Lock()
-        self.watches: Set[Watch] = set()
         self.on_llm: Optional[Callable[[], None]] = None     # the call log changed (the server's cache)
         self.on_change: Optional[Callable[..., None]] = None   # an actor's data: (group, channel, what, row)
         self.version = 0                                     # the home's changes rung: one more each
@@ -75,39 +55,20 @@ class Hub:
         self.listeners: List[Any] = []                            # each told the group of every change (`listen`)
 
     def listen(self, fn: Callable[[Optional[str]], None]) -> None:
-        """`fn(gatherer)` on every change rung (None: any gatherer): the apps' host follows its instances' events so."""
+        """`fn(gatherer)` on every change rung (None: any gatherer): the state follower is woken so."""
         self.listeners.append(fn)
-
-    def watch(self, group: Optional[GroupId], channel: Optional[str], also: Iterable[Tuple[str, str]] = ()) -> Watch:
-        w = Watch(group, channel, also)
-        with self.lock:
-            self.watches.add(w)
-        return w
-
-    def drop(self, w: Watch) -> None:
-        with self.lock:
-            self.watches.discard(w)
-
-    def shown(self) -> Set[Any]:
-        """The actors the open streams show: {(gatherer, channel)}, the gatherer as ag names its directory."""
-        with self.lock:
-            watches = list(self.watches)
-        return {(w.group, w.channel) for w in watches if w.group and w.channel} | {a for w in watches for a in w.also}
 
     def ring(self, group: Optional[GroupId], channel: Optional[str] = None, what: str = "",
              row: Optional[int] = None) -> None:
-        """Something of `gatherer` changed (None: unknown, every group), for `channel` (None:
-        unknown, every channel): every stream's home, and the streams watching it. `what` "llm": the
-        call log, which the home does not show; "list": a change no actor need be read again for -- what
-        the home shows besides its actors' data (sessions started here, what the reader hid or saved);
-        "file": the group's files changed (the Fallback's) -- told of already, if ag told of a change of
-        it lately, with the channel; else what ag wrote (galaxia/agents/context/notify.py's, with its `row`), or "" (the
+        """Something of `gatherer` changed (None: unknown, every group), for `channel` (None: unknown, every channel).
+        `what` "llm": the call log, which the home does not show (not counted); "list": a change no actor need be read
+        again for -- what the home shows besides its actors' data (sessions started here, what the reader hid or saved);
+        "file": the group's files changed (the Fallback's) -- told of already, if ag told of a change of it lately,
+        with the channel; else what ag wrote (galaxia/agents/context/notify.py's, with its `row`), or "" (the
         platform's)."""
         if what == "llm" and self.on_llm:
             self.on_llm()
         g = group_key(group) if group else None
-        concerns: Callable[[Optional[str], Optional[str]], bool] = \
-            lambda wg, wc: (g is None or g == wg) and (channel is None or channel == wc)   # noqa: E731
         now = time.time()
         if g and what not in ("", "file", "llm", "list"):
             self.heard[g] = now
@@ -118,15 +79,8 @@ class Hub:
             for fn in self.listeners:
                 fn(g)
         with self.lock:
-            watches = list(self.watches)
             if what != "llm":
                 self.version += 1
-        for w in watches:
-            w.home = True
-            if w.group is not None and concerns(w.group, w.channel):
-                w.agent = True
-            w.others.update(i for i, (wg, wc) in enumerate(w.also) if concerns(wg, wc))
-            w.wake.set()
 
 
 class LogFollower:

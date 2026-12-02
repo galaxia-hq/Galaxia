@@ -639,6 +639,30 @@ class AgentPartsTest(unittest.TestCase):
                 if os.path.exists(os.path.join(top, n))]
         self.assertEqual(gone, [], "step 22.4a's structure: these are gone")
 
+    def test_what_left_the_agent_layer_in_22_4c_stays_out(self):
+        """What the agent layer gave up in step 22.4c is read nowhere in it: the kind of work a call does (Chat's
+        backend's, apps/chat/backend/src/view/work.ts -- no work.py, no part's `doing`), the page's streams (the
+        platform's hub, application_layer/server/hub.py -- the agent layer's feed watches for none), and which group each app
+        instance sits in (the platform's: no module reads the app host's `app_opened` or `app_regrouped` records but
+        the catalog that names them)."""
+        found = set()
+        for path, rel in _agent_files():
+            if os.path.basename(rel) == "work.py":
+                found.add((rel, "work.py"))
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), path)
+            feed = rel.endswith((os.path.join("knowledge", "feed.py"), os.path.join("handlers", "rings.py")))
+            for n in ast.walk(tree):
+                if feed and isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name in ("Watch", "watch", "shown"):
+                    found.add((rel, n.name))          # (model/watch.py's Watch is another's: `galaxia actors when`)
+                elif isinstance(n, ast.Constant) and n.value in ("doing", "app_opened", "app_regrouped") \
+                        and rel != os.path.join(AGENTS, "model", "event_types.py"):
+                    found.add((rel, n.value))
+                elif isinstance(n, (ast.Name, ast.Attribute)) and (n.id if isinstance(n, ast.Name) else n.attr) in \
+                        ("APP_OPENED", "APP_REGROUPED") and rel != os.path.join(AGENTS, "model", "event_types.py"):
+                    found.add((rel, n.id if isinstance(n, ast.Name) else n.attr))
+        self.assertOnly(found, set())
+
     def test_only_the_service_makes_the_parts_and_hands_them_on(self):
         """The agent side's parts are made in the agent service alone (and in their own modules), so what one part is
         given of another is the service's to say."""
@@ -717,9 +741,9 @@ class AgentPartsTest(unittest.TestCase):
 
 #: What the agent layer may know of files (step 20): knowledge reads the file activity app's records (`file_touched`)
 #: and hands them on, a call's files read by the library (readings, who; what git did, as it found it, kept by
-#: git_found), and a call's words read for its line and its kind (shell: knowledge's work.py, codex's code-mode scripts
-#: in its facts) -- nothing makes a file record, watches a folder or tells a file's change: the app does
-#: (apps/file_activity/).
+#: git_found), and a call's words read for its line and the files it says it changes (shell: knowledge's calls.py,
+#: codex's code-mode scripts in its facts) -- nothing makes a file record, watches a folder or tells a file's change:
+#: the app does (apps/file_activity/). The kind of work a call does is Chat's backend's (step 22.4c).
 FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.who": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.git_found": ("galaxia/agents/knowledge/history/",),

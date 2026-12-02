@@ -1,6 +1,6 @@
 """The platform, live: a stream (`/api/stream`) sends the home and the selected agent at once,
-then again each time they change -- woken by ag's notifications (feed.Listener), or, without
-them, by a check of the files (feed.Fallback). The home is sent whole once, then as the changes
+then again each time they change -- woken by the platform's hub (hub.py), which the agent layer's changes ring: ag's
+notifications (feed.LogFollower, feed.ContextFollower), or, without them, a check of the files (feed.Fallback). The home is sent whole once, then as the changes
 to it (application_layer/server/sync)."""
 import json
 import os
@@ -17,7 +17,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.context.store import operations as store  # noqa: E402
-from application_layer.server import models, server, sync  # noqa: E402
+from application_layer.server import hub as application_hub, models, server, sync  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.agents import home_index  # noqa: E402
@@ -78,9 +78,32 @@ class Events:
         self.sock.close()
 
 
+class Rung(feed.Hub):
+    """The agent layer's hub, each change rung on it kept, (group, channel, what): what goes out to the platform's hub
+    (service/handlers/rings.py's RingsHub keeps them so for AgentAPI's `rings`)."""
+
+    def __init__(self):
+        super().__init__()
+        self.rung: list = []
+        self.more = threading.Event()
+
+    def ring(self, group, channel=None, what="", row=None):
+        super().ring(group, channel, what, row)
+        self.rung.append((group, channel, what))
+        self.more.set()
+
+    def take(self) -> list:
+        got, self.rung = self.rung, []
+        self.more.clear()
+        return got
+
+
 class HubTest(unittest.TestCase):
+    """The page's streams' hub, the platform's (application_layer/server/hub.py; the agent layer's knowledge/feed.py Hub,
+    a change feed of its own with no stream since step 22.4c, rings it through AgentAPI's `rings`)."""
+
     def test_a_change_wakes_the_streams_it_concerns(self):
-        hub = feed.Hub()
+        hub = application_hub.Hub()
         c1, c2, other, none = hub.watch("g", "c1"), hub.watch("g", "c2"), hub.watch("h", "c1"), hub.watch(None, None)
         for w in (c1, c2, other, none):
             self.assertEqual(w.take(), (True, True, set()))    # a new stream: both at once
@@ -96,7 +119,7 @@ class HubTest(unittest.TestCase):
         self.assertFalse(c1.wake.is_set())
 
     def test_a_stream_s_other_actors_are_woken_by_their_own_changes(self):
-        hub = feed.Hub()
+        hub = application_hub.Hub()
         w = hub.watch("g", "c1", [("g", "c2"), ("my gatherer", "c1")])
         self.assertEqual(w.take(), (True, True, {0, 1}))       # a new stream: all at once
         hub.ring("g", "c2", "events")
@@ -107,11 +130,14 @@ class HubTest(unittest.TestCase):
         self.assertEqual(w.take(), (True, True, {0}))
 
     def test_a_gatherer_named_as_ag_was_given_it(self):
-        hub = feed.Hub()
+        hub = application_hub.Hub()
         w = hub.watch("my_gatherer", "c1")
         w.take()
         hub.ring("my gatherer", "c1")                          # its directory: my_gatherer
         self.assertTrue(w.take()[1])
+
+    def test_the_agent_layer_s_feed_has_no_stream(self):
+        self.assertFalse(hasattr(feed, "Watch") or hasattr(feed.Hub(), "watch"))   # the platform's alone
 
     def test_a_logged_call_resets_the_call_log_cache(self):
         hub, told = feed.Hub(), []
@@ -168,16 +194,14 @@ class ContextFeedTest(HomeBase):
         end = time.time() + 10
         while not os.path.exists(path) and time.time() < end:
             time.sleep(0.05)
-        hub = feed.Hub()
+        hub = Rung()
         follower = feed.ContextFollower(hub)
         self.addCleanup(follower.close)
-        w = hub.watch("g", "c1")
-        w.take()
         end = time.time() + 10
-        while not w.wake.is_set() and time.time() < end:      # (the follower connects on its own thread)
+        while not hub.more.is_set() and time.time() < end:     # (the follower connects on its own thread)
             context_feed.changed("g", "read", {"channel": "c1"}, 7, home=self.tmp.name)
-            w.wake.wait(0.2)
-        self.assertEqual(w.take()[:2], (True, True))
+            hub.more.wait(0.2)
+        self.assertIn(("g", "c1", "read"), hub.take())
         self.assertFalse(context_feed.changed("g", "read", home=os.path.join(self.tmp.name, "none")))   # no server: told none
 
 
@@ -185,29 +209,26 @@ class FallbackTest(HomeBase):
     def test_a_write_with_no_notification_is_found_by_the_files(self):
         """A write no feed told of (no context server running: a test's home, one restarting) is found by the home's
         databases' times and sizes: every group rung."""
-        hub = feed.Hub()
+        hub = Rung()
         fallback = feed.Fallback(hub, seconds=3600)            # checked by hand
         self.addCleanup(fallback.close)
-        w = hub.watch("g", "c1")
-        w.take()
         fallback.check()
-        self.assertEqual(w.take()[:2], (False, False))         # nothing changed
+        self.assertEqual(hub.take(), [])                       # nothing changed
         self.m._conn("g").execute("UPDATE events SET tokens = tokens + 1 WHERE row_id = 1")
         self.m._conn("g").commit()
         fallback.check()
-        self.assertEqual(w.take()[:2], (True, True))
+        self.assertIn((None, None, "file"), hub.take())        # every group: which, a database does not say
 
     def test_a_call_logged_with_no_notification_is_found_by_its_folder(self):
-        hub = feed.Hub()
+        hub, reset = Rung(), []
+        hub.on_llm = lambda: reset.append(1)                   # the call log's cache
         fallback = feed.Fallback(hub, seconds=3600)            # checked by hand
         self.addCleanup(fallback.close)
-        w = hub.watch("g", "c1")
-        w.take()
         fallback.check()
-        self.assertEqual(w.take()[:2], (False, False))         # nothing changed
+        self.assertEqual(hub.take(), [])                       # nothing changed
         os.makedirs(platform_home.llm_log_dir(), exist_ok=True)   # the call log
         fallback.check()
-        self.assertEqual(w.take()[:1], (True,))
+        self.assertEqual((hub.take(), reset, hub.version), ([(None, None, "llm")], [1], 0))   # not the home's: not counted
 
 
 class KeptTest(HomeBase):
@@ -295,17 +316,15 @@ class KeptTest(HomeBase):
             self.addCleanup(feed.watch_processes, {})
             got = self.home()
             self.assertEqual((self.c(got, "c2")["holder"], self.c(got, "c2")["alive"]), ({"pid": 4242, "by": "call"}, True))
-            hub = feed.Hub()
+            hub = Rung()
             fallback = feed.Fallback(hub, seconds=3600)        # checked by hand
             self.addCleanup(fallback.close)
             self.assertEqual(self.c(got, "c1")["alive"], True)
-            w, w1 = hub.watch("g", "c2"), hub.watch("g", "c1")
-            w.take(), w1.take()
             fallback.check_processes()
-            self.assertEqual(w.take()[:2], (False, False))     # still running: nothing rung
+            self.assertEqual(hub.take(), [])                   # still running: nothing rung
             running[(4242, "boot:1")] = running[(4343, "boot:2")] = False   # they end; nothing writes of it
             fallback.check_processes()
-            self.assertEqual((w.take()[:2], w1.take()[:2]), ((True, True), (True, True)))   # rung: the home read again
+            self.assertEqual(sorted(hub.take()), [("g", "c1", ""), ("g", "c2", "")])   # rung: the home read again
             got = self.home()
             self.assertNotIn("holder", self.c(got, "c2"))
             self.assertEqual(self.c(got, "c1")["alive"], False)
