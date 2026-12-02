@@ -50,8 +50,6 @@ from galaxia.agents.context.settings import files as settings_files
 
 from ..store import paths
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-
 TEMPLATE = '''# This home's settings, by who reads them (Galaxia's agent layer, galaxia/agents/context/settings/):
 #   [context]               the context manager: the policy a new group gets, the context model the
 #                           policies call, the user's own policies
@@ -370,7 +368,7 @@ class Home:
         options = {**spec.options, **options}
         cls = self.policy_class(spec)
         offered = {"format": format, "llm": self.llm(), "options": options, "tokenizer": self.tokenizer(),
-                   "jobs": WorkerJobs("galaxia.agents.context.home:manager", [REPO, self.plugins], log=paths.worker_log)}
+                   "jobs": WorkerJobs("galaxia.agents.context.home:manager", [self.plugins], log=paths.worker_log)}
         try:
             params = inspect.signature(cls).parameters
         except (TypeError, ValueError) as exc:

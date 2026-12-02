@@ -1,6 +1,8 @@
-"""What differs by OS, run for real on this one: a process and what it started ended (galaxia/utils/processes/), and
-one `ag home migrate` at a time in a home (its lock)."""
+"""What differs by OS, run for real on this one: a process and what it started ended (galaxia/utils/processes/), one
+`ag home migrate` at a time in a home (its lock), and a policy's background job started as a process of its own
+(galaxia/agents/context/worker/jobs.py)."""
 
+import json
 import os
 import subprocess
 import sys
@@ -116,6 +118,62 @@ class MigrateLockTest(unittest.TestCase):
                     self.assertFalse(_locked(second))
             with open(path, "w") as third:              # the first closed: free again
                 self.assertTrue(_locked(third))
+
+
+#: A policy's factory, as a job imports it (worker/jobs.py): its job `probe` writes where the job's galaxia came from,
+#: the folder it runs in, and which of galaxia/agents/'s folders it could import as top-level names.
+FACTORY = """
+import json, os
+
+
+class Policy:
+    gatherers = ()
+
+    def probe(self, group, properties, job_id):
+        import galaxia
+        names = {}
+        for name in ("model", "runtime", "view", "agents", "core"):
+            try:
+                __import__(name)
+                names[name] = True
+            except ImportError:
+                names[name] = False
+        with open(properties["out"] + ".tmp", "w") as fh:
+            json.dump({"galaxia": galaxia.__file__, "cwd": os.getcwd(), "top_level": names}, fh)
+        os.replace(properties["out"] + ".tmp", properties["out"])
+
+
+def make():
+    return Policy()
+"""
+class JobsTest(unittest.TestCase):
+    """A policy's background job (galaxia/agents/context/worker/jobs.py) runs this checkout's galaxia from its root, with
+    `-P`, whatever its caller's PYTHONPATH and folder -- none of galaxia/agents/'s folders importable as names of their
+    own."""
+
+    def test_a_job_started_with_no_pythonpath_runs_this_checkout_from_its_root(self):
+        from galaxia.agents.context.worker import jobs
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with open(os.path.join(tmp.name, "factory_probe.py"), "w") as fh:
+            fh.write(FACTORY)
+        out, log = os.path.join(tmp.name, "probe.json"), os.path.join(tmp.name, "job.log")
+        self.assertIn("-P", jobs.command("g", None, "probe", 1, factory="factory_probe:make"))
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        with unittest.mock.patch.dict(os.environ, env, clear=True):
+            jobs.spawn("g", {"out": out}, "probe", 1, factory="factory_probe:make", paths=[tmp.name], log=log)
+        until = time.time() + 60
+        while time.time() < until and not os.path.exists(out):
+            time.sleep(0.1)
+        with open(log, encoding="utf-8") as fh:
+            said = fh.read()
+        self.assertTrue(os.path.exists(out), f"the job wrote nothing; its log:\n{said}")
+        with open(out, encoding="utf-8") as fh:
+            got = json.load(fh)
+        self.assertEqual(os.path.realpath(got["galaxia"]), os.path.realpath(os.path.join(ROOT, "galaxia", "__init__.py")))
+        self.assertEqual(os.path.realpath(got["cwd"]), os.path.realpath(ROOT))
+        self.assertEqual(got["top_level"], {"model": False, "runtime": False, "view": False, "agents": False,
+                                            "core": False})
 
 
 if __name__ == "__main__":

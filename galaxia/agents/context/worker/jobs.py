@@ -2,7 +2,7 @@
 started; and `WorkerJobs`, the `galaxia.agents.context.interface.Jobs` a policy is given to start
 one without knowing how.
 
-    python3 -m galaxia.agents.context.worker.jobs --factory MODULE:CALLABLE --group S \\
+    python3 -P -m galaxia.agents.context.worker.jobs --factory MODULE:CALLABLE --group S \\
         --job NAME --id N [--properties JSON] [--path DIR ...]
 
 A read must return quickly, but analysing a long history takes minutes of
@@ -32,12 +32,10 @@ from typing import Any, Callable, Dict, Optional, Union
 
 from galaxia.agents.context.interface.store import Jobs
 
+from ..client.ag_client import REPO
 from ..imports import call, load_factory
 from ..llm.calllog import JOB_ENV
 from ..diagnostics import warn
-
-# <repo> (this file is <repo>/ag/ag_tools/worker.py)
-_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def command(gatherer_id: str, properties: Optional[Dict[str, Any]], job: str, job_id: int, *, factory: str,
@@ -46,7 +44,7 @@ def command(gatherer_id: str, properties: Optional[Dict[str, Any]], job: str, jo
     (a build id, or the row id of the message to check) on `gatherer_id`, with
     `properties`, getting the policy from `factory` ("module:callable"),
     with each of `paths` on sys.path."""
-    cmd = [sys.executable, "-m", "galaxia.agents.context.worker.jobs",
+    cmd = [sys.executable, "-P", "-m", "galaxia.agents.context.worker.jobs",
            "--factory", factory, "--group", gatherer_id, "--job", job, "--id", str(job_id)]
     if properties:
         cmd += ["--properties", json.dumps(properties)]
@@ -58,13 +56,19 @@ def command(gatherer_id: str, properties: Optional[Dict[str, Any]], job: str, jo
 def spawn(gatherer_id: str, properties: Optional[Dict[str, Any]], job: str, job_id: int, *, factory: str, paths=(),
           log: Union[str, Callable[[str], str]] = "") -> None:
     """Start the worker, detached from the caller, which does not wait. Its
-    output goes to `log` -- a path, or (group) -> a path; none: nowhere.
-    Raises OSError if it cannot be started."""
+    output goes to `log` -- a path, or (group) -> a path; none: nowhere. It
+    runs from the checkout's root (REPO), which is first on its PYTHONPATH,
+    and with `-P`: the galaxia it imports is this one, whatever the caller's
+    PYTHONPATH and working directory. Raises OSError if it cannot be started."""
     log = (log(gatherer_id) if callable(log) else log) or os.devnull
     os.makedirs(os.path.dirname(log) or ".", exist_ok=True)
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join([REPO] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
+                                                  if p and p != REPO])
     with open(log, "a", encoding="utf-8") as out:
-        subprocess.Popen(command(gatherer_id, properties, job, job_id, factory=factory, paths=paths), cwd=_REPO,
-                         stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        subprocess.Popen(command(gatherer_id, properties, job, job_id, factory=factory, paths=paths), cwd=REPO,
+                         env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                         start_new_session=True)
 
 
 class WorkerJobs(Jobs):

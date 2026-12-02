@@ -38,7 +38,9 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))   # <root>/ag/integrations/tools/ag_connection/this file
+#: The folder that holds galaxia/ (this file is <it>/galaxia/agents/context/client/ag_client.py): first on the PYTHONPATH
+#: of the context side's processes started from here and from worker/jobs.py.
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 
 
 def home() -> str:
