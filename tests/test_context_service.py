@@ -1,6 +1,6 @@
 """The context service (galaxia/agents/context/service.py, step 22.2): a pool's front on run/context.sock and its
 workers, all a scratch supervisor's, ensured as the agent service ensures it (core/services) -- each group's requests
-answered by one worker, the groups spread over them; the protocol's typed clients (calls/reach.py's Context, never
+answered by one worker, the groups spread over them; the protocol's typed clients (model_calls/reach.py's Context, never
 raising; the threads' client, as the agent layer asks a build); a read cut off logged as a gap in the read log; a
 service gone answering {"error"} at once, and found again once it is back; a worker killed mid-call answered "lost", a
 gap recorded, the next call served by a worker started again; the home's log service down, a call answered with an
@@ -115,7 +115,7 @@ class ServiceBase(unittest.TestCase):
 
     def run_with(self, make):
         """`make(context)` -> a coroutine, run with a hook's Context of the home's service."""
-        from galaxia.agents.context.calls.reach import Context
+        from galaxia.agents.execution.model_calls.reach import Context
 
         async def go():
             c = Context()
@@ -420,7 +420,7 @@ class BeforeTest(ServiceBase):
         script = os.path.join(self.tmp, "clients.test.ts")
         with open(script, "w") as fh:
             fh.write(TS.replace("BEFORE", os.path.join(BEFORE, "ag_client.ts"))
-                     .replace("NOW", os.path.join(ROOT, "galaxia", "agents", "context", "calls", "reach.ts")))
+                     .replace("NOW", os.path.join(ROOT, "galaxia", "agents", "execution", "model_calls", "reach.ts")))
         run = subprocess.run([found, "--test", "--experimental-strip-types", "--no-warnings", script], cwd=ROOT,
                              env=dict(os.environ, EVENTS=json.dumps(events(2, "t"))), capture_output=True, text=True,
                              timeout=120)

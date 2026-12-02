@@ -5,8 +5,8 @@
 import { typed } from "./typed.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHANNEL, AG, CWD } from "../../../galaxia/agents/context/calls/adaptor.ts";
-import { call_ag } from "../../../galaxia/agents/context/calls/call_ag.ts";
+import { CHANNEL, AG, CWD } from "../../../galaxia/agents/execution/model_calls/adaptor.ts";
+import { call_ag } from "../../../galaxia/agents/execution/model_calls/call.ts";
 import { PI_RESERVE_TOKENS, piLimit } from "../../../galaxia/agents/harnesses/pi/context_manager.ts";
 import { OpencodeContextManager, opencodeLimit } from "../../../galaxia/agents/harnesses/opencode/context_manager.ts";
 

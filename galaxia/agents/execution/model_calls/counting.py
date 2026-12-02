@@ -44,8 +44,12 @@ the request's conversation field (`INPUT`) and the rest the endpoint takes (`bas
 `made_weight`; `COSTS_HIDDEN` with `hidden_counts`, `hidden_estimate` and `extra` for what its endpoint does not
 count) -- and its hook calls `exact` near the budget, `sent` and `start` once a call is sent, and `reported`
 with the call's own count (as codex's and Antigravity's hooks do). Codex's (OpenAI's /v1/responses/input_tokens) and
-Antigravity's (Gemini's :countTokens) are the two subclasses; Claude Code's counting.py is older and its own (Anthropic's
-/v1/messages/count_tokens, and its thinking's binding). Check the endpoint against the call's own count on a real
+Antigravity's (Gemini's :countTokens) are two subclasses. An item may hold pieces each an event of its own -- Claude
+Code's messages, each block an event: the third subclass, Anthropic's /v1/messages/count_tokens -- which says so with
+`pieces_of`, `hidden`, `role`, `cut_piece`, `without`, `step_of` and `event_ids`; what it counts besides (Claude Code's
+thinking, by the call counted with it and without) is its `after_steps`, and a counter that learns nothing from a
+call's own count (`BY_OWN_COUNT`: Claude Code's) has its `reported` do nothing. (Claude Code's counter was a copy of
+this machinery of its own until step 22.5a.) Check the endpoint against the call's own count on a real
 request before relying on it: rebuild calls from their reads, count each whole, and compare with the calls' own
 counts -- calls with and without reasoning, tool calls and images, since an endpoint can count a part as nothing that
 the call is charged for (codex's reasoning; Gemini's endpoint matched its calls to the token without signatures, and
@@ -63,7 +67,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from galaxia.agents.harnesses import Kind
 
 from .adaptor import CHANNEL
-from .call_ag import preamble_of
+from .call import preamble_of
 
 CANNOT_COUNT = (403, 404, 405, 501)          # the endpoint is not there: not asked again
 BUSY = 429                                   # too many asks: this one not counted, nothing else asked instead
@@ -128,7 +132,8 @@ class Channel:
     """What one conversation's counting remembers between calls: caches (see the module's doc), and
     what a call needs until its own count is back."""
     counting: Set[str] = field(default_factory=set)           # event ids this process counted
-    reasoning: Dict[str, int] = field(default_factory=dict)   # an item's id: what its hidden part costs
+    reasoning: Dict[str, int] = field(default_factory=dict)   # an item's id (Claude Code's thinking: its signature):
+                                                              # what its hidden part costs
     visible: Dict[str, int] = field(default_factory=dict)     # an event's id: its count as the endpoint gave it
     rate: Optional[float] = None                              # a hidden part's cost per unit, as the calls charged it
     texts: Dict[str, int] = field(default_factory=dict)       # the sha of an ag item's text: its cost
@@ -151,6 +156,9 @@ class Counter:
     PREAMBLE = ("instructions", "tools")   # the preamble's two fields, named as preamble_of names them
     COSTS_HIDDEN = False              # the endpoint counts part of what a call is charged as nothing: the call's own
                                       # count costs it (`hidden_counts`)
+    CANNOT_COUNT = CANNOT_COUNT       # the statuses that say the endpoint is not there: not asked again
+    STATUS_FIRST = False              # such a status read before the answer (which may be no JSON then), not after
+    BY_OWN_COUNT = True               # a call's own count, once back, tells it what the endpoint cannot (`reported`)
 
     def __init__(self, adaptor, enabled: bool = True, log=lambda group, line: None):
         self.adaptor, self.enabled, self.log = adaptor, enabled, log
@@ -273,9 +281,11 @@ class Counter:
         if where is None:
             return None
         url, headers = where
-        from aiohttp import ClientError                 # the hook server's own: it runs there
+        from aiohttp import ClientError                 # the relay's own: it runs there
         try:
             async with session.post(url, json=self.payload(request, body), headers=headers) as resp:
+                if self.STATUS_FIRST and resp.status in self.CANNOT_COUNT:
+                    return self.cannot(url, resp.status)
                 answer = await resp.json(content_type=None)
         except (ClientError, OSError, ValueError, asyncio.TimeoutError) as exc:
             print(f"counting tokens failed: {exc!r}", file=sys.stderr, flush=True)
@@ -287,16 +297,20 @@ class Counter:
             self.unknown.add((url, model))
             print(f"{url} does not know the model {model!r}; not asked for it again", file=sys.stderr, flush=True)
             return None
-        if resp.status in CANNOT_COUNT:
-            self.uncountable.add(url)
-            print(f"{url} cannot count tokens ({resp.status}); not asked again", file=sys.stderr, flush=True)
-            return None
+        if resp.status in self.CANNOT_COUNT:
+            return self.cannot(url, resp.status)
         if resp.status == BUSY:
             return None
         if resp.status != 200:
             return message
         tokens = self.tokens_of(answer)
         return tokens if isinstance(tokens, int) and tokens >= 0 else None
+
+    def cannot(self, url: str, status: int) -> None:
+        """An endpoint that cannot count: not asked again."""
+        self.uncountable.add(url)
+        print(f"{url} cannot count tokens ({status}); not asked again", file=sys.stderr, flush=True)
+        return None
 
     def session(self):
         from aiohttp import ClientSession, ClientTimeout
@@ -326,7 +340,7 @@ class Counter:
         """Keep what the read `out` (call_ag's) sent -- its preamble parts, its items, each the event or
         ag item it is -- until the call's own count is back (`reported`)."""
         read_id = out.get("read_id")
-        if not self.enabled or not isinstance(read_id, int):
+        if not self.enabled or not self.BY_OWN_COUNT or not isinstance(read_id, int):
             return
         ids = {e.get("id") for e in out.get("events") or () if isinstance(e, dict)}
         made = {}
@@ -362,7 +376,7 @@ class Counter:
             return
         read_id = out.get("read_id")
         ch = self.channel(group, properties.get(CHANNEL, ""))
-        if isinstance(read_id, int):
+        if self.BY_OWN_COUNT and isinstance(read_id, int):        # (awaited by `reported` alone)
             ch.exact[read_id] = asyncio.get_event_loop().create_future()
         task = asyncio.ensure_future(self.count_call(request, client, group, properties, body, items, sent, out))
         self.tasks.add(task)
@@ -388,7 +402,7 @@ class Counter:
 
     async def counts(self, session, request, ch: Channel, body: dict, items: list, sent: list, out: dict,
                      exact=None) -> dict:
-        found = {"counts": {}, "made": {}, "preamble_counts": []}
+        found = self.found(ch, out)
         base = self.base_of(body)
         if self.COSTS_HIDDEN:                     # as sent: for the hidden parts' count
             whole = await self.ask(session, request, self.with_input(base, sent))
@@ -400,13 +414,14 @@ class Counter:
         await self.preamble(session, request, ch, base, placeholder, found)
         ids = self.event_ids(items, out.get("events") or [])
         uncounted = set(out["uncounted"]) if isinstance(out.get("uncounted"), list) else None
-        await self.steps(session, request, ch, base, placeholder, items, ids, uncounted, found)
+        await self.steps(session, request, ch, base, placeholder, self.items_of(items), ids, uncounted, found)
+        await self.after_steps(session, request, ch, base, sent, out, found)
         for made_id, text in out.get("ag_items") or ():
             if made_id in ch.made or not isinstance(text, str):
                 continue
             sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
             if sha not in ch.texts:
-                item = ag_item(self.adaptor, text)
+                item = self.made_item(text)
                 if item is None:
                     continue
                 n = await self.ask(session, request, self.with_input(base, self.PLACEHOLDER + [item]))
@@ -416,6 +431,22 @@ class Counter:
             found["made"][str(made_id)] = ch.texts[sha]
             ch.made.add(made_id)
         return found
+
+    def found(self, ch: Channel, out: dict) -> dict:
+        """What a call's counts start from, before anything is asked: nothing counted yet (Claude Code's: what its
+        hook left out of the call, counted 0)."""
+        return {"counts": {}, "made": {}, "preamble_counts": []}
+
+    def items_of(self, items: list) -> list:
+        """The harness's items as their steps are counted (Claude Code's: each message's content as blocks)."""
+        return items
+
+    async def after_steps(self, session, request, ch: Channel, base: dict, sent: list, out: dict, found: dict) -> None:
+        """What is counted once the steps are (Claude Code's thinking): nothing here."""
+
+    def made_item(self, text: str) -> Optional[dict]:
+        """The context manager's own item, as it is counted: as the adaptor sends it."""
+        return ag_item(self.adaptor, text)
 
     async def preamble(self, session, request, ch: Channel, base: dict, placeholder: int, found: dict) -> None:
         """The preamble fields' counts, once per version (named as preamble_of names them)."""
@@ -434,84 +465,126 @@ class Counter:
         found["preamble_counts"] += [{"name": n, "text": t, "tokens": max(sizes.get(n, 0), 0)} for n, t in parts.items()]
         ch.preambles.add(sha)
 
-    def event_ids(self, items: list, events: list) -> List[Optional[str]]:
-        """For each of the harness's items, the id of the event it is (None: none of this call's -- before
-        a compacted history's summary, say)."""
+    # ------------------------------------------------------------------ an item's pieces
+
+    def pieces_of(self, item) -> list:
+        """The pieces of an item each an event of its own: the item itself, by default (Claude Code's: a message's
+        blocks)."""
+        return [item]
+
+    def hidden(self, piece) -> bool:
+        """A piece the endpoint counts as nothing, whole: not counted in a step (reasoning, `is_reasoning`)."""
+        return self.is_reasoning(piece)
+
+    def kinds_of(self, items: list) -> List[str]:
+        """Each item's event type, as the adaptor gives it (what `steps_of`, `ends_step` and `role` read)."""
+        return [kind_of(self.adaptor, i) for i in items]
+
+    def role(self, piece, kind: str) -> Optional[str]:
+        """How a piece of a step (of event type `kind`) is costed: "cut" (counted with its content cut to one word: a
+        tool output), "out" (counted without it), "rest" (a share of what is left: a tool call), or None (not here)."""
+        if kind == self.output_type:
+            return "cut"
+        return "out" if kind != self.call_type else "rest"
+
+    def cut_piece(self, item, j: int):
+        """`item` with its piece `j` cut to one word (a copy of the step's own, which it may change)."""
+        return self.cut_output(item)
+
+    def without(self, step: list, k: int, j: int) -> list:
+        """`step` without item `k`'s piece `j` (and without the item, once it holds nothing)."""
+        return [x for i, x in enumerate(step) if i != k]
+
+    def step_of(self, items: list, start: int, end: int) -> Tuple[List[Tuple[int, List[int]]], list]:
+        """(the step's rows -- each item of it counted, with the pieces of it counted --, the step as counted): the items
+        from `start` to `end` but what the endpoint counts as nothing (`hidden`)."""
+        rows = [(i, [0]) for i in range(start, end) if not self.hidden(items[i])]
+        return rows, [copy.deepcopy(items[i]) for i, _ in rows]
+
+    def event_ids(self, items: list, events: list) -> List[List[Optional[str]]]:
+        """For each piece of each of the harness's items, the id of the event it is (None: none of this call's --
+        before a compacted history's summary, say)."""
         ids = {e.get("id") for e in events if isinstance(e, dict)}
-        return [k if k in ids else None for k in (key_of(self.adaptor, i) for i in items)]
+        return [[k if k in ids else None] for k in (key_of(self.adaptor, i) for i in items)]
 
     async def steps(self, session, request, ch: Channel, base: dict, placeholder: int, items: list,
-                    ids: List[Optional[str]], uncounted: Optional[Set[str]], found: dict) -> None:
+                    ids: List[List[Optional[str]]], uncounted: Optional[Set[str]], found: dict) -> None:
         """The new steps' counts (the module's doc): of this call's events the store has not counted
         (`uncounted`; None: not known, all of them), but those this process has."""
         def due(event) -> bool:
             return bool(event) and event not in ch.counting and (uncounted is None or event in uncounted)
 
-        done, kinds = 0, [kind_of(self.adaptor, i) for i in items]
+        done, kinds = 0, self.kinds_of(items)
         for start, end in self.steps_of(items, kinds):
             if done >= STEPS_PER_CALL:
                 return
-            todo = [i for i in range(start, end) if not self.is_reasoning(items[i]) and due(ids[i])]
+            todo = [(i, j) for i in range(start, end) for j, p in enumerate(self.pieces_of(items[i]))
+                    if not self.hidden(p) and j < len(ids[i]) and due(ids[i][j])]
             if not todo:
                 continue
-            # reasoning the endpoint counts as nothing is the reasoning count's: the step without it
-            at = [i for i in range(start, end) if not self.is_reasoning(items[i])]
-            step = [copy.deepcopy(items[i]) for i in at]
-            costs = await self.split(session, request, base, placeholder, step, [kinds[i] for i in at])
+            # what the endpoint counts as nothing is not the step's: the step without it (`step_of`)
+            rows, step = self.step_of(items, start, end)
+            costs = await self.split(session, request, base, placeholder, step, [kinds[i] for i, _ in rows])
             if costs is not None:
-                costs = {at[k]: n for k, n in costs.items()}
+                costs = {(rows[k][0], rows[k][1][j]): n for (k, j), n in costs.items()}
             if costs is None:                       # not standalone: in the history, by size
                 costs = await self.in_history(session, request, base, items, start, end)
             if costs is None:
                 continue
-            for i, n in costs.items():
-                if due(ids[i]):
-                    ch.visible[ids[i]] = max(n, 0)
-                    found["counts"][ids[i]] = max(n, 0) + self.extra(ch, items[i])
-                    ch.counting.add(ids[i])
+            for (i, j), n in costs.items():
+                event = ids[i][j] if j < len(ids[i]) else None
+                if due(event):
+                    ch.visible[event] = max(n, 0)
+                    found["counts"][event] = max(n, 0) + self.extra(ch, items[i])
+                    ch.counting.add(event)
             done += 1
 
     async def split(self, session, request, base: dict, placeholder: int, step: list, kinds: List[str]):
-        """{index in the step: cost} of a step's items (of these event types), standalone; None if the
-        endpoint will not take the step alone."""
+        """{(index in the step, piece): cost} of a step's pieces (its items of these event types), standalone; None if
+        the endpoint will not take the step alone."""
         whole = await self.ask(session, request, self.with_input(base, self.PLACEHOLDER + step))
         if not isinstance(whole, int):
             return None
         costs, rest = {}, []
         for k, item in enumerate(step):
-            kind, n = kinds[k], None
-            if kind == self.output_type:
-                cut = copy.deepcopy(step)
-                cut[k] = self.cut_output(cut[k])
-                c = await self.ask(session, request, self.with_input(base, self.PLACEHOLDER + cut))
-                n = whole - c + 1 if isinstance(c, int) else None      # beside a one-word output
-            elif kind != self.call_type:                               # a message, or anything else: taken out
-                cut = [x for j, x in enumerate(step) if j != k]
-                c = await self.ask(session, request, self.with_input(base, self.PLACEHOLDER + cut)) if cut else placeholder
-                n = whole - c if isinstance(c, int) else None
-            if n is None:
-                rest.append(k)
-            else:
-                costs[k] = n
+            for j, piece in enumerate(self.pieces_of(item)):
+                role, n = self.role(piece, kinds[k]), None
+                if role is None:
+                    continue
+                if role == "cut":
+                    cut = copy.deepcopy(step)
+                    cut[k] = self.cut_piece(cut[k], j)
+                    c = await self.ask(session, request, self.with_input(base, self.PLACEHOLDER + cut))
+                    n = whole - c + 1 if isinstance(c, int) else None      # beside a one-word output
+                elif role == "out":                                        # a message, or anything else: taken out
+                    cut = self.without(step, k, j)
+                    c = await self.ask(session, request, self.with_input(base, self.PLACEHOLDER + cut)) if cut \
+                        else placeholder
+                    n = whole - c if isinstance(c, int) else None
+                if n is None:
+                    rest.append((k, j))
+                else:
+                    costs[(k, j)] = n
         left = whole - placeholder - sum(costs.values())
         if rest:                                    # tool calls: what is left, shared
-            for j, k in enumerate(rest):
-                costs[k] = left // len(rest) + (1 if j < left % len(rest) else 0)
-        elif costs:                                 # the step's framing, on its last item
+            for x, at in enumerate(rest):
+                costs[at] = left // len(rest) + (1 if x < left % len(rest) else 0)
+        elif costs:                                 # the step's framing, on its last piece
             last = list(costs)[-1]
             costs[last] += left
         return costs
 
     async def in_history(self, session, request, base: dict, items: list, start: int, end: int):
-        """{item index: cost} of a step counted where it is -- the history to its end less the history
-        before it -- shared by the size of each item but reasoning; None if refused."""
+        """{(item index, piece): cost} of a step counted where it is -- the history to its end less the history
+        before it -- shared by the size of each piece but what the endpoint counts as nothing; None if refused."""
         before = await self.ask(session, request, self.with_input(base, items[:start])) if start else 0
         upto = await self.ask(session, request, self.with_input(base, items[:end]))
         if not (isinstance(before, int) and isinstance(upto, int)):
             return None
-        sizes = {i: len(json.dumps(items[i])) for i in range(start, end) if not self.is_reasoning(items[i])}
+        sizes = {(i, j): len(json.dumps(p)) for i in range(start, end)
+                 for j, p in enumerate(self.pieces_of(items[i])) if not self.hidden(p)}
         total, whole = sum(sizes.values()) or 1, upto - before
-        return {i: whole * s // total for i, s in sizes.items()}
+        return {at: whole * size // total for at, size in sizes.items()}
 
     # ------------------------------------------------------------------ once its own count is back
 
@@ -520,7 +593,7 @@ class Counter:
         """The call's own count of read `read_id` is back: what it tells, counted in the background --
         the reasoning's cost, where the endpoint counted the call; else every new item's, by
         difference with the call before."""
-        if not self.enabled or not isinstance(tokens, int) or tokens <= 0:
+        if not self.enabled or not self.BY_OWN_COUNT or not isinstance(tokens, int) or tokens <= 0:
             return
         task = asyncio.ensure_future(self.count_reported(request, client, group, channel, read_id, tokens, body))
         self.tasks.add(task)

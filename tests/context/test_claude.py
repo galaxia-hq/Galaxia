@@ -14,7 +14,7 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
+from galaxia.agents.execution.model_calls.relays import HookServers  # noqa: E402
 from galaxia.agents.harnesses.launching import Run  # noqa: E402
 from galaxia.agents.harnesses.claude import adaptor as back  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
@@ -1101,7 +1101,7 @@ class TraceAnswerTest(unittest.TestCase):
         return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
 
     def test_a_stream_is_put_together(self):
-        from galaxia.agents.context.hook_server.trace import response_of
+        from galaxia.agents.execution.model_calls.trace import response_of
         raw = self.sse(
             {"type": "message_start", "message": {"id": "msg_1", "usage": {
                 "input_tokens": 10, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 5, "output_tokens": 1}}},
@@ -1125,7 +1125,7 @@ class TraceAnswerTest(unittest.TestCase):
                                             "output_tokens": 42, "reasoning_output_tokens": 0, "total_tokens": 157})
 
     def test_a_json_answer_and_an_error(self):
-        from galaxia.agents.context.hook_server.trace import response_of
+        from galaxia.agents.execution.model_calls.trace import response_of
         body = {"type": "message", "id": "msg_2", "stop_reason": "end_turn",
                 "content": [{"type": "text", "text": "7"}], "usage": {"input_tokens": 3, "output_tokens": 1}}
         r = response_of(json.dumps(body).encode())

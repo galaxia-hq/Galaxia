@@ -140,7 +140,7 @@ class ServerLimitTest(unittest.TestCase):
 class RouteTest(unittest.TestCase):
     def test_the_url_s_limit_follows_its_label(self):
         try:
-            from galaxia.agents.context.hook_server.hook_server import limit_of, route_of
+            from galaxia.agents.execution.model_calls.relay import limit_of, route_of
         except ImportError:
             self.skipTest("the hook server needs aiohttp")
         label, rest = route_of("/h/demo/l/244800/v1/responses")

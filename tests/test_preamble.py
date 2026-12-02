@@ -25,11 +25,11 @@ from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.knowledge.history import reads as view_reads
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
-from galaxia.agents.context.calls.call_ag import preamble_of  # noqa: E402
+from galaxia.agents.execution.model_calls.call import preamble_of  # noqa: E402
 
 if web is not None:
     from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
-    from galaxia.agents.context.hook_server import hook_server  # noqa: E402
+    from galaxia.agents.execution.model_calls import relay as hook_server  # noqa: E402
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}
 

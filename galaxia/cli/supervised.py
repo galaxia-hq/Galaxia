@@ -326,7 +326,7 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
                 if not context_service(client, home):
                     code = 1
             elif name == "hooks":
-                from galaxia.agents.harnesses.hook_servers import HookServers
+                from galaxia.agents.execution.model_calls.relays import HookServers
                 with _as_client(client):
                     names = HookServers(home).declare_again(client)
                 say(f"restarted {', '.join(names) or 'nothing (none runs)'}")

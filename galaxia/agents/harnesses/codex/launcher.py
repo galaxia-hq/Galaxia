@@ -82,7 +82,7 @@ import tomllib
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
-from ..hook_servers import HookServers, config_part
+from galaxia.agents.execution.model_calls.relays import HookServers, config_part
 from ..launching import Launch, LaunchError, Run
 
 

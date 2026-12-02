@@ -19,7 +19,7 @@ from galaxia.agents.harnesses.claude import record as claude_rules_record
 from galaxia.agents.harnesses.codex import record as codex_rules_record
 
 from galaxia.agents.harnesses.claude.launcher import base_url  # noqa: E402
-from galaxia.agents.harnesses.hook_servers import config_part  # noqa: E402
+from galaxia.agents.execution.model_calls.relays import config_part  # noqa: E402
 from galaxia.agents.harnesses.codex.launcher import Plan  # noqa: E402
 from galaxia.agents.harnesses import records, session_files  # noqa: E402
 from galaxia.agents.harnesses.session_files import SessionFiles  # noqa: E402

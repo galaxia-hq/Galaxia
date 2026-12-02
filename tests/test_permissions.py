@@ -29,9 +29,9 @@ from galaxia.agents.harnesses.claude.terminal import permission_dialog_keys, per
 from galaxia.utils.terminal.screen import Screen  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude import launcher as launch  # noqa: E402
-from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
+from galaxia.agents.execution.model_calls.relays import HookServers  # noqa: E402
 from context_lines import Requests, Typed  # noqa: E402
-from galaxia.agents.context.hook_server.hook_server import Answer  # noqa: E402
+from galaxia.agents.execution.model_calls.relay import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.knowledge.state import status as view_status

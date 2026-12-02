@@ -1,6 +1,6 @@
-"""The hook servers a harness's launch starts (Claude Code's, codex's, agy's: a harness class's `hook`): ag's hook
-server (galaxia/agents/context/hook_server/hook_server.py) running the harness's hook, `python -m
-galaxia.agents.context.hook_server.hook_server --hook <its hook> --port P --upstream U`, each relaying to one upstream,
+"""The hook servers -- the relays -- a harness's launch starts (Claude Code's, codex's, agy's: a harness class's `hook`):
+the relay (relay.py) running the harness's hook, `python -m galaxia.agents.execution.model_calls.relay --hook <its
+hook> --port P --upstream U`, each relaying to one upstream,
 detached so that it outlives the run that started it and later runs share it: one per harness kind and upstream, on
 the first free port from the harness's `port` setting.
 
@@ -33,12 +33,14 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from galaxia.core.clients import supervisor as sv
 from galaxia.core.services import Service
 
-from .launching import REPO, LaunchError
 from galaxia.utils.processes import running
 
-#: What a hook server runs: ag's, given the harness's hook.
-SERVER = "galaxia.agents.context.hook_server.hook_server"
+#: What a hook server runs: the relay, given the harness's hook. (Before step 22.5a it was
+#: galaxia.agents.context.hook_server.hook_server, which forwards here for a supervisor's spec of before: one release.)
+SERVER = "galaxia.agents.execution.model_calls.relay"
 KIND = "hook_server"                   # its kind, among the supervisor's labels
+#: The folder that holds galaxia/ (launching.py's REPO): a relay runs from it, this checkout first on its PYTHONPATH.
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 STOP_WAIT = 10.0
 
 
@@ -50,7 +52,7 @@ class HookServer:
     hook: str                       # the hook it runs, e.g. galaxia.agents.harnesses.codex.hook:CodexHook
     log_dir: str = ""
     options: Dict[str, str] = field(default_factory=dict)   # its --option KEY=VALUE, e.g. the adaptor
-    trace_root: str = ""            # its --trace-root: every model call traced there (hook_server/trace.py)
+    trace_root: str = ""            # its --trace-root: every model call traced there (trace.py)
     supervised: str = ""            # its name in the supervisor that runs it, if one does (module doc)
 
     @property
@@ -170,6 +172,7 @@ class HookServers:
         one found, else where one would start (`port`), none started; otherwise the one found or started (`start`'s
         other arguments: trace_root, thread_headers). LaunchError (`looped`, what to say) when `upstream` is itself a
         hook server ag started -- the harness pointed at one already -- or when it does not start."""
+        from galaxia.agents.harnesses.launching import LaunchError   # (the harnesses' launchers import this module)
         if dry_run:
             found = self.find(hook, upstream, log_dir, options, start.get("trace_root", ""))
             return (found.url, True) if found else (f"http://127.0.0.1:{port}", False)

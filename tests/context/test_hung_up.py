@@ -10,7 +10,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, REPO)
 
 from context_lines import Requests, Typed  # noqa: E402
-from galaxia.agents.context.calls.proxy_hook import ProxyHook  # noqa: E402
+from galaxia.agents.execution.model_calls.hook import ProxyHook  # noqa: E402
 
 
 class Client(Typed):

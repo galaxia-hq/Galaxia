@@ -747,27 +747,27 @@ class CallsBase:
     #: what its calls become as events, and the context back as its calls; "" for none.
     adaptor: str = ""
     #: The hook its hook server runs on each of its model calls ("module:Class"), for a harness whose calls go through
-    #: one (hook_servers.py: one per harness kind and upstream, on its port); None: it has none (pi and opencode run
+    #: one (model_calls/relays.py: one per harness kind and upstream, on its port); None: it has none (pi and opencode run
     #: the context manager inside themselves).
     hook: Optional[str] = None
     def status(self, settings: Dict[str, Any], home: str) -> List[str]:
         """For `ag status`: what its launch started that still runs (its hook servers), a line each."""
         if not self.hook:
             return []
-        from .hook_servers import HookServers
+        from galaxia.agents.execution.model_calls.relays import HookServers
         return HookServers(home).status(self.hook)
     def stop(self, settings: Dict[str, Any], home: str) -> List[str]:
         """For `ag stop`: what `status` lists, stopped; a line each."""
         if not self.hook:
             return []
-        from .hook_servers import HookServers
+        from galaxia.agents.execution.model_calls.relays import HookServers
         return HookServers(home).stop_all(self.hook)
     def serving(self, settings: Dict[str, Any], home: str) -> List[str]:
         """For `ag stop`: the address of each server `stop` would stop that its sessions call their model through
         ("http://127.0.0.1:<port>"), so `ag stop` can tell when it would cut off the session it runs in."""
         if not self.hook:
             return []
-        from .hook_servers import HookServers
+        from galaxia.agents.execution.model_calls.relays import HookServers
         return [s.url for s in HookServers(home).of(self.hook)]
 
 
@@ -778,7 +778,7 @@ class Harness(LauncherBase, TerminalBase, RecordBase, TranscriptBase, FilesBase,
 
 
 #: Where ag's launchers point a harness's own hooks (its record's `permission_hook_settings`' url): its hook server's URL for the run, after
-#: /h/<gatherer>/ (and /c/<folder>/), then this -- a path no model endpoint has (ag's proxy_hook.py's `reported`).
+#: /h/<gatherer>/ (and /c/<folder>/), then this -- a path no model endpoint has (model_calls/hook.py's `reported`).
 HOOK_PATH = "/ag/hooked"
 #: Among a permission's keys (`permission_keys`): not a key, but a check -- the dialog's cursor is on its option that
 #: denies, as its screen shows (`permission_shown`) -- the keys after it typed only then.

@@ -44,7 +44,7 @@ could not tell which session it opens. `--fork-session` opens a new one, claimed
 
 Claude Code's PermissionRequest hook is added for the run (`--settings`, beside the user's own hooks;
 the `permission_hook` setting, on by default): each permission it asks in its terminal is POSTed to
-the hook server as it is asked, which records it for the platform (proxy_hook.py's `reported`). A
+the hook server as it is asked, which records it for the platform (model_calls/hook.py's `reported`). A
 `--settings` given already, as JSON or a file, gets the hook in it (`with_settings`).
 """
 
@@ -69,7 +69,7 @@ import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 from ..base import HOOK_PATH
-from ..hook_servers import HookServers, config_part
+from galaxia.agents.execution.model_calls.relays import HookServers, config_part
 from ..launching import Launch, LaunchError, Run
 from .record import permission_hook_settings
 

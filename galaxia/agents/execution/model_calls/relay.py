@@ -15,7 +15,7 @@ original bytes, untouched -- and streams the answer back as it arrives. A
 WebSocket upgrade is answered 426 and not relayed: the hook sees HTTP bodies
 only, so a harness that tries WebSockets first falls back to HTTP.
 
-    python -m galaxia.agents.context.hook_server.hook_server --hook module:attr [--option KEY=VALUE ...]
+    python -m galaxia.agents.execution.model_calls.relay --hook module:attr [--option KEY=VALUE ...]
                                             [--port 4013] [--upstream http://127.0.0.1:4011]
                                             [--log-dir DIR] [--trace-root DIR [--thread-header NAME ...]]
                                             [--path DIR ...]
@@ -538,7 +538,7 @@ def load_hook(spec: str, options: dict, paths=()) -> Callable:
 
 
 def _own_record() -> None:
-    """A hook server the supervisor ran before step 22.3 (galaxia/agents/harnesses/hook_servers.py), started again by
+    """A hook server the supervisor ran before step 22.3 (harnesses/hook_servers.py then: relays.py), started again by
     its spec of before: its own pid written into its record (GALAXIA_HOOK_RECORD) as it starts. One declared since
     has no record: its labels in the supervisor say what it is."""
     path = os.environ.get("GALAXIA_HOOK_RECORD")
@@ -556,7 +556,7 @@ def _own_record() -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m galaxia.agents.context.hook_server.hook_server")
+    ap = argparse.ArgumentParser(prog="python -m galaxia.agents.execution.model_calls.relay")
     ap.add_argument("--hook", required=True, help="module:attr, the hook (or a class of hooks)")
     ap.add_argument("--option", action="append", default=[], metavar="KEY=VALUE",
                     help="given to the hook's class, if it is one")

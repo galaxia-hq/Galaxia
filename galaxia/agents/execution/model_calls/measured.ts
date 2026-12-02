@@ -11,7 +11,7 @@
  *   const routed = await call_ag(server, where, messages, adaptor, m.take(channel, messages));
  *   m.keep(channel, routed.readId, messages);
  */
-import type { Measured } from "./call_ag.ts";
+import type { Measured } from "./call.ts";
 
 export class Measurements<M> {
 	private readonly pending = new Map<string, { readId: number; assistants: number }>();

@@ -1,10 +1,10 @@
 """The context manager as Claude Code's hook. Claude Code has no hook that can replace what it sends
-its model; the hook server (galaxia/agents/context/hook_server/hook_server.py) gives it one, and calls
+its model; the relay (galaxia/agents/execution/model_calls/relay.py) gives it one, and calls
 this on every request Claude Code sends its ANTHROPIC_BASE_URL; its class's launch sets that up (launcher.py), and names this hook (`hook`), which its hook server runs. It is given a request -- anything
 with `method`, `path`, `label`, `headers` and `body` -- and returns the request body with the context
 manager's context as its `messages`, or None to leave the request as it is.
 
-    python -m galaxia.agents.context.hook_server.hook_server --hook galaxia.agents.harnesses.claude.hook:ClaudeHook [--option cwd=DIR ...]
+    python -m galaxia.agents.execution.model_calls.relay --hook galaxia.agents.harnesses.claude.hook:ClaudeHook [--option cwd=DIR ...]
 
 What it decides, Claude Code's own:
 
@@ -81,9 +81,10 @@ of the session (galaxia.agents.harnesses.claude.facts's Record).
 Its hook's reports. A POST to HOOK_PATH (harness_kit's) is not a model call: it is Claude Code's PermissionRequest
 hook, which ag's launcher adds for the run, reporting a permission it is about to ask in its terminal. It is recorded
 as `asked` and answered {} at once, which decides nothing, so the dialog is drawn as ever. The session's next turn
-call, or the asking subagent's next call, settles it (proxy_hook.py's `reported`, `moved_on`).
+call, or the asking subagent's next call, settles it (model_calls/hook.py's `reported`, `moved_on`).
 
-Claude's own count of what Claude Code's calls hold, for the context manager to size contexts by.
+Claude's own count of what Claude Code's calls hold, for the context manager to size contexts by: Anthropic's half
+of the shared counter (galaxia/agents/execution/model_calls/counting.py, one implementation for every proxied harness).
 
 ag counts every event with its own tokenizer, and Claude's is not it: Claude makes about half as
 many tokens again of the same text, an image costs a fraction of its base64, and the thinking
@@ -127,17 +128,11 @@ count: what this process counted (a call read before the last one's counts were 
 them again), what thinking cost, and the costs of ag's texts and of the preamble versions.
 """
 
-import asyncio
 import copy
-import hashlib
-import json
 import sys
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set, Tuple
-from .adaptor import blocks_of, piece_key, pieces, without_cache_control
-import os
 import time
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
+from .adaptor import blocks_of, piece_key, pieces, without_cache_control
 from ..base import CallKind
 # Claude Code's rules for its calls, as this module had them
 from galaxia.agents.harnesses.claude.transcript import (AGENT_HEADER, COMPACTION, RECAP,  # noqa: F401
@@ -146,13 +141,14 @@ from galaxia.agents.harnesses.claude.transcript import (AGENT_HEADER, COMPACTION
                                                         is_subagent, is_web_search, recap_at, request_class, session_of,
                                                         suggestion_at)
 from galaxia.agents.harnesses import registry
-from galaxia.agents.context.calls.adaptor import load_adaptor
-from galaxia.agents.context.calls.reach import Context
-from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor
-from galaxia.agents.context.hook_server.hook_server import Answer
-from galaxia.agents.context.calls.call_ag import (HUNG_UP, call_ag, keep_stored, preamble_of,
-                                                          report_withdrawn)
-from galaxia.agents.context.calls.proxy_hook import ProxyHook
+from galaxia.agents.execution.model_calls import counting
+from galaxia.agents.execution.model_calls.adaptor import CHANNEL, Adaptor, load_adaptor
+from galaxia.agents.execution.model_calls.call import call_ag, preamble_of
+from galaxia.agents.execution.model_calls.counting import COUNT_SECONDS, STEPS_PER_CALL  # noqa: F401 - its names
+from galaxia.agents.execution.model_calls.hook import ProxyHook
+from galaxia.agents.execution.model_calls.reach import Context
+from galaxia.agents.execution.model_calls.relay import Answer
+from galaxia.agents.execution.model_calls.turn import HUNG_UP, keep_stored, report_withdrawn
 from . import adaptor as back
 from .adaptor import ClaudeAdaptor
 from .adaptor import COUNTED, TAIL, Continuity
@@ -161,8 +157,6 @@ from .adaptor import COUNTED, TAIL, Continuity
 COUNTED = ("model", "messages", "system", "tools", "tool_choice", "thinking")      # what count_tokens takes
 CREDENTIALS = ("authorization", "x-api-key", "anthropic-version", "anthropic-beta")
 CANNOT_COUNT = (404, 405, 501)               # the upstream has no count_tokens: not asked again
-COUNT_SECONDS = 5.0
-STEPS_PER_CALL = 25          # new steps counted after one call at most; the rest after the next ones
 PLACEHOLDER = [{"role": "user", "content": [{"type": "text", "text": "x"}]}]
 THINKING = ("thinking", "redacted_thinking")
 TAKEN_OUT = ("text", "image", "document", "tool_addition", "tool_removal")    # counted without them
@@ -279,147 +273,87 @@ def fresh_thinking(context: Optional[list], messages: list) -> Tuple[list, Dict[
     return out, gone
 
 
-@dataclass
-class Channel:
-    """One conversation's caches (see the module's doc): what is known of them is the store's."""
-    counting: Set[str] = field(default_factory=set)           # event ids this process counted
-    thinking: Dict[str, int] = field(default_factory=dict)    # a thinking block's signature: its cost
-    texts: Dict[str, int] = field(default_factory=dict)       # the sha of an ag item's text: its cost
-    made: Set[int] = field(default_factory=set)               # made ids counted
-    preambles: Set[str] = field(default_factory=set)          # the system prompt and tools counted
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+class Counter(counting.Counter):
+    """Claude's own counts of Claude Code's calls (the shared Counter, counting.py, with Anthropic's count_tokens):
+    `exact` before a call is sent (the pre-send check), `start` once it is sent. A message's blocks are its pieces, each
+    an event (adaptor.py's `pieces`); its thinking is counted by the call counted with it and without (`after_steps`),
+    and what the hook left out of a call (`fresh_thinking`) is counted 0 (`found`). The call's own count tells it
+    nothing (`BY_OWN_COUNT`): the API counts thinking, and all else, itself."""
 
-
-class Counter:
-    """Claude's own counts of Claude Code's calls, for one hook: `exact` before a call is sent (the
-    pre-send check), `start` once it is sent."""
+    INPUT = "messages"
+    PLACEHOLDER = PLACEHOLDER
+    PREAMBLE = ("system", "tools")
+    CANNOT_COUNT = CANNOT_COUNT
+    STATUS_FIRST = True               # (a gateway's refusal may be no JSON)
+    BY_OWN_COUNT = False
 
     def __init__(self, enabled: bool = True, log=lambda group, line: None):
-        self.enabled, self.log = enabled, log
-        self.uncountable: Set[str] = set()
-        self.channels: Dict[tuple, Channel] = {}
-        self.tasks: Set[asyncio.Task] = set()
+        super().__init__(None, enabled=enabled, log=log)     # (it reads no item through an adaptor)
 
-    def channel(self, group: str, channel: str) -> Channel:
-        return self.channels.setdefault((group, channel), Channel())
+    # ------------------------------------------------------------------ the provider's half: Anthropic's
 
-    # ------------------------------------------------------------------ asking the API
-
-    async def ask(self, session, request, body: dict):
-        """count_tokens of `body` at the request's upstream with its credentials: the count; an error's
-        message (a string) when the API refuses it; None when it cannot be asked."""
+    def where(self, request, body: dict) -> Optional[Tuple[str, dict]]:
+        """count_tokens at the request's own upstream, with its credentials."""
         upstream = getattr(request, "upstream", None)
-        if not self.enabled or not upstream or upstream in self.uncountable:
+        if not upstream:
             return None
-        url = upstream.rstrip("/") + request.path.rstrip("/") + "/count_tokens"
         headers = {k: v for k, v in (request.headers or {}).items() if k.lower() in CREDENTIALS}
-        headers["content-type"] = "application/json"
-        from aiohttp import ClientError                 # the hook server's own: it runs there
-        try:
-            async with session.post(url, json=countable(body), headers=headers) as resp:
-                if resp.status in CANNOT_COUNT:
-                    self.uncountable.add(upstream)
-                    print(f"{upstream} cannot count tokens ({resp.status}); not asked again", file=sys.stderr, flush=True)
-                    return None
-                answer = await resp.json(content_type=None)
-        except (ClientError, OSError, ValueError, asyncio.TimeoutError) as exc:
-            print(f"counting tokens failed: {exc!r}", file=sys.stderr, flush=True)
+        return upstream.rstrip("/") + request.path.rstrip("/") + "/count_tokens", headers
+
+    def payload(self, request, body: dict) -> dict:
+        return countable(body)
+
+    def tokens_of(self, answer) -> Optional[int]:
+        return answer.get("input_tokens") if isinstance(answer, dict) else None
+
+    def base_of(self, body: dict) -> dict:
+        return {k: body[k] for k in COUNTED if k in body and k != "messages"}
+
+    def bare_of(self, base: dict) -> dict:
+        return {"model": base.get("model")}
+
+    # ------------------------------------------------------------------ a message's blocks, each an event
+
+    def pieces_of(self, item) -> list:
+        return blocks_of(item)
+
+    def hidden(self, piece) -> bool:
+        return piece.get("type") in THINKING          # thinking: its own count's (`after_steps`)
+
+    def kinds_of(self, items: list) -> List[str]:
+        return [""] * len(items)                       # (its blocks' types say what each is)
+
+    def steps_of(self, items: list, kinds: List[str]) -> List[tuple]:
+        return steps_of(items)
+
+    def role(self, piece, kind: str) -> Optional[str]:
+        what = piece.get("type")
+        if what in THINKING:
             return None
-        if resp.status != 200:
-            error = answer.get("error") if isinstance(answer, dict) else answer
-            return str(error.get("message") if isinstance(error, dict) else error)[:300]
-        tokens = answer.get("input_tokens") if isinstance(answer, dict) else None
-        return tokens if isinstance(tokens, int) and tokens >= 0 else None
+        if what in TAKEN_OUT:
+            return "out"
+        return "cut" if what == "tool_result" else "rest"
 
-    def session(self):
-        from aiohttp import ClientSession, ClientTimeout
-        return ClientSession(timeout=ClientTimeout(total=COUNT_SECONDS))
+    def cut_piece(self, item, j: int):
+        item["content"][j]["content"] = "x"
+        return item
 
-    async def exact(self, request, body: dict) -> Optional[int]:
-        """The request counted exactly as it is; None if it cannot be."""
-        async with self.session() as session:
-            n = await self.ask(session, request, body)
-        return n if isinstance(n, int) else None
+    def without(self, step: list, k: int, j: int) -> list:
+        cut = copy.deepcopy(step)
+        cut[k]["content"] = [x for n, x in enumerate(cut[k]["content"]) if n != j]
+        return [x for x in cut if x["content"]]
 
-    # ------------------------------------------------------------------ after a call is sent
+    def step_of(self, items: list, start: int, end: int) -> Tuple[List[Tuple[int, List[int]]], list]:
+        """Each message with its blocks but thinking, each block keeping its place -- or, where that leaves a message
+        with none (the API refuses it), each whole."""
+        at = [[j for j, b in enumerate(blocks_of(m)) if b.get("type") not in THINKING] for m in items[start:end]]
+        step = [dict(m, content=[blocks_of(m)[j] for j in js]) for m, js in zip(copy.deepcopy(items[start:end]), at)]
+        if any(not m["content"] for m in step):
+            at = [list(range(len(blocks_of(m)))) for m in items[start:end]]
+            step = copy.deepcopy(items[start:end])
+        return [(start + k, js) for k, js in enumerate(at)], step
 
-    def start(self, request, client, group: str, properties: dict, body: dict, messages: list,
-              sent: list, out: dict) -> None:
-        """Count what the call holds that is not counted yet, in the background: `messages` Claude
-        Code's own, `sent` what the model got, `out` call_ag's (its events, the context answered, the
-        events not counted yet, ag's items, its read_id, and `left_out`, what the hook took out of the
-        read's context before sending it, and `left_out_events`, by event: `fresh_thinking`'s)."""
-        if not self.enabled or not getattr(request, "upstream", None) or request.upstream in self.uncountable:
-            return
-        task = asyncio.ensure_future(self.count_call(request, client, group, properties, body, messages, sent, out))
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
-
-    async def count_call(self, request, client, group, properties, body, messages, sent, out) -> None:
-        from galaxia.agents.context.calls.adaptor import CHANNEL
-        ch = self.channel(group, properties.get(CHANNEL, ""))
-        async with ch.lock:
-            try:
-                async with self.session() as session:
-                    counts = await self.counts(session, request, ch, body, messages, sent, out)
-            except Exception as exc:  # noqa: BLE001 - a lost count never breaks the hook
-                print(f"[{group}] counting failed: {exc!r}", file=sys.stderr, flush=True)
-                return
-            if any(counts.values()):
-                await client.counted(group=group, properties=properties, **counts)
-                self.log(group, f"counted {len(counts['counts'])} events, {len(counts['made'])} of ag's items, "
-                                   f"{len(counts['preamble_counts'])} preamble parts")
-
-    async def counts(self, session, request, ch: Channel, body: dict, messages: list, sent: list, out: dict) -> dict:
-        found = {"counts": {}, "made": {}, "preamble_counts": [], "left_out": {}}
-        if out.get("left_out") and isinstance(out.get("read_id"), int):
-            found["left_out"][str(out["read_id"])] = out["left_out"]
-        known = stored(out.get("context"))
-        for event in out.get("left_out_events") or ():      # not sent again: 0, unless the store has it so
-            if not (known.get(event, {}).get("counted") and not known[event].get("tokens")):
-                found["counts"][event] = 0
-                ch.counting.add(event)
-        base = {k: body[k] for k in COUNTED if k in body and k != "messages"}
-        placeholder = await self.ask(session, request, dict(base, messages=PLACEHOLDER))
-        if not isinstance(placeholder, int):
-            return found
-        await self.preamble(session, request, ch, base, placeholder, found)
-        ids = self.event_ids(messages, out.get("events") or [])
-        uncounted = set(out["uncounted"]) if isinstance(out.get("uncounted"), list) else None
-        await self.steps(session, request, ch, base, placeholder, as_blocks(messages), ids, uncounted, found)
-        await self.thinking(session, request, ch, base, as_blocks(sent), out.get("context"), out.get("events"), found)
-        for made_id, text in out.get("ag_items") or ():
-            if made_id in ch.made or not isinstance(text, str):
-                continue
-            sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
-            if sha not in ch.texts:
-                n = await self.ask(session, request, dict(base, messages=PLACEHOLDER + [
-                    {"role": "user", "content": [{"type": "text", "text": text}]}]))
-                if not isinstance(n, int):
-                    continue
-                ch.texts[sha] = max(n - placeholder, 0)
-            found["made"][str(made_id)] = ch.texts[sha]
-            ch.made.add(made_id)
-        return found
-
-    async def preamble(self, session, request, ch: Channel, base: dict, placeholder: int, found: dict) -> None:
-        """The system prompt's and the tools' counts, once per version (named as preamble_of names them)."""
-        from galaxia.agents.context.calls.call_ag import preamble_of
-        parts = {p["name"]: p["text"] for p in preamble_of({"system": base.get("system"), "tools": base.get("tools")})}
-        sha = hashlib.sha256(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()
-        if not parts or sha in ch.preambles:
-            return
-        bare = await self.ask(session, request, {"model": base.get("model"), "messages": PLACEHOLDER})
-        system = await self.ask(session, request, {"model": base.get("model"), "system": base.get("system"),
-                                                    "messages": PLACEHOLDER}) if "system" in parts else bare
-        if not (isinstance(bare, int) and isinstance(system, int)):
-            return
-        sizes = {"system": system - bare, "tools": placeholder - system}
-        found["preamble_counts"] += [{"name": n, "text": t, "tokens": max(sizes.get(n, 0), 0)} for n, t in parts.items()]
-        ch.preambles.add(sha)
-
-    @staticmethod
-    def event_ids(messages: list, events: list) -> List[List[Optional[str]]]:
+    def event_ids(self, items: list, events: list) -> List[List[Optional[str]]]:
         """For each block of each message, the id of the event it is (None: one stored before this
         call's events start, counted after an earlier call)."""
         queue: Dict[str, List[str]] = {}
@@ -427,7 +361,7 @@ class Counter:
             if isinstance(e, dict) and isinstance(e.get("id"), str):
                 queue.setdefault(piece_key(e.get("payload")), []).append(e["id"])
         out = []
-        for m in messages:
+        for m in items:
             ids = []
             for piece in pieces([m]):
                 taken = queue.get(piece_key(piece))
@@ -435,102 +369,39 @@ class Counter:
             out.append(ids)
         return out
 
-    async def steps(self, session, request, ch: Channel, base: dict, placeholder: int, messages: list,
-                    ids: List[list], uncounted: Optional[Set[str]], found: dict) -> None:
-        """The new steps' counts (the module's doc): of the blocks of this call's events the store has
-        not counted (`uncounted`; None: not known, all of them), but those this process has."""
-        def due(event) -> bool:
-            return bool(event) and event not in ch.counting and (uncounted is None or event in uncounted)
+    def items_of(self, items: list) -> list:
+        return as_blocks(items)
 
-        done = 0
-        for start, end in steps_of(messages):
-            if done >= STEPS_PER_CALL:
-                return
-            blocks = [(i, j, b) for i in range(start, end) for j, b in enumerate(blocks_of(messages[i]))]
-            todo = [(i, j, b) for i, j, b in blocks if b.get("type") not in THINKING
-                    and j < len(ids[i]) and due(ids[i][j])]
-            if not todo:
-                continue
-            # thinking is the thinking count's: the step without it, each block keeping its place
-            at = [[j for j, b in enumerate(blocks_of(m)) if b.get("type") not in THINKING] for m in messages[start:end]]
-            step = [dict(m, content=[blocks_of(m)[j] for j in js]) for m, js in zip(copy.deepcopy(messages[start:end]), at)]
-            if any(not m["content"] for m in step):
-                at = [list(range(len(blocks_of(m)))) for m in messages[start:end]]
-                step = copy.deepcopy(messages[start:end])
-            costs = await self.split(session, request, base, placeholder, step, start)
-            if costs is not None:
-                costs = {(i, at[i - start][j]): n for (i, j), n in costs.items()}
-            if costs is None:                       # not standalone: in the history, by size
-                costs = await self.in_history(session, request, base, messages, start, end)
-            if costs is None:
-                continue
-            for (i, j), n in costs.items():
-                event = ids[i][j] if j < len(ids[i]) else None
-                if due(event):
-                    found["counts"][event] = max(n, 0)
-                    ch.counting.add(event)
-            done += 1
+    def made_item(self, text: str) -> Optional[dict]:
+        return {"role": "user", "content": [{"type": "text", "text": text}]}
 
-    async def split(self, session, request, base: dict, placeholder: int, step: list, offset: int):
-        """{(message index, block index): cost} of a step's blocks but thinking, standalone; None if the
-        API will not take the step alone."""
-        whole = await self.ask(session, request, dict(base, messages=PLACEHOLDER + step))
-        if not isinstance(whole, int):
-            return None
-        costs, rest = {}, []
-        for i, m in enumerate(step):
-            for j, b in enumerate(blocks_of(m)):
-                kind = b.get("type")
-                if kind in THINKING:
-                    continue
-                n = None
-                if kind in TAKEN_OUT:
-                    cut = copy.deepcopy(step)
-                    cut[i]["content"] = [x for k, x in enumerate(cut[i]["content"]) if k != j]
-                    cut = [x for x in cut if x["content"]]
-                    c = await self.ask(session, request, dict(base, messages=PLACEHOLDER + cut)) if cut else placeholder
-                    n = whole - c if isinstance(c, int) else None
-                elif kind == "tool_result":
-                    cut = copy.deepcopy(step)
-                    cut[i]["content"][j]["content"] = "x"
-                    c = await self.ask(session, request, dict(base, messages=PLACEHOLDER + cut))
-                    n = whole - c + 1 if isinstance(c, int) else None      # beside a one-word result
-                if n is None:
-                    rest.append((offset + i, j))
-                else:
-                    costs[(offset + i, j)] = n
-        left = whole - placeholder - sum(costs.values())
-        if rest:                                    # tool calls: what is left, shared
-            for k, at in enumerate(rest):
-                costs[at] = left // len(rest) + (1 if k < left % len(rest) else 0)
-        elif costs:                                 # the step's framing, on its last block
-            last = list(costs)[-1]
-            costs[last] += left
-        return costs
+    # ------------------------------------------------------------------ what the hook left out; thinking
 
-    async def in_history(self, session, request, base: dict, messages: list, start: int, end: int):
-        """{(message index, block index): cost} of a step counted where it is -- the history to its end
-        less the history before it -- shared by the size of each block but thinking; None if refused."""
-        before = await self.ask(session, request, dict(base, messages=messages[:start])) if start else 0
-        upto = await self.ask(session, request, dict(base, messages=messages[:end]))
-        if not (isinstance(before, int) and isinstance(upto, int)):
-            return None
-        sizes = {(i, j): len(json.dumps(b)) for i in range(start, end)
-                 for j, b in enumerate(blocks_of(messages[i])) if b.get("type") not in THINKING}
-        total, whole = sum(sizes.values()) or 1, upto - before
-        return {at: whole * s // total for at, s in sizes.items()}
+    def found(self, ch: counting.Channel, out: dict) -> dict:
+        """What the hook left out of the call (`left_out`, `left_out_events`: `fresh_thinking`'s) counted 0 -- not
+        sent again -- unless the store has it so already."""
+        found = {"counts": {}, "made": {}, "preamble_counts": [], "left_out": {}}
+        if out.get("left_out") and isinstance(out.get("read_id"), int):
+            found["left_out"][str(out["read_id"])] = out["left_out"]
+        known = stored(out.get("context"))
+        for event in out.get("left_out_events") or ():
+            if not (known.get(event, {}).get("counted") and not known[event].get("tokens")):
+                found["counts"][event] = 0
+                ch.counting.add(event)
+        return found
 
-    async def thinking(self, session, request, ch: Channel, base: dict, sent: list, context: Optional[list],
-                       new_events: Optional[list], found: dict) -> None:
+    async def after_steps(self, session, request, ch: counting.Channel, base: dict, sent: list, out: dict,
+                          found: dict) -> None:
         """The sent thinking's cost, by counting the call with and without it: a new block's is the rise
         over the blocks already counted -- by the store (as the context came), or by this process."""
+        sent, context, new_events = as_blocks(sent), out.get("context"), out.get("events")
         events = {**thinking_of(new_events), **thinking_of(context)}
         for s, e in events.items():
-            if e.get("counted") and s not in ch.thinking:
-                ch.thinking[s] = e.get("tokens") or 0
+            if e.get("counted") and s not in ch.reasoning:
+                ch.reasoning[s] = e.get("tokens") or 0
         sigs = [signature(b) for m in sent if m.get("role") == "assistant"
                 for b in blocks_of(m) if b.get("type") in THINKING and signature(b)]
-        new = [s for s in sigs if s not in ch.thinking]
+        new = [s for s in sigs if s not in ch.reasoning]
         if not new:
             return
         full = await self.ask(session, request, dict(base, messages=sent))
@@ -544,17 +415,12 @@ class Counter:
         without = await self.ask(session, request, dict(base, messages=bare))
         if not (isinstance(full, int) and isinstance(without, int)):
             return
-        rise = full - without - sum(ch.thinking[s] for s in sigs if s in ch.thinking)
+        rise = full - without - sum(ch.reasoning[s] for s in sigs if s in ch.reasoning)
         for k, s in enumerate(new):
-            ch.thinking[s] = max(rise // len(new) + (1 if k < rise % len(new) else 0), 0)
+            ch.reasoning[s] = max(rise // len(new) + (1 if k < rise % len(new) else 0), 0)
             if s in events:
-                found["counts"][events[s]["id"]] = ch.thinking[s]
+                found["counts"][events[s]["id"]] = ch.reasoning[s]
                 ch.counting.add(events[s]["id"])
-
-    async def close(self) -> None:
-        """Let counts still being taken finish (briefly)."""
-        if self.tasks:
-            await asyncio.wait(list(self.tasks), timeout=COUNT_SECONDS * 2)
 
 
 ANSWERED = "claude_answered"   # the hook's key in the hook server's `request.state`: where a call's answer is kept
@@ -576,7 +442,7 @@ class ClaudeHook(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        context: the context service (calls/reach.py's Context, of the home's: one for every group).
+        context: the context service (model_calls/reach.py's Context, of the home's: one for every group).
         adaptor: the adaptor, or its class as "module:Class"; Claude Code's own by default.
         system_messages: "auto" (by the request's model: Gemini "user", any other "keep"), "keep" or
             "user" -- the adaptor's setting for a request (see ClaudeAdaptor).
@@ -673,9 +539,6 @@ class ClaudeHook(ProxyHook):
         last = next((i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], dict)
                      and messages[i].get("role") == "assistant"), 0)
         self.derive(group, channel, self.harness.read(self.harness.items(messages[last:])), asks=False)
-
-    async def count(self, request, group: str, channel: str, body: dict) -> Optional[int]:
-        return await self.counter.exact(request, body)      # its own counter (Counter, here)
 
     def kept(self, request, group: str, channel: str, call, out: dict, stored) -> None:
         keep_stored(request, group, {CHANNEL: channel}, stored)   # withdrawn, should Claude Code take it back

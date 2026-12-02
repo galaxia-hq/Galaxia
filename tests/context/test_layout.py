@@ -1,9 +1,9 @@
 """The parts stay apart.
 
-  * The harness side -- each harness's folder, `galaxia/agents/harnesses/<folder>/`, and `ag/integrations/tools/`,
-    what every harness uses -- reaches the context manager only through its service (galaxia/agents/protocols/
-    context.json's generated clients), and the context manager (`ag_harness/`) knows nothing of any harness but what
-    the harnesses' classes say of themselves.
+  * The harness side -- each harness's folder, `galaxia/agents/harnesses/<folder>/`, and what every harness uses, the
+    model calls' path (galaxia/agents/execution/model_calls/, step 22.5a: ag's `integrations/tools/` once) -- reaches
+    the context manager only through its service (galaxia/agents/protocols/context.json's generated clients), and the
+    context manager (`ag_harness/`) knows nothing of any harness but what the harnesses' classes say of themselves.
   * `galaxia/agents/harnesses/` holds one folder per harness, the stub's, and what they share; each harness's folder
     its class (__init__.py), its plugin's parts (info.py, files.py, launcher.py, calls.py, and for one whose rules
     are here transcript.py, record.py, terminal.py: step 20c), its mark, and the
@@ -35,7 +35,7 @@ AG_SIDE = ("ag_harness", "ag_interface", "ag_tools", "ag_policies")   # the cont
 HARNESS_SIDE = ("integrations",)                     # its package, and its folder
 H_DIR = os.path.join("galaxia", "agents", "harnesses")
 T_DIR = os.path.join("galaxia", "agents", "context")
-TOOLS = ("client", "calls", "hook_server")
+M_DIR = os.path.join("galaxia", "agents", "execution", "model_calls")   # the model calls' path (step 22.5a)
 HARNESSES = ("codex", "pi", "opencode", "claude", "antigravity")
 FOLDER = {"codex": "codex", "pi": "pi", "opencode": "opencode", "claude": "claude", "antigravity": "agy"}
 #: Each harness's folder: what every one has -- its plugin's parts, a module each (DESIGN.md, "Step 20c"), and its
@@ -48,7 +48,7 @@ HAS_RULES = ("codex", "claude", "antigravity")
 HALVES = {".py": ("adaptor.py", "hook.py"),
           ".ts": ("adaptor.ts", "to_events.ts", "to_messages.ts", "context_manager.ts", "setup.ts")}
 #: What the harnesses share, beside their folders.
-SHARED = ("__init__.py", "base.py", "launching.py", "hook_servers.py", "contract.py", "registry.py", "records.py",
+SHARED = ("__init__.py", "base.py", "launching.py", "contract.py", "registry.py", "records.py",
           "session_files.py",
           "DESIGN.md", "stub", "event_types.gen.ts")   # (the agent layer's event types, pi's and opencode's copy)
 PLATFORM_COMMANDS = ("platform.py", "supervised.py", "attach.py")
@@ -57,8 +57,7 @@ TS_IMPORT = re.compile(r"""(?:^|\n)\s*import\s([^;]*?)\sfrom\s+["']([^"']+)["']"
 # left out: it is also pi's event's name.)
 TYPE_NAMES = ("user_message", "agent_message", "tool_call", "tool_output")
 EXT = {"codex": ".py", "pi": ".ts", "opencode": ".ts", "claude": ".py", "antigravity": ".py"}
-TOOLS_CONNECTION = os.path.join(REPO, T_DIR, "client") + os.sep
-TOOLS_ORCHESTRATOR = os.path.join(REPO, T_DIR, "calls") + os.sep
+TOOLS = os.path.join(REPO, M_DIR) + os.sep                       # (the protocol's shapes, the adaptor contract, call_ag)
 CATALOG_COPY = os.path.join(REPO, H_DIR, "event_types.gen.ts")    # the agent layer's event types, generated
 #: The context service's interface and its generated clients (step 22.2), and the request protocol's TypeScript client
 #: they are over: what the harness side's TypeScript may import beside its own.
@@ -77,10 +76,10 @@ AG_PACKAGES = {
     "ag_harness": (os.path.join(CTX, "manager.py"), os.path.join(CTX, "worker"), os.path.join(CTX, "store"),
                    os.path.join(CTX, "home"), os.path.join(CTX, "ops.py"), os.path.join(CTX, "legacy.py"),
                    os.path.join(CTX, "server.py")),
-    # (service.py, the context service's declaration -- what a hook relay with none named ensures, calls/reach.py --
-    # history.py, its read log read back by agent, and building.py, a group's manager made from the home's settings --
-    # what `galaxia config` shows, in its own process -- are of none of these)
-    "integrations": (os.path.join(CTX, "calls"), os.path.join(CTX, "client"), os.path.join(CTX, "hook_server")),
+    # (service.py, the context service's declaration, history.py, its read log read back by agent, and building.py, a
+    # group's manager made from the home's settings -- what `galaxia config` shows, in its own process -- are of none of
+    # these; hook_server/ holds the relay's old place alone, a forwarder: tests/test_layers.py's FORWARDERS)
+    "integrations": (M_DIR,),
     "cli": (os.path.join("galaxia", "cli"),),
 }
 #: Modules, by the same names (longest first).
@@ -99,7 +98,7 @@ def folders(top: str):
 
 def name_of(module: str) -> str:
     """A module, named the way the rules name packages: `galaxia.agents.context.manager` is `ag_harness...`,
-    `galaxia.agents.context.calls.x` is `integrations...`."""
+    `galaxia.agents.execution.model_calls.x` is `integrations...`."""
     for prefix, name in MODULES:
         if module == prefix or module.startswith(prefix + "."):
             return name + module[len(prefix):]
@@ -235,7 +234,7 @@ class SidesTest(unittest.TestCase):
             self.assertEqual(set(python_imports(path)) & set(AG_SIDE), set(), rel(path))
 
     def test_the_harness_side_s_typescript_stays_on_the_harness_side(self):
-        inside = (os.path.join(REPO, T_DIR) + os.sep, os.path.join(REPO, H_DIR) + os.sep, CONTRACT, RPC)
+        inside = (TOOLS, os.path.join(REPO, H_DIR) + os.sep, CONTRACT, RPC)     # (never context's: step 22.5a)
         for path in self.harness_side(".ts"):
             for _names, target in ts_relative(path):
                 self.assertTrue(target.startswith(inside), f"{rel(path)} imports {target}")
@@ -266,10 +265,10 @@ class SidesTest(unittest.TestCase):
 
     def test_every_harness_speaks_to_the_same_service(self):
         """The home's context service (step 22.2), through the generated clients of its interface
-        (galaxia/agents/protocols/context.json): the hooks' calls/reach.py, the plugins' calls/reach.ts."""
+        (galaxia/agents/protocols/context.json): the hooks' model_calls/reach.py, the plugins' model_calls/reach.ts."""
         for reach, generated in (("reach.py", "from galaxia.agents.protocols import context_client"),
                                  ("reach.ts", '"../../protocols/context_client.ts"')):
-            self.assertIn(generated, open(os.path.join(REPO, T_DIR, "calls", reach), encoding="utf-8").read())
+            self.assertIn(generated, open(os.path.join(REPO, M_DIR, reach), encoding="utf-8").read())
         for harness in HARNESSES:
             if EXT[harness] == ".py":
                 self.assertIn("Context()", open(part(harness, "hook.py"), encoding="utf-8").read(), harness)
@@ -279,11 +278,17 @@ class SidesTest(unittest.TestCase):
 
 
 class FoldersTest(unittest.TestCase):
-    def test_the_context_side_holds_what_the_harnesses_share(self):
-        """The harness side's tools (ag's integrations/tools/ until step 21): the context server's client, a model
-        call's routing (calls/), the hook server -- folders of the context side."""
-        for tool in TOOLS:
-            self.assertTrue(os.path.isdir(os.path.join(REPO, T_DIR, tool)), tool)
+    def test_execution_holds_what_the_harnesses_share(self):
+        """The harness side's tools (ag's integrations/tools/ until step 21, the context side's calls/, client/ and
+        hook_server/ until step 22.5a): a model call's path, execution's -- the relay and what starts it, the hook base,
+        a turn, a call, the adaptor contract, counting -- and none of them left in context/ but the relay's forwarder."""
+        for name in ("relay.py", "relays.py", "trace.py", "hook.py", "turn.py", "call.py", "call.ts", "recording.ts",
+                     "adaptor.py", "adaptor.ts", "counting.py", "measured.ts", "reach.py", "reach.ts", "protocol.ts"):
+            self.assertTrue(os.path.isfile(os.path.join(REPO, M_DIR, name)), name)
+        for gone in ("calls", "client"):
+            self.assertFalse(os.path.exists(os.path.join(REPO, T_DIR, gone)), gone)
+        left = {n for n in os.listdir(os.path.join(REPO, T_DIR, "hook_server")) if n != "__pycache__"}
+        self.assertEqual(left, {"__init__.py", "hook_server.py"})
 
     def test_harnesses_holds_a_folder_per_harness_and_what_they_share(self):
         found = {n for n in os.listdir(os.path.join(REPO, H_DIR)) if n != "__pycache__"}
@@ -308,7 +313,7 @@ class FoldersTest(unittest.TestCase):
             self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level > 1], rel(path))
         for path in files("integrations", ".ts"):
             for _names, target in ts_relative(path):
-                self.assertTrue(target.startswith((os.path.join(REPO, T_DIR) + os.sep, CONTRACT, RPC)),
+                self.assertTrue(target.startswith((TOOLS, CONTRACT, RPC, os.path.join(REPO, H_DIR, "event_types.gen.ts"))),
                                 f"{rel(path)} imports {target}")
 
 
@@ -330,18 +335,14 @@ class RoutingTest(unittest.TestCase):
             for name in TYPE_NAMES:
                 self.assertNotIn(f'"{name}"', source, f"{rel(path)} names {name}")
 
-    def test_each_tool_builds_only_on_the_ones_below_it(self):
-        below = {"ag_connection": (), "ag_orchestrator": ("ag_connection",), "hook_server": ()}
-        for tool, uses in below.items():
-            allowed = tuple(os.path.join(REPO, T_DIR, t) + os.sep for t in (tool, *uses))
-            for path in files(os.path.join(T_DIR, tool), ".ts"):
-                for _names, target in ts_relative(path):
-                    self.assertTrue(target.startswith(allowed), f"{rel(path)} imports {target}")
-            for path in files(os.path.join(T_DIR, tool), ".py"):
-                for level, module in imports_of(path):
-                    if level == 0 and module.startswith("integrations."):
-                        self.assertIn(module.split(".")[2], uses, f"{rel(path)} imports {module}")
-                    self.assertLess(level, 2, f"{rel(path)} imports {'.' * level}{module}")
+    def test_the_relay_builds_on_no_other_tool(self):
+        """The relay (relay.py, trace.py) knows HTTP alone: of the tools it imports nothing but its own trace.py."""
+        for name in ("relay.py", "trace.py"):
+            path = os.path.join(REPO, M_DIR, name)
+            for level, module in imports_of(path):
+                self.assertFalse(level == 0 and module.startswith("integrations"), f"{rel(path)} imports {module}")
+                if level:
+                    self.assertEqual((level, module), (1, "trace"), f"{rel(path)} imports {'.' * level}{module}")
 
     def test_an_orchestrator_reaches_its_adaptor_only_through_its_adaptor_class(self):
         for harness in ("pi", "opencode"):
@@ -353,9 +354,8 @@ class RoutingTest(unittest.TestCase):
                 if target.startswith(mine):
                     self.assertEqual((target, names), (mine + "adaptor.ts", f"{{ {harness.capitalize()}Adaptor }}"),
                                      rel(path))
-                else:                                          # the tools' orchestrator and connection alone
-                    self.assertTrue(target.startswith((TOOLS_ORCHESTRATOR, TOOLS_CONNECTION)),
-                                    f"{rel(path)} imports {target}")
+                else:                                          # the tools alone
+                    self.assertTrue(target.startswith(TOOLS), f"{rel(path)} imports {target}")
         path = part("codex", "hook.py")
         tree = ast.parse(open(path, encoding="utf-8").read())
         for level, module in imports_of(path):
@@ -376,7 +376,7 @@ class RoutingTest(unittest.TestCase):
             self.assertRegex(source, rf"\n    {field} = ", "codex")
 
     def test_only_its_orchestrator_reaches_an_adaptor_s_code(self):
-        interface = TOOLS_ORCHESTRATOR + "adaptor.ts"
+        interface = TOOLS + "adaptor.ts"
         for harness in ("pi", "opencode"):
             mine = os.path.join(REPO, H_DIR, FOLDER[harness]) + os.sep
             adaptor = tuple(mine + n for n in ("adaptor.ts", "to_events.ts", "to_messages.ts"))
@@ -386,7 +386,7 @@ class RoutingTest(unittest.TestCase):
                     if target in adaptor and name == "setup.ts":
                         self.assertTrue(names.startswith("type "), f"{rel(path)} imports {names} from the adaptor")
                     if name != "setup.ts":             # the protocol and the adaptor interface, of the tools
-                        self.assertTrue(target in adaptor or target in (TOOLS_CONNECTION + "protocol.ts", interface,
+                        self.assertTrue(target in adaptor or target in (TOOLS + "protocol.ts", interface,
                                                                         CATALOG_COPY),
                                         f"{rel(path)} imports {target}")
         for name in ("__init__.py", "info.py", "files.py", "transcript.py", "record.py", "terminal.py", "launcher.py",
@@ -402,7 +402,7 @@ class RoutingTest(unittest.TestCase):
         for harness in ("pi", "opencode"):
             path = part(harness, "setup.ts")
             for names, target in ts_relative(path):
-                if not names.startswith("type ") and target != TOOLS_ORCHESTRATOR + "adaptor.ts":   # loadAdaptor
+                if not names.startswith("type ") and target != TOOLS + "adaptor.ts":   # loadAdaptor
                     self.assertEqual(target, part(harness, "context_manager.ts"), rel(path))
 
     def test_a_hook_server_runs_the_hook_its_harness_s_class_names(self):
@@ -416,7 +416,7 @@ class RoutingTest(unittest.TestCase):
 
 
 class HookServerTest(unittest.TestCase):
-    SERVER = os.path.join(REPO, T_DIR, "hook_server", "hook_server.py")
+    SERVER = os.path.join(REPO, M_DIR, "relay.py")
 
     def test_the_hook_server_names_no_harness(self):
         tree = ast.parse(open(self.SERVER, encoding="utf-8").read())
@@ -467,12 +467,14 @@ class LaunchTest(unittest.TestCase):
                 if level == 0:
                     if module.startswith("galaxia.utils."):                              # a library of no layer
                         continue
+                    if module == "integrations.relays":       # the relays it starts (hook_servers.py until step 22.5a)
+                        continue
                     self.assertNotIn(top, HARNESS_SIDE + AG_SIDE + ("galaxia",), f"{rel(path)} imports {module}")
                 elif level == 1:
                     self.assertIn(module, ("info", "files", "transcript", "record", "terminal"),
                                   f"{rel(path)} imports .{module}")      # its own rules
                 else:
-                    self.assertIn(module, ("launching", "hook_servers", "base"), rel(path))
+                    self.assertIn(module, ("launching", "base"), rel(path))
 
     def test_ag_imports_nothing_of_the_harness_side(self):
         """ag's command, the `galaxia` command's part that runs and reaches agents: not the platform's commands (start,

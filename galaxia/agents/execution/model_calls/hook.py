@@ -1,4 +1,5 @@
-"""What a proxy hook does for every harness (the Claude Code and codex hooks build on it): once the hook server has a
+"""What a proxy hook does for every harness (ProxyHook: the Claude Code, codex and agy hooks build on it) -- what it
+records of each call; a turn's context read is turn.py's (its Turns, mixed in here). Once the relay has a
 call's answer, as it streams and once whole, the answer is recorded as events of the session -- each complete part
 (`reply_part`), then its end (`reply_end`) -- and a call that failed as `call_failed`; every call it sees is recorded as
 `model_call` (records.py) -- a turn's as it comes in, before ag reads for it (`calling`). A side call whose answer is the session's recap or name is the subclass's to read
@@ -8,7 +9,7 @@ a call's new pieces say of background tasks, are recorded too (`derive`: harness
 harness's own ids. What a call is, the harness's rules say (its `harness`, harness_kit's).
 
 The harness's own hooks report to the hook server too, where its launcher pointed them (a POST to HOOK_PATH, under the
-URL's /h/<gatherer>/): a permission it asks in its terminal before a tool runs (harness_kit's `hooked`), recorded as
+URL's /h/<group>/): a permission it asks in its terminal before a tool runs (harness_kit's `hooked`), recorded as
 `asked` (`reported`) -- the subclass answers the hook {} at once, deciding nothing: the harness's dialog drawn as ever. Its thread calling
 its model again -- the session's turn, or the subagent that asked -- is what says the dialog was answered: neither runs
 on while it waits; recorded `ask_settled` (`moved_on`). A "No" that interrupts the turn, or Esc, its record says.
@@ -35,10 +36,10 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 from galaxia.agents.harnesses import Call, Fact, Facts, Harness, Part
 from galaxia.agents.harnesses.base import HOOK_PATH
 
-from .adaptor import CHANNEL
-from .call_ag import HUNG_UP, READ, call_ag, keep_read, read_of, report_measured
 from galaxia.agents.harnesses.records import Outbox, call_failed, derived, model_call, recap, reply_end, reply_parts, name
 from galaxia.agents.harnesses.session_files import SessionFiles
+
+from .turn import HUNG_UP, Turns, read_of
 
 
 PROC = "/proc"
@@ -73,13 +74,11 @@ def process_ended(pid) -> Optional[bool]:
     return state.startswith("Z")
 
 
-class ProxyHook:
+class ProxyHook(Turns):
+    """A proxy hook's base (the module doc): what is recorded of each call, and -- Turns -- a turn's context read."""
     harness: Harness
     ANSWERED = "answered"
     SESSION = "ag_session"           # its key in `request.state`: the call's (gatherer, channel), once known (`following`)
-
-    #: How long the hook waits for ag to take a hang-up (`hung_up`): it answers at once, beside the reads.
-    HUNG_UP_SECONDS = 5.0
 
     def __init__(self, context, log: Callable[[str, str], None], sessions: Optional[SessionFiles] = ...):
         self.context, self.log = context, log        # the context service (reach.py's Context: one for every group)
@@ -231,97 +230,7 @@ class ProxyHook:
         now = time.time()
         return [derived(Fact(Facts.ASK_SETTLED, k, now, {"call": k, "how": "answered", "result": None})) for k in done]
 
-    # ---- a turn: its context read by ag
-
-    #: Of the budget, by the policy's count: from there a turn's context is counted before it is sent, and read again
-    #: if it is over (`turn`).
-    COUNT_FROM = 0.5
-
-    async def turn(self, request, call: Call, group: str, channel: str, cwd: Optional[str], items: list, field: str,
-                   body: dict, preamble: list, since: float, adaptor=None, run: Optional[str] = None,
-                   first: Optional[Callable[[dict], None]] = None) -> Tuple[Optional[list], dict]:
-        """A turn's call of the session, read for by ag, the same for every harness: recorded before ag reads for it
-        (`calling`); its keys kept for its answer; what came since derived (`arrived`); its context read (`call_ag`), and -- from COUNT_FROM of the budget -- counted as the
-        provider counts (`count`) and read again if over; the read kept (`kept`), and the counter started (`counting`).
-        `items` is the harness's history, sent as `body[field]`; `adaptor`, this call's (else the hook's); `first`, what
-        the call does with its first read's `out`, before it is counted. -> (the history to send, or None: the harness's
-        own; the read's `out`)."""
-        await self.calling(request, group, channel, call)
-        if isinstance(getattr(request, "state", None), dict):
-            request.state[self.ANSWERED] = (group, channel, cwd)
-        self.arrived(group, channel, items)
-        client = self.context
-
-        async def read():
-            out = {}
-            new, note = await call_ag(client, group, {CHANNEL: channel}, cwd, items, adaptor or self.adaptor, out=out,
-                                      limit=getattr(request, "limit", None), preamble=preamble,
-                                      process=getattr(request, "process", None), run=run)
-            self.log(group, f"[{channel}] {note}")
-            return new, out
-
-        new, out = await read()
-        if first is not None:
-            first(out)
-        stored = list(out.get("inserted") or [])           # what this call stored, over both reads
-        size, budget = out.get("sent_tokens"), out.get("budget")      # all of it, as the provider counts
-        if "read_id" in out and budget and size is not None and size >= self.COUNT_FROM * budget:
-            counted = await self.count(request, group, channel, dict(body, **{field: items if new is None else new}))
-            if counted is not None and counted > budget:
-                self.log(group, f"[{channel}] counted {counted} tokens before sending (ag's count {size}), "
-                                   f"over the budget {budget}: read again")
-                await client.measured(group=group, read_id=out["read_id"], tokens=counted)
-                again, out_again = await read()
-                stored += out_again.get("inserted") or []
-                if "read_id" in out_again:
-                    new, out = again, out_again
-        keep_read(request, group, out)                 # what was sent is the read's context either way
-        self.kept(request, group, channel, call, out, stored)
-        new = self.sending(new, out)
-        if self.count_events and "read_id" in out:
-            self.counting(request, client, group, channel, body, items, items if new is None else new, out, preamble)
-        return new, out
-
-    def arrived(self, group: str, channel: str, items: list) -> None:
-        """A turn's history come in, before ag reads for it: what the subclass reads of it (`derive`). Nothing here."""
-
-    async def count(self, request, group: str, channel: str, body: dict) -> Optional[int]:
-        """The tokens `body` holds, as the provider counts them; None when it cannot be told (the shared counter's)."""
-        return await self.counter.exact(group, channel, request, body)
-
-    def kept(self, request, group: str, channel: str, call: Call, out: dict, stored: List[int]) -> None:
-        """A turn's read kept for its answer: what the subclass keeps beside it (`stored`, the rows its reads stored).
-        Nothing here."""
-
-    def sending(self, new: Optional[list], out: dict) -> Optional[list]:
-        """The history to send, as the subclass changes it last. As it is here."""
-        return new
-
-    def counting(self, request, client, group: str, channel: str, body: dict, items: list, sent: list, out: dict,
-                 preamble: list) -> None:
-        """What was sent, to the counter (the shared one's, counting.py): kept, and counted as the call goes."""
-        self.counter.sent(group, channel, out, sent, preamble)
-        self.counter.start(request, client, group, {CHANNEL: channel}, body, items, sent, out)
-
-    # ---- the hook server's reports
-
-    async def hung_up(self, request) -> None:
-        """The hook server's report that the harness hung up on a call while the hook still read for it (the user pressed
-        Esc as ag waited for its build): ag told (its `hung_up`), so the session's read stops waiting and answers with what
-        it has -- nothing will be sent. The hook then finishes as it would, and the hang-up is recorded (`failed`)."""
-        state = getattr(request, "state", None) or {}
-        kept = state.get(self.ANSWERED) or state.get(self.SESSION)
-        if kept is None:
-            return
-        group, channel = kept[0], kept[1]
-        try:
-            got = await asyncio.wait_for(self.context.hung_up(group=group, properties={CHANNEL: channel}),
-                                         self.HUNG_UP_SECONDS)
-        except asyncio.TimeoutError:
-            return
-        if isinstance(got, dict) and got.get("stopped") and not state.get("ag_stopped"):
-            state["ag_stopped"] = True
-            self.log(group, f"[{channel}] the harness hung up as ag read for the call: told to stop waiting")
+    # ---- the relay's reports: an answer, a failure
 
     def answer_items(self, output_items: list) -> list:
         """The harness's messages an answer's output items are, as its adaptor takes them."""
@@ -387,22 +296,6 @@ class ProxyHook:
         kept = (getattr(request, "state", None) or {}).get(self.ANSWERED)
         if note and kept:
             self.log(kept[0], f"[{kept[1]}] answered ({answer.get('status')}): {note}")
-
-    async def measured(self, request, tokens: Optional[int]) -> None:
-        """The hook server's report, once the answer is back: the call's input tokens, to the read -- and to the
-        counter, which counts by them what the count endpoint cannot (the shared counter's `reported`, counting.py)."""
-        begun = time.monotonic()
-        error = await report_measured(self.context, request, tokens)
-        reported = getattr(getattr(self, "counter", None), "reported", None)   # Claude Code's own counter has none
-        state = getattr(request, "state", None) or {}
-        read, answered = state.get(READ), state.get(self.ANSWERED)
-        if error and read:                                # the harness waited for it: said, with how long
-            self.log(read[0], f"[{answered[1] if answered else '-'}] the call's count not recorded after "
-                              f"{time.monotonic() - begun:.1f} s: {error}")
-        if reported and getattr(self, "count_events", False) and read and answered and isinstance(tokens, int):
-            group, read_id = read
-            reported(request, self.context, group, answered[1], read_id, tokens,
-                     request.body if isinstance(request.body, dict) else {})
 
     async def failed(self, request, status: Optional[int], error: str, withdrawn: Optional[bool] = None) -> None:
         """The hook server's report that one of the session's own calls failed -- its endpoint answered an error, or

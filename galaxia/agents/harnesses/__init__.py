@@ -42,11 +42,12 @@ Beside them:
     contract.py  the plugin's contract: HarnessPlugin, and each part's Protocol (VERSION)
     registry.py  one plugin a harness, a process: the built-ins by name, the user's own by its settings' `class`
     launching.py the one launch path: Run, Launch, `launch` -- for the runtime's agents and `ag <harness>` alike
-    hook_servers.py  the hook servers the launches start: one per harness kind and upstream, on its port
     stub/        the stub harness: in every harness's place where GALAXIA_STUB_HARNESS is set (tests, test homes, a dry
                  run on a copied home), its launch a stand-in's -- nothing real is started or resumed
 
-and from galaxia/utils/ (libraries of no layer): files/shell.py, what a shell command reads and writes, read from its
+and from galaxia/agents/execution/model_calls/ (step 22.5a): the relays the launches start, one per harness kind and
+upstream (relays.py), the base of each hook (hook.py, turn.py), the adaptor contract (adaptor.py, .ts) and the
+plugins' calls (call.ts, recording.ts, measured.ts, reach.ts); and from galaxia/utils/ (libraries of no layer): files/shell.py, what a shell command reads and writes, read from its
 words; processes/, whether a process runs, on every OS (`running`); terminal/screen.py, a terminal's screen read back
 from what was printed to it (Screen): what each harness's `box` reads to tell whether its message box, empty, has the
 keys.

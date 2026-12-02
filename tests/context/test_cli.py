@@ -18,7 +18,7 @@ from unittest import mock
 from galaxia.cli import config, main
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import launching
-from galaxia.agents.harnesses.hook_servers import HookServers
+from galaxia.agents.execution.model_calls.relays import HookServers
 from galaxia.agents.harnesses.launching import Run
 from cli_home import Home
 
@@ -54,7 +54,7 @@ class Unlaunched(Named):
 '''
 
 ADAPTOR = '''
-from galaxia.agents.context.calls.adaptor import AG, Adaptor
+from galaxia.agents.execution.model_calls.adaptor import AG, Adaptor
 
 class Plain(Adaptor):
     name, outputs, accepts = "plain", ("user_message", "agent_message"), ("user_message", "agent_message", AG)

@@ -1,13 +1,13 @@
-r"""One model call, for a hook in Python (call_ag.ts is the same in TypeScript): the harness's
+r"""One model call, for a hook in Python (call.ts is the same in TypeScript): the harness's
 messages through its adaptor and the context model's server, and back.
 
 The hook works out where the call belongs: the group, the channel (the harness's session
 id) and the working directory. It then runs one call through `call_ag`, which never raises:
 
 ```python
-from galaxia.agents.context.calls.reach import Context
-from galaxia.agents.context.calls.adaptor import CHANNEL
-from galaxia.agents.context.calls.call_ag import call_ag
+from galaxia.agents.execution.model_calls.reach import Context
+from galaxia.agents.execution.model_calls.adaptor import CHANNEL
+from galaxia.agents.execution.model_calls.call import call_ag
 
 context = Context()                        # the home's context service (GALAXIA_CONTEXT_SOCKET)
 messages, note = await call_ag(context, group, {CHANNEL: session_id}, cwd, harness_messages, MyAdaptor())
@@ -25,14 +25,14 @@ own not in its `event_properties`, sends nothing (None), and a context entry not
 and the read as the property CWD too. An adaptor that fails, a server that errors or does
 not answer, or a context that is not a list each give None and a note.
 
-For a proxy-based harness, galaxia/agents/context/hook_server/hook_server.py is the proxy: it
-calls a given hook on every request to the model's endpoint, and relays everything else
-unchanged. A URL that starts with `/h/<label>/` hands the hook that label, which the shipped
-hooks use as the group.
+For a proxy-based harness, relay.py is the proxy: it calls a given hook on every request to the
+model's endpoint, and relays everything else unchanged. A URL that starts with `/h/<label>/` hands
+the hook that label, which the shipped hooks use as the group. What a proxy hook keeps of a call
+for its answer -- the read for `measured`, the rows to withdraw on a hang-up -- is turn.py's.
 """
 
 import json
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from .adaptor import CWD, Adaptor
 
@@ -122,12 +122,6 @@ async def call_ag(context, group: str, properties: Dict[str, Any], cwd: Optional
     return routed, note
 
 
-READ = "ag_read"      # a proxy hook's key in the hook server's `request.state`: (group, read_id)
-STORED = "ag_stored"  # and (group, properties, the rows the call stored), for `report_withdrawn`
-#: The hook server's status for a call the harness hung up on before its answer was through (hook_server.HUNG_UP).
-HUNG_UP = 499
-
-
 def preamble_of(parts) -> list:
     """[{"name", "text"}] from a request's parts besides its messages, {name: value}: a string
     as it is, a list of text blocks (Anthropic's `system`) joined, anything else (`tools`) as
@@ -145,51 +139,3 @@ def preamble_of(parts) -> list:
         if text.strip():
             out.append({"name": name, "text": text})
     return out
-
-
-def keep_read(request, group: str, out: dict) -> None:
-    """For a proxy hook: keep the read this request's context came from (`call_ag`'s `out`)
-    on the request, for `report_measured` once the answer is back (and `read_of`)."""
-    state = getattr(request, "state", None)
-    if isinstance(state, dict) and isinstance(out.get("read_id"), int):
-        state[READ] = (group, out["read_id"])
-
-
-def read_of(request) -> Optional[int]:
-    """The read this request's context came from (`keep_read`); None when not known."""
-    kept = (getattr(request, "state", None) or {}).get(READ)
-    return kept[1] if kept else None
-
-
-async def report_measured(context, request, tokens: Optional[int]) -> Optional[str]:
-    """For a proxy hook's `measured`: the provider's count of the request's context, to the
-    read it came from (`keep_read`). Nothing when either is unknown. Why it was not recorded (the server's
-    error: the database locked past its wait), None when it was or there was nothing to record."""
-    kept = (getattr(request, "state", None) or {}).get(READ)
-    if kept is None or not tokens:
-        return None
-    group, read_id = kept
-    got = await context.measured(group=group, read_id=read_id, tokens=tokens)
-    return str(got.get("error")) if isinstance(got, dict) and got.get("error") else None
-
-
-def keep_stored(request, group: str, properties: Dict[str, Any], rows: List[int]) -> None:
-    """For a proxy hook: keep the rows of the events this request's call stored (`call_ag`'s `inserted`, of each
-    read it made), for `report_withdrawn` should the harness hang up on it."""
-    state = getattr(request, "state", None)
-    if isinstance(state, dict) and rows:
-        state[STORED] = (group, dict(properties), list(rows))
-
-
-async def report_withdrawn(context, request) -> bool:
-    """For a proxy hook whose harness took back what it sent when it hung up on the call (`failed` with HUNG_UP):
-    the events the call stored (`keep_stored`) withdrawn -- in no read until the harness sends one again. With the
-    call's properties, so the server takes it in the channel's order. Nothing when none were stored. Whether any were."""
-    state = getattr(request, "state", None) or {}
-    kept = state.get(STORED)
-    if kept is None:
-        return False
-    group, properties, rows = kept
-    await context.withdraw(group=group, rows=rows, properties=properties,
-                           read_id=state[READ][1] if state.get(READ) else None)
-    return bool(rows)

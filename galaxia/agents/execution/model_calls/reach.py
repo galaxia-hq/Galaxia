@@ -9,8 +9,11 @@ over a transport whose calls never raise.
 Where GALAXIA_CONTEXT_SOCKET names the context service of the home GALAXIA_HOME is in (never another's: core's home.py's
 `context_socket_named`) it connects there, on its first call and again once its connection has ended. Where none is
 named -- a hook relay started by `galaxia <harness>` from a shell, with no agent service to name one -- it finds the
-home's, ensured through the home's supervisor where one runs (service.py's `socket_for`), else answers each call
-`{"error"}`.
+home's where the home's supervisor runs it (`running_at`: its socket where core's home.py puts it, answering), looked
+for again every FIND_AGAIN seconds while none is, else answers each call `{"error"}`. (Context management is asked over
+its interface alone: nothing here imports it. Before step 22.5a a hook ensured the service itself, through its
+declaration, where the supervisor ran but it did not: the agent service ensures it as it starts, and the supervisor
+starts it again should it end.)
 
 A call never raises: it answers the op's value, or `{"error", "error_kind"}` -- rpc's error's words and kind -- when the
 service is not there (nothing answers within CONNECT_WAIT), goes away, or does not answer in time, or the worker
@@ -20,6 +23,7 @@ answering it is gone (the pool's front answers "lost"), so a broken service neve
 """
 
 import asyncio
+import socket
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional
@@ -36,6 +40,26 @@ GAPS_KEPT = 100                                   # the most gaps waiting to be 
 FIND_AGAIN = 30.0                                 # seconds before a process with no service named looks again
 #: The error kinds a call answered with may pass if tried again (the service starting again, not answering yet).
 PASSING_KINDS = ("lost", "timeout", "unavailable")
+
+
+def running_at(home: str) -> Optional[str]:
+    """The home's context service's socket for a process none was named to (GALAXIA_CONTEXT_SOCKET): where the home's
+    supervisor runs and something answers there (the service's pool front), else None (the harness's own messages go
+    out). A process the platform started is named one; this is for `galaxia <harness>` from a shell, and the like."""
+    named = homes.context_socket_named()
+    if named:
+        return named
+    from galaxia.core.clients import supervisor as sv
+    if sv.running(home) is None:
+        return None
+    path = homes.context_socket(home)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+        probe.settimeout(CONNECT_WAIT)
+        try:
+            probe.connect(path)
+        except OSError:
+            return None
+    return path
 
 
 class Answering(aio.AsyncClient):
@@ -56,9 +80,8 @@ class Answering(aio.AsyncClient):
         if self.found_at is None or time.monotonic() - self.found_at < FIND_AGAIN and self.found_at:
             return False
         self.found_at = time.monotonic()
-        from galaxia.agents.context.service import socket_for
         try:
-            found = await asyncio.to_thread(socket_for, self.home or homes.galaxia_home())
+            found = await asyncio.to_thread(running_at, self.home or homes.galaxia_home())
         except Exception:  # noqa: BLE001 - none to be had: the harness's own messages
             found = None
         if found:

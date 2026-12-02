@@ -155,7 +155,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
     async def test_a_turn_s_end_recorded_as_the_database_is_locked_is_stored_before_the_next_call(self):
         from galaxia.agents.harnesses.claude import hook as claude_ag
         from context_lines import Requests
-        from galaxia.agents.context.hook_server.trace import response_of
+        from galaxia.agents.execution.model_calls.trace import response_of
         from test_pending import sse
 
         server = self.Server()

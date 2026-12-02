@@ -3,7 +3,7 @@ the context manager, as the hook server calls it.
 
 What it decides -- which requests are model calls, the thread, the working
 directory -- is checked on its own; then requests go through the real hook
-server (`galaxia/agents/context/hook_server/hook_server.py`) calling the hook, to a stand-in
+server (`galaxia/agents/execution/model_calls/relay.py`) calling the hook, to a stand-in
 upstream that records what it receives and answers with a short event stream,
 so what is checked is what reaches the model and what reaches codex. Behind
 the hook, a fake server client (what it asks, what it is answered), then the
@@ -33,7 +33,7 @@ from context_lines import Requests, Service  # noqa: E402
 from channels import ch, on  # noqa: E402
 
 if web is not None:
-    from galaxia.agents.context.hook_server import hook_server  # noqa: E402
+    from galaxia.agents.execution.model_calls import relay as hook_server  # noqa: E402
 
 SSE = b'event: response.created\ndata: {"type": "response.created"}\n\n' \
       b'event: response.completed\ndata: {"type": "response.completed", "response": {"output": []}}\n\n'

@@ -31,14 +31,15 @@ from galaxia.agents.context.policies.proactive_context_manager import ProactiveC
 from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
-from galaxia.agents.context.calls.call_ag import call_ag, keep_read, report_measured  # noqa: E402
+from galaxia.agents.execution.model_calls.call import call_ag
+from galaxia.agents.execution.model_calls.turn import keep_read, report_measured  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import PREAMBLE, SMALL, Recording, ScriptedLLM, conversation, long_turn  # noqa: E402
 import codex_items  # noqa: E402
 
 if web is not None:
     from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
-    from galaxia.agents.context.hook_server import hook_server  # noqa: E402
+    from galaxia.agents.execution.model_calls import relay as hook_server  # noqa: E402
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}
 

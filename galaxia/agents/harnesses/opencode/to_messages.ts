@@ -13,7 +13,7 @@
  * message with one synthetic text part.
  */
 
-import { type ContextEntry, isAg, isObject } from "../../context/client/protocol.ts";
+import { type ContextEntry, isAg, isObject } from "../../execution/model_calls/protocol.ts";
 import { CALL, type Item, type Message, messageId, PART_TYPES } from "./to_events.ts";
 
 /**

@@ -24,7 +24,7 @@
  * making an adaptor.
  */
 
-import type { ContextEntry, Event } from "../client/protocol.ts";
+import type { ContextEntry, Event } from "./protocol.ts";
 
 export const AG = "ag";
 /**

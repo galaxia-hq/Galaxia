@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses import launching, stub  # noqa: E402
-from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
+from galaxia.agents.execution.model_calls.relays import HookServers  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers.later import Later  # noqa: E402
 from galaxia.core import home as platform_home

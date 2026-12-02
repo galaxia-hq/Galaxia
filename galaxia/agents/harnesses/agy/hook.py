@@ -1,5 +1,5 @@
 """The context manager as Antigravity's hook. agy has no hook that can replace what it sends its model; on its Gemini
-API route the hook server (galaxia/agents/context/hook_server/hook_server.py) gives it one, and calls this on every
+API route the hook server (galaxia/agents/execution/model_calls/relay.py) gives it one, and calls this on every
 request agy sends; its class's launch sets that up (launcher.py), and names this hook (`hook`), which its hook server runs. It is given a request -- anything with `method`, `path`, `label`,
 `headers` and `body` -- and returns agy's request body with the context manager's context as its `contents`, or None
 to leave the request as it is.
@@ -19,8 +19,8 @@ What it decides, by Antigravity's rules (galaxia/agents/harnesses/agy/):
                    workspace (none in a folder it does not trust yet), else the directory the run was
                    started in, as its launch kept it (launcher.py's `keep`), else the `cwd` option
 
-Then one model call through routing (galaxia/agents/context/calls/call_ag.py) with Antigravity's adaptor
-(adaptor/adaptor.py, or the one named by the `adaptor` option), to the home's context service (calls/reach.py: one
+Then one model call through routing (galaxia/agents/execution/model_calls/call.py) with Antigravity's adaptor
+(adaptor/adaptor.py, or the one named by the `adaptor` option), to the home's context service (model_calls/reach.py: one
 connection for every group). None when the context manager could not answer, or its context is agy's contents as they
 were. Options (the hook server's --option): `adaptor`, `cwd`, and `files` ("on" or "off"), as codex's hook takes
 them.
@@ -41,7 +41,7 @@ Besides its turns:
                    before sending only) or "off".
 
 The provider's own count of what Antigravity's calls hold, for the context manager to size contexts by: Gemini's
-half of the shared counter (galaxia/agents/context/calls/counting.py, whose doc says what is counted when),
+half of the shared counter (galaxia/agents/execution/model_calls/counting.py, whose doc says what is counted when),
 with Gemini's `models/<model>:countTokens`.
 
 Why. ag counts with o200k_base, and Gemini's tokenizer gives ~20% more for the same text, prose and code alike
@@ -77,7 +77,7 @@ the run's calls. The run's directory too, kept beside them: the hook's, for a ca
 
 import re
 from typing import Optional, Set, Tuple
-from galaxia.agents.context.calls import counting
+from galaxia.agents.execution.model_calls import counting
 import os
 from typing import Dict, Optional, Tuple
 import sys
@@ -86,11 +86,11 @@ from typing import Callable, Dict, Optional, Set, Tuple, Union
 from ..base import CallKind, Fact, Facts, Kind
 from galaxia.agents.harnesses.agy.transcript import answer_start, with_instructions
 from galaxia.agents.harnesses import registry
-from galaxia.agents.context.calls.adaptor import load_adaptor
-from galaxia.agents.context.calls.reach import Context
-from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor
-from galaxia.agents.context.calls.call_ag import call_ag, preamble_of
-from galaxia.agents.context.calls.proxy_hook import ProxyHook
+from galaxia.agents.execution.model_calls.adaptor import load_adaptor
+from galaxia.agents.execution.model_calls.reach import Context
+from galaxia.agents.execution.model_calls.adaptor import CHANNEL, Adaptor
+from galaxia.agents.execution.model_calls.call import call_ag, preamble_of
+from galaxia.agents.execution.model_calls.hook import ProxyHook
 from galaxia.agents.harnesses.records import derived
 from .adaptor import AntigravityAdaptor
 
@@ -256,7 +256,7 @@ class AntigravityHook(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        context: the context service (calls/reach.py's Context, of the home's: one for every group).
+        context: the context service (model_calls/reach.py's Context, of the home's: one for every group).
         adaptor: the adaptor, or its class as "module:Class"; Antigravity's own by default.
         files: "on" (what each tool call did to files, found on disk) or "off".
         count: "on" (Gemini's counts of what each call holds, its Counter), "check" (only the count before

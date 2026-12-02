@@ -22,7 +22,7 @@ from joined import joined  # noqa: E402
 
 if web is not None:
     from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
-    from galaxia.agents.context.hook_server import hook_server  # noqa: E402
+    from galaxia.agents.execution.model_calls import relay as hook_server  # noqa: E402
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}
 

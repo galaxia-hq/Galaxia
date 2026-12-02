@@ -34,7 +34,7 @@ from galaxia.utils import rpc
 NAME = "context"
 SOCKET = "context.sock"            # in the home's run/ (core's home.py's `context_socket`)
 LOG = "context.log"                # the front's, in the home's logs/ (its workers': context-<n>.log)
-ENV = homes.CONTEXT_ENV            # where a harness's client finds it (calls/reach.py, calls/reach.ts)
+ENV = homes.CONTEXT_ENV            # where a harness's client finds it (execution/model_calls/reach.py, .ts)
 RUN = "galaxia.agents.context.service"
 FRONT = "galaxia.agents.context.legacy"
 START_WAIT = 20.0                  # how long `ensure` waits for its workers to answer (each loads the context code)

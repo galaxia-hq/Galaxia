@@ -22,7 +22,7 @@ and, from the harness's own record of the session as it grows (session_files.py)
     task_activity, name each a fact the record says (harness_kit's Facts), its data the payload with `at`, when it
                   happened
 
-and, from a call's or an answer's pieces (harness_kit's `derived`; proxy_hook.py's `derive`): what the harness asks
+and, from a call's or an answer's pieces (harness_kit's `derived`; model_calls/hook.py's `derive`): what the harness asks
 the user (asked), an asking call's result (ask_settled), the background tasks its tools' results start and stop and
 their notices (task_started, task_ended, task_activity) -- and a task's output growing, as the hook sees its file
 (task_activity, session_files.py); and, before step 20, what each tool call did to files (file_touched: the file
@@ -83,7 +83,7 @@ def reply_end(answer_id: str, stop: Optional[str], read_id: Optional[int] = None
 def call_failed(read_id: Optional[int], status: Optional[int], error: str, reached: Optional[str] = None,
                 withdrawn: Optional[bool] = None) -> dict:
     """A model call that failed: its endpoint's status (None: no answer came), and why. Hung up on by the harness (499),
-    `reached`: what of its answer the harness had in words (hook_server's `answer_reached`: "text", "tool", "nothing");
+    `reached`: what of its answer the harness had in words (the relay's `answer_reached`: "text", "tool", "nothing");
     `withdrawn`: whether the hook had ag withdraw what the call stored, as for a harness that takes its message back
     (None: a hook that does not say)."""
     return {"type": CALL_FAILED, "id": f"failed:{read_id}" if read_id is not None else f"failed:{uuid.uuid4().hex}",

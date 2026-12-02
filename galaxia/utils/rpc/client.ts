@@ -1,6 +1,6 @@
 /**
  * The request protocol's client in plain TypeScript, for Node and Bun with no dependencies -- imported by its path, as
- * galaxia/agents/context/calls/reach.ts is, from a plugin running in a harness's own process (Python's: client.py,
+ * galaxia/agents/execution/model_calls/reach.ts is, from a plugin running in a harness's own process (Python's: client.py,
  * aio.py; the frames, the hello and the answers: galaxia/utils/rpc/__init__.py's doc).
  *
  *     const client = new RpcClient(path, { interface: "context", version: "1.0" });

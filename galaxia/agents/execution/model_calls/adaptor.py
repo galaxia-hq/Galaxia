@@ -74,7 +74,7 @@ class Adaptor(ABC):
     the event type names it emits, and its logic):
 
     ```python
-    from galaxia.agents.context.calls.adaptor import AG, CHANNEL, CWD, Adaptor
+    from galaxia.agents.execution.model_calls.adaptor import AG, CHANNEL, CWD, Adaptor
 
 
     class MyAdaptor(Adaptor):

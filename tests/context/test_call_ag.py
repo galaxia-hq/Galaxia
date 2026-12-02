@@ -1,4 +1,4 @@
-"""The harness side's routing in Python (`galaxia/agents/context/calls/call_ag.py`): one
+"""The harness side's routing in Python (`galaxia/agents/execution/model_calls/call.py`): one
 model call through a harness's adaptor and the server, with every way it can
 fail leaving the harness's own messages, and the adaptor held to what it
 declares. The adaptor and the server are stand-ins: routing never looks
@@ -10,8 +10,8 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from galaxia.agents.context.calls.adaptor import CHANNEL, AG, CWD, Adaptor  # noqa: E402
-from galaxia.agents.context.calls.call_ag import call_ag  # noqa: E402
+from galaxia.agents.execution.model_calls.adaptor import CHANNEL, AG, CWD, Adaptor  # noqa: E402
+from galaxia.agents.execution.model_calls.call import call_ag  # noqa: E402
 from context_lines import Typed  # noqa: E402
 
 

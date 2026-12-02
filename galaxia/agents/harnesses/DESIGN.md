@@ -269,7 +269,7 @@ Esc or given-up calls -- and falls back to time alone for a failed call (GIVE_UP
 
 ## The hooks: one ProxyHook
 
-`ProxyHook` (`galaxia/agents/context/calls/proxy_hook.py`) holds what both hooks did alike: recording
+`ProxyHook` (`galaxia/agents/execution/model_calls/hook.py`, with turn.py) holds what both hooks did alike: recording
 every call (`model_call`), a reply's parts as they stream and its end (`reply_part`, `reply_end`), a failed call
 (`call_failed`), a side call's recap or title (`side_answered`), and the files a call touched (`before_end`).
 Each subclass keeps its own flow: Claude Code's continuity of ids, claims, counting, suggestions and compaction;

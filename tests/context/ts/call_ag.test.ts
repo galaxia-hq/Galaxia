@@ -1,12 +1,12 @@
-// galaxia/agents/context/calls/call_ag.ts: one model call through a harness's adaptor and the server, with every way it
+// galaxia/agents/execution/model_calls/call.ts: one model call through a harness's adaptor and the server, with every way it
 // can fail leaving the harness's own messages, and the adaptor held to what it declares. The adaptor and the server are
 // stand-ins. Run: npm test.
 
 import { typed } from "./typed.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHANNEL, AG, CWD } from "../../../galaxia/agents/context/calls/adaptor.ts";
-import { call_ag } from "../../../galaxia/agents/context/calls/call_ag.ts";
+import { CHANNEL, AG, CWD } from "../../../galaxia/agents/execution/model_calls/adaptor.ts";
+import { call_ag } from "../../../galaxia/agents/execution/model_calls/call.ts";
 
 type Req = { op: string; body?: Record<string, unknown> };
 const server = (answer: (body: any) => any) => {
@@ -88,13 +88,13 @@ test("a context entry the adaptor does not accept is noted", async () => {
 });
 
 test("an adaptor ag names is loaded from its path, and one without declarations refused", async () => {
-	const { loadAdaptor } = await import("../../../galaxia/agents/context/calls/adaptor.ts");
+	const { loadAdaptor } = await import("../../../galaxia/agents/execution/model_calls/adaptor.ts");
 	const { PiAdaptor } = await import("../../../galaxia/agents/harnesses/pi/adaptor.ts");
 	const { join } = await import("node:path");
 	const here = new URL(".", import.meta.url).pathname;
 	const loaded = await loadAdaptor(join(here, "../../../galaxia/agents/harnesses/pi/adaptor.ts:PiAdaptor"));
 	assert.ok(loaded instanceof PiAdaptor);
-	await assert.rejects(loadAdaptor(join(here, "../../../galaxia/agents/context/calls/adaptor.ts:declarations")),
+	await assert.rejects(loadAdaptor(join(here, "../../../galaxia/agents/execution/model_calls/adaptor.ts:declarations")),
 		/not an adaptor class/);
 });
 

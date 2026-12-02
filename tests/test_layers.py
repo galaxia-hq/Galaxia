@@ -396,14 +396,14 @@ class LayersTest(unittest.TestCase):
 
 AGENTS = os.path.join("galaxia", "agents")
 #: What galaxia/agents/ holds (DESIGN.md, "Step 22: the agent layer by its parts"): the parts -- organization,
-#knowledge, : execution (runtime/ and harnesses/ until step 22.5 puts them under execution/), context -- the agent
-#service that : holds them (service/), what they share (model/, protocols/, db.py, log.py), and AgentAPI's names for the
-#application : (api/).
-TOP = {"model", "protocols", "db", "log", "organization", "knowledge", "runtime", "harnesses", "context", "service",
-       "api"}
-#: The parts, each a package (or two) of galaxia/agents/.
-PARTS = {"organization": ("organization",), "knowledge": ("knowledge",), "execution": ("runtime", "harnesses"),
-         "context": ("context",)}
+#knowledge, : execution (execution/, with model_calls/ in it since step 22.5a; runtime/ and harnesses/ until step
+#22.5's last batch puts them under it), context -- the agent service that : holds them (service/), what they share
+#(model/, protocols/, db.py, log.py), and AgentAPI's names for the application : (api/).
+TOP = {"model", "protocols", "db", "log", "organization", "knowledge", "execution", "runtime", "harnesses", "context",
+       "service", "api"}
+#: The parts, each a package (or three) of galaxia/agents/.
+PARTS = {"organization": ("organization",), "knowledge": ("knowledge",),
+         "execution": ("execution", "runtime", "harnesses"), "context": ("context",)}
 #: What every part may import of the agent layer besides itself: the model, the contracts, the settings (context's
 #: settings/ until step 22.6 moves them to galaxia/agents/settings/), agents.db's opener and the log's words.
 SHARED = ("galaxia.agents.model", "galaxia.agents.protocols", "galaxia.agents.context.settings", "galaxia.agents.db",
@@ -413,32 +413,6 @@ KNOWLEDGE_READS = ("galaxia.agents.harnesses",)
 #: Every import of a part from another left, (the importing file, the module) -- each a known exception, with the
 #: phase that takes it away (the test fails when one is gone, so the list only shrinks):
 PARTS_STILL_IMPORT = {
-    # 22.5: the path every model call takes (the hooks' recording, the relay, the adaptor contract) out of context/ into
-    # execution/model_calls/ -- context names no harness, the harnesses no context
-    ("galaxia/agents/context/calls/adaptor.py", "galaxia.agents.harnesses"),
-    ("galaxia/agents/context/calls/counting.py", "galaxia.agents.harnesses"),
-    ("galaxia/agents/context/calls/proxy_hook.py", "galaxia.agents.harnesses"),
-    ("galaxia/agents/context/calls/proxy_hook.py", "galaxia.agents.harnesses.base"),
-    ("galaxia/agents/context/calls/proxy_hook.py", "galaxia.agents.harnesses.records"),
-    ("galaxia/agents/context/calls/proxy_hook.py", "galaxia.agents.harnesses.session_files"),
-    ("galaxia/agents/harnesses/agy/adaptor.py", "galaxia.agents.context.calls.adaptor"),
-    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.adaptor"),
-    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.call_ag"),
-    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.counting"),
-    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.proxy_hook"),
-    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.reach"),
-    ("galaxia/agents/harnesses/claude/adaptor.py", "galaxia.agents.context.calls.adaptor"),
-    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.calls.adaptor"),
-    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.calls.call_ag"),
-    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.calls.proxy_hook"),
-    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.calls.reach"),
-    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.hook_server.hook_server"),
-    ("galaxia/agents/harnesses/codex/adaptor.py", "galaxia.agents.context.calls.adaptor"),
-    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.adaptor"),
-    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.call_ag"),
-    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.counting"),
-    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.proxy_hook"),
-    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.reach"),
     # 22.5/22.6: what launching and the runtime still do with the context code itself -- a session's claim (claims to
     # execution, 22.6), a new group's context (asked of the context service), its change feed, its sources' settings
     ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.feed"),
@@ -539,8 +513,11 @@ SERVICES = os.path.join("galaxia", "core", "services")
 #: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
 #: each is deleted once the live platform has restarted what imports it (the entry's note).
 FORWARDERS = {
-    # (none now: step 20's second part deleted galaxia/agents/context/store/processes.py, the live platform having run the
-    # first part's restart)
+    # the relay's old place (step 22.5a), one release: a supervisor's spec of before names it (`-m`), and an agent service
+    # of before starts relays by it while an update builds the page (step 20's second part deleted
+    # galaxia/agents/context/store/processes.py, the last forwarder before it)
+    os.path.join("galaxia", "agents", "context", "hook_server", "hook_server.py"):
+        "galaxia.agents.execution.model_calls.relay",
 }
 
 
@@ -586,7 +563,7 @@ class AgentPartsTest(unittest.TestCase):
         found = set()
         for path, rel in _agent_files():
             src = _part_of_path(rel)
-            if src not in PARTS:
+            if src not in PARTS or rel in FORWARDERS:       # (a forwarder runs its new module: nothing imports it)
                 continue
             for module in _imported_relative_too(path):
                 if _part(module) in (None, src) or _within(module, SHARED) or \
@@ -594,6 +571,31 @@ class AgentPartsTest(unittest.TestCase):
                     continue
                 found.add((rel, module))
         self.assertOnly(found, PARTS_STILL_IMPORT)
+
+    def test_context_and_execution_import_nothing_of_each_other(self):
+        """Context management (galaxia/agents/context/) decides what a model call sees and names no harness; the model
+        calls' path (galaxia/agents/execution/model_calls/), the harnesses' hooks and adaptors, and pi's and opencode's
+        plugins reach it over its interface alone (protocols/context.json, its generated clients) -- no exception
+        either way (step 22.5a), but a forwarder at an old place (FORWARDERS)."""
+        execution = tuple(f"galaxia.agents.{f}" for f in PARTS["execution"])
+        found = {(rel, m) for path, rel in _agent_files() if _part_of_path(rel) == "context" and rel not in FORWARDERS
+                 for m in _imported_relative_too(path) if _within(m, execution)}
+        self.assertEqual(found, set())
+        model_calls = os.path.join(AGENTS, "execution") + os.sep
+        hooks = {os.path.join(AGENTS, "harnesses", h, f) for h in ("claude", "codex", "agy") for f in ("hook.py", "adaptor.py")}
+        found = {(rel, m) for path, rel in _agent_files() if rel.startswith(model_calls) or rel in hooks
+                 for m in _imported_relative_too(path) if _within(m, ("galaxia.agents.context",))}
+        self.assertEqual(found, set())
+        import re
+        context = os.path.join(ROOT, AGENTS, "context") + os.sep
+        for folder in (os.path.join(AGENTS, "execution"), os.path.join(AGENTS, "harnesses")):
+            for top, _dirs, names in os.walk(os.path.join(ROOT, folder)):
+                for name in (n for n in names if n.endswith(".ts")):
+                    path = os.path.join(top, name)
+                    with open(path, encoding="utf-8") as fh:
+                        specs = re.findall(r"""(?:from|import)\s*\(?\s*["'](\.[^"']+)["']""", fh.read())
+                    self.assertEqual([x for x in specs if os.path.normpath(os.path.join(top, x)).startswith(context)],
+                                     [], os.path.relpath(path, ROOT))
 
     def test_no_part_imports_the_runtime_s_sessions(self):
         """Neither organization nor knowledge imports the runtime's registry or its sessions module (step 22.4a): what

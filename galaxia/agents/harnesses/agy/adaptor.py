@@ -31,9 +31,9 @@ import json
 from typing import Dict, List
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.harnesses.agy.transcript import part_of, text_of
-from galaxia.agents.context.calls.adaptor import part_properties
+from galaxia.agents.execution.model_calls.adaptor import part_properties
 from typing import Optional
-from galaxia.agents.context.calls.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
+from galaxia.agents.execution.model_calls.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
 
 
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402

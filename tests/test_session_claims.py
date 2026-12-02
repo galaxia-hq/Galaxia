@@ -23,7 +23,7 @@ from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude.launcher import session_args  # noqa: E402
 from context_lines import Requests  # noqa: E402
-from galaxia.agents.context.hook_server.hook_server import Answer  # noqa: E402
+from galaxia.agents.execution.model_calls.relay import Answer  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402

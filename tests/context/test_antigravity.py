@@ -15,7 +15,7 @@ from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E402
 from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
 from galaxia.agents.harnesses.agy.launcher import instructions_of, session_args  # noqa: E402
-from galaxia.agents.context.hook_server.trace import response_of, streamed_of  # noqa: E402
+from galaxia.agents.execution.model_calls.trace import response_of, streamed_of  # noqa: E402
 from context_lines import Typed  # noqa: E402
 
 AGY = harnesses.get("antigravity")
@@ -440,7 +440,7 @@ class InstructionsTest(unittest.TestCase):
         from types import SimpleNamespace
         from unittest import mock
         from galaxia.agents import harnesses
-        from galaxia.agents.harnesses.hook_servers import HookServers
+        from galaxia.agents.execution.model_calls.relays import HookServers
         from galaxia.agents.harnesses.launching import Run
         from galaxia.agents.harnesses.agy import hook as read
         home, work = tempfile.mkdtemp(), tempfile.mkdtemp()
@@ -462,9 +462,9 @@ class InstructionsTest(unittest.TestCase):
         from types import SimpleNamespace
         from unittest import mock
         from galaxia.agents import harnesses
-        from galaxia.agents.harnesses.hook_servers import HookServers
+        from galaxia.agents.execution.model_calls.relays import HookServers
         from galaxia.agents.harnesses.launching import Run
-        from galaxia.agents.context.hook_server.hook_server import actor_of, limit_of, route_of, run_of
+        from galaxia.agents.execution.model_calls.relay import actor_of, limit_of, route_of, run_of
         agy = harnesses.get("antigravity")
         self.assertEqual(agy.OWN_LIMIT, 256_000)
         with mock.patch.object(HookServers, "running", return_value=[]), \
@@ -503,8 +503,8 @@ class SetupOptionsTest(unittest.TestCase):
         # the hook server's `--option KEY=VALUE`s, as it builds the class's hook with them; its context the home's
         # context service, one connection for every group (calls/reach.py)
         from galaxia.agents import harnesses
-        from galaxia.agents.context.calls.reach import Context
-        from galaxia.agents.context.hook_server.hook_server import load_hook
+        from galaxia.agents.execution.model_calls.reach import Context
+        from galaxia.agents.execution.model_calls.relay import load_hook
         hook = load_hook(harnesses.get("antigravity").hook, {"cwd": "/w", "files": "off"})
         self.assertEqual(hook.cwd, "/w")
         self.assertIsInstance(hook.context, Context)

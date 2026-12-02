@@ -1,11 +1,11 @@
 """The context manager as codex's hook. Codex has no hook of its own; the hook server
-(galaxia/agents/context/hook_server/hook_server.py) gives it one, and calls this on every
+(galaxia/agents/execution/model_calls/relay.py) gives it one, and calls this on every
 request codex sends its model's endpoint; its class's launch sets that up (launcher.py), and names this hook (`hook`), which its hook server runs. It is given a
 request -- anything with `method`, `path`, `label`, `headers` and `body` -- and returns
 codex's request body with the context manager's context as its `input`, or None to
 leave the request as it is.
 
-    python -m galaxia.agents.context.hook_server.hook_server --hook galaxia.agents.harnesses.codex.hook:CodexHook [--option cwd=DIR ...]
+    python -m galaxia.agents.execution.model_calls.relay --hook galaxia.agents.harnesses.codex.hook:CodexHook [--option cwd=DIR ...]
 
 What it decides, codex's own:
 
@@ -46,14 +46,14 @@ What it decides, codex's own:
                    at), each thread a channel in it; without one, the thread id,
                    and the channel the thread id too -- but the run's own thread, in
                    a run started for a channel the starter chose (/a/<channel>/: the
-                   platform's id for its actor), that channel (proxy_hook.py's
+                   platform's id for its actor), that channel (model_calls/hook.py's
                    `channel_of`)
     cwd            the last <environment_context> in the input's: its <cwd>, or (when
                    it has none) its first workspace root
 
-Then one model call through routing (galaxia/agents/context/calls/call_ag.py) with codex's
+Then one model call through routing (galaxia/agents/execution/model_calls/call.py) with codex's
 adaptor (adaptor/adaptor.py, or the one named by the `adaptor` option), to the home's context
-service (calls/reach.py: one connection for every group). None when
+service (model_calls/reach.py: one connection for every group). None when
 the context manager could not answer, or its context is codex's input as it
 was. Options (given by the hook server's --option): `adaptor`, the adaptor
 class as `module:Class`; `cwd`, the working directory when a request states
@@ -64,7 +64,7 @@ session_files.py) -- as the Claude Code hook does its record.
 
 The provider's own count of what codex's calls hold, for the context manager to size contexts by --
 as the Claude Code hook's Counter does with Anthropic's count_tokens, here with OpenAI's
-/v1/responses/input_tokens: OpenAI's half of the shared counter (ag/integrations/tools/ag_orchestrator/
+/v1/responses/input_tokens: OpenAI's half of the shared counter (galaxia/agents/execution/model_calls/
 counting.py, which does the counting described below for every proxied harness).
 
 ag counts every event with its own tokenizer (o200k_base), and the model's count is not quite it:
@@ -125,8 +125,8 @@ starts again at the next call after one whose events the store has counted.
 import os
 from typing import Optional, Set, Tuple
 from urllib.parse import urlsplit
-from galaxia.agents.context.calls import counting
-from galaxia.agents.context.calls.counting import (  # noqa: F401 - the names this module had
+from galaxia.agents.execution.model_calls import counting
+from galaxia.agents.execution.model_calls.counting import (  # noqa: F401 - the names this module had
     CANNOT_COUNT, COUNT_SECONDS, KEPT_SENT, REPORT_SECONDS, STEPS_PER_CALL, Channel, Sent, ag_item, event_of, key_of,
     kind_of, weight_of)
 import json
@@ -138,10 +138,11 @@ from typing import Callable, Optional, Tuple, Union
 from galaxia.agents.harnesses.codex.transcript import (METADATA, TRIGGER, TURN, compaction_split, cwd_of,  # noqa: F401
                                                        is_model_call, metadata_of, side_call, texts_of, thread_of)
 from galaxia.agents.harnesses import registry
-from galaxia.agents.context.calls.reach import Context
-from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor, load_adaptor
-from galaxia.agents.context.calls.call_ag import call_ag, preamble_of, read_of
-from galaxia.agents.context.calls.proxy_hook import ProxyHook
+from galaxia.agents.execution.model_calls.reach import Context
+from galaxia.agents.execution.model_calls.adaptor import CHANNEL, Adaptor, load_adaptor
+from galaxia.agents.execution.model_calls.call import call_ag, preamble_of
+from galaxia.agents.execution.model_calls.turn import read_of
+from galaxia.agents.execution.model_calls.hook import ProxyHook
 from .adaptor import CodexAdaptor
 
 
@@ -249,7 +250,7 @@ class CodexHook(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        context: the context service (calls/reach.py's Context, of the home's: one for every group).
+        context: the context service (model_calls/reach.py's Context, of the home's: one for every group).
             by default).
         adaptor: the adaptor, or its class as "module:Class"; codex's own by default.
         files: "on" (what each tool call did to files, found on disk) or "off".

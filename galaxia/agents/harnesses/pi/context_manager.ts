@@ -11,16 +11,17 @@
  * (setup.ts takes it from --ag-gatherer or GALAXIA_GROUP) is the group
  * instead, each pi session a channel in it.
  *
- * One model call goes through routing (galaxia/agents/context/calls/call_ag.ts) with pi's
+ * One model call goes through routing (galaxia/agents/execution/model_calls/call.ts) with pi's
  * adaptor (adaptor/adaptor.ts, or the one given), to the home's context service
- * (galaxia/agents/context/calls/reach.ts: GALAXIA_CONTEXT_SOCKET, one connection per pi process).
+ * (galaxia/agents/execution/model_calls/reach.ts: GALAXIA_CONTEXT_SOCKET, one connection per pi process).
  */
 
 import type { Opened } from "../../protocols/context_client.ts";
-import { Context } from "../../context/calls/reach.ts";
-import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../context/calls/call_ag.ts";
-import { type Adaptor, CHANNEL } from "../../context/calls/adaptor.ts";
-import { Measurements, n } from "../../context/calls/measured.ts";
+import { Context } from "../../execution/model_calls/reach.ts";
+import { type Preamble, type Requester, call_ag } from "../../execution/model_calls/call.ts";
+import { answered_ag, called } from "../../execution/model_calls/recording.ts";
+import { type Adaptor, CHANNEL } from "../../execution/model_calls/adaptor.ts";
+import { Measurements, n } from "../../execution/model_calls/measured.ts";
 import { PiAdaptor } from "./adaptor.ts";
 
 /** pi's default compaction reserve (its settings' compaction.reserveTokens): pi compacts past window - reserve. */

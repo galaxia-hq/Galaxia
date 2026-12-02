@@ -1,4 +1,4 @@
-"""The hook server (`galaxia/agents/context/hook_server/hook_server.py`): an HTTP server that
+"""The hook server (`galaxia/agents/execution/model_calls/relay.py`): an HTTP server that
 calls a given hook on every request and relays. It knows nothing of any
 harness, so it is checked here with a hook for a made-up API whose body is
 `{"messages": [...]}`: what reaches the upstream, what comes back, and that a
@@ -21,7 +21,7 @@ except ImportError:
     web = None
 
 if web is not None:
-    from galaxia.agents.context.hook_server import hook_server  # noqa: E402
+    from galaxia.agents.execution.model_calls import relay as hook_server  # noqa: E402
 
 STREAM = b"data: one\n\ndata: two\n\n"
 
@@ -64,7 +64,7 @@ class ToyHook:
 
 class RouteOfTest(unittest.TestCase):
     def test_the_url_s_label(self):
-        route_of = __import__("galaxia.agents.context.hook_server.hook_server", fromlist=["route_of"]).route_of if web else None
+        route_of = __import__("galaxia.agents.execution.model_calls.relay", fromlist=["route_of"]).route_of if web else None
         if route_of is None:
             self.skipTest("the hook server needs aiohttp")
         self.assertEqual(route_of("/h/demo/v1/responses"), ("demo", "/v1/responses"))
@@ -75,7 +75,7 @@ class RouteOfTest(unittest.TestCase):
         self.assertEqual(route_of("/sx/demo/v1"), (None, "/sx/demo/v1"))
 
     def test_the_url_s_run(self):
-        run_of = __import__("galaxia.agents.context.hook_server.hook_server", fromlist=["run_of"]).run_of if web else None
+        run_of = __import__("galaxia.agents.execution.model_calls.relay", fromlist=["run_of"]).run_of if web else None
         if run_of is None:
             self.skipTest("the hook server needs aiohttp")
         self.assertEqual(run_of("/r/4242/l/100/v1/responses"), ("4242", "/l/100/v1/responses"))
@@ -83,7 +83,7 @@ class RouteOfTest(unittest.TestCase):
         self.assertEqual(run_of("/r/bad run/v1"), (None, "/r/bad run/v1"))
 
     def test_the_url_s_channel_for_the_run_s_own_session(self):
-        actor_of = __import__("galaxia.agents.context.hook_server.hook_server", fromlist=["actor_of"]).actor_of if web else None
+        actor_of = __import__("galaxia.agents.execution.model_calls.relay", fromlist=["actor_of"]).actor_of if web else None
         if actor_of is None:
             self.skipTest("the hook server needs aiohttp")
         self.assertEqual(actor_of("/a/3f2c-9d/l/100/v1/responses"), ("3f2c-9d", "/l/100/v1/responses"))
@@ -91,10 +91,10 @@ class RouteOfTest(unittest.TestCase):
         self.assertEqual(actor_of("/a/bad id/v1"), (None, "/a/bad id/v1"))
 
     def test_the_url_s_config_folder(self):
-        server = __import__("galaxia.agents.context.hook_server.hook_server", fromlist=["config_of"]) if web else None
+        server = __import__("galaxia.agents.execution.model_calls.relay", fromlist=["config_of"]) if web else None
         if server is None:
             self.skipTest("the hook server needs aiohttp")
-        from galaxia.agents.harnesses.hook_servers import config_part
+        from galaxia.agents.execution.model_calls.relays import config_part
         part = config_part("/Users/me/my claude")
         self.assertRegex(part, r"^/c/[A-Za-z0-9_-]+$")                              # a URL's part, no padding
         self.assertEqual(server.config_of(part + "/l/100/v1/messages"), ("/Users/me/my claude", "/l/100/v1/messages"))
@@ -203,7 +203,7 @@ class HookServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.received[-1][1], "/v1/chat")
 
     async def test_the_config_folder_is_given_to_the_hook_and_stripped(self):
-        from galaxia.agents.harnesses.hook_servers import config_part
+        from galaxia.agents.execution.model_calls.relays import config_part
         await self.client.post(f"/h/demo/r/4242{config_part('/tmp/codex home')}/l/1000/v1/chat", json={"messages": ["x"]})
         seen = self.hook.seen[-1]
         self.assertEqual((seen.run, seen.config, seen.limit, seen.path), ("4242", "/tmp/codex home", 1000, "/v1/chat"))
@@ -734,7 +734,7 @@ class ModelTraceTest(unittest.IsolatedAsyncioTestCase):
 
 class StreamedOfTest(unittest.TestCase):
     def test_the_parts_complete_so_far(self):
-        from galaxia.agents.context.hook_server.trace import streamed_of
+        from galaxia.agents.execution.model_calls.trace import streamed_of
         cut = ANTHROPIC[:ANTHROPIC.index(b'"content_block_stop", "index": 1')]
         self.assertEqual(streamed_of(cut), {"response_id": "msg_1",
                                             "output_items": [{"type": "text", "text": "Writing it."}]})

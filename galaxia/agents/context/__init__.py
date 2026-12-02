@@ -5,5 +5,6 @@ its jobs (jobs.py: the policies' and the context model's), its read log read bac
 forwarders) -- the context manager (manager.py) and the making of a group's (building.py: its policy, the context
 model and the token counter, models/), the policies' contract (interface/) and the policies (policies/), the store
 (store/: the context side's database), the context sources asked (sources/), and the home's settings, read in one place
-(settings/). What the harnesses' hooks and plugins call it with is calls/ (reach.py, reach.ts: its generated
-clients); home/ forwards to building.py for one release."""
+(settings/). It names no harness and imports nothing of execution: the harnesses' hooks and plugins ask it over its
+interface alone, from galaxia/agents/execution/model_calls/ (reach.py, reach.ts: its generated clients; step 22.5a).
+home/ forwards to building.py for one release, and hook_server/ to the relay (execution's), for one release too."""

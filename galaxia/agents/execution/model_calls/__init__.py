@@ -1,5 +1,21 @@
-r"""The harness side: how each harness reaches the context model. It imports nothing of the context
-manager, and reaches it through its server, over stdio.
+r"""The path every model call takes (execution's: DESIGN.md, "Step 22: the agent layer by its parts"): how each harness
+reaches the context service -- over its interface alone (galaxia/agents/protocols/context.json, its generated clients:
+reach.py, reach.ts) -- and what is recorded of each call. It imports nothing of context management (galaxia/agents/
+context/), which names no harness.
+
+    relay.py, trace.py   the HTTP relay between a harness that has no hook of its own and its model (one per harness
+                         kind and upstream), and the providers' answers read as they stream
+    relays.py            what starts a relay: declared through the supervisor ("hook-<port>"), or detached
+    hook.py              ProxyHook, the base of the relay's hooks (Claude Code's, codex's, agy's): what it records of
+                         each call -- the call, its answer's parts and end, a failure, asks and tasks, the harness's
+                         own record followed
+    turn.py              a turn's context read (ProxyHook's context part): the read kept for `measured`, counted
+                         exactly near the budget, withdrawn on a hang-up
+    call.py, call.ts     one call through the adaptor and the context service (`call_ag`)
+    recording.ts         what a plugin records of its calls (pi's, opencode's), as hook.py does
+    adaptor.py, .ts      the adaptor contract (and protocol.ts, the shapes a plugin's adaptor speaks)
+    counting.py          the provider's own counts of what calls hold: one implementation, each hook its provider's half
+    measured.ts          a plugin's report of each call's own count
 
 Connecting a new harness takes three pieces:
 
@@ -43,10 +59,10 @@ go. Claude Code and Codex are connected this way.
   messages, sends the events to the context model, and forwards the request with the context in
   place of the messages. Every other request passes through untouched, and the answer
   streams back unchanged.
-- The group is passed in the URL path, `/h/<gatherer>/`, and the channel is the harness's
+- The group is passed in the URL path, `/h/<group>/`, and the channel is the harness's
   session (a Claude Code session, a Codex thread), read from the request.
-- Proxies run detached: the first run with a given upstream starts one, and later runs and
-  other sessions reuse it. `ag status` lists them and `ag stop` stops them.
+- Relays outlive the run that started them: the first run with a given upstream starts one (through the home's
+  supervisor, else detached: relays.py), and later runs and other sessions reuse it. `galaxia status` lists them.
 
 Counting tokens
 ---------------
@@ -63,11 +79,11 @@ late, or over and over. Give the context model the provider's counts:
   count ran over them (up to 1.5 times), so even a harness that does nothing more is sized
   about right.
 - **Replace ag's counts with the provider's.** A proxied harness whose provider has a count
-  endpoint subclasses the shared counter (`galaxia/agents/context/calls/counting.py`;
+  endpoint subclasses the shared counter (`galaxia/agents/execution/model_calls/counting.py`;
   its doc's "A NEW HARNESS" lists what to supply). After each call, it counts each new step,
   the context model's own items and the preamble with the endpoint. Near the budget, it counts the
-  request before sending it. Codex (OpenAI's `input_tokens`) and Antigravity (Gemini's
-  `countTokens`) use it; Claude Code has its own (Anthropic's `count_tokens`).
+  request before sending it. Claude Code (Anthropic's `count_tokens`), Codex (OpenAI's `input_tokens`) and
+  Antigravity (Gemini's `countTokens`) use it.
 - **Check it on real calls.** Rebuild calls from their reads, count each whole with the
   endpoint, and compare with the calls' own counts, for calls with and without reasoning, tool
   calls and images. An endpoint can count a part as nothing that the call is still charged for:

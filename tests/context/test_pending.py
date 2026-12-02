@@ -22,7 +22,7 @@ from galaxia.agents.context.store import schema  # noqa: E402
 from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from context_lines import Requests  # noqa: E402
-from galaxia.agents.context.hook_server.trace import response_of, streamed_of  # noqa: E402
+from galaxia.agents.execution.model_calls.trace import response_of, streamed_of  # noqa: E402
 
 C1 = {"channel": "c1", "cwd": "/w"}
 C2 = {"channel": "c2", "cwd": "/w"}

@@ -56,10 +56,12 @@ class SeparateTest(unittest.TestCase):
                         rel = os.path.relpath(path, root)
                         if m.startswith("galaxia.agents.harnesses") or m.split(".")[:2] in (["galaxia", "core"],
                                                                                               ["galaxia", "utils"]) \
-                                or m.startswith("galaxia.agents.model") or m.startswith("galaxia.agents.context.settings"):
+                                or m.startswith("galaxia.agents.model") or m.startswith("galaxia.agents.context.settings") \
+                                or m == "galaxia.agents.execution.model_calls.relays":
                             continue                    # (core: the standard library alone too -- the supervisor's
-                            #                             client, the home's layout: hook_servers.py, the stub; the
-                            #                             libraries of no layer: shell, screen, processes)
+                            #                             client, the home's layout: the relays a launch starts
+                            #                             (execution's since step 22.5a), the stub; the libraries of
+                            #                             no layer: shell, screen, processes)
                         if m.startswith("galaxia.agents.context") and id(node) not in top_level and name == "launching.py":
                             continue                    # the context code, asked as a run is launched
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{rel} imports {m}")

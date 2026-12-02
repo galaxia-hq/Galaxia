@@ -45,13 +45,13 @@ import json
 from typing import Dict, List
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.harnesses.codex import transcript as rules_transcript
-from galaxia.agents.context.calls.adaptor import part_properties
+from galaxia.agents.execution.model_calls.adaptor import part_properties
 # the rules, as this module had them
 from galaxia.agents.harnesses.codex.transcript import (COMPACTED, PREAMBLE_MARKERS, TRIGGER,  # noqa: F401
                                                        is_harness_context, text_of)
 import os
 from typing import Optional
-from galaxia.agents.context.calls.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
+from galaxia.agents.execution.model_calls.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
 
 
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
