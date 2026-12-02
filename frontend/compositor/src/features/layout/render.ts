@@ -6,7 +6,7 @@
 // each wanted one opened at its place, each open one no longer wanted gone.
 import { frameGone, framesChanged } from "./chat-frames";
 import { renderApps } from "./app-panels";
-import { NARROW, drawWho, topRow, watchTop } from "./heads";
+import { NARROW, drawWho, topRow, watchTop, whoGone } from "./heads";
 import { isAt, maxPanes, frames, renderAgents, snap, state } from "./common";
 import * as model from "../../core/model/layout";
 import { newPane } from "./pane";
@@ -177,7 +177,7 @@ function dropPane(p: OtherPane): void {
   } else {
     paneGone(p);
     frameGone(p); // (its Chat panel's)
-    p.held.release(); // (its element out of the page)
+    paneOut(p);
   }
   framesChanged(); // (the others' told: alone now, maybe)
   p.watch?.disconnect();
@@ -221,8 +221,13 @@ export function sweepHeldPanes(): void {
       paneGone(p);
       heldGone(p.id);
       frameGone(p);
-      p.held.release();
+      paneOut(p);
     }
+}
+// a pane closed: its element out of the page (the frame host's), and what React drew in its head with it
+function paneOut(p: OtherPane): void {
+  whoGone(p);
+  p.held.release();
 }
 /** An actor's pane closed (its ×, its task left, a tab cleared): no longer wanted. */
 export function closePane(p: Pane): void {

@@ -2,12 +2,9 @@
 // React root (app/App.tsx renders <Mounts />), kept here as state -- the node, and what is drawn in it now -- so the
 // App renders it while it is open and drops it once it is closed. A feature asks for one as it used to ask React for a
 // root of its own: `mountIn(node)`, then `render(element)` (inside flushSync: drawn at once, as the page draws) and
-// `unmount()`. Each mount drawn in a slot of its own, so drawing one does not draw the others again; and in a guard of
-// its own, so one that fails empties its node, as a root of its own did, and not the page.
-//
-// A node handed to hand-built code may be dropped by it without a word (a pane closed, a node made again at each draw):
-// such mounts say how many of their kind are kept drawn while off the page (`offPage`), the ones drawn last; the others
-// are let go of a moment later, and drawn afresh should their node be drawn again.
+// `unmount()` -- by whatever lets go of its node (a pane's head's, as the frame host lets go of the pane: core/ui/
+// FrameHost.tsx). Each mount drawn in a slot of its own, so drawing one does not draw the others again; and in a guard
+// of its own, so one that fails empties its node, as a root of its own did, and not the page.
 import { Component, useLayoutEffect, useReducer, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 
@@ -19,26 +16,14 @@ export interface Mount {
   unmount(): void;
 }
 
-/** A mount whose node hand-built code may drop: its kind, and how many of that kind are kept drawn off the page. */
-export interface OffPage {
-  kind: string;
-  offPage: number;
-}
-
 interface Slot {
   readonly id: number;
   readonly node: Element;
   element: ReactNode;
-  /** when it was drawn last (a count), the newest kept off the page */
-  drawnAt: number;
-  readonly keep: OffPage | null;
-  /** let go of: its mount drawn again makes a new slot */
-  gone: () => void;
 }
 
 let slots: readonly Slot[] = [];
 let made = 0;
-let draws = 0;
 /** What draws the mounts, told the slots changed: the App's <Mounts />, one in the page (a test's own root may draw
  * them too: the newest draws them); and each slot's own view, told its element changed. */
 const hosts: (() => void)[] = [];
@@ -46,60 +31,27 @@ const redraws = new Map<number, () => void>();
 const NONE: readonly Slot[] = [];
 
 const changed = (): void => hosts.at(-1)?.();
-const drop = (slot: Slot): void => {
-  slots = slots.filter((s) => s !== slot);
-  slot.gone();
-};
 
-// The mounts of a kind off the page, but the newest `offPage` of them, let go of -- a moment after a draw, once the
-// code that made a node has put it where it goes.
-let sweepDue = 0;
-function sweepLater(): void {
-  if (sweepDue) return;
-  sweepDue = window.setTimeout(() => {
-    sweepDue = 0;
-    const off = new Map<string, Slot[]>();
-    for (const s of slots)
-      if (s.keep && !s.node.isConnected) off.set(s.keep.kind, [...(off.get(s.keep.kind) || []), s]);
-    const gone = [...off.values()].flatMap((list) =>
-      list.sort((a, b) => b.drawnAt - a.drawnAt).slice(list[0].keep!.offPage),
-    );
-    if (!gone.length) return;
-    for (const s of gone) drop(s);
-    flushSync(changed);
-  }, 0);
-}
-
-/** A mount drawing into `node` (`keep`: one hand-built code may drop, kept drawn off the page while among the newest of
- * its kind). */
-export function mountIn(node: Element, keep: OffPage | null = null): Mount {
+/** A mount drawing into `node`. */
+export function mountIn(node: Element): Mount {
   let slot: Slot | null = null;
   return {
     render(element) {
       if (slot) {
         slot.element = element;
-        slot.drawnAt = ++draws;
         redraws.get(slot.id)?.();
       } else {
-        const s: Slot = {
-          id: ++made,
-          node,
-          element,
-          drawnAt: ++draws,
-          keep,
-          gone: () => {
-            if (slot === s) slot = null;
-          },
-        };
+        const s: Slot = { id: ++made, node, element };
         slot = s;
         slots = [...slots, s];
         changed();
       }
-      if (keep) sweepLater();
     },
     unmount() {
       if (!slot) return;
-      drop(slot);
+      const s = slot;
+      slot = null; // (drawn again: a new slot)
+      slots = slots.filter((x) => x !== s);
       flushSync(changed);
     },
   };

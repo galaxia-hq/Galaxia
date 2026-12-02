@@ -6,14 +6,13 @@ import { mountIn, mountsOpen, type Mount } from "./mounts";
 // (rendered by the test files' own root: src/vitest.setup.tsx, as the App renders them in the page)
 
 const opened: Mount[] = [];
-const open = (node: Element, keep: Parameters<typeof mountIn>[1] = null) => {
-  const m = mountIn(node, keep);
+const open = (node: Element) => {
+  const m = mountIn(node);
   opened.push(m);
   return m;
 };
 afterEach(() => {
   for (const m of opened.splice(0)) m.unmount();
-  vi.useRealTimers();
   document.body.replaceChildren();
 });
 
@@ -91,18 +90,5 @@ describe("a mount", () => {
     expect(bad.textContent).toBe("back");
     vi.unstubAllGlobals();
     quiet.mockRestore();
-  });
-
-  it("one hand-built code may drop is let go of off the page, but the newest of its kind", () => {
-    vi.useFakeTimers();
-    const nodes = [0, 1, 2, 3].map(() => document.createElement("div"));
-    const ms = nodes.map((n) => open(n, { kind: "test", offPage: 2 }));
-    flushSync(() => ms.forEach((m, i) => m.render(`n${i}`)));
-    document.body.append(nodes[0]); // on the page: kept, however old
-    vi.runAllTimers();
-    expect(nodes.map((n) => n.textContent)).toEqual(["n0", "", "n2", "n3"]);
-    // drawn again: drawn afresh into its node
-    flushSync(() => ms[1].render("again"));
-    expect(nodes[1].textContent).toBe("again");
   });
 });

@@ -60,9 +60,9 @@ export function drawWho(p?: Pane): void {
   if (sig === p.drawn.who) return;
   p.drawn.who = sig;
   const named = info?.name?.text;
-  // its face and its name, React's (a mount of the page's root in the head's who: let go of once its pane is gone)
+  // its face and its name, React's (a mount of the page's root in the head's who: let go of with its pane, whoGone)
   let m = whos.get(p.who);
-  if (!m) whos.set(p.who, (m = mountIn(p.who, { kind: "pane-who", offPage: 8 })));
+  if (!m) whos.set(p.who, (m = mountIn(p.who)));
   const mount = m;
   const face = info ? appOwnActors.actorLogo(info) : null,
     text = info ? named || info.last_user_message || info.channel : "";
@@ -74,6 +74,11 @@ export function drawWho(p?: Pane): void {
     : "";
 }
 const whos = new WeakMap<HTMLElement, Mount>();
+/** Pane `p`'s head let go of, as the frame host lets go of its pane: what React drew in its who taken out with it. */
+export function whoGone(p: Pane): void {
+  whos.get(p.who)?.unmount();
+  whos.delete(p.who);
+}
 /** Whose a pane's head says it is: its actor's face and its name (or what it was last asked, or its channel). */
 function Who({ face, text }: { face: Element | null; text: string }) {
   return createElement(

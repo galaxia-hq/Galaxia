@@ -28,6 +28,8 @@ import * as appHost from "../apps/host";
 import { newPanel } from "./common";
 import { snapshotPanel } from "../apps/snapshot-side";
 import { SNAPSHOT } from "../../core/page/state";
+import { hold, madeNode, PAGE } from "../../core/ui/FrameHost";
+import { createElement } from "react";
 
 export const SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -58,11 +60,13 @@ export function sideShaped(folded: boolean): void {
 }
 const inSlot = (slot: Slot): Placed[] => [...placed.values()].filter((p) => p.slot === slot);
 
-/** The slot's box, made once: where its apps' panels go. */
+/** The slot's box: where its apps' panels go -- the side's the list's own column, and the new tab's the work area's box
+ * for a tab showing nothing (both the page's build drew); the others' made once, by the frame host, at the page's own
+ * level (the overlay's out of sight, the corner's empty, till their apps say otherwise). */
 function boxOf(slot: Slot): HTMLElement {
   const id = `slot-${slot.replace("_", "-")}`;
-  let box = document.getElementById(id);
-  if (box) return box;
+  const had = document.getElementById(id);
+  if (had) return had;
   const side = slot === "side" && sideFramed() ? document.querySelector<HTMLElement>(".layout > .side") : null;
   if (side) {
     // the list's own column, the Sidebar's frame in it in place of the page's list
@@ -71,14 +75,23 @@ function boxOf(slot: Slot): HTMLElement {
     document.documentElement.toggleAttribute("data-side-framed", true);
     return side;
   }
-  box = document.createElement("div");
-  box.id = id;
-  box.className = `slot ${id}`;
-  box.dataset.slot = slot;
-  if (slot !== "new_tab") document.body.append(box);
-  if (slot === "overlay") box.hidden = box.inert = true; // (out of sight; laid out while warm: slots.css -- never focused)
-  if (slot === "corner") box.toggleAttribute("data-empty", true);
-  return box;
+  const blank = slot === "new_tab" ? document.querySelector<HTMLElement>(".work > .lay-empty") : null;
+  if (blank) return blank;
+  const got: { box?: HTMLElement } = {};
+  hold(
+    PAGE,
+    createElement("div", {
+      ref: (e: HTMLElement | null) => void (e && (got.box = e)),
+      id,
+      className: `slot ${id}`,
+      "data-slot": slot,
+      // (out of sight: the overlay's laid out while warm, slots.css -- never focused; a new tab's with no work area's box)
+      hidden: slot === "overlay" || slot === "new_tab",
+      inert: slot === "overlay",
+      "data-empty": slot === "corner" ? "" : undefined,
+    }),
+  ); // (kept: a slot's box lives as long as the page)
+  return madeNode(got.box, `the ${slot} slot's box`);
 }
 
 /** Each slot's app placed, as the apps found now say: one there opened, one gone taken away. */
@@ -196,10 +209,9 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
 function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise<boolean>): Placed {
   const box = boxOf(slot);
   const framed = slot === "side" && sideFramed();
-  // a new tab's page: in the work area's box for a tab showing nothing from now on -- its frame loaded and connected
-  // before the first new tab, hidden till one is in sight (new-tab.ts's drawNewTab shows it); the overlay's hidden and
-  // inert till it is opened; the others in their slot's box (the side's, the list's column: after its own parts)
-  const blank = slot === "new_tab" ? document.querySelector<HTMLElement>(".work > .lay-empty") : null;
+  // in its slot's box (the side's, the list's column: after its own parts) -- a new tab's page in the work area's box
+  // for a tab showing nothing from now on, its frame loaded and connected before the first new tab, hidden till one is
+  // in sight (new-tab.ts's drawNewTab shows it); the overlay's hidden and inert till it is opened
   const pane = newPanel(
     app,
     instance,
@@ -213,8 +225,8 @@ function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise
         : {}),
       ...(vouched ? { vouched } : {}),
     },
-    blank || box,
-    { className: "slot-pane", slot, hidden: slot === "overlay" || !!blank, inert: slot === "overlay" },
+    box,
+    { className: "slot-pane", slot, hidden: slot === "overlay" || slot === "new_tab", inert: slot === "overlay" },
   );
   const p = { slot, app, pane, box };
   placed.set(app.name, p);
