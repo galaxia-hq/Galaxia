@@ -6438,8 +6438,70 @@ Landed 2026-12-02, live with `--all-services` (below). The log service and the a
   galaxia.agents.context.hook_server.hook_server, galaxia_app.context_source, galaxia.agents.context.jobs): no
   forwarder. A platform of before cannot talk to the agent service of now (and the other way): `--agents --web`
   restart both.
+- **rpc, made quicker on the way** (each measured against the protocols of before; every service gains): a body is
+  ASCII JSON (`ensure_ascii`: the agent layer's answers 40% quicker to write and read than UTF-8 text); a header of
+  plain values is written without the encoder, and read whole from one read where it came so; a request's stop is a
+  flag; the text-key check skips what JSON holds as it is; the log service finds a database path it was given before
+  without `realpath` (each request of before paid it).
+- **The same answers**, on a copy of the user's home (VACUUM INTO and APFS clones, watches disarmed, the stub, one
+  clone a side): AgentAPI's read calls as step 21's capture asked them -- each agent's session, covering, agent_now,
+  has_calls, state and records, `galaxia actors list` and `coordinators` of each (546 agents), each group's events,
+  tasks, finds, runs and app events, the home with and without the app records, 40 sessions' detail, events,
+  transcript, history, bodies, parts, stored and picked events and reads, the settings, the plans -- asked of the
+  platform's own client of the agent service over its socket, the service alone on the clone and its clock held while
+  each call ran (the platform's services registered): origin/main fb83ff0a (wire.py's JSON lines) against this
+  change (rpc's frames), 6,146 answers, 984 MB, byte for byte the same, the 92 refusals among them the same -- once on
+  the first of these commits and again on the last. Chat's view of the 40 sessions (its backend in Node): 40 of 40
+  the same.
+- **No slower**, old and new interleaved A/B on clones of the copy and on scratch homes under their own supervisor
+  (load 4.7-6.5, other sessions' work on the machine), medians:
+
+  | what | old | new |
+  |---|---|---|
+  | the home read over the socket (home_agents with the app records, nothing kept, ~1 MB; 4 rounds of 7) | 6.83 / 6.73 / 6.78 / 6.77 s | 6.79 / 6.75 / 7.27 / 6.75 s |
+  | the listing (sessions, 100 a round) | 8.84 / 9.23 / 9.29 ms | 8.82 / 8.79 / 9.29 ms |
+  | agent_now (one agent, 300 a round; 40 agents twice: 11.6-11.9 s both) | 6.54 / 7.04 / 6.96 ms | 7.18 / 6.56 / 7.36 ms |
+  | a page of 200 events (~445 KB, 100 a round) | 22.3 / 22.6 / 23.1 ms | 22.6 / 21.7 / 22.5 ms |
+  | a small call (scopes, 300 a round) | 2.40 / 2.47 / 2.45 ms | 2.39 / 2.39 / 2.40 ms |
+  | an event's insert through the log service, one writer (200 a round, 5 rounds) | 0.127-0.145 ms (0.141) | 0.136-0.144 ms (0.142) |
+  | the same, 8 writers at once, each its connection (480 a round) | 1.09-1.15 ms (1.10) | 0.80-0.84 ms (0.81) |
+  | an event stored as a hook stores it (the context service's insert) to the agent service's `rings` feed telling it, back to back (60 a round) | 1.57-1.67 ms (1.62; p90 1.80) | 1.57-1.66 ms (1.61; p90 1.80) |
+  | the same, 50 ms between events (the CPU idling: 2.3 or 5 ms either side) | 4.75 ms (p90 6.97) | 4.45 ms (p90 6.80) |
+  | a log service alone, 2,000 each: ping / insert / an insert to its follower told | 22 / 75-81 / 92-113 us | 20-24 / 70-75 / 85-107 us |
+
+  The group commit is as it was (a batch of 4-7 requests under 8 writers, ~120 commits for 480 inserts). Before the
+  quickenings above the log's insert was 10% slower (a second parse of each message, header and body) and a page of
+  events 4% slower: hence them. A call answered on a pool thread (the log's `stats`) is 3-4 us slower than on its
+  connection's reading thread, as the log service of before answered it.
+- **The update rehearsed** on a scratch home (tools as 22.2's): main at fb83ff0a running -- the supervisor, its log
+  service, agent service, context front and 4 workers, File activity's context source, a hook relay (codex's hook,
+  started as today's agent service starts one through the supervisor, its record in run/hook_servers/), the platform,
+  a stub agent in a terminal -- and a client of the log service of before (JSON lines) inserting every 0.2 s
+  throughout; the checkout replaced by this change's commits, and `galaxia restart --agents --context --hooks --web`
+  run from it (2.5-2.9 s): the supervisor and the agent's process the same, its terminal echoing before and after;
+  the log service replaced first (one of before), then the agent service, the context pool, the relay (declared again
+  from its record, the record removed; a launch of now finds it by its hook and upstream), the source (replaced by the
+  host of the new agent service), the platform -- every one declared now, none left as before; the writer of before
+  answered every insert (35-39 a run, none failed, one waiting 0.5 s while the log service changed hands); an event
+  stored after through the context service; the page answering; `galaxia status` listing them.
+- **Tests**: tests/test_log_core.py (the clients of before beside those of now: tests/log_before/, verbatim),
+  test_rpc.py (inline ops answered later, ops not served, arguments unchecked, a client refusing a server of another
+  major, calls back declared), test_daemon.py (the socket's errors by kind, feeds and their cancel, a lost connection,
+  calls back with and without an application, versions that differ refused both ways), test_agent_api.py (the data
+  held to rpc's Interface, the generated files to the data), test_galaxia_supervised.py, test_layers.py; pyright strict
+  as before. The Python suite as CI runs it, 3,016 tests: all pass but WatchTest (FSEvents in the tool's sandbox:
+  failing the same on origin/main here) and one of test_platform's CommandTest a run (its home removed while a process
+  it started still writes: "Directory not empty", a test of its own each run, each passing alone); the context suite,
+  948 OK; the TypeScript plugins' 46; Chat's backend's types, tests and build over its agent_api.gen.ts; the page's
+  types generated of the server's schema unchanged (`pnpm gen:types`: no diff); pyright strict, 0 errors.
+- **Live**: `update-platform.sh --all-services` -- AgentAPI's major changes (7, as the protocol of before was
+  numbered, to 8), so the platform and the agent service restart together; the first restart replaces the log service
+  (the clients of before answered meanwhile). update-platform.sh reads the protocol from the data's old path: it
+  needs the new path and its `version` (the change is given with this landing's report), else it does not see the
+  change and does not insist on --agents. Reload the page and the desktop window after.
 - **Not done here**: the context model's jobs as context's `complete` (the phase table's last item): the agent
   service's `complete` still runs `galaxia.agents.context.home complete` as a process of its own, left to 22.4/22.6.
+  `legacy.py` (the log's) goes with the context's after a release.
 
 ### Apps: the contract (protocol 1.3)
 
