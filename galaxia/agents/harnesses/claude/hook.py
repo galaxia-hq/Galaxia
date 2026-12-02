@@ -154,7 +154,8 @@ from .adaptor import ClaudeAdaptor
 from .adaptor import COUNTED, TAIL, Continuity
 
 
-COUNTED = ("model", "messages", "system", "tools", "tool_choice", "thinking")      # what count_tokens takes
+#: What count_tokens takes of a request. (Not COUNTED, adaptor.py's: the event types a Continuity's TAIL counts.)
+COUNT_FIELDS = ("model", "messages", "system", "tools", "tool_choice", "thinking")
 CREDENTIALS = ("authorization", "x-api-key", "anthropic-version", "anthropic-beta")
 CANNOT_COUNT = (404, 405, 501)               # the upstream has no count_tokens: not asked again
 PLACEHOLDER = [{"role": "user", "content": [{"type": "text", "text": "x"}]}]
@@ -166,7 +167,7 @@ def countable(body: dict) -> dict:
     """What count_tokens takes of a Messages request: its model, messages, system prompt, thinking,
     and its tools but the server tools it refuses (tool search itself). Deferred tools stay: once tool
     search has loaded one, the history refers to it, and a count without it is refused."""
-    out = {k: body[k] for k in COUNTED if k in body}
+    out = {k: body[k] for k in COUNT_FIELDS if k in body}
     tools = [t for t in out.get("tools") or () if isinstance(t, dict) and t.get("type") in (None, "custom")]
     if tools:
         out["tools"] = tools
@@ -307,7 +308,7 @@ class Counter(counting.Counter):
         return answer.get("input_tokens") if isinstance(answer, dict) else None
 
     def base_of(self, body: dict) -> dict:
-        return {k: body[k] for k in COUNTED if k in body and k != "messages"}
+        return {k: body[k] for k in COUNT_FIELDS if k in body and k != "messages"}
 
     def bare_of(self, base: dict) -> dict:
         return {"model": base.get("model")}

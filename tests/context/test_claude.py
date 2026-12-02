@@ -660,9 +660,11 @@ class StoreClient(Typed):
     def __init__(self):
         self.ids, self.events, self.records = set(), [], []
         self.sent = []                       # each rewrite's events, as the hook sent them: the last is what it answers
+        self.latest = []                     # each `latest` asked, as the hook asked it
 
     async def request(self, op, body=None, timeout=None):
         if op == "latest":                   # of the conversation's types: not what the hook records besides
+            self.latest.append(body)
             ours = [e for e in self.events if e["type"] in body.get("types", [e["type"]])]
             counted = [i for i, e in enumerate(ours) if e["type"] in body.get("counted", [e["type"]])]
             first = counted[-body["n"]] if 0 < body["n"] <= len(counted) else 0 if body["n"] else len(ours)
@@ -803,6 +805,42 @@ class RepeatsTest(unittest.TestCase):
         self.assertEqual([b.get("text") for b in [m for m in out if m["role"] == "user"][-1]["content"]][-2:],
                          ["Continue", "Continue"])                      # both go out: the stored one as stored
         self.assertFalse([line for line in self.lines if "stored history's end" in line])
+
+    def test_the_stored_end_is_read_counted_in_the_conversation_s_types_but_claude_code_s_notes(self):
+        """The hook asks for the channel's last TAIL events counted in the adaptor's COUNTED -- every type it makes but
+        Claude Code's own notes -- the notes stored among them coming too. Asked to count none (`counted` []: the
+        hook's count_tokens fields once shadowed the adaptor's types), the store never reached TAIL and answered the
+        channel's whole history, on every call."""
+        self.call([txt("user", "go")])
+        asked = self.client.latest[-1]
+        self.assertEqual((asked["n"], asked["types"]), (claude.TAIL, list(claude.OUTPUTS)))
+        self.assertEqual(asked["counted"], [t for t in claude.OUTPUTS if t != CONTEXT])
+        self.assertEqual(asked["counted"], list(claude.COUNTED))
+
+    def test_a_long_history_with_more_notes_than_the_tail_ahead_of_its_end_sends_the_tail_on_alone(self):
+        """A history longer than TAIL, more of Claude Code's notes than TAIL stored ahead of the user's message
+        (request_last): the next call finds the stored end among the last TAIL events counted without the notes (no
+        fallback), stores only what is new, and its read answers it -- and the events it sends carry on from those
+        TAIL, the notes among them, not from the start: the whole history was read and sent on every call while
+        `latest` was asked to count none."""
+        tools = [{"type": "tool_addition", "tool": {"type": "tool_definition", "definition": {**TOOL, "name": f"mcp__t__{i}"}}}
+                 for i in range(claude.TAIL + 5)]
+        notes = {"role": "system", "content": [{"type": "text", "text": "Tools just became available."}] + tools}
+        turns = [txt("user" if i % 2 == 0 else "assistant", f"turn {i}") for i in range(4 * claude.TAIL)]
+        first = turns + [txt("user", "Continue"), notes]
+        self.call(first)
+        stored = len(self.client.events)
+        noted = sum(e["type"] == CONTEXT for e in self.client.events)
+        self.assertEqual(noted, len(tools) + 1)
+        self.call(first + [txt("assistant", "done")], hook=self.new_hook())
+        new = self.client.events[stored:]
+        self.assertEqual([(e["type"], e["payload"]["content"][0]["text"]) for e in new], [(AGENT_MESSAGE, "done")])
+        self.assertEqual(self.client.sent[-1][-1]["id"], new[0]["id"])           # the read answers it
+        self.assertFalse([line for line in self.lines if "stored history's end" in line])
+        self.assertEqual(len(self.client.sent[-1]), claude.TAIL + noted + 1)     # the TAIL counted, the notes, the new
+        self.assertEqual([e["payload"]["content"][0].get("text") for e in self.client.sent[-1]
+                          if e["type"] != CONTEXT][:2], [f"turn {len(turns) - claude.TAIL + 1}",
+                                                         f"turn {len(turns) - claude.TAIL + 2}"])
 
     def test_the_words_joined_to_a_message_its_notes_were_sent_again_after_are_kept(self):
         """Any number of notes: a retry with Claude Code's notes after the message changed stores them as new, after
