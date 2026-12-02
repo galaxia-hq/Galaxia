@@ -31,7 +31,7 @@ last read, or another row there) is read from its start.
 What changes in place, with no new row, is learnt so: the events withdrawn and sent again (`_withdrawn`, compared by its
 count, newest row and sum each read -- the set read again when they change), the tasks (their table's count and newest
 rowid), a read's sizes (ag's "counts", `counted`); and read again at every read, being small or the clock's: which
-processes hold sessions open (`_open`), the builds running (`_builds`), and whether each recorded process still runs
+processes hold sessions open (the claims), the builds running (`_builds`), and whether each recorded process still runs
 (none known ended is asked again). So nothing of the home is read whole again for what time alone changes: a process
 that ends with no word is noticed by the processes the home reads watch (feed.py's `watch_processes`), which ring.
 
@@ -257,7 +257,7 @@ class Index:
                 return []
             if CHECK or now != self.caught_now:            # once for a read of the home: each group's at that moment
                 self.catch_up(conn)
-                self.holders = self._holders(conn, agent_log.tables(conn))
+                self.holders = self._holders()
                 self.building = home_reads.running_builds(conn)
                 self.reads_by_channel = agent_log.CHANNEL in agent_log.columns(conn, "_reads")
                 self.caught_now = now
@@ -417,12 +417,11 @@ class Index:
 
     # ---- each agent
 
-    def _holders(self, conn: sqlite3.Connection, tables: Set[Any]) -> Dict[str, Tuple[Any, ...]]:
-        """{session: (pid, started, opened_by, opened_at, alive)} of `_open`'s rows whose process is not known ended."""
-        if "_open" not in tables:
-            return {}
+    def _holders(self) -> Dict[str, Tuple[Any, ...]]:
+        """{session: (pid, started, opened_by, opened_at, alive)} of execution's claims (home_reads.py's `claimed`)
+        whose process is not known ended."""
         out: Dict[str, Tuple[Any, ...]] = {}
-        for ch, pid, started, by, opened in conn.execute("SELECT session, pid, pid_started, opened_by, opened_at FROM _open"):
+        for ch, pid, started, by, opened in home_reads.claimed():
             alive = self._alive(pid, started)
             if alive is not False:
                 out[ch] = (pid, started, by, opened, alive)

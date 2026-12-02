@@ -1,6 +1,7 @@
 """The agent layer's own database, <galaxia home>/agents/agents.db (core's home.py), and how it opens the log -- shared
 by the parts (DESIGN.md, "Step 22: the agent layer by its parts": the store's db.py until step 22.4a), each of its
-tables declared by the part that owns it: `sessions` execution's (runtime/agents.py) and its facts (runtime/facts.py),
+tables declared by the part that owns it: `sessions` execution's (runtime/agents.py), its facts (runtime/facts.py) and
+the sessions' claims (runtime/claims.py),
 `scopes` and `merged_groups` organization's, `agent_states` and the home's index knowledge's caches, `watches` the
 agent service's (OWNERS). I/O alone: it knows no part's rows. Besides them it holds what git did to files as knowledge
 found it (`git_read`, `git_found`): galaxia/utils/files/git_found.py's tables, made and kept by that library in the
@@ -71,7 +72,8 @@ class Table:
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
 OWNERS = ("galaxia.agents.execution.runtime.agents", "galaxia.agents.organization.merged", "galaxia.agents.service.watches",
           "galaxia.agents.organization.kept_scopes", "galaxia.agents.knowledge.state.follow",
-          "galaxia.agents.execution.runtime.facts", "galaxia.agents.knowledge.agents.home_index")
+          "galaxia.agents.execution.runtime.facts", "galaxia.agents.execution.runtime.claims",
+          "galaxia.agents.knowledge.agents.home_index")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
 # change to its schema since (another process's, or a table dropped and made again) has them looked at again. The file
@@ -102,8 +104,9 @@ def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (),
     return t
 
 
-def path() -> str:
-    return own.agent_database()
+def path(root: Optional[str] = None) -> str:
+    """The database of the home this process keeps to, or of the home `root` (a command run for another home's)."""
+    return own.agent_database() if root is None else os.path.join(own.agent_folder(root), own.AGENT_DATABASE)
 
 
 def exists() -> bool:
@@ -119,20 +122,20 @@ def columns(conn: sqlite3.Connection, name: str) -> Set[str]:
     return {str(r[1]) for r in conn.execute(f"PRAGMA table_info({name})")}
 
 
-def read(rows: bool = False) -> Optional[sqlite3.Connection]:
+def read(rows: bool = False, root: Optional[str] = None) -> Optional[sqlite3.Connection]:
     """The database, read-only (`rows`: as sqlite3.Row); None while the file does not exist."""
-    if not os.path.exists(path()):
+    if not os.path.exists(path(root)):
         return None
-    conn = sqlite3.connect(f"file:{path()}?mode=ro", uri=True, timeout=TIMEOUT)
+    conn = sqlite3.connect(f"file:{path(root)}?mode=ro", uri=True, timeout=TIMEOUT)
     if rows:
         conn.row_factory = sqlite3.Row
     return conn
 
 
 @contextmanager
-def reading(rows: bool = False) -> Generator[Optional[sqlite3.Connection], None, None]:
+def reading(rows: bool = False, root: Optional[str] = None) -> Generator[Optional[sqlite3.Connection], None, None]:
     """`read()`, closed after."""
-    conn = read(rows)
+    conn = read(rows, root)
     try:
         yield conn
     finally:
@@ -140,15 +143,15 @@ def reading(rows: bool = False) -> Generator[Optional[sqlite3.Connection], None,
             conn.close()
 
 
-def write(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> sqlite3.Connection:
+def write(*tables: str, rows: bool = False, timeout: float = TIMEOUT, root: Optional[str] = None) -> sqlite3.Connection:
     """The database for a change (autocommit; `transaction` for several statements as one), `tables` made first;
-    waiting `timeout` seconds at most on another's lock."""
-    os.makedirs(os.path.dirname(path()), exist_ok=True)
-    conn = sqlite3.connect(path(), timeout=timeout, isolation_level=None)
+    waiting `timeout` seconds at most on another's lock. `root`: another home's (`path`)."""
+    os.makedirs(os.path.dirname(path(root)), exist_ok=True)
+    conn = sqlite3.connect(path(root), timeout=timeout, isolation_level=None)
     if rows:
         conn.row_factory = sqlite3.Row
     try:
-        prepare(conn, tables)
+        prepare(conn, tables, root)
     except BaseException:
         conn.close()
         raise
@@ -156,10 +159,11 @@ def write(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> sqlite3
 
 
 @contextmanager
-def transaction(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> Generator[sqlite3.Connection, None, None]:
+def transaction(*tables: str, rows: bool = False, timeout: float = TIMEOUT, root: Optional[str] = None
+                ) -> Generator[sqlite3.Connection, None, None]:
     """`write(*tables)` in a transaction of its own (BEGIN IMMEDIATE): committed at the end, rolled back if it
     raises."""
-    conn = write(*tables, rows=rows, timeout=timeout)
+    conn = write(*tables, rows=rows, timeout=timeout, root=root)
     try:
         conn.execute("BEGIN IMMEDIATE")
         yield conn
@@ -172,15 +176,15 @@ def transaction(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> G
         conn.close()
 
 
-def prepare(conn: sqlite3.Connection, tables: Iterable[str]) -> None:
+def prepare(conn: sqlite3.Connection, tables: Iterable[str], root: Optional[str] = None) -> None:
     """`tables` made on `conn` (the database, autocommit), and given the columns added since: once per database file."""
-    st = os.stat(path())
+    st = os.stat(path(root))
     token = conn.execute("PRAGMA user_version").fetchone()[0]
     if not token:                                       # a file new to this store (or from before it): told apart
         token = random.randint(1, 2 ** 31 - 1)
         conn.execute(f"PRAGMA user_version = {token}")
         token = conn.execute("PRAGMA user_version").fetchone()[0]   # (another process's, if it set one first)
-    key = (path(), st.st_dev, st.st_ino, token)
+    key = (path(root), st.st_dev, st.st_ino, token)
     version = conn.execute("PRAGMA schema_version").fetchone()[0]
     with _lock:
         seen, done = _made.get(key, (None, set[str]()))

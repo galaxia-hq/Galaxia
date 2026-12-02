@@ -3,13 +3,27 @@ where the agent layer started it, its harness and folder, its status in the home
 asked, its recap and latest activity -- and what coordination finds of it as it answers `galaxia actors`: the group it
 was found in, a coordinator agent's scope's label, whether it is the one asking. The view makes them of the home's
 records (service/listing.py's Records); coordination reads them, and says them as `galaxia actors` shows them. And of an
-agent's latest turn, what it was asked, said and is doing (LatestTurn). Standard library only."""
+agent's latest turn, what it was asked, said and is doing (LatestTurn); and who holds a session open (HolderRead).
+Standard library only."""
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from .agent import Agent, AgentId, COORDINATOR, GroupId, HarnessName
 from .plain import new_list
+
+
+@dataclass(slots=True)
+class HolderRead:
+    """The process that holds a session open (execution's claims, runtime/claims.py; else the process its newest call
+    named): its pid, what opened it -- and, the view's to mark, whether it is the platform's own (its terminal, or a
+    process under it)."""
+    pid: int
+    by: Optional[str]
+    platform: bool = False
+
+    def wire(self) -> Dict[str, Any]:
+        return {"pid": self.pid, "by": self.by, "platform": True} if self.platform else {"pid": self.pid, "by": self.by}
 
 
 @dataclass

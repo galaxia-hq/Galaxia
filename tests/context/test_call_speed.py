@@ -84,8 +84,8 @@ class Calls(Home):
         self.ask({"op": "insert", "gatherer": "g", "properties": self.D, "events": codex.to_events(items)})
 
     def call(self):
-        """What a harness's hook asks of the server for one model call of "c", as Claude Code's does -- the
-        session claimed, its last events, the call, the read (its whole history again, one event new), the
+        """What a harness's hook asks of the server for one model call of "c", as Claude Code's does -- (the session
+        claimed: execution's, in agents.db, since step 22.5b) its last events, the call, the read (its whole history again, one event new), the
         provider's counts, the context's measure, a reply's parts -- and then a prompt suggestion's side call."""
         self.n = getattr(self, "n", 0) + 1
         new = codex.to_events([{"type": "function_call_output", "id": f"new{self.n}", "call_id": "c1",
@@ -94,8 +94,7 @@ class Calls(Home):
         ids = [e["id"] for e in self.events if e.get("id")]
         read, = self.ask({"op": "rewrite", "gatherer": "g", "properties": self.C, "events": self.events,
                           "limit": 900000})
-        self.ask({"op": "claim", "gatherer": "g", "session": "c", "process": {"pid": os.getpid(), "started": "t"}},
-                 {"op": "latest", "gatherer": "g", "properties": self.C, "n": 20},
+        self.ask({"op": "latest", "gatherer": "g", "properties": self.C, "n": 20},
                  {"op": "counted", "gatherer": "g", "properties": self.C, "counts": {i: 9 for i in ids[-3:]}},
                  {"op": "measured", "gatherer": "g", "read_id": read["read_id"], "tokens": 5000},
                  {"op": "insert", "gatherer": "g", "properties": self.C, "events": [

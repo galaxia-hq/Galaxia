@@ -15,7 +15,7 @@ asks the user.
     answer_result(group, channel, call) what the harness made of an answer typed from the page
 
 An agent's STATUS is the reducer's state of it (step.py), read with its session's row and what is seen of its process
-(the one that made its newest call, `_reads.pid`, or holds it open, `_open`: `alive`, `since`, `holder`) and of the
+(the one that made its newest call, `_reads.pid`, or holds it open, its claim: `alive`, `since`, `holder`) and of the
 platform's terminal of it -- in the page's words (model/status.py's WORDS: CLOSED, IDLE, RUNNING, BACKGROUND, ASKING,
 ERROR), with what it came of: `turn_over`, how its turn `stopped` (Esc, or its harness's error), its calls `failing`,
 what it is `asking` (the fact asked, read whole: `ask_view`; or a dialog its terminal shows, `shown_ask`), its

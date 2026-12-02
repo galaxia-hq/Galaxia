@@ -128,6 +128,7 @@ count: what this process counted (a call read before the last one's counts were 
 them again), what thinking cost, and the costs of ag's texts and of the preamble versions.
 """
 
+import asyncio
 import copy
 import sys
 import time
@@ -141,6 +142,7 @@ from galaxia.agents.execution.harnesses.claude.transcript import (AGENT_HEADER, 
                                                         is_subagent, is_web_search, recap_at, request_class, session_of,
                                                         suggestion_at)
 from galaxia.agents.execution.harnesses import registry
+from galaxia.agents.execution.runtime import claims
 from galaxia.agents.execution.model_calls import counting
 from galaxia.agents.execution.model_calls.adaptor import CHANNEL, Adaptor, load_adaptor
 from galaxia.agents.execution.model_calls.call import call_ag, preamble_of
@@ -438,6 +440,14 @@ def _print(group: str, line: str) -> None:
     print(f"[{group}] {line}", flush=True)
 
 
+
+def _claimed(group: str, channel: str, process: dict) -> dict:
+    """The call's process claims its session (`refused`'s), the change told the home's feed once it is its."""
+    got = claims.claim(channel, process, "call")
+    if got.get("claimed"):
+        claims.told(group)
+    return got
+
 class ClaudeHook(ProxyHook):
     """The hook: `await hook(request)` -> Claude Code's body with new `messages`, or None.
 
@@ -578,20 +588,18 @@ class ClaudeHook(ProxyHook):
         return Continuity((e["payload"], e["id"]) for e in events if isinstance(e, dict) and isinstance(e.get("id"), str))
 
     async def refused(self, client, group: str, channel: str, process: Optional[dict]):
-        """None when the call may go on: its process opens the session (the server's `claim`), or it
-        cannot be told. Else the hook server's Answer refusing it: another process that still runs
-        has the session open -- after a /resume to it, say -- and two must never write one session."""
+        """None when the call may go on: its process opens the session (execution's claims: runtime/claims.py, in
+        agents.db, on a thread of its own -- a database's lock never holds up the relay), or it cannot be told. Else
+        the hook server's Answer refusing it: another process that still runs has the session open -- after a /resume
+        to it, say -- and two must never write one session."""
         if not process:
             return None
         begun = time.monotonic()
         try:
-            answer = await client.claim(group=group, session=channel, process=process)
+            answer = await asyncio.to_thread(_claimed, group, channel, process)
         except Exception as exc:  # noqa: BLE001 - a claim that cannot be made never blocks the call
-            self.log(group, f"[{channel}] could not claim the session: {exc!r}")
+            self.log(group, f"[{channel}] could not claim the session after {time.monotonic() - begun:.1f} s: {exc!r}")
             return None
-        if isinstance(answer, dict) and answer.get("error"):          # the call went on regardless: said
-            self.log(group, f"[{channel}] could not claim the session after {time.monotonic() - begun:.1f} s: "
-                               f"{answer['error']}")
         if not isinstance(answer, dict) or answer.get("claimed") is not False:
             return None
         held = answer.get("holder") or {}

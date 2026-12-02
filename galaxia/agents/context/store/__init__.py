@@ -8,7 +8,6 @@ written by the log service) attached to it -- the tables every policy shares, an
     properties.py   event types and properties: declared, checked, and the SQL that matches them
     events.py       the log's events as the context side reads and writes them
     reads.py        the read log, made items, preambles, and their sizes as the provider counted them
-    claims.py       which process has each session open
     operations.py   every operation of the four above, by one name
     clock.py        when a row is written
     policy_store.py the store a policy is given (the interface's GroupStore)

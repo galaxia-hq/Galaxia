@@ -24,6 +24,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple, cast
 
 from galaxia.agents.execution import harnesses as kinds
 from galaxia.agents.model.agent import HarnessName
+from galaxia.agents.model.home_agent import HolderRead as HolderRead      # (the model's since step 22.5b)
+from galaxia.agents import db
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import log as agent_log
 from galaxia.utils.processes import recorded
@@ -53,17 +55,6 @@ class RecapRead:
     def wire(self) -> Dict[str, Any]:
         return {"text": self.text, "at": self.at}
 
-
-@dataclass(slots=True)
-class HolderRead:
-    """The process that holds its session open (ag's `_open`): its pid, what opened it -- and, the view's to mark, whether
-    it is the platform's own (its terminal, or a process under it)."""
-    pid: int
-    by: Optional[str]
-    platform: bool = False
-
-    def wire(self) -> Dict[str, Any]:
-        return {"pid": self.pid, "by": self.by, "platform": True} if self.platform else {"pid": self.pid, "by": self.by}
 
 
 @dataclass(slots=True)
@@ -170,7 +161,7 @@ def agents_of(conn: sqlite3.Connection, now: float, only: Optional[Set[str]] = N
                 a.sent_tokens = read_sent(conn, last["read_id"])
             if len(process) == 2:                    # the newest call that named its process
                 a.took(_called_from(conn, ch))
-    for ch, held in _holders(conn).items():          # which process has each session open (ag's launcher, its calls)
+    for ch, held in _holders().items():          # which process has each session open (ag's launcher, its calls)
         if ch in out:
             out[ch].took(held)
     if "tasks" in agent_log.tables(conn):
@@ -227,7 +218,7 @@ def process_of(conn: sqlite3.Connection, channel: str) -> Process:
         got = _called_from(conn, channel)
         if got.called:
             out = got
-    held = _holders(conn, channel).get(channel)
+    held = _holders(channel).get(channel)
     if held is not None:
         out.pid, out.alive, out.since, out.holder = held.pid, held.alive, held.since, held.holder
     return out
@@ -245,35 +236,27 @@ def _called_from(conn: sqlite3.Connection, channel: str) -> Process:
     return Process(pid=p[0], alive=_alive(p[0], p[1]), since=agent_log.seconds(since), called=True)
 
 
-def _holders(conn: sqlite3.Connection, channel: Optional[str] = None) -> Dict[str, Process]:
-    """The sessions a process that still runs (or cannot be told not to) holds open (ag's `_open`), by session (`channel`:
-    its alone): its holder, pid, alive (True), since (when it opened it)."""
-    if "_open" not in agent_log.tables(conn):
-        return {}
-    rows = conn.execute("SELECT session, pid, pid_started, opened_by, opened_at FROM _open"
-                        + (" WHERE session = ?" if channel is not None else ""), (channel,) if channel is not None else ())
+#: Execution's table of the sessions' claims in agents.db (galaxia/agents/execution/runtime/claims.py: context.db's
+#: `_open` before step 22.5b), read by its SQL as the read log is.
+CLAIMS = "claims"
+
+
+def claimed(channel: Optional[str] = None) -> List[Tuple[Any, ...]]:
+    """[(session, pid, started, opened_by, opened_at)] of every claim (`channel`: its alone), as execution keeps them
+    (CLAIMS) -- whether their processes still run is the caller's to ask. sqlite3.Error as the database raises it."""
+    with db.reading() as conn:
+        if conn is None or not db.has(conn, CLAIMS):
+            return []
+        return [tuple(r) for r in conn.execute(
+            "SELECT session, pid, pid_started, opened_by, opened_at FROM claims"
+            + (" WHERE session = ?" if channel is not None else ""), (channel,) if channel is not None else ())]
+
+
+def _holders(channel: Optional[str] = None) -> Dict[str, Process]:
+    """The sessions a process that still runs (or cannot be told not to) holds open (execution's claims), by session
+    (`channel`: its alone): its holder, pid, alive (True), since (when it opened it)."""
     return {ch: Process(pid=pid, alive=True, since=agent_log.seconds(opened), holder=HolderRead(pid=pid, by=by))
-            for ch, pid, started, by, opened in rows if _alive(pid, started) is not False}
-
-
-def session_holder(conn: sqlite3.Connection, session_id: str) -> Optional[HolderRead]:
-    """The process that has the session open, as the group says, and still runs -- its `_open` row (a launcher's claim,
-    or a call's), else the process its newest call named; None: none, or none that can be told (the runtime's check
-    before it opens a session: sessions.py's `holder`). sqlite3.Error as the database raises it."""
-    tables = agent_log.tables(conn)
-    rows: List[Tuple[Any, Any, str]] = []
-    if "_open" in tables:
-        rows += [(r[0], r[1], r[2]) for r in conn.execute(
-            "SELECT pid, pid_started, opened_by FROM _open WHERE session = ?", (session_id,))]
-    cols: Set[str] = {r[1] for r in conn.execute("PRAGMA table_info(_reads)")} if "_reads" in tables else set()
-    if {"pid", "pid_started", "p_channel"} <= cols:
-        rows += [(r[0], r[1], "call") for r in conn.execute(
-            "SELECT pid, pid_started FROM _reads WHERE ifnull(p_channel, '') = ? AND pid IS NOT NULL ORDER BY read_id DESC LIMIT 1",
-            (session_id,))]
-    for pid, started, by in rows:
-        if _alive(pid, started):
-            return HolderRead(pid=pid, by=by)
-    return None
+            for ch, pid, started, by, opened in claimed(channel) if _alive(pid, started) is not False}
 
 
 def names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:

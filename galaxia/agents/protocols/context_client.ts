@@ -1,11 +1,11 @@
-// context 1.1's client and types: GENERATED from galaxia/agents/protocols/context.json by
+// context 2.0's client and types: GENERATED from galaxia/agents/protocols/context.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../utils/rpc/client.ts";
 
 export const INTERFACE = "context";
-export const VERSION = "1.1";
+export const VERSION = "2.0";
 
 /** properties by name: what the group's event types declare (the harness's `channel`, its `cwd`, ...); a request's are
  * on every event it inserts, and its read is made with them
@@ -178,17 +178,6 @@ export interface Opened {
 	pollers?: unknown;
 	config?: string;
 	database?: string;
-	error?: string;
-	error_kind?: string;
-}
-
-/** whether a process opens a session */
-export interface Claimed {
-	claimed?: boolean;
-	/** the process that has it ({pid, started, opened_at, opened_by}), where not claimed */
-	holder?: Record<string, unknown>;
-	/** the process it took the session from: one that yields */
-	took_over?: unknown;
 	error?: string;
 	error_kind?: string;
 }
@@ -482,16 +471,6 @@ export interface OpenArgs {
 	properties?: Properties | null;
 }
 
-/** claim's arguments. */
-export interface ClaimArgs {
-	group: string;
-	session: string;
-	/** {pid, started} */
-	process: unknown;
-	/** who claims it: a call (the default), the platform's agent */
-	by?: string | null;
-}
-
 /** build's arguments. */
 export interface BuildArgs {
 	group: string;
@@ -684,14 +663,6 @@ export class ContextClient {
 		return this.rpc.call("open", args, { key: args.group ?? undefined, ...options }) as Promise<Opened>;
 	}
 
-	/** `process` ({pid, started}) opens the session, unless another process that still runs has it and does not yield: then
-	 * `holder`, that one, and nothing changes. One that yields (idle: the platform's agent between turns) is stopped, and
-	 * named `took_over`. A harness's call is refused when it is not claimed. (Execution's, from step 22.6.)
-	 */
-	claim(args: ClaimArgs, options: CallOptions = {}): Promise<Claimed> {
-		return this.rpc.call("claim", args, { key: args.group ?? undefined, ...options }) as Promise<Claimed>;
-	}
-
 	/** A build a reader asked for (the policy's `request_build`): started in the background, not waited for -- once the
 	 * agent has `min_messages` user messages since its last.
 	 */
@@ -727,7 +698,8 @@ export class ContextClient {
 	}
 
 	/** The context side's change feed (galaxia/agents/context/feed.py): each change told, after it committed, as it comes
-	 * -- a read logged, its counts, a session claimed, the policy's builds, tasks and boundary checks, a context source's
+	 * -- a read logged, its counts, a session claimed (execution's claims tell it:
+	 * galaxia/agents/execution/runtime/claims.py), the policy's builds, tasks and boundary checks, a context source's
 	 * events, the context model's calls. A change lost (the service starting again) delays an update and never makes one
 	 * wrong. Every follower and every change of a hub go to one worker (the hub is the header's key).
 	 */
@@ -736,7 +708,7 @@ export class ContextClient {
 	}
 
 	/** One change told to the hub's followers (`follow`): what any process that writes the context side's databases says,
-	 * after it committed. Answered by nothing.
+	 * after it committed -- and execution's claims, a session's holder changed ("open"). Answered by nothing.
 	 */
 	changed(args: ChangedArgs, options: CallOptions = {}): Promise<void> {
 		return this.rpc.tell("changed", args, { key: args.hub ?? undefined, ...options });

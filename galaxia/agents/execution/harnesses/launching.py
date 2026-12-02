@@ -358,16 +358,14 @@ def claim(home: str, group: str, session: str, pid: int) -> Optional[str]:
     open (another terminal, the platform's agent mid-turn): then LaunchError. The platform's agent between its turns
     yields: it is stopped, and the session taken over (what is said of it, returned). Where a process cannot be told
     (no /proc: macOS), nothing is recorded."""
-    from galaxia.agents.context.store import operations, paths, schema
-    from galaxia.agents.context.feed import changed as notify
+    import galaxia.agents.execution.runtime.claims as claims
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None:
         return None
-    with paths.at(home):
-        got = operations.claim(schema.connect(group), session, process, "launcher")
-        if got["claimed"]:
-            notify(group, "open")
+    got = claims.claim(session, process, "launcher", home=home)    # (execution's, in agents.db: step 22.5b)
+    if got["claimed"]:
+        claims.told(group, home)
     if got.get("claimed") is False:
         held = got.get("holder") or {}
         raise LaunchError(f"session {session} is open in another process, {held.get('pid')}"

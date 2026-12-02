@@ -1,6 +1,7 @@
-"""One process per session: ag records which process has each session open (`_open`, claimed by its
-launcher and by each call), refuses a second one -- a launch, a call after /resume -- and the
-platform's chat messages any closed Claude Code session, letting it go after each turn."""
+"""One process per session: execution records which process has each session open (agents.db's `claims`, claimed by
+its launcher and by each call: galaxia/agents/execution/runtime/claims.py, since step 22.5b), refuses a second one -- a
+launch, a call after /resume -- and the platform's chat messages any closed Claude Code session, letting it go after
+each turn."""
 import asyncio
 import json
 import os
@@ -14,10 +15,9 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
-from context_lines import Server, Typed  # noqa: E402
-from galaxia.agents.context.store import operations as store  # noqa: E402
+from context_lines import Typed  # noqa: E402
 from galaxia.agents.context.store import connection, paths  # noqa: E402
+from galaxia.agents.execution.runtime import claims  # noqa: E402
 from galaxia.utils.processes.recorded import identity  # noqa: E402
 from galaxia.agents.execution.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.execution.harnesses.claude import hook as claude_ag  # noqa: E402
@@ -41,83 +41,91 @@ def sleeper():
 
 @unittest.skipUnless(LINUX, "no /proc: no process can be told")
 class ClaimTest(HomeBase):
-    def conn(self):
-        return self.m._conn("g")
-
     def test_one_running_process_per_session(self):
         child, other = sleeper()
         self.addCleanup(child.kill)
         me = identity(os.getpid())
-        self.assertTrue(store.claim(self.conn(), "s1", other, "launcher")["claimed"])
-        self.assertTrue(store.claim(self.conn(), "s1", other, "call")["claimed"])         # again: still its
-        held = store.claim(self.conn(), "s1", me, "launcher")["holder"]
+        self.assertTrue(claims.claim("s1", other, "launcher")["claimed"])
+        self.assertTrue(claims.claim("s1", other, "call")["claimed"])         # again: still its
+        held = claims.claim("s1", me, "launcher")["holder"]
         self.assertEqual((held["pid"], held["opened_by"]), (child.pid, "launcher"))
-        self.assertEqual(store.holder(self.conn(), "s1")["pid"], child.pid)
+        self.assertEqual(claims.holder("s1")["pid"], child.pid)
         child.kill()
         child.wait()
-        self.assertIsNone(store.holder(self.conn(), "s1"))                         # it ended: holds nothing
-        self.assertTrue(store.claim(self.conn(), "s1", me, "launcher")["claimed"])
-        self.assertEqual(store.holder(self.conn(), "s1")["pid"], os.getpid())
+        self.assertIsNone(claims.holder("s1"))                         # it ended: holds nothing
+        self.assertTrue(claims.claim("s1", me, "launcher")["claimed"])
+        self.assertEqual(claims.holder("s1")["pid"], os.getpid())
 
     def test_an_idle_holder_that_yields_is_stopped_and_the_session_taken(self):
         child, other = sleeper()
         self.addCleanup(child.kill)
         me = identity(os.getpid())
-        store.claim(self.conn(), "s1", other, "launcher")
-        self.assertTrue(store.hold(self.conn(), "s1", other, True))                  # between turns: gives way
-        got = store.claim(self.conn(), "s1", me, "launcher")
+        claims.claim("s1", other, "launcher")
+        self.assertTrue(claims.hold("s1", other, True))                  # between turns: gives way
+        got = claims.claim("s1", me, "launcher")
         self.assertEqual((got["claimed"], got["took_over"]["pid"]), (True, child.pid))
         self.assertEqual(child.wait(timeout=5), -15)                                 # stopped
-        self.assertEqual(store.holder(self.conn(), "s1")["pid"], os.getpid())
-        self.assertFalse(store.hold(self.conn(), "s1", other, False))                # its next turn: refused
+        self.assertEqual(claims.holder("s1")["pid"], os.getpid())
+        self.assertFalse(claims.hold("s1", other, False))                # its next turn: refused
 
     def test_a_holder_that_stopped_giving_way_keeps_it(self):
         child, other = sleeper()
         self.addCleanup(child.kill)
-        store.claim(self.conn(), "s1", other, "launcher")
-        store.hold(self.conn(), "s1", other, True)
-        self.assertTrue(store.hold(self.conn(), "s1", other, False))                 # a turn begins
-        got = store.claim(self.conn(), "s1", identity(os.getpid()), "launcher")
+        claims.claim("s1", other, "launcher")
+        claims.hold("s1", other, True)
+        self.assertTrue(claims.hold("s1", other, False))                 # a turn begins
+        got = claims.claim("s1", identity(os.getpid()), "launcher")
         self.assertEqual((got["claimed"], got["holder"]["pid"]), (False, child.pid))
         self.assertIsNone(child.poll())
 
     def test_a_process_holds_one_session(self):
         me = identity(os.getpid())
-        store.claim(self.conn(), "s1", me, "call")
-        store.claim(self.conn(), "s2", me, "call")                                 # /resume to another
-        self.assertIsNone(store.holder(self.conn(), "s1"))
-        self.assertEqual(store.holder(self.conn(), "s2")["pid"], os.getpid())
+        claims.claim("s1", me, "call")
+        claims.claim("s2", me, "call")                                 # /resume to another
+        self.assertIsNone(claims.holder("s1"))
+        self.assertEqual(claims.holder("s2")["pid"], os.getpid())
 
-    def test_the_server_s_claim(self):
+    def test_kept_in_agents_db_not_the_context_side_s(self):
+        """Execution's table, in agents.db (step 22.5b); the context side has none, and its interface no `claim`."""
+        import json
+        import sqlite3
+        from galaxia.agents import db
+        claims.claim("s1", identity(os.getpid()), "launcher")
+        with db.reading() as conn:
+            self.assertEqual([r[0] for r in conn.execute("SELECT session FROM claims")], ["s1"])
+        conn = sqlite3.connect(paths.context_db())
+        self.addCleanup(conn.close)
+        self.assertIsNone(conn.execute("SELECT name FROM sqlite_master WHERE name = '_open'").fetchone())
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "galaxia", "agents", "protocols", "context.json"), encoding="utf-8") as fh:
+            self.assertNotIn("claim", json.load(fh)["ops"])
+
+    def test_the_runtime_s_hold_and_launcher_s_claim(self):
+        """What the runtime says between a platform agent's turns (sessions.py's `hold`) and what a launch claims
+        (launching.py's `claim`), on execution's claims, each told the home's change feed."""
+        from galaxia.agents.execution.harnesses import launching
         child, other = sleeper()
         self.addCleanup(child.kill)
-        srv = Server(lambda gatherer: self.m)
-        self.assertEqual(srv.handle({"op": "claim", "gatherer": "g", "session": "s1", "process": other}), {"claimed": True})
-        got = srv.handle({"op": "claim", "gatherer": "g", "session": "s1", "process": identity(os.getpid())})
-        self.assertEqual((got["claimed"], got["holder"]["pid"]), (False, child.pid))
-        self.assertIn("error", srv.handle({"op": "claim", "gatherer": "g", "session": "s1", "process": {"pid": "x"}}))
-
-    def test_the_home_commands(self):
-        child, other = sleeper()
-        self.addCleanup(child.kill)
-        self.assertEqual(home_main(["hold", "g", "s1", "--pid", str(child.pid), "--yields"]), 3)    # not its yet
-        with unittest.mock.patch("sys.stdout"):
-            self.assertEqual(home_main(["claim", "g", "s1", "--pid", str(child.pid)]), 0)
-            self.assertEqual(home_main(["claim", "g", "s1", "--pid", str(os.getpid())]), 3)     # held: refused
-        self.assertEqual(store.holder(self.conn(), "s1")["opened_by"], "launcher")
-        self.assertEqual(home_main(["hold", "g", "s1", "--pid", str(child.pid), "--yields"]), 0)
-        self.assertTrue(store.holder(self.conn(), "s1")["yields"])
-        with unittest.mock.patch("sys.stdout"):
-            self.assertEqual(home_main(["claim", "g", "s1", "--pid", str(os.getpid())]), 0)        # took it over
+        told = []
+        with unittest.mock.patch.object(claims, "told", side_effect=lambda *a, **k: told.append(a[0])):
+            self.assertFalse(sessions.hold("g", "s1", child.pid, True))                    # not its yet
+            self.assertIsNone(launching.claim(self.tmp.name, "g", "s1", child.pid))
+            with self.assertRaises(LaunchError):
+                launching.claim(self.tmp.name, "g", "s1", os.getpid())                     # held: refused
+            self.assertEqual(claims.holder("s1")["opened_by"], "launcher")
+            self.assertTrue(sessions.hold("g", "s1", child.pid, True))
+            self.assertTrue(claims.holder("s1")["yields"])
+            self.assertIn("took it over", launching.claim(self.tmp.name, "g", "s1", os.getpid()))
         self.assertEqual(child.wait(timeout=5), -15)
+        self.assertEqual(told, ["g", "g", "g"])
 
     def test_the_platform_sees_who_has_it_open(self):
         child, other = sleeper()
         self.addCleanup(child.kill)
-        store.claim(self.conn(), "c1", other, "launcher")
+        claims.claim("c1", other, "launcher")
         a = next(a for g in view_home.home(sessions.stored())["gatherers"] for a in g["agents"] if a["channel"] == "c1")
         self.assertEqual((a["holder"]["pid"], a["alive"]), (child.pid, True))
-        self.assertEqual(sessions.holder("g", "c1")["pid"], child.pid)
+        self.assertEqual(sessions.holder("g", "c1").pid, child.pid)
         child.kill()
         child.wait()
         a = next(a for g in view_home.home(sessions.stored())["gatherers"] for a in g["agents"] if a["channel"] == "c1")
@@ -156,9 +164,11 @@ class SessionArgsTest(unittest.TestCase):
 
 
 class HookRefusalTest(unittest.TestCase):
+    """Claude Code's hook claims the call's session (execution's claims, in agents.db) before it asks for context."""
+
     class Client(Typed):
-        def __init__(self, claimed):
-            self.claimed, self.asked = claimed, []
+        def __init__(self):
+            self.asked = []
 
         async def request(self, op, body=None, timeout=None):
             if op == "latest":                   # a gatherer with nothing stored yet
@@ -166,36 +176,39 @@ class HookRefusalTest(unittest.TestCase):
             if op == "insert":                   # what the hook records besides the conversation: kept apart
                 return {"rows": []}
             self.asked.append(op)
-            if op == "claim":
-                return {"claimed": True} if self.claimed else {"claimed": False, "holder": {"pid": 4242, "opened_at": "t"}}
             return {"context": body["events"], "note": "ok"}
 
         async def stop(self):
             pass
 
-    def call(self, client, process):
+    def call(self, client, process, claimed):
         hook = claude_ag.ClaudeHook(context=Requests(lambda gatherer: client), log=lambda g, l: None)
         req = SimpleNamespace(method="POST", path="/v1/messages", label="g", headers={"X-Claude-Code-Session-Id": "sess"},
                               body={"model": "m", "tools": [{"name": "Bash"}],
                                     "messages": [{"role": "user", "content": [{"type": "text", "text": "hi"}]}]},
                               process=process, state={})
-        return asyncio.run(hook(req))
+        self.claimed = []
+        answer = {"claimed": True} if claimed else {"claimed": False, "holder": {"pid": 4242, "opened_at": "t"}}
+        with unittest.mock.patch.object(claims, "claim", side_effect=lambda *a, **k: self.claimed.append(a) or answer), \
+                unittest.mock.patch.object(claims, "told", return_value=True):
+            return asyncio.run(hook(req))
 
     def test_a_call_on_a_session_another_process_has_open_is_refused(self):
-        client = self.Client(claimed=False)
-        out = self.call(client, {"pid": 1, "started": "b:1"})
+        client = self.Client()
+        out = self.call(client, {"pid": 1, "started": "b:1"}, claimed=False)
         self.assertIsInstance(out, Answer)
         self.assertEqual(out.status, 400)
         self.assertIn("4242", out.body["error"]["message"])
-        self.assertEqual(client.asked, ["claim"])                        # nothing stored
+        self.assertEqual(self.claimed, [("sess", {"pid": 1, "started": "b:1"}, "call")])
+        self.assertEqual(client.asked, [])                               # nothing stored, no context asked
 
     def test_claimed_or_not_told_it_goes_on(self):
-        client = self.Client(claimed=True)
-        self.call(client, {"pid": 1, "started": "b:1"})
-        self.assertEqual(client.asked[:2], ["claim", "rewrite"])
-        client = self.Client(claimed=False)
-        self.call(client, None)                                          # no process known: not asked
-        self.assertEqual(client.asked, ["rewrite"])
+        client = self.Client()
+        self.call(client, {"pid": 1, "started": "b:1"}, claimed=True)
+        self.assertEqual((len(self.claimed), client.asked[:1]), (1, ["rewrite"]))
+        client = self.Client()
+        self.call(client, None, claimed=False)                           # no process known: not asked
+        self.assertEqual((self.claimed, client.asked), ([], ["rewrite"]))
 
 
 class ChattableTest(unittest.TestCase):
@@ -245,8 +258,8 @@ class AdoptTest(SessionsBase):
     def test_a_session_open_elsewhere_is_not_messaged(self):
         child, other = sleeper()
         self.addCleanup(child.kill)
-        conn = self.gatherer_with(SID, self.work)
-        store.claim(conn, SID, other, "launcher")
+        self.gatherer_with(SID, self.work)
+        claims.claim(SID, other, "launcher")
         self.s.adopt("g", SID)
         with self.assertRaises(sessions.SessionError):
             self.s.send(SID, "hello")
@@ -272,8 +285,8 @@ class AdoptTest(SessionsBase):
     def test_a_session_open_elsewhere_is_not_opened_in_a_terminal(self):
         child, other = sleeper()
         self.addCleanup(child.kill)
-        conn = self.gatherer_with(SID, self.work)
-        store.claim(conn, SID, other, "launcher")
+        self.gatherer_with(SID, self.work)
+        claims.claim(SID, other, "launcher")
         self.s.adopt("g", SID)
         with self.assertRaises(sessions.SessionError):
             self.s.terminal(SID)

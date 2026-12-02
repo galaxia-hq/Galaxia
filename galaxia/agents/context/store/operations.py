@@ -1,6 +1,6 @@
 """Every operation on the context side's tables, by one name: what a caller that takes the store whole imports -- the
-context sources (galaxia/agents/context/sources/), the sessions' claims' callers (launching, the runtime: execution's
-from step 22.6), the tests. Each is its job's module's, beside this one:
+context sources (galaxia/agents/context/sources/), a policy of one's own, the tests. Each is its job's module's, beside
+this one:
 
     properties.py   event types (register_type, register_types, event_types, has_type) and properties (Spec, spec,
                     property_values)
@@ -11,7 +11,8 @@ from step 22.6), the tests. Each is its job's module's, beside this one:
                     record_real_tokens), made items (made_sha, make_item, made_items), preambles (record_preamble,
                     preamble_tokens), the provider's counts (record_counts), a conversation's raw part (own_properties,
                     own_raw_texts, raw_sent)
-    claims.py       which process has each session open (claim, hold, holder)
+
+(The sessions' claims are execution's since step 22.5b: galaxia/agents/execution/runtime/claims.py.)
 
 The interface's names an operation takes or gives (Ref, Row, property_column, `text`: an event's readable text) are
 here too.
@@ -20,7 +21,6 @@ here too.
 from galaxia.agents.context.interface import property_column  # noqa: F401
 from galaxia.agents.context.interface.store import Ref, Row, event_text  # noqa: F401
 
-from .claims import claim, hold, holder  # noqa: F401
 from .events import (EVENT_ROWS, KEPT, check, counted_rows, high_water, insert, insert_events, insert_many,  # noqa: F401
                      insert_sql, latest, latest_row, locate, row_of, rows, rows_by_id, sent_again, stored, uncounted,
                      unknown_type, withdraw)

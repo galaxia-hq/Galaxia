@@ -1,4 +1,4 @@
-"""context 1.1's clients and types: GENERATED from galaxia/agents/protocols/context.json by `python -m
+"""context 2.0's clients and types: GENERATED from galaxia/agents/protocols/context.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "context"
-VERSION = "1.1"
+VERSION = "2.0"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -191,17 +191,6 @@ class Opened(TypedDict):
     pollers: NotRequired[Any]
     config: NotRequired[str]
     database: NotRequired[str]
-    error: NotRequired[str]
-    error_kind: NotRequired[str]
-
-
-class Claimed(TypedDict):
-    """whether a process opens a session"""
-    claimed: NotRequired[bool]
-    holder: NotRequired[Dict[str, Any]]
-    """the process that has it ({pid, started, opened_at, opened_by}), where not claimed"""
-    took_over: NotRequired[Any]
-    """the process it took the session from: one that yields"""
     error: NotRequired[str]
     error_kind: NotRequired[str]
 
@@ -451,13 +440,6 @@ class Handlers(Protocol):
         """The group set up ahead of its calls: its policy, pollers and paths."""
         ...
 
-    def claim(self, group: str, session: str, process: Any, by: Optional[str] = None) -> Claimed:
-        """`process` ({pid, started}) opens the session, unless another process that still runs has it and does not
-        yield: then `holder`, that one, and nothing changes. One that yields (idle: the platform's agent between turns)
-        is stopped, and named `took_over`. A harness's call is refused when it is not claimed. (Execution's, from step
-        22.6.)"""
-        ...
-
     def build(self, group: str, properties: Optional[Properties] = None, min_messages: Optional[Any] = None) -> Built:
         """A build a reader asked for (the policy's `request_build`): started in the background, not waited for -- once
         the agent has `min_messages` user messages since its last."""
@@ -489,16 +471,16 @@ class Handlers(Protocol):
 
     def follow(self, hub: str = "home") -> Iterator[Change]:
         """The context side's change feed (galaxia/agents/context/feed.py): each change told, after it committed, as it
-        comes -- a read logged, its counts, a session claimed, the policy's builds, tasks and boundary checks, a context
-        source's events, the context model's calls. A change lost (the service starting again) delays an update and
-        never makes one wrong. Every follower and every change of a hub go to one worker (the hub is the header's key).
-        """
+        comes -- a read logged, its counts, a session claimed (execution's claims tell it:
+        galaxia/agents/execution/runtime/claims.py), the policy's builds, tasks and boundary checks, a context source's
+        events, the context model's calls. A change lost (the service starting again) delays an update and never makes
+        one wrong. Every follower and every change of a hub go to one worker (the hub is the header's key)."""
         ...
 
     def changed(self, what: str, group: Optional[str] = None, properties: Optional[Properties] = None,
                 row: Optional[int] = None, at: Optional[float] = None, v: int = 1, hub: str = "home") -> None:
         """One change told to the hub's followers (`follow`): what any process that writes the context side's databases
-        says, after it committed. Answered by nothing."""
+        says, after it committed -- and execution's claims, a session's holder changed ("open"). Answered by nothing."""
         ...
 
     def tasks(self, group: str, agent: Optional[str] = None, agents: Optional[Sequence[str]] = None) -> Tasks:
@@ -639,15 +621,6 @@ class Client:
         return cast(Opened, self.rpc.call("open", {"group": group, "properties": properties}, key=group, timeout=timeout
                                                   ))
 
-    def claim(self, group: str, session: str, process: Any, by: Optional[str] = None, *, timeout: Optional[float] = None
-              ) -> Claimed:
-        """`process` ({pid, started}) opens the session, unless another process that still runs has it and does not
-        yield: then `holder`, that one, and nothing changes. One that yields (idle: the platform's agent between turns)
-        is stopped, and named `took_over`. A harness's call is refused when it is not claimed. (Execution's, from step
-        22.6.)"""
-        return cast(Claimed, self.rpc.call("claim", {"group": group, "session": session, "process": process, "by": by},
-                                                    key=group, timeout=timeout))
-
     def build(self, group: str, properties: Optional[Properties] = None, min_messages: Optional[Any] = None, *,
               timeout: Optional[float] = None) -> Built:
         """A build a reader asked for (the policy's `request_build`): started in the background, not waited for -- once
@@ -687,16 +660,16 @@ class Client:
 
     def follow(self, hub: str = "home", *, timeout: Optional[float] = None) -> rpc.Feed[Change]:
         """The context side's change feed (galaxia/agents/context/feed.py): each change told, after it committed, as it
-        comes -- a read logged, its counts, a session claimed, the policy's builds, tasks and boundary checks, a context
-        source's events, the context model's calls. A change lost (the service starting again) delays an update and
-        never makes one wrong. Every follower and every change of a hub go to one worker (the hub is the header's key).
-        """
+        comes -- a read logged, its counts, a session claimed (execution's claims tell it:
+        galaxia/agents/execution/runtime/claims.py), the policy's builds, tasks and boundary checks, a context source's
+        events, the context model's calls. A change lost (the service starting again) delays an update and never makes
+        one wrong. Every follower and every change of a hub go to one worker (the hub is the header's key)."""
         return self.rpc.feed("follow", {"hub": hub}, key=hub, timeout=timeout)
 
     def changed(self, what: str, group: Optional[str] = None, properties: Optional[Properties] = None,
                 row: Optional[int] = None, at: Optional[float] = None, v: int = 1, hub: str = "home") -> None:
         """One change told to the hub's followers (`follow`): what any process that writes the context side's databases
-        says, after it committed. Answered by nothing."""
+        says, after it committed -- and execution's claims, a session's holder changed ("open"). Answered by nothing."""
         self.rpc.tell("changed", {"what": what, "group": group, "properties": properties, "row": row, "at": at, "v": v, "hub": hub},
                                  key=hub)
 
@@ -843,15 +816,6 @@ class AsyncClient:
         return cast(Opened, await self.rpc.call("open", {"group": group, "properties": properties}, key=group,
                                                         timeout=timeout))
 
-    async def claim(self, group: str, session: str, process: Any, by: Optional[str] = None, *,
-                    timeout: Optional[float] = None) -> Claimed:
-        """`process` ({pid, started}) opens the session, unless another process that still runs has it and does not
-        yield: then `holder`, that one, and nothing changes. One that yields (idle: the platform's agent between turns)
-        is stopped, and named `took_over`. A harness's call is refused when it is not claimed. (Execution's, from step
-        22.6.)"""
-        return cast(Claimed, await self.rpc.call("claim", {"group": group, "session": session, "process": process, "by": by},
-                                                          key=group, timeout=timeout))
-
     async def build(self, group: str, properties: Optional[Properties] = None, min_messages: Optional[Any] = None, *,
                     timeout: Optional[float] = None) -> Built:
         """A build a reader asked for (the policy's `request_build`): started in the background, not waited for -- once
@@ -891,16 +855,16 @@ class AsyncClient:
 
     async def follow(self, hub: str = "home", *, timeout: Optional[float] = None) -> aio.AsyncFeed:
         """The context side's change feed (galaxia/agents/context/feed.py): each change told, after it committed, as it
-        comes -- a read logged, its counts, a session claimed, the policy's builds, tasks and boundary checks, a context
-        source's events, the context model's calls. A change lost (the service starting again) delays an update and
-        never makes one wrong. Every follower and every change of a hub go to one worker (the hub is the header's key).
-        """
+        comes -- a read logged, its counts, a session claimed (execution's claims tell it:
+        galaxia/agents/execution/runtime/claims.py), the policy's builds, tasks and boundary checks, a context source's
+        events, the context model's calls. A change lost (the service starting again) delays an update and never makes
+        one wrong. Every follower and every change of a hub go to one worker (the hub is the header's key)."""
         return await self.rpc.feed("follow", {"hub": hub}, key=hub, timeout=timeout)
 
     async def changed(self, what: str, group: Optional[str] = None, properties: Optional[Properties] = None,
                       row: Optional[int] = None, at: Optional[float] = None, v: int = 1, hub: str = "home") -> None:
         """One change told to the hub's followers (`follow`): what any process that writes the context side's databases
-        says, after it committed. Answered by nothing."""
+        says, after it committed -- and execution's claims, a session's holder changed ("open"). Answered by nothing."""
         await self.rpc.tell("changed", {"what": what, "group": group, "properties": properties, "row": row, "at": at, "v": v, "hub": hub},
                                        key=hub)
 

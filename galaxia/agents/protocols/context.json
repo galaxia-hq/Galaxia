@@ -1,6 +1,6 @@
 {
  "interface": "context",
- "version": "1.1",
+ "version": "2.0",
  "doc": "The context service (galaxia/agents/context/service.py): what each model call sees, for every harness of the home. Its callers -- a harness's hook (Python, through its relay) or plugin (TypeScript, in its own process), the agent service, the policies' jobs -- send EVENTS and get back a CONTEXT; the service knows no harness. An event, as a caller sends it, is an Event: `type` one of the group's event types (those its policy declares, or any other, added the first time it is seen, declaring the properties it comes with as optional); `id` makes one sent again a duplicate; `payload` is stored and returned exactly as given; `text` its readable text (what the policies show and count of it); `tokens` its cost where the sender knows better than counting; `properties` its own, beside the request's (which win), each declared on its type the first time it is seen. The context, as it comes back, is what the model should see, in order: the events as they were sent, and the context manager's own items {\"type\": \"ag\", \"name\", \"text\", \"made_id\"} (a condensation of earlier history, a notice, a stream message), which the caller's adaptor shows its own way. Every request is answered from the group's manager, made for it from the group's settings and the home's databases. LANES: a group's requests are answered by one worker of the service's pool (its front routes by the header's key, the group), each in its lane: one per group and values of its identifying properties (those its types declare `identifies`: the harness's `channel`), one at a time in the order they came; lanes side by side, so a read that waits for its build holds up only its own session. An insert of records (`lane` \"records\": what no read depends on) runs in a lane of its own beside its session's. A request that names none of the identifying properties runs in the group's lane for none. When a group's identifying properties change (a new group's, once its database has its types), its requests after the change wait until those placed before it are answered. `hung_up` runs in no lane. A failure is the request's error, or -- for the calls a model call waits on -- said in the answer (`error`: the log service down, nothing built), the context null: the harness sends its own messages. A caller of before this interface (one JSON line a request, `gatherer` for `group`, no hello) is answered on the same socket, in its own lines, for one release (galaxia/agents/context/legacy.py).",
  "types": {
   "Properties": {"doc": "properties by name: what the group's event types declare (the harness's `channel`, its `cwd`, ...); a request's are on every event it inserts, and its read is made with them", "alias": {"map": "any"}},
@@ -89,12 +89,6 @@
    {"name": "pollers", "type": "any", "optional": true},
    {"name": "config", "type": "string", "optional": true},
    {"name": "database", "type": "string", "optional": true},
-   {"name": "error", "type": "string", "optional": true},
-   {"name": "error_kind", "type": "string", "optional": true}]},
-  "Claimed": {"doc": "whether a process opens a session", "fields": [
-   {"name": "claimed", "type": "boolean", "optional": true},
-   {"name": "holder", "type": "object", "optional": true, "doc": "the process that has it ({pid, started, opened_at, opened_by}), where not claimed"},
-   {"name": "took_over", "type": "any", "optional": true, "doc": "the process it took the session from: one that yields"},
    {"name": "error", "type": "string", "optional": true},
    {"name": "error_kind", "type": "string", "optional": true}]},
   "Built": {"doc": "what came of a build asked for, in the policy's words ({started}, {running}, {few}, {failed}, or {} for a policy that does not build)", "fields": [
@@ -281,12 +275,6 @@
     {"name": "group", "type": "string"},
     {"name": "properties", "type": {"optional": "Properties"}, "default": null}],
    "returns": "Opened", "key": "group"},
-  "claim": {"doc": "`process` ({pid, started}) opens the session, unless another process that still runs has it and does not yield: then `holder`, that one, and nothing changes. One that yields (idle: the platform's agent between turns) is stopped, and named `took_over`. A harness's call is refused when it is not claimed. (Execution's, from step 22.6.)", "params": [
-    {"name": "group", "type": "string"},
-    {"name": "session", "type": "string"},
-    {"name": "process", "type": "any", "doc": "{pid, started}"},
-    {"name": "by", "type": {"optional": "string"}, "default": null, "doc": "who claims it: a call (the default), the platform's agent"}],
-   "returns": "Claimed", "key": "group"},
   "build": {"doc": "A build a reader asked for (the policy's `request_build`): started in the background, not waited for -- once the agent has `min_messages` user messages since its last.", "params": [
     {"name": "group", "type": "string"},
     {"name": "properties", "type": {"optional": "Properties"}, "default": null},
@@ -314,10 +302,10 @@
     {"name": "group", "type": "string"},
     {"name": "properties", "type": {"optional": "Properties"}, "default": null}],
    "returns": "Stopped", "key": "group", "ordered": false},
-  "follow": {"doc": "The context side's change feed (galaxia/agents/context/feed.py): each change told, after it committed, as it comes -- a read logged, its counts, a session claimed, the policy's builds, tasks and boundary checks, a context source's events, the context model's calls. A change lost (the service starting again) delays an update and never makes one wrong. Every follower and every change of a hub go to one worker (the hub is the header's key).", "params": [
+  "follow": {"doc": "The context side's change feed (galaxia/agents/context/feed.py): each change told, after it committed, as it comes -- a read logged, its counts, a session claimed (execution's claims tell it: galaxia/agents/execution/runtime/claims.py), the policy's builds, tasks and boundary checks, a context source's events, the context model's calls. A change lost (the service starting again) delays an update and never makes one wrong. Every follower and every change of a hub go to one worker (the hub is the header's key).", "params": [
     {"name": "hub", "type": "string", "default": "home"}],
    "returns": "Change", "feed": true, "key": "hub", "ordered": false},
-  "changed": {"doc": "One change told to the hub's followers (`follow`): what any process that writes the context side's databases says, after it committed. Answered by nothing.", "params": [
+  "changed": {"doc": "One change told to the hub's followers (`follow`): what any process that writes the context side's databases says, after it committed -- and execution's claims, a session's holder changed (\"open\"). Answered by nothing.", "params": [
     {"name": "what", "type": "string"},
     {"name": "group", "type": {"optional": "string"}, "default": null},
     {"name": "properties", "type": {"optional": "Properties"}, "default": null},

@@ -536,13 +536,6 @@ class Ops:
                     **self.describe(group))
 
     @_settled
-    def claim(self, group: str, session: str, process: Any, by: Optional[str] = None) -> Dict[str, Any]:
-        found = process_of(process)
-        if found is None or not session:
-            raise rpc.Invalid("no session and process")
-        return self.manager(group).claim(group, session, found, str(by or "call")[:40])
-
-    @_settled
     def build(self, group: str, properties: Optional[Dict[str, Any]] = None, min_messages: Any = None
               ) -> Dict[str, Any]:
         if not os.path.exists(paths.db_path(group)):

@@ -413,25 +413,20 @@ KNOWLEDGE_READS = ("galaxia.agents.execution.harnesses",)
 #: Every import of a part from another left, (the importing file, the module) -- each a known exception, with the
 #: phase that takes it away (the test fails when one is gone, so the list only shrinks):
 PARTS_STILL_IMPORT = {
-    # 22.5/22.6: what launching and the runtime still do with the context code itself -- a session's claim (claims to
-    # execution, 22.6), a new group's context (asked of the context service), its change feed, its sources' settings
-    ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.feed"),
+    # what launching and the runtime still do with the context code itself (the claims are execution's since 22.5b):
+    # a launch's contract checked and a new group's context made (building.py, in this process: asked of the context
+    # service, it would need one running for `galaxia <harness>` from a shell), the context sources' names a new group
+    # gets (sources/found.py)
     ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.building"),
-    ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.store.operations"),
     ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.store.paths"),
-    ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.store.schema"),
     ("galaxia/agents/execution/runtime/config.py", "galaxia.agents.context.sources.found"),
-    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.feed"),
     ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.building"),
-    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.store.operations"),
     ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.store.paths"),
-    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.store.schema"),
     # 22.5: the runtime reads an agent's records and the home's reads of the log (knowledge's), and a group's members,
     # the group its writes run under and a coordinator agent's scope (organization's) -- handed in by the agent service
     # once runtime/ is execution/
     ("galaxia/agents/execution/runtime/runner.py", "galaxia.agents.knowledge.agents.agent_records"),
     ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.knowledge.agents.agent_records"),
-    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.knowledge.agents.home_reads"),
     ("galaxia/agents/execution/runtime/actions.py", "galaxia.agents.organization.members"),
     ("galaxia/agents/execution/runtime/agents.py", "galaxia.agents.organization.kept_scopes"),
     ("galaxia/agents/execution/runtime/agents.py", "galaxia.agents.organization.members"),

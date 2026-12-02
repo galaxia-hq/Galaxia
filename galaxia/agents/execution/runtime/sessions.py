@@ -47,7 +47,7 @@ over, exited, the platform restarted) is started again on the next message, resu
 
 Any Claude Code session of a group can be messaged so, not only one started here (`adopt`: it
 joins the table, to be resumed in the directory its calls named) -- while no other process has it
-open. ag records which process has each session open (`_open` in the group's database: its
+open. ag records which process has each session open (claims.py's claims, in agents.db: its
 launcher's claim, and each call's), and refuses a second one; the platform asks the same before
 it starts one (`holder`), and its own agent, claimed as it is launched, is refused like any other. The
 platform never takes a session from another live process, idle or not: only once it has ended. What the agent said is not kept here:
@@ -130,8 +130,8 @@ from galaxia.agents.execution.runtime.launch import (ACTOR_VAR as ACTOR_VAR, PLA
                                            home_command as home_command, instructions as instructions, picks_id,
                                            taken_tools as taken_tools, trusts_folders as trusts_folders)
 from galaxia.agents import db as store
-from galaxia.agents.knowledge.agents import home_reads
-from galaxia.agents.knowledge.agents.home_reads import HolderRead
+from galaxia.agents.execution.runtime import claims
+from galaxia.agents.model.home_agent import HolderRead
 from galaxia.core import home
 from galaxia.core import home as own
 from galaxia.agents.settings import agents as home_settings   # the settings, read anew at each call
@@ -196,17 +196,31 @@ SESSION_ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-
 
 
 def holder(group: GroupId, session_id: str) -> Optional[HolderRead]:
-    """The process that has the session open, as the group says, and still runs (the store's `session_holder`: its pid,
-    and what opened it). None: none, or none that can be told."""
+    """The process that has the session open and still runs -- its claim (claims.py: a launcher's, or a call's), else
+    the process its newest call named, as the group's read log keeps it: its pid, and what opened it. None: none, or
+    none that can be told."""
+    try:
+        held = claims.holder(session_id)
+    except sqlite3.Error:
+        held = None
+    if held is not None:
+        return HolderRead(pid=held["pid"], by=held["opened_by"])
     conn = store.group_db(group)
     if conn is None:
         return None
     try:
-        return home_reads.session_holder(conn, session_id)
+        if not {"pid", "pid_started", "p_channel"} <= {r[1] for r in conn.execute("PRAGMA table_info(_reads)")}:
+            return None
+        row = conn.execute("SELECT pid, pid_started FROM _reads WHERE ifnull(p_channel, '') = ? AND pid IS NOT NULL "
+                           "ORDER BY read_id DESC LIMIT 1", (session_id,)).fetchone()
     except sqlite3.Error:
         return None
     finally:
         conn.close()
+    from galaxia.utils.processes import recorded         # (the supervisor's library: typed here, as read)
+    if row is None or not cast(Any, recorded).alive(row[0], row[1], start_unreadable=False):
+        return None
+    return HolderRead(pid=row[0], by="call")
 
 
 def session_cwd(group: GroupId, session_id: str) -> Optional[str]:
@@ -306,21 +320,18 @@ def new_group(name: str) -> Dict[str, str]:
 
 def hold(group: GroupId, session_id: str, pid: int, yields: bool) -> Optional[bool]:
     """The process `pid`, which has the session open, gives way to another's claim (`yields`: idle, it may be stopped)
-    or stops giving way (a turn begins), by the context code (ag's store, here: what `ag home hold` does): whether it
-    still has the session -- False once another took it (or it never had it); None where that cannot be told."""
-    from galaxia.agents.context.store import operations, paths, schema
-    from galaxia.agents.context.feed import changed as notify
+    or stops giving way (a turn begins) -- execution's claims (claims.py's `hold`): whether it still has the session --
+    False once another took it (or it never had it); None where that cannot be told."""
     from galaxia.utils.processes import recorded                 # (the supervisor's library: typed here, as read)
     process: Optional[Dict[str, Any]] = cast(Any, recorded).identity(pid)
+    if process is None:
+        return False
     try:
-        with paths.at(home.HOME):
-            if process is None or not os.path.exists(paths.db_path(group)):
-                return False
-            kept = operations.hold(schema.connect(group), session_id, process, yields)
-            if kept:
-                notify(group, "open")
+        kept = claims.hold(session_id, process, yields)
     except sqlite3.Error:
         return None
+    if kept:
+        claims.told(group, home.HOME)
     return kept
 
 

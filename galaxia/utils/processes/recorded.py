@@ -5,9 +5,9 @@ boot -- is not taken for it. Linux only (/proc): elsewhere nothing can be told (
     identity(pid)                          {"pid", "started"} of a running process, or None
     alive(pid, started, start_unreadable)  whether that same process still runs: True, False, or None
 
-One copy for every side that records processes and asks after them: ag's store (who holds a session open, `_open`;
-the process of each call's read, `_reads`), the hook server (who sent a request: peer.py), and the agent layer
-(whether the process that holds a session, or made its newest call, still runs).
+One copy for every side that records processes and asks after them: ag's store (the process of each call's read,
+`_reads`), execution's claims (who holds a session open: agents.db's `claims`), the hook server (who sent a request:
+peer.py), and the agent layer (whether the process that holds a session, or made its newest call, still runs).
 """
 
 import os

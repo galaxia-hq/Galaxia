@@ -1,5 +1,5 @@
 """The context code's command line, for what still runs it as a process of its own -- the runtime's (galaxia/agents/
-runtime/launch.py's `home_command`): a build asked, the model set -- and the test harness's (insert, claim, hold). The
+runtime/launch.py's `home_command`): a build asked, the model set -- and the test harness's (insert). The
 `galaxia config` commands are galaxia/cli/config.py's, run in the `galaxia` command's own process; the context model
 asked once is the context service's `complete` job (galaxia/agents/context/jobs.py); what this package was is
 galaxia/agents/context/building.py.
@@ -16,13 +16,9 @@ galaxia/agents/context/building.py.
     python -m galaxia.agents.context.home insert <group> --properties JSON --events JSON [--types JSON]
                                                         events put into the group, as the context service's
                                                         `insert` takes a harness's; each one's row, as JSON
-    python -m galaxia.agents.context.home claim <group> <session> --pid N [--by WHAT]
-                                                        process N opens the session (as JSON: claimed,
-                                                        or the process that has it); exit 3 when held
-    python -m galaxia.agents.context.home hold <group> <session> --pid N (--yields | --keeps)
-                                                        process N, which has the session open, gives way
-                                                        to another's claim (idle) or not; exit 3 when it
-                                                        no longer has it
+
+The sessions' claims are execution's since step 22.5b (galaxia/agents/execution/runtime/claims.py): no `claim` or
+`hold` here.
 """
 
 import argparse
@@ -46,39 +42,6 @@ def cmd_model(h, model, api_base, key_env) -> int:
     for line in h.model_said():
         print(line)
     return 0
-
-
-def cmd_claim(group: str, session: str, pid: int, by: str) -> int:
-    """Process `pid` opens `session` in `group`'s database -- made if there is none yet -- unless
-    another running process has it: {"claimed": true}, or {"claimed": false, "holder": {...}} (exit 3);
-    {"claimed": null} when the process cannot be told (no /proc): nothing is recorded."""
-    from ..feed import changed as notify
-    from ..store import claims, connection
-    from galaxia.utils.processes.recorded import identity
-    process = identity(pid)
-    if process is None:
-        print(json.dumps({"claimed": None}))
-        return 0
-    got = claims.claim(connection.connect(group), session, process, by)
-    if got["claimed"]:
-        notify(group, "open")
-    print(json.dumps(got))
-    return 0 if got["claimed"] else 3
-
-
-def cmd_hold(group: str, session: str, pid: int, yields: bool) -> int:
-    """Process `pid`, which has `session` open, yields to another's claim or not (`claims.hold`):
-    exit 0 while it has the session, 3 once another took it (or it never had it)."""
-    from ..feed import changed as notify
-    from ..store import claims, connection
-    from galaxia.utils.processes.recorded import identity
-    process = identity(pid)
-    if process is None or not os.path.exists(paths.db_path(group)):
-        return 3
-    kept = claims.hold(connection.connect(group), session, process, yields)
-    if kept:
-        notify(group, "open")
-    return 0 if kept else 3
 
 
 def cmd_build(h, group: str, properties: str, min_messages: int) -> int:
@@ -159,18 +122,6 @@ def main(argv=None) -> int:
     mod.add_argument("model", nargs="?")
     mod.add_argument("--api-base", help='send every call to this server ("": the provider\'s own API)')
     mod.add_argument("--key-env", help='read the key from this variable ("": the provider\'s own)')
-    cl = sub.add_parser("claim")
-    cl.add_argument("group")
-    cl.add_argument("session")
-    cl.add_argument("--pid", type=int, required=True)
-    cl.add_argument("--by", default="launcher")
-    ho = sub.add_parser("hold")
-    ho.add_argument("group")
-    ho.add_argument("session")
-    ho.add_argument("--pid", type=int, required=True)
-    yields = ho.add_mutually_exclusive_group(required=True)
-    yields.add_argument("--yields", action="store_true")
-    yields.add_argument("--keeps", action="store_true")
     ins = sub.add_parser("insert")
     ins.add_argument("group")
     ins.add_argument("--properties", default="{}", help="the events' properties, as a JSON object")
@@ -184,10 +135,6 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     h = home()
     try:
-        if a.cmd == "hold":
-            return cmd_hold(a.group, a.session, a.pid, a.yields)
-        if a.cmd == "claim":
-            return cmd_claim(a.group, a.session, a.pid, a.by)
         if a.cmd == "model":
             return cmd_model(h, a.model, a.api_base, a.key_env)
         if a.cmd == "insert":

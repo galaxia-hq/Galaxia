@@ -17,7 +17,6 @@ the log attached to it; connection.py opens it), and kept as the log's propertie
                          a read names its own
     _polls               a context source's marks, one per source and conversation (galaxia/agents/context/sources/
                          marks.py, which adds its columns), named for the pollers that came before the sources
-    _open                which process has each session open (claims.py)
     _group_policies      each group's policy -- the one its first read was made by (reads.py's `record_read`) -- which
                          the group keeps (building.py's `locked_policy`); made once, filled in a file from before it
                          from each group's own latest read (`group_policies`)
@@ -33,7 +32,8 @@ the log attached to it; connection.py opens it), and kept as the log's propertie
 A leading underscore marks a table internal to the manager, which the agent has no reason to know about; the others
 (`event_types`, `events`) it may be pointed at. What is done with these tables is events.py's (the log's events, as the
 context side reads and writes them), properties.py's (event types and properties), reads.py's (the read log, made
-items, preambles, sizes) and claims.py's (the sessions' claims).
+items, preambles, sizes). (The sessions' claims, `_open` until step 22.5b, are execution's, in agents.db: a file of
+before keeps its table, read by nothing.)
 
 A policy that keeps state of its own creates its own tables in its `init`, which the manager calls after `create`; none
 of them are here.
@@ -149,21 +149,6 @@ CREATE TABLE IF NOT EXISTS _polls (
     polled_at   REAL    NOT NULL        -- seconds since the epoch
 );
 
--- Which process has each session open: one per session, so two processes (a terminal, the
--- platform's chat) never run it at once. Claimed by ag's launcher as it starts the harness on a
--- known session, and by each model call of a process the hook server could tell (`claim`); a row
--- whose process has ended holds nothing. A process holds one session: claiming another drops it.
--- A holder that `yields` (the platform's chat agent, between its turns: `hold`) gives way: another
--- process's claim stops it and takes the session.
-CREATE TABLE IF NOT EXISTS _open (
-    session     TEXT    PRIMARY KEY,   -- the session: its calls' `channel`
-    pid         INTEGER NOT NULL,      -- the harness's process, and when it started
-    pid_started TEXT    NOT NULL,      -- ("<boot id>:<start ticks>", as _reads has it)
-    opened_at   TEXT    NOT NULL,
-    opened_by   TEXT,                  -- what claimed it: "launcher", "call"
-    yields      INTEGER NOT NULL DEFAULT 0   -- 1: idle, and gives way to another process's claim
-);
-
 -- The one-time copies made in the file, by name, and when.
 CREATE TABLE IF NOT EXISTS _migrated (
     name        TEXT    PRIMARY KEY,
@@ -212,8 +197,6 @@ def create(conn: sqlite3.Connection) -> None:
                          ("error", "TEXT"), ("answered_at", "TEXT"), ("run", "TEXT")):                           # a file from before reads had them
         if column not in read_columns:
             add_column(conn, "_reads", f"{column} {kind}")
-    if "yields" not in {c[1] for c in conn.execute("PRAGMA table_info(_open)")}:     # a file from before holders yielded
-        add_column(conn, "_open", "yields INTEGER NOT NULL DEFAULT 0")
     if "context_id" not in read_columns:                              # a file from before stays
         add_column(conn, "_reads", "context_id INTEGER")
     if "sha" not in {c[1] for c in conn.execute("PRAGMA table_info(_made_items)")}:   # ... and made items kept once
@@ -488,15 +471,3 @@ def follow(conn: sqlite3.Connection) -> None:
         with writing(conn):
             reads_index(conn, property_names(conn))
             read_log(conn)
-
-
-#: What connection.py opens, named here too: the store opened through `schema` (the session claims' callers, which
-#: execution takes in step 22.6, open it so) is connection.py's.
-_OPENED = ("connect", "connection", "opened", "left_open", "release", "attach_log")
-
-
-def __getattr__(name: str) -> Any:
-    if name in _OPENED:
-        from . import connection
-        return getattr(connection, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -305,9 +305,12 @@ class KeptTest(HomeBase):
         self.assertEqual(self.c(self.home(), "c2")["tasks"], 1)
 
     def test_a_process_that_ends_with_no_word_is_rung_and_read_again(self):
+        from galaxia.agents import db
+        from galaxia.agents.execution.runtime import claims       # (execution's, in agents.db: step 22.5b)
+        with db.transaction(claims.TABLE) as held:
+            held.execute("INSERT INTO claims (session, pid, pid_started, opened_at, opened_by, yields) "
+                         "VALUES ('c2', 4242, 'boot:1', '2026-10-29T00:00:00+00:00', 'call', 0)")   # holding c2 open
         conn = self.m._conn("g")
-        conn.execute("INSERT INTO _open (session, pid, pid_started, opened_at, opened_by, yields) "
-                     "VALUES ('c2', 4242, 'boot:1', '2026-10-29T00:00:00+00:00', 'call', 0)")   # holding c2 open
         conn.execute("UPDATE _reads SET pid = 4343, pid_started = 'boot:2' WHERE read_id = ?", (self.reads[-1],))
         conn.commit()                                          # and the process of c1's newest call
         running = {(4242, "boot:1"): True, (4343, "boot:2"): True}

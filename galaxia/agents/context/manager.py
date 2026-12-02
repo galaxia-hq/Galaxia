@@ -27,7 +27,7 @@ from typing import Callable, Iterable, List, Optional, Tuple
 
 from galaxia.agents.context.interface import AG, ContextManager, Event, EventType, Tokenizer, is_ag
 from galaxia.agents.context.interface.policy import COMPACTION, READER, Context, Policy, Read
-from .store import claims, connection, log_writes, paths, reads, schema
+from .store import connection, log_writes, paths, reads, schema
 from .store import properties as types_store
 from .store import events as event_store
 from .store.paths import db_path
@@ -349,15 +349,6 @@ class Manager(ContextManager):
                 ag = {"type": AG, "name": item.get("name"), "text": item["text"]}
                 out.append(dict(ag, made_id=ref.made_id) if made_ids else ag)
         return out
-
-    def claim(self, group: str, session: str, process: dict, by: str = "call") -> dict:
-        """Not part of the interface: `process` ({"pid", "started"}) opens `session`, unless another
-        process that still runs has it open and does not yield (`claims.claim`): {"claimed", "holder"?,
-        "took_over"?}."""
-        got = claims.claim(self._conn(group), session, process, by)
-        if got["claimed"]:
-            notify(group, "open")          # no property named: every stream of the group looks
-        return got
 
     def record_real_tokens(self, group: str, read_id: int, tokens: int) -> bool:
         """Not part of the interface: record the provider's count of the context
