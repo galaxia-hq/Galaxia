@@ -6,7 +6,8 @@ galaxia.core and galaxia.utils alone.
     environment(home, base, more)       what a service or a job runs in (the rest of `spec`'s)
     spec(service, home, env, cwd)       the supervisor's spec of a service -- of a pool's front, for a pooled one
     ensure(service, home, client, ...)  started through the supervisor `client` reaches unless it runs, and waited for
-                                        until it answers a ping (its pool's workers with it) -> Ensured
+                                        until it answers a ping (its pool's workers with it) -> Ensured; a process of
+                                        its name not started from its declaration (one of before) replaced first
     start_all(services, home, client)   each ensured in the order of their `needs`; one whose need does not answer is
                                         not started
     stop(service, client)               stopped, its pool's workers after its front
@@ -33,7 +34,6 @@ from galaxia.utils import rpc
 from .declared import Job, Service, socket_path, worker_name, worker_socket
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-FRONT = "galaxia.core.services.front"
 JOB_WAIT = 60.0                 # how long one wait for a job lasts (`run_job` waits as many as it takes)
 
 _jobs = itertools.count(1)
@@ -97,10 +97,11 @@ def spec(service: Service, home: str, env: Optional[Mapping[str, str]] = None,
         declared = {"name": service.name, "home": home, "socket": path, "run": service.run, "args": list(service.args),
                     "workers": pool.workers, "key": pool.key, "idle": pool.idle, "stop_wait": service.stop_wait,
                     "start_wait": service.start_wait, "cwd": cwd or home, "labels": dict(service.labels),
+                    "client": service.client,
                     "sockets": [worker_socket(home, service, n) for n in range(1, pool.workers + 1)],
                     "names": [worker_name(service, n) for n in range(1, pool.workers + 1)],
                     "logs": [os.path.join(homes.logs(home), f"{stem}-{n}.log") for n in range(1, pool.workers + 1)]}
-        argv = [sys.executable, "-P", "-m", FRONT, "--declared", json.dumps(declared)]
+        argv = [sys.executable, "-P", "-m", pool.front, "--declared", json.dumps(declared)]
         labels["pool"] = pool.workers
         client = True
     else:
@@ -115,10 +116,35 @@ def _listed(client: sv.Client, name: str) -> Optional[Dict[str, Any]]:
     return next((p for p in client.list() if p["name"] == name), None)
 
 
+def declared_by(p: Mapping[str, Any], service: Service) -> bool:
+    """Whether the supervisor's process `p` was started from `service`'s declaration (its spec's labels say so)."""
+    labels = _labels(p)
+    return labels.get("process") == "service" and labels.get("service") == service.name
+
+
+def replace_foreign(service: Service, client: sv.Client, wait: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """A process of `service`'s name the declaration did not start -- one of before it (the context server's router of
+    step 21, under the name its declaration took) -- stopped, waited for and collected, so that `ensure` starts the
+    declared one in its place: what it was, or None where there was none."""
+    listed = _listed(client, service.name)
+    if listed is None or declared_by(listed, service):
+        return None
+    if listed["state"] != "exited":
+        client.stop(service.name)
+        client.wait(service.name, (service.stop_wait if wait is None else wait) + 5.0)
+    try:
+        client.collect(service.name)
+    except sv.Refused:
+        pass
+    return listed
+
+
 def ensure(service: Service, home: str, client: sv.Client, env: Optional[Mapping[str, str]] = None,
            cwd: Optional[str] = None, wait: Optional[float] = None) -> Ensured:
-    """`service` started through the supervisor unless it runs, and waited for until it answers (module doc)."""
+    """`service` started through the supervisor unless it runs, and waited for until it answers (module doc). A
+    process of its name its declaration did not start is replaced (`replace_foreign`)."""
     path = socket_path(home, service.socket)
+    replaced = replace_foreign(service, client)
     listed = _listed(client, service.name)
     started, pid = False, (listed or {}).get("pid")
     if listed is None or listed["state"] == "exited":
@@ -133,7 +159,8 @@ def ensure(service: Service, home: str, client: sv.Client, env: Optional[Mapping
     elif rpc.ping(path, 0.5) is not None:
         return Ensured(service.name, path, pid, False, True, "")
     log = os.path.join(homes.logs(home), service.log_name)
-    how = f" (started, pid {pid})" if started else ""
+    how = (f" (started, pid {pid}" + (f", in place of pid {replaced.get('pid')}, not of its declaration"
+                                      if replaced is not None else "") + ")") if started else ""
     limit = service.start_wait if wait is None else wait
     end = time.monotonic() + limit
     while time.monotonic() < end:

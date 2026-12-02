@@ -10,12 +10,14 @@ there -- connects to each, and only then listens.
 
 ROUTING. It reads each request's header alone and passes the request on, its body unread, with an id of its own: to
 the worker its key (the header's `key` field, Pool.key) is held by, else to the least busy worker -- the fewest
-requests in flight, then the fewest keys held -- which then holds the key while it is active: while it has a request
-in flight, and `idle` seconds after its last answer. So one key's requests are answered by one worker, in that
-worker's lanes, in the order they came; a request with no key goes to the least busy. Answers come back by the same
-ids, each to the connection that asked, with its own id; a cancel goes on to the worker, and a client that hangs up
-has each of its requests in flight cancelled there (its handler's `stopped()` turns true). Requests go on to a worker
-over a relay's connection (rpc's RELAYS): each carries the caller its client's hello said.
+requests in flight (but feeds, open for good), then the fewest keys it answered in the last LOAD_WINDOW, then the
+least time its answers of that while took (a key told things alone, a change feed's, weighs nothing), then the fewest
+keys held -- which then holds the key while it is active: while it has a request in flight, and `idle` seconds after
+its last answer. So one key's requests are answered by one worker, in that worker's lanes, in the order they came; a
+request with no key goes to the least busy. Answers come back by the same ids, each to the connection that asked, with
+its own id; a cancel goes on to the worker, and a client that hangs up has each of its requests in flight cancelled
+there (its handler's `stopped()` turns true). Requests go on to a worker over a relay's connection (rpc's RELAYS): each
+carries the caller its client's hello said.
 
 A WORKER THAT ENDS -- its connection closed under it -- has each of its requests in flight answered at once with an
 error of the kind "lost", its keys let go of, and is started again through the supervisor (collected and started
@@ -24,8 +26,10 @@ connected to once it answers; meanwhile its keys' requests go to the others.
 
 It answers `hello`, `ping` and `pool` itself: `pool` -> {service, pid, in_flight, keys: {key: worker}, workers: [{n,
 name, up, pid, keys, in_flight, served, restarts}]}. Stopped (SIGTERM, SIGINT, SIGHUP; its socket gone; the supervisor
-gone), it stops listening, gives its requests in flight `stop_wait` seconds, and ends -- its workers left running, to
-be taken back by the next front (running.py's `stop` stops them).
+gone), it stops listening, gives its requests in flight `stop_wait` seconds -- but feeds, which end with their
+connections -- and ends, its workers left running, to be taken back by the next front (running.py's `stop` stops
+them). A service's own front is a Front made otherwise (`accepted`: the context service's takes its clients of before
+too), run by its module's `main` (Pool.front).
 """
 
 import argparse
@@ -37,7 +41,8 @@ import socket
 import sys
 import threading
 import time
-from typing import Any, Dict, List, Optional, Set, cast
+from collections import deque
+from typing import Any, Callable, Deque, Dict, List, Optional, Set, Tuple, cast
 
 from galaxia.core import lifeline
 from galaxia.core.clients import supervisor as sv
@@ -47,6 +52,7 @@ from galaxia.utils.rpc.client import open_socket
 from galaxia.utils.rpc.link import Link
 
 STARTS = 3                      # a worker started this many times within a minute waits before the next start
+LOAD_WINDOW = 60.0              # a worker's load: the time its answers of this many seconds past took
 BACKOFF = (1.0, 30.0)           # ... how long: from, at most
 HELLO_WAIT = 5.0
 
@@ -64,23 +70,34 @@ class Worker:
         self.pid = 0
         self.keys: Set[str] = set()
         self.in_flight = 0
+        self.feeds = 0                              # of those, feeds: open for good, no load of their own
         self.served = 0
         self.restarts = 0
         self.starts: List[float] = []
         self.reviving = False
+        self.answered: Deque[Tuple[float, float]] = deque()    # (when, how long it took) of its answers lately
 
     @property
     def up(self) -> bool:
         return self.link is not None and not self.link.closed.is_set()
 
+    def load(self, now: float) -> float:
+        """The seconds its answers of the last LOAD_WINDOW took: what it has been busy with (a tell's none)."""
+        while self.answered and now - self.answered[0][0] > LOAD_WINDOW:
+            self.answered.popleft()
+        return sum(took for _, took in self.answered)
+
 
 class Flight:
-    """A request in flight through the front: who asked it (None: hung up), by which id, the worker it went to."""
+    """A request in flight through the front: who asked it (None: hung up), by which id, the worker it went to, and
+    whether it is a feed (answered by its worker with one: not waited for at a stop)."""
 
-    __slots__ = ("client", "cid", "worker", "key")
+    __slots__ = ("client", "cid", "worker", "key", "feed", "sent")
 
-    def __init__(self, client: Optional[Link], cid: Any, worker: Worker, key: Optional[str]):
+    def __init__(self, client: Optional[Any], cid: Any, worker: Worker, key: Optional[str]):
         self.client, self.cid, self.worker, self.key = client, cid, worker, key
+        self.feed = False
+        self.sent = time.monotonic()
 
 
 class Front:
@@ -102,6 +119,7 @@ class Front:
         self.sticky: Dict[str, Worker] = {}
         self.used: Dict[str, float] = {}
         self.busy: Dict[str, int] = {}
+        self.answered_at: Dict[str, float] = {}     # when each key's last request was answered (its tells: never)
         self.ids = itertools.count(1)
         self.said: Dict[str, Any] = {}              # the workers' hello: their interface and version
         self.links: Set[Link] = set()
@@ -117,7 +135,7 @@ class Front:
         return {"name": w.name, "argv": [sys.executable, "-P", "-m", d["run"], "--home", d["home"], "--socket",
                                          w.socket, "--worker", str(w.n), *d.get("args", [])],
                 "env": sv.without_own(dict(os.environ)), "cwd": d.get("cwd") or d["home"], "restart": "never",
-                "stop_wait": self.stop_wait, "log": w.log,
+                "stop_wait": self.stop_wait, "log": w.log, "client": bool(d.get("client")),
                 "labels": {**(d.get("labels") or {}), "process": "worker", "service": self.name, "worker": w.n,
                            "socket": w.socket}}
 
@@ -314,11 +332,17 @@ class Front:
                 time.sleep(0.25)
                 continue
             sock.settimeout(None)
-            link = Link(sock, requests=self.from_client, closed=self.client_gone, name=f"{self.name}-client")
-            link.data["own"] = {}
-            with self.lock:
-                self.links.add(link)
-            link.start()
+            self.accepted(sock)
+
+    def accepted(self, sock: socket.socket, buffered: bytes = b"") -> None:
+        """A client's connection, served (`buffered`: its first bytes, read already). A front of a service's own
+        overrides it to take connections of another kind too (the context service's: its clients of before)."""
+        link = Link(sock, requests=self.from_client, closed=self.client_gone, name=f"{self.name}-client",
+                    buffered=buffered)
+        link.data["own"] = {}
+        with self.lock:
+            self.links.add(link)
+        link.start()
 
     def hello(self) -> Dict[str, Any]:
         return {"protocol": frames.PROTOCOL, "pid": os.getpid(), **self.said,
@@ -430,7 +454,11 @@ class Front:
         live = [w for w in self.workers if w.up]
         if not live:
             return None
-        w = min(live, key=lambda w: (w.in_flight, len(w.keys), w.n))
+        now = time.monotonic()
+
+        def active(w: Worker) -> int:
+            return sum(1 for k in w.keys if now - self.answered_at.get(k, -LOAD_WINDOW) < LOAD_WINDOW)
+        w = min(live, key=lambda w: (w.in_flight - w.feeds, active(w), w.load(now), len(w.keys), w.n))
         if key is not None:
             self.sticky[key] = w
             w.keys.add(key)
@@ -439,6 +467,13 @@ class Front:
     def _settle(self, f: Flight) -> None:
         """Under the lock: `f` answered (or given up on)."""
         f.worker.in_flight -= 1
+        if f.feed:
+            f.worker.feeds -= 1
+        else:
+            now = time.monotonic()
+            f.worker.answered.append((now, now - f.sent))
+            if f.key is not None:
+                self.answered_at[f.key] = now
         if f.key is not None:
             left = self.busy.get(f.key, 1) - 1
             if left:
@@ -456,6 +491,9 @@ class Front:
             f = self.flights.get(fid) if isinstance(fid, int) else None
             if f is None:
                 return
+            if header.get("feed") and not f.feed:
+                f.feed = True
+                w.feeds += 1
             if last:
                 del self.flights[cast(int, fid)]
                 self._settle(f)
@@ -491,6 +529,7 @@ class Front:
             for key, at in list(self.used.items()):
                 if not self.busy.get(key) and now - at >= self.idle:
                     del self.used[key]
+                    self.answered_at.pop(key, None)
                     w = self.sticky.pop(key, None)
                     if w is not None:
                         w.keys.discard(key)
@@ -521,7 +560,7 @@ class Front:
         end = time.monotonic() + self.stop_wait
         while time.monotonic() < end:
             with self.lock:
-                if not self.flights:
+                if not any(not f.feed for f in self.flights.values()):     # (a feed ends with its connection)
                     break
             time.sleep(0.02)
         with self.lock:
@@ -531,7 +570,8 @@ class Front:
         self.ended.set()
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: Optional[List[str]] = None, make: Callable[[Dict[str, Any], sv.Client], Front] = Front) -> int:
+    """The front's process (module doc); `make`, the Front made of what is declared (a service's own front's)."""
     ap = argparse.ArgumentParser(prog="python -m galaxia.core.services.front")
     ap.add_argument("--declared", required=True, help="the pool as running.py's spec declares it (JSON)")
     a = ap.parse_args(argv)
@@ -540,7 +580,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if found is None:
         say("a pool's front runs under the supervisor, with a token of its own (its spec's \"client\": true)")
         return 2
-    front = Front(declared, sv.Client(*found))
+    front = make(declared, sv.Client(*found))
     stop = threading.Event()
     def stopped(signum: int, frame: Any) -> None:
         stop.set()

@@ -8,6 +8,7 @@ number. Standard library, galaxia.core and galaxia.utils alone.
         handlers(started) -> the handlers (rpc's: a mapping, or an object of the interface's methods), made once,
                              from `started`: Started(home, socket, worker, argv: its own arguments left)
         lanes(started)    -> its lane policy (rpc's LanePolicy); none: the header's
+        served(started, server)   told the server once it serves (what a handler that reaches it is given)
 
 Stopped gracefully (rpc's `stop`: what it has read answered, `stop_wait` seconds at most) on SIGTERM, SIGINT or SIGHUP
 (the supervisor's stop), its socket gone (its home removed, or another in its place), or its supervisor gone (core's
@@ -44,7 +45,8 @@ def say(text: str) -> None:
 
 def main(interface: Optional[rpc.Interface], handlers: Callable[[Started], Any], argv: Optional[List[str]] = None, *,
          lanes: Optional[Callable[[Started], rpc.LanePolicy]] = None, stop_wait: float = STOP_WAIT,
-         name: Optional[str] = None, **options: Any) -> int:
+         name: Optional[str] = None, served: Optional[Callable[[Started, rpc.Server], None]] = None,
+         **options: Any) -> int:
     """The service's process (module doc). `options`: rpc's serve's (caller, hello, check_answers, linger, ...)."""
     ap = argparse.ArgumentParser(prog=f"python -m {name or 'service'}")
     ap.add_argument("--home", required=True)
@@ -61,6 +63,8 @@ def main(interface: Optional[rpc.Interface], handlers: Callable[[Started], Any],
     label = name or (interface.name if interface is not None else "service")
     server = rpc.serve(a.socket, interface, made, lanes=lanes(started) if lanes is not None else None,
                        relays=bool(started.worker), hello=hello, name=label, **options)
+    if served is not None:
+        served(started, server)
     stop = threading.Event()
     def stopped(signum: int, frame: Any) -> None:
         stop.set()

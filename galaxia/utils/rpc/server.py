@@ -9,6 +9,9 @@ only.
                                                         request already read answered (`wait` seconds at most), every
                                                         later one Unavailable; then the connections closed
     Server.running(lane)                                the request being answered in a lane now (to stop it: `stop`)
+    Server.adopt(sock, buffered)                        a connection accepted elsewhere, served
+    Server.incoming(link, header, body) / .ended(link)  a message of a connection that speaks another protocol, made
+                                                        a request; that connection's end
     current()                                           the request being answered on this thread: its `stopped()`,
                                                         `key`, `lane`, `caller`, its connection (`link`: a call back)
     Request                                             one request: header, body, args (parsed once, when first read)
@@ -545,19 +548,37 @@ class Server:
                 time.sleep(ACCEPT_TICK)
                 continue
             sock.settimeout(None)
-            link: Optional[Link] = None
-            with self._lock:
-                full = len(self.links) >= self.max_connections or self.stopping
-                if not full:
-                    link = Link(sock, requests=self._incoming, closed=self._closed, name=self.name,
-                                body_limit=self.body_limit)
-                    link.data["pending"] = {}
-                    self.links.add(link)
-                    self.stats["connections"] += 1
-            if link is None:
-                sock.close()
-                continue
-            link.start()
+            self.adopt(sock)
+
+    def adopt(self, sock: socket.socket, buffered: bytes = b"") -> Optional[Link]:
+        """A connection accepted elsewhere -- its first bytes read already (`buffered`), by what told it apart from a
+        protocol of another kind -- served as one accepted here: its Link, or None where it is refused (the server
+        full, or stopping: closed)."""
+        link: Optional[Link] = None
+        with self._lock:
+            full = len(self.links) >= self.max_connections or self.stopping
+            if not full:
+                link = Link(sock, requests=self._incoming, closed=self._closed, name=self.name,
+                            body_limit=self.body_limit, buffered=buffered)
+                link.data["pending"] = {}
+                self.links.add(link)
+                self.stats["connections"] += 1
+        if link is None:
+            sock.close()
+            return None
+        link.start()
+        return link
+
+    def incoming(self, link: Any, header: Header, body: bytes) -> None:
+        """A message read on a connection of another's making -- one told apart from frames elsewhere, which speaks
+        another protocol (the context service's clients of before) -- handled as one read on a connection of its own:
+        `link` has what a Link has of it (`send`, `close`, `closed`, `data`: its hello, said for it)."""
+        link.data.setdefault("pending", {})
+        self._incoming(link, header, body)
+
+    def ended(self, link: Any) -> None:
+        """Such a connection ended: its requests told their client hung up."""
+        self._closed(link)
 
     def _closed(self, link: Link) -> None:
         with self._lock:

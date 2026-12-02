@@ -3,13 +3,14 @@ a lock; requests of its own numbered and their answers waited for; what the othe
 connections, the client's, and a pool's front (both ways: its clients', and its workers') are each a Link. Standard
 library only.
 
-    Link(sock, requests=, answers=, closed=)
+    Link(sock, requests=, answers=, closed=, buffered=)
         requests(link, header, body)   what the other side asks, as it is read (its reader's thread: quick, or handed
                                        on): a request (its header has "op") or a cancel ({"cancel": id}); none given:
                                        each request answered Refused
         answers(link, header, body)    each answer as it is read, raw (a front's); none given: matched to the request
                                        of its id (`ask`, `wait`)
         closed(link)                   told once it has ended, either way
+        buffered                       its first bytes, read already by whatever told it apart from another protocol
     link.ask(op, body, key=, lane=, tell=) -> Waiting   a request sent (Lost: the connection has ended)
     link.wait(waiting, timeout)    its next message: (header, body) -- the answer, an error, or a feed's next; a lost
                                    connection is an error of the kind "lost"; queue.Empty after `timeout`
@@ -47,12 +48,13 @@ class Link:
     def __init__(self, sock: socket.socket, *, requests: Optional[Callable[["Link", Header, bytes], None]] = None,
                  answers: Optional[Callable[["Link", Header, bytes], None]] = None,
                  closed: Optional[Callable[["Link"], None]] = None, name: str = "rpc",
-                 body_limit: int = frames.BODY_LIMIT):
+                 body_limit: int = frames.BODY_LIMIT, buffered: bytes = b""):
         frames.tune(sock)
         self.sock = sock
         self.name = name
         self.requests, self.answers, self.closed_then = requests, answers, closed
         self._reader = frames.Reader(sock, body_limit)
+        self._reader.buf += buffered                # what was read of it already (a connection told apart first)
         self._writing = threading.Lock()
         self._state = threading.Lock()
         self._ids = itertools.count(1)

@@ -5,10 +5,11 @@ as data -- running.py starts them through the supervisor, from one place. Standa
                  a long-running process serving `socket` (python -P -m <run> --home H --socket S): its name in the
                  supervisor; what must answer before it starts (`needs`, other services' names); its restart rule and
                  its stop's grace; its log, in the home's logs/; `pool`: run as a pool's front and workers
-    Pool(workers, key, idle)
+    Pool(workers, key, idle, front)
                  `workers` processes of the service's `run`, behind a front on its socket (front.py): a request goes
                  to the worker its header's `key` field is held by, else the least busy, and the key stays there while
-                 it is active (`idle` seconds after its last answer)
+                 it is active (`idle` seconds after its last answer); `front`, the module run as the front (a service's
+                 own front, made of front.py's Front: the context service's takes its clients of before too)
     Job(name, run, log)
                  one-off work through the supervisor (python -P -m <run> <args>), its output in its log
     socket_path(home, name)   a socket's path in the home's run/, or -- too long for a socket -- in the temporary
@@ -26,11 +27,15 @@ from galaxia.core import home as homes
 SOCKET_MAX = homes.SOCKET_MAX
 
 
+FRONT = "galaxia.core.services.front"
+
+
 @dataclass(frozen=True)
 class Pool:
     workers: int = 4
     key: str = "key"            # the header's field a request is routed by (rpc's "key": a group)
     idle: float = 600.0         # a key with nothing in flight this long is let go of: its next request may go elsewhere
+    front: str = FRONT          # the module run as its front: core's, or a service's own made of it (front.py's Front)
 
 
 @dataclass(frozen=True)
@@ -48,7 +53,8 @@ class Service:
     env: Dict[str, str] = field(default_factory=lambda: {})     # more of its environment
     start_wait: float = 10.0    # how long `ensure` waits for one it started to answer
     stop_order: int = 0         # the supervisor's: at its end, the lowest stopped first
-    client: bool = False        # given a supervisor token of its own (a pool's front always is)
+    client: bool = False        # given a supervisor token of its own (a pool's front always is; its workers where
+    #                             this says so: what starts jobs through the supervisor)
 
     @property
     def log_name(self) -> str:
