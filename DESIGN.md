@@ -6230,6 +6230,103 @@ before the move of 2026-11-01 (every stay ended at their last read) keep their n
   `ensure`s, `galaxia start`/`status` from the declared list (22.3); a caller's identity checked (22.4); calls back
   through a pool's front (none needs them: the agent service is not pooled).
 
+##### As built (22.2)
+
+Landed 2026-12-02, live with `--all-services` (below). The context service runs on `utils/rpc` and `core/services`.
+
+- **The interface**, protocols/'s first file: `galaxia/agents/protocols/context.json`, context 1.0, its clients
+  generated beside it (`context_client.py`: types, the Handlers Protocol, Client, AsyncClient; `context_client.ts`),
+  tests/test_rpc.py's `--check` holding them to it. Its ops are every live one, keyed by the group (`group`, the wire's
+  `gatherer` of before taken by legacy.py alone): rewrite, context, compaction, read, latest, locate, insert, withdraw,
+  measured, counted, gap, build, open, event_types, add_event_type, init, claim (execution's from 22.6), `hung_up`
+  (not ordered); the change feed, `follow` (a feed) and `changed` (a tell); and the read log read back, `tasks`,
+  `reads` and -- beside the plan's two, as what one read held is read too -- `read_items`. Dropped, nothing sending
+  them: `old_tables`, `migrated`, `insert`'s per-event `at` (and the manager's and the store's functions behind them).
+  `hung_up` stays an op, not a cancel: a harness that hangs up still waits for its answer, whose `inserted` it
+  withdraws. A call's events are declared a list of anything, each an Event checked as it is stored (the interface's
+  check of 2,000 events as records took 5.7 ms a call); a model call's loose fields (limit, preamble, process, run,
+  measured) are `any`, read as before, so a rewrite never fails; every answer record carries `error` and
+  `error_kind`, which is how a client that never raises says an rpc error.
+- **The service**: `context/service.py` declares it -- Service("context", socket run/context.sock, needs the log
+  service, restarted always, its workers given supervisor tokens), a Pool of `[context] workers` (4 by default; the
+  settings' `workers`), keyed by the group, idle 600 s, its front the context's own (legacy.py) -- and its jobs (build,
+  check). A worker is `core/services/process.main` serving `ops.py`'s Ops (the worker's Server, one handler per op,
+  by the interface's names) in ContextLanes: today's lanes exactly -- a group and its values of its identifying
+  properties, the records lane beside a session's, the group-wide hold (the basis is the group's identifying names,
+  UNKNOWN while it has no database, so asked again as before) -- and after each request a transaction left open
+  committed and a slow request logged, as before. A read waits on rpc's `stopped()`: its client hanging up or
+  cancelling, or `hung_up` (`Server.running(lane).stop()`). `ensure(home, client)` is the agent service's;
+  `galaxia restart --context` stops the pool (front, then workers) and ensures it again; a hook with no service named
+  (`galaxia <harness>` from a shell) ensures it through the home's supervisor where one runs, else answers
+  `{"error"}`: the stdio fallback is gone, and with it AgClients (one connection serves every group).
+- **Jobs** (`context/jobs.py`, from worker/jobs.py): a policy's job is the supervisor's (`run_job`, listed by
+  `galaxia status` while it runs, its exit collected by a thread, its output in logs/jobs/context-<job>.log) where the
+  process holds a supervisor token -- the workers do -- else a process of its own (a test, a command run outside the
+  platform), its output in the same log.
+- **The change feed**: `follow` and `changed` keyed by one hub ("home") and not ordered, so the pool's front sends
+  every follower and every change to one worker, whose Hub (feed.py) tells them; `feed.changed` is a tell over one
+  connection a process keeps (no connection a change). A worker that stops ends its feeds, and the agent service's
+  ContextFollower follows again; the front's stop waits for no feed.
+- **The read log read back**: `context/history.py` is the SQL the view read of the context side's own tables (tasks,
+  builds, reads and their sums, boundary checks, usage, a read's items), moved from view/tasks.py and reads.py; the
+  ops answer it, and the view reads through it in its own process until 22.4 asks the service (its answers the same:
+  the view's tests unchanged). `tasks` is given the group's agents by its caller (organization's to know).
+- **The callers**, on the generated clients: the hooks, their records' Outbox (an insert failing `lost`, `timeout`
+  or `unavailable` sent again) and session files (`calls/reach.py`: the AsyncClient over a transport whose calls
+  never raise, a read answered "lost" told as a gap at once, or after the next answer where the service is gone);
+  pi's and opencode's plugins (`calls/reach.ts`, the same in Node); the agent service (core/services' `ensure`) and
+  its ContextFollower; `runtime/builds.py` (the threads' client).
+- **The clients of before**, for one release (`legacy.py`): the context's pool front (core's Front) tells a
+  connection apart by its first line -- a hello is the protocol's; anything else is JSON lines, each request's head
+  rewritten (`{"id", "op", "gatherer"` to `{"group"`: the history never parsed), routed by its group as frames are, to
+  the same workers' lanes, and each answer made a line (its id put in); `ping`, `follow` and `changed` of before in
+  their own shapes. Forwarders, nothing importing them: `server.py` (the router's spec, should a supervisor start it
+  again before the agent service replaces it: the service in one process, frames and lines), `worker/` (the router's
+  workers, `-m galaxia.agents.context.worker`: lines over stdio) and `worker/jobs.py` (an old worker's jobs).
+  tests/context_before/ keeps the clients of before, verbatim, which tests/test_context_service.py drives against
+  the service.
+- **Core and rpc**, generic: `Pool.front` (a service's own front); a pooled service's workers get supervisor tokens
+  where it says (`client`); `ensure` replaces a process of the service's name its declaration did not start (the
+  router of before, under "context"); the front places a key by load -- the fewest requests in flight but feeds, then
+  the fewest keys answered in the last minute, then the least time its answers took, then the fewest keys (the
+  change feed's key, told things alone, no longer counted as a group); `process.main`'s `served`; rpc's
+  `Link(buffered=)` and `Server.adopt`, `incoming`, `ended`.
+- **Logs**, each line once: what a request came to in its group's server.log (agents/logs/groups/<g>/, no copy on
+  stderr), the front's lines in logs/context.log, each worker's in logs/context-<n>.log, jobs' in logs/jobs/.
+- **The same context** for every call: on a copy of the user's home (VACUUM INTO, two APFS clones, the context model
+  replaced by a class that fails at once), 96 calls rebuilt from the read log -- the last three reads of the 16
+  channels read most lately (6 groups), each as its hook sends it (the conversation's events up to the read's row,
+  re-sent whole: 0.8 MB median, 1.7 MB the most; its cwd, limit, preamble, process and run) as a `rewrite`, and the
+  same as a `context` read -- through today's router and worker (main at a559e228) and through the new pool: all 96
+  answers identical (context items, read ids, notes, tokens, budget, sent_tokens, basis, uncounted, inserted), once
+  each copy's own path, which the guide's text names, is taken as one. In time, the same calls one at a time: a
+  rewrite 119.6 -> 93.4 ms, a context read 151.9 -> 106.8 ms (medians).
+- **Per call**, old and new interleaved round by round on scratch homes of their own (a hook's client of each, a
+  fresh pool for each workload, no build or check; medians of 6 rounds, each a session more in each group): one group
+  12.8 -> 11.8 ms; four groups calling at once 17.2 -> 17.9 ms; a 160 KB history 9.6 -> 8.5 ms, 1.6 MB 75.5 -> 58.0
+  ms (the front passes a body on unread, where the router forwarded each line once it had it whole); eight groups
+  calling at once 25.0 -> 67.0 ms with the default 4 workers -- two groups' calls in each interpreter -- and 25.2 ->
+  23.8 ms with `[context] workers = 8`. The pool of 4 is the plan's choice; a home with more groups calling at the
+  same moment sets `[context] workers`.
+- **A worker killed mid-call** (stopped, a call sent it, then killed): the call answered "lost" at once, its gap
+  logged in the read log (its run with it), the next call answered by a worker, the one killed started again.
+- **The update rehearsed** on a scratch home: main at a559e228 running -- the supervisor, its log service, agent
+  service, web server and router -- with an agent (the stub) in a terminal, a plugin of before (ag_client.ts in Node)
+  and a relay's client of before (ag_client.py) each calling every 0.4 s; the tree checked out at this change, and
+  `galaxia restart --agents --context --hooks --web` run from it (1.0 s): the supervisor and the agent's process the
+  same, the router and its worker gone, the front and 4 workers running (`galaxia status` lists them); the clients of
+  before answered every call before and after, and each but one in the second the socket changed hands (refused, the
+  harness's own messages sent, as at any restart of the context server), and a client of now's every call.
+- **Tests**: tests/test_context_service.py (from test_context_server.py: a pool under a scratch supervisor, groups
+  spread, the log service down, a build asked, a gap, the service gone and found again, a worker killed mid-call,
+  `hung_up`, and the clients of before in Python and TypeScript, the change feed of before and of now); the context
+  side's tests through tests/context_lines.py (the ops asked as the clients of before ask, in the test's process; a
+  stand-in of before taking typed calls; a test's own service) and tests/context/ts/typed.ts; pyright strict on the
+  new modules.
+- **Left**: legacy.py and the forwarders, after a release; `galaxia start`/`status` from the declared list and the
+  agent and log services on core/services (22.3); the view asking `tasks`, `reads` and `read_items` (22.4); claim to
+  execution (22.6).
+
 ##### As built (22.6, the policies' part)
 
 Landed 2026-12-02, live with `--context` (the built-in is named by its name, `proactive_context_manager`, so no home's
