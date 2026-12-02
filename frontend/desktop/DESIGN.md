@@ -171,7 +171,11 @@ A native view is drawn above the page's HTML, so anything the platform draws ove
   page counts that as nothing over it (frontend/compositor/src/features/apps/native.ts, while a drag of the page's own
   goes on). Until then it counted as covered, and the page was hidden under a still picture of it: a picture at the
   pane's new size came only some 300-400 ms after each change (`restill`), so all through a drag the pane showed an
-  older one -- cut short as the pane shrank, stretched, or with nothing past it as it grew. Shown, the page doesn't
+  older one -- cut short as the pane shrank, stretched, or with nothing past it as it grew. The panels' frames keep
+  their sizes while the pointer moves (frontend/compositor/src/core/page/held-frames.ts: a frame resized at every move
+  cost the platform's page every second or third frame), so the page is placed where its frame will be, its box's
+  place, stretched as much as the frame will have grown -- the Browser's screen stretches with its frame -- and stays so
+  as the frame takes its size, till its panel tells where the screen is now. Shown, the page doesn't
   take the drag: the Mac sends a drag's moves and its release to the view the button went down in, the platform's
   page, wherever the pointer goes (checked with a real pointer, 2026-12-02: the page over the pane heard nothing). A
   picture of a covered page whose pane changes size (`restill`) is drawn at its own size, from the screen's top left,

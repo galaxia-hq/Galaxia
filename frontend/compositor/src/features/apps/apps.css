@@ -21,6 +21,12 @@
   border: 0;
   background: var(--surface);
 }
+/* its frame HELD AT ITS SIZE while a bar beside it is dragged (core/page/held-frames.ts): cut short where the bar comes
+   over it, the frame's own colour where the bar moves away from it -- till the pointer rests, or the drag ends */
+.app-pane.frames-held {
+  overflow: clip;
+  background: var(--surface);
+}
 /* its × (host.ts): over its frame's top right corner -- its panel closed, the app left open -- the same × as an actor
    pane's (core/page/base.css's icon button, var(--ib)), 6px in; over the app's own page, so on a little of the panel's surface.
    A panel's bars along its top keep that corner clear (frontend/packages/kit/src/galaxia.js's --ag-corner: 40px). */

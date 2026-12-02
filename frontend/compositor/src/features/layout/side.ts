@@ -4,6 +4,7 @@
 // sliding out when wanted. Every actor full screen is the Monitor (apps/monitor: the overlay slot's app), opened and
 // closed by the top bar's button (or Esc, or an actor picked there) -- whether it was open kept with the list's shape, so
 // a reload opens it again. Under it, the panes stay as they are: their terminals not resized, nor typed into.
+import { holdWhileMoving } from "../../core/page/held-frames";
 import { followPress } from "../../core/page/press-drag";
 import * as prefs from "../../core/prefs";
 import * as store from "../../core/store/layout";
@@ -63,10 +64,17 @@ function widthGrip(
     const box = document.getElementById("panes")!;
     grip.classList.add("on");
     box.classList.add("resizing"); // the frames let the pointer by while it drags
+    // the list's frame and the work area's keep their sizes while the pointer moves, each taking its box's once it
+    // rests or the drag is over (core/page/held-frames.ts)
+    const frames = holdWhileMoving(() => document.querySelectorAll<HTMLIFrameElement>(".layout iframe"));
     // (over however the drag ends: followPress)
     followPress(grip, ev, {
-      move: (e) => set(at(e.clientX)),
+      move: (e) => {
+        frames.moving();
+        set(at(e.clientX));
+      },
       end: () => {
+        frames.end();
         grip.classList.remove("on");
         box.classList.remove("resizing");
         prefs.setText(key, String(parseInt(node.style.getPropertyValue(prop)) || ""));

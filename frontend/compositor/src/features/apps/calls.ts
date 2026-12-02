@@ -51,6 +51,7 @@ export const ANSWERS: Record<string, Answer> = {
     if (!desktop()) throw new Error(`${p.app.label} shows no native page here: only in the desktop app`);
     const place = a.place as NativePlace | null;
     p.native = place && typeof place.target === "string" ? place : null;
+    p.nativeFor = { w: p.frame.clientWidth, h: p.frame.clientHeight };
     if (p.native) nativePanes.add(p);
     else nativePanes.delete(p);
     nativeSoon();

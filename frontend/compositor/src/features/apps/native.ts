@@ -3,6 +3,7 @@
 // -- the panel's place offset by its frame's, clipped to it -- and whether something of the platform's is over it (at
 // some point of it, the frame isn't on top: a menu, a hover card, Settings), told the desktop app, which keeps each
 // page there, or a still picture of it while it is covered (drawn by the panel: AppPane's `still`).
+import { frameBox, frameHeld } from "../../core/page/held-frames";
 import { pressDragging } from "../../core/page/press-drag";
 import type { AppPane } from "./host";
 
@@ -123,20 +124,26 @@ function nativeFrame(): void {
     const p = pane.native,
       f = pane.frame;
     if (!p || !f.isConnected || !f.checkVisibility()) continue;
-    const r = f.getBoundingClientRect();
-    const fx = r.left + f.clientLeft,
-      fy = r.top + f.clientTop;
-    const x0 = Math.max(fx, fx + p.x),
-      y0 = Math.max(fy, fy + p.y);
-    const x1 = Math.min(fx + f.clientWidth, fx + p.x + p.w),
-      y1 = Math.min(fy + f.clientHeight, fy + p.y + p.h);
+    // Where the frame's page is laid out (its frame held at its size while a bar is dragged, where it will be: its
+    // box's place: core/page/held-frames.ts), and the page's place in it as much larger as the frame has grown since the
+    // panel told it -- the place of a native page stretches with its frame (a Browser's screen, under its bars) -- so
+    // the page follows its pane as the bar goes, and stays at its size as the frame takes it, till the panel tells
+    // where it is now.
+    const fb = frameBox(f),
+      dw = fb.w - (pane.nativeFor.w || fb.w),
+      dh = fb.h - (pane.nativeFor.h || fb.h);
+    const x0 = Math.max(fb.x, fb.x + p.x),
+      y0 = Math.max(fb.y, fb.y + p.y);
+    const x1 = Math.min(fb.x + fb.w, fb.x + p.x + p.w + dw),
+      y1 = Math.min(fb.y + fb.h, fb.y + p.y + p.h + dh);
     if (x1 - x0 < 2 || y1 - y0 < 2) continue;
     let covered = p.covered || floatsOver(x0, y0, x1, y1);
     // A frame letting the pointer by while a bar between panels, or the list's edge, is dragged (core/page/press-drag.ts;
     // .work[data-resizing], .panes.resizing) is never what a point's look finds, but what holds it, under it -- its pane,
     // the work area -- which covers nothing. So its page stays over its pane as the bar goes, resized with it as a
     // window's page is, rather than hidden under a picture of it; what is over the frame is still found (anything else).
-    const passes = pressDragging() && getComputedStyle(f).pointerEvents === "none";
+    // The same for a frame held at its size meanwhile (core/page/held-frames.ts): past it, its pane's box is found.
+    const passes = (pressDragging() && getComputedStyle(f).pointerEvents === "none") || frameHeld(f);
     for (let i = 0; i < GRID && !covered; i++)
       for (let j = 0; j < GRID && !covered; j++) {
         const hit = document.elementFromPoint(x0 + ((x1 - x0) * (i + 0.5)) / GRID, y0 + ((y1 - y0) * (j + 0.5)) / GRID);

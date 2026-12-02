@@ -105,17 +105,20 @@ const pagesOf = (app: ElectronApplication) =>
       .map((v) => ({ url: (v as Electron.WebContentsView).webContents.getURL(), visible: v.getVisible(), bounds: v.getBounds() }));
   });
 const panel = (page: Page) => page.locator(".app-pane[data-app=browser]");
-/** Where the Browser's screen is in the window: its panel's frame, and the screen in it. */
+/** Where the Browser's screen is laid out in the window: in its panel's box -- all of which its frame fills, but while
+ * the pointer drags a bar beside it: the frame held at its size then, till the pointer rests (the page's
+ * core/page/held-frames.ts), its screen laid out where it will be -- with the room its own bars take round it in its
+ * frame (its screen stretches with the frame, under its bars). */
 async function screenOf(page: Page) {
-  const f = await panel(page).locator("iframe").evaluate((el) => {
+  const b = await panel(page).evaluate((el) => {
     const r = el.getBoundingClientRect();
-    return { x: r.left + el.clientLeft, y: r.top + el.clientTop };
+    return { x: r.left + el.clientLeft, y: r.top + el.clientTop, w: el.clientWidth, h: el.clientHeight };
   });
   const s = await panel(page).frameLocator("iframe").locator(".bw-stage").evaluate((el) => {
     const r = el.getBoundingClientRect();
-    return { x: r.left, y: r.top, w: r.width, h: r.height };
+    return { left: r.left, top: r.top, right: innerWidth - r.right, bottom: innerHeight - r.bottom };
   });
-  return { x: f.x + s.x, y: f.y + s.y, width: s.w, height: s.h };
+  return { x: b.x + s.left, y: b.y + s.top, width: b.w - s.left - s.right, height: b.h - s.top - s.bottom };
 }
 /** The page at `url` shown over the Browser's screen, as large as it is now, within `wait` ms: its view's place. */
 async function over(app: ElectronApplication, page: Page, what: string, url = site, wait = 10_000) {

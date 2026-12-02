@@ -125,8 +125,11 @@ export class AppPane {
   /** The theme it is told: an agent pane's and an app of Galaxia's own's with how an actor at work is drawn (the system
    * tier's ui.theme; the Monitor's cards). */
   private readonly themeNow = (): AgTheme => (this.agentPane || this.app.first_party ? paneTheme() : theme());
-  /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
+  /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates; and
+   * the frame's size as it was told it -- the size its panel had laid itself out at (features/apps/native.ts: the page
+   * stretched as much as the frame has grown since, till the panel tells where it is now). */
   native: NativePlace | null = null;
+  nativeFor = { w: 0, h: 0 };
   /** MINIMIZED, as the layout last said (`minimized`), and whether it can be; its small form's height. */
   private mini = false;
   private compactPx: number = COMPACT.first;

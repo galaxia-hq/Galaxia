@@ -182,14 +182,18 @@ async function round(url) {
       }
       await page.mouse.up();
     }
-    // the pane beside closed (its ×, in its Chat's head), then a in a tab of its own: two tabs, switched between
-    await page
-      .locator("#panes > .pane")
-      .nth(1)
-      .frameLocator("iframe.app-frame")
-      .locator(".pane-close")
-      .click();
-    await page.locator("#panes > .pane").nth(1).waitFor({ state: "detached" });
+    // the pane beside closed (its ×, in its Chat's head), then a in a tab of its own: two tabs, switched between (the
+    // click made again if it was not taken: the panels' frames take their panes' sizes as the drag ends -- held at their
+    // own while it went: core/page/held-frames.ts -- and one made as Chat's is laid out anew can miss its ×)
+    const beside = page.locator("#panes > .pane").nth(1);
+    await taken(
+      () =>
+        beside.frameLocator("iframe.app-frame").locator(".pane-close").click(),
+      () =>
+        beside
+          .waitFor({ state: "detached", timeout: 3000 })
+          .then(() => true, () => false),
+    );
     await row(a).click();
     await drawnAfter(page, key(a), 0);
     await page.waitForTimeout(800);
