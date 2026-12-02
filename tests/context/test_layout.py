@@ -467,6 +467,7 @@ class LaunchTest(unittest.TestCase):
                 top = module.split(".")[0]
                 self.assertNotIn(top, HARNESS_SIDE + AG_SIDE, f"{rel(path)} imports {module}")   # found, or run
                 if top == "galaxia" and not module.startswith(("galaxia.agents.context.settings",   # (its config.toml
+                                                                      "galaxia.agents.model.settings",     # and
                                                                       "galaxia.core")):    # the home's paths: core's
                     self.assertIn(module, ("galaxia.agents", "galaxia.agents.harnesses",            # read by the settings
                                            "galaxia.agents.harnesses.launching"), rel(path))     # alone: step 20c)

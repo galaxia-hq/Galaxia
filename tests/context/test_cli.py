@@ -208,7 +208,7 @@ class Harnesses(WithPlugins):
         self.assertIn("context_sources = []", open(os.path.join(self.home, "groups", "z" + ".toml")).read())
         main.prepare_group("z", "proactive_context_manager", [],
                            none=True)                           # the same again: fine
-        with self.assertRaisesRegex(main.AgError, "exists with pollers -"):
+        with self.assertRaisesRegex(main.AgError, "exists with context sources -"):
             main.prepare_group("z", None, ["file_changes"])
 
     def test_a_harness_may_not_take_one_of_ag_s_own_names(self):
@@ -216,7 +216,7 @@ class Harnesses(WithPlugins):
             self.add_harness(name)
             code, _, err = self.run_ag("--dry-run", "codex", "hi")          # any command: the config is refused
             self.assertEqual(code, 1, name)
-            self.assertIn(f"[harnesses.{name}]: {name} is ag's own command", err)
+            self.assertIn(f"[harnesses.{name}]: {name} is a galaxia command", err)
             with open(config.path()) as fh:
                 text = fh.read()
             with open(config.path(), "w") as fh:
@@ -316,11 +316,11 @@ class Options(WithPlugins):
         self.add_harness("echo")
         code, out, err = self.run_ag("--dry-run", "echo", "hi")
         self.assertEqual(code, 0, err)
-        self.assertIn("ag: echo set up\nag: gatherer default", err)
+        self.assertIn("galaxia: echo set up\ngalaxia: group default", err)
         quiet = self.run_ag("--dry-run", "--quiet", "echo", "hi")
         self.assertEqual(quiet[:2], (0, out))
         self.assertNotIn("set up", quiet[2])
-        self.assertNotIn("gatherer default", quiet[2])
+        self.assertNotIn("group default", quiet[2])
         self.assertIn("no LLM model set", quiet[2])                         # a warning is not a note
 
     def test_a_channel_is_handed_to_the_launcher(self):
@@ -355,7 +355,7 @@ class Options(WithPlugins):
         self.assertEqual(self.run_ag("--dry-run", "--group", "a/b", "pi")[0], 1)
         code, _, err = self.run_ag("--dry-run", "--group", ".", "--policy", "proactive_context_manager", "pi")
         self.assertEqual(code, 1)
-        self.assertIn("--gatherer .", err)
+        self.assertIn("--group .", err)
         self.assertEqual(self.run_ag("--nope", "pi")[0], 1)
 
 
@@ -607,8 +607,8 @@ class Reference(unittest.TestCase):
     def test_every_command_is_listed(self):
         from galaxia.cli import usage
         text = " ".join(c for c, _ in usage.COMMANDS) + " " + " ".join(o for o, _ in usage.OPTIONS)
-        for command in config.RESERVED:
-            self.assertIn(command if command != "help" else "--help", text, command)
+        for command in config.RESERVED:         # (`galaxia config groups` the home's `gatherers`)
+            self.assertIn({"help": "--help", "gatherers": "groups"}.get(command, command), text, command)
 
     def test_every_environment_variable_read_is_listed(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(main.__file__)))
@@ -617,8 +617,8 @@ class Reference(unittest.TestCase):
             for name in names:
                 if name.endswith((".py", ".ts")):
                     text = open(os.path.join(dirpath, name), encoding="utf-8").read()
-                    read |= set(re.findall(r"(?:environ(?:\.get)?\(?\[?|process\.env\.|process\.env\[)\s*[\"']?(AG_[A-Z_]+)", text))
-                    read |= set(re.findall(r'^[A-Z_]*ENV\s*=\s*"(AG_[A-Z_]+)"', text, re.M))
+                    read |= set(re.findall(r"(?:environ(?:\.get)?\(?\[?|process\.env\.|process\.env\[)\s*[\"']?(GALAXIA_[A-Z_]+)", text))
+                    read |= set(re.findall(r'^[A-Z_]*ENV\s*=\s*"(GALAXIA_[A-Z_]+)"', text, re.M))
         listed = {name for name, *_ in config.ENVIRONMENT}
         listed |= {name for h in harnesses.HARNESSES.values() for name, *_ in h.environment}
         self.assertEqual(read - listed, set())

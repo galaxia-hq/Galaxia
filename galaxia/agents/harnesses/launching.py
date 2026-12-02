@@ -286,8 +286,8 @@ def contract_problems(adaptor: str, group: Optional[str], home: str, policy: Opt
     if asked.get("llm_problem"):
         raise LaunchError(asked["llm_problem"])
     if not asked.get("model", True) and warn:
-        warn("no LLM model set: the Gatherer's calls will fail until one is -- "
-             "`ag model gemini/gemini-3.8-flash`, say (or GALAXIA_LLM_MODEL)")
+        warn("no LLM model set: the context model's calls will fail until one is -- "
+             "`galaxia config model gemini/gemini-3.8-flash`, say (or GALAXIA_LLM_MODEL)")
     types = {t["name"]: t for t in asked["event_types"]}
     declared = adaptor_declarations(adaptor)
     adaptor_name = declared.get("name") or adaptor
@@ -421,7 +421,7 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
     env["PYTHONPATH"] = with_pylib(env.get("PYTHONPATH"))
     if env.pop("GALAXIA_GROUP", None):
         # The harness's setup falls back on it; launched here, the group is the run's alone.
-        notes.append("GALAXIA_GROUP is ignored here (it is not passed on): use --gatherer, or [start] group")
+        notes.append("GALAXIA_GROUP is ignored here (it is not passed on): use --group, or [start] group")
     run.env = env
     run.command = [os.path.expanduser(str(c)) for c in section["command"]]
     if not run.command:

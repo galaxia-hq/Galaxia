@@ -190,7 +190,7 @@ def start_alone(started: Any, group: GroupId, cwd: str, harness: HarnessName, pe
         actions.insert(group, [event])
     except (RuntimeError, OSError, ValueError) as exc:
         started.discard(channel)
-        raise GroupError(f"ag couldn't record it ({exc}). Nothing was started.") from None
+        raise GroupError(f"Galaxia couldn't record it ({exc}). Nothing was started.") from None
     return made
 
 
@@ -316,11 +316,11 @@ class Groups:
             if events:
                 actions.insert(to, events)                # ag first: what the policy reads
         except (RuntimeError, OSError, ValueError) as exc:
-            raise GroupError(f"ag couldn't make the move ({exc}). Nothing changed.") from None
+            raise GroupError(f"Galaxia couldn't make the move ({exc}). Nothing changed.") from None
         got = _members(to)
         missed = [c for c in moving if c not in got]
         if missed:
-            raise GroupError(f"ag didn't move {', '.join(missed)}. Nothing else changed.")
+            raise GroupError(f"Galaxia didn't move {', '.join(missed)}. Nothing else changed.")
         _rows(group, to, items)
         self.application.groups_changed(AgentsMoved(     # (the instances closed: their own agents the host re-points)
             source=group, group=to, items=tuple(items), agents=tuple(moving), apps=tuple(moved_apps),
@@ -415,10 +415,10 @@ class Groups:
             if events:
                 actions.insert(to, events)                # ag first: what the policy reads
         except (RuntimeError, OSError, ValueError) as exc:
-            raise GroupError(f"ag couldn't make the merge ({exc}). Nothing changed.") from None
+            raise GroupError(f"Galaxia couldn't make the merge ({exc}). Nothing changed.") from None
         missed = [c for c in channels if c not in _members(to)]
         if missed:
-            raise GroupError(f"ag didn't move {', '.join(missed)}. Nothing else changed.")
+            raise GroupError(f"Galaxia didn't move {', '.join(missed)}. Nothing else changed.")
         moved = [i.id for i in insts if i.id not in folds]
         _rows_all(group, to)
         self.application.groups_changed(GroupMerged(     # (the instances closed: their own agents the host re-points)
@@ -455,9 +455,9 @@ class Groups:
         try:                                              # ag runs it under a group of the home's: the one it leaves
             actions.insert(group, [event])
         except (RuntimeError, OSError, ValueError) as exc:
-            raise GroupError(f"ag couldn't make the change ({exc}). Nothing changed.") from None
+            raise GroupError(f"Galaxia couldn't make the change ({exc}). Nothing changed.") from None
         if channel not in _members(to):
-            raise GroupError(f"ag didn't take it out of {group}. Nothing else changed.")
+            raise GroupError(f"Galaxia didn't take it out of {group}. Nothing else changed.")
         _rows(group, to, items)
         self.application.groups_changed(AgentsMoved(     # the apps it used that stay: their group's, not its own
             source=group, group=to, items=tuple(items), agents=(channel,), apps=tuple(moved)))

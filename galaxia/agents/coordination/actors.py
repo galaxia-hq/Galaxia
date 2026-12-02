@@ -167,7 +167,7 @@ class Coordination:
             actions.insert(under, events)
         except (RuntimeError, OSError, ValueError) as exc:
             self.started.discard(ch)
-            raise reaching.CoordinationError(f"ag did not take it: {exc}; nothing was started") from None
+            raise reaching.CoordinationError(f"Galaxia did not take it: {exc}; nothing was started") from None
         with self.lock:
             self.marked[ch] = role
         return row

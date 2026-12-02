@@ -18,11 +18,11 @@ What a call returns: its text; a JSON object or list, parsed, when its text is o
 it to look at it); several parts, a list of them. A refusal or a failed call raises `AppError`, its text the reason.
 
 Who calls is the session the script runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else
-GALAXIA_AGENT (which the platform sets in the sessions it starts). The platform is GALAXIA_PLATFORM's, else the platform
-serving the home names itself there (<home>/platform.json: galaxia/agents/context/platform.py). ag puts this file's folder on
-PYTHONPATH in every session it starts.
+GALAXIA_AGENT (which the platform sets in the sessions it starts). The platform is GALAXIA_PLATFORM's, else the one
+serving the home, as it names itself there (<home>/run/address.json). Galaxia puts this file's folder on PYTHONPATH in
+every session it starts.
 
-Standard library only, and Python 3.8 on: it runs in whatever Python an agent's script runs in, not ag's."""
+Standard library only, and Python 3.8 on: it runs in whatever Python an agent's script runs in, not Galaxia's."""
 
 import base64
 import errno

@@ -47,27 +47,27 @@ DEFAULT_GROUP = "default"
 DEFAULTS: Dict[str, Any] = {"gatherer": DEFAULT_GROUP, "detach_key": DEFAULT_DETACH_KEY}
 #: What [harnesses] says above the harnesses, as ag writes them.
 HARNESSES_HEADER = """
-# The harnesses ag can run: each section a harness's settings, over its class's
+# The harnesses Galaxia can run: each section a harness's settings, over its class's
 # defaults (a built-in harness's class is found by its name). A harness of your
 # own is a section naming its class, `class = "file.py:Class"` (a Harness
-# subclass, the file relative to this folder), and its settings. Before a run ag
-# checks that the event types the adaptor and the gatherer's pollers output are
-# all among the policy's, and refuses to run otherwise.
+# subclass, the file relative to this folder), and its settings. Before a run Galaxia
+# checks that the event types the harness's adaptor outputs are all among the
+# group's policy's, and refuses to run otherwise.
 """
 
 
 #: The environment variables ag and every harness read: (name, "", default, what it does). A
 #: harness's own are its launcher's `environment`. The docs' tables are made from both.
 ENVIRONMENT = (
-    ("GALAXIA_HOME", "", "~/.galaxia", "The home directory: settings, gatherers, logs."),
-    ("GALAXIA_PYTHON", "", "python3", "The Python that runs the Gatherer's server. The Claude Code and Codex "
+    ("GALAXIA_HOME", "", "~/.galaxia", "The home directory: settings, groups, logs."),
+    ("GALAXIA_PYTHON", "", "python3", "The Python that runs the context server. The Claude Code and Codex "
                                  "proxies default to the Python they run in."),
-    ("GALAXIA_LLM_MODEL", "", "[context.model] model", "The Gatherer's model."),
-    ("GALAXIA_LLM_URL", "", "[context.model] api_base", "Where the Gatherer's LiteLLM calls go."),
+    ("GALAXIA_LLM_MODEL", "", "[context.model] model", "The context model: the LLM the policies call."),
+    ("GALAXIA_LLM_URL", "", "[context.model] api_base", "Where the context model's LiteLLM calls go."),
     ("GALAXIA_LLM_KEY", "", "the variable key_env names", "The API key for those calls."),
-    ("GALAXIA_GROUP", "", "", "The gatherer, for the Pi extension and the OpenCode plugin when run without "
-                            "`ag`. Ignored under `ag`: use `--gatherer`."),
-    ("GALAXIA_ADAPTOR", "", "set by ag", "The adaptor the Pi extension or OpenCode plugin loads, as "
+    ("GALAXIA_GROUP", "", "", "The group, for the Pi extension and the OpenCode plugin when run without "
+                            "`galaxia`. Ignored under `galaxia`: use `--group`."),
+    ("GALAXIA_ADAPTOR", "", "set by Galaxia", "The adaptor the Pi extension or OpenCode plugin loads, as "
                                     "`\"path.ts:Export\"`."),
     ("GALAXIA_JOB", "", "set by the worker", "The job a worker runs (gatherer, job, id, properties), as JSON: each "
                                         "of its model calls' logs names it, for a platform to show."),
@@ -75,7 +75,21 @@ ENVIRONMENT = (
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
     ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `galaxia actors`, `galaxia apps`, `galaxia tasks` and `galaxia groups` "
                                                 "ask: the one that runs the actor, else the one serving the home "
-                                                "(<home>/platform.json: galaxia/agents/context/platform.py)."),
+                                                "(<home>/run/address.json)."),
+    ("GALAXIA_AGENT_API", "", "socket", "How the platform reaches the agent layer: socket (the agent service's), "
+                                        "in-process or loopback (tests)."),
+    ("GALAXIA_HOOK_RECORD", "", "set by the supervisor", "Where a supervised hook server writes its pid as it "
+                                                         "starts."),
+    ("GALAXIA_APPS_PATH", "", "", "Folders of apps (os.pathsep apart) found besides those installed: an app being "
+                                  "written."),
+    ("GALAXIA_FIRST_PARTY_APPS", "", "", "A folder whose apps count as first party (tests)."),
+    ("GALAXIA_LOG_SOCKET", "", "set by the supervisor", "The home's log service, which writes the log."),
+    ("GALAXIA_CONTEXT_SOCKET", "", "set by the supervisor", "The home's context server."),
+    ("GALAXIA_HOME_INDEX_CHECK", "", "", "1: every answer of the home's index compared with the database's (tests)."),
+    ("GALAXIA_STUB_HARNESS", "", "", "Set: the stub stands in for every harness (tests, test homes); nothing real "
+                                     "runs."),
+    ("GALAXIA_STUB_LOG", "", "", "Where the stub harness writes what it was given (GALAXIA_STUB_HARNESS: tests)."),
+    ("GALAXIA_STUB_DELAY", "", "0", "Seconds the stub harness waits as it ends a turn."),
 )
 
 
@@ -141,7 +155,7 @@ def load() -> Dict[str, Any]:
     start, harnesses = agent_settings.cli(p)     # ConfigError: not TOML, [cli] not a table, its harnesses not tables
     taken = sorted(set(harnesses) & set(RESERVED))
     if taken:
-        raise ConfigError(f"{p}: [harnesses.{taken[0]}]: {', '.join(taken)} is ag's own command "
+        raise ConfigError(f"{p}: [harnesses.{taken[0]}]: {', '.join(taken)} is a galaxia command "
                           f"({', '.join(RESERVED)}); name the harness otherwise")
     from galaxia.agents.harnesses.launching import LaunchError, check_entry
     for name, section in harnesses.items():
