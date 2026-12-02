@@ -1,7 +1,8 @@
 """One request protocol for every service of a home (DESIGN.md, "Step 22", "How it runs: `utils/rpc` and
 `core/services`"): framing, a server with lanes, clients in Python (threads and asyncio) and TypeScript (client.ts),
 and interfaces declared as data with clients generated from them (generate.py). Built from the agent service's link
-(galaxia/agents/api/wire.py) and the context server's worker (its lanes, its hold, `hung_up`). Standard library only;
+(galaxia/agents/api/wire.py, gone since step 22.3: the agent service serves agent_api.json on rpc) and the context
+server's worker (its lanes, its hold, `hung_up`). Standard library only;
 it belongs to no layer: any may import it.
 
 FRAMES (frames.py). Over a Unix socket, both ways, each message is a header line of JSON -- an object -- then the
@@ -28,8 +29,9 @@ major, a minor no newer). `ping` -- answered by the server itself, its hello and
 the hello. A pool's front answers `pool` too (core/services).
 
 SERVING (server.py). `serve(socket, interface, handlers, lanes=...)`: each request checked against the interface
-(Invalid), run in its lane (one lane's in order, lanes side by side), told when its client hangs up, answered; a
-graceful stop. CLIENTS: client.py (`connect`), aio.py (`AsyncClient`), client.ts. INTERFACES: interface.py (the data),
+(Invalid; `check_args=False`: its arguments handed on as they came, a service that types them itself), run in its lane
+(one lane's in order, lanes side by side) -- or, an op declared "inline", on its connection's reading thread, answered
+`later` by whoever does its work -- told when its client hangs up, answered; a graceful stop. CLIENTS: client.py (`connect`), aio.py (`AsyncClient`), client.ts. INTERFACES: interface.py (the data),
 generate.py (`python -m galaxia.utils.rpc.generate <interface.json> [--check]`).
 """
 

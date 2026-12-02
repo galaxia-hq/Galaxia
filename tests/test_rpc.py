@@ -513,6 +513,82 @@ class AsyncTest(Base):
         asyncio.run(main())
 
 
+class InlineTest(unittest.TestCase):
+    """Step 22.3's additions: an op answered on its connection's reading thread and `later`, from another thread (a log
+    service's write, answered by the thread that commits it); an op declared and not served; arguments handed on
+    unchecked; a client refusing a server of another version that did not refuse it."""
+
+    DATA = {"interface": "late", "version": "2.1", "types": {}, "ops": {
+        "queued": {"params": [{"name": "n", "type": "integer"}], "returns": "integer", "inline": True},
+        "loose": {"params": [{"name": "n", "type": "integer"}], "returns": "any"},
+        "someday": {"params": [], "returns": "null", "served": False}}}
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rpc-", dir="/tmp")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.interface = rpc.Interface(self.DATA)
+        self.threads: List[str] = []
+        work: "List[Any]" = []
+        cond = threading.Condition()
+
+        def worker() -> None:                       # (the committing thread: answers what was handed it)
+            while True:
+                with cond:
+                    while not work:
+                        cond.wait()
+                    request, n = work.pop(0)
+                request.answer(n * 2) if n >= 0 else request.fail(rpc.Refused(f"no {n}"))
+        threading.Thread(target=worker, daemon=True).start()
+
+        def queued(n: int) -> Any:
+            self.threads.append(threading.current_thread().name)
+            request = rpc.current()
+            assert request is not None
+            with cond:
+                work.append((request, n))
+                cond.notify()
+            return request.later()
+
+        handlers = {"queued": queued, "loose": lambda n: [n, type(n).__name__]}
+        self.path = os.path.join(self.tmp, "s.sock")
+        self.server = rpc.serve(self.path, self.interface, handlers, check_args=False)
+        self.addCleanup(self.server.stop, 1.0)
+
+    def test_inline_ops_are_answered_later_by_another_thread(self):
+        client = rpc.connect(self.path, interface="late", version="2.0")
+        self.addCleanup(client.close)
+        self.assertEqual([client.call("queued", {"n": i}) for i in range(5)], [0, 2, 4, 6, 8])
+        with self.assertRaisesRegex(rpc.Refused, "no -1"):
+            client.call("queued", {"n": -1})
+        self.assertTrue(all(name.endswith("-read") for name in self.threads), self.threads)   # its reading thread's
+        self.assertEqual(self.server.pending(), 0)
+
+    def test_unchecked_arguments_and_an_op_not_served(self):
+        client = rpc.connect(self.path, interface="late")
+        self.addCleanup(client.close)
+        self.assertEqual(client.call("loose", {"n": "x"}), ["x", "str"])         # (check_args=False: as they came)
+        with self.assertRaisesRegex(rpc.Invalid, "someday is declared, not served yet"):
+            client.call("someday")
+
+    def test_a_client_refuses_a_server_of_another_major_that_did_not_refuse_it(self):
+        with self.assertRaisesRegex(rpc.Mismatch, "serves late 2.1, its client speaks 1.0: they refuse each other"):
+            rpc.Client(self.path, version="1.0", hello={"interface": "late"}, reconnect=False)
+
+    def test_an_interface_s_calls_back_are_its_services_ops(self):
+        data = dict(self.DATA, callbacks={"app": {"doc": "the client's", "ops": {
+            "titles": {"params": [{"name": "group", "type": "string"}, {"name": "all", "type": "boolean",
+                                                                         "default": False, "keyword": True}],
+                       "returns": {"map": "string"}}}}})
+        made = rpc.Interface(data)
+        self.assertEqual(list(made.callbacks["app"]), ["titles"])
+        self.assertTrue(made.callbacks["app"]["titles"].param("all").keyword)
+        with self.assertRaisesRegex(ValueError, "named by its place, after one named alone"):
+            rpc.Interface(dict(data, ops={"x": {"params": [{"name": "a", "type": "string", "keyword": True},
+                                                           {"name": "b", "type": "string"}]}}))
+        with self.assertRaisesRegex(ValueError, "inline, a feed"):
+            rpc.Interface(dict(data, ops={"x": {"params": [], "feed": True, "inline": True}}))
+
+
 class InterfaceTest(unittest.TestCase):
     def test_an_interface_s_faults_are_each_said(self):
         bad = {"interface": "x", "version": "1", "types": {"T": {"union": ["U"]}, "U": {"fields": []}},

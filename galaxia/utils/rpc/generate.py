@@ -1,9 +1,16 @@
 """`python -m galaxia.utils.rpc.generate <interface.json> ... [--check]`: an interface's clients written from its data
-(interface.py's format), where its "generated" says, beside its file -- `python`: its types (TypedDicts, Literals,
-aliases), its errors' classes, its handlers' Protocol (what a server of it implements), a Client (client.py's, its
-calls typed) and an AsyncClient (aio.py's); `typescript`: its types, each op's arguments' type and a client class over
-client.ts's RpcClient, imported by its path. `--check`: exit 1, saying which, where a file is not what the data makes
-now -- a test runs it for every interface of the tree. Standard library only.
+(interface.py's format), where its "generated" says, beside its file -- `python`: its types (TypedDicts of JSON as it
+comes, a number whole or not; Literals; aliases), its errors' classes, its handlers' Protocol (what a server of it
+implements: every op, those not served yet among them), a Protocol of each service its client answers (its
+`callbacks`), a Client (client.py's, its calls typed: each op served) and, for an interface with no calls back, an
+AsyncClient (aio.py's); `typescript`: its types, each op's arguments' type and a client class over client.ts's
+RpcClient, imported by its path -- or, a file given as {"file", "client": false}, its types alone (for a package that
+reads its answers: Chat's backend's of agent_api). An interface whose records or enums have classes of their own
+(`"class": true`: AgentAPI's) names its values module in "generated" (`values`: its Base, plain, typed, new_list,
+new_dict): its records dataclasses, its enums str Enums, its bytes bytes, a parameter named alone keyword-only, and its
+Client makes each call's arguments plain and its answer (each item of a feed) its type again. `--check`: exit 1,
+saying which, where a file is not what the data makes now -- a test runs it for every interface of the tree. Standard
+library only.
 
     python_made(interface) / typescript_made(interface, out)   the texts
     outputs(interface) -> {path: text}                         what it writes

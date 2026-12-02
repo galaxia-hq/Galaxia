@@ -100,7 +100,7 @@ def serve_at(url: Optional[str]) -> None:
 
 
 def _say_once(text: str) -> None:
-    """`text` in this process's log (the daemon's: logs/agent-daemon.log), the first time it is to be said."""
+    """`text` in this process's log (the agent service's: logs/agents.log), the first time it is to be said."""
     if text not in _SAID:
         _SAID.add(text)
         print(f"agent layer: {text}", file=sys.stderr, flush=True)

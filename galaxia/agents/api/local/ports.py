@@ -1,6 +1,6 @@
 """The platform's side and its launch contributions, as the agent layer's domain takes them (DESIGN.md, "Step 20c": the
 view and api/local map the domain to and from the wire). The application gives and takes AgentAPI's wire types
-(api/types.py, generated: App, AppInstance, AppAgent, the changes of groups, Contributions, ToolServer); the agent
+(protocols/agent_api.py, generated: App, AppInstance, AppAgent, the changes of groups, Contributions, ToolServer); the agent
 layer's parts take and give the model's of the same names (model/ports.py) -- mapped here as they cross, in this
 process and over the agent layer's socket alike (service.py's `build` wraps what it is given).
 

@@ -1,7 +1,7 @@
 """An interface as data (the package's doc, "Interfaces"): a JSON file -- its ops, each one's parameters and answer by
 type, its errors, who may call it -- that the server checks each request against, and its clients are generated from
-(generate.py). The format generalises the agent layer's AgentAPI definition (galaxia/agents/api/data/agent_api.json),
-whose type expressions it takes as they are. Standard library only.
+(generate.py). The format generalises the agent layer's AgentAPI definition of before (since step 22.3 in this format
+itself: galaxia/agents/protocols/agent_api.json), whose type expressions it takes as they are. Standard library only.
 
     {
       "interface": "<name>",            what the hello names: a client of another interface is refused
