@@ -61,6 +61,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 from galaxia.agents.context import settings
 from galaxia.agents.context.settings import context as group_settings
 from galaxia.agents.context.settings import files as settings_files
+from galaxia.utils import imports
 
 from .store import paths
 
@@ -222,8 +223,7 @@ class Home:
     def _load(self, file: Optional[str], module: Optional[str], cls: Optional[str], what: str):
         if not cls:
             raise ConfigError(f"{what}: no `class`")
-        if self.plugins not in sys.path:
-            sys.path.insert(0, self.plugins)                 # plugins may import each other
+        imports.on_path([self.plugins])                      # plugins may import each other
         if file:
             path = file if os.path.isabs(file) else os.path.join(self.plugins, file)
             path = os.path.expanduser(path)
@@ -233,11 +233,8 @@ class Home:
             with self._lock:                                 # loaded once, whole, before any lane uses it
                 mod = self._modules.get(path)
                 if mod is None:
-                    spec = importlib.util.spec_from_file_location(key, path)
-                    mod = importlib.util.module_from_spec(spec)
-                    sys.modules[key] = mod
-                    try:
-                        spec.loader.exec_module(mod)
+                    try:                                     # run as galaxia_plugins.<its stem>, in sys.modules first
+                        mod = imports.module(path, name=key, keep=True, file=True)
                     except Exception as exc:  # noqa: BLE001
                         raise ConfigError(f"{what}: {path} failed to load: {exc!r}") from exc
                     self._modules[path] = mod

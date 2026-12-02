@@ -8,10 +8,10 @@ Standard library only.
                                   the attribute "module:attr" names: its module imported, each of `paths` first on
                                   sys.path -- ImportError and AttributeError as they come, for the caller to say in
                                   its own words
-    module(target, folder, name, keep=False)
-                                  a module by its dotted name, imported; or a Python file's (`target` ending .py,
-                                  relative to `folder`, ~ expanded), run as a module of its own named `name` (put in
-                                  sys.modules first: `keep`) -- what it raises as it runs, raised
+    module(target, folder, name, keep=False, file=False)
+                                  a module by its dotted name, imported; or a Python file's (`target` ending .py, or
+                                  any file with `file`; relative to `folder`, ~ expanded), run as a module of its own
+                                  named `name` (put in sys.modules first: `keep`) -- what it raises as it runs, raised
     on_path(paths)                each of `paths` first on sys.path, the first of them first, unless there
     call(fn, *args)               `fn` called with the first of `args` it takes positionally
 """
@@ -52,11 +52,13 @@ def file_path(target: str, folder: str) -> str:
     return os.path.join(folder, os.path.expanduser(target))
 
 
-def module(target: str, folder: str = "", name: str = "", keep: bool = False) -> ModuleType:
-    """The module `target` names: by its dotted name, imported; or, a path ending .py, the file (`file_path`) run as a
-    module of its own named `name` -- put in sys.modules under that name before it runs (`keep`: what a module whose
-    code looks itself up there needs, a dataclass's), else in no table. What it raises as it runs, raised."""
-    if not target.endswith(".py"):
+def module(target: str, folder: str = "", name: str = "", keep: bool = False, file: bool = False) -> ModuleType:
+    """The module `target` names: by its dotted name, imported; or, a path ending .py -- or any path, with `file`: a
+    setting that names a file, where Python loads what it has a loader for (a .pyc too) -- the file (`file_path`) run
+    as a module of its own named `name`, put in sys.modules under that name before it runs (`keep`: what a module whose
+    code looks itself up there needs, a dataclass's), else in no table. What it raises as it runs, raised; ImportError
+    for a file Python has no loader for."""
+    if not file and not target.endswith(".py"):
         return importlib.import_module(target)
     path = file_path(target, folder)
     found = importlib.util.spec_from_file_location(name, path)
