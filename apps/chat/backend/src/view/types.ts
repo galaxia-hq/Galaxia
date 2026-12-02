@@ -6,13 +6,17 @@
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = Record<string, unknown>;
 
-// AgentAPI's types, generated from its data (galaxia/agents/api/data/agent_api.json: ./agent_api.gen.ts): a part of a
+// AgentAPI's types, generated from its data (galaxia/agents/protocols/agent_api.json: ./agent_api.gen.ts): a part of a
 // conversation's event as its harness's rules read it, with what the agent layer's reading says beside (a call's
-// `label`, `doing` and `files`, a result's `spawned`); where a preview cut a body; an event; what ag withdrew; a model
+// `label`, `writes` and `files`, a result's `spawned`); where a preview cut a body; an event; what ag withdrew; a model
 // call; a page of an agent's events -- AgentAPI's EventPage
-export type { Cut, Event, Part, Read, Sender, Withdrawn } from "./agent_api.gen.ts";
-import type { AgentNow as Now, EventPage } from "./agent_api.gen.ts";
-export type Page = EventPage;
+export type { Cut, Read, Sender, Withdrawn } from "./agent_api.gen.ts";
+import type { AgentNow as Now, Event as SentEvent, EventPage, Part as SentPart } from "./agent_api.gen.ts";
+/** A part as Chat keeps it: AgentAPI's, and a call's kind of work (work.ts's `doing`), worked out as it is read in
+ * (agent.ts) -- an agent service before step 22.4c sent its own. */
+export type Part = SentPart & { doing?: string };
+export type Event = Omit<SentEvent, "parts"> & { parts: Part[] };
+export type Page = Omit<EventPage, "events"> & { events: Event[] };
 
 /** What a page is asked for (agents.events' options). */
 export interface PageAsk {

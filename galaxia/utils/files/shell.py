@@ -11,8 +11,10 @@ Read, not run: what a command reads or writes is told from its words, the way a 
 would. Words the command fills in itself are filled in (`S=/tmp/x; cat $S/a`), as is `cd`; a
 path that still holds a variable is not a path known, and is left out. The file activity app reads calls this way as
 each call's result is stored, before it checks what was found against the disk (touches.py); the agent layer's view
-reads them the same way for its readers (galaxia/agents/knowledge/history/calls.py, work.py). One copy, for both: a
-library of no layer (galaxia/utils/), standard library only."""
+reads them the same way for its readers (galaxia/agents/knowledge/history/calls.py: a call's `files`, and a shell
+call's `writes`). One copy, for both: a library of no layer (galaxia/utils/), standard library only. Chat's backend
+reads a command's simple commands itself, for the kind of work a call does (apps/chat/backend/src/view/shell.ts:
+`simple_commands` and Python's shlex, ported)."""
 import ast
 import fnmatch
 import functools

@@ -1,12 +1,97 @@
-// What an agent at work is doing, as Chat's view says it (view/work.ts: work.py's `summary` and `ok`, ported): how a
-// call went, and a turn's calls -- the newest running, the newest ended, the failures in a row.
+// What an agent at work is doing, as Chat's view says it (view/work.ts): the kind of work each call does (`doing`, the
+// agent layer's work.py's until step 22.4c), how a call went, and a turn's calls -- the newest running, the newest
+// ended, the failures in a row.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ok, summary, TESTS_FAILED, type Act } from "./view/work.ts";
+import { simpleCommands } from "./view/shell.ts";
+import { doing, doingOf, ok, summary, TESTS_FAILED, type Act } from "./view/work.ts";
+
+/** A shell call's kind: its command, and the files the agent layer read it to change (a part's `writes`). */
+const shell = (command: string, writes: string[] = []) =>
+  doingOf({ kind: "call", action: "shell", view: { shape: "shell", command }, writes });
 
 const went = (kind: string, error: boolean, output: string) => ok(kind, error, TESTS_FAILED.test(output));
 
 describe("an agent at work", () => {
+  it("says a tool call's kind by what it does, as its harness's rules read it (its action and its view's shape)", () => {
+    // claude's Read, Grep, WebFetch, Edit, Agent, Monitor, TodoWrite, Artifact, an MCP server's tool; codex's
+    // apply_patch, spawn_agent, update_plan, view_image, web_search -- as their rules read them
+    const read = (action: string, shape: string) => doing(action, { shape }, false);
+    assert.deepEqual(
+      [
+        ["read", "read"],
+        ["search", "search"],
+        ["web", "web"],
+        ["edit", "edit"],
+        ["delegate", "agent"],
+        ["task", "other"],
+        ["other", "todo"],
+        ["publish", "other"],
+        ["other", "other"],
+      ].map(([a, s]) => read(a, s)),
+      ["read", "search", "search", "edit", "team", "wait", "edit", "ship", "run"],
+    );
+    assert.deepEqual(
+      [
+        ["edit", "patch"],
+        ["delegate", "agent"],
+        ["other", "todo"],
+        ["read", "read"],
+        ["web", "web"],
+      ].map(([a, s]) => read(a, s)),
+      ["edit", "team", "edit", "read", "search"],
+    );
+    assert.equal(doing(null, null, false), "run"); // no rules read it (pi's, opencode's)
+    assert.equal(doing("constructor", { shape: "other" }, false), "run"); // (no object's own keys)
+  });
+
+  it("says a shell command's kind by what it runs", () => {
+    assert.equal(shell("cd /r && sed -n 1,80p a.py && git log --oneline -3"), "read");
+    assert.equal(shell("git -C /r --no-pager diff --stat"), "read");
+    assert.equal(shell("grep -rn x src | head -3"), "search");
+    assert.equal(shell("sed -i '' 's/a/b/' a.py && git diff", ["a.py"]), "edit");
+    assert.equal(shell("cat > notes.md <<'EOF'\n# notes\nEOF", ["notes.md"]), "edit");
+    const script = "python3 - <<'EOF'\np = 'a.py'\ns = open(p).read().replace('a', 'b')\nopen(p, 'w').write(s)\nEOF";
+    assert.equal(shell(script, ["a.py"]), "edit"); // a script that only writes a file, as the agent layer reads it
+    assert.equal(shell(script), "run"); // ... one it read to write none
+    assert.equal(shell("cd tests && PYTHONPATH=.. python -m unittest test_x 2>&1 | tail -3"), "test");
+    assert.equal(shell("npm test"), "test");
+    assert.equal(shell("git add -A && git commit -qm x && git push -u origin b"), "ship");
+    assert.equal(shell("gh pr create --fill"), "ship");
+    assert.equal(shell("gh pr view 5"), "read");
+    assert.equal(shell("sleep 20; gh pr checks 75"), "wait");
+    assert.equal(shell("S=/tmp/x; node $S/driver.mjs 9222 steps.json"), "run");
+    assert.equal(shell("export A=1; # a note\ncd /r"), "run"); // nothing of its own: nothing tells
+    assert.equal(shell("echo 'unclosed"), "run"); // what cannot be read
+    // its command whole, where a page's preview cut the part's
+    const cut = { kind: "call", action: "shell", view: { shape: "shell", command: "ls" } };
+    assert.equal(doingOf(cut, "ls && npm test"), "test");
+  });
+
+  it("reads a command's simple commands as Python's shlex does", () => {
+    assert.deepEqual(simpleCommands('a \'b c\' "d\\"e" && f>g 2>err; h | i'), [
+      [["a", "b c", 'd"e'], []],
+      [["f"], [[">", "g"]]],
+      [["h"], []],
+      [["i"], []],
+    ]);
+    assert.deepEqual(simpleCommands("cat > n.txt <<'EOF'\nhello\nEOF"), [
+      [
+        ["cat"],
+        [
+          [">", "n.txt"],
+          ["<<", "hello"],
+        ],
+      ],
+    ]);
+    assert.deepEqual(simpleCommands("echo ''; x"), [
+      [["echo", ""], []],
+      [["x"], []],
+    ]); // an empty word, quoted
+    assert.equal(simpleCommands("echo 'unclosed"), null);
+    assert.equal(simpleCommands("a \\"), null); // a backslash at the end
+  });
+
   it("says how a call went: a test run by its words, any other by its error", () => {
     assert.equal(went("test", false, "Ran 3 tests in 0.1s\n\nOK"), true);
     assert.equal(went("test", false, "Ran 3 tests\n\nFAILED (failures=1)"), false);

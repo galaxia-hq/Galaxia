@@ -1,7 +1,7 @@
 {
  "interface": "agent_api",
- "version": "9.0",
- "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did.",
+ "version": "10.0",
+ "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added).",
  "groups": {
   "agents": "Agents",
   "actors": "What agents ask of one another",
@@ -3277,7 +3277,7 @@
    ]
   },
   "Part": {
-   "doc": "A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by `kind`: \"text\" (`role`: user, assistant, system), \"thinking\" (\"\" when encrypted), \"call\" (`id`, `name`, `input`; what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), \"result\" (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), \"note\" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first part of the user's words).",
+   "doc": "A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by `kind`: \"text\" (`role`: user, assistant, system), \"thinking\" (\"\" when encrypted), \"call\" (`id`, `name`, `input`; what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), \"result\" (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), \"note\" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading of it says beside, where asked (`events`): a call's `label`, a shell command's `writes`, a result's `spawned`, a skill's call that loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first part of the user's words).",
    "fields": [
     {
      "name": "kind",
@@ -3360,9 +3360,12 @@
      "optional": true
     },
     {
-     "name": "doing",
-     "type": "string",
-     "optional": true
+     "name": "writes",
+     "type": {
+      "list": "string"
+     },
+     "optional": true,
+     "doc": "a shell command's: the files it says it changes (galaxia/utils/files' `says_writes`), read from no directory -- each as the command names it, a relative one from where it runs; none where it says none"
     },
     {
      "name": "spawned",

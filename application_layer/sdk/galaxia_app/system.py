@@ -146,15 +146,15 @@ class SystemAgents(parts.Part):
         row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest
         message that opens a turn: {events, first, next, more, newest, remade, withdrawn, reads, reads_next,
         reads_more}; each event {row, type, at, agent, text, payload, properties, parts, cut}, a conversation's as
-        its harness's rules read it (`parts`, an answer's piece as it came too: `reply_part`'s; a call's `label`
-        and `doing`, a result's `spawned`; its text and payload as stored too with `stored`), every body longer
-        than `preview` characters (4000; 0: none cut) cut to it -- the user's and the model's words and its
-        thinking never -- where, its `cut`; `next` the cursor to read on from; `withdrawn`, the agent's events
-        withdrawn now; `reads`, its model calls after read `reads_after` (-1: from the one before the page's first
-        row); read in the session's directory `cwd`, each call's reading of files too -- a call's and its result's
-        `files` in their parts (what it says it does to files, what its result says of them), a file touch's
-        `reading` (what git did then); `calls`: the file touches of these calls alone, wherever they were stored
-        (capability `chat`)"""
+        its harness's rules read it (`parts`, an answer's piece as it came too: `reply_part`'s; a call's `label`,
+        a shell command's `writes` (the files it says it changes), a result's `spawned`; its text and payload as
+        stored too with `stored`), every body longer than `preview` characters (4000; 0: none cut) cut to it --
+        the user's and the model's words and its thinking never -- where, its `cut`; `next` the cursor to read on
+        from; `withdrawn`, the agent's events withdrawn now; `reads`, its model calls after read `reads_after`
+        (-1: from the one before the page's first row); read in the session's directory `cwd`, each call's reading
+        of files too -- a call's and its result's `files` in their parts (what it says it does to files, what its
+        result says of them), a file touch's `reading` (what git did then); `calls`: the file touches of these
+        calls alone, wherever they were stored (capability `chat`)"""
         return self._call("agents.events", {
             "channel": channel,
             "group": group,

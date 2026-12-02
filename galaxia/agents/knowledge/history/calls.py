@@ -7,7 +7,8 @@ are the reader's.
     view(part), command(part)      a call as its harness's rules show it (data.parts' `view`); a shell call's command
                                    and the directory it runs in
     label(part, cwd)               a call in a line: a script's calls, its description, a command's line, ...
-    doing                          work.py's: the kind of work a call does (its avatar's)
+    writes(part)                   a shell call's files its command says it changes, read from no directory (what
+                                   tells Chat's backend a script that writes files: the kind of work it does)
     call_reading(part, cwd, rules) what a call says it does to files, its paths read from `cwd` (the session's
                                    directory) -- {label, edits, read, search, shell, git, trees, writes, inner}
     result_reading(part, call, cwd, rules)
@@ -22,6 +23,7 @@ What git did to files in any of the group's sessions (`git`) is read once a touc
 reading (`touch_reading`): found here, in the records, and kept by galaxia/utils/files/git_found.py -- in memory, by
 the database's file, and on disk, in agents.db (`KEPT`).
 """
+import functools
 import sqlite3
 import os
 import re
@@ -41,7 +43,6 @@ from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.history import parts as view_parts
-from galaxia.agents.knowledge.history.work import doing as doing  # one of the readings, as events.py takes them
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.harnesses import registry
@@ -147,7 +148,7 @@ def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict
     out: List[Tuple[Any, ...]] = []
     for n, (iid, name, inp, got) in enumerate(inner, 1):
         own: Dict[str, Any] = views[n - 1] if n - 1 < len(views) else {}
-        q: Dict[str, Any] = {k: v for k, v in part.items() if k not in ("calls", "files", "label", "doing")}
+        q: Dict[str, Any] = {k: v for k, v in part.items() if k not in ("calls", "files", "label", "writes")}
         q.update(id=iid, name=name, input=inp, view=own.get("view") or {}, action=own.get("action"))
         r = None if got is None else {k: v for k, v in dict(result or {}, text=got[0], error=got[1],
                                                                printed=printed if n == len(inner) else got[0]).items()
@@ -162,6 +163,21 @@ def _labelled(reading: Dict[str, Any], part: Dict[str, Any], cwd: str) -> Dict[s
         for q in reading["inner"]:
             q["files"] = {"label": label(q, cwd), **q["files"]}
     return {"label": label(part, cwd), **reading}
+
+
+def writes(part: Dict[str, Any]) -> List[str]:
+    """The files a shell call's command says it changes (the library's `says_writes`), read from no directory -- each
+    as the command names it, a relative one from where it runs -- sorted; [] for any other call (a write's, an edit's
+    or a patch's view names its own). What a reader of the events tells a script that writes files by: Chat's backend,
+    the kind of work a call does (its avatar's)."""
+    line, workdir = command(part)
+    return list(_writes(line, workdir or "")) if line else []
+
+
+@functools.lru_cache(maxsize=4096)
+def _writes(line: str, workdir: str) -> Tuple[str, ...]:
+    """`writes`, kept: a command's reading never changes, and a page of events is read again and again."""
+    return tuple(sorted(says_writes({"view": {"shape": Shape.SHELL, "command": line, "cwd": workdir}}, "")))
 
 
 def call_reading(part: Dict[str, Any], cwd: str, rules: Optional[Harness]) -> Dict[str, Any]:

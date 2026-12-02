@@ -997,14 +997,14 @@ class CommandTest(CoordinationBase):
         from galaxia.utils import rpc
         code, mine, err = self.run_cli("list")
         self.assertEqual((code, err), (0, ""))
-        older = rpc.Mismatch("the server serves agent_api 8.0, its client speaks 9.0", {"server": {"version": "8.0"}})
+        older = rpc.Mismatch("the server serves agent_api 8.0, its client speaks 10.0", {"server": {"version": "8.0"}})
         with unittest.mock.patch.object(rpc, "Client", side_effect=older):
             code, out, err = self.run_cli("list")
         self.assertEqual((code, err, out), (0, "", mine))
-        newer = rpc.Mismatch("the server serves agent_api 10.0, its client speaks 9.0", {"server": {"version": "10.0"}})
+        newer = rpc.Mismatch("the server serves agent_api 11.0, its client speaks 10.0", {"server": {"version": "11.0"}})
         with unittest.mock.patch.object(rpc, "Client", side_effect=newer):
             code, out, err = self.run_cli("list")
-        self.assertEqual((code, err.strip()), (1, "galaxia actors: the server serves agent_api 10.0, its client speaks 9.0"))
+        self.assertEqual((code, err.strip()), (1, "galaxia actors: the server serves agent_api 11.0, its client speaks 10.0"))
 
     def test_a_sandbox_that_blocks_the_platform_is_named_with_the_way_around_it(self):
         import errno

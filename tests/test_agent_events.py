@@ -177,7 +177,7 @@ class LongSession(unittest.TestCase):
             self.assertEqual(w["cut"], [])
             if c["type"] == "reply_part":                       # an answer's piece as it came: that piece's parts
                 piece = s["payload"]
-                bare = [{k: v for k, v in p.items() if k not in ("label", "doing")} for p in w["parts"]]
+                bare = [{k: v for k, v in p.items() if k not in ("label", "writes")} for p in w["parts"]]
                 self.assertEqual(bare, view_parts.parts(piece["type"], json.dumps(piece["payload"]), piece["text"], None,
                                                   "claude"))
                 self.assertTrue(w["parts"])

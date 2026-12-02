@@ -1,9 +1,144 @@
-// What an agent at work is doing, for its avatar to act out (galaxia/agents/view/work.py's `summary` and `ok`): the kind of
-// each call is the agent layer's reading of it (a call part's `doing`, work.py's `doing`), how it ended is read here.
+// What an agent at work is doing, for its avatar to act out: the kind of call it is making (`doing`: the agent layer's
+// galaxia/agents/knowledge/history/work.py until step 22.4c, ported) and how its calls ended (`summary`, `ok`).
+//
+// A call's kind is read from what its harness's rules say it does (the part's `action`, and its view's `shape`), or for
+// a shell command from the programs it runs (shell.ts reads them):
+//
+//     read     reading files, listing them, looking at git's history, querying a database
+//     search   grep, find, glob, the web
+//     edit     an edit tool; a shell command that only writes files (sed -i, cat > f, mv, a Python script that
+//              replaces strings in a file: the files a command says it changes are the agent layer's reading of it, a
+//              part's `writes`); git's commands that change the working tree
+//     test     a test runner (unittest, pytest, jest, go test, ...)
+//     run      any other program: a script, a server, an install
+//     ship     a commit, a push, a pull request opened or merged, a page published
+//     wait     sleep, a loop that polls, a background task watched
+//     team     a subagent, a workflow
+//
+// A shell command that runs several is the first of these it does: test, ship, run, edit, wait, search, read
+// (`grep x f | head` searches; `sed -i ... && python -m unittest` tests).
+import { simpleCommands, SPACE, WORD } from "./shell.ts";
+import type { Part } from "./types.ts";
 
 /** What a test run's output says when some failed: unittest's, pytest's, jest's, go's, cargo's (work.py's). */
 export const TESTS_FAILED =
   /^FAILED\b|\bFAILED \(|\b[1-9]\d* (?:failed|errors?)\b|^FAIL\b|^--- FAIL|^not ok\b|test result: FAILED/m;
+
+/** The kinds of a shell command's programs, most first: what a command of several is. */
+const KINDS = ["test", "ship", "run", "edit", "wait", "search", "read"];
+/** A tool call's kind by what it does (its `action`, harness_kit's Action); a shell command's, by what it runs. */
+const ACTIONS = new Map([
+  ["read", "read"],
+  ["skill", "read"],
+  ["search", "search"],
+  ["web", "search"],
+  ["edit", "edit"],
+  ["ask", "wait"],
+  ["task", "wait"],
+  ["delegate", "team"],
+  ["publish", "ship"],
+]);
+const START = `(?<![${WORD}])`; // Python's \b before a word, and after one
+const END = `(?![${WORD}])`;
+const TEST = new RegExp(
+  `${START}(?:unittest|pytest|py\\.test|nosetests|tox|jest|vitest|mocha|karma|rspec|phpunit|ctest)${END}` +
+    `|${START}(?:go|cargo|npm|yarn|pnpm|bun|deno|mix|dotnet|swift|make)[${SPACE}]+(?:run[${SPACE}]+)?test${END}`,
+  "u",
+);
+const GH_SHIPS = new RegExp(`${START}(?:pr (?:create|merge)|release create)${END}`, "u");
+const words = (s: string) => new Set(s.split(" "));
+const READS = words(
+  "cat sed head tail less more nl wc ls tree stat file diff cmp du df jq yq sqlite3 psql mysql ps lsof pgrep pwd which " +
+    "whereis type realpath readlink basename dirname date env printenv uname hexdump xxd od strings md5 shasum sort " +
+    "uniq cut tr awk column echo printf id whoami",
+);
+const SEARCHES = words("grep egrep fgrep rg ag ack find fd locate mdfind curl wget http");
+const EDIT_PROGRAMS = words("mv cp rm mkdir rmdir touch ln chmod chown tee patch truncate install rsync unzip");
+const WAITS = words("sleep wait");
+const NOTHING = words(
+  "cd export set unset source . true false : [ [[ test local shift trap pushd popd alias break continue exit return read",
+);
+const PREFIXES = words("sudo env time nohup exec command builtin xargs nice");
+const KEYWORDS = words("do then else elif { ( ! if while until for case done fi esac } ) in");
+const GIT_READS = words(
+  "log diff show status blame branch remote rev-parse ls-files describe shortlog reflog config rev-list cat-file " +
+    "ls-tree merge-base name-rev",
+);
+const GIT_SHIPS = words("commit push tag");
+const ASSIGNMENT = new RegExp(`^[A-Za-z_][${WORD}]*=[\\s\\S]*$`, "u");
+const PYTHON = /^python[\p{Nd}.]*\n?$/u; // (Python's `$`: the end, or a newline at the end)
+const WRITES_TO = new Set([">", ">>", ">|", "&>", "&>>"]);
+const NOT_A_FILE = new Set(["/dev/null", "/dev/stdout", "/dev/stderr"]);
+
+const basename = (p: string): string => p.slice(p.lastIndexOf("/") + 1);
+
+/** A simple command's words from its program on: its variables set before it, a `sudo` or `env` before it, and a
+ * shell keyword (`do`, `then`) left out. */
+function program(given: string[]): string[] {
+  let w = given;
+  if (w.length && w[0].startsWith("#")) return []; // a comment
+  while (w.length && (ASSIGNMENT.test(w[0]) || PREFIXES.has(w[0]) || KEYWORDS.has(w[0]) || w[0].startsWith("-"))) {
+    if (w[0] === "for" || w[0] === "case") return []; // `for f in a b`: its words name no program
+    w = w.slice(1);
+  }
+  return w;
+}
+
+/** The kind of one simple command: null for one that does nothing of its own (cd, export). */
+function one(given: string[], redirs: [string, string][]): string | null {
+  const w = program(given);
+  if (!w.length) return redirs.some(([op]) => WRITES_TO.has(op)) ? "edit" : null;
+  const prog = basename(w[0]);
+  if (prog === "git") {
+    let rest = w.slice(1);
+    while (rest.length && rest[0].startsWith("-")) rest = rest.slice(rest[0] === "-C" || rest[0] === "-c" ? 2 : 1);
+    const sub = rest.length ? rest[0] : "";
+    return GIT_READS.has(sub) ? "read" : sub === "grep" ? "search" : GIT_SHIPS.has(sub) ? "ship" : "edit";
+  }
+  if (prog === "gh") return GH_SHIPS.test(w.slice(1, 3).join(" ")) ? "ship" : "read";
+  if (WAITS.has(prog)) return "wait";
+  if ((prog === "sed" || prog === "perl") && w.slice(1).some((x) => x.startsWith("-i") || x.startsWith("-pi")))
+    return "edit";
+  const writes = redirs.some(([op, t]) => WRITES_TO.has(op) && !NOT_A_FILE.has(t));
+  if (SEARCHES.has(prog)) return "search";
+  if (READS.has(prog)) return writes && (prog === "cat" || prog === "echo" || prog === "printf") ? "edit" : "read";
+  if (EDIT_PROGRAMS.has(prog)) return "edit";
+  if (NOTHING.has(prog)) return null;
+  return "run";
+}
+
+/** A call's kind (module doc), from what it does (`action`) and how it is shown (`view`: its `shape`, a shell
+ * command's `command`) -- and for a shell command whether it says it changes files (`writes`: the agent layer's reading
+ * of it, a part's `writes`). "run" when nothing tells: an MCP server's tool, or one its harness's rules do not know. */
+export function doing(action: unknown, view: Record<string, unknown> | null | undefined, writes: boolean): string {
+  const v = view && typeof view === "object" ? view : {};
+  if (v.shape === "todo") return "edit"; // its plan, kept up to date
+  if (v.shape !== "shell") return (typeof action === "string" && ACTIONS.get(action)) || "run";
+  const command = typeof v.command === "string" ? v.command : v.command ? String(v.command) : "";
+  if (TEST.test(command)) return "test";
+  const cmds = simpleCommands(command);
+  if (cmds === null) return "run";
+  const kinds = new Set<string>();
+  const runs = new Set<string>();
+  for (const [w, r] of cmds) {
+    const k = one(w, r);
+    if (k) kinds.add(k);
+    if (k === "run") runs.add(basename(program(w)[0]));
+  }
+  if (
+    [...kinds].every((k) => k === "run" || k === "edit" || k === "read" || k === "search") &&
+    runs.size > 0 &&
+    [...runs].every((p) => PYTHON.test(p)) &&
+    writes
+  )
+    return "edit"; // a Python script that writes files (its replacements)
+  return KINDS.find((k) => kinds.has(k)) ?? "run";
+}
+
+/** A call part's kind (`doing`) -- its shell command `command`, where a page's preview cut the part's and it was read
+ * whole. */
+export const doingOf = (p: Part, command?: unknown): string =>
+  doing(p.action, command === undefined ? p.view : { ...p.view, command }, !!p.writes?.length);
 
 export interface Act {
   id: string | null;

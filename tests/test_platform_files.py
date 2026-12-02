@@ -106,6 +106,20 @@ EOF"""
         self.assertEqual(shell.python_changes("s = open('a').read().replace(x, 'y')\nopen('a', 'w').write(s)", "/w"),
                          [("/w/a", [])])                    # a replacement not made of constants: changed, lines unknown
 
+    def test_a_shell_call_s_writes_are_read_from_no_directory(self):
+        """A shell call's `writes` (calls.py's, a part's in every page of events): the files its command says it
+        changes, each as it names them -- what tells Chat's backend a script that writes files, which only Python's
+        reading of the script can tell."""
+        def part(command, cwd=None, shape="shell"):
+            return {"kind": "call", "view": {"shape": shape, "command": command, **({"cwd": cwd} if cwd else {})}}
+        script = "python3 - <<'EOF'\np = 'a.py'\nopen(p, 'w').write(open(p).read().replace('x', 'y'))\nEOF"
+        self.assertEqual(readings.writes(part(script)), ["a.py"])
+        self.assertEqual(readings.writes(part("cd sub && cat > n <<'EOF'\nhi\nEOF\nsed -i s/a/b/ /abs/x *.py")),
+                         ["/abs/x", "sub/*.py", "sub/n"])             # relative ones from where it ran; a pattern too
+        self.assertEqual(readings.writes(part("echo 1 > out", cwd="/w")), ["/w/out"])
+        self.assertEqual(readings.writes(part("python3 -c 'print(1)' | head; git diff")), [])
+        self.assertEqual(readings.writes(part("x", shape="edit")), [])   # an edit's view names its own
+
 
 def call(cid, name, inp):
     return ("tool_call", {"role": "assistant", "content": [{"type": "tool_use", "id": cid, "name": name, "input": inp}]})

@@ -3,6 +3,6 @@ at a time (events.py) and a group's (group.py), an event read into plain parts t
 each call's reading and its files (calls.py, files.py: which files git commands changed found there, kept by
 galaxia/utils/files/git_found.py), the read log (reads.py), the tasks (tasks.py), who a message another agent sent
 is from (senders.py: the runtime's records of what it delivered; the envelope's one reader, for those of before) -- and,
-until they leave the agent
-layer, what an actor at work is doing (work.py: Chat's, 22.4c) and what the context sources are handed (watched.py:
-context/sources/' in 22.6)."""
+until it leaves the agent layer, what the context sources are handed (watched.py: context/sources/' in 22.6). What an
+actor at work is doing -- the kind of work each call does, its avatar's -- is Chat's backend's (its view/work.ts, since
+step 22.4c), of what a call's parts say: its `action`, its view, and a shell command's `writes` (calls.py's)."""
