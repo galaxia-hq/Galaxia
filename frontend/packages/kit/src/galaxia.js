@@ -510,7 +510,11 @@ let visibleWas = null; // (the root's own style of each, given back)
 function showVisible(v) {
   const s = document.documentElement.style;
   if (!v) {
-    if (visibleWas) for (const k of VISIBLE) visibleWas[k] ? s.setProperty(k, ...visibleWas[k]) : s.removeProperty(k);
+    if (visibleWas)
+      for (const k of VISIBLE) {
+        if (visibleWas[k]) s.setProperty(k, ...visibleWas[k]);
+        else s.removeProperty(k);
+      }
     visibleWas = null;
     return;
   }
