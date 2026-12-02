@@ -1,4 +1,4 @@
-"""The application's side, as the agent layer's coordination asks it (galaxia.agents.api.application's Application): the
+"""The application's side, as the agent layer's coordination asks it (galaxia/agents/model/ports.py's Application): the
 platform's own records of agents and groups -- the user's titles for groups (titles.py), the agents saved for later
 (saved.py), the tasks (tasks.py) -- and its apps (the app host, app_agents.py's `start`, access.py's words for them).
 The Server hands one to the agent layer as it builds it (`build(..., application=ApplicationSide())`); the app host is
@@ -31,7 +31,8 @@ the application's own (DESIGN.md, "Folders out").
 
 from typing import Any, Dict, Iterable, List, Optional
 
-from galaxia.agents.api import AgentsMoved, App, AppAgent, AppInstance, GroupChange, GroupMade, GroupMerged, Refused
+from galaxia.agents.protocols.agent_api import AgentsMoved, App, AppAgent, AppInstance, GroupChange, GroupMade, GroupMerged
+from galaxia.agents.model.errors import Refused
 from application_layer.server.app_backend import AppError
 
 from . import access, app_agents, own_agents, saved, store, task_links, tasks, titles, tool_gateway

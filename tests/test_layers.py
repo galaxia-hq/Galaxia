@@ -4,16 +4,15 @@ import inside a function counts as much as one at the top.
     ag, galaxia           import nothing of the application layer (application_layer), nor of agent_layer/ (since
                           step 19b only the edit guard's old path: a script, for the agents launched before it)
     the application layer imports of galaxia only core (galaxia.core), its libraries of no layer (galaxia.utils) and
-                          AgentAPI (galaxia.agents.api, and its contract, galaxia.agents.protocols), and of AgentAPI
-                          never the agent service behind it (galaxia.agents.service: the tests' way to it), nor
-                          reaches its parts (`.parts`); and nothing of ag -- in every one of its packages (cli, server,
+                          AgentAPI -- its contract (galaxia.agents.protocols), the model's records and errors it
+                          carries (galaxia.agents.model), and the agent service's client side (AGENT_API: its client,
+                          where it runs, a process's ties to an agent, the home it keeps to, and in one process its
+                          handlers) -- never the agent service behind it nor its parts (`.parts`); and nothing of ag --
+                          in every one of its packages (cli, server,
                           installer, interface, sdk, testing), at any depth; nor names the agent layer's own folder of
                           the home, <home>/agent_layer/, nor its database (step 13: its store's)
     model                 galaxia/agents/model (step 19b): the agent layer's typed records, which every part of it
                           imports, import the standard library alone -- no part of the agent layer, no I/O
-    api                   galaxia/agents/api: AgentAPI as the application imports it -- since step 22.4a names alone,
-                          each the agent layer's own (protocols/, service/, model/); no part of the agent layer imports
-                          it
     the agent layer's parts  galaxia/agents/ (step 22.4a, DESIGN.md "Step 22: the agent layer by its parts"):
                           organization, knowledge, execution (execution/: runtime/, harnesses/ and model_calls/, since
                           step 22.5b) and context -- a part imports of the agent layer only model/, protocols/, the
@@ -64,6 +63,19 @@ GALAXIA = APPLICATION
 #: `galaxia`, the one command (galaxia/cli/): the one code that knows every layer (DESIGN.md, "Steps 16-21", 3.1) --
 #: its platform's commands start, stop and restart the platform (platform.py, supervised.py).
 COMMAND = os.path.join("galaxia", "cli")
+
+#: AgentAPI as the application imports it (step 22.5b: galaxia.agents.api's names until then): the contract and what
+#: it carries, and the agent service's client side -- its client (which finds it, starts it, and in one process builds its
+#: handlers), where it runs and its stop, what ties a process to an agent, the home it keeps to, its handlers in one
+#: process (a test's platform, a host made alone).
+AGENT_API = ("galaxia.agents.protocols", "galaxia.agents.model", "galaxia.agents.service.client",
+             "galaxia.agents.service.files", "galaxia.agents.service.environment", "galaxia.agents.service.where",
+             "galaxia.agents.service.handlers")
+
+
+def _agent_api(module):
+    return any(module == p or module.startswith(p + ".") for p in AGENT_API)
+
 
 # Imports still allowed, (the importing file, the package it imports): none since step 19b (the agent layer is
 # galaxia/agents/ whole; ag starts no platform, the apps' pollers reach it through its entry points, `ag.pollers`).
@@ -248,15 +260,13 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(gone, [], "the agent layer's folders: the platform's (application_layer/server/folders/)")
 
     def test_the_application_layer_uses_only_agent_api(self):
-        """Of galaxia's agents, the application imports AgentAPI (galaxia.agents.api) and its contract alone (step
-        22.3: galaxia.agents.protocols, its data and what is generated of it)."""
+        """Of galaxia's agents, the application imports AgentAPI alone (AGENT_API: its contract, galaxia.agents.protocols
+        -- its data and what is generated of it -- the model's records it carries, the agent service's client side)."""
         found = set()
         for package in APPLICATION:
             for path in _files(package):
                 for module in _imported(path):
-                    if (module == "galaxia.agents" or module.startswith("galaxia.agents.")) and not (
-                            module == "galaxia.agents.api" or module.startswith("galaxia.agents.api.")
-                            or module == "galaxia.agents.protocols" or module.startswith("galaxia.agents.protocols.")) \
+                    if (module == "galaxia.agents" or module.startswith("galaxia.agents.")) and not _agent_api(module) \
                             and not module.startswith("galaxia.agents.execution.harnesses"):     # (the harness: listed below)
                         found.add((os.path.relpath(path, ROOT), module))
         self.assertOnly(found, APPLICATION_STILL_IMPORTS)
@@ -271,8 +281,8 @@ class LayersTest(unittest.TestCase):
                  and _holds_python(os.path.join(top, name))}
         self.assertEqual(found, APPLICATION_PACKAGES)
         def core_or_api(module):
-            return any(module == p or module.startswith(p + ".")
-                       for p in ("galaxia.core", "galaxia.utils", "galaxia.agents.api", "galaxia.agents.protocols"))
+            return any(module == p or module.startswith(p + ".") for p in ("galaxia.core", "galaxia.utils")) \
+                or _agent_api(module)
         self.assertOnly(_crossings(APPLICATION, AG, allowed=core_or_api), APPLICATION_STILL_IMPORTS_AG)
 
     def test_core_imports_nothing_of_the_layers_above(self):
@@ -295,25 +305,12 @@ class LayersTest(unittest.TestCase):
                  if _top(module) not in stdlib and module != own and not module.startswith(own + ".")}
         self.assertEqual(found, set())
 
-    def test_no_part_of_the_agent_layer_imports_its_api(self):
-        """galaxia.agents.api is AgentAPI as the application imports it (since step 22.4a names alone, each the agent
-        layer's own): no module of the agent layer imports it but its own."""
-        found = set()
-        for path in _files(os.path.join("galaxia", "agents")):
-            rel = os.path.relpath(path, ROOT)
-            if rel.startswith(os.path.join("galaxia", "agents", "api") + os.sep):
-                continue
-            found |= {(rel, m) for m in _imported(path)
-                      if m == "galaxia.agents.api" or m.startswith("galaxia.agents.api.")}
-        self.assertEqual(found, set())
-
     def test_knowledge_and_the_service_alone_import_the_wire(self):
         """The wire's types (protocols/agent_api.py, generated from AgentAPI's data: DESIGN.md, "Step 20c") are made of the
         domain's, and the domain's of them, by knowledge (its reads answer them) and the agent service (its handlers)
-        alone -- the contracts and AgentAPI's names declare and carry them -- so execution, organization, context and
-        the model name none of them."""
-        allowed = tuple(os.path.join("galaxia", "agents", p) + os.sep
-                        for p in ("knowledge", "service", "protocols", "api"))
+        alone -- the contracts declare and carry them -- so execution, organization, context and the model name none of
+        them."""
+        allowed = tuple(os.path.join("galaxia", "agents", p) + os.sep for p in ("knowledge", "service", "protocols"))
         found = {(os.path.relpath(path, ROOT), m) for path in _files(os.path.join("galaxia", "agents"))
                  if not os.path.relpath(path, ROOT).startswith(allowed)
                  for m in _imported(path) if m == WIRE or m.startswith(WIRE + ".")}
@@ -355,13 +352,13 @@ class LayersTest(unittest.TestCase):
 
     def test_the_daemon_is_the_agent_layer_s_and_its_client_agentapi_s(self):
         """The agent service (galaxia/agents/service/) is agent layer: the application starts it as a process, and
-        reaches it through the platform's client (service/client.py, its name galaxia.agents.api.client: since step
-        22.4b the service's own, which finds it, starts it and, in-process, builds its handlers), which imports nothing
-        of the application -- nor does anything of the service."""
+        reaches it through the platform's client (service/client.py: since step 22.4b the service's own, which finds
+        it, starts it and, in-process, builds its handlers) and the client side beside it (AGENT_API), which import
+        nothing of the application -- nor does anything of the service."""
         for path in _files(os.path.join("galaxia", "agents", "service")):
             self.assertEqual({m for m in _imported(path) if _top(m) in APPLICATION}, set(), path)
         found = {(os.path.relpath(path, ROOT), module) for package in APPLICATION for path in _files(package)
-                 for module in _imported(path) if module.startswith("galaxia.agents.service")}
+                 for module in _imported(path) if module.startswith("galaxia.agents.service") and not _agent_api(module)}
         self.assertEqual(found, set())
 
     def test_the_application_never_reaches_the_agent_side_behind_agent_api(self):
@@ -372,7 +369,8 @@ class LayersTest(unittest.TestCase):
                 with open(path, encoding="utf-8") as fh:
                     tree = ast.parse(fh.read(), path)
                 found |= {(rel, module) for module in _imported(path)
-                          if module.startswith(("galaxia.agents.service", "galaxia.agents.api.local.testing"))}
+                          if module.startswith("galaxia.agents.service") and not _agent_api(module)
+                          or module.startswith("galaxia.agents.service.handlers.testing")}
                 found |= {(rel, node.attr) for node in ast.walk(tree)
                           if isinstance(node, ast.Attribute) and node.attr in ("parts", "_local")}
         self.assertEqual(found, set())
@@ -397,10 +395,9 @@ class LayersTest(unittest.TestCase):
 AGENTS = os.path.join("galaxia", "agents")
 #: What galaxia/agents/ holds (DESIGN.md, "Step 22: the agent layer by its parts"): the parts -- organization,
 #: knowledge, execution (execution/: runtime/, harnesses/, model_calls/), context -- the agent service that holds them
-#: (service/), what they share (model/, protocols/, settings/, db.py, log.py), and AgentAPI's names for the application
-#: (api/).
-TOP = {"model", "protocols", "settings", "db", "log", "organization", "knowledge", "execution", "context", "service",
-       "api"}
+#: (service/), and what they share (model/, protocols/, settings/, db.py, log.py). (AgentAPI's names for the
+#: application, api/, went with step 22.5b: it imports the modules themselves, AGENT_API.)
+TOP = {"model", "protocols", "settings", "db", "log", "organization", "knowledge", "execution", "context", "service"}
 #: The parts, each a package of galaxia/agents/.
 PARTS = {"organization": ("organization",), "knowledge": ("knowledge",), "execution": ("execution",),
          "context": ("context",)}
@@ -606,26 +603,14 @@ class AgentPartsTest(unittest.TestCase):
                 found.add(module)
         self.assertEqual(found, set())
 
-    def test_agent_api_names_alone(self):
-        """galaxia/agents/api: AgentAPI's names for the application, each the agent layer's own -- its modules import
-        the contracts, the model and the agent service's, and define nothing (each a name it takes, and its __all__)."""
-        for path in _files(os.path.join(AGENTS, "api")):
-            rel = os.path.relpath(path, ROOT)
-            self.assertEqual({m for m in _imported(path) if _part(m) not in (None, "protocols", "model", "service")},
-                             set(), rel)
-            with open(path, encoding="utf-8") as fh:
-                tree = ast.parse(fh.read(), path)
-            made = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef))]
-            self.assertEqual(made, [], f"{rel}: names alone")
-
     def test_every_module_is_of_a_part(self):
         top = os.path.join(ROOT, AGENTS)
         found = {n[:-3] if n.endswith(".py") else n for n in os.listdir(top) if not _made(n)
                  and (n.endswith(".py") or os.path.isdir(os.path.join(top, n)))} - {"__init__"}
         self.assertEqual(found, TOP)
-        gone = [n for n in ("store", "state", "view", "coordination", "service.py")
+        gone = [n for n in ("store", "state", "view", "coordination", "service.py", "api", "runtime", "harnesses")
                 if os.path.exists(os.path.join(top, n))]
-        self.assertEqual(gone, [], "step 22.4a's structure: these are gone")
+        self.assertEqual(gone, [], "step 22's structure: these are gone")
 
     def test_what_left_the_agent_layer_in_22_4c_stays_out(self):
         """What the agent layer gave up in step 22.4c is read nowhere in it: the kind of work a call does (Chat's

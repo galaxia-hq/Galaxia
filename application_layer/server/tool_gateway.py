@@ -35,7 +35,9 @@ import json
 import urllib.parse
 from typing import Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.api import COORDINATOR, EDIT, Contributions, Hook, ToolServer
+from galaxia.agents.model.agent import COORDINATOR
+from galaxia.agents.model.ports import EDIT
+from galaxia.agents.protocols.agent_api import Contributions, Hook, ToolServer
 from galaxia_interface.manifest import INSTANCE_ARG, Manifest, split_tool_name, tool_name
 
 from . import access, mcp
@@ -187,8 +189,8 @@ def contributions(s: dict) -> Contributions:
     instead, where its harness takes none: how to reach them through `galaxia apps`; as its instructions, the "task" apps'
     it may use one of now (a gatherer agent, which has instructions of its own, is not given them as its own); for one
     asking `edit_guard`, the guard on its harness's own edit tools: an EDIT hook whose url is /api/apps/guard
-    (api/apps.py's `apps_guard`), which the agent layer runs as its harness takes one (galaxia/agents/api/
-    contributions.py). Nothing when no app is installed. (What a harness takes of it -- none of it, for one the agent
+    (api/apps.py's `apps_guard`), which the agent layer runs as its harness takes one (galaxia/agents/execution/
+    runtime/launch.py). Nothing when no app is installed. (What a harness takes of it -- none of it, for one the agent
     layer has no rules for -- is the agent layer's to say.)"""
     if HOST is None or not ORIGIN or not s.get("gatherer") or not on(s["gatherer"]):
         return Contributions()

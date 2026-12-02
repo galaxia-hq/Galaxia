@@ -36,7 +36,7 @@ import tomllib
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
-from galaxia.agents.api import COORDINATOR
+from galaxia.agents.model.agent import COORDINATOR
 
 from . import store
 

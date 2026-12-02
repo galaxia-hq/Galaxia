@@ -15,7 +15,7 @@ history, its export and what its model is given are Chat's backend's: apps/chat/
 import json
 from typing import Any, Callable, Iterator, Optional, Tuple
 
-from galaxia.agents.api import AgentAPI
+from galaxia.agents.protocols.agent_api import Handlers as AgentAPI
 
 WAIT = 1.0                       # the longest one look at a terminal's output waits for something
 

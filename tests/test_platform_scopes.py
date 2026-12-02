@@ -33,7 +33,8 @@ from galaxia.agents.context.policies.proactive_context_manager import ProactiveC
 from galaxia.cli import actors as cli  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
-from galaxia.agents.api import AgentAPIError, Scope  # noqa: E402
+from galaxia.agents.model.errors import AgentAPIError
+from galaxia.agents.protocols.agent_api import Scope  # noqa: E402
 from galaxia.agents.execution.runtime import registry, sessions  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 import actors_ops  # noqa: E402

@@ -4,7 +4,7 @@ result holds (AgentAPI's)."""
 
 from typing import Optional, Union
 
-from galaxia.agents.api import NotFound
+from galaxia.agents.model.errors import NotFound
 from fastapi import APIRouter
 from starlette.responses import Response
 

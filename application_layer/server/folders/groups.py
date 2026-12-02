@@ -32,7 +32,7 @@ anything changes; one of the agent layer's is AgentAPI's Refused, raised as it g
 
 from typing import Dict, Iterable, List, Optional
 
-from galaxia.agents.api import COORDINATOR
+from galaxia.agents.model.agent import COORDINATOR
 
 from . import in_groups, kept, of_groups
 from .errors import FolderError, PartlyDone

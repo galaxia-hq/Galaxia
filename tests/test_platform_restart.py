@@ -158,7 +158,7 @@ class RestartTest(unittest.TestCase):
         self.assertEqual(env["PATH"], os.environ["PATH"])
 
     def test_what_ties_a_process_to_an_actor_is_what_the_agent_layer_sets(self):
-        """The names galaxia.agents.api gives the application (environment.py) are those the runtime sets in each agent's
+        """The names the agent service gives the application (service/environment.py) are those the runtime sets in each agent's
         environment and ag's commands read."""
         from galaxia.cli import actors
         from galaxia.agents.service import environment

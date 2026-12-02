@@ -1,6 +1,6 @@
 """Galaxia's home, and what the platform keeps in it (DESIGN.md, "The end": step 13, and Galaxia's own home; step 21's
 layout, "Steps 16-21", 3.8). Galaxia's home is its own, apart from the user's own ag and anything else of theirs:
-GALAXIA_HOME, else ~/.galaxia, or the one `galaxia --home DIR` names (galaxia.agents.api.where). Laid out:
+GALAXIA_HOME, else ~/.galaxia, or the one `galaxia --home DIR` names (galaxia.agents.service.where). Laid out:
 
     config.toml, groups/, plugins/, log.db, agents/
                           the agent layer's and core's (galaxia/core/home.py): its settings, the log, its own folder --
@@ -33,7 +33,7 @@ import os
 import uuid
 from typing import Optional
 
-from galaxia.agents.api import where
+from galaxia.agents.service import where
 
 DATABASE = "galaxia.db"
 SETTINGS = "app_settings.json"

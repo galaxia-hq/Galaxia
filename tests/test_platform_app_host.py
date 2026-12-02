@@ -596,7 +596,8 @@ class GalaxiaCallsTest(HostBase):
         self.assertEqual(self.host.agents_of(self.i), ["c2"])
 
     def test_a_message_to_the_gatherer_goes_to_its_coordinator_agent_started_if_it_has_none(self):
-        from galaxia.agents.api import COORDINATOR, Started
+        from galaxia.agents.model.agent import COORDINATOR
+        from galaxia.agents.protocols.agent_api import Started
         sent, started = [], []
 
         class Messenger:

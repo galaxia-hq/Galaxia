@@ -31,7 +31,8 @@ from typing import Optional
 
 from application_layer.installer.first_run import FirstRun
 
-from galaxia.agents.api import AgentAPIError, client as agent_client, where
+from galaxia.agents.model.errors import AgentAPIError
+from galaxia.agents.service import client as agent_client, where
 
 from .app_backend import AppError
 from . import (access, app_agents, app_docs, app_host, app_notices, app_ports, app_requests, app_schedules,

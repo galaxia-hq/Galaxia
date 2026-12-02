@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import saved  # noqa: E402
 from application_layer.server.folders import in_groups as folders  # noqa: E402
-from galaxia.agents.api import Refused  # noqa: E402
+from galaxia.agents.model.errors import Refused  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 
 
@@ -206,7 +206,8 @@ class FollowTest(unittest.TestCase):
         import threading
         from unittest import mock
         from application_layer.server.folders import coordinators
-        from galaxia.agents.api import COORDINATOR, Scope
+        from galaxia.agents.model.agent import COORDINATOR
+        from galaxia.agents.protocols.agent_api import Scope
 
         inside, done = threading.Event(), threading.Event()
         set_ = []

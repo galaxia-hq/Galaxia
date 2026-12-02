@@ -28,7 +28,7 @@ from application_layer.server.folders import coordinators as crews, groups as li
 from application_layer.server.folders import kept, manage as group_admin, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders import tree as coordinators  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
-from galaxia.agents.api import AgentAPIError  # noqa: E402
+from galaxia.agents.model.errors import AgentAPIError  # noqa: E402
 from galaxia.agents.organization import members as store_groups
 from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.agents import home as view_home
@@ -42,7 +42,7 @@ from replies import insert  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 from test_platform_store import BRANCH_TABLES  # noqa: E402
 import test_home_db  # noqa: E402
-from galaxia.agents.api import Scope  # noqa: E402
+from galaxia.agents.protocols.agent_api import Scope  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.service.handlers.ports import ApplicationPort  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402

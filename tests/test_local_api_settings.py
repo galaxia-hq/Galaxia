@@ -16,7 +16,8 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from galaxia.agents.api import Invalid, ModelSet, Refused  # noqa: E402
+from galaxia.agents.model.errors import Invalid, Refused
+from galaxia.agents.protocols.agent_api import ModelSet  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.execution.runtime import config, launch  # noqa: E402

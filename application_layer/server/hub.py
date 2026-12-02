@@ -21,7 +21,7 @@ import sys
 import threading
 from typing import Callable, Optional
 
-from galaxia.agents.api import where
+from galaxia.agents.service import where
 
 
 def gatherer_key(gatherer: Optional[str]) -> str:

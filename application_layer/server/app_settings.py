@@ -33,7 +33,7 @@ import threading
 import tomllib
 from typing import Any, Callable, Dict, Optional
 
-from galaxia.agents.api import AgentAPIError
+from galaxia.agents.model.errors import AgentAPIError
 from galaxia_interface.manifest import setting_value
 
 from . import galaxia_home

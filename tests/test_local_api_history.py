@@ -23,7 +23,7 @@ from galaxia.agents.knowledge.history import reads as view_reads
 from galaxia.agents.execution.runtime import jobs  # noqa: E402
 from galaxia.agents.knowledge.history import files, group as group_view, parts, tasks as view_tasks  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
-from galaxia.agents.api import NotFound, Refused  # noqa: E402
+from galaxia.agents.model.errors import NotFound, Refused  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_files import asked, call, result, said  # noqa: E402

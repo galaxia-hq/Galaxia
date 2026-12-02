@@ -326,7 +326,7 @@ class AgentNowTest(HomeBase):
                 self.assertEqual(got.status, record["status"])
                 self.assertEqual(status_words.WORDS[got.code.value], got.status)     # its own code, the page's word of it
                 self.assertEqual(record["state"]["code"], got.code.value)
-        from galaxia.agents.api import NotFound
+        from galaxia.agents.model.errors import NotFound
         with self.assertRaises(NotFound):
             self.api.agent_now("nope", group="g")
 

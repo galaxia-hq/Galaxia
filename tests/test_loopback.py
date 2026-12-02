@@ -17,8 +17,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from galaxia.agents.api import (AgentAPI, AgentAPIError, Invalid, NotFound, Refused, Ring, Scope, Sent, StartSpec,
-                                Started)
+from galaxia.agents.protocols.agent_api import Handlers as AgentAPI, Ring, Scope, Sent, StartSpec, Started
+from galaxia.agents.model.errors import AgentAPIError, Invalid, NotFound, Refused
 from galaxia.agents.protocols import loopback
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402

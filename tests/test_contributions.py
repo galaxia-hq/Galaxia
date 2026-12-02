@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.execution import harnesses  # noqa: E402
-from galaxia.agents.api import Contributions, Hook, ToolServer  # noqa: E402
+from galaxia.agents.protocols.agent_api import Contributions, Hook, ToolServer  # noqa: E402
 from galaxia.agents.service import handlers as agent_side  # noqa: E402
 from galaxia.agents.model.ports import EDIT, NO_CONTRIBUTIONS  # noqa: E402
 from galaxia.agents.execution.runtime import sessions  # noqa: E402

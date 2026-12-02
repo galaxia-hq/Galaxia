@@ -40,7 +40,7 @@ from galaxia.agents.execution.runtime import actions, runner, sessions  # noqa: 
 from galaxia.agents.execution.runtime.drivers import terminal  # noqa: E402
 from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
 from galaxia.agents.knowledge.feed import Hub  # noqa: E402
-from galaxia.agents.api import Invalid, Refused  # noqa: E402
+from galaxia.agents.model.errors import Invalid, Refused  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.ports import Contributions, ToolServer  # noqa: E402
 from galaxia.agents.execution import harnesses  # noqa: E402

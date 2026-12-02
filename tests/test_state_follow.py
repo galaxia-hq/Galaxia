@@ -24,7 +24,7 @@ from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from galaxia.agents.execution.harnesses import records  # noqa: E402
-from galaxia.agents.api import NotFound  # noqa: E402
+from galaxia.agents.model.errors import NotFound  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.state import StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words

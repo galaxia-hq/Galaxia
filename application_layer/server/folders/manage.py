@@ -30,7 +30,7 @@ the groups' titles are the platform's own (titles.py). A change done sets the co
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.api import COORDINATOR
+from galaxia.agents.model.agent import COORDINATOR
 
 from .. import own_agents, tasks, titles
 from . import changing, coordinators, groups, in_groups

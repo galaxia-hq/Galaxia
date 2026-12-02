@@ -21,7 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
+from galaxia.agents.model.agent import COORDINATOR
+from galaxia.agents.model.errors import Invalid, NotFound, Refused  # noqa: E402
 from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.service.handlers import app_events as local_app_events  # noqa: E402

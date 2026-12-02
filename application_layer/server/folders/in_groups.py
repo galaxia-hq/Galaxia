@@ -32,7 +32,8 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
-from galaxia.agents.api import COORDINATOR, AgentAPIError
+from galaxia.agents.model.agent import COORDINATOR
+from galaxia.agents.model.errors import AgentAPIError
 
 from . import kept
 from .errors import FolderError

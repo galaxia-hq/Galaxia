@@ -46,7 +46,8 @@ from galaxia.agents.knowledge.history import events as view_events
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import files  # noqa: E402
 from galaxia.agents.execution.runtime import sessions  # noqa: E402
-from galaxia.agents.api import Refused, Scope  # noqa: E402
+from galaxia.agents.model.errors import Refused
+from galaxia.agents.protocols.agent_api import Scope  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed, Running  # noqa: E402

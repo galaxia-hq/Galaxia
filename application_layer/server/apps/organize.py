@@ -22,7 +22,7 @@ import os
 import time
 from typing import Any, Callable, Dict
 
-from galaxia.agents.api import StartSpec
+from galaxia.agents.protocols.agent_api import StartSpec
 
 from application_layer.server.app_backend import AppError
 

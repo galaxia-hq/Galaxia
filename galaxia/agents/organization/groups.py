@@ -47,7 +47,7 @@ groups, as ag's record has it moved and its session's row has it not yet.
 A watch of the coordinator agent's on a moved actor goes as watches.py's `check` says. A coordinator agent moves
 as any agent does: its scope is the application's to set again (AgentAPI's `set_scope`).
 
-THE APPLICATION'S SIDE (galaxia.agents.api.application) is what a change reads of the application -- the user's titles
+THE APPLICATION'S SIDE (galaxia/agents/model/ports.py's Application) is what a change reads of the application -- the user's titles
 for groups, the tasks, the apps' instances -- and whom it tells what it did (`groups_changed`: GroupMade, AgentsMoved,
 GroupMerged), the application then bringing its own records along. The changes that need it -- `plan`, `move`,
 `split`, `make`, `merge_plan`, `merge`, `alone` -- are a `Groups`'s, made with the application's side handed in, and
@@ -198,7 +198,7 @@ def start_alone(started: Started, group: GroupId, cwd: str, harness: HarnessName
 
 class Groups:
     """The changes of groups that read the application's records or carry them along (module doc), with the
-    application's side handed in (galaxia.agents.api.application): what they read of it -- the groups' titles, the tasks,
+    application's side handed in (model/ports.py's Application): what they read of it -- the groups' titles, the tasks,
     the apps' instances -- and whom they tell what they did (`groups_changed`)."""
 
     def __init__(self, application: Application, runtime: Runtime):

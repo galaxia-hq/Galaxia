@@ -14,7 +14,8 @@
 
 Galaxia comes with no app but its first party ones (apps/ at the repository's root): each other is a repository of its
 own, listed by the installer's index.toml and installed from git by a home's first run (installer/first_run.py). The
-layer reaches the agent layer only through galaxia.agents.api; tests/test_layers.py checks it.
+layer reaches the agent layer only through AgentAPI -- its contract (galaxia.agents.protocols), the model's records it
+carries, and the agent service's client side (tests/test_layers.py's AGENT_API, which checks it).
 
 `import galaxia_interface` and `import galaxia_app` find this checkout's copies, wherever this package was imported
 from: run from a checkout (the main clone, a worktree on PYTHONPATH, an editable install of it), their folders

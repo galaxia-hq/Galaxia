@@ -8,7 +8,8 @@ from typing import Annotated, Any, Callable, Optional
 from urllib.parse import urlsplit
 
 import anyio
-from galaxia.agents.api import AgentAPI, AgentAPIError
+from galaxia.agents.protocols.agent_api import Handlers as AgentAPI
+from galaxia.agents.model.errors import AgentAPIError
 from fastapi import Depends, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute

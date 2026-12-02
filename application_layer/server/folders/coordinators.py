@@ -21,7 +21,9 @@ import threading
 import time
 from typing import Dict, List, Optional
 
-from galaxia.agents.api import COORDINATOR, AgentAPIError, Refused, Scope, StartSpec
+from galaxia.agents.model.agent import COORDINATOR
+from galaxia.agents.model.errors import AgentAPIError, Refused
+from galaxia.agents.protocols.agent_api import Scope, StartSpec
 
 from .. import galaxia_home, titles
 from . import kept

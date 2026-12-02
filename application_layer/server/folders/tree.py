@@ -30,7 +30,7 @@ their work, and none of them its."""
 
 from typing import Dict, Iterable, List, Optional, Sequence
 
-from galaxia.agents.api import Scope
+from galaxia.agents.protocols.agent_api import Scope
 
 from . import in_groups, of_groups
 

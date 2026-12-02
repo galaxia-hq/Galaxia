@@ -30,7 +30,9 @@ from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
-from galaxia.agents.api import COORDINATOR, Covering, Invalid, NotFound, Refused, Scope  # noqa: E402
+from galaxia.agents.model.agent import COORDINATOR
+from galaxia.agents.protocols.agent_api import Covering, Scope
+from galaxia.agents.model.errors import Invalid, NotFound, Refused  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.service.handlers.testing import version as agent_version  # noqa: E402
 # test_platform_groups.GroupsTest's home -- groups a (c1, c3) and b (c2) in the home's one database -- borrowed by its

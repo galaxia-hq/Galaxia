@@ -23,7 +23,8 @@ import time
 from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Set
 
-from galaxia.agents.api import AgentAPI, AgentAPIError, StatusCode
+from galaxia.agents.protocols.agent_api import Handlers as AgentAPI, StatusCode
+from galaxia.agents.model.errors import AgentAPIError
 
 from . import store
 

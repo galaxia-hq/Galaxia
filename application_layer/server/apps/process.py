@@ -32,7 +32,7 @@ from galaxia_interface import definition, frames
 from galaxia_interface.errors import GalaxiaError, Gone, Refused, error
 from galaxia_interface.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, refusal
 
-from galaxia.agents.api.environment import without_agent
+from galaxia.agents.service.environment import without_agent
 from application_layer.server.app_backend import App, AppError, Caller, Instance, Response, ToolResult
 from application_layer.installer import finding, venvs
 
@@ -105,7 +105,7 @@ def command_of(command: Sequence[str], folder: str) -> List[str]:
 
 def environment(name: str, folder: str, base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """What an app's process is started with: the platform's environment less what would tie it to an agent's session
-    -- a harness's session the platform was started in, an agent's own variables (galaxia.agents.api.environment's
+    -- a harness's session the platform was started in, an agent's own variables (galaxia.agents.service.environment's
     `without_agent`): the app, and what it starts (the Browser's Chrome), are the platform's own, not part of that
     session -- its name (GALAXIA_APP), unbuffered output; on Galaxia's Python, this Galaxia's galaxia_app first on its
     path; in an environment of its own, nothing of Galaxia's path (it has galaxia_app installed)."""

@@ -55,7 +55,7 @@ galaxia = "galaxia.cli.main:main"   # Galaxia's one command: the platform (start
 # rest: pyright's standard checks). A part's exceptions are said in its files (`# pyright: ...`).
 pythonVersion = "3.11"
 include = ["galaxia/agents/model", "galaxia/agents/db.py", "galaxia/agents/log.py", "galaxia/agents/organization",
-           "galaxia/agents/knowledge", "galaxia/agents/service", "galaxia/agents/api",
+           "galaxia/agents/knowledge", "galaxia/agents/service",
            "galaxia/agents/execution/runtime", "galaxia/agents/context/service.py", "galaxia/agents/context/ops.py",
            "galaxia/agents/context/feed.py", "galaxia/agents/context/history.py", "galaxia/agents/context/jobs.py",
            "galaxia/agents/execution/model_calls/reach.py", "galaxia/agents/context/sources",
@@ -63,7 +63,7 @@ include = ["galaxia/agents/model", "galaxia/agents/db.py", "galaxia/agents/log.p
            "galaxia/utils/rpc", "galaxia/utils/imports.py", "galaxia/utils/files/git_found.py",
            "galaxia/core/services"]
 strict = ["galaxia/agents/model", "galaxia/agents/db.py", "galaxia/agents/log.py", "galaxia/agents/organization",
-          "galaxia/agents/knowledge", "galaxia/agents/service", "galaxia/agents/api",
+          "galaxia/agents/knowledge", "galaxia/agents/service",
           "galaxia/agents/settings", "galaxia/agents/execution/runtime", "galaxia/agents/context/service.py",
           "galaxia/agents/context/ops.py", "galaxia/agents/context/feed.py", "galaxia/agents/context/history.py",
           "galaxia/agents/context/jobs.py",

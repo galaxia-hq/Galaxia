@@ -60,7 +60,8 @@ import sqlite3
 import time
 from typing import Any, Callable, Collection, Dict, List, Optional, Tuple, Union
 
-from galaxia.agents.api import AgentAPIError, StartSpec
+from galaxia.agents.model.errors import AgentAPIError
+from galaxia.agents.protocols.agent_api import StartSpec
 from galaxia_interface import definition
 from galaxia_interface.contributions import target_of
 from galaxia_interface.errors import GalaxiaError

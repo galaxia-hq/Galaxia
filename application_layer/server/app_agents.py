@@ -28,7 +28,8 @@ import threading
 import time
 from typing import Optional, Tuple
 
-from galaxia.agents.api import AgentAPI, AgentAPIError, NotFound, StartSpec
+from galaxia.agents.protocols.agent_api import Handlers as AgentAPI, StartSpec
+from galaxia.agents.model.errors import AgentAPIError, NotFound
 from application_layer.server.app_backend import AppError, Instance
 
 from . import own_agents, task_links

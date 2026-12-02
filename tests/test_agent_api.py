@@ -1,4 +1,4 @@
-"""galaxia.agents.api, described as data (galaxia/agents/protocols/agent_api.json, in utils/rpc's interface format): the
+"""AgentAPI, described as data (galaxia/agents/protocols/agent_api.json, in utils/rpc's interface format): the
 data well formed (rpc's Interface), every type it names described; what is generated of it by rpc's generator
 (protocols/agent_api.py: every type of the wire, the Handlers Protocol, the services' Callbacks, the client) current and
 what the data says; what is written by hand -- LocalAgentAPI's calls, errors.py's errors, the services' interfaces --
@@ -17,7 +17,8 @@ import re
 import typing
 import unittest
 
-from galaxia.agents import api
+from galaxia.agents.model import errors as api_errors
+from galaxia.agents.protocols import agent_api as wire
 from galaxia.agents.protocols import declared
 from galaxia.agents.model import errors, ports
 from galaxia.agents.protocols import agent_api as t
@@ -196,10 +197,10 @@ class TypesTest(unittest.TestCase):
                           "closed"])
 
     def test_errors_come_back_as_their_kind(self):
-        for error in (api.NotFound("no agent a9"), api.Refused("no dialog on its screen", {"box": "draft"}),
-                      api.Gone("exited"), api.Invalid("cols must be a number")):
+        for error in (api_errors.NotFound("no agent a9"), api_errors.Refused("no dialog on its screen", {"box": "draft"}),
+                      api_errors.Gone("exited"), api_errors.Invalid("cols must be a number")):
             with self.subTest(type(error).__name__):
-                back = api.AgentAPIError.from_dict(json.loads(json.dumps(error.to_dict())))
+                back = api_errors.AgentAPIError.from_dict(json.loads(json.dumps(error.to_dict())))
                 self.assertIs(type(back), type(error))
                 self.assertEqual((str(back), back.details), (str(error), error.details))
 
@@ -240,7 +241,7 @@ class DataTest(unittest.TestCase):
             self.assertTrue(all("away" in c for c in service["calls"].values()), name)
 
     def test_the_wire_speaks_the_data_s_version(self):
-        self.assertEqual(api.PROTOCOL_VERSION, DATA["version"])
+        self.assertEqual(wire.VERSION, DATA["version"])
         self.assertEqual((t.INTERFACE, t.VERSION), ("agent_api", DATA["version"]))
 
     def test_what_is_generated_is_what_the_data_makes(self):

@@ -39,7 +39,7 @@ the host's check): it reaches every app without (tool_gateway.py)."""
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.api import COORDINATOR
+from galaxia.agents.model.agent import COORDINATOR
 from application_layer.server.app_backend import AppError
 
 from . import access, app_policy, tasks, tool_gateway

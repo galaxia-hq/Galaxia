@@ -26,13 +26,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.service import process as agent_daemon  # noqa: E402
-from galaxia.agents.api import AgentAPIError, Contributions, NotFound, Refused, Ring, ToolServer
+from galaxia.agents.model.errors import AgentAPIError, NotFound, Refused
+from galaxia.agents.protocols.agent_api import Contributions, Ring, ToolServer
 from galaxia.agents.protocols import callbacks
 from galaxia.agents.service import callers, client
 from galaxia.agents.service import files as wire
 from galaxia.agents.protocols import agent_api  # noqa: E402
 from galaxia.utils import rpc  # noqa: E402
-from galaxia.agents.api import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
+from galaxia.agents.protocols.agent_api import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
 from galaxia.agents.model.plain import plain, typed  # noqa: E402
 from galaxia.agents.execution.runtime import launch  # noqa: E402
 from test_platform_sessions import FAKE_AG  # noqa: E402
