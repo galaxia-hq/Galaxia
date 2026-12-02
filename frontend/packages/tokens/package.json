@@ -1,11 +1,12 @@
 {
   "name": "@galaxia/tokens",
   "private": true,
-  "description": "The theme as CSS variables, light and dark, terminal colours too (theme.css): one source for the page (frontend/compositor), first-party panels and the panel kit's kit.css (frontend/packages/kit)",
+  "description": "The theme as CSS variables, light and dark, terminal colours too (theme.css): one source for the page (frontend/compositor), first-party panels and the panel kit's kit.css (frontend/packages/kit); the mark of an actor at work (working.css)",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./theme.css": "./theme.css"
+    "./theme.css": "./theme.css",
+    "./working.css": "./working.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

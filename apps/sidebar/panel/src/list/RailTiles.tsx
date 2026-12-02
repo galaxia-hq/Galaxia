@@ -7,7 +7,7 @@
 import type { MouseEvent } from "react";
 import { Html } from "../page/PageNode";
 import { titleOf } from "./groups";
-import { Face, useSpin } from "./Parts";
+import { Face } from "./Parts";
 import type { RActor, RApp, RTask } from "./rail-model";
 import type { RailHost } from "./Rail";
 import { actorSave, closeButton, drags, joins, PickCheck, saveButton } from "./RowViews";
@@ -17,7 +17,6 @@ import type { AppItem } from "./types";
 export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
   const { g, a, name: nm } = n,
     [cls, label] = n.status;
-  const spin = useSpin();
   const snap = host.snapshot,
     t = titleOf(host.ctx, g);
   const drag = snap || n.coordinator ? {} : drags(host, (ev) => host.dragActor(ev, g, a));
@@ -57,7 +56,7 @@ export function ActorTile({ n, host }: { n: RActor; host: RailHost }) {
       >
         <span className="r-pic">
           <Face host={host} a={a} />
-          <i className={`rd ${cls}`} aria-hidden="true" style={spin} />
+          <i className={`rd ${cls}`} aria-hidden="true" />
         </span>
         <span className={"r-name" + (nm.cls === "none" ? " none" : "")} aria-hidden="true">
           {nm.text}
@@ -83,7 +82,6 @@ function RailApps({ host, apps }: { host: RailHost; apps: AppItem[] }) {
 export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
   const { g, t } = n,
     [cls, label] = n.status;
-  const spin = useSpin();
   const gt = titleOf(host.ctx, g);
   const drag = n.first ? { ...drags(host, (ev) => host.dragItems(ev, g, n.items)), ...joins(host, g, n.first) } : {};
   return (
@@ -114,7 +112,7 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
               {String(n.n)}
             </span>
           ) : null}
-          {n.dot ? <i className={`rd ${cls}`} aria-hidden="true" style={spin} /> : null}
+          {n.dot ? <i className={`rd ${cls}`} aria-hidden="true" /> : null}
           {n.apps.length ? <RailApps host={host} apps={n.apps} /> : null}
         </span>
         <span className="r-name" aria-hidden="true">

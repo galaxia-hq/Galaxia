@@ -1,18 +1,11 @@
 // What the Monitor's cards draw as the page's list draws it (its features/list/Parts.tsx, faces.ts; core/page/harness.ts,
 // icons.ts): an actor's face -- its avatar, served by the platform (galaxia.origin's), or its harness's mark -- the
 // bookmark of the saved, a folder's icon, and the glyph of an actor at work on one clock.
-import { useState } from "react";
 import { avatarUrl } from "@galaxia/ui/stage/model";
 import type { Actor, Home } from "./types";
 
 /** A folder of actors (the page's ICONS.folder). */
 export const FOLDER_ICON = "M1.75 4a1 1 0 0 1 1-1h3.4l1.5 1.6h5.6a1 1 0 0 1 1 1v6.65a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1z";
-
-/** Where an actor at work's glyph is in its turn: drawn anew, it goes on from there (every one in step). */
-export function useSpin(): Record<string, string> {
-  const [at] = useState(() => `-${Date.now() % 1200}ms`);
-  return { "--spin-at": at };
-}
 
 /** A bookmark: the actor saved for later (filled), or to be. */
 export function SaveIcon({ on }: { on: boolean }) {

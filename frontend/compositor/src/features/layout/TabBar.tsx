@@ -5,7 +5,7 @@
 // the Tabs' own (BarActs). Each tab is drawn by its id, so a tab drawn again is the same element: a tab dragged along
 // the bar keeps the slide bar-drag.ts gives it.
 import { GlyphIcon } from "@galaxia/ui/Icon";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent } from "react";
 import type { StoreApi, UseBoundStore } from "zustand";
 import type { TabLook } from "./tab-look";
 import { corners, FACE, FACE_LEAST, type Drawn } from "./tab-map";
@@ -190,18 +190,10 @@ function MapBox({ c }: { c: Drawn }) {
   );
 }
 
-/** A state's mark: a dot in its colour -- at work, the list's dots going round, in step with the list's (one clock for
- * all: its place in the turn taken as it is drawn, a dot of its own for each state). */
+/** A state's mark: a dot in its colour -- at work, the list's working mark, its planets going round (a dot of its own
+ * for each state). */
 function Dot({ mark }: { mark: string }) {
-  const [at] = useState(() => `-${Date.now() % 1200}ms`);
-  return (
-    <i
-      className="lay-dot"
-      data-status={mark}
-      aria-hidden="true"
-      style={mark === "working" ? ({ "--spin-at": at } as CSSProperties) : undefined}
-    />
-  );
+  return <i className="lay-dot" data-status={mark} aria-hidden="true" />;
 }
 
 /** A page's mark in its tab's map (tabs.ts's `page`): the Apps page's, four squares, one a "+". */

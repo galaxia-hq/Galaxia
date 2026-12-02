@@ -10,7 +10,7 @@ import { Html } from "../page/PageNode";
 import type { ListHost } from "./host";
 import { PageMenu } from "./Menus";
 import { Badges, offeredButton } from "./Offered";
-import { Face, NameBox, RowButton, TabMark, useSpin } from "./Parts";
+import { Face, NameBox, RowButton, TabMark } from "./Parts";
 import type { ActorRow, AppRow, TaskRow } from "./rows";
 import type { Actor, Gatherer } from "./types";
 
@@ -169,7 +169,6 @@ export function PickCheck({ host, g, a, name }: { host: RowHost; g: Gatherer; a:
 export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
   const { g, a, naming, named, asked, current } = r,
     [cls, label] = r.status;
-  const spin = useSpin();
   const hovers = host.hovers(),
     snap = host.snapshot;
   const nameIt =
@@ -195,7 +194,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
   const check = r.checked ? <PickCheck host={host} g={g} a={a} name={r.label.text} /> : null;
   const kids = (
     <>
-      <span className={`dot ${cls}`} aria-label={label} style={spin} />
+      <span className={`dot ${cls}`} aria-label={label} />
       <div>
         {naming ? (
           <NameBox host={host} />
@@ -280,7 +279,6 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
 export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
   const { g, t, name, first, naming } = r,
     [cls, label] = r.status;
-  const spin = useSpin();
   const k = `task:${t.id}`,
     snap = host.snapshot;
   const save =
@@ -293,7 +291,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
     closeButton(host, "Close the task · it reopens as it was", "Close the task", () => host.closeTask(g.name, t.id));
   const kids = (
     <>
-      <span className={`dot ${cls}`} aria-label={label} style={spin} />
+      <span className={`dot ${cls}`} aria-label={label} />
       <div>
         {naming ? (
           <NameBox host={host} />

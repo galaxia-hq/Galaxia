@@ -1,9 +1,8 @@
 // THE TOP BAR'S COUNTS (#top-totals), beside its logo: every shown group's actors open, counted by what they do --
-// waiting for the reader, stopped on an error, apps notified, running (the logo's dots going round, as on a list row),
+// waiting for the reader, stopped on an error, apps notified, running (Galaxia's working mark, its planets going round, as on a list row),
 // running only in the background, finished and not yet seen -- each a mark and a number, none for a state no actor is in.
 // Idle actors need nothing, so they are counted only in the bar's one tooltip, which names every count; shown only when
 // nothing else is (the bar keeps something to point at, which slides a hidden list out).
-import { useState } from "react";
 import { flushSync } from "react-dom";
 import type { Totals } from "@galaxia/ui/home/groups";
 import { mountIn, type Mount } from "../../core/ui/mounts";
@@ -28,10 +27,9 @@ export function totalsSaid(t: Totals): [number, string, string][] {
 }
 
 function Count({ k, cls }: { k: number; cls: string }) {
-  const [at] = useState(() => `-${Date.now() % 1200}ms`); // (the glyph's turn set by the clock: all turn together)
   return (
     <span className={`count ${cls}`}>
-      <i aria-hidden="true" style={cls === "running" ? ({ "--spin-at": at } as never) : undefined} />
+      <i aria-hidden="true" />
       {String(k)}
     </span>
   );

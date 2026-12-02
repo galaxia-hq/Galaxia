@@ -10,7 +10,7 @@ import { StrokeIcon } from "@galaxia/ui/Icon";
 import { AtWork } from "@galaxia/ui/stage/Stage";
 import { FILE_KINDS, permissionVerb, TASK_KINDS } from "@galaxia/ui/words";
 import { plainWords, type MonCardRow, type MonColumn, type MonitorModel } from "./model";
-import { Face, FOLDER_ICON, SaveIcon, useSpin } from "./parts";
+import { Face, FOLDER_ICON, SaveIcon } from "./parts";
 import { GROUP_CLS, harnessName, titleOf, type Group, type MonCtx } from "./rules";
 import type { Actor, Gatherer, MonData } from "./types";
 
@@ -50,11 +50,10 @@ export function Monitor({ m, host }: { m: MonitorModel; host: MonitorHost }) {
 
 /** Each group's mark, as the list marks its actors. */
 function GroupMark({ name }: { name: Group }) {
-  const spin = useSpin();
   if (name === "Saved") return <SaveIcon on />;
   return (
     <span className={`status ${GROUP_CLS[name]}`} aria-hidden="true">
-      <i style={spin} />
+      <i />
     </span>
   );
 }
@@ -171,7 +170,6 @@ const Card = memo(
     const { g, a, d, key: k } = r,
       [cls, label] = r.status,
       live = cls === "running";
-    const spin = useSpin();
     const seen = useCallback(
       (n: HTMLButtonElement | null) => {
         if (!n) return;
@@ -224,7 +222,7 @@ const Card = memo(
             <div className={"c-asked" + (words ? "" : " none")}>{words || "No message yet"}</div>
             <div className="c-meta">
               <span className={`status ${cls}`}>
-                <i aria-hidden="true" style={spin} />
+                <i aria-hidden="true" />
                 {label}
               </span>
               {live && d && d.at ? (

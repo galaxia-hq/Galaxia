@@ -4,7 +4,6 @@
 // for a state no actor is in. Idle actors need nothing, so they are counted only in the bar's one tooltip, which names
 // every count; shown only when nothing else is (the bar keeps something to point at, which slides a hidden list out).
 import type { Totals } from "./groups";
-import { useSpin } from "./Parts";
 
 /** Each count with any: [how many, its class, what they do]. */
 export function totalsSaid(t: Totals): [number, string, string][] {
@@ -26,10 +25,9 @@ export function totalsSaid(t: Totals): [number, string, string][] {
 }
 
 function Count({ k, cls }: { k: number; cls: string }) {
-  const spin = useSpin(); // in step with the list's
   return (
     <span className={`count ${cls}`}>
-      <i aria-hidden="true" style={cls === "running" ? spin : undefined} />
+      <i aria-hidden="true" />
       {String(k)}
     </span>
   );

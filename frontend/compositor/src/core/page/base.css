@@ -5,18 +5,16 @@ body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-bod
 /* the page's React root's own box (index.html's #app): no box of its own -- what it draws there, by its own position over
    the page (a popup's page, a drag's label: core/ui/FrameHost.tsx's PAGE), laid out as the body's own */
 #app { display: contents; }
-/* AN ACTOR AT WORK, wherever the page shows one (the list's, the rail's and a tab's state dot; a status
-   line's .spin): three dots in the colours of the logo's robots (pink, sky, teal) going round, as the robots sit in its
-   G -- ag's own mark, not Claude Code's turning star. A box of its own size (1em: each place sets its font-size), so
-   nothing beside it moves; on one clock (--spin-at: -(Date.now() % 1200) ms, where it is drawn), so all go round in step */
-:root { --orbit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='2.1' r='2' fill='%23f472b6'/%3E%3Ccircle cx='9.38' cy='7.95' r='2' fill='%2338bdf8'/%3E%3Ccircle cx='2.62' cy='7.95' r='2' fill='%2314b8a6'/%3E%3C/svg%3E"); }
+/* AN ACTOR AT WORK, wherever the page shows one (the list's, the rail's and a tab's state dot, the top bar's count; a
+   status line's .spin): Galaxia's mark for it, a small solar system -- planets in the robots' colours going round a gold
+   sun (@galaxia/tokens' working.css: --orbit, loaded before this sheet). A box of its own size (1em: each place sets its
+   font-size), so nothing beside it moves; the picture moves itself, every copy in step; at rest under reduced motion */
 .spin::before, .agent .dot.running::before, .rail .r-actor .rd.running::before,
 .lay-dot[data-status="working"]::before, .top-totals .count.running i::before { content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em;
-  background: var(--orbit) center / contain no-repeat; animation: ag-orbit 1.2s linear infinite; animation-delay: var(--spin-at, 0s); }
-@keyframes ag-orbit { to { transform: rotate(1turn); } }
+  background: var(--orbit) center / contain no-repeat; }
 @media (prefers-reduced-motion: reduce) {
   .spin::before, .agent .dot.running::before, .rail .r-actor .rd.running::before,
-  .lay-dot[data-status="working"]::before, .top-totals .count.running i::before { animation: none; } }
+  .lay-dot[data-status="working"]::before, .top-totals .count.running i::before { background-image: var(--orbit-still); } }
 /* THE TOP BAR, across the page over the list and the panes: the logo -- a button, the settings -- every actor over the
    whole page (top-full: a button, pressed while it is), how many actors do what (top-totals), then the screen's tabs
    (tabs.ts's bar, in #tab-slot); under it, the list's own
