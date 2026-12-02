@@ -1,0 +1,280 @@
+"""Services, pools and jobs run through the supervisor (DESIGN.md, "Step 22", "How it runs"): the one place a
+supervisor's spec of them is made -- its environment without the supervisor's own variables, this checkout first on
+PYTHONPATH, `python -P -m <run>`, its folder, its log in the home's logs/ -- and the one `ensure`. Standard library,
+galaxia.core and galaxia.utils alone.
+
+    environment(home, base, more)       what a service or a job runs in (the rest of `spec`'s)
+    spec(service, home, env, cwd)       the supervisor's spec of a service -- of a pool's front, for a pooled one
+    ensure(service, home, client, ...)  started through the supervisor `client` reaches unless it runs, and waited for
+                                        until it answers a ping (its pool's workers with it) -> Ensured
+    start_all(services, home, client)   each ensured in the order of their `needs`; one whose need does not answer is
+                                        not started
+    stop(service, client)               stopped, its pool's workers after its front
+    status(client, services)            what runs, as Running records: each service, each pool's workers (the keys each
+                                        holds and its requests in flight, as its front says), each job; a declared
+                                        service not running, "absent"
+    run_job(job, args, home, client, wait)   one-off work through the supervisor: its output in logs/jobs/, its exit
+                                        status collected once it ends (`wait`: how long to wait for it; 0, not at all:
+                                        `job_done` later)
+"""
+
+import itertools
+import json
+import os
+import sys
+import time
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Mapping, Optional, Sequence
+
+from galaxia.core import home as homes
+from galaxia.core.clients import supervisor as sv
+from galaxia.utils import rpc
+
+from .declared import Job, Service, socket_path, worker_name, worker_socket
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+FRONT = "galaxia.core.services.front"
+JOB_WAIT = 60.0                 # how long one wait for a job lasts (`run_job` waits as many as it takes)
+
+_jobs = itertools.count(1)
+
+
+@dataclass
+class Ensured:
+    service: str
+    socket: str
+    pid: Optional[int]
+    started: bool               # started now (else it ran already)
+    answers: bool
+    said: str                   # what to say of it ("" where it ran and answers)
+
+
+@dataclass
+class Running:
+    name: str
+    process: str                # "service", "worker" (a pool's) or "job"
+    service: Optional[str]
+    state: str                  # the supervisor's (running, stopping, waiting, exited), or "absent"
+    pid: int = 0
+    restarts: int = 0
+    code: Optional[int] = None
+    worker: Optional[int] = None
+    job: Optional[str] = None
+    keys: List[str] = field(default_factory=lambda: [])
+    in_flight: int = 0
+
+
+@dataclass
+class JobRun:
+    name: str                   # its process's name in the supervisor
+    pid: int
+    code: Optional[int]         # its exit status; None: not ended yet
+    log: str
+
+
+def environment(home: str, base: Optional[Mapping[str, str]] = None,
+                more: Optional[Mapping[str, str]] = None) -> Dict[str, str]:
+    """`base` (this process's environment by default) less the supervisor's own variables, this checkout first on
+    PYTHONPATH, GALAXIA_HOME the home, and `more`."""
+    env = sv.without_own(dict(os.environ if base is None else base))
+    env["PYTHONPATH"] = os.pathsep.join([ROOT] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep)
+                                                  if p and p != ROOT])
+    env["GALAXIA_HOME"] = home
+    env.update(more or {})
+    return env
+
+
+def spec(service: Service, home: str, env: Optional[Mapping[str, str]] = None,
+         cwd: Optional[str] = None) -> Dict[str, Any]:
+    """The supervisor's spec of `service` (module doc); a pooled one's is its front's, which starts its workers."""
+    made = environment(home, env, service.env)
+    path = socket_path(home, service.socket)
+    log = os.path.join(homes.logs(home), service.log_name)
+    labels: Dict[str, Any] = {**service.labels, "process": "service", "service": service.name, "socket": path}
+    if service.pool is not None:
+        pool = service.pool
+        stem = service.log_name[:-4] if service.log_name.endswith(".log") else service.log_name
+        declared = {"name": service.name, "home": home, "socket": path, "run": service.run, "args": list(service.args),
+                    "workers": pool.workers, "key": pool.key, "idle": pool.idle, "stop_wait": service.stop_wait,
+                    "start_wait": service.start_wait, "cwd": cwd or home, "labels": dict(service.labels),
+                    "sockets": [worker_socket(home, service, n) for n in range(1, pool.workers + 1)],
+                    "names": [worker_name(service, n) for n in range(1, pool.workers + 1)],
+                    "logs": [os.path.join(homes.logs(home), f"{stem}-{n}.log") for n in range(1, pool.workers + 1)]}
+        argv = [sys.executable, "-P", "-m", FRONT, "--declared", json.dumps(declared)]
+        labels["pool"] = pool.workers
+        client = True
+    else:
+        argv = [sys.executable, "-P", "-m", service.run, "--home", home, "--socket", path, *service.args]
+        client = service.client
+    return {"name": service.name, "argv": argv, "env": made, "cwd": cwd or home, "restart": service.restart,
+            "stop_wait": service.stop_wait, "stop_order": service.stop_order, "log": log, "labels": labels,
+            "client": client}
+
+
+def _listed(client: sv.Client, name: str) -> Optional[Dict[str, Any]]:
+    return next((p for p in client.list() if p["name"] == name), None)
+
+
+def ensure(service: Service, home: str, client: sv.Client, env: Optional[Mapping[str, str]] = None,
+           cwd: Optional[str] = None, wait: Optional[float] = None) -> Ensured:
+    """`service` started through the supervisor unless it runs, and waited for until it answers (module doc)."""
+    path = socket_path(home, service.socket)
+    listed = _listed(client, service.name)
+    started, pid = False, (listed or {}).get("pid")
+    if listed is None or listed["state"] == "exited":
+        if listed is not None:
+            client.collect(service.name)
+        try:
+            got = client.start(spec(service, home, env, cwd))
+            started, pid = True, got["pid"]
+        except sv.Refused as exc:                   # (another client started it meanwhile)
+            if "runs already" not in str(exc):
+                raise
+    elif rpc.ping(path, 0.5) is not None:
+        return Ensured(service.name, path, pid, False, True, "")
+    log = os.path.join(homes.logs(home), service.log_name)
+    how = f" (started, pid {pid})" if started else ""
+    limit = service.start_wait if wait is None else wait
+    end = time.monotonic() + limit
+    while time.monotonic() < end:
+        if rpc.ping(path, 0.5) is not None:
+            return Ensured(service.name, path, pid, started, True, f"{service.name} answers at {path}{how}")
+        now = _listed(client, service.name)
+        if now is not None and now["state"] == "exited":
+            return Ensured(service.name, path, pid, started, False,
+                           f"{service.name} ended ({now.get('code')}) before it answered; its log: {log}")
+        time.sleep(0.05)
+    return Ensured(service.name, path, pid, started, False,
+                   f"{service.name} did not answer at {path} in {limit:g} s{how}; its log: {log}")
+
+
+def in_order(services: Sequence[Service]) -> List[Service]:
+    """`services`, each after those it needs (their order kept otherwise). ValueError: a need not among them, or a
+    circle of needs."""
+    by_name = {s.name: s for s in services}
+    for s in services:
+        unknown = [n for n in s.needs if n not in by_name]
+        if unknown:
+            raise ValueError(f"{s.name} needs {', '.join(unknown)}: not declared")
+    done: List[Service] = []
+    placed: set[str] = set()
+    while len(done) < len(services):
+        ready = [s for s in services if s.name not in placed and all(n in placed for n in s.needs)]
+        if not ready:
+            raise ValueError("the services' needs go round: " + ", ".join(s.name for s in services if s.name not in placed))
+        for s in ready:
+            done.append(s)
+            placed.add(s.name)
+    return done
+
+
+def start_all(services: Sequence[Service], home: str, client: sv.Client, env: Optional[Mapping[str, str]] = None,
+              cwd: Optional[str] = None) -> List[Ensured]:
+    """Each ensured, in the order of `needs` (module doc)."""
+    results: Dict[str, Ensured] = {}
+    for s in in_order(services):
+        failed = [n for n in s.needs if not results[n].answers]
+        if failed:
+            results[s.name] = Ensured(s.name, socket_path(home, s.socket), None, False, False,
+                                      f"{s.name} not started: {', '.join(failed)} does not answer")
+        else:
+            results[s.name] = ensure(s, home, client, env, cwd)
+    return [results[s.name] for s in in_order(services)]
+
+
+def _labels(p: Mapping[str, Any]) -> Dict[str, Any]:
+    return p.get("labels") or {}
+
+
+def _workers_of(client: sv.Client, name: str) -> List[Dict[str, Any]]:
+    return [p for p in client.list() if _labels(p).get("process") == "worker" and _labels(p).get("service") == name]
+
+
+def stop(service: Service, client: sv.Client, wait: Optional[float] = None) -> None:
+    """`service` stopped -- a pool's front first, so that it starts none of its workers again, then the workers --
+    each waited for (`wait`, else its stop_wait and more) and collected."""
+    grace = (service.stop_wait if wait is None else wait) + 5.0
+    listed = _listed(client, service.name)
+    if listed is not None:
+        if listed["state"] != "exited":
+            client.stop(service.name)
+            client.wait(service.name, grace)
+        try:
+            client.collect(service.name)
+        except sv.Refused:
+            pass
+    workers = _workers_of(client, service.name)
+    for p in workers:
+        if p["state"] != "exited":
+            client.stop(p["name"])
+    for p in workers:
+        client.wait(p["name"], grace)
+        try:
+            client.collect(p["name"])
+        except sv.Refused:
+            pass
+
+
+def status(client: sv.Client, services: Sequence[Service] = ()) -> List[Running]:
+    """What runs (module doc)."""
+    out: List[Running] = []
+    fronts: Dict[str, Dict[str, Any]] = {}
+    listed = client.list()
+    for p in listed:
+        labels = _labels(p)
+        process = labels.get("process")
+        if not isinstance(process, str) or process not in ("service", "worker", "job"):
+            continue
+        out.append(Running(str(p["name"]), process, labels.get("service"), str(p["state"]), int(p.get("pid") or 0),
+                           int(p.get("restarts") or 0), p.get("code"), labels.get("worker"), labels.get("job")))
+        if process == "service" and labels.get("pool") and p["state"] == "running":
+            try:
+                said = rpc.Client(str(labels["socket"]), timeout=2.0, connect_wait=0.5, reconnect=False, name="status")
+            except rpc.Error:
+                continue
+            try:
+                fronts[p["name"]] = said.call("pool", timeout=2.0)
+            except rpc.Error:
+                pass
+            finally:
+                said.close()
+    for r in out:
+        if r.process == "worker" and r.service in fronts:
+            mine = next((w for w in fronts[r.service].get("workers", []) if w.get("n") == r.worker), None)
+            if mine is not None:
+                r.keys, r.in_flight = list(mine.get("keys") or []), int(mine.get("in_flight") or 0)
+        elif r.process == "service" and r.name in fronts:
+            r.in_flight = int(fronts[r.name].get("in_flight") or 0)
+    names = {p["name"] for p in listed}
+    for s in services:
+        if s.name not in names:
+            out.append(Running(s.name, "service", s.name, "absent"))
+    return out
+
+
+def run_job(job: Job, args: Sequence[str], home: str, client: sv.Client, wait: Optional[float] = None,
+            env: Optional[Mapping[str, str]] = None, cwd: Optional[str] = None) -> JobRun:
+    """`job` run with `args` through the supervisor (module doc): waited for until it ends (`wait`: at most that
+    long; 0: not at all), its exit status collected."""
+    name = f"job.{job.name}.{os.getpid()}.{next(_jobs)}"
+    log = os.path.join(homes.logs(home), "jobs", job.log_name)
+    got = client.start({"name": name, "argv": [sys.executable, "-P", "-m", job.run, *args],
+                        "env": environment(home, env, job.env), "cwd": cwd or home, "restart": "never", "log": log,
+                        "labels": {"process": "job", "job": job.name}})
+    run = JobRun(name, got["pid"], None, log)
+    if wait == 0:
+        return run
+    return job_done(client, run, wait)
+
+
+def job_done(client: sv.Client, run: JobRun, wait: Optional[float] = None) -> JobRun:
+    """`run` waited for (`wait` seconds at most; None: until it ends), its exit status collected once it has ended."""
+    end = None if wait is None else time.monotonic() + wait
+    while True:
+        left = JOB_WAIT if end is None else max(0.01, min(JOB_WAIT, end - time.monotonic()))   # (0: forever)
+        code = client.wait(run.name, left)
+        if code is not None:
+            client.collect(run.name)
+            return JobRun(run.name, run.pid, code, run.log)
+        if end is not None and time.monotonic() >= end:
+            return run

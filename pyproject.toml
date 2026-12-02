@@ -57,11 +57,11 @@ pythonVersion = "3.11"
 include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
            "galaxia/agents/runtime", "galaxia/agents/context/server.py", "galaxia/agents/context/client/__init__.py",
            "galaxia/agents/context/sources", "galaxia/agents/context/settings", "galaxia/agents/api/local",
-           "galaxia/agents/service.py", "galaxia/agents/view", "galaxia/utils/rpc"]
+           "galaxia/agents/service.py", "galaxia/agents/view", "galaxia/utils/rpc", "galaxia/core/services"]
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
           "galaxia/agents/context/settings", "galaxia/agents/runtime", "galaxia/agents/context/server.py",
           "galaxia/agents/context/client/__init__.py", "galaxia/agents/context/sources", "galaxia/agents/view",
-          "galaxia/agents/service.py", "galaxia/agents/api/local", "galaxia/utils/rpc"]
+          "galaxia/agents/service.py", "galaxia/agents/api/local", "galaxia/utils/rpc", "galaxia/core/services"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.galaxia.types.standard]
