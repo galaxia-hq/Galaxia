@@ -25,7 +25,7 @@ import os
 from typing import Any, Dict, Iterator, Mapping, Optional
 
 from galaxia.agents.model.errors import AgentAPIError, Invalid
-from galaxia.agents.model.plain import plain, typed
+from galaxia.agents.model.plain import PLAIN_TYPES, plain, typed
 from galaxia.agents.protocols.agent_api import Client
 
 from .declared import CALLS as DECLARED
@@ -52,15 +52,18 @@ def answer_type(name: str) -> Any:
 
 
 def text_keys(value: Any, where: str) -> None:
-    """TypeError if a dict in `value` (as `plain` made it) has a key that is not text (module doc)."""
+    """TypeError if a dict in `value` (as `plain` made it) has a key that is not text (module doc) -- a value JSON holds
+    as it is never looked into (most of what a large answer holds: the home's read)."""
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
                 raise TypeError(f"{where}: a dict's key {key!r} is not text, as JSON's must be")
-            text_keys(item, where)
+            if type(item) not in PLAIN_TYPES:
+                text_keys(item, where)
     elif isinstance(value, list):
         for item in value:
-            text_keys(item, where)
+            if type(item) not in PLAIN_TYPES:
+                text_keys(item, where)
 
 
 def _dumps(value: Any, where: str) -> str:

@@ -6359,6 +6359,88 @@ each kind -- an ordinary one, `limit`, `join`, and a `check` that built -- with 
 the 29 prompts, the 126 tasks, the cleaned messages, builds and verdicts stored, and the reads that took them up, the
 same.
 
+##### As built (22.3)
+
+Landed 2026-12-02, live with `--all-services` (below). The log service and the agent service run on `utils/rpc` and
+`core/services`; every process of a home is declared, and `galaxia start`, `status` and `restart` work from the list.
+
+- **One `socket_path`**: core/home.py's, public (`socket_path(home, name)`: run/<name>, or galaxia-<hash>-<stem>.sock in
+  the temporary folder where that is too long); core/services' is it, named.
+- **The log service** (galaxia/core/log/service.py): its interface `galaxia/core/log/log.json` (log 2.0; its client
+  generated beside it, log_client.py): open, declare, insert, withdraw, counts, body, query, follow (a feed), stats --
+  its words, its refusals' words and its group commit as before. Its process is its own (not process.main): it listens,
+  and tells each connection apart by its first line -- a hello is rpc's (the server adopts it), anything else is a
+  client of before (JSON lines, log 1: `galaxia/core/log/legacy.py`, for one release, answered by the same service in
+  its own lines, `ping`, `stats` and `follow` too). A write is an "inline" op (rpc's addition: run on its connection's
+  reading thread as it is read) that hands its request to its database's writing thread and returns `later`: the
+  thread that commits answers it (`Request.answer`, `fail`) -- no thread between, as before. Its arguments are its own
+  to check (`check_args=False`), as they always were. Declared: Service "log", run/log.sock, no needs, restarted always,
+  stop_order 1, its log logs/log-service.log. Its client (core/clients/log.py, the same names: Client.call, shared,
+  follow, ping, wait_for, LogDown, LogRefused) is over rpc's client; a server of before that refuses its hello is
+  LogDown, so a writer tries again; `follow` is told each change on its connection's reading thread (Link's `answers`),
+  no thread between.
+- **AgentAPI's definition** moved (git mv) to `galaxia/agents/protocols/agent_api.json` in utils/rpc's interface format,
+  version 8.0 (protocol 7 before): its calls the interface's ops (`served`: false, `group`, `transitional` kept), the
+  agent service's own ops beside them (group "service": `attach`, `leave`, `version`, and `listed`, a tell keyed by its
+  url, the contributions' event of before), its services the interface's `callbacks` (contributions, application: each
+  call back `<service>.<call>` on the wire, its `away` rule), its types as they were (a dataclass record `"class": true`;
+  a dict record of before plain, rpc's default; enums `"class": true`; `frozen`, `tag`, `extra`, defaults kept).
+  rpc's format and generator learned what it needed, each general: records and enums of a class of their own (the
+  interface names its values module: model/plain.py's Base, plain, typed), parameters named alone (keyword-only),
+  ops not served (declared, answered Invalid by the server itself), callbacks (a Protocol each), a TypeScript file of
+  types alone (`{"file", "client": false}`: Chat's backend's agent_api.gen.ts), a TypedDict's number whole or not
+  (`Number`), typing_extensions' TypedDict where it is installed. `api/definition.py`, `generate.py`, `calls.py`,
+  `types.py` and the schema are gone: the generated `protocols/agent_api.py` is the wire's types (each the same as
+  before: fields, types, defaults, frozen, tags, docs; the platform's OpenAPI schema and the page's types generated of
+  it unchanged), the Handlers Protocol (AgentAPI), the services' Callbacks Protocols and the typed Client;
+  `api/declared.py` reads each call's Python shape off them (what the loopback, the agent service and the call backs
+  type values by); the Pydantic config of its records is the platform's (models.py). tests/test_agent_api.py holds the
+  data to rpc's Interface and the generated files to the data (`--check`); tests/test_layers.py lets the application
+  import the contract (galaxia.agents.protocols) beside AgentAPI.
+- **The agent service** (galaxia/agents/service.py) serves agent_api.json with rpc's server once it is built, on the
+  home's run/galaxia.sock: each AgentAPI call through `_call` -- its arguments named as declared (unknown: Invalid) and
+  made their types again, unchecked otherwise as before (`check_args=False`), its answer plain (a feed's items each as
+  it comes; cancelled, or its client gone, at its next item), an AgentAPIError its kind, message and details, any other
+  error the kind "error" -- and its own ops. A connection's hello says its caller ("platform") and the services it
+  answers; `attach` counts it and, an application's, tells it in order what was called back while none was connected,
+  then answers {version (how far `rings` had gone, as the hello of before said it), supervised, started, home, pid}.
+  A call back is `link.call` (rpc's addition: a request of the server's own, outside a request) over the newest
+  application's connection. Declared: Service "agents", needs log, restarted always, a client of the supervisor's,
+  stop_order -1, its log logs/agents.log; one process (it holds runners and terminals), its lock and pid file as
+  before (api/daemon.py: paths, running, stop -- what wire.py had of the process). The platform's client (api/client.py)
+  is the generated Client over its own link: connected again whenever the connection ends, reads asked again on the
+  next (READS), `rings` across connections, `shutdown`, `serve_at` its own; its errors the agent layer's (a version that
+  differs Mismatch, with how to go on). The loopback is the generated Client through JSON. `wire.py` is gone.
+- **Declared at run time**: each hook relay a Service "hook-<port>" (the relay's command line, `answers` "port:<n>":
+  ensured until its port takes a connection), what it is -- hook, upstream, port, log folder, options, trace root --
+  its labels in the supervisor, by which a launch finds the live one; its record file only where no supervisor runs
+  (a test's agent service alone, a harness run in a terminal of its own). `galaxia restart --hooks` declares again each
+  relay the supervisor runs, one of before from its record (then removed). Each context source a Service
+  "source-<app>" (`answers` "socket": it speaks the apps' protocol), ensured by the agent service's host, its token kept
+  in its record while it runs as declared; one of before replaced. core/services' Service took `argv` (a command line
+  of the process's own), `cwd`, `answers` ("rpc", "socket", "port:<n>", "none") and `more` (the supervisor's spec's
+  other keys); `restart(service)` (the supervisor's restart with the declaration's spec, waited for until it answers;
+  a pool stopped and ensured).
+- **`galaxia start, status, restart`** (galaxia/cli/supervised.py): `declared(home)` -- log; agents and context, each
+  needing log; web, needing agents (the platform's, `answers` "none": `_answers` looks that it is this home's) -- started
+  in the order of `needs` (`start_all`: one of before replaced); `status` lists every declared service (one not
+  running "absent"), the context pool's workers with the keys each holds and its requests in flight, the jobs running,
+  the relays and sources, and anything held as before its declaration; `restart --log/--agents/--context/--hooks/--web`
+  the same meaning, each from its declaration, the log service ensured first (one of before replaced: the first
+  restart after this update replaces it, its writers of before going on through legacy.py). The five `ensure`s written
+  by hand are gone (the log service's spec/ensure, supervised.py's agents_spec/web_spec/log_service -- the names kept
+  for the tests' harness, made of the declarations -- hook_servers.py's own start, hosting.py's own start).
+- **What survives the update**: the supervisor (untouched), the agents' processes (harnesses, their plugins: no client
+  of the log or agent service), and, for the seconds of the update, the processes of before -- the agent service,
+  the context workers, the platform, a job -- which write the log with the client of before: hence legacy.py. No module
+  path a running process can start moved (the specs a supervisor holds name galaxia.core.log.service,
+  galaxia.agents.service, galaxia.agents.context.legacy and .service, application_layer.server,
+  galaxia.agents.context.hook_server.hook_server, galaxia_app.context_source, galaxia.agents.context.jobs): no
+  forwarder. A platform of before cannot talk to the agent service of now (and the other way): `--agents --web`
+  restart both.
+- **Not done here**: the context model's jobs as context's `complete` (the phase table's last item): the agent
+  service's `complete` still runs `galaxia.agents.context.home complete` as a process of its own, left to 22.4/22.6.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
