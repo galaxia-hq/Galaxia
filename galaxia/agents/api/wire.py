@@ -136,7 +136,7 @@ def stop(home: str, wait: float = STOP_WAIT) -> Optional[int]:
     return pid
 
 
-def refusal(daemon: dict, application: dict) -> Optional[str]:
+def refusal(daemon: Dict[str, Any], application: Dict[str, Any]) -> Optional[str]:
     """Why the daemon and an application refuse each other, said the same by both, from their hellos; None: they
     speak the same protocol."""
     if daemon.get("protocol") == application.get("protocol"):
@@ -149,7 +149,7 @@ def refusal(daemon: dict, application: dict) -> Optional[str]:
             f"--home {home} --stop, which ends its agents, then start the platform again)")
 
 
-def hello(**more) -> dict:
+def hello(**more: Any) -> Dict[str, Any]:
     """A side's hello: its protocol, and what else it says of itself."""
     return {"protocol": PROTOCOL_VERSION, "pid": os.getpid(), **more}
 
@@ -228,8 +228,8 @@ class Link:
     feed); `tell(service, call, args)`: an event it sends; `closed_then(link)`: told once it ends, either way. Its
     hello is exchanged first (`greet`, `greeted`), then `start()` reads the rest."""
 
-    def __init__(self, sock: socket.socket, serve: Optional[Callable[[str, str, dict], Any]] = None,
-                 tell: Optional[Callable[[str, str, dict], None]] = None,
+    def __init__(self, sock: socket.socket, serve: Optional[Callable[[str, str, Dict[str, Any]], Any]] = None,
+                 tell: Optional[Callable[[str, str, Dict[str, Any]], None]] = None,
                  closed_then: Optional[Callable[["Link"], None]] = None, name: str = "agent-link"):
         self._sock = sock
         self._lines = sock.makefile("rb")
@@ -253,7 +253,7 @@ class Link:
         self.send({"hello": mine})
         return self.greeted(wait)
 
-    def greeted(self, wait: float = HELLO_WAIT) -> dict:
+    def greeted(self, wait: float = HELLO_WAIT) -> Dict[str, Any]:
         """The other side's hello, read (Lost: none came in `wait` seconds)."""
         self._sock.settimeout(wait)
         try:
@@ -318,7 +318,7 @@ class Link:
 
     # -- the connection
 
-    def send(self, message: dict) -> None:
+    def send(self, message: Dict[str, Any]) -> None:
         line = (json.dumps(message, allow_nan=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._writing:
             if self.closed.is_set():

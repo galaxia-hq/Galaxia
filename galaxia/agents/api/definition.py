@@ -90,7 +90,7 @@ class Call:
         """{parameter: its type}."""
         return {p.name: p.kind for p in self.params}
 
-    def bind(self, args: tuple, kwargs: Dict[str, Any]) -> Dict[str, Any]:
+    def bind(self, args: Tuple[Any, ...], kwargs: Dict[str, Any]) -> Dict[str, Any]:
         """The arguments of a call made in Python, by name, as Python would bind them to its parameters -- those
         given alone (none filled in by its defaults). TypeError as Python's for what does not bind."""
         out: Dict[str, Any] = {}

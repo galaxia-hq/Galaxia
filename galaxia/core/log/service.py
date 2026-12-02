@@ -672,7 +672,7 @@ def serve(home: str, parent: Optional[int] = None) -> int:
 # -------------------------------------------------------------------------------------------- started by its owners
 
 
-def spec(home: str, env: Dict[str, str], cwd: str) -> dict:
+def spec(home: str, env: Dict[str, str], cwd: str) -> Dict[str, Any]:
     """The supervisor's spec of the home's log service: restarted if it dies, stopped after every writer (stop_order)."""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     env = dict(env)
@@ -684,7 +684,7 @@ def spec(home: str, env: Dict[str, str], cwd: str) -> dict:
             "log": os.path.join(homes.logs(home), LOG), "labels": {"kind": "log_service"}}
 
 
-def ensure(client, home: str, env: Dict[str, str], cwd: str, wait: float = START_WAIT) -> Optional[str]:
+def ensure(client: Any, home: str, env: Dict[str, str], cwd: str, wait: float = START_WAIT) -> Optional[str]:
     """The home's log service started through the supervisor `client` reaches, unless it runs, and waited for until it
     answers (`wait` at most) -> what to say of it, or None where it ran already and answers."""
     from galaxia.core.clients import log as log_client

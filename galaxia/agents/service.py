@@ -54,13 +54,14 @@ import sys
 import threading
 import time
 import io
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple, cast
 
-from galaxia.utils.processes import running
+from galaxia.utils import processes
 
 if TYPE_CHECKING:
     from galaxia.agents.api import wire
-    from galaxia.agents.api.local import LocalAgentAPI
+    from galaxia.agents.api.local import AgentParts, LocalAgentAPI
+    from galaxia.agents.model.ports import Application, ContributionsProvider
 
 LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"   # the tests': "1", stopped with its last platform
@@ -102,7 +103,7 @@ class Remote:
     def __init__(self, daemon: "Daemon", service: str):
         self._daemon, self._service = daemon, service
 
-    def __getattr__(self, call: str):
+    def __getattr__(self, call: str) -> Any:
         from galaxia.agents.api import callbacks
         if call.startswith("_") or call not in callbacks.calls(self._service):
             raise AttributeError(f"{self._service} has no call {call!r}")
@@ -113,7 +114,7 @@ class RemoteContributions(Remote):
     """The application's contributions: `launch` a call back; `listed` answered here, from what the application told
     of its tool servers' listings (the event `listed`: each server by its url)."""
 
-    def listed(self, session: Dict[str, Any], server) -> Optional[float]:
+    def listed(self, session: Dict[str, Any], server: Any) -> Optional[float]:
         return self._daemon.listed.get(server.url)
 
 
@@ -216,8 +217,9 @@ class Daemon:
         self._supervised()                          # its agents the supervisor's, where one started it
         if self.supervisor is None:
             self._log_service()                     # (under one: as it took its client)
-        self.local = build(self.live_updates, contributions=RemoteContributions(self, "contributions"),
-                           application=Remote(self, "application"))
+        self.local = build(self.live_updates,      # (the application's services, called back: proxies of their Protocols)
+                           contributions=cast("ContributionsProvider", RemoteContributions(self, "contributions")),
+                           application=cast("Application", Remote(self, "application")))
         if self.supervisor is not None:
             taken = self.local.parts.sessions.reattach()
             if taken:
@@ -327,7 +329,7 @@ class Daemon:
             say(f"a connection said no hello: {exc}")
             return
         connection.pid = theirs.get("pid")
-        mine = wire.hello(side="agent layer", home=self.home, version=self._api()._version(), started=self.started,
+        mine = wire.hello(side="agent layer", home=self.home, version=self._api()._version(),  # pyright: ignore[reportPrivateUsage] started=self.started,
                           supervised=self.supervisor is not None)
         why = wire.refusal(mine, theirs)
         if why:
@@ -386,7 +388,7 @@ class Daemon:
         self._platform_url()
         return True
 
-    def _gone(self, connection: Connection, link, why: Optional[str] = None) -> None:
+    def _gone(self, connection: Connection, link: "wire.Link", why: Optional[str] = None) -> None:
         """A connection ended, or said it leaves (`leave`): no longer counted, nor called back."""
         with self.lock:
             if connection not in self.connections:
@@ -432,14 +434,14 @@ class Daemon:
     # -- what an application asks
 
     def _serve(self, connection: Connection, service: str, call: str, args: Dict[str, Any]) -> Any:
-        from galaxia.agents.api import AgentAPIError, Refused, callbacks, loopback
+        from galaxia.agents.api import AgentAPIError, Refused, loopback
         if service == "daemon":
             if call == "leave":                     # this connection gone from here on: how many others are left
                 self._gone(connection, connection.link, why="it left")
                 with self.lock:
                     return len(self.connections)
             if call == "version":                   # the agent side's count of changes: how far its `rings` have gone
-                return self._api()._version()
+                return self._api()._version()  # pyright: ignore[reportPrivateUsage] - the agent side's own count
             raise AgentAPIError(f"the daemon has no call {call!r}")
         if service != "agents":
             raise AgentAPIError(f"the daemon serves no service {service!r}")
@@ -468,7 +470,7 @@ class Daemon:
 
     # -- calling the application back
 
-    def call_back(self, service: str, call: str, *args, **kwargs) -> Any:
+    def call_back(self, service: str, call: str, *args: Any, **kwargs: Any) -> Any:
         """`call` of the application's `service` (callbacks.py), made of the newest application connected; with none,
         or should it go away before it answers, as the call's rule says."""
         from galaxia.agents.api import Refused, callbacks, wire
@@ -531,7 +533,8 @@ class Daemon:
 
 # ---------------------------------------------------------------- the agent side: its parts made and wired
 
-def build(live_updates: bool, contributions=None, application=None):
+def build(live_updates: bool, contributions: Optional["ContributionsProvider"] = None,
+          application: Optional["Application"] = None) -> "LocalAgentAPI":
     """The agent side, made and wired (DESIGN.md, "Step 19b": service.py builds the parts and wires them), a LocalAgentAPI
     over it -- here, the one place a part is handed another: the hub every change is rung on (api/local/rings.py), the
     Gatherer's call log read at most every so often (the view's reads.py CallLog), the home's agents kept between
@@ -570,7 +573,7 @@ def build(live_updates: bool, contributions=None, application=None):
     return LocalAgentAPI(parts)
 
 
-def start_watching(parts) -> None:
+def start_watching(parts: "AgentParts") -> None:
     """The agent side `parts` (api/local/parts.py's AgentParts, `build`'s) following ag, where it is live: the
     reader's actions and the runtime's facts kept in the gatherers (actions.py's `keep`), the home's index kept in
     agent.db (home_index.py's `keep`), the runtime's facts of its start and of every session from before facts were
@@ -605,7 +608,7 @@ def start_watching(parts) -> None:
                          daemon=True).start()
 
 
-def shutdown(parts) -> None:
+def shutdown(parts: "AgentParts") -> None:
     """Everything `start_watching` started stopped, the switches it turned put back, the registry closed."""
     from galaxia.agents.runtime import actions
     from galaxia.agents.view import home_index
@@ -649,7 +652,7 @@ def _another_runs(pid_path: str) -> bool:
             pid = int(json.load(fh)["pid"])
     except (OSError, ValueError, KeyError, TypeError):
         return False
-    return pid != os.getpid() and running(pid)
+    return pid != os.getpid() and cast(Any, processes).running(pid)   # (the supervisor's library: untyped there)
 
 
 def _log_to(path: str) -> None:
