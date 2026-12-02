@@ -6131,6 +6131,8 @@ one API for the platform and agents; the context pool at 4 workers, a setting; `
 `calls/`: tool calls); the parts named execution, context, organization, knowledge; context sources' protocol and the
 supervisor left on their own for now.
 
+Decided by the user after 22.2-22.4a (2026-12-02): **the context pool stays at 4 workers** by default -- eight groups calling at the same moment wait about 40 ms more a call (67 against 25 ms), small beside a model call; a home that minds sets `[context] workers`. **The context model's calls (Chat's History view: summarize, a skill, a memory) become context's `complete` job in 22.6**, run through the supervisor like a build, each job's output in its own log under `logs/jobs/`; the agent service's `galaxia.agents.context.home complete` process goes with it.
+
 ##### As built (22.0)
 
 Landed 2026-12-02, live with `--context`. A policy's job (`context/worker/jobs.py`) runs from the checkout's root --
