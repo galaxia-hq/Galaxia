@@ -11,6 +11,8 @@ the platform and ag may import one. A module comes here when it is general AND u
                  (the package); whether a process is still the one recorded (recorded.py); which local process sent a
                  TCP request (peer.py). Standard library only: the supervisor may import it
     logstamp.py  each line a process writes to its log stamped with the time
+    imports.py   what a "module:attr" string names, imported (a class or a factory a setting names: the one loader of
+                 every layer), and a callable called with as many of the given arguments as it takes
 
 Nothing is imported here: `import galaxia.utils.terminal.ptys` loads that module and the standard library alone.
 """

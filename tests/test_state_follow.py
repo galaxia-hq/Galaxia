@@ -34,10 +34,11 @@ from galaxia.agents.knowledge.state import tail  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.knowledge.state import follow
 from galaxia.agents.knowledge import feed
-from galaxia.agents.service import replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
+import replay  # noqa: E402 - tests/probe/replay.py, the developer's tool
 
 ADAPTOR = ClaudeAdaptor()
 TEXT = {"type": "text", "text": "Counting."}
@@ -292,8 +293,8 @@ class LifecycleTest(HomeTest):
 
 
 class ReplayTest(HomeTest):
-    """`python -m galaxia.agents.service.replay`: the home's statuses now, and a snapshot kept set beside a replay from
-    the start, read-only."""
+    """`python tests/probe/replay.py`: the home's statuses now, and a snapshot kept set beside a replay from the start,
+    read-only."""
 
     def test_a_snapshot_kept_says_what_a_replay_from_the_start_says(self):
         self.some_agents()

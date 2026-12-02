@@ -10,9 +10,9 @@ and the hook records how a call ended after them -- one read of the gatherer fin
 
 A replay is made in a home of its own (`own_home`, which a module of replayed tests enters as it is set up): the agent
 layer keeps what it finds of a gatherer as it reads a turn's files -- readings.py's `git`, what git did, in its home's
-agent.db (git_found.py), by the database's path -- and a replay's database is a file of the replays' scratch
-folder, gone as the process exits. Kept in the home the suite runs on, or the user's, its rows would name files that
-are gone, a run's worth each time.
+agent.db (galaxia/utils/files/git_found.py), by the database's path -- and a replay's database is a file of the
+replays' scratch folder, gone as the process exits. Kept in the home the suite runs on, or the user's, its rows would
+name files that are gone, a run's worth each time.
 """
 
 import atexit
@@ -287,11 +287,10 @@ def forget(conn: sqlite3.Connection) -> None:
     facts, readings.py's git found): a replay puts a source stored late in below the newest rows, with their own rows,
     which ag never does."""
     from galaxia.agents.knowledge.agents import agent_records
-    from galaxia.agents.knowledge.history import calls as readings
+    from galaxia.utils.files import git_found
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     agent_records.forget_newest(path)
-    with readings._GIT_LOCK:
-        readings._GIT.pop(path, None)
+    git_found.forget(path)
 
 
 def at_end(run: dict) -> sqlite3.Connection:

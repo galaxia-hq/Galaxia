@@ -16,8 +16,8 @@ has the agent service puts beside its own.
     history/   an agent's events a page at a time and a group's, a call's parts, its files and images, the read log
                (reads.py) and the tasks (tasks.py: both read by the context side's own SQL until 22.6 asks the context
                service), what an actor at work is doing (work.py: Chat's from 22.4c), the files git commands changed
-               (git_found.py: the file activity app's from 22.4c), what the context sources are handed (watched.py:
-               context/sources/' in 22.6)
+               (calls.py's `git`: found in the records, kept by galaxia/utils/files/git_found.py), what the context
+               sources are handed (watched.py: context/sources/' in 22.6)
     feed       knowing when the home changed, the moment it does: the hub every change is rung on, and what rings it
                (the log service's feed, the context service's, a check of the files) -- the platform's in 22.4c
     part       the part as the agent service holds it (KNOWN)

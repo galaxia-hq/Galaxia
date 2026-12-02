@@ -60,14 +60,16 @@ include = ["galaxia/agents/model", "galaxia/agents/db.py", "galaxia/agents/log.p
            "galaxia/agents/context/legacy.py", "galaxia/agents/context/feed.py", "galaxia/agents/context/history.py",
            "galaxia/agents/context/jobs.py", "galaxia/agents/context/server.py", "galaxia/agents/context/calls/reach.py",
            "galaxia/agents/context/sources", "galaxia/agents/context/settings", "galaxia/agents/protocols",
-           "galaxia/utils/rpc", "galaxia/core/services"]
+           "galaxia/utils/rpc", "galaxia/utils/imports.py", "galaxia/utils/files/git_found.py",
+           "galaxia/core/services"]
 strict = ["galaxia/agents/model", "galaxia/agents/db.py", "galaxia/agents/log.py", "galaxia/agents/organization",
           "galaxia/agents/knowledge", "galaxia/agents/service", "galaxia/agents/api",
           "galaxia/agents/context/settings", "galaxia/agents/runtime", "galaxia/agents/context/service.py",
           "galaxia/agents/context/ops.py", "galaxia/agents/context/legacy.py", "galaxia/agents/context/feed.py",
           "galaxia/agents/context/history.py", "galaxia/agents/context/jobs.py", "galaxia/agents/context/server.py",
           "galaxia/agents/context/calls/reach.py", "galaxia/agents/context/sources", "galaxia/agents/protocols",
-          "galaxia/utils/rpc", "galaxia/core/services"]
+          "galaxia/utils/rpc", "galaxia/utils/imports.py", "galaxia/utils/files/git_found.py",
+          "galaxia/core/services"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.galaxia.types.standard]

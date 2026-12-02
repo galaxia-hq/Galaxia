@@ -491,8 +491,6 @@ PARTS_MADE = {"Sessions", "Coordination", "RingsHub", "Kept", "CallLog", "Follow
               "LogFollower", "Records"}
 #: Made elsewhere all the same, and why (an entry the test finds gone fails it, so the list only shrinks).
 MADE_ELSEWHERE = {
-    # the replay tool's own follower: it reads a home once, read-only, and keeps nothing (`python -m ...service.replay`)
-    (os.path.join(AGENTS, "service", "replay.py"), "Follower"),
     # AgentAPI over no platform's parts (handlers' `alone`): its `state` and `changes` read by a follower of its own
     (os.path.join(AGENTS, "service", "handlers", "feeds.py"), "Follower"),
     # the context model's clients' log of their own calls (context/llm/calllog.py's CallLog: of the policies' model
@@ -503,10 +501,6 @@ MADE_ELSEWHERE = {
 #: A module of the agent layer that sets another module's attribute: none but the service's process -- the one place
 #: the process's switches are flipped -- and these, each said why (the list only shrinks).
 SETS_ELSEWHERE = {
-    # the replay tool's read-only guard: agent.db's writes and any open of the home not read-only refused while it runs
-    (os.path.join(AGENTS, "service", "replay.py"), "store.write"),
-    (os.path.join(AGENTS, "service", "replay.py"), "store.transaction"),
-    (os.path.join(AGENTS, "service", "replay.py"), "sqlite3.connect"),
     # a library's own switch: LiteLLM's debug lines off, as its client is made (the context model's)
     (os.path.join(AGENTS, "context", "llm", "litellm_client.py"), "litellm.suppress_debug_info"),
     # the context's background worker, its own process: its stdout the protocol's, any print sent to its log
@@ -727,11 +721,13 @@ class AgentPartsTest(unittest.TestCase):
 
 
 #: What the agent layer may know of files (step 20): knowledge reads the file activity app's records (`file_touched`)
-#: and hands them on, a call's files read by the library (readings, who), and a call's words read for its line and its
-#: kind (shell: knowledge's work.py, codex's code-mode scripts in its facts) -- nothing makes a file record, watches a
-#: folder or tells a file's change: the app does (apps/file_activity/).
+#: and hands them on, a call's files read by the library (readings, who; what git did, as it found it, kept by
+#: git_found), and a call's words read for its line and its kind (shell: knowledge's work.py, codex's code-mode scripts
+#: in its facts) -- nothing makes a file record, watches a folder or tells a file's change: the app does
+#: (apps/file_activity/).
 FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.who": ("galaxia/agents/knowledge/history/",),
+                 "galaxia.utils.files.git_found": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.shell": ("galaxia/agents/knowledge/history/", "galaxia/agents/harnesses/")}
 #: Where the agent layer names the app's records: knowledge (reading them), the log's words (the record types), the
 #: catalog, and the hooks' records' list.

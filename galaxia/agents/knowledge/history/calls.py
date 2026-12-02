@@ -18,13 +18,15 @@ are the reader's.
                                    {ags, changed, trees}
     says_writes, temporary, ags, short_path, tool_name, HARNESS_FOLDERS, TEMPORARY
 
-What git did to files in any of the group's sessions (`_git`) is read once a touch is read with its call's
-reading (`touch_reading`), and kept: in memory, by the database's file, and on disk (git_found.py).
+What git did to files in any of the group's sessions (`git`) is read once a touch is read with its call's
+reading (`touch_reading`): found here, in the records, and kept by galaxia/utils/files/git_found.py -- in memory, by
+the database's file, and on disk, in agents.db (`KEPT`).
 """
 import sqlite3
 import os
 import re
 import threading
+from contextlib import AbstractContextManager
 from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
 from galaxia.agents.harnesses import Harness, Shape, ToolCall
@@ -33,11 +35,12 @@ from galaxia.utils.files.readings import (  # the library's reading of a call's 
     CHANGES, TEMPORARY as TEMPORARY, TOUCH_ID, command, says_writes as says_writes, shown as shown,
     temporary as temporary, view)
 from galaxia.utils.files.shell import resolve_path, runs_git, worktrees_added
+from galaxia.utils.files import git_found
 
 from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.history import parts as view_parts
-from galaxia.agents.knowledge.history import git_found
 from galaxia.agents.knowledge.history.work import doing as doing  # one of the readings, as events.py takes them
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
@@ -182,37 +185,28 @@ def result_reading(part: Dict[str, Any], call: Optional[Dict[str, Any]], cwd: st
 
 # ------------------------------------------------------------------ what git did, as ag's hook found it
 
-class _GitRead:
-    """What `_git` has of one database, in this process: what it found up to row `last`; `waiting`, of that, found
-    since row `kept` (what git_found.py keeps up to), not kept yet -- `fresh`: in place of what is kept."""
+class _AgentsDb:
+    """Where git_found.py keeps what `git` found: the agent layer's database (db.py), its two tables made there at their
+    first write (git_found.py's own, as their rows are)."""
 
-    def __init__(self, last: int = 0, found: Iterable[Tuple[Any, ...]] = (), fresh: bool = True):
-        self.got: Dict[str, Any] = {"calls": {}, "changed": {}, "trees": []}
-        self.last = self.kept = last
-        self.waiting: List[Any] = []
-        self.fresh = fresh
-        for f in found:
-            _git_take(self.got, f)
+    def reading(self) -> AbstractContextManager[Optional[sqlite3.Connection]]:
+        return store.reading()
+
+    def writing(self, timeout: float) -> AbstractContextManager[sqlite3.Connection]:
+        return store.transaction(timeout=timeout)
 
 
-_GIT: Dict[str, _GitRead] = {}   # a group's database -> what `_git` has of it
-_GIT_LOCK = threading.Lock()
-
-
-def _git_take(got: Dict[str, Any], f: Tuple[Any, ...]) -> None:
-    """One thing `_git` found (git_found.Found) taken into what it has (`got`)."""
-    _, kind, cid, at, session, path, how = f
-    if kind == git_found.CALL:
-        got["calls"][cid] = (at, session)
-    elif kind == git_found.CHANGED:
-        got["changed"].setdefault(path, []).append((at, session, cid, how))
-    elif kind == git_found.TREE:
-        got["trees"].append({"root": path, "call": cid, "at": at})
-
-
-#: Rows `_git` reads on by their records, as before; more (a database read first, or long unread): by the touches' ids.
+KEPT = _AgentsDb()
+#: Rows `git` reads on by their records, as before; more (a database read first, or long unread): by the touches' ids.
 GIT_FAR = 50_000
-NO_GIT: Dict[str, Any] = {"calls": {}, "changed": {}, "trees": []}
+
+
+def mark(conn: sqlite3.Connection, row_id: int) -> Optional[str]:
+    """What row `row_id` of the database `conn` is open on is: when it was stored, its type and its channel; None: no
+    such row (git_found.py's `mark`: a row kept as read up to that is another now was made again since)."""
+    r = conn.execute("SELECT inserted_at, event_type_id, ifnull(p_channel, '') FROM events WHERE row_id = ?",
+                     (row_id,)).fetchone()
+    return None if r is None else f"{r[0]}|{r[1]}|{r[2]}"
 
 
 def git(conn: sqlite3.Connection) -> Dict[str, Any]:
@@ -222,45 +216,34 @@ def git(conn: sqlite3.Connection) -> Dict[str, Any]:
     modified, deleted); trees: [{root, call, at}] -- the work trees `git worktree add` made, each told by the `.git` file
     it writes at the root ("gitdir: <repository>/.git/worktrees/<name>"), which the hook found a call (`call`: the one
     that made it, or one running then, of any session) created, recorded at `at`}. Kept, and read on from the last row
-    read: a group's calls and what they did to files are many, what git did far fewer. Kept on disk too
-    (git_found.py): a platform started again reads on from where it was kept up to, not from the database's start.
-    Of every session, as another's git changes the files a session's calls find changed."""
+    read (galaxia/utils/files/git_found.py's `git`, handed what is found here): a group's calls and what they did to
+    files are many, what git did far fewer. Kept on disk too: a platform started again reads on from where it was kept
+    up to, not from the database's start. Of every session, as another's git changes the files a session's calls find
+    changed."""
     types = query.type_ids(conn, ("tool_call", "file_touched"))
     if "file_touched" not in types:
-        return NO_GIT
+        return git_found.NO_GIT
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
-    top = query.high_water(conn)
-    with _GIT_LOCK:
-        held = _GIT.get(path)
-        if held is None:                             # not read in this process: as kept
-            last, found = git_found.load(conn, path)
-            held = _GIT[path] = _GitRead(last, found, fresh=not last)
-        if top < held.last:                          # not the database read before: made again since
-            held = _GIT[path] = _GitRead()
-        if top == held.last:
-            return held.got
-        call, touch = types.get("tool_call", -1), types["file_touched"]
-        found = _git_calls(conn, call, held.last, top)
-        calls = dict.fromkeys(held.got["calls"], 0)                  # each, by the row it was found at
+    call, touch = types.get("tool_call", -1), types["file_touched"]
+
+    def find(last: int, top: int, known: Iterable[str]) -> List[git_found.Found]:
+        """What git did in rows `last` to `top`, `known` the calls found to run git before: the calls that ran it, then
+        what it did as the touches found it -- read by their records, or by their ids past GIT_FAR rows."""
+        found = _git_calls(conn, call, last, top)
+        calls = dict.fromkeys(known, 0)                              # each, by the row it was found at
         for f in found:
             calls.setdefault(f[2], f[0])
-        far = _git_far(conn, touch, held.last, top, calls) if top - held.last > GIT_FAR else None
-        found = sorted(found + (far if far is not None else _git_near(conn, touch, held.last, top, calls)),
-                       key=lambda f: f[0])
-        for f in found:
-            _git_take(held.got, f)
-        held.last = top
-        held.waiting += found
-        if held.waiting or held.fresh or top - held.kept >= git_found.KEEP_ROWS:
-            if git_found.save(conn, path, top, held.waiting, held.fresh):
-                held.waiting, held.fresh, held.kept = [], False, top
-        return held.got
+        far = _git_far(conn, touch, last, top, calls) if top - last > GIT_FAR else None
+        return sorted(found + (far if far is not None else _git_near(conn, touch, last, top, calls)),
+                      key=lambda f: f[0])
+
+    return git_found.git(path, query.high_water(conn), find, lambda row_id: mark(conn, row_id), KEPT)
 
 
-def _git_calls(conn: sqlite3.Connection, call: int, last: int, top: int) -> List[Any]:
+def _git_calls(conn: sqlite3.Connection, call: int, last: int, top: int) -> List[git_found.Found]:
     """The calls of rows `last` to `top` that ran git so as to change files (`git`), as found: [git_found.Found]."""
     harnesses_of: Dict[str, Optional[str]] = {}        # each channel's harness, as its calls recorded it
-    out: List[Tuple[Any, ...]] = []
+    out: List[git_found.Found] = []
     for row_id, session, inserted, raw in conn.execute(
             "SELECT row_id, p_channel, inserted_at, payload_json FROM events WHERE event_type_id = ? AND row_id > ? "
             "AND row_id <= ? AND (text IS NULL OR text LIKE '%git%') ORDER BY row_id", (call, last, top)):
@@ -274,11 +257,12 @@ def _git_calls(conn: sqlite3.Connection, call: int, last: int, top: int) -> List
     return out
 
 
-def _git_near(conn: sqlite3.Connection, touch: int, last: int, top: int, calls: Dict[str, int]) -> List[Any]:
+def _git_near(conn: sqlite3.Connection, touch: int, last: int, top: int,
+              calls: Dict[str, int]) -> List[git_found.Found]:
     """What git did as found in the files touched of rows `last` to `top`, read by their records -- `calls`, those that
     ran git, by the row each was found at: [git_found.Found]."""
     of: Callable[[str], str] = lambda key: f"json_extract(payload_json, '$.{key}')"      # noqa: E731
-    out: List[Tuple[Any, ...]] = []
+    out: List[git_found.Found] = []
     for row_id, session, inserted, cid, at_path, how, gitdir in conn.execute(
             f"SELECT row_id, p_channel, inserted_at, {of('call')}, {of('path')}, {of('how')}, "
             "CASE WHEN payload_json LIKE '%gitdir: %' THEN payload_json END "
@@ -292,7 +276,8 @@ def _git_near(conn: sqlite3.Connection, touch: int, last: int, top: int, calls: 
     return out
 
 
-def _git_far(conn: sqlite3.Connection, touch: int, last: int, top: int, calls: Dict[str, int]) -> Optional[List[Any]]:
+def _git_far(conn: sqlite3.Connection, touch: int, last: int, top: int,
+             calls: Dict[str, int]) -> Optional[List[git_found.Found]]:
     """`_git_near`'s, read by the touches' ids (TOUCH_ID) from the index of ids alone -- the records of those git changed
     and of the `.git` files made read, no other: their records are the most of a database (every line a call read).
     None where a touch of those rows has no such id (not stored by ag's hook): read by their records then."""
@@ -317,7 +302,7 @@ def _git_far(conn: sqlite3.Connection, touch: int, last: int, top: int, calls: D
                          (touch, last, top)).fetchone()[0]
     if count != kept:                                # a touch with another id, or none: by the records
         return None
-    out: List[Tuple[Any, ...]] = []
+    out: List[git_found.Found] = []
     for k in range(0, len(ids), 500):
         part = ids[k:k + 500]
         got = {r[0]: r[1:] for r in conn.execute(

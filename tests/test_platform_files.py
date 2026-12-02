@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import chat_backend  # noqa: E402
 from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.history import parts as view_parts
-from galaxia.agents.knowledge.history import git_found
+from galaxia.utils.files import git_found
 from galaxia.agents.knowledge.history import files, calls as readings  # noqa: E402
 from galaxia.utils.files import shell  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
@@ -462,7 +462,7 @@ class FilesTest(unittest.TestCase):
                              [("call", "k1", "c1", None, None), ("changed", "k1", "c1", "/w/x.py", "modified")])
 
         def restart():
-            readings._GIT.clear()                       # a platform started again: nothing read in this process
+            git_found.forget()                          # a platform started again: nothing read in this process
 
         def pull_is(command):                        # the pull's record changed under what is kept: read again or not
             conn = sqlite3.connect(self.db)
@@ -704,8 +704,8 @@ class FarGitTest(FilesTest):
         readings._git_far, readings.GIT_FAR = counted, -1
         self.addCleanup(setattr, readings, "_git_far", far)
         self.addCleanup(setattr, readings, "GIT_FAR", was)
-        readings._GIT.clear()
-        self.addCleanup(readings._GIT.clear)
+        git_found.forget()
+        self.addCleanup(git_found.forget)
 
     def test_by_the_touches_ids_what_the_records_read_finds(self):
         self.test_what_git_changes_as_another_session_s_calls_run_is_git_s()

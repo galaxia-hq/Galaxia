@@ -166,8 +166,8 @@ def _factory(argv: List[str]) -> Tuple[Optional[Callable[[str], Any]], List[str]
     a, rest = ap.parse_known_args(argv)
     if not a.factory:
         return None, rest
-    from galaxia.agents.context.imports import call, load_factory
-    loaded = load_factory(a.factory, a.path)
+    from galaxia.utils.imports import call, load
+    loaded = load(a.factory, a.path)
     return (lambda group: call(loaded, group)), rest
 
 

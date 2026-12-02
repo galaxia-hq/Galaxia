@@ -23,14 +23,14 @@ then execs it (galaxia/agents/runtime/drivers/later.py), so that what a launch t
 is not waited for before the agent's terminal is there.
 """
 
-import importlib
-import importlib.util
 import json
 import os
 import sqlite3
 import subprocess
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from galaxia.utils import imports
 
 import galaxia.agents.context.settings as home_settings
 from galaxia.agents.context.settings import agents as agent_settings
@@ -104,7 +104,7 @@ def entries(home: str) -> Optional[Dict[str, Dict[str, Any]]]:
 def _named_file(value: str) -> str:
     """The file a launcher's or adaptor's old class path names: a module's ("pkg.mod:Class" -> <REPO>/pkg/mod.py), or
     a TypeScript path's ("path.ts:Export", relative to REPO)."""
-    spec = str(value).rpartition(":")[0] or str(value)
+    spec = imports.split(str(value), last=True)[0] or str(value)
     if spec.endswith((".ts", ".js", ".mjs", ".py")):
         return os.path.normpath(os.path.join(REPO, os.path.expanduser(spec)))
     return os.path.join(REPO, *spec.split(".")) + ".py"
@@ -156,21 +156,15 @@ def class_spec(entry: Dict[str, Any]) -> str:
 
 
 def _load_class(spec: str, home: str):
-    """The class `spec` names: "path.py:Class" (relative to the home, ~ expanded) or "module:Class"."""
-    target, _, attr = spec.rpartition(":")
+    """The class `spec` names: "path.py:Class" (relative to the home, ~ expanded) or "module:Class" (galaxia/utils/
+    imports.py's)."""
+    target, attr = imports.split(spec, last=True)
     if not target or not attr:
         raise LaunchError(f"class {spec!r} is not \"file.py:Class\" or \"module:Class\"")
     try:
-        if target.endswith(".py"):
-            path = os.path.join(home, os.path.expanduser(target))
-            if not os.path.isfile(path):
-                raise LaunchError(f"class {spec!r}: no file {path}")
-            module_spec = importlib.util.spec_from_file_location(f"galaxia_harness_{attr}", path)
-            module = importlib.util.module_from_spec(module_spec)
-            module_spec.loader.exec_module(module)
-        else:
-            module = importlib.import_module(target)
-        return getattr(module, attr)
+        if target.endswith(".py") and not os.path.isfile(path := imports.file_path(target, home)):
+            raise LaunchError(f"class {spec!r}: no file {path}")
+        return getattr(imports.module(target, home, f"galaxia_harness_{attr}"), attr)
     except LaunchError:
         raise
     except Exception as exc:  # noqa: BLE001 - the user's own code: what it raised, said
@@ -204,14 +198,14 @@ def with_pylib(pythonpath: Optional[str]) -> str:
 
 
 def is_typescript(spec: str) -> bool:
-    return spec.rpartition(":")[0].endswith((".ts", ".js", ".mjs"))
+    return imports.split(spec, last=True)[0].endswith((".ts", ".js", ".mjs"))
 
 
 def resolve_adaptor(spec: str) -> str:
     """`spec`, a TypeScript adaptor's path made absolute (relative to REPO)."""
     if not is_typescript(spec):
         return spec
-    path, _, export = spec.rpartition(":")
+    path, export = imports.split(spec, last=True)
     return f"{os.path.join(REPO, os.path.expanduser(path))}:{export}"
 
 
@@ -222,16 +216,15 @@ def adaptor_declarations(spec: str) -> Dict[str, Any]:
     """{"name", "outputs", "accepts", "properties"} of the adaptor class `spec` names: imported, if Python
     ("module:Class"); read by node, if TypeScript ("path.ts:Export") -- once for each version of its file."""
     if not is_typescript(spec):
-        module, _, attr = spec.partition(":")
         try:
-            cls = getattr(importlib.import_module(module), attr)
+            cls = imports.load(spec)
         except (ImportError, AttributeError) as exc:
             raise LaunchError(f"adaptor {spec!r} cannot be imported: {exc}") from exc
         if not all(hasattr(cls, a) for a in ("outputs", "accepts")):
             raise LaunchError(f"adaptor {spec!r} is not an Adaptor (outputs, accepts)")
         return {"name": getattr(cls, "name", "") or spec, "outputs": list(cls.outputs), "accepts": list(cls.accepts),
                 "properties": list(getattr(cls, "properties", ()))}
-    path, _, export = resolve_adaptor(spec).rpartition(":")
+    path, export = imports.split(resolve_adaptor(spec), last=True)
     try:
         key = (resolve_adaptor(spec), os.path.getmtime(path))
     except OSError as exc:

@@ -32,8 +32,9 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from galaxia.agents.context.interface.store import Jobs
 
+from galaxia.utils.imports import call, load
+
 from .diagnostics import warn
-from .imports import call, load_factory
 from .llm.calllog import JOB_ENV
 
 #: The folder that holds galaxia/ (this file is <it>/galaxia/agents/context/jobs.py): first on a job's PYTHONPATH.
@@ -160,7 +161,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     os.environ[JOB_ENV] = json.dumps({"gatherer": args.gatherer, "job": args.job, "id": args.id,
                                       "properties": args.properties})    # named on its model calls (CallLog)
     try:
-        policy = unwrap(call(load_factory(args.factory, args.path), args.gatherer))      # a factory may take the group
+        policy = unwrap(call(load(args.factory, args.path), args.gatherer))      # a factory may take the group
         if getattr(policy, "gatherers", None) is None:
             raise RuntimeError(f"{args.factory} gave a policy with no `gatherers` to open the gatherer with: "
                                f"return a manager (galaxia.agents.context.manager.Manager), which gives it one")

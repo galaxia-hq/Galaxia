@@ -1,6 +1,6 @@
-"""The reducer run over a home from its start, read-only:
+"""The reducer run over a home from its start, read-only -- a developer's tool (the agent service's until step 22.4c):
 
-    python -m galaxia.agents.service.replay [--home H] [--group G] [--show N]
+    python tests/probe/replay.py [--home H] [--group G] [--show N]
 
 prints the home's agents now by status -- as the home lists them (data.py's words) and as the reducer has them
 (StatusCode) -- and, where a platform kept the reducer's snapshot (follow.py: `agent_states`, `agent_state_rows` in
@@ -22,15 +22,18 @@ import sys
 import time
 from typing import Any, Callable, Dict, Generator, List, Optional, cast
 
-from galaxia.agents.harnesses import registry
-from galaxia.agents.runtime import sessions
-from galaxia.agents.knowledge.state import follow, step as reducer, tail
-from galaxia.agents import db as store
-from galaxia.agents.organization import members as store_groups, scopes
-from galaxia.core import home
-from galaxia.agents.knowledge.agents import placement
-from galaxia.agents.knowledge.agents import home as view_home
-from galaxia.agents.model.agent import GroupId
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path[:0] = [ROOT]                                   # this checkout's galaxia, run by its path
+
+from galaxia.agents.harnesses import registry  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.knowledge.state import follow, step as reducer, tail  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents.organization import members as store_groups, scopes  # noqa: E402
+from galaxia.core import home  # noqa: E402
+from galaxia.agents.knowledge.agents import placement  # noqa: E402
+from galaxia.agents.knowledge.agents import home as view_home  # noqa: E402
+from galaxia.agents.model.agent import GroupId  # noqa: E402
 
 
 
@@ -165,7 +168,7 @@ def _replayed_to(conn: sqlite3.Connection, last_row: int) -> Dict[str, reducer.A
 # ---- the command
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m galaxia.agents.service.replay",
+    parser = argparse.ArgumentParser(prog="python tests/probe/replay.py",
                                      description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--home", help="Galaxia's home to read, ag's in it (default: GALAXIA_HOME, else ~/.galaxia)")
     parser.add_argument("--group", help="one group's agents only")

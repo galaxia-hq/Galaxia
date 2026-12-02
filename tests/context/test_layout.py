@@ -73,7 +73,7 @@ AG_PACKAGES = {
     "ag_interface": (os.path.join(CTX, "interface"),),
     "ag_policies": (os.path.join(CTX, "policies"),),
     "ag_tools": (os.path.join(CTX, "llm"), os.path.join(CTX, "tokenizers"), os.path.join(CTX, "jobs.py"),
-                 os.path.join(CTX, "imports.py"), os.path.join(CTX, "diagnostics.py"), os.path.join(CTX, "feed.py")),
+                 os.path.join(CTX, "diagnostics.py"), os.path.join(CTX, "feed.py")),
     "ag_harness": (os.path.join(CTX, "manager.py"), os.path.join(CTX, "worker"), os.path.join(CTX, "store"),
                    os.path.join(CTX, "home"), os.path.join(CTX, "ops.py"), os.path.join(CTX, "legacy.py"),
                    os.path.join(CTX, "server.py")),

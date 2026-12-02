@@ -9,5 +9,5 @@
 
 The reducer, its follower and the tail import of Galaxia only the model, the shared db.py and log.py, the records
 beside the reducer (agents/agent_records.py) and core (tests/test_layers.py). The home's statuses read whole against a
-replay: the agent service's replay.py.
+replay: tests/probe/replay.py, a developer's tool.
 """
