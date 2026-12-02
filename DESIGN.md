@@ -770,7 +770,7 @@ fails).
 | 20c | The agent layer's data model (decided 2026-11-30, revised after its inventory with the user's three decisions; the plan: "Step 20c: the agent layer's data model, the plan" below): the agent layer owns the event types; the policy interface unchanged; "group" in code; the harness one plugin (`info` and six parts); `model/` the domain, the store returning it, no dicts past it, pyright; wire types typed and generated; settings read in one place | each concept defined once |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, AG'S CODE INTO `galaxia/agents/context/` and `ag/` gone (decided 2026-11-30; the plan: "Step 21: ag's code into the agent layer, the plan" below), the one-time move (a script outside the repo), szeighami/ag archived (as built, on the branch `step21`: "As built (step 21)", in its plan below) | one repo, one command, no `ag/` |
 
-Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 continues beside them; step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
+Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 ran beside them, and was finished after step 21's release (its phase 6's frame host, landed 2026-12-02); step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
 
 Step 19b comes right after 19 (it rewrites the same coordination files 19 moves SQL out of), before 20 and 21 (21's home move carries the folder tables to the platform) and before 15 (the TypeScript server ports the platform's folder code once). Step 13 can run beside the others any time after step 2, and comes before 15. The user's switch from actor-gatherer to Galaxia (a one-time copy of their home, by hand, no code here) comes after 11, 13 and 14, with Galaxia's own home and command, and before 11b, 12 and 15 (decided 2026-11-28). The actor-gatherer repository is never
 changed: step 14 made ag a repository of its own, and step 16 brought it back (as built: "As built (step 16, one
@@ -2437,7 +2437,8 @@ the keys in the Sidebar's frame kept as a row of Manage groups is made and taken
 (Chromium and Firefox keep a frame out of sight from taking them). rail-move.spec:18 30 of 30 in WebKit since.
 
 As built (step 12, phase 6, the end): **the keyed frame host built in React and measured -- not landed: the frames stay
-made by hand, kept where they are made; no frame's element moved, a test of it; a drag's label in React.**
+made by hand, kept where they are made; no frame's element moved, a test of it; a drag's label in React.** (Landed
+since, its cost taken by the user on 2026-12-02: "As built (step 12, phase 6, landed)", below.)
 - *The frame host, built* (branch frame-host, 6fccc336, not merged): core/ui/FrameHost.tsx -- `hold(place, element)` and
   its `release` -- draws every panel's frame and the element it is drawn in (an app's panel, each pane's Chat, a pane
   beside, a slot's app, Settings, a popup's page, the snapshot's Sidebar) by a portal of the page's root into its
@@ -2486,6 +2487,49 @@ made by hand, kept where they are made; no frame's element moved, a test of it; 
   5.72 MB, after three new tabs and back 6.25 -> 6.25; against bb59ce69 (9 rounds, the machine loaded by others, load
   12-20): a screen tab switched 14.6 (16.4) -> 14.8 (16.9), a bar's move 13.5 (15.9) -> 13.0 (16.2), under 10 ms 35 ->
   36 of 108; every shipped panel open 394.7 -> 390.5 MB, 10 renderers.
+
+As built (step 12, phase 6, landed: the frame host, its cost taken): **every panel's frame made by the keyed frame host;
+what it replaced gone. Phase 6 is finished, and with it step 12.** The user's decision of 2026-12-02: the frame host's
+measured cost -- the first draw about a millisecond later, about 0.04 MB more JS heap after a garbage collection -- is
+taken, for this change alone, in place of phase 6's rule that nothing gets slower; a screen tab switched, a bar moved
+and every panel open no slower than main. Landed on main after step 21's release, in two commits:
+- *The host*: the branch's three commits (frame-host, above) brought onto main as one, main's newer behaviour kept where
+  the two differ -- a pane beside and an app's panel kept where they are made, put in the page's order by CSS's `order`
+  (landed already); the drag's label, a mount in the root's own box on main, the host's now at the page's own level.
+  Every panel's element and frame is made by core/ui/FrameHost.tsx's `hold`, in its place, and let go of by its
+  `release`: pane.ts's newPane, host.ts's AppPane (its own parts, PanelParts, drawn in its element), popups.ts's and
+  snapshot-side.ts's popups and the snapshot's Sidebar; render.ts, app-panels.ts, chat-frames.ts, slots.ts and
+  settings-page.ts no longer put one in place or take it out. The bars between the panels, a move's cover and a drag's
+  label are React's. Two things differ from the branch: a side's or a corner's panel's parts (which their slot never
+  shows) are drawn a task after the panel is made, from a timer, not by a state set in an effect, which main's lint
+  now refuses (react-hooks/set-state-in-effect); and the host has unit tests of its own (FrameHost.test.tsx: an
+  element made in its place at once, its nodes given to its owner as `hold` returns; each place's kept in the order
+  made, one let go of taken out and none of the others moved; never drawn again, what its owner sets on it kept).
+- *The removal*: the slots' boxes made by hand -- the overlay's and the corner's (Monitor, Groups, Notifications) made
+  by the host at the page's own level, their ids, classes and attributes as before; the new tab's the work area's box
+  for a tab showing nothing, which its panel was put in already, not a box of its own made for nothing -- so every
+  place a frame is kept in is the page's build's or the host's. And the mounts' sweep of nodes dropped off the page
+  without a word (mounts.tsx's OffPage: a kind's mounts off the page let go of a moment after each draw, but the
+  newest), which only a pane's head's face and name used: a pane beside is let go of at one moment now, and what React
+  drew in its head with it (heads.ts's whoGone). Still made by hand, none of them a frame or a panel's box: a task's
+  strip's box (TaskStrip.tsx draws in it), the work area's notes ("Nothing open in this tab", a new tab's "Or click a
+  task", a pane's note for a moment), the menus' box (Pops.tsx's .pops), a move menu's anchor, a contribution's word
+  (said.ts).
+- *Measured* (origin/main 849d6e54 -> this, side by side in Chrome, as the branch was; the machine loaded by other
+  work, load 8-18; medians (p90), ms): the start's marks, three runs of 21 rounds pooled -- placeSideAtStart 1.9 -> 3.0
+  (each run 1.9 -> 3.0 or 3.1), the start 10.9 -> 11.4, the tab bar's first draw 81.3 (110.4) -> 82.9 (113.7) (means
+  90.4 -> 88.5; the runs +3.1, -0.5 and +3.7, most of it before the page's script runs: its first mark 66.6 -> 67.9;
+  from it to the tab bar 14.5 -> 14.9); the page's JS heap after a forced garbage collection 5.72 -> 5.77 MB in two
+  runs of 9, after three new tabs and back 6.25 -> 6.29; a screen tab switched (three runs of 9 rounds of 6) 15.1
+  (16.2) -> 15.0 (16.1); a bar's move (324 a side) 13.7 (17.9) -> 13.6 (16.6), means 14.6 -> 14.2, under 10 ms 42 ->
+  32 (main's own runs 10 to 18 each); every shipped panel open (three runs of 3) 394.5 -> 394.4 MB, 10 renderers. As
+  the branch measured it: placeSideAtStart +1.2, the start +1.1, the tab bar +1.0 and +2.5, the heap +0.04-0.05.
+- *Checked* as CI runs them, in Docker (Playwright's v1.64.1-noble image with fonts-dejavu-core, 4 CPUs): the front
+  end's job (the types generated, check:kit, check:app, typecheck, lint, format, every package's unit tests -- the
+  compositor's with the host's own -- the build, lint:panels), the page built by page_build.py, and the browser tests
+  one engine after the other -- Chromium 356 passed, 1 skipped; Firefox 353 passed, 4 skipped; WebKit 353 passed, 4
+  skipped; none failed or flaky, no screenshot written again (none changed). Every frame test as it was, and
+  frames-never-moved.spec, in each engine.
 
 #### Steps 16-21: one repo, the plan
 
