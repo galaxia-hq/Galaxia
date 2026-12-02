@@ -11,6 +11,10 @@ stage 2). A command answers the hub's version once it is done: the change it mad
 `changes` feed has it at that version or before.
 """
 
+from typing import Optional
+
+from galaxia.agents.model.ports import Application, ContributionsProvider
+
 from .agents import AgentsCalls
 from .app_events import AppEventsCalls
 from .events import EventsCalls
@@ -42,7 +46,8 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
         return self.parts.hub.version if self.parts.hub is not None else 0
 
 
-def build(live_updates: bool, contributions=None, application=None) -> "LocalAgentAPI":
+def build(live_updates: bool, contributions: Optional[ContributionsProvider] = None,
+          application: Optional[Application] = None) -> "LocalAgentAPI":
     """The agent side in this process, made and wired by the agent service (galaxia/agents/service.py's `build`: the one
     place its parts are made): `contributions`, what it gives each agent at launch (contributions.py); `application`,
     its side, which coordination reads and tells of changes of groups (application.py)."""

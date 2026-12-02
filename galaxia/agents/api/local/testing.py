@@ -9,6 +9,7 @@ reaches it there is skipped.
 """
 
 import unittest
+from typing import Any
 
 from . import AgentParts, LocalAgentAPI
 
@@ -16,7 +17,7 @@ IN_THE_DAEMON = ("it reaches the agent side's own objects, which run in the agen
                  "with GALAXIA_AGENT_API=socket")
 
 
-def local(api) -> LocalAgentAPI:
+def local(api: Any) -> LocalAgentAPI:
     """The LocalAgentAPI behind `api`. Over the socket (galaxia/agents/api/client.py) there is none in this process: the
     test reaching it is skipped (IN_THE_DAEMON)."""
     from ..client import SocketAgentAPI
@@ -25,13 +26,13 @@ def local(api) -> LocalAgentAPI:
     return api.__dict__.get("_local", api)
 
 
-def parts(api) -> AgentParts:
+def parts(api: Any) -> AgentParts:
     return local(api).parts
 
 
-def version(api) -> int:
+def version(api: Any) -> int:
     """Over the socket: the daemon's, asked of it."""
     from ..client import SocketAgentAPI
     if isinstance(api, SocketAgentAPI):
-        return api._daemon("version")
-    return local(api)._version()
+        return api._daemon("version")  # pyright: ignore[reportPrivateUsage] - a test's look inside the client
+    return local(api)._version()  # pyright: ignore[reportPrivateUsage] - and inside the agent side

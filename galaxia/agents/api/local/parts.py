@@ -3,25 +3,32 @@ platform's (DESIGN.md, stages 1-3). Each field is typed by the module it comes f
 application's side, AgentAPI's own (application.py)."""
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from galaxia.agents.model.ask import Asked
 from galaxia.agents.model.ports import Application, NoApplication
 
+if TYPE_CHECKING:
+    from galaxia.agents.coordination.actors import Coordination
+    from galaxia.agents.state.follow import Follower
+    from galaxia.agents.view.feed import ContextFollower, Fallback, LogFollower
+    from galaxia.agents.view.home import Kept
+
 
 @dataclass
 class AgentParts:
-    sessions: Any                                   # galaxia.agents.runtime.sessions.Sessions
-    hub: Any                                        # galaxia.agents.view.feed.Hub
-    coordination: Any = None                                # galaxia.agents.coordination.coordination.Coordination
-    known: Any = None                               # galaxia.agents.view.home.Kept
+    sessions: Any                                   # the runtime's registry (runtime/registry.py's Sessions); None: the
+    #                                                 agent layer alone (its log), whose calls of agents fail
+    hub: Any                                        # the view's feed (view/feed.py's Hub); None: as `sessions`
+    coordination: Optional["Coordination"] = None   # coordination (coordination/actors.py)
+    known: Optional["Kept"] = None                  # the home's agents kept between reads (view/home.py)
     calls: Any = None                               # the Server's call log (`_Calls`)
     dialog: Optional[Callable[[str], Optional[Asked]]] = None   # what a session's terminal asks now; None: agents.py's
     live_updates: bool = False                      # following ag's notifications (a served platform)
-    listener: Any = None                            # galaxia.agents.view.feed.ContextFollower, once watching (lifecycle.py)
-    log_follower: Any = None                        # galaxia.agents.view.feed.LogFollower, once watching (lifecycle.py)
-    fallback: Any = None                            # galaxia.agents.view.feed.Fallback, once watching
-    follower: Any = None                            # galaxia.agents.state.follow.Follower, once watching: what each
+    listener: Optional["ContextFollower"] = None    # the context side's feed followed, once watching (lifecycle.py)
+    log_follower: Optional["LogFollower"] = None    # the log service's feed followed, once watching (lifecycle.py)
+    fallback: Optional["Fallback"] = None           # the files compared, once watching
+    follower: Optional["Follower"] = None           # the reducer's follower, once watching: what each
     #                                                 read of the home takes its agents' states from
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves
     keeps_index: bool = False                       # the home's index kept in agent.db while this serves (home_index.py)

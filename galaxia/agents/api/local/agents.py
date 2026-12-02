@@ -26,6 +26,7 @@ from galaxia.agents.api.types import AgentId, Harness, Renamed, Sent, StartSpec,
 from galaxia.agents.model.agent import COORDINATOR, GroupId
 from galaxia.agents.model.ask import PLAN, Asked, Choice
 from galaxia.agents.model.agent import HarnessName
+from galaxia.agents.model.plain import is_list
 from .parts import AgentParts
 from .today import today_errors
 
@@ -212,8 +213,8 @@ class AgentsCalls:
         coordination = self.parts.coordination
         if coordination is None:
             raise Refused("this platform runs no coordination")
-        text = lambda k: str(body.get(k) or "")              # noqa: E731
-        given = lambda k: text(k) or None                     # noqa: E731
+        text: Callable[[str], str] = lambda k: str(body.get(k) or "")              # noqa: E731
+        given: Callable[[str], Optional[str]] = lambda k: text(k) or None         # noqa: E731
         with _refused():
             if op == "list":
                 return view_actors.listed(coordination, actor, bool(body.get("all")))
@@ -224,7 +225,7 @@ class AgentsCalls:
             if op == "send":
                 conflict = body.get("with")
                 return coordination.send(actor, text("ref"), text("text"),
-                                 [str(w) for w in conflict] if isinstance(conflict, list) else [])
+                                 [str(w) for w in conflict] if is_list(conflict) else [])
             if op == "coordinators":
                 return view_actors.coordinators_of(coordination, actor)
             if op == "new":                                      # an app's agent: `app` (or the older {<app>: true})

@@ -61,12 +61,12 @@ include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coord
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
           "galaxia/agents/context/settings", "galaxia/agents/runtime", "galaxia/agents/context/server.py",
           "galaxia/agents/context/client/__init__.py", "galaxia/agents/context/sources", "galaxia/agents/view",
-          "galaxia/agents/service.py"]
+          "galaxia/agents/service.py", "galaxia/agents/api/local"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.galaxia.types.standard]
-# The parts [tool.pyright] checks with its standard checks, not strict: each with why (tests/test_types.py).
-"galaxia/agents/api/local" = "it answers the view's reads, which are dicts until the view's read models (phase 4's plan) type them"
+# The parts [tool.pyright] checks with its standard checks, not strict: each with why (tests/test_types.py). None now:
+# every part is checked strict (step 20c's phase 4, finished after step 21).
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are

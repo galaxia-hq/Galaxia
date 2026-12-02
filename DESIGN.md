@@ -4369,6 +4369,83 @@ As built (step 20c, phase 6: settings read in one place):
   swapped in under it, launches every harness as before the swap (its context check through the new ag home and
   settings) and imports every module it had not loaded (the settings package, runtime/builds.py among them).
 
+As built (step 20c, phase 4: no dicts past the store -- landing 5, after step 21: every part strict):
+
+- *The five parts left at pyright's standard checks*, each brought to strict in a commit of its own -- the runtime
+  (344 errors under strict before), the context side's router, client and sources (464), the view (2,321), the
+  agent service's wiring, service.py (94), and the local AgentAPI, api/local (56) -- so `[tool.pyright]` checks every
+  part strict and `[tool.galaxia.types.standard]` is empty. No file of a part says `# pyright: standard`; the
+  narrow exceptions are said on their lines (`# pyright: ignore[<rule>]`, each with its reason): a module's switch
+  set as the service starts (actions.py's ENABLED, home_index.py's KEEP, launch.py's PLATFORM, the view's harness
+  info read once) and a look inside another class kept as it was (the agent side's `_version`, the context
+  manager's `_conn`).
+- *How*: the parts' functions annotated; what they read of others typed at its source where that is code of the
+  agent layer (the harness contract's parts -- a dialog, a menu, an ask, a choice, a headless event, a save's plan
+  JSON objects, a screen a Screen, a launch Run -> Launch --; the store's, core's query library's, the wire's, the
+  log service's, the file library's readings) and at the call where it is a library the supervisor imports
+  (galaxia/utils/terminal and galaxia/utils/processes: `ptys.spawn`, recorded's `alive` and `identity`,
+  `processes.running`), so that a change of those files, which takes a full restart, is none of this. A JSON value
+  read as an object or a list through model/plain.py's `as_object` / `as_list` and the checks `is_object` / `is_list`
+  (an isinstance, read by the checks as Dict[str, Any] / List[Any]: TypeGuard), and NO_OBJECT, an empty object read only,
+  for `x.get(k) or NO_OBJECT`. Names other modules read made public: sessions.py's `headless_of`, `session_cwd`,
+  `session_harness`, `has_calls`, `why_ended`, the registry's `set_fields`, actions.py's `new_event`, group.py's
+  `which_rows`, the shell library's `simple_commands` and `resolve_path`, the context store's EVENT_ROWS.
+- *Read by the store now*: the process that has a session open (home_reads.py's `session_holder` -> HolderRead), which
+  the runtime read with SQL of its own on the context side's `_open` and `_reads` (sessions.py's `holder`, its rule
+  the same). The runtime's statements of its own 9 -> 6.
+- *What stays untyped, and why* -- a JSON object, `Dict[str, Any]`, read where it is used:
+  - the log's payloads as stored, and the wire's objects the view makes of them: the home's groups (dicts of the read
+    model's Entries, made the wire's records once, at the end), an event page's events and parts, a read's items,
+    AgentAPI's dict records (its generated TypedDicts are the wire's);
+  - the context side's tables the view reads with its own SQL (83 statements): `_reads`, `_read_items`,
+    `_made_items`, `_preambles`, `_open`, `_withdrawn` -- the context store's -- and `_builds`, `_boundaries`, `tasks`
+    -- the built-in policy's: the policy interface's rows, untyped by design;
+  - what crosses a process: the context router's and the context sources' JSON lines, the daemon's links, the
+    supervisor's listings and answers, a launch handed over its pipe (drivers/later.py);
+  - each harness's JSON: the dialogs and menus its screens show, its headless events, an ask's description (its
+    format's, read by its own rules);
+  - AgentParts' `sessions` and `hub` (`Any`): a log-only agent side has neither, and its calls that need them fail
+    as they did; the parts that may be absent and are checked for it are typed (coordination, the home's agents kept,
+    the followers, the fallback).
+  Dict-field reads (Appendix C's 13 keys) the same before and after -- runtime 0, the context side 6, the view 66,
+  api/local 2, service.py 0 --, and of any literal key about 950: the same reads, typed as the values they are, not
+  records. Moving them into records is the read models' work (the home's groups, the events' pages) and the
+  context side's reads into the store: not this landing's.
+- *The same as before*: AgentAPI's answers, every read call's (wire_answers.py, the clock held), on a fresh copy of
+  the live home in step 21's layout (VACUUM INTO and APFS clones, watches disarmed, a clone a run): origin/main
+  849d6e54 against this landing -- every read call's answer as the wire carries it, 6,166 answers (968 MB): each agent's session, covering, now, state,
+  records, has_calls, `galaxia actors list` and `coordinators` (541 agents), each group's events, tasks, finds and app
+  events, the home with and without app records, 40 sessions' detail, events, transcript, history, bodies, parts and
+  reads, the settings, the plans -- byte for byte the same (each run's clone's path aside), the 92 refusals among
+  them the same. A capture of the runtime's and the context side's commits alone, cut short at 3,855 answers by a
+  restart, the same for each of those. Chat's view of the 40 sessions (Chat's backend in Node, as its tests run
+  it) 40 of 40 the same (tests/chat_backend.py's `differences`)..
+- *Measured*, origin/main against this landing, each side its own process on its own clone, interleaved A/B/A/B:
+  in-process (bench_inproc.py: AgentAPI's home_agents with the app records, nothing kept, median of 5; its
+  sessions, the listing and its wire, median of 20; the reducer over the whole log, 821,125 events; Chat's view of the
+  40 sessions, two passes), the machine loaded (9-18) by the suites and the capture running beside it:
+
+  | round | side | home | listing | reducer (wall) | Chat's 40 views |
+  |---|---|---|---|---|---|
+  | 1 | old / new | 51.8 / 39.0 s | 4.90 / 4.80 ms | 15.5 / 18.3 us an event | 38.2 + 30.7 / 31.7 + 31.6 s |
+  | 2 | old / new | 81.1 / 63.4 s | 5.10 / 4.80 ms | 11.7 / 11.3 us | 37.9 + 45.2 / 35.4 + 39.5 s |
+  | 3 | old / new | 36.1 / 46.1 s | 5.00 / 4.95 ms | 13.5 / 14.6 us | 31.0 + 34.4 / 26.6 + 28.9 s |
+
+  New against old, the median ratio: the home 0.78, the listing 0.98, each Chat view 0.91. The reducer (state/
+  unchanged) measured again alone, four rounds alternating: its CPU 5.11 / 5.24 / 5.43 / 4.96 -> 5.03 / 5.25 / 5.35 /
+  4.94 us an event. None slower.
+- *Checked*: pyright, strict on every part, clean; the Python suite, 3,260 tests, as on main -- WatchTest (FSEvents in
+  the tool's sandbox) and the known tearDown flake (PanelToolTest's "Directory not empty"), passing alone --; the
+  context suite 1,249 OK; the TypeScript plugins' 52 OK. The answers and the timings were taken of the commits before
+  their rebase onto main's newest (a9b5460f, the context home's locked policy) and before the model's checks took
+  typing's TypeGuard in place of typing_extensions' TypeIs (the model imports the standard library alone:
+  tests/test_layers.py) -- the same code at run time; the suites ran on the commits as they landed.
+- *Live update*: `update-platform.sh --all-services` (the agent service, the context server, the hook servers), agents
+  kept running: no change of AgentAPI's protocol, of the supervisor or the libraries it imports (galaxia/utils/
+  terminal, galaxia/utils/processes untouched), of the page or the panels. The log service's module changed in
+  annotations alone: it need not restart. The policy's guide changed by one word (ag -> Galaxia), so every agent's
+  next model call after the context server's restart sends a guide that differs: once, as at step 21.
+
 #### Step 21: ag's code into the agent layer, the plan
 
 Decided by the user on 2026-11-30, part of step 21's release. The agreed layout (19b) has the context server, the
