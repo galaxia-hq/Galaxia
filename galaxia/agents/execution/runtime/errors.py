@@ -1,9 +1,8 @@
 """What the runtime refuses, the page shows the text of (sessions.py's names for them, as callers have them:
-`sessions.SessionError`, `sessions.NotAtBox`). Standard library only: every module of the runtime raises them."""
+`sessions.SessionError`, `sessions.NotAtBox`): SessionError the model's (model/errors.py: organization refuses with it
+too), NotAtBox the runtime's own. Every module of the runtime raises them."""
 
-
-class SessionError(ValueError):
-    """A request the sessions cannot take: the page shows its text."""
+from galaxia.agents.model.errors import SessionError as SessionError
 
 
 class NotAtBox(SessionError):

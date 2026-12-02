@@ -41,3 +41,9 @@ class Gone(AgentAPIError):
 class Invalid(AgentAPIError):
     """The call's arguments are not what it takes."""
     kind = "invalid"
+
+
+class SessionError(ValueError):
+    """What the agent layer refuses a request of, in words the page shows (step 22.5b: the runtime's errors.py's
+    before, which organization's refusals are too): the agent service makes it AgentAPI's Refused
+    (service/handlers/today.py)."""

@@ -428,8 +428,6 @@ PARTS_STILL_IMPORT = {
     ("galaxia/agents/execution/runtime/agents.py", "galaxia.agents.organization.kept_scopes"),
     ("galaxia/agents/execution/runtime/agents.py", "galaxia.agents.organization.members"),
     ("galaxia/agents/execution/runtime/launch.py", "galaxia.agents.organization.members"),
-    # 22.5: what the runtime refuses (SessionError), which organization's refusals are, into model/
-    ("galaxia/agents/organization/errors.py", "galaxia.agents.execution.runtime.errors"),
     # 22.6: History's tasks and the read log asked of the context service (`tasks`, `reads`, `read_items`): read here,
     # in-process, by the context side's own SQL until then -- over the socket they were slower (DESIGN.md, 22.4a)
     ("galaxia/agents/knowledge/history/reads.py", "galaxia.agents.context.history"),
