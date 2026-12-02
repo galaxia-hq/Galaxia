@@ -2,8 +2,8 @@
 glossary's "settings"): config.toml and each group's gatherer.toml, opened, parsed and written by this package alone --
 every reader of the agent layer and of ag asks it (tests/test_settings_files.py holds it so).
 
-Here, where DESIGN.md puts the context's settings (step 21 moves ag's home, galaxia/agents/context/home/, into this package), as
-the context's own -- a group's settings and the policies -- are most of both files; the agent layer's own sections (an
+The agent layer's settings (galaxia/agents/settings/ since step 22.5b: context's settings/ before), which every part
+reads -- a group's settings and the policies, the context's, are most of both files; the agent layer's own sections (an
 agent's start, `galaxia <harness>`'s group, each harness's section) are typed in the model (model/settings.py), which
 every part imports. The sections keep their names until step 21's home move renames them; the types use those names
 already, each mapped from today's key in one place (context.py's and agents.py's KEYS).

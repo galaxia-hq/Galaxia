@@ -488,8 +488,10 @@ class LaunchTest(unittest.TestCase):
                 if top == "galaxia" and not module.startswith(("galaxia.agents.settings",   # (its config.toml
                                                                       "galaxia.agents.model.settings",     # and
                                                                       "galaxia.core")):    # the home's paths: core's
-                    self.assertIn(module, ("galaxia.agents", "galaxia.agents.execution.harnesses",            # read by the settings
-                                           "galaxia.agents.execution.harnesses.launching",                 # alone: step 20c)
+                    self.assertIn(module, ("galaxia.agents", "galaxia.agents.execution",          # (the harnesses'
+                                           "galaxia.agents.execution.harnesses",                   # classes, read by
+                                           "galaxia.agents.execution.harnesses.launching",         # the settings
+                                           #                                                         alone: step 20c)
                                            # `galaxia config`'s commands, in its own process (step 22.6): the
                                            # context side's settings as building.py resolves them
                                            "galaxia.agents.context.building",

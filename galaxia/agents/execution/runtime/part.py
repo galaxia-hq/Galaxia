@@ -1,6 +1,5 @@
 """The runtime as the agent service holds it (DESIGN.md, "As built (22.4a)"): protocols/execution.py's Runtime -- what
-execution knows of no one agent, and does for the other parts -- over the runtime's modules as they are until step 22.5
-puts them under execution/: each of its calls (and HARNESSES, PERMISSION_MODES, TERMINALS) the name of a runtime module
+execution knows of no one agent, and does for the other parts -- over the runtime's modules: each of its calls (and HARNESSES, PERMISSION_MODES, TERMINALS) the name of a runtime module
 its table names (CALLS), looked up as it is asked for -- called just as the module's own (a test that patches one
 patches it here too); `tell_name` this module's own. The agents it runs are the registry's (registry.py's Sessions:
 protocols/execution.py's Execution). tests/test_agent_parts.py holds the table to the Protocol.

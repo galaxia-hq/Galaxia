@@ -1,7 +1,6 @@
 """What the agent service uses of execution/ -- the part that runs agents, the only one that touches their processes
 (DESIGN.md, "Step 22: the agent layer by its parts"; "As built (22.4a)"): an in-process contract, typed, as `Protocol`s.
-Until step 22.5 puts them under execution/, execution is runtime/ and harnesses/ as they are; this is the interface in
-front of them.
+Execution is galaxia/agents/execution/ (runtime/, harnesses/, model_calls/); this is the interface in front of it.
 
     Started      the agents started here, as the part that runs them lists them: what organization and knowledge are
                  handed of execution (the Reacher's `started`, a start on its own, the home read's sessions)

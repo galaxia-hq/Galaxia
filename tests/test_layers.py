@@ -15,11 +15,11 @@ import inside a function counts as much as one at the top.
                           each the agent layer's own (protocols/, service/, model/); no part of the agent layer imports
                           it
     the agent layer's parts  galaxia/agents/ (step 22.4a, DESIGN.md "Step 22: the agent layer by its parts"):
-                          organization, knowledge, execution (runtime/ and harnesses/, until step 22.5 puts them under
-                          execution/) and context -- a part imports of the agent layer only model/, protocols/, the
-                          settings (context/settings/, until step 22.6 moves them to settings/), the shared modules
-                          db.py (agents.db) and log.py (the log's words), and itself, never another part -- knowledge
-                          also reading events through the harnesses' classes; protocols/ imports model/ and itself;
+                          organization, knowledge, execution (execution/: runtime/, harnesses/ and model_calls/, since
+                          step 22.5b) and context -- a part imports of the agent layer only model/, protocols/, the
+                          settings (settings/, since step 22.5b), the shared modules db.py (agents.db) and log.py (the
+                          log's words), and itself, never another part -- knowledge also reading events through the
+                          harnesses' classes; protocols/ imports model/ and itself;
                           service/, the agent service, imports every part, and makes and hands them to one another
                           alone, and no module but its process.py sets another module's attribute (no module-level
                           wiring). Every import across them left is named below (PARTS_STILL_IMPORT), with the phase
@@ -396,16 +396,16 @@ class LayersTest(unittest.TestCase):
 
 AGENTS = os.path.join("galaxia", "agents")
 #: What galaxia/agents/ holds (DESIGN.md, "Step 22: the agent layer by its parts"): the parts -- organization,
-#knowledge, : execution (execution/, with model_calls/ in it since step 22.5a; runtime/ and harnesses/ until step
-#22.5's last batch puts them under it), context -- the agent service that : holds them (service/), what they share
-#(model/, protocols/, db.py, log.py), and AgentAPI's names for the application : (api/).
-TOP = {"model", "protocols", "db", "log", "organization", "knowledge", "execution", "runtime", "harnesses", "context",
-       "service", "api"}
-#: The parts, each a package (or three) of galaxia/agents/.
-PARTS = {"organization": ("organization",), "knowledge": ("knowledge",),
-         "execution": ("execution", "runtime", "harnesses"), "context": ("context",)}
-#: What every part may import of the agent layer besides itself: the model, the contracts, the settings (context's
-#: settings/ until step 22.6 moves them to galaxia/agents/settings/), agents.db's opener and the log's words.
+#: knowledge, execution (execution/: runtime/, harnesses/, model_calls/), context -- the agent service that holds them
+#: (service/), what they share (model/, protocols/, settings/, db.py, log.py), and AgentAPI's names for the application
+#: (api/).
+TOP = {"model", "protocols", "settings", "db", "log", "organization", "knowledge", "execution", "context", "service",
+       "api"}
+#: The parts, each a package of galaxia/agents/.
+PARTS = {"organization": ("organization",), "knowledge": ("knowledge",), "execution": ("execution",),
+         "context": ("context",)}
+#: What every part may import of the agent layer besides itself: the model, the contracts, the settings
+#: (galaxia/agents/settings/: config.toml and groups/<g>.toml, read and written), agents.db's opener and the log's words.
 SHARED = ("galaxia.agents.model", "galaxia.agents.protocols", "galaxia.agents.settings", "galaxia.agents.db",
           "galaxia.agents.log")
 #: And knowledge, the harnesses' classes: how each reads its events (its parts), and what each is.
@@ -522,13 +522,11 @@ FORWARDERS = {
 
 
 def _part(module):
-    """The part (PARTS' name) or other folder of galaxia/agents/ `module` is of ("settings" for context's settings, the
-    shared modules by their names); None for none."""
+    """The part (PARTS' name) or other folder of galaxia/agents/ `module` is of (the shared modules by their names);
+    None for none."""
     p = module.split(".")
     if p[:2] != ["galaxia", "agents"] or len(p) < 3:
         return None
-    if p[2] == "context" and len(p) > 3 and p[3] == "settings":
-        return "settings"
     return next((name for name, folders in PARTS.items() if p[2] in folders), p[2])
 
 
@@ -581,14 +579,15 @@ class AgentPartsTest(unittest.TestCase):
         found = {(rel, m) for path, rel in _agent_files() if _part_of_path(rel) == "context" and rel not in FORWARDERS
                  for m in _imported_relative_too(path) if _within(m, execution)}
         self.assertEqual(found, set())
-        model_calls = os.path.join(AGENTS, "execution") + os.sep
-        hooks = {os.path.join(AGENTS, "harnesses", h, f) for h in ("claude", "codex", "agy") for f in ("hook.py", "adaptor.py")}
+        model_calls = os.path.join(AGENTS, "execution", "model_calls") + os.sep
+        hooks = {os.path.join(AGENTS, "execution", "harnesses", h, f) for h in ("claude", "codex", "agy")
+                 for f in ("hook.py", "adaptor.py")}
         found = {(rel, m) for path, rel in _agent_files() if rel.startswith(model_calls) or rel in hooks
                  for m in _imported_relative_too(path) if _within(m, ("galaxia.agents.context",))}
         self.assertEqual(found, set())
         import re
         context = os.path.join(ROOT, AGENTS, "context") + os.sep
-        for folder in (os.path.join(AGENTS, "execution"), os.path.join(AGENTS, "harnesses")):
+        for folder in (os.path.join(AGENTS, "execution"),):
             for top, _dirs, names in os.walk(os.path.join(ROOT, folder)):
                 for name in (n for n in names if n.endswith(".ts")):
                     path = os.path.join(top, name)
