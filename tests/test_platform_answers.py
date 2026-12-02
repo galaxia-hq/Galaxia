@@ -22,9 +22,9 @@ from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude.terminal import PLAN_APPROVED  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.store import agent_records
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import status as view_status
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.model.agent import Agent, Answered, Listed, Running  # noqa: E402
@@ -333,7 +333,7 @@ class RecordedTest(GathererBase):
                 got = actor(sent)["answer"]
                 self.assertEqual((got["result"], got["recorded"]), (result, True))
             self.assertEqual(len(looked), 3)                       # found once; kept as its agent wrote nothing since
-            from galaxia.agents.view import home_index
+            from galaxia.agents.knowledge.agents import home_index
             with unittest.mock.patch.object(home_index, "KEEP", True):
                 home_index.save_all()                              # kept with the index's snapshot: a restart's
                 home_index._indexes.clear()

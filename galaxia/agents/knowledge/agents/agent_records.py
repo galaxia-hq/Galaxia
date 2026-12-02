@@ -3,7 +3,7 @@ session as it follows the harness's own record of it -- what an answer became, w
 interrupted (Record) -- what the user wrote to it as it worked (`typed`), the calls Esc hung up on and what they took
 back (`withdrawn_reads`, `taken_back`), the answers the platform gave what it asked, the model's replies no call has
 stored yet (`replies`), and the harness it runs on (`harness_in`, `agent_harness`). What it is doing -- working, asking,
-idle -- is the reducer's (state/step.py); these are what its status and its views read in full.
+idle -- is the reducer's (knowledge/state/step.py); these are what its status and its views read in full.
 
 Each reads a channel's newest rows of a few types: kept in memory by the database's file, and read on from the newest
 row the last read saw by the rows' own order (ag only adds rows after the newest); read again by the channel's index
@@ -30,12 +30,13 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
-from galaxia.agents.store import db as store, log as agent_log
+from galaxia.agents import db as store
+from galaxia.agents import log as agent_log
 from galaxia.core import home as paths
 from galaxia.core.log import query
 from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import Answered, GroupId, HarnessName
-from galaxia.agents.store.agents import harness_of
+from galaxia.agents.model.agent import harness_of
 from galaxia.agents.model.records import HungUp, NewestRead, Reply, TakenBack, Typed
 
 
@@ -377,7 +378,7 @@ def newest_reads(conn: sqlite3.Connection, channel: str, n: int) -> Optional[Lis
 class Record:
     """What the harness's own record of a session says (FACTS: as the hook recorded it, following the record), from its
     newest facts (`record_of`) -- what an answer became, what a subagent reported; what it says of the agent's status is
-    galaxia/agents/state's.
+    galaxia/agents/knowledge/state's.
 
         followed          whether the hook follows the session's record: what it says is known as it is written
         settled(call)     how an asking call ended there: "answered", "dismissed" (Esc; codex: its turn ended first),

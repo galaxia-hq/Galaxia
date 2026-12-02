@@ -2,8 +2,9 @@
 galaxia/agents/protocols/context.json): the tasks the policy segmented each agent's history into and its builds; each
 agent's reads -- each one's sizes, its rebuilds, its preamble -- with its boundary checks and every token it was sent
 by kind; what one read put in the context, item by item. The SQL of the context side's own tables (`tasks`, `_builds`,
-`_boundaries`, `_reads`, `_stays`, `_made_items`, `_preambles`), moved here from the view (galaxia/agents/view/tasks.py,
-reads.py), which reads it through these functions until it asks the service (step 22.4). Nothing here writes anything.
+`_boundaries`, `_reads`, `_stays`, `_made_items`, `_preambles`), moved here from the view
+(galaxia/agents/knowledge/history/tasks.py, reads.py), which reads it through these functions until it asks the service
+(step 22.4). Nothing here writes anything.
 
     tasks(group, agent, channels)   {tasks, builds} (the `tasks` op)
     reads(group, channel)           {reads, tasks, builds, checks, usage} (the `reads` op)
@@ -19,7 +20,7 @@ import os
 import sqlite3
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, cast
 
-from galaxia.agents.store import log as agent_log
+from galaxia.agents import log as agent_log
 
 CHANNEL = agent_log.CHANNEL
 TIMEOUT = 8.0

@@ -1,27 +1,37 @@
-"""What the platform's Server holds of agents, handed to LocalAgentAPI while the code that runs agents is still the
-platform's (DESIGN.md, stages 1-3). Each field is typed by the module it comes from; none is imported here but the
-application's side, AgentAPI's own (application.py)."""
+"""What the agent service holds of the agent layer's parts, handed to LocalAgentAPI (DESIGN.md, "Step 22: the agent
+layer by its parts"; "As built (22.4a)"): the handlers reach each part through these -- execution, organization and
+knowledge by their interfaces (protocols/execution.py, organization.py, knowledge.py), the objects the service made of
+them as it wired them (the hub, the state follower, the agents kept between reads, ...) as themselves. None of those is
+made here but the parts' interfaces, which are the same for every agent side (`runtime`, `organization`,
+`knowledge`)."""
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional, cast
 
+from galaxia.agents.knowledge.part import KNOWN
 from galaxia.agents.model.ask import Asked
 from galaxia.agents.model.ports import Application, NoApplication
+from galaxia.agents.organization.part import ORGANIZED
+from galaxia.agents.protocols.execution import Execution, Runtime
+from galaxia.agents.protocols.knowledge import Knowledge
+from galaxia.agents.protocols.organization import Organization
+from galaxia.agents.runtime.part import RUNTIME
 
 if TYPE_CHECKING:
-    from galaxia.agents.coordination.actors import Coordination
-    from galaxia.agents.state.follow import Follower
-    from galaxia.agents.view.feed import ContextFollower, Fallback, LogFollower
-    from galaxia.agents.view.home import Kept
+    from galaxia.agents.service.actors import Coordination
+    from galaxia.agents.knowledge.state.follow import Follower
+    from galaxia.agents.knowledge.feed import ContextFollower, Fallback, LogFollower
+    from galaxia.agents.knowledge.agents.home import Given, Kept
 
 
 @dataclass
 class AgentParts:
-    sessions: Any                                   # the runtime's registry (runtime/registry.py's Sessions); None: the
-    #                                                 agent layer alone (its log), whose calls of agents fail
-    hub: Any                                        # the view's feed (view/feed.py's Hub); None: as `sessions`
-    coordination: Optional["Coordination"] = None   # coordination (coordination/actors.py)
-    known: Optional["Kept"] = None                  # the home's agents kept between reads (view/home.py)
+    sessions: Optional[Execution]                   # the agents run here: execution's (the runtime's registry,
+    #                                                 runtime/registry.py's Sessions); None: the agent layer alone (its
+    #                                                 log), whose calls of agents fail
+    hub: Any                                        # the view's feed (knowledge/feed.py's Hub); None: as `sessions`
+    coordination: Optional["Coordination"] = None   # coordination (service/actors.py)
+    known: Optional["Kept"] = None                  # the home's agents kept between reads (knowledge/agents/home.py)
     calls: Any = None                               # the Server's call log (`_Calls`)
     dialog: Optional[Callable[[str], Optional[Asked]]] = None   # what a session's terminal asks now; None: agents.py's
     live_updates: bool = False                      # following ag's notifications (a served platform)
@@ -36,8 +46,27 @@ class AgentParts:
     #: the application's records and tell it of changes of groups; none given, the agent layer alone. The
     #: application's own answers and takes the wire's types: kept as ports.py's ApplicationPort, the domain's
     application: Application = field(default_factory=NoApplication)
+    #: the parts' interfaces: what execution knows of no one agent (runtime/part.py), organization's operations
+    #: (organization/part.py) and knowledge's reads (knowledge/part.py)
+    runtime: Runtime = RUNTIME
+    organization: Organization = ORGANIZED
+    knowledge: Knowledge = KNOWN
+
+    def given(self) -> "Given":
+        """What a read of the home is given of the other parts now (knowledge/agents/home.py's Given): the state
+        follower, once watching; the application's titles of groups; and each coordinator agent's name after its scope
+        (organization's `scope_names`)."""
+        from galaxia.agents.knowledge.agents.home import Given
+        return Given(follower=self.follower, titles=self.application.group_titles,
+                     coordinator_names=self.organization.scope_names)
+
+    @property
+    def execution(self) -> Execution:
+        """`sessions`, typed: the agents run here. The agent layer alone has none, and a call of agents fails as it
+        always did (None has no such attribute)."""
+        return cast(Execution, self.sessions)
 
     def __post_init__(self) -> None:
-        from .ports import ApplicationPort
+        from galaxia.agents.service.handlers.ports import ApplicationPort
         if not isinstance(self.application, (ApplicationPort, NoApplication)):
             self.application = ApplicationPort(self.application)

@@ -1,7 +1,7 @@
 """What the agent layer calls back over its socket (DESIGN.md, "The socket"): the services the application registers as
 it connects (client.py: its hello names them), each a named interface whose calls the agent service makes of it
-(galaxia/agents/service.py) -- `<service>.<call>` on the wire, agent_api.json's `callbacks` -- and what each call does
-while no application is connected.
+(galaxia/agents/service/process.py) -- `<service>.<call>` on the wire, agent_api.json's `callbacks` -- and what each
+call does while no application is connected.
 
     SERVICES             {name: Service}: "contributions" (contributions.py's ContributionsProvider) and
                          "application" (application.py's Application)
@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List
 
 from galaxia.agents.model.ports import Application, NoApplication
-from .declared import AWAY, CALLBACKS, Call
+from galaxia.agents.protocols.declared import AWAY, CALLBACKS, Call
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.errors import AgentAPIError
 from galaxia.agents.model.plain import typed
@@ -43,7 +43,7 @@ class Service:
     """A service the application registers (module doc)."""
     interface: type                                     # the Protocol whose methods are its calls (held to the data)
     absent: Any                                         # what answers for no application (NOTHING's, LAST's default)
-    away: Dict[str, str] = field(default_factory=dict)  # each call's rule with no application connected
+    away: Dict[str, str] = field(default_factory=lambda: dict[str, str]())  # each call's rule, no application there
 
 
 SERVICES: Dict[str, Service] = {
@@ -83,7 +83,8 @@ def serve(service: str, implementation: Any, call: str, args: Dict[str, Any]) ->
         raise AgentAPIError(f"no service {service!r}")
     spec = declared(service, call)
     made = arguments(spec.kinds(), args)
-    by_position, by_name = [], {}
+    by_position: List[Any] = []
+    by_name: Dict[str, Any] = {}
     for param in spec.params:
         if param.name not in made:
             continue
@@ -91,5 +92,5 @@ def serve(service: str, implementation: Any, call: str, args: Dict[str, Any]) ->
             by_name[param.name] = made[param.name]
         else:
             by_position.append(made[param.name])
-    method: Callable = getattr(implementation, call)
+    method: Callable[..., Any] = getattr(implementation, call)
     return method(*by_position, **by_name)

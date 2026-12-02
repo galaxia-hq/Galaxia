@@ -12,7 +12,8 @@ deadline is a step like any other. Pure: no I/O, no clock read; the state given 
 An event is the model's Event: its row, type, at (when ag stored it, in seconds), agent (its channel), payload (what
 the types this reads carry; None for the conversation's), text (a user message's words) and, of its properties,
 `read_id`, `answer_id` and `hand_back` (whether a user message is a background agent's report).
-galaxia/agents/state/tail.py reads them so; the clock's (`tick`) and a read's facts (`row_facts`) are of no row.
+galaxia/agents/knowledge/state/tail.py reads them so; the clock's (`tick`) and a read's facts (`row_facts`) are of no
+row.
 
 What the state remembers between events is its `memory`; what it says -- its status and the rest the model's SAYS
 names -- is worked out from that memory at `now`, the latest time it was told (an event's or a tick's), in this order:
@@ -56,9 +57,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from galaxia.agents.model.state import (MEMORY_FIELDS, AgentState, Ask, AskKind, BackgroundTask, Failing, Memory,
                                        Option, StatusCode)
-from galaxia.agents.store.log import APP_RECORDS, RECORDS, TOLD
-from galaxia.agents.store.agent_records import GOES_ON, HUNG_UP, OVER, STREAMING
-from galaxia.agents.store.agents import harness_of
+from galaxia.agents.log import APP_RECORDS, RECORDS, TOLD
+from galaxia.agents.knowledge.agents.agent_records import GOES_ON, HUNG_UP, OVER, STREAMING
+from galaxia.agents.model.agent import harness_of
 from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import HarnessName, Listed
 from galaxia.agents.model.event import Event
@@ -120,9 +121,9 @@ class Why:
 
 
 #: What the reducer reads of an agent's harness: its info (the model's HarnessInfo) by the harness's name, handed in by
-#: what runs the reducer -- the follower, given it by the agent service (service.py), and the view's reads -- so state/
-#: names no harness (DESIGN.md, "Step 20c"). None, or None for a name: a harness with neither flag the reducer reads
-#: (`queue_ends_with_process`, `record_ends_turns`).
+#: what runs the reducer -- the follower, given it by the agent service (service/process.py), and the view's reads -- so
+#state/ : names no harness (DESIGN.md, "Step 20c"). None, or None for a name: a harness with neither flag the reducer
+#reads : (`queue_ends_with_process`, `record_ends_turns`).
 Lookup = Callable[[HarnessName], Optional[HarnessInfo]]
 
 

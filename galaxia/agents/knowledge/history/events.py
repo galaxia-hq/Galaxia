@@ -46,13 +46,14 @@ from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.model.errors import Invalid, NotFound
 from galaxia.agents.protocols.agent_api import AppEvent, EventPage
-from galaxia.agents.store import agents as kept_agents
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import db as store, log as agent_log
-from galaxia.agents.view import parts as view_parts, reads as view_reads
+from galaxia.agents.model import agent as kept_agents
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import db as store
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.history import parts as view_parts, reads as view_reads
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
-from . import calls as readings
+from galaxia.agents.knowledge.history import calls as readings
 from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import GroupId
 
@@ -566,7 +567,7 @@ def agent_history(group: GroupId, agent: str, first_row: int, last_row: Optional
 def stored_events(group: GroupId, rows: Sequence[Any]) -> List[Dict[str, Any]]:
     """The events `rows` as stored, each payload parsed: given each as a row, or a run of them as [first, last]
     (group.py's `stored`). Refused for none, or more than one request may pick."""
-    from . import group as group_events
+    from galaxia.agents.knowledge.history import group as group_events
     return group_events.stored(group, list(rows))
 
 

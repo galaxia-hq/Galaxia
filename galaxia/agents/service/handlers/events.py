@@ -11,10 +11,10 @@ backend does, where the agent layer makes no conversation of them.
 from typing import Any, Callable, Optional, Sequence
 
 from galaxia.agents.protocols.agent_api import AgentId, AgentNow, EventPage
-from galaxia.agents.view import events as view_events, home as view_home
+from galaxia.agents.knowledge.history import events as view_events
 from galaxia.agents.model.agent import GroupId
 
-from .parts import AgentParts
+from galaxia.agents.service.handlers.parts import AgentParts
 
 
 class EventsCalls:
@@ -28,14 +28,14 @@ class EventsCalls:
                reads_after: Optional[int] = None, cwd: Optional[str] = None,
                calls: Optional[Sequence[str]] = None) -> EventPage:
         """An agent's events, a page from a cursor (the view's events.events)."""
-        return view_events.events(group, agent, after=after, before=before, types=types, skip=skip, turns=turns,
-                                  limit=limit, preview=preview, stored=stored, reads_after=reads_after, cwd=cwd,
-                                  calls=calls)
+        return self.parts.knowledge.events(group, agent, after=after, before=before, types=types, skip=skip,
+                                           turns=turns, limit=limit, preview=preview, stored=stored,
+                                           reads_after=reads_after, cwd=cwd, calls=calls)
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: GroupId) -> Any:
         """One value of an event, whole (the view's events.event_body)."""
-        return view_events.event_body(group, agent, row, path)
+        return self.parts.knowledge.event_body(group, agent, row, path)
 
     def agent_now(self, agent: AgentId, *, group: GroupId) -> AgentNow:
         """What is the agent's own now beside its events (the view's status.agent_now)."""
-        return view_home.agent_now(self.parts.sessions, group, agent, self._given())
+        return self.parts.knowledge.agent_now(self.parts.sessions, group, agent, self._given())

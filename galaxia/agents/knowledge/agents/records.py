@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 from galaxia.agents.protocols.agent_api import AgentNow, AgentTerminal, ContextSize, StatusCode
 from galaxia.agents.model.plain import new_list
 from galaxia.agents.model.state import AgentState
-from galaxia.agents.store.home_reads import AgentRead
+from galaxia.agents.knowledge.agents.home_reads import AgentRead
 from galaxia.agents.model.agent import GroupId
 
 

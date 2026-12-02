@@ -41,7 +41,8 @@ from galaxia.agents.runtime.drivers.later import Later
 from galaxia.agents.runtime.drivers.terminal import Terminal
 from galaxia.agents.runtime.errors import NotAtBox, SessionError
 from galaxia.utils.terminal import ptys
-from galaxia.agents.store import agents, db as store
+from galaxia.agents.runtime import agents
+from galaxia.agents import db as store
 
 IDLE_SECONDS = 30.0                # a runner's thread with no command this long ends; the next command starts another
 CLOSING = "the platform is closing"   # what a command refused at the platform's end says
@@ -470,7 +471,7 @@ class Runner:
                 raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
             if t.answering:
                 raise SessionError("an answer is already being typed")
-            from galaxia.agents.store import agent_records
+            from galaxia.agents.knowledge.agents import agent_records
             typed = max(t.typed or 0, agent_records.typed_at(self._now("group") or "", sid) or 0)
             if typed and ask.at and typed >= ask.at:                # here, or as the group kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")

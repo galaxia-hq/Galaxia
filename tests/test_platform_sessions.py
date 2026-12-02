@@ -20,31 +20,32 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.store import db as store  # noqa: E402
-from galaxia.agents.store import agents as agents_table  # noqa: E402
-from galaxia.agents.store.home_reads import HolderRead  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents.runtime import agents as agents_table  # noqa: E402
+from galaxia.agents.knowledge.agents.home_reads import HolderRead  # noqa: E402
 from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server import store as application_store  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from application_layer.server.folders import in_groups as folders  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.view import agents as view_agents
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import status as view_status
-from galaxia.agents.coordination import scopes  # noqa: E402
+from galaxia.agents.knowledge.agents import agents as view_agents
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.state import status as view_status
+from galaxia.agents.organization import scopes  # noqa: E402
+from galaxia.agents.service import guide  # noqa: E402
 from galaxia.agents.runtime import actions, runner, sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
-from galaxia.agents.state import step as reducer  # noqa: E402
-from galaxia.agents.view.feed import Hub  # noqa: E402
+from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
+from galaxia.agents.knowledge.feed import Hub  # noqa: E402
 from galaxia.agents.api import Invalid, Refused  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.ports import Contributions, ToolServer  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
-from galaxia.agents.view.agents import session_of  # noqa: E402
+from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -126,7 +127,7 @@ class SessionsBase(unittest.TestCase):
         self.hold.start()
         self.addCleanup(self.hold.stop)
         self.chat("headless")                     # a message to the agent with no screen; ChatTerminalTest: the default
-        self.s = sessions.Sessions(instructions=scopes.instructions)   # a coordinator agent told its role's, as wired
+        self.s = sessions.Sessions(instructions=guide.instructions)   # a coordinator agent told its role's, as wired
 
     def tearDown(self):
         self.s.close()
@@ -1308,8 +1309,8 @@ def listed(last, over, row, said_at=None, alive=None, since=None, now=1000.0):
                     None if over else {"kind": "turn", "harness": "claude"})]
     if said_at is not None:
         events.append(event("user_message", 3, said_at, "c", text="and then"))
-    from galaxia.agents.store.home_reads import AgentRead
-    from galaxia.agents.view.records import Entry
+    from galaxia.agents.knowledge.agents.home_reads import AgentRead
+    from galaxia.agents.knowledge.agents.records import Entry
     a = Entry(read=AgentRead(channel="c", harness="claude", alive=alive, since=since),
               session={"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude", "pid": None,
                        "created_at": "2026-10-24T00:00:00+00:00", "status": "stopped", "kept": 0, **row})
@@ -1475,7 +1476,7 @@ class HomeTest(SessionsBase):
         a, = g["agents"]
         self.assertEqual((a["channel"], a["harness"], a["cwd"]), (made.id, "claude", self.work))
         self.assertEqual(a["session"]["status"], "stopped")
-        self.assertEqual(view_home.home()["gatherers"][0]["agents"][0]["channel"], made.id)   # its table, read
+        self.assertEqual(view_home.home(sessions.stored())["gatherers"][0]["agents"][0]["channel"], made.id)   # its table, read
 
 
 class GathererTest(SessionsBase):

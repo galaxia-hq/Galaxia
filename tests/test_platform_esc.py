@@ -10,7 +10,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from galaxia.agents.view import agents as view_agents
+from galaxia.agents.knowledge.agents import agents as view_agents
 
 
 FIXTURE = os.path.join(ROOT, "frontend", "packages", "ui", "src", "harness-info.json")

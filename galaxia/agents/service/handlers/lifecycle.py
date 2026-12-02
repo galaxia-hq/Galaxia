@@ -5,11 +5,12 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
     rings(since)             the changes rung on the agent layer's hub after a version, then each as it comes: what the
                              application's own hub, which its streams and apps wait on, is rung with (rings.py)
     start_watching()         ag followed: its notifications, the fallback check, an older group's tables, `state`
-                             (galaxia/agents/state/follow.py: what the home's statuses are read from), the first read
-                             -- the parts made and started by the agent service (service.py's `start_watching`)
+                             (galaxia/agents/knowledge/state/follow.py: what the home's statuses are read from), the
+                             first read -- the parts made and started by the agent service (service/process.py's
+                             `start_watching`)
     serve_at(url)            where agents' `galaxia actors` reach the platform
     listening()              how the home's changes are known, as the platform says when it starts
-    shutdown()               everything of the agent side stopped, its feeds ended (service.py's `shutdown`)
+    shutdown()               everything of the agent side stopped, its feeds ended (service/process.py's `shutdown`)
     home_agents(app_record_types)
                              every group and its agents, as the home lists them (given the follower and the
                              application's titles of groups: LocalAgentAPI's `_given`), read with no change of groups
@@ -23,12 +24,10 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
 from typing import Any, Callable, Dict, Iterator, Optional, Sequence
 
 from galaxia.agents.model import status as status_words
-from galaxia.agents.runtime import launch
-from galaxia.agents.view import feed
-from galaxia.agents.view import agents as view_agents, home as view_home
+from galaxia.agents.knowledge import feed
 
 from galaxia.agents.protocols.agent_api import Ring, Version
-from .parts import AgentParts
+from galaxia.agents.service.handlers.parts import AgentParts
 
 
 class LifecycleCalls:
@@ -42,12 +41,12 @@ class LifecycleCalls:
         return rings(since) if rings is not None else iter(())
 
     def start_watching(self) -> None:
-        """ag followed, where live (service.py's `start_watching`: the parts it starts are made there)."""
-        from galaxia.agents import service
+        """ag followed, where live (service/process.py's `start_watching`: the parts it starts are made there)."""
+        from galaxia.agents.service import process as service
         service.start_watching(self.parts)
 
     def serve_at(self, url: str) -> None:
-        launch.serve_at(url)
+        self.parts.runtime.serve_at(url)
 
     def listening(self) -> str:
         listener, follower = self.parts.listener, getattr(self.parts, "log_follower", None)
@@ -58,14 +57,15 @@ class LifecycleCalls:
         return f"a check of the files every {feed.FALLBACK_SECONDS:g}s"
 
     def shutdown(self) -> None:
-        """Everything of the agent side stopped, its feeds ended (service.py's `shutdown`)."""
-        from galaxia.agents import service
+        """Everything of the agent side stopped, its feeds ended (service/process.py's `shutdown`)."""
+        from galaxia.agents.service import process as service
         service.shutdown(self.parts)
 
     def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
-        """Every group and its agents (the view's home.agents); then a name held for an agent's terminal typed there,
-        once its turn is over (`_renames_due`)."""
-        home = view_home.agents(self.parts.sessions, self.parts.known, app_record_types, self._given())
+        """Every group and its agents (knowledge's home read), read with no change of groups half made (organization's
+        `settled`); then a name held for an agent's terminal typed there, once its turn is over (`_renames_due`)."""
+        with self.parts.organization.settled():
+            home = self.parts.knowledge.agents(self.parts.sessions, self.parts.known, app_record_types, self._given())
         self._renames_due(home)
         return home
 
@@ -77,8 +77,13 @@ class LifecycleCalls:
                                if agent.get("turn_over") and agent.get("status") not in (status_words.ASKING, status_words.RUNNING))
 
     def start_options(self) -> Dict[str, Any]:
-        return view_agents.start_options()
+        """What a new agent can start with: permission modes, whether a terminal can be opened, the harnesses
+        (execution's)."""
+        runtime = self.parts.runtime
+        return {"permission_modes": list(runtime.PERMISSION_MODES), "terminals": runtime.TERMINALS,
+                "harnesses": runtime.available()}
 
     def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
-        """The agents' part of a page with no server (the view's home.snapshot)."""
-        return view_home.snapshot(app_record_types, self._given())
+        """The agents' part of a page with no server (knowledge's home.py `snapshot`), of the agents the runtime's
+        table has (execution's `stored`)."""
+        return self.parts.knowledge.snapshot(self.parts.runtime.stored(), app_record_types, self._given())

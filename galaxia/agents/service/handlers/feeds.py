@@ -1,30 +1,30 @@
-"""Feeds: `state` and `changes` from the agent layer's `state` (DESIGN.md, "AgentAPI"; galaxia/agents/state/follow.py's
-Follower): an agent's state, and the agents changed after a version, each with the version it changed at.
+"""Feeds: `state` and `changes` from the agent layer's `state` (DESIGN.md, "AgentAPI";
+galaxia/agents/knowledge/state/follow.py's Follower): an agent's state, and the agents changed after a version, each
+with the version it changed at.
 
-While the platform serves, the follower started with it (service.py's `start_watching`: the parts' `follower`) answers, kept up by the
-hub's rings -- the one the home's statuses are read from; otherwise one made for this API reads the log up to now at
-each call (no snapshot kept: what runs with no platform, its calls of the log alone). `new_events` and `output` are
-still to come.
+While the platform serves, the follower started with it (service/process.py's `start_watching`: the parts' `follower`)
+answers, kept up by the hub's rings -- the one the home's statuses are read from; otherwise one made for this API reads
+the log up to now at each call (no snapshot kept: what runs with no platform, its calls of the log alone). `new_events`
+and `output` are still to come.
 """
 
 from typing import List, Optional
 
 from galaxia.agents.harnesses import registry
 from galaxia.agents.protocols.agent_api import AgentNow, Change
-from galaxia.agents.state.follow import Follower
-from galaxia.agents.view import status
+from galaxia.agents.knowledge.state.follow import Follower
 
-from .parts import AgentParts
+from galaxia.agents.service.handlers.parts import AgentParts
 
 
 class FeedsCalls:
     parts: AgentParts
 
     def state(self, agent: str) -> AgentNow:
-        return status.state(self._follower(), agent)
+        return self.parts.knowledge.state(self._follower(), agent)
 
     def changes(self, since: Optional[int] = None) -> List[Change]:
-        return status.changes(self._follower(), since)
+        return self.parts.knowledge.changes(self._follower(), since)
 
     def _follower(self) -> Follower:
         """The follower: the platform's, else this API's own (the view catches it up)."""

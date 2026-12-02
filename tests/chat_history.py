@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from typing import Any, List, Optional
 
 from galaxia.agents.api import AgentAPIError
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI
 from application_layer.server.app_backend import AppError
 from application_layer.server.apps import pane
 

@@ -49,10 +49,11 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, cast
 from galaxia.agents.model.plain import NO_OBJECT
 from galaxia.agents import harnesses
 from galaxia.core import home as paths
-from galaxia.agents.store import db as store
+from galaxia.agents import db as store
 
-from galaxia.agents.store import home_reads, log as agent_log
-from galaxia.agents.store.home_reads import AgentRead, HolderRead, NameRead, Process, RecapRead
+from galaxia.agents.knowledge.agents import home_reads
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.agents.home_reads import AgentRead, HolderRead, NameRead, Process, RecapRead
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.utils.processes import recorded
 from galaxia.agents.model import event_types
@@ -175,7 +176,7 @@ def _of_file(file: str) -> Optional["Index"]:
 
 def keep(on: bool) -> bool:
     """Each index's snapshot kept in agent.db from now on (`on`), or in memory alone -> whether it was (KEEP): the agent
-    service's switch, as it starts following ag and as it stops (service.py's `start_watching`, `shutdown`)."""
+    service's switch, as it starts following ag and as it stops (service/process.py's `start_watching`, `shutdown`)."""
     global KEEP
     was, KEEP = KEEP, bool(on)  # pyright: ignore[reportConstantRedefinition] - a switch, set as the service starts
     return was

@@ -33,7 +33,7 @@ from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName
 from galaxia.agents.runtime import actions, sessions
 from galaxia.agents.runtime.errors import NotAtBox, SessionError
 from galaxia.utils.terminal import ptys
-from galaxia.agents.store import db as store
+from galaxia.agents import db as store
 
 TERM_KEEP = 512 * 1024             # how much of a terminal's output is kept, for a page that comes back
 PASTE_ENTER = 0.15                 # after a message is pasted into a terminal, how long before its Enter
@@ -450,7 +450,7 @@ class Terminal(ptys.Pty):
         s = self.row()
         if s is None:
             return True
-        from galaxia.agents.store import log as agent_log
+        from galaxia.agents import log as agent_log
         conn = store.group_db(s.group)
         if conn is None:
             return False

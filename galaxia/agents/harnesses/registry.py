@@ -14,7 +14,7 @@ settings' `class` ([harnesses.<name>] class = "module:Class", or "file.py:Class"
                                the built-in -- the stub's launcher in its place where GALAXIA_STUB_HARNESS is set and
                                `stand_in` (stub/: nothing real runs). LaunchError for a name neither is
     info(name, home)           its info (the model's HarnessInfo); None for none: what the reducer is handed
-                               (galaxia/agents/state/step.py's `Lookup`)
+                               (galaxia/agents/knowledge/state/step.py's `Lookup`)
     info_of(h), plugin_of(h)   a harness as its info (the model's HarnessInfo) and as its plugin
 """
 

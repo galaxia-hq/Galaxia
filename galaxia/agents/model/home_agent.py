@@ -2,8 +2,8 @@
 where the agent layer started it, its harness and folder, its status in the home's words, its name, what it was last
 asked, its recap and latest activity -- and what coordination finds of it as it answers `galaxia actors`: the group it
 was found in, a coordinator agent's scope's label, whether it is the one asking. The view makes them of the home's
-records (view/actors.py's Records); coordination reads them, and says them as `galaxia actors` shows them. And of an agent's
-latest turn, what it was asked, said and is doing (LatestTurn). Standard library only."""
+records (service/listing.py's Records); coordination reads them, and says them as `galaxia actors` shows them. And of an
+agent's latest turn, what it was asked, said and is doing (LatestTurn). Standard library only."""
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional

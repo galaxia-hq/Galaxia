@@ -43,7 +43,7 @@ from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR
 from galaxia.agents.model.ports import Contributions, ToolServer
 from galaxia.agents.runtime import edit_guard
 from galaxia.agents.runtime.errors import SessionError
-from galaxia.agents.store import groups as store_groups
+from galaxia.agents.organization import members as store_groups
 from galaxia.core import home
 from galaxia.agents.context.settings import agents as home_settings   # the settings, read anew at each call
 from galaxia.utils.terminal import ptys
@@ -53,7 +53,7 @@ from galaxia.agents.harnesses import registry
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination's reach.py,
 #: `galaxia actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
 #: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in the model (agent.py), for the
-#: application to leave out of a process it starts from an agent's shell (galaxia/agents/api/environment.py).
+#: application to leave out of a process it starts from an agent's shell (galaxia/agents/service/environment.py).
 PLATFORM: Optional[str] = None                # this platform's address, as its server said it (`serve_at`)
 # What says the platform itself runs inside a harness's session (its class's `session_env`); its agents are sessions
 # of their own.
@@ -263,7 +263,7 @@ def launch_group(s: Agent) -> str:
 def instructions(s: Agent, told: Optional[Callable[[str, str], str]]) -> Optional[str]:
     """What the agent `s` is told besides its harness's own instructions, on every run: its role's, as `told(group,
     agent)` says them (coordination's scopes.py `instructions`, which the registry is given where the agent layer is
-    wired: service.py); None for an actor like any other, or where none says them."""
+    wired: service/process.py); None for an actor like any other, or where none says them."""
     if s.role != COORDINATOR or told is None:
         return None
     return told(s.group, s.id)

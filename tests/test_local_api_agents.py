@@ -1,6 +1,6 @@
-"""LocalAgentAPI's agents (galaxia/agents/api/local/agents.py): each call done with today's sessions, groups, names and
-coordinator agents, its refusals AgentAPI's, and the transitional calls today's routes and saved.py read. A fake ag
-answers each message (test_platform_sessions.py's); no real agent runs."""
+"""LocalAgentAPI's agents (galaxia/agents/service/handlers/agents.py): each call done with today's sessions, groups,
+names and coordinator agents, its refusals AgentAPI's, and the transitional calls today's routes and saved.py read. A
+fake ag answers each message (test_platform_sessions.py's); no real agent runs."""
 
 import json
 import os
@@ -17,16 +17,16 @@ from galaxia.agents.model.ask import Asked, Choice  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.agent import Agent, HarnessName  # noqa: E402
-from galaxia.agents.coordination import groups
-from galaxia.agents.coordination import reach as crew_reach  # noqa: E402
-from galaxia.agents.view import actors as view_actors
-from galaxia.agents.view import agents as view_agents
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import status as view_status
+from galaxia.agents.organization import groups
+from galaxia.agents.organization import reach as crew_reach  # noqa: E402
+from galaxia.agents.service import listing as view_actors
+from galaxia.agents.knowledge.agents import agents as view_agents
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.view import feed  # noqa: E402
+from galaxia.agents.knowledge import feed  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 

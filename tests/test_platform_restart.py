@@ -14,7 +14,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.api import where  # noqa: E402
+from galaxia.agents.service import where  # noqa: E402
 from application_layer.server import galaxia_home, restart  # noqa: E402
 from galaxia.utils.processes import running  # noqa: E402
 
@@ -161,7 +161,7 @@ class RestartTest(unittest.TestCase):
         """The names galaxia.agents.api gives the application (environment.py) are those the runtime sets in each agent's
         environment and ag's commands read."""
         from galaxia.cli import actors
-        from galaxia.agents.api import environment
+        from galaxia.agents.service import environment
         from galaxia.agents.runtime import sessions
         from galaxia.agents.model.agent import Agent
         self.assertEqual((environment.ACTOR_VAR, environment.PLATFORM_VAR), (sessions.ACTOR_VAR, sessions.PLATFORM_VAR))

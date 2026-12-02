@@ -15,8 +15,9 @@ from galaxia.agents.model.plain import is_list, is_object
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind, USERS
 from galaxia.agents.harnesses.base import output_of as _output
-from galaxia.agents.store import agents as kept_agents
-from galaxia.agents.store import db as store, log as agent_log
+from galaxia.agents.model import agent as kept_agents
+from galaxia.agents import db as store
+from galaxia.agents import log as agent_log
 from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import GroupId
 

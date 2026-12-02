@@ -78,7 +78,8 @@ def snapshot_to(out: str) -> None:
         build(os.path.join(tmp, "home"))
         from application_layer.server import server
         from application_layer.server.views import home as views_home
-        from galaxia.agents.api import local, loopback
+        from galaxia.agents.service import handlers as local
+        from galaxia.agents.protocols import loopback
         with unittest.mock.patch("time.time", lambda: NOW):          # as `galaxia --out` reads it
             text = server.page(views_home.snapshot(loopback.chosen(local.alone())))
         with open(out, "w", encoding="utf-8") as fh:

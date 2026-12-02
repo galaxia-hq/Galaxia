@@ -17,8 +17,8 @@ from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from application_layer.server import app_host  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import files, group as group_view, tasks as view_tasks  # noqa: E402
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.history import files, group as group_view, tasks as view_tasks  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402

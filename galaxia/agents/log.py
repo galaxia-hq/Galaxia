@@ -1,4 +1,5 @@
-"""The log as the agent layer reads it (DESIGN.md, "Step 19b": the store): the names it gives the log's rows -- the
+"""The log as the agent layer reads it -- every part (DESIGN.md, "As built (22.4a)": the store's log.py until then,
+shared since, as db.py is): the names it gives the log's rows -- the
 records, which are no conversation (the hooks', the harness's record's, the platform's, the runtime's, the apps'), the
 channel's column, the conditions on a row that SQL is made of -- and what any read of ag's tables needs: a column's or
 a table's presence, a row's time and payload, an event's readable words. Core's log is the file (galaxia/core/log/);
@@ -90,7 +91,7 @@ def file_of(conn: sqlite3.Connection) -> str:
     return str(conn.execute("PRAGMA database_list").fetchone()[2])
 
 
-HOME_SOURCE = ""                                     # the home's one database, as galaxia/agents/state/tail.py names it
+HOME_SOURCE = ""                     # the home's one database, as galaxia/agents/knowledge/state/tail.py names it
 _SAID: Dict[str, float] = {}                         # a line said -> when: each said at most once a minute
 
 

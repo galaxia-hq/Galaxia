@@ -19,10 +19,10 @@ from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from application_layer.server import app_host, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.view import home as view_home
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.agents import home as view_home
 from galaxia_interface.manifest import HOST_RECORDS  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402

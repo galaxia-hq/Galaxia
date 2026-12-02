@@ -13,10 +13,10 @@ import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from galaxia.agents.api import daemon as agent_service, where  # noqa: E402
+from galaxia.agents.service import files as agent_service, where  # noqa: E402
 from application_layer.installer import finding, first_run, installing  # noqa: E402
 from application_layer.server import galaxia_home, store  # noqa: E402
-from galaxia.agents.store import db as agent_store  # noqa: E402
+from galaxia.agents import db as agent_store  # noqa: E402
 from galaxia.core import home  # noqa: E402
 from galaxia.core import home as own  # noqa: E402
 
@@ -55,7 +55,7 @@ class LayoutTest(HomeTest):
         self.assertEqual(env["GALAXIA_HOME"], self.home)
 
     def test_the_home_read_names_galaxia_s_home(self):
-        from galaxia.agents.view import home as view_home
+        from galaxia.agents.knowledge.agents import home as view_home
         self.assertEqual(view_home.home([])["home"], self.home)                     # /api/home's, as the desktop app asks
 
 
@@ -65,7 +65,7 @@ class DefaultTest(unittest.TestCase):
         user = tempfile.mkdtemp()
         self.addCleanup(lambda: __import__("shutil").rmtree(user, ignore_errors=True))
         env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_HOME", "AG_HOME")} | env | {"HOME": user}
-        got = subprocess.run([sys.executable, "-c", "from galaxia.agents.api import where; "
+        got = subprocess.run([sys.executable, "-c", "from galaxia.agents.service import where; "
                               "print(where.home()); print(where.ag_home())"],
                              cwd=ROOT, env={**env, "PYTHONPATH": ROOT}, capture_output=True, text=True, timeout=60)
         self.assertEqual(got.returncode, 0, got.stderr)

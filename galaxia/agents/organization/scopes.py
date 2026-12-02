@@ -27,21 +27,19 @@ Scopes are ordered by inclusion, not by a tree (`nearest_first`): of the scopes 
       .smallest(candidates)        the nearest of some coordinator agents (`nearest_first`'s first)
 
 A scope in words, for its coordinator agent: its name (`coordinator_name`; `names` of every coordinator agent among the
-sessions: "Figures coordinator", over a group its title, "Everything coordinator"), and what it is told on every run
-(`instructions`: the file coordinator.md beside this module -- or the home's own copy of it, the store's own.py --
-read anew for each run, its scope filled in), which the runtime is given where the agent layer is wired.
+sessions: "Figures coordinator", over a group its title, "Everything coordinator"), and the words what it is told on
+every run is filled with (`told`: its scope, the groups it reads, how a folder's path starts there) -- the text itself
+the agent service's (service/guide.py: coordinator.md, or the home's own copy of it).
 """
 
 import json
-import os
 from typing import Callable, Dict, Iterable, List, Optional, Sequence
 
-from galaxia.agents.coordination.errors import CoordinationError
 from galaxia.agents.model.agent import Agent, GroupId
 from galaxia.agents.model.agent import COORDINATOR
+from galaxia.agents.model import scope as scope_words
 from galaxia.agents.model.scope import Scope
-from galaxia.agents.store import groups as store_groups, scopes as kept_scopes
-from galaxia.core import home as own
+from galaxia.agents.organization import members as store_groups, kept_scopes
 from galaxia.agents.model.group import ALONE as ALONE, alone  # an agent on its own's group of one
 
 EMPTY = Scope()
@@ -127,11 +125,7 @@ class Scopes:
         return sorted(g for g in home_groups if not alone(g)) if mine.all else sorted(dict.fromkeys(mine.groups))
 
 
-COORDINATOR_NAME = "Coordinator agent"   # a coordinator agent's name while it has no scope (`names`)
-
-
-INSTRUCTIONS_FILE = "coordinator.md"     # what the coordinator agent is told (`instructions`), beside this module
-INSTRUCTIONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), INSTRUCTIONS_FILE)
+COORDINATOR_NAME = scope_words.COORDINATOR_NAME   # a coordinator agent's name while it has no scope (`names`)
 
 
 def _kind(scope: Scope, group: GroupId) -> str:
@@ -183,13 +177,12 @@ def names(rows: Iterable[Agent], titles: Dict[str, str]) -> Dict[str, str]:
     return {r.id: coordinator_name(sc.of(r.id), str(r.group or ""), titles) for r in coordinators}
 
 
-def instructions(group: GroupId, channel: Optional[str] = None) -> str:
-    """What the coordinator agent of the session `channel` in `gatherer` is told, on every run, besides its harness's
-    own instructions: the INSTRUCTIONS file -- the home's own (<home>/agent_layer/gatherer_agent.md: the store's
-    own.py), else the platform's -- read anew for each run, so a change to it is what the next run is told. In it, its
-    scope: `{over}` (its label, as its messages name it), `{over_long}`, `{reads}` (whose requests it is shown),
-    `{across}` (", across the groups in it" over several groups), `{paths}` (how a folder's path starts there, as the
-    application names them), `{id}` (its own, `channel`), and `{gatherer}` (the group it runs in)."""
+def told(group: GroupId, channel: Optional[str] = None) -> Dict[str, str]:
+    """The words what the coordinator agent of the session `channel` in `group` is told on every run is filled with
+    (service/guide.py's `instructions`), {placeholder: its words}: its scope -- `{over}` (its label, as its messages
+    name it), `{over_long}`, `{reads}` (whose requests it is shown), `{across}` (", across the groups in it" over
+    several groups), `{paths}` (how a folder's path starts there, as the application names them) -- `{id}` (its own,
+    `channel`), and `{gatherer}` (the group it runs in)."""
     scope = (kept_scopes.get(channel) if channel else None) or unset(group)
     kind = _kind(scope, group)
     label = scope.label or group
@@ -198,21 +191,11 @@ def instructions(group: GroupId, channel: Optional[str] = None) -> str:
              "groups": "with the group's name (`paper/Figures`)",
              "group": "from the group's top (`Figures/Plots`)",
              "part": "from your scope down (`Plots`, a folder in it)"}[kind]
-    fill = {"{over}": "everything" if label == "everything" else json.dumps(label),
+    return {"{over}": "everything" if label == "everything" else json.dumps(label),
             "{over_long}": _described(scope, group, shown),
             "{reads}": ("the group " if len(shown) == 1 else "the groups ") + _and(shown) if shown else "no group",
             "{across}": ", across the groups in it" if kind in ("all", "groups") else "",
             "{paths}": paths, "{id}": channel or "", "{gatherer}": group}
-    for path in (own.coordinator_instructions_file(), INSTRUCTIONS):
-        try:
-            with open(path, encoding="utf-8") as fh:
-                text = fh.read()
-        except OSError:
-            continue
-        for k, v in fill.items():
-            text = text.replace(k, v)
-        return text
-    raise CoordinationError(f"no instructions for the coordinator agent: {INSTRUCTIONS} is missing")
 
 
 def _home_groups() -> List[str]:

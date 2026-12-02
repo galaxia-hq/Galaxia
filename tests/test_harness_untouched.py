@@ -19,8 +19,8 @@ from galaxia.agents import harnesses  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
-MOVED_TO = ("galaxia/agents/state", "galaxia/agents/runtime", "galaxia/agents/coordination", "galaxia/agents/store",
-            "galaxia/agents/view")
+MOVED_TO = ("galaxia/agents/knowledge", "galaxia/agents/runtime", "galaxia/agents/organization",
+            "galaxia/agents/service", "galaxia/agents/db.py", "galaxia/agents/log.py")
 NAMES = set(harnesses.HARNESSES) | {"agy"}                      # agy: Antigravity's command
 LONG = sorted(n for n in NAMES if len(n) >= 5)                    # named in any text; a short one ("pi") only whole
 LABELS = sorted({h.label for h in harnesses.HARNESSES.values() if h.label})
@@ -32,8 +32,10 @@ MODULE = re.compile(r"(?:harness_kit|harnesses)\.(?:%s)\b|from (?:harness_kit|ga
 
 #: What the platform's code may still say that names a harness, and why it is not a harness's rule: (file, the words).
 ALLOWED = {
-    ("galaxia/agents/view/reads.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
-    ("galaxia/agents/view/reads.py", '"claude-code"'): "the same",
+    ("galaxia/agents/knowledge/history/reads.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
+    ("galaxia/agents/knowledge/history/reads.py", '"claude-code"'): "the same",
+    ("galaxia/agents/service/handlers/settings.py", '"name a model, e.g. claude-code/'): "the context model's providers, "
+    "in `set_model`'s refusal: a model, not a session's harness (the agent service's, since step 22.4a)",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"claude-code/'): "the Gatherer model's providers: a model, not a session's harness",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"codex/'): "the same",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",
@@ -100,6 +102,8 @@ class PlatformNamesNoHarnessTest(unittest.TestCase):
         names = sorted("application_layer/server/" + n for n in os.listdir(PLATFORM)) + \
             sorted("application_layer/server/api/" + n for n in os.listdir(os.path.join(PLATFORM, "api")))   # its server's routers
         for package in MOVED_TO:                                   # and the modules stage 3 moved out of it
+            if os.path.isfile(os.path.join(ROOT, package)):        # a module of its own (db.py, log.py)
+                names.append(package)
             for folder, dirs, files in os.walk(os.path.join(ROOT, package)):
                 dirs[:] = sorted(d for d in dirs if d != "__pycache__")
                 names += sorted(os.path.relpath(os.path.join(folder, n), ROOT) for n in files)
@@ -201,8 +205,8 @@ TOY = textwrap.dedent(r'''
     with open(os.path.join(tmp, "config.toml"), "w") as fh:           # the harness named in the home's settings
         fh.write(f'[agents]\nchat = "headless"\n\n[harnesses.toy]\nclass = "{tmp}/toy_harness.py:Toy"\n'
                  f'command = ["{cli}"]\n')
-    from galaxia.agents.view import agents as view_agents, parts as view_parts   # only now: as they load with the harness there
-    from galaxia.agents.view import calls as readings
+    from galaxia.agents.knowledge.agents import agents as view_agents   # only now: as they load with the harness there
+    from galaxia.agents.knowledge.history import calls as readings, parts as view_parts
     import galaxia
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(galaxia.__file__)), "tests"))
     import chat_backend                                           # (a turn's files: Chat's backend's, its pages read here)

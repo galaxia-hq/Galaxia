@@ -14,7 +14,7 @@ same written into a page with no server.
     entries(group, channels, started)           `actors`' read, as Entries (records.py: `now_of_entry` makes AgentNow)
     Kept                                        the home's agents kept between reads (home_index.py's index of each
                                                 database, caught up from the rows written since)
-    snapshot(app_record_types)                  the agents' part of a page with no server
+    snapshot(started, app_record_types)         the agents' part of a page with no server
 
 An agent is a channel of a group: one harness session (codex's thread, Claude Code's session, ...), some of them
 started from the page (the runtime's sessions); which harness, as its hook recorded it with each call. Its record --
@@ -35,47 +35,59 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence,
 
 from galaxia.agents.model.plain import NO_OBJECT
 from galaxia.agents.context.settings import context as group_settings
-from galaxia.agents.coordination import scopes
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
-from galaxia.agents.model.agent import Answered, GroupId, Listed
+from galaxia.agents.model.agent import COORDINATOR, Agent, Answered, GroupId, Listed
+from galaxia.agents.model.scope import COORDINATOR_NAME
+from galaxia.agents.model import ask as asks
 from galaxia.agents.protocols.agent_api import AgentId, AgentNow
-from galaxia.agents.runtime import answers, sessions
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import db as store, groups as store_groups, home_reads, log as agent_log
-from galaxia.agents.store.home_reads import AgentRead, NameRead
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import db as store
+from galaxia.agents.organization import members as store_groups
+from galaxia.agents.knowledge.agents import home_reads
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.agents.home_reads import AgentRead, NameRead
 from galaxia.core import home as paths
-from galaxia.agents.view import placement
-from galaxia.agents.view import feed
-from galaxia.agents.view import agents as view_agents, parts as view_parts, reads as view_reads, status as view_status
-from galaxia.agents.view.records import Entry, now_of_entry, wire, wire_all
+from galaxia.agents.knowledge.agents import placement
+from galaxia.agents.knowledge import feed
+from galaxia.agents.knowledge.agents import agents as view_agents
+from galaxia.agents.knowledge.history import parts as view_parts, reads as view_reads
+from galaxia.agents.knowledge.state import status as view_status
+from galaxia.agents.knowledge.agents.records import Entry, now_of_entry, wire, wire_all
 from galaxia.agents.model.agent import DEFAULT_HARNESS
 
 if TYPE_CHECKING:
-    from galaxia.agents.runtime.registry import Sessions
+    from galaxia.agents.protocols.execution import Started
 
-from . import agents as who
+from galaxia.agents.knowledge.agents import agents as who
+
+
+def _no_names(rows: List[Agent], titles: Dict[str, str]) -> Dict[str, str]:
+    return {}
 
 
 @dataclass(frozen=True)
 class Given:
     """What a read of the home is given of the agent layer's other parts, where the service wired them: the state
-    follower that keeps the agents' states (state/follow.py's Follower; None: each read replays them from the log), and
-    the user's titles of groups, {group: title} (the application's side's `group_titles`: a coordinator agent over a
-    group named after its title)."""
+    follower that keeps the agents' states (knowledge/state/follow.py's Follower; None: each read replays them from the
+    log), and the user's titles of groups, {group: title} (the application's side's `group_titles`: a coordinator agent
+    over a group named after its title), and each coordinator agent's name after its scope, {agent id: its name}, of the
+    agents started here and those titles (organization's scopes.py `names`, handed in by the agent service: knowledge
+    reads no scope)."""
     follower: Any = None
     titles: Callable[[], Dict[str, str]] = dict
+    coordinator_names: Callable[[List[Agent], Dict[str, str]], Dict[str, str]] = _no_names
 
 
-NOTHING = Given()                       # a read given nothing: no follower, no titles (a page with no server, a test)
+NOTHING = Given()                       # a read given nothing: no follower, no titles, no scope's names (a test)
 
 
-def agents(registry: Optional["Sessions"], known: Optional["Kept"], app_record_types: Sequence[str] = (),
+def agents(registry: Optional["Started"], known: Optional["Kept"], app_record_types: Sequence[str] = (),
            given: Given = NOTHING) -> Dict[str, Any]:
-    """Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now."""
+    """Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now. (Read with
+    no change of groups half made: the agent service's to wait for, organization's `settled`.)"""
     try:
-        with store_groups.settled():
-            return home(who.sessions(registry), known, app_record_types, given)
+        return home(who.sessions(registry), known, app_record_types, given)
     except sqlite3.OperationalError as exc:
         raise Refused(str(exc)) from exc
 
@@ -97,7 +109,7 @@ def _hook_servers() -> List[Dict[str, Any]]:
         return []
 
 
-def home(started: Optional[List[Listed]] = None, kept: Optional["Kept"] = None,
+def home(started: List[Listed], kept: Optional["Kept"] = None,
          app_record_types: Sequence[str] = (), given: Given = NOTHING) -> Dict[str, Any]:
     """Every group and its agents, each newest created first (`created`: its first event), and
     the hook servers ag started, and what each harness is (`harness_info`). With each group read, the records of
@@ -105,13 +117,12 @@ def home(started: Optional[List[Listed]] = None, kept: Optional["Kept"] = None,
     them), which the application reads their state from. What is the reader's own -- the gatherers they hid and
     named, the actors they saved, put in tasks and last looked at, the folders they keep them in, the apps'
     notifications, the avatars -- is the application's, which folds it in (application_layer/server/views/home.py).
-    `started` is the sessions started from the page (sessions.py's `list`; else its table, read):
+    `started` is the sessions started from the page (the runtime's registry's `list`; its table's `stored`):
     each one's agent carries it as `session`, and one with no events yet -- its group perhaps
     not made yet -- is listed all the same. `kept`: the agents as read before, read again only as far as
     they changed (`Kept`); else every agent is read."""
     now = time.time()
     groups: List[Dict[str, Any]] = []
-    started = sessions.stored() if started is None else started
     named: Dict[str, Dict[str, NameRead]] = {}   # the names of sessions started here with no message yet, which `_agents` lists not
     theirs: Dict[str, Set[Any]] = {}          # each group's sessions started here
     stored: Dict[str, Dict[str, Answered]] = {}   # and its stored answers (`answers_given`)
@@ -297,7 +308,7 @@ def agent_record(group: GroupId, channel: str, started: List[Listed], given: Giv
     return next(iter(actors(group, {channel}, started, given)), None)
 
 
-def agent_now(registry: Optional["Sessions"], group: GroupId, agent: AgentId, given: Given = NOTHING) -> AgentNow:
+def agent_now(registry: Optional["Started"], group: GroupId, agent: AgentId, given: Given = NOTHING) -> AgentNow:
     """`agent_record`'s read, with the platform's sessions (none, where it runs none), as AgentAPI's AgentNow (records.py's
     `now_of_entry`: its state's version, context and recap with it): NotFound where the home lists no such agent of
     the group; Refused where its database could not be read."""
@@ -310,7 +321,8 @@ def agent_now(registry: Optional["Sessions"], group: GroupId, agent: AgentId, gi
     return now_of_entry(group, found[0])
 
 
-def home_records(registry: Optional["Sessions"], group: GroupId, agents: Sequence[AgentId], given: Given = NOTHING) -> List[Dict[str, Any]]:
+def home_records(registry: Optional["Started"], group: GroupId, agents: Sequence[AgentId],
+                 given: Given = NOTHING) -> List[Dict[str, Any]]:
     """The records of those agents of the group, each with its session, as the home lists them
     (`actors`): read for them alone."""
     try:
@@ -342,7 +354,7 @@ def group_agents(group: GroupId, started: List[Listed], given: Given = NOTHING) 
 def indexed(conn: sqlite3.Connection, now: float, only: Optional[Set[Any]]) -> List[AgentRead]:
     """The agents `only` of `conn`'s database (None: every one), as `_agents` reads them: from its index (home_index.py),
     caught up first -- what the database's size no longer costs."""
-    from galaxia.agents.view import home_index
+    from galaxia.agents.knowledge.agents import home_index
     return home_index.of(conn).agents(conn, only, now)
 
 
@@ -360,13 +372,13 @@ class Kept:
         """Something of `gatherer` (its directory's name; None: any) changed, for `channel` (None: not named) -- `what`
         ag wrote, `row` its row (galaxia/agents/context/notify.py's)."""
         if what == "counts":
-            from galaxia.agents.view import home_index
+            from galaxia.agents.knowledge.agents import home_index
             home_index.counted(paths.db_path(group) if group else None, channel, row)
 
     def agents(self, conn: sqlite3.Connection, group: GroupId, now: float) -> List[AgentRead]:
         """The group's agents as `_agents` reads them, newest created first: the caller's to change. sqlite3.Error:
         its database could not be read."""
-        from galaxia.agents.view import home_index
+        from galaxia.agents.knowledge.agents import home_index
         return home_index.of(conn).agents(conn, placement.members(conn, group), now)
 
 
@@ -381,8 +393,8 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
     ({group: answers_given}); else each session's read for it (`_answer_given`)."""
     now = time.time() if now is None else now
     by_name = {g["name"]: g for g in groups}
-    coordinators = scopes.names([s.agent for s in started], reading.titles() or {})    # each coordinator agent named after its scope:
-    #                                                               "Figures coordinator"; over a group, its title
+    # each coordinator agent named after its scope: "Figures coordinator"; over a group, its title
+    coordinators = reading.coordinator_names([s.agent for s in started], reading.titles() or {})
     listed_in: Dict[str, Dict[str, Entry]] = {}     # each group's agents by id, as a session asks for its own
     for listed in started:
         s, now_held = listed.agent, listed.now
@@ -405,8 +417,8 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
         role = session["role"]                   # (as AgentAPI says it: an attachment's, its JSON)
         if role:                                 # a coordinator agent: named after its scope unless the reader named it
             a.role = role
-            if role == sessions.COORDINATOR and (a.read.name.by if a.read.name is not None else None) != "user":
-                a.read.name = NameRead(text=coordinators.get(s.id, scopes.COORDINATOR_NAME), by="platform")
+            if role == COORDINATOR and (a.read.name.by if a.read.name is not None else None) != "user":
+                a.read.name = NameRead(text=coordinators.get(s.id, COORDINATOR_NAME), by="platform")
         given = (now_held.answer if now_held is not None else None) or \
             (stored[s.group].get(a.channel) if stored and s.group in stored
              else agent_records.answer_given(s.group, a.channel))   # kept, should it restart
@@ -414,7 +426,7 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
             row = view_status.newest_row(s.group, a.channel) if newest else None
             result = view_status.answer_result(s.group, a.channel, given.call, newest=row)
             a.answer = {**given.said(), "result": view_parts.clip(result, view_status.ASK_CHARS) if result else None,
-                        "recorded": answers.recorded(result, given.expect or [])}
+                        "recorded": asks.recorded(result, given.expect or [])}
         if a.read.holder is not None and paths.runs_under(a.read.holder.pid,
                                                           now_held.pid if now_held is not None else None):
             a.read.holder.platform = True          # the platform's own agent or terminal (or a process under it)
@@ -428,11 +440,12 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
         listed_agents.sort(key=lambda a: a.read.created or 0, reverse=True)
 
 
-def snapshot(app_record_types: Sequence[str] = (), given: Given = NOTHING) -> Dict[str, Any]:
-    """The agents' part of a page that stands alone (`galaxia --out`): the home (`home`, with the app records
-    of `app_record_types`), every agent over time, and the last read's contents of each (by kind, and item by item).
-    The application folds in its own (application_layer/server/views/home.py's `snapshot`: the reader's records, the avatars)."""
-    h = home(app_record_types=app_record_types, given=given)
+def snapshot(started: List[Listed], app_record_types: Sequence[str] = (), given: Given = NOTHING) -> Dict[str, Any]:
+    """The agents' part of a page that stands alone (`galaxia --out`): the home (`home`, of the sessions `started`, with
+    the app records of `app_record_types`), every agent over time, and the last read's contents of each (by kind, and
+    item by item). The application folds in its own (application_layer/server/views/home.py's `snapshot`: the reader's
+    records, the avatars)."""
+    h = home(started, app_record_types=app_record_types, given=given)
     llm = view_reads.llm_calls()
     agents, reads, contexts = {}, {}, {}
     for g in h["gatherers"]:

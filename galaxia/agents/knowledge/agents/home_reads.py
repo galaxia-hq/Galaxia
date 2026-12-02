@@ -27,7 +27,8 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.agent import HarnessName
-from galaxia.agents.store import agent_records, log as agent_log
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import log as agent_log
 from galaxia.utils.processes import recorded
 
 def _alive(pid: Any, started: Any) -> Optional[bool]:

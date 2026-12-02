@@ -1,6 +1,6 @@
-"""AgentAPI over the agent layer's socket (DESIGN.md, "The socket"; "Step 22"): the application as a client of the home's
-agent service (galaxia/agents/service.py), which runs the agents and outlives the platform -- utils/rpc's frames, the
-calls agent_api.json's (galaxia/agents/protocols/: the generated client, its values made JSON and back).
+"""AgentAPI over the agent layer's socket (DESIGN.md, "The socket"; "Step 22"): the application as a client of the
+home's agent service (galaxia/agents/service/process.py), which runs the agents and outlives the platform -- utils/rpc's
+frames, the calls agent_api.json's (galaxia/agents/protocols/: the generated client, its values made JSON and back).
 
     mode(default)       how the platform reaches its agents: GALAXIA_AGENT_API if set -- "socket", "in-process"
                         or "loopback" -- else `default` (the platform's own process passes "socket": __main__.py;
@@ -39,7 +39,7 @@ import sys
 import threading
 import time
 import weakref
-from typing import Any, Dict, Iterator, Mapping, Optional
+from typing import Any, Dict, Iterator, Mapping, Optional, cast
 
 from galaxia.agents.model.errors import AgentAPIError, Gone, Refused
 from galaxia.agents.model.plain import plain, typed
@@ -47,7 +47,8 @@ from galaxia.agents.protocols import agent_api
 from galaxia.agents.protocols.agent_api import Ring, Version
 from galaxia.utils import rpc
 
-from . import callbacks, daemon, loopback
+from galaxia.agents.protocols import callbacks, loopback
+from galaxia.agents.service import files as daemon
 
 ENV = loopback.ENV                  # GALAXIA_AGENT_API: how the platform reaches its agents, over its default (`mode`)
 SOCKET, IN_PROCESS, LOOPBACK, SUPERVISED = "socket", "in-process", loopback.LOOPBACK, "supervised"
@@ -108,7 +109,7 @@ def agent_error(exc: rpc.Error) -> AgentAPIError:
 def _end_all() -> None:
     if os.environ.get(STOPS_WITH_PLATFORM, "") not in ("", "0"):
         for api in list(_OPEN):
-            api._end()
+            api._end()  # pyright: ignore[reportPrivateUsage] - the module's own client, ended as the process exits
 
 
 def mode(default: str = IN_PROCESS) -> str:
@@ -120,18 +121,19 @@ def mode(default: str = IN_PROCESS) -> str:
     return said or default
 
 
-def chosen(home: str, live_updates: bool, contributions=None, application=None, default: str = IN_PROCESS):
+def chosen(home: str, live_updates: bool, contributions: Any = None, application: Any = None,
+           default: str = IN_PROCESS) -> Any:
     """The AgentAPI the platform reaches its agents by (module doc): over the socket, the application's services
     registered with the agent service -- what it contributes at launch, and its side."""
     chose = mode(default)
     if chose in (SOCKET, SUPERVISED):
         return SocketAgentAPI(home, {"contributions": contributions, "application": application},
                               live_updates=live_updates, start=WAIT if chose == SUPERVISED else True)
-    from . import local
+    from galaxia.agents.service import handlers as local
     return loopback.chosen(local.build(live_updates, contributions, application))
 
 
-def start_daemon(home: str, live_updates: bool = True) -> subprocess.Popen:
+def start_daemon(home: str, live_updates: bool = True) -> "subprocess.Popen[bytes]":
     """The home's agent service started, detached (module doc): from the code this process runs (the folder galaxia
     is in first on its PYTHONPATH), in this process's working directory and environment -- that directory not on its
     path (-P), which may hold another checkout's packages."""
@@ -159,7 +161,7 @@ def _log_tail(home: str, lines: int = 8) -> str:
         return ""
 
 
-_OPEN = weakref.WeakSet()
+_OPEN: "weakref.WeakSet[SocketAgentAPI]" = weakref.WeakSet()
 
 
 def handlers_for(services: Mapping[str, Any]) -> Dict[str, Any]:
@@ -187,7 +189,7 @@ class _Feed:
     """A feed's items as they come over the connection (raw: the generated client makes each its type), its errors
     the agent layer's; `close()`: no longer wanted."""
 
-    def __init__(self, feed: rpc.Feed):
+    def __init__(self, feed: "rpc.Feed[Any]"):
         self._feed = feed
 
     def __iter__(self) -> "_Feed":
@@ -211,15 +213,16 @@ class _Link:
 
     def call(self, op: str, args: Optional[Mapping[str, Any]] = None, *, key: Optional[str] = None,
              lane: Optional[str] = None, timeout: Optional[float] = None) -> Any:
-        return self._api._ask(op, args, key, lane, timeout)
+        return self._api._ask(op, args, key, lane, timeout)  # pyright: ignore[reportPrivateUsage] - its own client's
 
     def feed(self, op: str, args: Optional[Mapping[str, Any]] = None, *, key: Optional[str] = None,
              lane: Optional[str] = None, timeout: Optional[float] = None) -> Any:
-        return self._api._ask(op, args, key, lane, timeout)
+        return self._api._ask(op, args, key, lane, timeout)  # pyright: ignore[reportPrivateUsage] - its own client's
 
     def tell(self, op: str, args: Optional[Mapping[str, Any]] = None, *, key: Optional[str] = None,
              lane: Optional[str] = None) -> None:
-        self._api._connected().tell(op, args, key=key, lane=lane)
+        link = self._api._connected()  # pyright: ignore[reportPrivateUsage] - its own client's
+        link.tell(op, args, key=key, lane=lane)
 
 
 class SocketAgentAPI(agent_api.Client):
@@ -279,7 +282,7 @@ class SocketAgentAPI(agent_api.Client):
                 if isinstance(made, Lost) and again and op in READS and not self._ended:
                     continue
                 raise made from None
-            return _Feed(got) if isinstance(got, rpc.Feed) else got
+            return _Feed(cast("rpc.Feed[Any]", got)) if isinstance(got, rpc.Feed) else got
         raise Lost(self._why)                                  # (not reached: the last try raises)
 
     def _rings(self, since: Optional[int]) -> Iterator[Ring]:

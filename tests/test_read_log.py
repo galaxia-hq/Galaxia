@@ -1,6 +1,7 @@
-"""The read log as the platform sums it (galaxia/agents/view/reads.py's `sent_by_read`): each read's tokens from the stays
-are its items added up, and they are the same before and after a file from before stays is moved to them as the context
-side opens it. The context side's own tests of the read log and of that move are tests/context/test_read_log.py."""
+"""The read log as the platform sums it (galaxia/agents/knowledge/history/reads.py's `sent_by_read`): each read's tokens
+from the stays are its items added up, and they are the same before and after a file from before stays is moved to them
+as the context side opens it. The context side's own tests of the read log and of that move are
+tests/context/test_read_log.py."""
 import os
 import random
 import sys
@@ -55,8 +56,8 @@ class Base(unittest.TestCase):
 
 class PlatformTest(Base):
     def test_each_read_s_sum_from_the_stays_is_its_items_added_up(self):
-        from galaxia.agents.store import log as agent_log
-        from galaxia.agents.view import reads as view_reads
+        from galaxia.agents import log as agent_log
+        from galaxia.agents.knowledge.history import reads as view_reads
         rng, sizes, logged, items = random.Random(5), {}, {}, []
         made = [store.make_item(self.conn, "x" * n, TOK, name="n", source=str(n)) for n in range(1, 12)]
         sizes = dict(self.conn.execute("SELECT made_id, tokens FROM _made_items"))
@@ -73,8 +74,8 @@ class PlatformTest(Base):
 
 class MoveTest(Base):
     def test_the_platform_s_sums_are_the_same_before_and_after_the_move(self):
-        from galaxia.agents.store import log as agent_log
-        from galaxia.agents.view import reads as view_reads
+        from galaxia.agents import log as agent_log
+        from galaxia.agents.knowledge.history import reads as view_reads
         made = [store.make_item(self.conn, "x" * n, TOK, name="n", source=str(n)) for n in range(1, 10)]
         sizes = dict(self.conn.execute("SELECT made_id, tokens FROM _made_items"))
         self.conn.executescript("DROP VIEW _read_items; " + OLD_TABLE)          # a file from before stays

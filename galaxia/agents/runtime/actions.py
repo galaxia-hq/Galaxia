@@ -31,7 +31,7 @@ import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from galaxia.core.log import writer
-from galaxia.agents.store import groups as store_groups
+from galaxia.agents.organization import members as store_groups
 from galaxia.core import home
 from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import Answered, GroupId
@@ -51,7 +51,8 @@ _lock = threading.Lock()
 
 def keep(on: bool) -> bool:
     """The actions kept from now on (`on`), or not -> whether they were: the agent service's switch, as it starts
-    following ag and as it stops (service.py's `start_watching`, `shutdown`). The runtime's facts with them (facts.py)."""
+    following ag and as it stops (service/process.py's `start_watching`, `shutdown`). The runtime's facts with them
+    (facts.py)."""
     global ENABLED
     was, ENABLED = ENABLED, bool(on)  # pyright: ignore[reportConstantRedefinition] - a switch, as the module says
     return was

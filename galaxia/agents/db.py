@@ -1,5 +1,9 @@
-"""The agent layer's own database, <galaxia home>/agent_layer/agent.db (own.py), and how it opens a group's. (The
-application keeps its own in a database of its own, <galaxia home>/galaxia.db: application_layer/server/store.py.)
+"""The agent layer's own database, <galaxia home>/agents/agents.db (core's home.py), and how it opens the log -- shared
+by the parts (DESIGN.md, "Step 22: the agent layer by its parts": the store's db.py until step 22.4a), each of its
+tables declared by the part that owns it: `sessions` execution's (runtime/agents.py) and its facts (runtime/facts.py),
+`scopes` and `merged_groups` organization's, `agent_states` and the home's index knowledge's caches, `git_read`
+knowledge's until 22.4c, `watches` the agent service's (OWNERS). I/O alone: it knows no part's rows. (The application
+keeps its own in a database of its own, <galaxia home>/galaxia.db: application_layer/server/store.py.)
 
 Each table of agent.db is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its
 indexes), the columns added to it since, and what becomes of its rows when what they name changes:
@@ -15,8 +19,8 @@ indexes), the columns added to it since, and what becomes of its rows when what 
 
 and `tidy`, run after any of those has changed it. A move or a merge can be made `within` some packages: only the tables
 their modules declared (each table knows its `owner`, the module that declared it). The agent layer moves its own, and
-tells the application, which moves its own in its own database. A table that names a group (a `group_name` column) must say what a
-merge does to it: there is no default, so one added later is decided, not forgotten.
+tells the application, which moves its own in its own database. A table that names a group (a `group_name` column) must
+say what a merge does to it: there is no default, so one added later is decided, not forgotten.
 
 A table is made when it is first written to (`write`, `transaction`), not before -- some tell "never kept" by its
 absence (seen.py's) -- and, once made, given the columns added since, once per database a process opens. Read with
@@ -63,9 +67,10 @@ class Table:
 
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
-OWNERS = ("galaxia.agents.store.agents", "galaxia.agents.store.merged", "galaxia.agents.store.watches",
-          "galaxia.agents.store.scopes", "galaxia.agents.store.git_found", "galaxia.agents.state.follow",
-          "galaxia.agents.runtime.facts", "galaxia.agents.view.home_index")
+OWNERS = ("galaxia.agents.runtime.agents", "galaxia.agents.organization.merged", "galaxia.agents.service.watches",
+          "galaxia.agents.organization.kept_scopes", "galaxia.agents.knowledge.history.git_found",
+          "galaxia.agents.knowledge.state.follow", "galaxia.agents.runtime.facts",
+          "galaxia.agents.knowledge.agents.home_index")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
 # change to its schema since (another process's, or a table dropped and made again) has them looked at again. The file
@@ -151,7 +156,8 @@ def write(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> sqlite3
 
 @contextmanager
 def transaction(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> Generator[sqlite3.Connection, None, None]:
-    """`write(*tables)` in a transaction of its own (BEGIN IMMEDIATE): committed at the end, rolled back if it raises."""
+    """`write(*tables)` in a transaction of its own (BEGIN IMMEDIATE): committed at the end, rolled back if it
+    raises."""
     conn = write(*tables, rows=rows, timeout=timeout)
     try:
         conn.execute("BEGIN IMMEDIATE")

@@ -30,8 +30,8 @@ from galaxia.agents.context.sources import found  # noqa: E402
 from galaxia.agents.harnesses import launching  # noqa: E402
 from galaxia.agents.runtime import config as runtime_config  # noqa: E402
 from galaxia.agents.runtime import launch, sessions  # noqa: E402
-from galaxia.agents.store import groups as store_groups  # noqa: E402
-from galaxia.agents.view import home as view_home  # noqa: E402
+from galaxia.agents.organization import members as store_groups  # noqa: E402
+from galaxia.agents.knowledge.agents import home as view_home  # noqa: E402
 from galaxia.core import home as core_home  # noqa: E402
 import settings_before  # noqa: E402
 
@@ -366,7 +366,7 @@ def OLD_on_in(config, sources):
     return [n for n in sorted(sources) if sources[n].default]
 
 
-def OLD_view_policy(folder: str):                                # view/home.py's `_policy`: a scan of its lines
+def OLD_view_policy(folder: str):                                # knowledge/agents/home.py's `_policy`: a scan of its lines
     try:
         with open(os.path.join(folder, "gatherer.toml"), encoding="utf-8") as fh:
             for line in fh:

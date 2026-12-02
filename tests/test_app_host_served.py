@@ -22,13 +22,13 @@ sys.path.insert(0, ROOT)
 from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import AcceptConnection, CloseConnection, RejectConnection, Request, TextMessage  # noqa: E402
 
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.api.local.ports import ApplicationPort  # noqa: E402
-from galaxia.agents.coordination import actors as coordination  # noqa: E402
-from galaxia.agents.view import actors as view_actors  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers.ports import ApplicationPort  # noqa: E402
+from galaxia.agents.service import actors as coordination  # noqa: E402
+from galaxia.agents.service import listing as view_actors  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
-from galaxia.agents.view import feed  # noqa: E402
+from galaxia.agents.knowledge import feed  # noqa: E402
 from application_layer.server import (app_agents, app_host, application_side, desktop, own_agents, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
@@ -209,7 +209,8 @@ class OwnAgentsTest(StartTest):
         """`channel`, a session the agent layer started for `app`'s `instance` before the platform kept such records --
         its row, and the platform's record of it as step 21's home move puts it (own_agents: from the row's `app` and
         `app_instance`, or `split` False, its role as JSON)."""
-        from galaxia.agents.store import agents as agents_table, db as agent_db
+        from galaxia.agents.runtime import agents as agents_table
+        from galaxia.agents import db as agent_db
         conn = agent_db.write(agents_table.TABLE)
         try:
             conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, status) "

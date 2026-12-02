@@ -8,7 +8,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.store import log as agent_log
+from galaxia.agents import log as agent_log
 from galaxia.agents.runtime import actions, facts, sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402

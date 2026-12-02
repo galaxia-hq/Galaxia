@@ -1,14 +1,10 @@
-"""Who exists (the view, DESIGN.md "Step 19b"): the agents the agent layer started, as AgentAPI's `session` and
-`sessions` give them -- each with what its runtime holds of it now (its queue, its terminal, its process) -- the home's
-groups, and what a new agent can run on here.
+"""Who exists (knowledge, DESIGN.md "Step 22: the agent layer by its parts"): the agents the agent layer started, as
+AgentAPI's `session` and `sessions` give them -- each with what its runtime holds of it now (its queue, its terminal,
+its process) -- and what the page shows of each harness. (What a new agent can run on here, the home's groups and which
+group a write runs under are execution's and organization's: the agent service asks them, service/handlers/.)
 
-    sessions(registry)                 every agent started here, newest first
-    session(registry, agent)           one of them; NotFound for one not started here
-    group_names()                      the home's groups, by name (but those merged into another)
-    has_calls(group, agent)            whether it has made a model call (its harness has saved it then)
-    runs_under(group)                  the group ag runs a write of `group`'s under (an agent on its own's: the one it left)
-    harnesses(), models(harness)       what a new agent can run on here, and a harness's models
-    start_options()                    what a new agent can start with: permission modes, terminals, harnesses
+    sessions(started)                  every agent started here, newest first
+    session(started, agent)            one of them; NotFound for one not started here
     harness_info()                     what the page shows of each harness: its label, mark, what it can do
     app_records(conn, group, types), has_conversation(group, channel)
                                        the app host's records of a group's instances; whether an agent has a
@@ -18,30 +14,30 @@ groups, and what a new agent can run on here.
 Each agent of a database as the home lists it -- its events, reads, sizes, process, tasks, name, harness, last message
 -- is the store's home_reads.py `agents_of`, read by its SQL (step 20c, phase 5).
 
-`registry` is the runtime's (runtime/registry.py's Sessions); None, where none runs (a page made with no server): no
-agent started here.
+`started`: the agents started here, as execution lists them (protocols/execution.py's Started: the runtime's registry);
+None, where none runs (a page made with no server): no agent started here.
 """
 
 import sqlite3
 from typing import Any, Dict, List, Optional, Sequence, Set
 
-from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.agent import GroupId, HarnessName, Listed, NOTHING_RUNNING
-from galaxia.agents.protocols.agent_api import AgentId, Harness
-from galaxia.agents.runtime import sessions as runtime
-from galaxia.agents.store import db as store, groups as store_groups, home_reads
+from galaxia.agents.protocols.agent_api import AgentId
+from galaxia.agents.protocols.execution import Started
+from galaxia.agents import db as store
+from galaxia.agents.knowledge.agents import home_reads
 from galaxia.core import home as paths
-from galaxia.agents.view import placement
+from galaxia.agents.knowledge.agents import placement
 from galaxia.agents.harnesses import registry
 
 
-def sessions(registry: Any) -> List[Listed]:
+def sessions(registry: Optional[Started]) -> List[Listed]:
     """Every session started from the platform, newest first, as its table has it (the registry's `list`)."""
     return registry.list() if registry is not None else []
 
 
-def session(registry: Any, agent: AgentId) -> Listed:
+def session(registry: Optional[Started], agent: AgentId) -> Listed:
     """The agent's session, as `sessions` lists it."""
     row = next((x for x in sessions(registry) if x.agent.id == agent), None)
     if row is None:
@@ -64,46 +60,6 @@ def session_of(listed: Listed) -> Dict[str, Any]:
                    stopped_at=now.stopped_at, shown=now.shown, box=now.box, fullscreen=now.fullscreen, pid=now.pid,
                    since=now.since, sent=[{"cid": m.cid, "text": m.text, "at": m.at} for m in now.sent])
     return out
-
-
-def group_names() -> List[str]:
-    """The home's groups, by name (groups.py's `group_names`): each with a log or a config of its own, but those
-    merged into another."""
-    return store_groups.group_names()
-
-
-def has_calls(group: GroupId, agent: AgentId) -> bool:
-    """Whether the agent has made a model call (sessions.py's `has_calls`): its harness has saved it then."""
-    return runtime.has_calls(group, agent)
-
-
-def runs_under(group: GroupId) -> str:
-    """The group ag runs a write of `group`'s under (groups.py's `runs_under`): `group` -- or, an agent on its own's
-    (`self:<id>`), the group it left: ag keeps a log for the home's groups alone."""
-    return store_groups.runs_under(group)
-
-
-def harnesses() -> List[Harness]:
-    """Those a new session can run on here (sessions.py's `available`), as harness_kit knows each: its label,
-    whether it runs in a terminal and headless; harness_kit's DEFAULT first, the one `start` takes for none."""
-    out: List[Harness] = []
-    for name in sorted(runtime.available(), key=lambda n: n != kinds.DEFAULT):
-        h = kinds.get(HarnessName(name))
-        if h is not None:
-            out.append(Harness(name=name, label=h.label or name, default=name == kinds.DEFAULT,
-                               terminal=h.runs_in_terminal, headless=bool(h.headless)))
-    return out
-
-
-def models(harness: str) -> Dict[str, Any]:
-    """As the harness lists them (sessions.py's `models`): `harness` the wire's, named."""
-    return runtime.models(HarnessName(harness))
-
-
-def start_options() -> Dict[str, Any]:
-    return {"permission_modes": list(runtime.PERMISSION_MODES), "terminals": runtime.TERMINALS,
-            "harnesses": runtime.available()}
-
 
 
 _HARNESS_INFO: Optional[Dict[str, Dict[str, Any]]] = None

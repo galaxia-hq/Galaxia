@@ -33,20 +33,21 @@ ANSWERED_EVENTS = 20000         # an answer given in a session of at most this m
 def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: int, seed: int) -> dict:
     os.environ["GALAXIA_HOME"] = home
     os.environ["GALAXIA_HOME"] = os.path.join(home)
-    from galaxia.agents.api.where import point_at
+    from galaxia.agents.service.where import point_at
     point_at(home)
     from galaxia.agents.model.ports import NoApplication
-    from galaxia.agents.api import local as agent_side
-    from galaxia.agents.coordination import groups as coordination_groups
-    from galaxia.agents.store import groups as store_groups
-    from galaxia.agents.view import placement
+    from galaxia.agents.service import handlers as agent_side
+    from galaxia.agents.organization import groups as coordination_groups
+    from galaxia.agents.runtime.part import RUNTIME
+    from galaxia.agents.organization import members as store_groups
+    from galaxia.agents.knowledge.agents import placement
     from galaxia.agents.runtime import actions, sessions
     from application_layer.server.app_events import host_type
-    from galaxia.agents.store import db as store
+    from galaxia.agents import db as store
 
     rnd = random.Random(seed)
     local = agent_side.build(False)
-    made = coordination_groups.Groups(NoApplication())
+    made = coordination_groups.Groups(NoApplication(), RUNTIME)
     out = {}
     conn = store.group_db("big")
     try:
@@ -71,7 +72,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     placed = placement.groups_now()
     rows = 0
     from galaxia.agents.model.agent import Agent
-    from galaxia.agents.store import agents
+    from galaxia.agents.runtime import agents
     for ch, group in placed.items():
         if agents.get(ch) is not None:
             continue

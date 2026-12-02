@@ -15,9 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from application_layer.server import app_host, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.view import agents as view_agents
-from galaxia.agents.view import home as view_home
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.agents import agents as view_agents
+from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia_interface import manifest  # noqa: E402
 from application_layer.server.app_backend import AppError  # noqa: E402

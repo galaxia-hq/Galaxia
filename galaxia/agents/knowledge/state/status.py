@@ -41,22 +41,22 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, 
 from galaxia.agents.model.plain import NO_OBJECT, is_object
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import registry
-from galaxia.agents.model import status as status_words
+from galaxia.agents.model import ask as asks, status as status_words
 from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.protocols.agent_api import AgentId, AgentNow, Change
 from galaxia.agents.model.state import AgentState
-from galaxia.agents.runtime import sessions
-from galaxia.agents.store import agents as kept_agents
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import db as store, log as agent_log
+from galaxia.agents.model import agent as kept_agents
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import db as store
+from galaxia.agents import log as agent_log
 from galaxia.core import home as paths
-from galaxia.agents.view import parts as view_parts
-from galaxia.agents.store.home_reads import AgentRead
-from galaxia.agents.view.records import Entry, now_of_entry
+from galaxia.agents.knowledge.history import parts as view_parts
+from galaxia.agents.knowledge.agents.home_reads import AgentRead
+from galaxia.agents.knowledge.agents.records import Entry, now_of_entry
 
 if TYPE_CHECKING:
-    from galaxia.agents.state.follow import Follower
+    from galaxia.agents.knowledge.state.follow import Follower
 
 
 def state(follower: "Follower", agent: AgentId) -> AgentNow:
@@ -91,7 +91,7 @@ def _alone(follower: "Follower", agent: AgentId, state: AgentState, now: float) 
     else:
         row, kept = follower.at_row(source or ""), _PLACED.get(follower)
         if kept is None or kept[0] != row:
-            from galaxia.agents.view import placement
+            from galaxia.agents.knowledge.agents import placement
             kept = _PLACED[follower] = (row, placement.now().groups)
         group = kept[1].get(agent) or ""
     opened: List[Optional[sqlite3.Connection]] = []
@@ -125,11 +125,11 @@ ERROR_CHARS = 2000             # the most of an error's words it returns
 
 
 def with_states(groups: List[Dict[str, Any]], now: float, follower: Optional["Follower"] = None, listed: Optional[Mapping[str, Listed]] = None) -> None:
-    """Each agent's status, as the reducer has it (galaxia/agents/state: its state read now, with its session's row --
-    `listed`, the runtime's Listed of each agent that has a `session`, by its id -- and what is seen of its process and
-    terminal -- step.py's `as_read`), in the words the page reads (`with_state`): each group's `agents` the home's
-    records of them (records.py's Entry). The states of each database's agents read once."""
-    from galaxia.agents.state import follow
+    """Each agent's status, as the reducer has it (galaxia/agents/knowledge/state: its state read now, with its
+    session's row -- `listed`, the runtime's Listed of each agent that has a `session`, by its id -- and what is seen of
+    its process and terminal -- step.py's `as_read`), in the words the page reads (`with_state`): each group's `agents`
+    the home's records of them (records.py's Entry). The states of each database's agents read once."""
+    from galaxia.agents.knowledge.state import follow
     merged = paths.merged()
     by_source: Dict[str, List[Tuple[str, Entry]]] = {}
     for g in groups:
@@ -159,19 +159,20 @@ def with_states(groups: List[Dict[str, Any]], now: float, follower: Optional["Fo
 
 def with_state(e: Entry, state: Optional[AgentState], now: float, database: Callable[[], Optional[sqlite3.Connection]],
                listed: Optional[Listed] = None) -> None:
-    """The agent's status fields from its state (galaxia/agents/state/step.py's; None: nothing of it read), on its record
-    (records.py's Entry): `status` (in the page's words, WORDS), `turn_over`, `stopped` (how its turn stopped: {kind
-    "interrupted" or "error", at, text, status}), `failing` (its calls failing: {at, first, attempts, status, error,
-    retrying}), `asking` (what it waits on the user for, as `ask_view` or `shown_ask` has it), `background` (its tasks
-    that still run, each with `active`, its last sign of life), `running` (at work, or a build running for it),
-    `taken_back` (the message Esc took back, `taken_back`'s), `wake` (when the clock alone changes it); and `state`, the
-    state's own words of what the status came of (AgentAPI's AgentNow: Chat's view takes them from here, not a reducer of
-    its own) -- {code (its StatusCode), cut_off (how its turn was cut off: "esc", "closed"), cut (when its newest call was
-    hung up on, as its turn ran), stop (how its record says the turn stopped, where that ended it), takes_back (its
-    harness puts a message Esc stopped before any of its answer back in its box: `esc_takes_back`), queue_ends (the
-    messages its harness holds go with its process: `queue_ends_with_process`)} -- of the harness its calls named, None
-    where none did. `listed`: the runtime's row of its session (its `session`'s, the model's Listed; None: none)."""
-    from galaxia.agents.state import step as reducer
+    """The agent's status fields from its state (galaxia/agents/knowledge/state/step.py's; None: nothing of it read), on
+    its record (records.py's Entry): `status` (in the page's words, WORDS), `turn_over`, `stopped` (how its turn
+    stopped: {kind "interrupted" or "error", at, text, status}), `failing` (its calls failing: {at, first, attempts,
+    status, error, retrying}), `asking` (what it waits on the user for, as `ask_view` or `shown_ask` has it),
+    `background` (its tasks that still run, each with `active`, its last sign of life), `running` (at work, or a build
+    running for it), `taken_back` (the message Esc took back, `taken_back`'s), `wake` (when the clock alone changes it);
+    and `state`, the state's own words of what the status came of (AgentAPI's AgentNow: Chat's view takes them from
+    here, not a reducer of its own) -- {code (its StatusCode), cut_off (how its turn was cut off: "esc", "closed"), cut
+    (when its newest call was hung up on, as its turn ran), stop (how its record says the turn stopped, where that ended
+    it), takes_back (its harness puts a message Esc stopped before any of its answer back in its box: `esc_takes_back`),
+    queue_ends (the messages its harness holds go with its process: `queue_ends_with_process`)} -- of the harness its
+    calls named, None where none did. `listed`: the runtime's row of its session (its `session`'s, the model's Listed;
+    None: none)."""
+    from galaxia.agents.knowledge.state import step as reducer
     a = e.read
     held = listed.now if listed is not None else None
     outside = reducer.Outside(alive=a.alive, since=a.since,
@@ -236,13 +237,16 @@ def ask_of(ask: Optional[Dict[str, Any]], harness: Optional[str],
     return ask_view({**f, "kind": f.get("kind") or ask.get("kind") or "question", "async": not ask.get("wait")}, harness)
 
 
+_RUNS = tuple(harnesses.runnable())     # the harnesses a session can be started on here (the runtime's HARNESSES)
+
+
 def chattable(e: Entry) -> bool:
-    """Whether the page may message the agent: a session of a harness the platform runs (sessions.py's
+    """Whether the page may message the agent: a session of a harness the platform runs (the runtime's
     HARNESSES), with a directory to resume it in, that no other process has open (its `holder`, else the
     process its last call named) -- the platform's own agent or terminal aside, and any process under it
     (codex's real codex, under its wrapper)."""
     a = e.read
-    if a.harness not in (*sessions.HARNESSES, None) or not (a.cwd or e.session):
+    if a.harness not in (*_RUNS, None) or not (a.cwd or e.session):
         return False
     held = a.holder
     if held is not None:
@@ -287,7 +291,7 @@ def ask_view(f: Optional[Dict[str, Any]], harness: Optional[str] = None) -> Opti
 
 #: How long a permission dialog the platform's terminal shows (sessions.py's `shown`) goes unrecorded before it counts:
 #: its hook, where it calls one, records it sooner.
-SHOWN_SECONDS = sessions.SHOWN_SECONDS
+SHOWN_SECONDS = asks.SHOWN_SECONDS
 
 
 def shown_ask(shown: Optional[Dict[str, Any]], harness: Optional[str], now: Optional[float] = None) -> Optional[Dict[str, Any]]:
@@ -310,9 +314,9 @@ def shown_ask(shown: Optional[Dict[str, Any]], harness: Optional[str], now: Opti
 def asking_of(group: GroupId, channel: str, cwd: Optional[str] = None,
               follower: Optional["Follower"] = None) -> Optional[Dict[str, Any]]:
     """What the agent waits on the user for now, as its hook recorded it -- what its turn waits on, or a question asked
-    as it goes on; its turn over, the plan it proposed (galaxia/agents/state/step.py's `asking`) -- as `ask_view` has it,
-    None if nothing; `cwd`, where the session runs (no longer needed)."""
-    from galaxia.agents.state import follow, step as reducer
+    as it goes on; its turn over, the plan it proposed (galaxia/agents/knowledge/state/step.py's `asking`) -- as
+    `ask_view` has it, None if nothing; `cwd`, where the session runs (no longer needed)."""
+    from galaxia.agents.knowledge.state import follow, step as reducer
     source = agent_log.HOME_SOURCE if paths.merged() else group
     state = follow.states(source, {channel}, follower=follower, info=registry.info).get(channel)
     if state is None:
@@ -336,7 +340,7 @@ RECORDED_KEPT = 4096                               # the most kept (the oldest l
 
 def newest_row(group: GroupId, channel: str) -> Optional[int]:
     """The channel's newest row, as the home's index has it (home_index.py's `newest`): caught up by the read asking."""
-    from galaxia.agents.view import home_index
+    from galaxia.agents.knowledge.agents import home_index
     return home_index.newest(paths.db_path(group), channel)
 
 
@@ -350,7 +354,7 @@ def answer_result(group: GroupId, channel: str, call: Optional[str], newest: Opt
     channel has a newer one (both come as rows of the channel), and then among the tools' results stored since alone:
     a permission's answer, which no result ever carries, searched every tool's result of its channel on each read of
     the home."""
-    from galaxia.agents.view import home_index
+    from galaxia.agents.knowledge.agents import home_index
     if not call:
         return None
     key = (paths.db_path(group), channel, call)

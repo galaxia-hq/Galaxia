@@ -30,16 +30,16 @@ import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from galaxia.agents import harnesses
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.view import placement
-from galaxia.agents.view import parts as view_parts
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.agents import placement
+from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.agents.model.errors import Refused
-from galaxia.agents.store import db as store
+from galaxia.agents import db as store
 from galaxia.agents.model.agent import GroupId
 from galaxia.agents.model.plain import as_list
 
-from . import calls as readings
+from galaxia.agents.knowledge.history import calls as readings
 
 CHANNEL = agent_log.CHANNEL
 PREVIEW = 300               # the characters of an event's words `events` carries, unless asked otherwise

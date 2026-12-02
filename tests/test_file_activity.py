@@ -1,6 +1,6 @@
 """File activity (apps/file_activity/): what agents' calls did to files, found on disk from the events their hooks
 record -- an answer's pieces and end, the next call's results -- as the agent layer's feed hands them (each event's
-parts read through the view, as view/feed.py reads them), on real files in a folder of the test's own; and
+parts read through the view, as knowledge/feed.py reads them), on real files in a folder of the test's own; and
 `files_changed`, the notices before each call, the same events as ag's file poller made of the same conversation."""
 import json
 import os
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(ROOT, "apps", "file_activity"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.view import parts as view_parts  # noqa: E402
+from galaxia.agents.knowledge.history import parts as view_parts  # noqa: E402
 from galaxia_app.context_source import Call, NeedReset  # noqa: E402
 from file_activity import activity as act  # noqa: E402
 from file_activity.changed import Changed  # noqa: E402
@@ -49,7 +49,7 @@ def until(test, timeout=8.0):
 
 
 def parts(harness, items):
-    """A harness's items as the view reads them into parts (view/parts.py), as the feed hands them."""
+    """A harness's items as the view reads them into parts (knowledge/history/parts.py), as the feed hands them."""
     h = harnesses.get(harness)
     out = []
     for p in h.read(h.items([x for x in items if isinstance(x, dict)])):
@@ -58,7 +58,8 @@ def parts(harness, items):
 
 
 def results(harness, items, calls):
-    """The results among `items`, each a script's with its calls split by the harness's rules (as view/feed.py does)."""
+    """The results among `items`, each a script's with its calls split by the harness's rules (as knowledge/feed.py
+    does)."""
     h = harnesses.get(harness)
     out = [p for p in parts(harness, items) if p.get("kind") == "result"]
     by = {c["id"]: c for c in calls if c.get("kind") == "call"}

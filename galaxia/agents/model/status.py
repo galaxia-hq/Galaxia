@@ -9,7 +9,7 @@ RUNNING_SECONDS = 120          # (no longer decides anything; kept for the page'
 RUNNING, IDLE, CLOSED, BACKGROUND, ASKING, ERROR = "running", "idle", "closed", "background", "asking", "error"
 
 
-#: The page's word for each status of the reducer's (galaxia/agents/state/step.py): a session starting is at work, a turn
-#: stopped (Esc, cut off) or a session that could not start is idle -- `stopped` says how.
+#: The page's word for each status of the reducer's (galaxia/agents/knowledge/state/step.py): a session starting is at
+#work, a turn : stopped (Esc, cut off) or a session that could not start is idle -- `stopped` says how.
 WORDS = {"starting": RUNNING, "running": RUNNING, "background": BACKGROUND, "asking": ASKING, "idle": IDLE,
          "stopped": IDLE, "failed": IDLE, "error": ERROR, "closed": CLOSED}

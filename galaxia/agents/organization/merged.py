@@ -12,7 +12,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Dict
 
-from galaxia.agents.store import db as store
+from galaxia.agents import db as store
 from galaxia.agents.model.agent import GroupId
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS merged_groups (

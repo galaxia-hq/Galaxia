@@ -2,7 +2,7 @@
 view and api/local map the domain to and from the wire). The application gives and takes AgentAPI's wire types
 (protocols/agent_api.py, generated: App, AppInstance, AppAgent, the changes of groups, Contributions, ToolServer); the agent
 layer's parts take and give the model's of the same names (model/ports.py) -- mapped here as they cross, in this
-process and over the agent layer's socket alike (service.py's `build` wraps what it is given).
+process and over the agent layer's socket alike (service/process.py's `build` wraps what it is given).
 
     ApplicationPort(application)     the application's side (model/ports.py's Application): what it answers made the
                                      domain's, what it is told (a change of groups) the wire's

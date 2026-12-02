@@ -11,7 +11,7 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from galaxia.agents.api import where  # noqa: E402
+from galaxia.agents.service import where  # noqa: E402
 from application_layer.server import avatars, hiding, saved, seen, store, tasks, titles  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

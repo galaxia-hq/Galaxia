@@ -1,5 +1,5 @@
 """What an agent's records say beside the reducer (DESIGN.md, "Step 20c": the domain), as the store reads them
-(galaxia/agents/store/agent_records.py) and the view and the runtime take them. Standard library only.
+(galaxia/agents/knowledge/agents/agent_records.py) and the view and the runtime take them. Standard library only.
 
     Reply       a part of what the model answered that no call has carried back yet (`replies`)
     HungUp      a call hung up on (Esc) whose events ag withdrew, and what became of the message it carried

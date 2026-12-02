@@ -21,7 +21,7 @@ import inspect
 import os
 import typing
 from dataclasses import dataclass
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
 
 from galaxia.agents.protocols import agent_api
 from galaxia.utils import rpc
@@ -90,8 +90,8 @@ def interface() -> rpc.Interface:
 def _call(protocol: type, op: rpc.Op) -> Call:
     """`op` as its Protocol's method types it (its annotations resolved in the generated module)."""
     method = getattr(protocol, op.name)
-    hints = typing.get_type_hints(method, vars(agent_api))
-    params = []
+    hints = typing.get_type_hints(method, dict(vars(agent_api)))
+    params: List[Param] = []
     for p in list(inspect.signature(method).parameters.values())[1:]:
         params.append(Param(p.name, hints.get(p.name, Any),
                             REQUIRED if p.default is inspect.Parameter.empty else p.default,

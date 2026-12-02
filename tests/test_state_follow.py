@@ -1,9 +1,9 @@
-"""The reducer followed over a home (galaxia/agents/state/follow.py): what it says of each agent is what the home lists, on
-a gatherer ag's own server wrote, as the hooks send their records -- the platform's follower, caught up at each read,
-or each read's own; a snapshot resumed says what a replay from the start says, having read only what came after;
-changes come by version; a database made again is read from its start; a ring of the hub wakes it; AgentAPI's `state`
-and `changes` answer from it; and a follower that fails, or cannot start, leaves the home read all the same. Made-up
-sessions throughout."""
+"""The reducer followed over a home (galaxia/agents/knowledge/state/follow.py): what it says of each agent is what the
+home lists, on a gatherer ag's own server wrote, as the hooks send their records -- the platform's follower, caught up
+at each read, or each read's own; a snapshot resumed says what a replay from the start says, having read only what came
+after; changes come by version; a database made again is read from its start; a ring of the hub wakes it; AgentAPI's
+`state` and `changes` answer from it; and a follower that fails, or cannot start, leaves the home read all the same.
+Made-up sessions throughout."""
 
 import collections
 import io
@@ -25,19 +25,19 @@ from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from galaxia.agents.harnesses import records  # noqa: E402
 from galaxia.agents.api import NotFound  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.state import StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.store import agent_records
-from galaxia.agents.view import home as view_home
-from galaxia.agents.state import tail  # noqa: E402
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.state import follow
-from galaxia.agents.view import feed
-from galaxia.agents.view import replay  # noqa: E402
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.state import tail  # noqa: E402
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.knowledge.state import follow
+from galaxia.agents.knowledge import feed
+from galaxia.agents.service import replay  # noqa: E402
 from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
 
 ADAPTOR = ClaudeAdaptor()
 TEXT = {"type": "text", "text": "Counting."}
@@ -292,8 +292,8 @@ class LifecycleTest(HomeTest):
 
 
 class ReplayTest(HomeTest):
-    """`python -m galaxia.agents.view.replay`: the home's statuses now, and a snapshot kept set beside a replay from the
-    start, read-only."""
+    """`python -m galaxia.agents.service.replay`: the home's statuses now, and a snapshot kept set beside a replay from
+    the start, read-only."""
 
     def test_a_snapshot_kept_says_what_a_replay_from_the_start_says(self):
         self.some_agents()

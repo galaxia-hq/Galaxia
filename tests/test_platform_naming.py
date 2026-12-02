@@ -26,9 +26,9 @@ from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.harnesses.records import fact  # noqa: E402
 from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
 from application_layer.server import server  # noqa: E402
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.coordination import naming  # noqa: E402
-from galaxia.agents.view import home as view_home
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.organization import names as naming  # noqa: E402
+from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers.terminal import drafted  # noqa: E402
 from test_platform import HomeBase  # noqa: E402

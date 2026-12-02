@@ -1,14 +1,14 @@
 """Sessions started from the page: a headless agent per session, run through ag, that the page
 sends messages to. Each is an ordinary ag session -- a channel of its group, shown like any
 other actor -- and the agent layer's own table of them, `sessions` in its database (<home>/agent_layer/agent.db:
-galaxia/agents/store/agents.py, its one owner, typed as the model's Agent), keeps which ones it started:
+galaxia/agents/runtime/agents.py, its one owner, typed as the model's Agent), keeps which ones it started:
 
     session_id       the session's id, chosen here, which ag makes the group's channel: Claude Code's own
                      (--session-id); for a harness that picks its session's id only at its first call (codex's
                      thread, agy's conversation), the channel ag keeps that session in (`ag --channel`), for good
     gatherer         the group it was started in (Agent.started_in): its group now is the log's record of it, its
-                     channel's latest `group` event (galaxia/agents/store/groups.py), the one record of a group's
-                     members -- a move is a new record, and leaves this as it was
+                     channel's latest `group` event (galaxia/agents/organization/members.py), the one record of a
+                     group's members -- a move is a new record, and leaves this as it was
     harness          the harness it runs on, as harness_kit names it (of `HARNESSES`: those it can start)
     cwd              where the agent runs
     permission_mode  Claude Code's --permission-mode: auto (the default), acceptEdits, plan, ...; for codex,
@@ -122,16 +122,16 @@ from galaxia.agents.model import ask as ask_model
 from galaxia.agents import harnesses
 from galaxia.agents.model.agent import Agent, GroupId, Listed
 from galaxia.agents.model import roles
-from galaxia.agents.store import agents
+from galaxia.agents.runtime import agents
 from galaxia.agents.runtime.errors import NotAtBox as NotAtBox, SessionError  # the runtime's errors, by these names
 from galaxia.agents.runtime.launch import (ACTOR_VAR as ACTOR_VAR, PLATFORM_VAR as PLATFORM_VAR,
                                            PARENT_SESSION as PARENT_SESSION, actor_env as actor_env, agent_env,
                                            channel_of as channel_of, contributed_args as contributed_args, entry_env,
                                            home_command as home_command, instructions as instructions, picks_id,
                                            taken_tools as taken_tools, trusts_folders as trusts_folders)
-from galaxia.agents.store import db as store
-from galaxia.agents.store import home_reads
-from galaxia.agents.store.home_reads import HolderRead
+from galaxia.agents import db as store
+from galaxia.agents.knowledge.agents import home_reads
+from galaxia.agents.knowledge.agents.home_reads import HolderRead
 from galaxia.core import home
 from galaxia.core import home as own
 from galaxia.agents.context.settings import agents as home_settings   # the settings, read anew at each call
@@ -148,8 +148,9 @@ COORDINATOR = "coordinator"                    # the role of a coordinator agent
 ROLES = roles.ROLES
 SENT_KEPT = 20                                  # a session's latest messages from Chat kept in memory (`send`)
 GROUP_NAME = re.compile(r"[A-Za-z0-9._-]+")      # the names ag takes
-SHOWN_SECONDS = 1.0                # a permission dialog shown with none recorded this long: what its screen shows is what
-#                                    it asks (status.py's `shown_ask`) -- its hook, where it calls one, records it sooner
+from galaxia.agents.model.ask import SHOWN_SECONDS as SHOWN_SECONDS  # noqa: E402 - a permission dialog shown with none
+#                                    recorded this long: what its screen shows is what it asks (the model's, since
+#                                    22.4a)
 DIALOG = ask_model.DIALOG          # what an ask is that only a terminal's screen shows (status.py's `shown_ask`): a pick
 
 
@@ -241,7 +242,7 @@ def session_harness(group: GroupId, session_id: str) -> HarnessName:
     """The harness a session of the group runs on, as the store makes it of its log (agent_records.py's
     `agent_harness`: the default where nothing recorded one); one that runs in no terminal here, the default too, as it
     always was taken in."""
-    from galaxia.agents.store.agent_records import agent_harness  # data imports this module: asked here, once it is loaded
+    from galaxia.agents.knowledge.agents.agent_records import agent_harness  # data imports this module: asked here
     got = agent_harness(group, session_id)
     return got if got in HARNESSES else DEFAULT_HARNESS
 
@@ -393,8 +394,8 @@ def took_back(group: GroupId, channel: str, stopped: float) -> bool:
     begun (agent_records.py's `withdrawn_reads`)."""
     if not stopped:
         return False
-    from galaxia.agents.store import agent_records
-    from galaxia.agents.store import log as agent_log
+    from galaxia.agents.knowledge.agents import agent_records
+    from galaxia.agents import log as agent_log
     conn = store.group_db(group)
     if conn is None:
         return False

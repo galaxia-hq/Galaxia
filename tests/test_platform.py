@@ -24,18 +24,18 @@ from galaxia.agents.context.policies.proactive_context_manager import ProactiveC
 from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from application_layer.server import livedocs, saved, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.coordination import actors as coordination
-from galaxia.agents.view import actors as view_actors  # noqa: E402
-from galaxia.agents.coordination import watches as crew_watches  # noqa: E402
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.view import events as view_events
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import parts as view_parts
-from galaxia.agents.view import reads as view_reads
+from galaxia.agents.service import actors as coordination
+from galaxia.agents.service import listing as view_actors  # noqa: E402
+from galaxia.agents.service import watches as crew_watches  # noqa: E402
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.history import events as view_events
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.history import parts as view_parts
+from galaxia.agents.knowledge.history import reads as view_reads
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.view import feed  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.store import db as dstore  # noqa: E402
+from galaxia.agents.knowledge import feed  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents import db as dstore  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 import page_source  # noqa: E402
 from channels import ch  # noqa: E402
@@ -119,7 +119,7 @@ class HomeBase(unittest.TestCase):
 
 class DataTest(HomeBase):
     def test_the_home_lists_each_gatherer_s_agents_with_their_state(self):
-        h = view_home.home()
+        h = view_home.home(sessions.stored())
         (g,) = h["gatherers"]
         self.assertEqual((g["name"], g["policy"]), ("g", "proactive_context_manager"))
         agents = {a["channel"]: a for a in g["agents"]}
@@ -130,7 +130,7 @@ class DataTest(HomeBase):
         self.assertIsNone(c1["recap"])
         insert(self.m, "g", ch("c1"), [records.recap("An older recap.")])
         insert(self.m, "g", ch("c1"), [records.recap("Counting rows; next, the columns.")])
-        c1 = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        c1 = next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual(c1["recap"]["text"], "Counting rows; next, the columns.")   # its newest recap
         self.assertTrue(c1["recap"]["at"])
         self.assertEqual(c1["last_user_message"], "the next request")        # a recap is not a message
@@ -138,13 +138,13 @@ class DataTest(HomeBase):
         insert(self.m, "g", ch("c1"), [records.name("Count rows", "codex")])
         time.sleep(0.002)
         insert(self.m, "g", ch("c1"), [records.name("Count the rows", "codex")])
-        c1 = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        c1 = next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual(c1["name"], {"text": "Count the rows", "by": "codex"})   # the newest it was given
         time.sleep(0.002)
         insert(self.m, "g", ch("c1"), [records.name("Rows", "user")])
         time.sleep(0.002)
         insert(self.m, "g", ch("c1"), [records.name("Count rows again", "codex")])
-        c1 = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        c1 = next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual(c1["name"], {"text": "Rows", "by": "user"})              # the user's, over a newer one
         self.assertTrue(c1["running"])                      # read just now
         self.assertFalse(agents["c2"]["running"] and agents["c2"]["reads"])
@@ -164,7 +164,7 @@ class DataTest(HomeBase):
                     conn.set_trace_callback(run.append)
                 return conn
             with unittest.mock.patch.object(dstore, "group_db", traced):
-                view_home.home()
+                view_home.home(sessions.stored())
             conn = connect("g")                                 # as the home reads it: the context side's attached
             try:
                 return sum(any(d.split(" USING")[0] in ("SCAN events", "SCAN e", "SCAN e2")
@@ -228,7 +228,7 @@ class DataTest(HomeBase):
         conn.close()
         reads = view_reads.agent("g", "c1", [])["reads"]
         self.assertTrue(all(r["recorded_tokens"] is None and r["sent_tokens"] > 0 for r in reads))   # not kept: now's
-        c1 = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        c1 = next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual((c1["reads"], c1["real_tokens"]), (3, None))
         self.assertGreater(c1["sent_tokens"], 0)
 
@@ -259,21 +259,21 @@ class DataTest(HomeBase):
         self.assertTrue(all(len(i["text"]) <= 5 for i in clipped) and any(i["clipped"] for i in clipped))
 
     def test_a_pending_answer_is_the_agent_s_latest_activity(self):
-        c1 = lambda: next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
+        c1 = lambda: next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
         before = c1()["last"]
         time.sleep(0.01)
         reply = {"role": "assistant", "content": [{"type": "text", "text": "Done."}]}
         answered(self.m, "g", {"channel": "c1"}, [{"type": "agent_message", "payload": reply, "text": "Done."}], "msg_1")
         self.assertGreater(c1()["last"], before)                                  # the turn's answer: something new to look at
-        self.assertEqual(next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["last"],
-                         next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["last_event"])
+        self.assertEqual(next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c2")["last"],
+                         next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c2")["last_event"])
 
     def test_a_side_call_storing_the_reply_is_no_activity_of_the_agent_s(self):
         """Claude Code's recap, or prompt suggestion, stores the conversation's events -- the reply that ended
         the turn among them, which was pending -- minutes after it came. The agent's latest activity stays
         when the reply came (kept on its read), so a reader who has looked since does not see it Finished
         again; nor does its status change."""
-        c1 = lambda: next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
+        c1 = lambda: next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
         reply = agent("Done.", 91)
         answered(self.m, "g", {"channel": "c1"}, [{"type": "message", "payload": reply, "text": "Done."}],
                  "msg_1", "end_turn", read_id=self.reads[-1])
@@ -289,7 +289,7 @@ class DataTest(HomeBase):
         """`ag home merge` copies a gatherer's events into the home's database, not its read log: an agent of it has
         its answer there but no read. Its latest activity stays when the answer came -- not its newest event, stored
         after it -- so a reader who looked at it since does not see it Finished again."""
-        c1 = lambda: next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
+        c1 = lambda: next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")   # noqa: E731
         reply = agent("Done.", 91)
         answered(self.m, "g", {"channel": "c1"}, [{"type": "message", "payload": reply, "text": "Done."}],
                  "msg_1", "end_turn", read_id=self.reads[-1])
@@ -566,7 +566,7 @@ class PageTest(HomeBase):
 
     def test_each_harness_as_harness_kit_describes_it_and_the_page_names_none(self):
         from galaxia.agents import harnesses
-        info = view_home.home()["harness_info"]
+        info = view_home.home(sessions.stored())["harness_info"]
         self.assertEqual(set(info), set(harnesses.HARNESSES))
         self.assertEqual(info["codex"]["label"], "Codex")
         self.assertTrue(info["claude"]["mark"].startswith("<svg"))

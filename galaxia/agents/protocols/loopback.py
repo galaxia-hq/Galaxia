@@ -1,7 +1,7 @@
 """AgentAPI through JSON, in one process (DESIGN.md, "Plan", stage 7): every call's arguments go as JSON to a
-LocalAgentAPI and its answer comes back as JSON, as they go over the home's run/galaxia.sock where the agent layer runs as its
-own process. What works through it works over the socket: nothing live crosses -- no object, context manager, lock or
-hub -- only what JSON holds.
+LocalAgentAPI and its answer comes back as JSON, as they go over the home's run/galaxia.sock where the agent layer runs
+as its own process. What works through it works over the socket: nothing live crosses -- no object, context manager,
+lock or hub -- only what JSON holds.
 
     Loopback(local)     an AgentAPI over a LocalAgentAPI: the generated client (protocols/agent_api.py's Client), each
                         call made a JSON line, which its `_serve` (the agent layer's side) answers with JSON lines
@@ -10,25 +10,25 @@ hub -- only what JSON holds.
     CALLS               the calls it answers: those AgentAPI's data says are served (declared.py's, of
                         protocols/agent_api.json: AgentAPI's and DESIGN.md's transitional ones), no other
 
-A call goes as {"call": its name, "args": {name: value}}, each value as its parameter's type has it in JSON (model/plain.py's
-`plain`), and is made again of that type on the other side (`typed`) -- its parameters and answer as the data declares
-them (declared.py's CALLS). Its answer is {"value": ...}, or an error, {"error": its kind, "message", "details"}
-(errors.py) -- one the agent layer did not mean to raise as {"error": "error", "message": its text, "raised": its
-type's name}, raised here as AgentAPIError. A feed (`rings`, ...) answers {"feed": true}, then each of its items as it
-comes, as a socket streams them: here an iterator of them. A dict whose keys are not text is refused (TypeError): JSON
-would make them text, and the other side would read them so.
+A call goes as {"call": its name, "args": {name: value}}, each value as its parameter's type has it in JSON
+(model/plain.py's `plain`), and is made again of that type on the other side (`typed`) -- its parameters and answer as
+the data declares them (declared.py's CALLS). Its answer is {"value": ...}, or an error, {"error": its kind, "message",
+"details"} (errors.py) -- one the agent layer did not mean to raise as {"error": "error", "message": its text, "raised":
+its type's name}, raised here as AgentAPIError. A feed (`rings`, ...) answers {"feed": true}, then each of its items as
+it comes, as a socket streams them: here an iterator of them. A dict whose keys are not text is refused (TypeError):
+JSON would make them text, and the other side would read them so.
 """
 
 import collections.abc
 import json
 import os
-from typing import Any, Dict, Iterator, Mapping, Optional
+from typing import Any, Dict, Iterator, Mapping, Optional, cast
 
 from galaxia.agents.model.errors import AgentAPIError, Invalid
 from galaxia.agents.model.plain import PLAIN_TYPES, plain, typed
 from galaxia.agents.protocols.agent_api import Client
 
-from .declared import CALLS as DECLARED
+from galaxia.agents.protocols.declared import CALLS as DECLARED
 
 ENV = "GALAXIA_AGENT_API"           # "loopback": the platform's agent side reached through JSON (`chosen`)
 LOOPBACK = "loopback"
@@ -54,15 +54,16 @@ def answer_type(name: str) -> Any:
 def text_keys(value: Any, where: str) -> None:
     """TypeError if a dict in `value` (as `plain` made it) has a key that is not text (module doc) -- a value JSON holds
     as it is never looked into (most of what a large answer holds: the home's read)."""
+    # (every answer is checked: no cast, a call each, in this loop -- its types pyright's to take as they come)
     if isinstance(value, dict):
-        for key, item in value.items():
+        for key, item in value.items():  # pyright: ignore[reportUnknownVariableType]
             if not isinstance(key, str):
                 raise TypeError(f"{where}: a dict's key {key!r} is not text, as JSON's must be")
-            if type(item) not in PLAIN_TYPES:
+            if type(item) not in PLAIN_TYPES:  # pyright: ignore[reportUnknownArgumentType]
                 text_keys(item, where)
     elif isinstance(value, list):
-        for item in value:
-            if type(item) not in PLAIN_TYPES:
+        for item in value:  # pyright: ignore[reportUnknownVariableType]
+            if type(item) not in PLAIN_TYPES:  # pyright: ignore[reportUnknownArgumentType]
                 text_keys(item, where)
 
 
@@ -109,7 +110,8 @@ class _Through:
 
     def call(self, op: str, args: Optional[Mapping[str, Any]] = None, *, key: Optional[str] = None,
              lane: Optional[str] = None, timeout: Optional[float] = None) -> Any:
-        lines = self._loopback._serve(_dumps({"call": op, "args": dict(args or {})}, f"{op}'s arguments"))
+        lines = self._loopback._serve(  # pyright: ignore[reportPrivateUsage] - its own Loopback's
+            _dumps({"call": op, "args": dict(args or {})}, f"{op}'s arguments"))
         first = json.loads(next(lines))
         if "error" in first:
             raise AgentAPIError.from_dict(first)
@@ -147,7 +149,7 @@ class Loopback(Client):
             yield json.dumps(_failure(AgentAPIError(f"no call {name!r}")))
             return
         try:
-            value = getattr(self._local, name)(**arguments(name, asked.get("args") or {}))
+            value: Any = getattr(self._local, name)(**arguments(name, asked.get("args") or {}))
             line = None if isinstance(value, collections.abc.Iterator) else _dumps({"value": value}, f"{name}'s answer")
         except Exception as exc:  # noqa: BLE001 - every error goes back as JSON, as over the socket
             yield json.dumps(_failure(exc))
@@ -156,13 +158,14 @@ class Loopback(Client):
             yield line
             return
         yield json.dumps({"feed": True})
+        items = cast(Iterator[Any], value)
         try:
-            for item in value:
+            for item in items:
                 yield _dumps({"value": item}, f"{name}'s item")
         except Exception as exc:  # noqa: BLE001
             yield json.dumps(_failure(exc))
         finally:
-            close = getattr(value, "close", None)
+            close = getattr(items, "close", None)
             if close is not None:
                 close()
 
@@ -171,7 +174,7 @@ def _through_json() -> bool:
     return os.environ.get(ENV, "").strip().lower() == LOOPBACK
 
 
-def chosen(local):
+def chosen(local: Any) -> Any:
     """`local`, or a Loopback over it with GALAXIA_AGENT_API=loopback (module doc)."""
     return Loopback(local) if _through_json() else local
 

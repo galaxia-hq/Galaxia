@@ -25,9 +25,9 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
     replayed(conn, agents, info)   the states of some agents of a database (None: all), from its start: their events
                              alone
 
-A source is a database of the home's events (galaxia/agents/state/tail.py's `sources`): "" for the home's one, else a
-group's own. The snapshot is two tables of agent.db (the store's db.py): each agent's state (`agent_states`) and each
-source's last row read (`agent_state_rows`), written together, so they always agree; one an older reducer kept,
+A source is a database of the home's events (galaxia/agents/knowledge/state/tail.py's `sources`): "" for the home's one,
+else a group's own. The snapshot is two tables of agent.db (the store's db.py): each agent's state (`agent_states`) and
+each source's last row read (`agent_state_rows`), written together, so they always agree; one an older reducer kept,
 which remembered less, is read again from the start. A catch-up steps each agent's events on its memory, and works its state out once. A database whose newest row is below the last
 row read (made again) is read again from its start; one no longer in the home, forgotten.
 
@@ -46,11 +46,11 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Protocol, Set,
 
 from galaxia.agents.model.event import Event
 from galaxia.agents.model.state import Memory, StateChanged, says
-from galaxia.agents.state import tail
-from galaxia.agents.store import db as store
+from galaxia.agents.knowledge.state import tail
+from galaxia.agents import db as store
 from galaxia.core import home
 
-from . import step as reducer
+from galaxia.agents.knowledge.state import step as reducer
 
 STATES, ROWS = "agent_states", "agent_state_rows"
 store.table(STATES, "CREATE TABLE IF NOT EXISTS agent_states (source TEXT NOT NULL, agent TEXT NOT NULL, "
@@ -72,7 +72,7 @@ Touched = Dict[Key, Optional[Shown]]   # the agents a catch-up touched, each as 
 
 
 class Rings(Protocol):
-    """What the follower is woken by (view/feed.py's Hub): a listener on every change rung."""
+    """What the follower is woken by (knowledge/feed.py's Hub): a listener on every change rung."""
 
     def listen(self, fn: Callable[[Optional[str]], None]) -> None: ...
 
@@ -301,7 +301,8 @@ class Follower:
     # ---- the thread
 
     def start(self, hub: Optional[Rings] = None) -> "Follower":
-        """Caught up in a thread of its own from now on, woken by `hub`'s rings (view/feed.py's Hub) and its deadlines."""
+        """Caught up in a thread of its own from now on, woken by `hub`'s rings (knowledge/feed.py's Hub) and its
+        deadlines."""
         if hub is not None:
             hub.listen(self.wake)
         self.thread = threading.Thread(target=self._run, name="agent-state", daemon=True)

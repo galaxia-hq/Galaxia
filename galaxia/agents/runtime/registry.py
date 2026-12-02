@@ -31,7 +31,7 @@ from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
 from galaxia.agents.runtime.errors import SessionError
 from galaxia.agents.runtime.runner import Runner
 from galaxia.agents.runtime.sessions import ALONE, GROUP_NAME, PERMISSION_MODES, SESSION_ID, SENT_KEPT
-from galaxia.agents.store import agents
+from galaxia.agents.runtime import agents
 
 CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told
 
@@ -43,7 +43,7 @@ class Sessions:
     as it starts; None, nothing. `on_discarded(gatherer, session_id)` is told of a session discarded, once its rows are
     gone (the application's side, which lets go of its own: galaxia/agents/model/ports.py's `agent_discarded`).
     `instructions(group, agent)`: what a coordinator agent is told on every run (coordination's scopes.py), handed in
-    where the agent layer is wired (service.py); None, none."""
+    where the agent layer is wired (service/process.py); None, none."""
 
     def __init__(self, on_change: Optional[Callable[[str, str], None]] = None,
                  contributions: Optional[ContributionsProvider] = None,

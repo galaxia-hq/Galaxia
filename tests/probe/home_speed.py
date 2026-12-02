@@ -63,15 +63,15 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     os.environ["GALAXIA_HOME"] = home                  # Galaxia's home, ag's in its ag/
     os.environ["GALAXIA_HOME"] = os.path.join(home)
     sys.path[:0] = PATHS
-    from galaxia.agents.view import placement
-    from galaxia.agents.view import home as view_home
+    from galaxia.agents.knowledge.agents import placement
+    from galaxia.agents.knowledge.agents import home as view_home
     from galaxia.agents.harnesses import registry
-    from galaxia.agents.state import follow
+    from galaxia.agents.knowledge.state import follow
     out = {}
     follower = follow.Follower(keep=False, info=registry.info)
     out["follow_from_start_s"], _ = _timed(follower.catch_up)
     follow._started = follower                         # as the daemon's: the home's reads take their states from it
-    from galaxia.agents.store import db as store
+    from galaxia.agents import db as store
     conn = store.group_db(group or "x")
     group = group or _biggest(conn)
     members = placement.members(conn, group)
@@ -93,7 +93,7 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     if refresh is not None:
         out["background_whole_read_s"], _ = _timed(refresh, group)
     try:
-        from galaxia.agents.view import home_index
+        from galaxia.agents.knowledge.agents import home_index
     except ImportError:
         home_index = None
     if home_index is not None:                         # a restart: the index read on from its snapshot in agent.db
@@ -191,8 +191,8 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         with lock:
             out["idle_watch_items"] = len(items)
         conn = sqlite3.connect(os.path.join(home, "log.db"))
-        from galaxia.agents.view import placement
-        from galaxia.agents.store import db as store
+        from galaxia.agents.knowledge.agents import placement
+        from galaxia.agents import db as store
         g = store.group_db("x")
         group = group or _biggest(g)
         longest = _longest(g, placement.members(g, group))[0]

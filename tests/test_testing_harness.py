@@ -26,7 +26,7 @@ NOTEPAD = os.path.join(APPS, "notepad")
 
 class HomeTest(HomeBase):
     def test_its_home_holds_a_group_with_two_actors_on_two_harnesses(self):
-        from galaxia.agents.view import home as view_home
+        from galaxia.agents.knowledge.agents import home as view_home
         (g,) = view_home.home([])["gatherers"]
         self.assertEqual(g["name"], "g")
         self.assertEqual({a["channel"]: a["harness"] for a in g["agents"]}, {"c1": "codex", "c2": "claude"})

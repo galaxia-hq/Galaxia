@@ -1,7 +1,7 @@
 """Moving actors and folders from one group to another, in the home's one database: the agent layer's move
-(galaxia/agents/coordination/groups.py, AgentAPI's `move`, `merge_groups`, `split_group`) -- a `group` record in each moved
-actor's channel, then the platform's own rows of them under the group's name -- and the list's folders after it, the
-platform's (application_layer/server/folders/groups.py: kept.py's tables of the platform's database)."""
+(galaxia/agents/organization/groups.py, AgentAPI's `move`, `merge_groups`, `split_group`) -- a `group` record in each
+moved actor's channel, then the platform's own rows of them under the group's name -- and the list's folders after it,
+the platform's (application_layer/server/folders/groups.py: kept.py's tables of the platform's database)."""
 import os
 import sqlite3
 from joined import joined  # noqa: E402
@@ -18,37 +18,37 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.context.store import paths  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
-from galaxia.agents.view import placement  # noqa: E402
+from galaxia.agents.knowledge.agents import placement  # noqa: E402
 from application_layer.server import app_agents, app_host, application_side, own_agents, saved, server, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.coordination import groups, naming
-from galaxia.agents.coordination import actors as coordination  # noqa: E402
-from galaxia.agents.view import actors as view_actors  # noqa: E402
+from galaxia.agents.organization import groups, names as naming, roles
+from galaxia.agents.service import actors as coordination  # noqa: E402
+from galaxia.agents.service import listing as view_actors  # noqa: E402
 from application_layer.server.folders import coordinators as crews, groups as list_groups, in_groups as folders  # noqa: E402
 from application_layer.server.folders import kept, manage as group_admin, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders import tree as coordinators  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
 from galaxia.agents.api import AgentAPIError  # noqa: E402
-from galaxia.agents.store import groups as store_groups
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.view import agents as view_agents
-from galaxia.agents.view import home as view_home
+from galaxia.agents.organization import members as store_groups
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.agents import agents as view_agents
+from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.core.log import writer  # noqa: E402
 from galaxia.agents.runtime import actions, sessions
-from galaxia.agents.store import merged as merges  # noqa: E402
+from galaxia.agents.organization import merged as merges  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
-from galaxia.agents.store import agents as agents_table  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents.runtime import agents as agents_table  # noqa: E402
 from replies import insert  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 from test_platform_store import BRANCH_TABLES  # noqa: E402
 import test_home_db  # noqa: E402
 from galaxia.agents.api import Scope  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.api.local.ports import ApplicationPort  # noqa: E402
-from galaxia.agents.view.agents import session_of  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers.ports import ApplicationPort  # noqa: E402
+from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 
-REAL_INSERT = actions.insert                                      # GroupsTest's tests have it run here instead
+REAL_INSERT = store_groups.insert                                      # GroupsTest's tests have it run here instead
 REFUSED = (FolderError, AgentAPIError, groups.GroupError)         # a change refused: the list's, or the agent layer's
 
 
@@ -99,7 +99,7 @@ class GroupsTest(unittest.TestCase):
         test_home_db.MergedHomeTest.setUp(self)
         self.addCleanup(test_home_db.MergedHomeTest.tearDown, self)
         self.recorded = []
-        for patch in (unittest.mock.patch.object(actions, "insert", side_effect=self.insert),
+        for patch in (unittest.mock.patch.object(store_groups, "insert", side_effect=self.insert),
                       unittest.mock.patch.object(tool_gateway, "HOST", None)):           # no apps run here
             patch.start()
             self.addCleanup(patch.stop)
@@ -139,7 +139,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_what_is_where_is_read_once_for_every_part_that_asks_and_again_after_a_move(self):
         with unittest.mock.patch.object(placement, "_read", wraps=placement._read) as read:
-            view_home.home(app_record_types=views_home.NOTICE_RECORDS)   # the list, its groups, folders and app records
+            view_home.home(sessions.stored(), app_record_types=views_home.NOTICE_RECORDS)   # the list, its groups, folders and app records
             placement.groups_now(), placement.alone_names(), placement.changed(), folders.of("a")
             self.assertEqual(read.call_count, 1)
             self.groups.move("a", "b", ["c1"])
@@ -244,7 +244,7 @@ class GroupsTest(unittest.TestCase):
         work = folders.make("a", "Work")
         folders.file("a", ["c1"], work)
         self.crew("k1", "a", f"folder:{work}")
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             got = self.groups.split("a", work)
         self.assertEqual(self.over("k1"), (got["group"], None))
         self.assertIn("k1", self.members(got["group"]))
@@ -329,7 +329,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_nothing_of_the_platform_s_changes_when_ag_did_not_take_the_record(self):
         saved.choose("a", "c1", True)
-        with unittest.mock.patch.object(actions, "insert", side_effect=RuntimeError("no")):     # ag kept nothing
+        with unittest.mock.patch.object(store_groups, "insert", side_effect=RuntimeError("no")):     # ag kept nothing
             with self.assertRaises(REFUSED):
                 self.groups.move("a", "b", ["c1"])
         self.assertEqual(self.rows("saved"), [("a", "c1")])
@@ -353,7 +353,7 @@ class GroupsTest(unittest.TestCase):
         inner = folders.make("a", "Inner", work)
         folders.file("a", ["c1"], work)
         folders.file("a", ["c3"], inner)
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             got = self.groups.split("a", work)
         self.assertEqual(got, {"group": "Work_notes", "actors": ["c1", "c3"], "apps": [], "from": "a"})
         self.assertEqual(titles.stored()["Work_notes"], "Work: notes")          # named as the folder was
@@ -372,7 +372,7 @@ class GroupsTest(unittest.TestCase):
     def test_an_app_moves_only_where_its_host_runs(self):
         work = folders.make("a", "Work")
         folders.file("a", ["c1", "app:x1"], work)
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made) as made:
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made) as made:
             with self.assertRaises(REFUSED):
                 self.groups.split("a", work)
             with self.assertRaises(REFUSED):
@@ -436,7 +436,7 @@ class GroupsTest(unittest.TestCase):
         tasks.add("a", "c1", ["c3"])
         with self.assertRaises(REFUSED):
             self.groups.alone("a", "c1")
-        with unittest.mock.patch.object(groups.sessions, "stored", return_value=[Listed(Agent(
+        with unittest.mock.patch.object(sessions, "stored", return_value=[Listed(Agent(
                 id="c3", group="a", harness="claude", cwd="/", permission_mode="auto", created_at="", role="coordinator"))]):
             with self.assertRaises(REFUSED):
                 self.groups.alone("a", "c3")
@@ -492,8 +492,8 @@ class GroupsTest(unittest.TestCase):
     def test_started_on_its_own_from_the_page_with_its_harness_and_permission_mode(self):
         """POST /api/sessions {alone: true}: the harness and permission mode the page names, each where it belongs."""
         import json
-        from galaxia.agents.api.local import AgentParts, LocalAgentAPI
-        from galaxia.agents.view import feed
+        from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI
+        from galaxia.agents.knowledge import feed
         from application_layer.server.api import sessions as routes
         started = self.sessions_here()
         agents = LocalAgentAPI(AgentParts(sessions=started, hub=feed.Hub()))
@@ -515,7 +515,7 @@ class GroupsTest(unittest.TestCase):
         with unittest.mock.patch.object(actions, "record", side_effect=record):
             sid = crews.start(self.agents, "all", self.tmp.name, "claude")["session_id"]
         self.assertEqual((self.members("self:" + sid), self.members("a")), ([sid], ["c1", "c3"]))
-        role = coordination._role_in("self:" + sid, sid)                   # in ag's database, before its first call
+        role = roles.recorded("self:" + sid, sid)                   # in ag's database, before its first call
         self.assertEqual(role, {"role": "coordinator", "private": True, "reads": ["a", "b"]})
         self.assertEqual(self.agents.scopes()[sid], Scope(all=True, label="everything"))
         self.recorded.clear()
@@ -555,7 +555,7 @@ class GroupsTest(unittest.TestCase):
             for t in marking + [setting]:
                 t.join(10)
         want = {"role": "coordinator", "private": True, "reads": ["a", "b"]}
-        self.assertEqual(coordination._role_in("self:" + sid, sid), want)
+        self.assertEqual(roles.recorded("self:" + sid, sid), want)
         self.assertEqual(crew.marked[sid], want)
 
     def test_listed_on_its_own_while_its_record_is_still_being_written(self):
@@ -575,7 +575,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_not_started_on_its_own_when_ag_does_not_take_its_record(self):
         started = self.sessions_here()
-        with unittest.mock.patch.object(actions, "insert", side_effect=RuntimeError("no")):
+        with unittest.mock.patch.object(store_groups, "insert", side_effect=RuntimeError("no")):
             with self.assertRaises(REFUSED):
                 groups.start_alone(started, "a", self.tmp.name, "claude")
         self.assertEqual(started.list(), [])
@@ -607,7 +607,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_a_folder_made_outside_every_group_is_a_group_named_as_typed(self):
         shelf = gatherer_folders.make("Shelf")
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             self.assertEqual(self.groups.make("  Paper   figures "), {"group": "Paper_figures", "title": "Paper figures"})
             self.assertEqual(self.groups.make("b", shelf), {"group": "b_2", "title": "b"})    # in a folder of groups
             for bad, under in (("a/b", None), ("", None), ("x", 999)):
@@ -683,7 +683,7 @@ class GroupsTest(unittest.TestCase):
         for gatherer, to in (("self:c3", "b"), ("b", "self:c3")):
             with self.assertRaises(REFUSED):
                 self.groups.merge(gatherer, to)
-        with unittest.mock.patch.object(actions, "insert", side_effect=RuntimeError("no")):     # ag kept nothing
+        with unittest.mock.patch.object(store_groups, "insert", side_effect=RuntimeError("no")):     # ag kept nothing
             with self.assertRaises(REFUSED):
                 self.groups.merge("a", "b")
         self.assertEqual((self.members("a"), self.rows("saved"), merges.stored()), (["c1"], [("a", "c1")], {}))
@@ -723,7 +723,7 @@ class GroupsTest(unittest.TestCase):
         folders.file("a", ["c3"], figures)
         with open(os.path.join(paths.TRACE_DIR, "a" + ".toml"), "w") as fh:
             fh.write('# The gatherer a: its policy\npolicy = "proactive_context_manager"\npollers = []\n')
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             got = self.groups.own("a", figures)
         self.assertEqual((got["group"], got["actors"], got["in"], got["folder"]), ("Figures", ["c3"], "a", work))
         self.assertEqual((self.members("a"), self.members("Figures")), (["c1"], ["c3"]))
@@ -766,7 +766,7 @@ class GroupsTest(unittest.TestCase):
     def test_a_group_placed_in_a_folder_goes_where_the_folder_goes(self):
         work = folders.make("a", "Work")
         inner = folders.make("a", "Inner", work)
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             self.made("x")
             list_groups.place(self.agents, "x", "a", inner)
             self.groups.move("a", "b", folder=work)                                               # its folder to `b`
@@ -810,7 +810,7 @@ class GroupAdminTest(unittest.TestCase):
         self.assertEqual(got["said"][1], "Its actor stops sharing context with the 1 other actor of a; it rebuilds its "
                                          "context at its next call.")
         self.assertEqual(self.members("a"), ["c1", "c3"])                         # nothing done
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             got = self.ask(op="folder", path="a/Work", to="own")
         self.assertTrue(got["done"])
         self.assertEqual((self.members("Work"), list_groups.places(self.agents)), (["c3"], {"Work": {"in": "a", "folder": None}}))

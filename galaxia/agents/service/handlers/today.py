@@ -1,12 +1,13 @@
-"""Today's errors made AgentAPI's, for the calls done with today's code (DESIGN.md, stage 2).
+"""What execution and organization refuse made AgentAPI's Refused, for the calls the handlers make of them (DESIGN.md,
+stage 2; the runtime's errors, which organization's are, until step 22.5 puts them in model/).
 
     with today_errors():
-        parts.sessions.send(...)        # a SessionError raises Refused; NotAtBox's `box` in its details
+        parts.execution.send(...)       # a SessionError raises Refused; NotAtBox's `box` in its details
 """
 
 import contextlib
 
-from galaxia.agents.runtime import sessions
+from galaxia.agents.runtime.errors import NotAtBox, SessionError
 
 from galaxia.agents.model.errors import Refused
 
@@ -15,7 +16,7 @@ from galaxia.agents.model.errors import Refused
 def today_errors():
     try:
         yield
-    except sessions.NotAtBox as exc:
+    except NotAtBox as exc:
         raise Refused(str(exc), {"box": exc.box}) from exc
-    except sessions.SessionError as exc:
+    except SessionError as exc:
         raise Refused(str(exc)) from exc

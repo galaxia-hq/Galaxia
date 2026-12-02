@@ -12,7 +12,7 @@ what each model sees; everything outside learns about agents from one place in i
     protocols     every contract between the parts: context.json (the context service's), with its generated clients
     log           the log's reads still to move into the view and the store (step 19b's phases 3 and 5)
     api           AgentAPI: the one interface the application layer uses
-    service.py    the agent service: the agent layer in its own process
+    service/process.py    the agent service: the agent layer in its own process
 
 The application layer imports AgentAPI (api) alone; tests/test_layers.py checks it.
 """

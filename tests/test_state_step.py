@@ -1,6 +1,7 @@
-"""The reducer (galaxia/agents/state/step.py): each rule of the home's statuses (data.py's module doc, before step 19b), as a sequence of ag's events of one
-agent's channel and the clock's ticks -- what the hook records, what the harness's record says, the platform's actions
-and the runtime's facts -- and the status it comes to. Made-up sessions throughout."""
+"""The reducer (galaxia/agents/knowledge/state/step.py): each rule of the home's statuses (data.py's module doc, before
+step 19b), as a sequence of ag's events of one agent's channel and the clock's ticks -- what the hook records, what the
+harness's record says, the platform's actions and the runtime's facts -- and the status it comes to. Made-up sessions
+throughout."""
 
 import copy
 import os
@@ -11,9 +12,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.event import Event  # noqa: E402
 from galaxia.agents.model.state import AskKind, StatusCode  # noqa: E402
-from galaxia.agents.store import agent_records
+from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.harnesses import registry  # noqa: E402 - each harness's info, handed to the reducer as the follower does
-from galaxia.agents.state import step as reducer  # noqa: E402
+from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
 from session_rows import listed  # noqa: E402
 
 START = 1_800_000_000.0

@@ -3,7 +3,7 @@ side's database -- a read logged ("read"), its counts ("counts"), a session clai
 and boundary checks ("build", "tasks", "boundary", or a name of its own), a context source's events ("events") -- and
 each call of the context model logged ("llm"), told to the home's context service (galaxia/agents/protocols/
 context.json's `changed`, a tell), which tells each process that follows it (`follow`, a feed: the agent service's
-ContextFollower, galaxia/agents/view/feed.py, what AgentAPI's watchers and the home's streams wait on).
+ContextFollower, galaxia/agents/knowledge/feed.py, what AgentAPI's watchers and the home's streams wait on).
 
     changed(group, what, properties, row, home)   one change told: True where the context service took it
     Hub                                           the followers of one worker of the service (its `follow` and

@@ -1,8 +1,8 @@
 """Who changed which files lately, of the file records (`file_touched`) a reader has read: each actor's latest change of
 each file, the latest first -- what the Files app lists beside each file, LaTeX's who-changed and `galaxia actors who`
-(the agents' view reads the records and hands them here: galaxia/agents/view/files.py's `writers`). A change no call
-of an actor's names -- the file changed while its command ran -- is left out when another actor's call that names the
-file made it (`_made_by_another`). Standard library only: knows nothing of agents.
+(the agents' view reads the records and hands them here: galaxia/agents/knowledge/history/files.py's `writers`). A
+change no call of an actor's names -- the file changed while its command ran -- is left out when another actor's call
+that names the file made it (`_made_by_another`). Standard library only: knows nothing of agents.
 
     touched_lines(detail)                    the lines a change took out and put in, by its record's detail
     writers(found, prefixes, since)          {path from its folder: [{gatherer, channel, at, how}]}, `found` the changes

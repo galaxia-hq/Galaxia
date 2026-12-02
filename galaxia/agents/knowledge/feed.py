@@ -318,5 +318,5 @@ class Fallback:
 
 
 def _obj(value: Any) -> Dict[str, Any]:
-    """`value` where it is a JSON object, else {} (store/log.py's `obj`: this module imports none of the store)."""
+    """`value` where it is a JSON object, else {} (log.py's `obj`: this module imports none of the store)."""
     return value if is_object(value) else {}

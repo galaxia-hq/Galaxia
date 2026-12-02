@@ -1,7 +1,7 @@
-"""AgentAPI through JSON (galaxia/agents/api/loopback.py): each call's arguments and answer go as JSON, as over the agent
-layer's socket -- values made again by their declared types, errors by their kind, a feed's items one by one -- and
-nothing of the agent side is reached through it. Then a platform served with GALAXIA_AGENT_API=loopback answers its
-routes as it does in one process: the boundary holds nothing live."""
+"""AgentAPI through JSON (galaxia/agents/protocols/loopback.py): each call's arguments and answer go as JSON, as over
+the agent layer's socket -- values made again by their declared types, errors by their kind, a feed's items one by one
+-- and nothing of the agent side is reached through it. Then a platform served with GALAXIA_AGENT_API=loopback answers
+its routes as it does in one process: the boundary holds nothing live."""
 
 import inspect
 import json
@@ -18,12 +18,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.api import (AgentAPI, AgentAPIError, Invalid, NotFound, Refused, Ring, Scope, Sent, StartSpec,
-                                Started, loopback)
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+                                Started)
+from galaxia.agents.protocols import loopback
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
-from galaxia.agents.api.local.rings import RingsHub  # noqa: E402
-from galaxia.agents.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
-from galaxia.agents.view import home as view_home
+from galaxia.agents.service.handlers.rings import RingsHub  # noqa: E402
+from galaxia.agents.service.handlers.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
+from galaxia.agents.knowledge.agents import home as view_home
 from application_layer.server import hub as application_hub  # noqa: E402
 import test_local_api_organization  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
@@ -67,7 +68,7 @@ class LoopbackTest(unittest.TestCase):
         for live in ("parts", "hub", "settled", "_version"):
             with self.subTest(live), self.assertRaises(AttributeError):
                 getattr(self.api, live)
-        from galaxia.agents.api.client import SocketAgentAPI
+        from galaxia.agents.protocols.agent_client import SocketAgentAPI
         from galaxia.agents.protocols.agent_api import Client
         for kind in (loopback.Loopback, SocketAgentAPI):            # each the generated call, none its own words --
             own = {n for n in loopback.CALLS if getattr(kind, n) is not getattr(Client, n)}
@@ -135,7 +136,7 @@ class LoopbackTest(unittest.TestCase):
         self.assertEqual(list(rings), [])
 
     def test_a_feed_too_far_behind_starts_from_everything_changed(self):
-        with mock.patch("galaxia.agents.api.local.rings.KEPT", 2):
+        with mock.patch("galaxia.agents.service.handlers.rings.KEPT", 2):
             hub = RingsHub()
         api = loopback.Loopback(LocalAgentAPI(AgentParts(sessions=None, hub=hub)))
         for _ in range(4):

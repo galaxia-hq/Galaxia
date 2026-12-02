@@ -1,8 +1,8 @@
-"""The home's index (galaxia/agents/view/home_index.py) on a home made up as tests/probe/big_home.py makes one, small: a group
-of 40 actors (and the seed's two) -- one long session, a few middling, most short, some at work -- in the home's one
-database. Each read of the index is the SQL read of every agent (`_agents`) to the field, after each of a few rounds of
-writes to random actors, and what a read costs is what was written since: as many rows folded in as were written, none
-when nothing was."""
+"""The home's index (galaxia/agents/knowledge/agents/home_index.py) on a home made up as tests/probe/big_home.py makes
+one, small: a group of 40 actors (and the seed's two) -- one long session, a few middling, most short, some at work --
+in the home's one database. Each read of the index is the SQL read of every agent (`_agents`) to the field, after each
+of a few rounds of writes to random actors, and what a read costs is what was written since: as many rows folded in as
+were written, none when nothing was."""
 import contextlib
 import dataclasses
 import io
@@ -20,19 +20,19 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(HERE, "probe"))
 
 import big_home  # noqa: E402
-from galaxia.agents.view import placement
-from galaxia.agents.view import agents as view_agents
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import home_index  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
-from galaxia.agents.store import home_reads  # noqa: E402
+from galaxia.agents.knowledge.agents import placement
+from galaxia.agents.knowledge.agents import agents as view_agents
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.agents import home_index  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents.knowledge.agents import home_reads  # noqa: E402
 
 
 class BigHomeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from galaxia.agents.context.store import paths
-        from galaxia.agents.api import where
+        from galaxia.agents.service import where
         cls.tmp = tempfile.TemporaryDirectory()
         cls.saved = paths.TRACE_DIR, paths.HOME, where.home()
         home = os.path.join(cls.tmp.name, "home")
@@ -45,7 +45,7 @@ class BigHomeTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         from galaxia.agents.context.store import paths
-        from galaxia.agents.api import where
+        from galaxia.agents.service import where
         paths.TRACE_DIR, paths.HOME, home = cls.saved
         where.point_at(home)
         cls.env.stop()

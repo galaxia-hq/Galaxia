@@ -1,6 +1,7 @@
 """What agents asked to be told of others (`galaxia actors when`, `watches`, `unwatch`), and the telling (DESIGN.md, "Step
-19b": coordination). The watches are the store's (galaxia/agents/store/watches.py, typed as the model's Watch), one per
-watch:
+19b": coordination). The watches are kept here, their one owner: table `watches` of the agent layer's database
+(galaxia/agents/db.py), one row per watch, typed in and out as the model's Watch (`add_watch`, `waiting_watches`,
+`drop_watch`, `mark_watch`):
 
     id            its number, by which it is dropped
     gatherer      the group of both actors
@@ -22,22 +23,28 @@ terminal, something typed there and not sent (sessions.py's NotAtBox) -- is told
 the end it missed, whatever its target does meanwhile. A watch whose target or watcher moved to another group goes with
 them, or ends (`_regrouped`); a coordinator agent's, once the actor leaves its scope (`_left`).
 
-    Watches(reacher, deliver)    `reacher`: reach.py's; `deliver(group, to, body)`: a message typed into an agent's
-                                 terminal (actors.py's)
+    Watches(reacher, deliver, organization)    `reacher`: organization's (protocols/organization.py's Reaching);
+                                 `deliver(group, to, body)`: a message typed into an agent's terminal (actors.py's);
+                                 `organization`: where each actor is now (its `now`)
 """
 
 import sqlite3
 import time
 from typing import Any, Callable, Dict, List, Optional
 
-from galaxia.agents.coordination import messages as messaging, reach as reaching, scopes
-from galaxia.agents.coordination.scopes import Scopes
+from galaxia.agents.service import listing, messages as messaging
+from galaxia.agents.organization import reach as reaching
+from galaxia.agents.organization.scopes import Scopes
 from galaxia.agents.model import status as status_words
-from galaxia.agents.model.agent import Agent
+from galaxia.agents.model.agent import Agent, GroupId
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
+from galaxia.agents.model.scope import COORDINATOR_NAME
 from galaxia.agents.model.watch import Watch
-from galaxia.agents.runtime import sessions
-from galaxia.agents.store import agents as kept_agents, groups as store_groups, watches as kept_watches
+from galaxia.agents.runtime.errors import NotAtBox
+from galaxia.agents.model import agent as kept_agents
+from galaxia.agents.organization.part import ORGANIZED
+from galaxia.agents.protocols.organization import Organization, Reaching
+from galaxia.agents import db
 
 
 NOTE_CHARS = 2000               # the longest note a watch keeps
@@ -58,8 +65,9 @@ def _due(w: Watch) -> Optional[str]:
 class Watches:
     """The watches (module doc)."""
 
-    def __init__(self, reacher: "reaching.Reacher", deliver: Callable[[str, HomeAgent, str], Any]):
-        self.reacher, self.deliver = reacher, deliver
+    def __init__(self, reacher: Reaching, deliver: Callable[[str, HomeAgent, str], Any],
+                 organization: Organization = ORGANIZED):
+        self.reacher, self.deliver, self.organization = reacher, deliver, organization
 
     def when(self, actor: str, ref: str, note: str = "") -> Dict[str, Any]:
         sc = self.reacher.reach(actor)
@@ -67,15 +75,15 @@ class Watches:
         if to.id == sc.me.id:
             raise reaching.CoordinationError("that is you: your turn is over when you end it")
         note = (note or "").strip()[:NOTE_CHARS]
-        n = kept_watches.add(to.group or sc.g, sc.me.id, to.id, note, seen_running=to.status in BUSY)
-        return {"watch": n, "target": self.reacher.shown(to, sc.me), "note": note}
+        n = add_watch(to.group or sc.g, sc.me.id, to.id, note, seen_running=to.status in BUSY)
+        return {"watch": n, "target": listing.as_shown(to, sc.me), "note": note}
 
     def watches(self, actor: str) -> Dict[str, Any]:
         sc = self.reacher.reach(actor)
         by = {a.id: a for a in sc.agents}
         return {"watches": [{"watch": w.id, "note": w.note, "created": w.created,
-                             "target": self.reacher.shown(by[w.target], sc.me) if w.target in by else {"id": w.target}}
-                            for w in kept_watches.waiting(sc.me.id)]}
+                             "target": listing.as_shown(by[w.target], sc.me) if w.target in by else {"id": w.target}}
+                            for w in waiting_watches(sc.me.id)]}
 
     def unwatch(self, actor: str, n: Any) -> Dict[str, Any]:
         _, me, _ = self.reacher.asker(actor)
@@ -83,14 +91,14 @@ class Watches:
             n = int(n)
         except (TypeError, ValueError):
             raise reaching.CoordinationError("which watch? Its number, as `galaxia actors watches` lists it") from None
-        if not kept_watches.drop(n, me.id):
+        if not drop_watch(n, me.id):
             raise reaching.CoordinationError(f"you have no watch {n} waiting")
         return {"dropped": n}
 
     def check(self, now: Optional[float] = None) -> List[int]:
         """The watches whose watcher was told now: their numbers."""
         now = time.time() if now is None else now
-        waiting = kept_watches.waiting()
+        waiting = waiting_watches()
         if not waiting:
             return []
         started = self.reacher.started.list()
@@ -103,7 +111,7 @@ class Watches:
             except sqlite3.Error:                # not read: left as it is, till the next look
                 continue
         told: List[int] = []
-        now_in = store_groups.now()           # the home's one database: where each actor is now (a move between groups)
+        now_in = self.organization.now()   # the home's one database: where each actor is now (a move between groups)
         watching = {r.agent.id: r.agent for r in started if r.agent.role == reaching.COORDINATOR}
         sc = self.reacher.scopes(started) if any(w.watcher in watching for w in waiting) else None
         for w in waiting:
@@ -129,7 +137,7 @@ class Watches:
             try:
                 self._tell(w, a, status)
                 self._mark(w.id, outcome="told")
-            except sessions.NotAtBox as exc:     # nothing typed: a dialog, a draft in its box -- told at a later look
+            except NotAtBox as exc:     # nothing typed: a dialog, a draft in its box -- told at a later look
                 self._mark(w.id, fired=0, outcome=f"{DUE}{status}: {exc}"[:300])
                 continue
             except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
@@ -193,7 +201,7 @@ class Watches:
         g = w.group
         status = status or (a.status if a is not None else None) or status_words.CLOSED
         how = {status_words.IDLE: "its turn is over", status_words.CLOSED: "it is closed", status_words.ERROR: "its turn stopped on an error"}.get(status, status)
-        name = (a.name or (scopes.COORDINATOR_NAME if a.coordinator else None)) if a is not None else None
+        name = (a.name or (COORDINATOR_NAME if a.coordinator else None)) if a is not None else None
         target = (a.id if a is not None else None) or w.target
         lines: List[str] = []
         try:
@@ -201,7 +209,7 @@ class Watches:
         except Exception:  # noqa: BLE001 - told all the same, without it
             got = LatestTurn()
         if got.asked:
-            lines.append(f"It was asked: {reaching.clip(reaching.unwrapped(got.asked), reaching.SAID_CHARS)}")
+            lines.append(f"It was asked: {reaching.clip(messaging.unwrapped(got.asked), reaching.SAID_CHARS)}")
         if got.said:
             lines.append(f"It said last: {reaching.clip(got.said, reaching.SAID_CHARS)}")
         if w.note:
@@ -209,4 +217,88 @@ class Watches:
         self.deliver(g, self._watcher(w, g), messaging.update(w.id, target, name, how, "\n\n".join(lines)))
 
     def _mark(self, n: int, **values: Any) -> None:
-        kept_watches.mark(n, **values)
+        mark_watch(n, **values)
+
+
+# ---------------------------------------------------------------- the table
+
+SCHEMA = """CREATE TABLE IF NOT EXISTS watches (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_name   TEXT NOT NULL,
+    watcher      TEXT NOT NULL,
+    target       TEXT NOT NULL,
+    note         TEXT NOT NULL DEFAULT '',
+    created      REAL NOT NULL,
+    seen_running INTEGER NOT NULL DEFAULT 0,
+    fired        REAL NOT NULL DEFAULT 0,
+    outcome      TEXT
+)"""
+# a watch's group is followed by the watch itself (coordination's `_regrouped`: with its actors when both move, ended
+# when they part)
+db.table("watches", SCHEMA, merged=db.STAY)
+
+#: A watch's fields as the table names them, apart from its own names (the model's)
+COLUMNS = {"group": "group_name"}
+
+
+def _watch(r: sqlite3.Row) -> Watch:
+    return Watch(id=r["id"], group=r["group_name"], watcher=r["watcher"], target=r["target"], note=r["note"] or "",
+                 created=r["created"], seen_running=bool(r["seen_running"]), fired=r["fired"] or 0.0,
+                 outcome=r["outcome"])
+
+
+def _db() -> sqlite3.Connection:
+    return db.write("watches", rows=True)
+
+
+def add_watch(group: GroupId, watcher: str, target: str, note: str = "", seen_running: bool = False,
+        created: Optional[float] = None) -> int:
+    """A new watch, waiting -> its number."""
+    conn = _db()
+    try:
+        return int(conn.execute("INSERT INTO watches (group_name, watcher, target, note, created, seen_running) "
+                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            (group, watcher, target, note, time.time() if created is None else created,
+                             int(seen_running))).lastrowid or 0)
+    finally:
+        conn.close()
+
+
+def waiting_watches(watcher: Optional[str] = None) -> List[Watch]:
+    """The watches not yet told, oldest first: every one's, or `watcher`'s. [] while there is no database."""
+    if watcher is None and not db.exists():
+        return []
+    conn = _db()
+    try:
+        if watcher is None:
+            rows = conn.execute("SELECT * FROM watches WHERE fired = 0 ORDER BY id").fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM watches WHERE watcher = ? AND fired = 0 ORDER BY id",
+                                (watcher,)).fetchall()
+    finally:
+        conn.close()
+    return [_watch(r) for r in rows]
+
+
+def drop_watch(n: int, watcher: str) -> bool:
+    """`watcher`'s watch `n`, still waiting, dropped -> whether there was one."""
+    conn = _db()
+    try:
+        return conn.execute("DELETE FROM watches WHERE id = ? AND watcher = ? AND fired = 0", (n, watcher)).rowcount > 0
+    finally:
+        conn.close()
+
+
+def mark_watch(n: int, **values: Any) -> None:
+    """Watch `n` changed: `seen_running`, `fired`, `outcome`, `group` (the model's names)."""
+    if not values:
+        return
+    names = {COLUMNS.get(k, k): (int(v) if k == "seen_running" else v) for k, v in values.items()}
+    unknown = set(names) - {"group_name", "seen_running", "fired", "outcome", "note"}
+    if unknown:
+        raise ValueError(f"no such field of a watch: {', '.join(sorted(unknown))}")
+    conn = _db()
+    try:
+        conn.execute(f"UPDATE watches SET {', '.join(k + ' = ?' for k in names)} WHERE id = ?", (*names.values(), n))
+    finally:
+        conn.close()

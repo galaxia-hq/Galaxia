@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import livedocs  # noqa: E402
 from application_layer.testing import Platform, HomeBase, Panel  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 
 SHELF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "apps", "shelf")
 

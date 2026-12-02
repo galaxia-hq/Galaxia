@@ -18,7 +18,7 @@ import typing
 import unittest
 
 from galaxia.agents import api
-from galaxia.agents.api import declared
+from galaxia.agents.protocols import declared
 from galaxia.agents.model import errors, ports
 from galaxia.agents.protocols import agent_api as t
 from galaxia.agents.model.plain import plain, typed
@@ -295,7 +295,7 @@ class HeldToTheDataTest(unittest.TestCase):
         self.assertEqual(_said(answer), _plain(call.get("returns", "null")), f"{where}: its answer")
 
     def test_what_is_served_is_local_api_s_calls_as_the_data_declares_them(self):
-        from galaxia.agents.api.local import LocalAgentAPI
+        from galaxia.agents.service.handlers import LocalAgentAPI
         local = {n: f for n, f in inspect.getmembers(LocalAgentAPI, inspect.isfunction) if not n.startswith("_")}
         served = {n for n, c in DATA["calls"].items() if c.get("served", True)}
         self.assertEqual(set(local), served)
@@ -365,9 +365,9 @@ class HeldToTheDataTest(unittest.TestCase):
                     self.assertEqual(kind.__dataclass_params__.frozen, bool(described.get("frozen")))
 
     def test_the_model_s_records_cross_the_wire_whole(self):
-        """The model's records the view and api/local map to and from the wire's of the same names (api/local/ports.py,
-        organization.py's scopes): the same fields, in the same order, so the mapping (`plain`, then `typed`) loses
-        nothing."""
+        """The model's records the view and api/local map to and from the wire's of the same names
+        (service/handlers/ports.py, organization.py's scopes): the same fields, in the same order, so the mapping
+        (`plain`, then `typed`) loses nothing."""
         from galaxia.agents.model import scope
         for domain in (ports.App, ports.AppInstance, ports.AppAgent, ports.GroupMade, ports.AgentsMoved,
                        ports.GroupMerged, ports.Contributions, ports.ToolServer, ports.Hook, ports.PollerSpec,
@@ -421,7 +421,7 @@ class CallsTest(unittest.TestCase):
     def test_the_boundary_s_calls_are_the_loopback_s(self):
         """DESIGN.md's "The boundary": each call the application makes is one the loopback answers -- through JSON --
         but those it says are gone."""
-        from galaxia.agents.api import loopback
+        from galaxia.agents.protocols import loopback
         section = _design().split("## The boundary", 1)[1].split("\n## ", 1)[0]
         table = section.split("| Calls |", 1)[1].split("\n\n", 1)[0]
         named, gone = set(), set()
@@ -473,7 +473,7 @@ class AnswersTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.saved = ag_paths.TRACE_DIR, ag_paths.HOME, paths.GALAXIA
         homes.build(os.path.join(cls.tmp.name, "home"))
-        from galaxia.agents.api import local
+        from galaxia.agents.service import handlers as local
         cls.api = local.build(False)
 
     @classmethod

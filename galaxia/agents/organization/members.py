@@ -16,7 +16,7 @@ record is kept and nothing moves (`of` answers {}).
                     whether a group is an agent's on its own (`self:<channel>`); the group ag runs a write of
                     `group`'s under, and a session's process starts under: its own -- or, an agent on its own's, the
                     group it left (its latest record's `was`, else `under`) -- ag keeps a config for the home's groups
-    CHANGING, settled(seconds)   held while a change of groups is made (coordination/groups.py's `_whole`); a read of
+    CHANGING, settled(seconds)   held while a change of groups is made (organization/groups.py's `_whole`); a read of
                     the home waits for one, so none lists a change half made
 
 A database or table not there yet is nothing recorded; any other error (a database locked past its connection's
@@ -30,9 +30,10 @@ import threading
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, cast
 
 from galaxia.agents.context.settings import context as group_settings
-from galaxia.agents.store import merged as merges
+from galaxia.agents.organization import merged as merges
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
+from galaxia.core.log import writer
 
 from galaxia.core import home
 from galaxia.agents.model import event_types
@@ -176,10 +177,10 @@ def group_names(every: bool = False) -> List[str]:
                   and group_settings.group_exists(os.path.join(root, n[:-len(".toml")])))
 
 
-#: Held while a change of groups is made (coordination/groups.py's `_whole`): ag's records, the apps moved, the platform's own rows -- half a second,
-#: as an app's host moves it. A home read waits for it (`settled`: AgentAPI's `home_agents`), so none lists a change half
-#: made: an actor in its new group by ag's record, and in its old one too by its session's row (home.py's
-#: `_with_started`), still to move.
+#: Held while a change of groups is made (organization/groups.py's `_whole`): ag's records, the apps moved, the
+#platform's own rows -- half a second, : as an app's host moves it. A home read waits for it (`settled`: AgentAPI's
+#`home_agents`), so none lists a change half : made: an actor in its new group by ag's record, and in its old one too by
+#its session's row (home.py's : `_with_started`), still to move.
 CHANGING = threading.RLock()
 SETTLE_SECONDS = 10.0           # the most a home read waits for a change: one stuck, read all the same
 @contextlib.contextmanager
@@ -234,3 +235,13 @@ def launch_group(channel: str, group: GroupId) -> str:
             return str(was)
     names = group_names()
     return names[0] if names else group
+
+
+def insert(group: GroupId, events: List[Dict[str, Any]]) -> List[Optional[int]]:
+    """`events` put in in one insert, waited for -- each in the channel its own `properties` name -- under the group a
+    write of `group`'s runs under -> each one's row (None: stored already). RuntimeError if the log's writer did not
+    take them, in its words (the runtime's actions.py `insert` did it for organization until step 22.4a)."""
+    try:
+        return writer.insert(home.galaxia(), runs_under(group), events)
+    except (writer.NoLog, writer.NotWritten, ValueError) as exc:
+        raise RuntimeError(str(exc)) from None

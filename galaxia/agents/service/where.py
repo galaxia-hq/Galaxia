@@ -16,7 +16,6 @@ top of Galaxia's home (application_layer/server/galaxia_home.py: the layout), an
 """
 
 import os
-from typing import Optional
 
 from galaxia.core import home as _home
 

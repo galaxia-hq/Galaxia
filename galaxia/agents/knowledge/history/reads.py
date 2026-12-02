@@ -33,10 +33,11 @@ from typing import Any, Dict, List, Optional, Set
 from galaxia.agents.context import history as context_history
 from galaxia.agents.model.plain import NO_OBJECT, is_object
 from galaxia.agents.model.records import Typed
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import db as store, log as agent_log
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import db as store
+from galaxia.agents import log as agent_log
 from galaxia.core import home as paths
-from galaxia.agents.view import parts as view_parts
+from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.agents.model.agent import GroupId
 
 
@@ -256,7 +257,7 @@ LLM_SECONDS = 10.0          # how long the context model's call log is reused be
 
 class CallLog:
     """The context model's call log (`llm_calls`), read at most every LLM_SECONDS: polling reads it often. `changed`: a call
-    was logged (ag's notification), read again next time. One kept by the agent side (service.py's `build`)."""
+    was logged (ag's notification), read again next time. One kept by the agent side (service/process.py's `build`)."""
 
     def __init__(self):
         self.lock, self.at, self.calls = threading.Lock(), 0.0, []

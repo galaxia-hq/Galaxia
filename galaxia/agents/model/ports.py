@@ -10,8 +10,8 @@ groups merged or made), coordination makes its own change -- ag's records, its o
 application what happened (`groups_changed`): the application brings its own records along. An agent that never
 started, forgotten, is told of the same way (`agent_discarded`): the application lets go of its own records of it.
 
-The application hands one in when the agent layer is built (galaxia.agents.api.local's `build(..., application=...)`); the
-agent layer keeps it in its parts, and coordination and groups use it. Standard library only.
+The application hands one in when the agent layer is built (galaxia.agents.service.handlers's `build(...,
+application=...)`); the agent layer keeps it in its parts, and coordination and groups use it. Standard library only.
 
     Application         the interface (a Protocol)
     NoApplication       the agent layer with no application: no titles, nothing saved, no tasks, no apps; no notices
@@ -23,9 +23,9 @@ application turns its own refusals into it at its edge.
 
 These are the agent layer's own (the domain's): the application gives and takes AgentAPI's wire types of the same
 names (galaxia/agents/protocols/agent_api.py, generated), which api/local maps to and from these (its ports.py) -- in this
-process, and over the agent layer's socket (galaxia/agents/api/callbacks.py), each call the agent layer's call back to
-the application, its values in JSON. Each GroupChange names itself by its TAG, so that the other side knows which it
-is.
+process, and over the agent layer's socket (galaxia/agents/protocols/callbacks.py), each call the agent layer's call
+back to the application, its values in JSON. Each GroupChange names itself by its TAG, so that the other side knows
+which it is.
 """
 
 from dataclasses import dataclass, field

@@ -1,7 +1,7 @@
 """An event (DESIGN.md, "Step 20c": the domain): one row of the log, read -- its row, its type's name, when it was
 stored, the agent it belongs to (its `channel`), its payload, its readable text and the properties it carries -- and a
 new one to insert (NewEvent: its type by name, the store mapping it to the log's type id). The log is core's; the
-agent layer's store reads it (galaxia/agents/store/log.py, the reducer's tail), and the policy interface keeps its
+agent layer's store reads it (galaxia/agents/log.py, the reducer's tail), and the policy interface keeps its
 own shapes (ag_interface's Event, its type by id, and Row: the store translates). Standard library only."""
 
 from dataclasses import dataclass, field

@@ -1,6 +1,7 @@
-"""The agent layer's store (galaxia/agents/store/db.py): the agent layer's database, agent.db -- every table declared once, made at its first write and
-given its columns since, what each does when an actor moves group, a group is merged or an actor is discarded, and a
-locked database never read as nothing kept. (The application's own database: test_application_store.py.)"""
+"""The agent layer's store (galaxia/agents/db.py): the agent layer's database, agent.db -- every table declared once,
+made at its first write and given its columns since, what each does when an actor moves group, a group is merged or an
+actor is discarded, and a locked database never read as nothing kept. (The application's own database:
+test_application_store.py.)"""
 import os
 import re
 import sqlite3
@@ -10,10 +11,10 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from galaxia.agents.store import scopes  # noqa: E402
-from galaxia.agents.store import merged as merges  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
-from galaxia.agents.store import agents as agents_table  # noqa: E402
+from galaxia.agents.organization import kept_scopes as scopes  # noqa: E402
+from galaxia.agents.organization import merged as merges  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents.runtime import agents as agents_table  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

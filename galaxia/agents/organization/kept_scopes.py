@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, cast
 
 from galaxia.agents.model.scope import Scope
 
-from . import db
+from galaxia.agents import db
 
 TABLE = "scopes"
 SCHEMA = """CREATE TABLE IF NOT EXISTS scopes (

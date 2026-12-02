@@ -1,8 +1,8 @@
 """Chat's backend's view and a turn's files (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan") of a database
 at a moment, for the tests: the backend run in Node (its driver.ts), its pages and bodies answered here from the
-database by the agent layer's own reading (galaxia/agents/view/events.py, as AgentAPI's `events` and the system tier answer
-them, through JSON), and the agent's own now made as the home makes it (`agent_now`: status.py's `with_state` of the
-reducer replayed over the database and what is seen of the process).
+database by the agent layer's own reading (galaxia/agents/knowledge/history/events.py, as AgentAPI's `events` and the
+system tier answer them, through JSON), and the agent's own now made as the home makes it (`agent_now`: status.py's
+`with_state` of the reducer replayed over the database and what is seen of the process).
 
     backend = Backend()
     got = backend.view(conn, channel, session, at, mode="follow")      # the backend's (driver.ts's modes)
@@ -27,16 +27,16 @@ import time
 
 from galaxia.agents.harnesses import registry
 from galaxia.agents.protocols.agent_api import EventPage
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.store import home_reads
-from galaxia.agents.store.home_reads import AgentRead
-from galaxia.agents.view import agents as view_agents
-from galaxia.agents.view import status as view_status
-from galaxia.agents.view.records import Entry, wire
-from galaxia.agents.view import events
-from galaxia.agents.view import records as view_records
-from galaxia.agents.store import db as store
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.agents import home_reads
+from galaxia.agents.knowledge.agents.home_reads import AgentRead
+from galaxia.agents.knowledge.agents import agents as view_agents
+from galaxia.agents.knowledge.state import status as view_status
+from galaxia.agents.knowledge.agents.records import Entry, wire
+from galaxia.agents.knowledge.history import events
+from galaxia.agents.knowledge.agents import records as view_records
+from galaxia.agents import db as store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKEND = os.path.join(ROOT, "apps", "chat", "backend")
@@ -49,7 +49,7 @@ OWN = ("version", "_took")
 def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str = "g") -> dict:
     """The agent's own now, as AgentAPI's agent_now (status.py's `with_state` of its record) makes it -- of the reducer
     replayed over `conn` (follow.py's `replayed`) and what is seen of its process, the session's row `session`."""
-    from galaxia.agents.state import follow
+    from galaxia.agents.knowledge.state import follow
     state = follow.replayed(conn, [channel], registry.info).get(channel) if conn is not None and agent_log.CHANNEL in \
         agent_log.columns(conn, "events") else None
     from session_rows import listed

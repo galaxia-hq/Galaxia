@@ -20,16 +20,16 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
 from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.api.local import app_events as local_app_events  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers import app_events as local_app_events  # noqa: E402
 from application_layer.server import (access, app_agents, own_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
                           server, task_links, tool_gateway)
-from galaxia.agents.coordination import groups  # noqa: E402
-from galaxia.agents.store import groups as store_groups
-from galaxia.agents.view import files  # noqa: E402
+from galaxia.agents.organization import groups  # noqa: E402
+from galaxia.agents.organization import members as store_groups
+from galaxia.agents.knowledge.history import files  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402

@@ -18,14 +18,15 @@ from application_layer.server import app_host, application_side, own_agents, sav
 from galaxia.agents.api import Refused
 from galaxia.agents.model.ports import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,
                                               GroupMerged, NoApplication)
-from galaxia.agents.coordination import groups
-from galaxia.agents.coordination import actors as coordination
-from galaxia.agents.view import actors as view_actors  # noqa: E402
-from galaxia.agents.coordination import reach as crew_reach  # noqa: E402
+from galaxia.agents.organization import groups
+from galaxia.agents.service import actors as coordination
+from galaxia.agents.service import listing as view_actors  # noqa: E402
+from galaxia.agents.organization import reach as crew_reach  # noqa: E402
 from application_layer.server.folders import in_groups as folders  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
-from galaxia.agents.store import agents as agents_table  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents.runtime import agents as agents_table  # noqa: E402
+from galaxia.agents.runtime.part import RUNTIME  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 # the homes of the groups' and the coordination's tests, borrowed: their classes are not named in this module, so their
 # own tests run in theirs only
@@ -127,7 +128,7 @@ class FakeSideGroupsTest(unittest.TestCase):
     def setUp(self):
         self.home_set_up()
         self.fake = FakeApplication()
-        self.changes = groups.Groups(self.fake)
+        self.changes = groups.Groups(self.fake, RUNTIME)
 
     def started_here(self, channel):
         """`channel`, of group a, a session the agent layer started (an app's own agent, as the application's side
@@ -155,7 +156,7 @@ class FakeSideGroupsTest(unittest.TestCase):
         self.assertEqual(self.rows("saved"), [("a", "c1")])                 # the application's own: left to it
 
     def test_a_split_tells_of_the_group_made_before_what_moved_into_it(self):
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             got = self.changes.split("a", ["c1"], "Work: notes")
         made, moved = self.fake.told
         self.assertEqual(made, GroupMade(group="Work_notes", title="Work: notes"))
@@ -317,7 +318,7 @@ class RealSideTest(unittest.TestCase):
         folders.file("a", ["c1", "c3"], work)
         tid = tasks.add("a", "c1", ["c3"])
         seen.look([["a", "c1", 5.0], ["a", "c3", 6.0]])
-        with unittest.mock.patch.object(groups.sessions, "new_group", side_effect=self.made):
+        with unittest.mock.patch.object(sessions, "new_group", side_effect=self.made):
             got = self.changes.split("a", work)
         self.assertEqual(got["group"], "Work_notes")
         self.assertEqual(titles.stored(), {"Work_notes": "Work: notes"})
@@ -336,7 +337,7 @@ class RealSideTest(unittest.TestCase):
             conn.execute("INSERT INTO sessions (session_id, group_name, harness, cwd, permission_mode, created_at, status) "
                          "VALUES ('c1', 'a', 'claude', '/', 'auto', 'now', 'idle')")
         conn.close()
-        groups.Groups(NoApplication()).move("a", "b", ["c1", "c3"])
+        groups.Groups(NoApplication(), RUNTIME).move("a", "b", ["c1", "c3"])
         self.assertEqual([r.agent.group for r in sessions.stored()], ["b"])   # its session: the agent layer's
         self.assertEqual((self.rows("saved"), seen.stored(), tasks.stored()["a"]["tasked"]),
                          ([("a", "c1")], {"a": {"c1": 5.0}}, {"c1": tid, "c3": tid}))   # the application's: as they were

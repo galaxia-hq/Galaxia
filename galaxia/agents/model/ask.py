@@ -18,6 +18,9 @@ from .agent import HarnessName
 from .plain import new_dict, new_list
 
 QUESTION, PLAN, PERMISSION = "question", "plan", "permission"
+#: A permission dialog shown with none recorded this long: what its screen shows is what it asks (the runtime's `shown`,
+#: knowledge's status.py `shown_ask`) -- its hook, where it calls one, records it sooner.
+SHOWN_SECONDS = 1.0
 DIALOG = "dialog"                # an ask only a terminal's screen shows (status.py's `shown_ask`): one of its options
 
 
@@ -69,3 +72,11 @@ class Choice:
         """A menu's option picked: its place, from 0 (None: none given, or not a whole number)."""
         place = self.given.get("pick")
         return place if isinstance(place, int) and not isinstance(place, bool) else None
+
+
+def recorded(result: Optional[str], expect: List[str]) -> Optional[bool]:
+    """Whether the harness's result for the call (None: none yet) holds every expected string -- what an answer typed
+    from the page became (the home read's; the runtime's answers.py has its own copy until step 22.5)."""
+    if result is None:
+        return None
+    return all(e in result for e in expect)

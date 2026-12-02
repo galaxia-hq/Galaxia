@@ -21,10 +21,12 @@ import sqlite3
 import time
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from galaxia.agents.model.agent import Agent, RunPhase, DEFAULT_HARNESS, GroupId, HarnessName
+from galaxia.agents.model.agent import Agent, RunPhase, GroupId
+from galaxia.agents.model.agent import aliases as aliases, harness_of as harness_of, named as named  # (the model's)
 from galaxia.agents.model.roles import kept
 
-from . import db, groups, scopes
+from galaxia.agents import db
+from galaxia.agents.organization import members as groups, kept_scopes as scopes
 from galaxia.core import home
 
 TABLE = "sessions"
@@ -66,15 +68,6 @@ def _stays(conn: sqlite3.Connection, group: GroupId, to: str, actors: Sequence[s
 
 
 db.table(TABLE, SCHEMA, added=ADDED, on_added=_added, actor="session_id", merged=db.MOVE, on_move=_stays)
-
-
-def harness_of(recorded: Optional[str]) -> HarnessName:
-    """An agent's harness as the store gives it: the one its row or its log records -- the default (the model's
-    DEFAULT_HARNESS) where nothing does, an agent from before the harness was recorded having been Claude Code's. The one
-    place an agent's harness is defaulted: its Agent made of its row (`_agent`), of its log (agent_records.py's
-    `agent_harness`), and the rules a channel's events are read by where its log names none (the view's, the
-    reducer's)."""
-    return HarnessName(recorded) if recorded else DEFAULT_HARNESS
 
 
 def _agent(row: sqlite3.Row, recorded: Dict[str, Optional[str]]) -> Agent:
@@ -181,30 +174,6 @@ def discard(conn: sqlite3.Connection, agent: Agent) -> None:
     (db.py's `discard_actor`, by the group its row names) and its scope (scopes.py)."""
     db.discard_actor(conn, agent.started_in, agent.id)
     scopes.forget(conn, agent.id)
-
-
-def aliases(agents: Iterable[Agent]) -> Dict[str, str]:
-    """{the id an agent was started under: its id} of the `agents` that have one (`started_as`: a codex session's
-    thread, as it was first named)."""
-    return {a.started_as: a.id for a in agents if a.started_as}
-
-
-def named(agents: Sequence[Agent], ref: str, known: Iterable[str] = (),
-          start: bool = True) -> Tuple[Optional[Agent], bool]:
-    """The agent of `agents` (those the store keeps, as the registry lists them) the id `ref` names -- the one rule for
-    every match of an agent by its id (DESIGN.md, "Step 20c"): a whole id, or the id one was started under; else, `ref`
-    a whole id among `known` (agents seen in the log, not run here), none of the sessions; only then, `start`, the
-    start of one agent's id (or of the id it was started under), where it names that one alone (`galaxia actors --as
-    <start>`). -> (the agent, or None; whether `ref` was found whole -- among `agents` or `known`)."""
-    whole = next((a for a in agents if ref in (a.id, a.started_as)), None)
-    if whole is not None:
-        return whole, True
-    if ref in set(known):
-        return None, True
-    if not start or not ref:
-        return None, False
-    some = [a for a in agents if a.id.startswith(ref) or (a.started_as or "").startswith(ref)]
-    return (some[0] if len(some) == 1 else None), False
 
 
 def as_json(agent: Agent) -> str:

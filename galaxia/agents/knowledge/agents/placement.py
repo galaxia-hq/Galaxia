@@ -2,7 +2,7 @@
 of them, and kept, so every part of the platform that asks reads the same answer.
 
     groups    {channel: its group}, as its latest `group` record names it: the store's record of a group's members
-              (galaxia/agents/store/groups.py), read with the rest
+              (galaxia/agents/organization/members.py), read with the rest
     apps      {instance: its group}: opened in it (`app_opened`), or moved to it since (`app_regrouped`), as the app
               host reads them
     changed   {group: when what it holds last changed}: the latest `group` record naming it, as where something went
@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from galaxia.agents.store import groups as group_records
+from galaxia.agents.organization import members as group_records
 from galaxia.core import home
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.model import event_types

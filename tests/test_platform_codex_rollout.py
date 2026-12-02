@@ -24,13 +24,13 @@ from galaxia.agents.context.store import schema  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.store import agent_records
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import parts as view_parts
-from galaxia.agents.view import status as view_status
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.history import parts as view_parts
+from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
-from galaxia.agents.state import follow  # noqa: E402
-from galaxia.agents.state import step as reducer  # noqa: E402
+from galaxia.agents.knowledge.state import follow  # noqa: E402
+from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
 from galaxia.agents.harnesses.codex import record as codex_rules_record
@@ -158,7 +158,7 @@ class RolloutBase(unittest.TestCase):
         return agent_records.record_of(self.db, THREAD)
 
     def state(self):
-        """The thread's state, as the reducer has it from what its record says (galaxia/agents/state)."""
+        """The thread's state, as the reducer has it from what its record says (galaxia/agents/knowledge/state)."""
         return follow.replayed(self.db, {THREAD}).get(THREAD) or reducer.fresh(THREAD)
 
     def stopped(self, since):

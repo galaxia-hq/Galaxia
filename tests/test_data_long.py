@@ -17,8 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
 import chat_replay  # noqa: E402
 
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import log as agent_log  # noqa: E402
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import log as agent_log  # noqa: E402
 
 
 def setUpModule():
@@ -37,7 +37,7 @@ class LongSession(unittest.TestCase):
         import long_session
         from galaxia.agents.context import home as ag_home
         from galaxia.agents.context.store import paths
-        from galaxia.agents.api import where
+        from galaxia.agents.service import where
         cls.tmp = tempfile.mkdtemp(prefix="chat-long-")
         home = os.path.join(cls.tmp, "made")
         was = paths.HOME, paths.TRACE_DIR, where.home()

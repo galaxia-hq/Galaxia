@@ -17,16 +17,15 @@ Transitional calls (DESIGN.md's table), what today's routes answer until the sta
 import contextlib
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from galaxia.agents.coordination import groups as today_groups
-from galaxia.agents.runtime import sessions
 
 from galaxia.agents.model.errors import Invalid, NotFound, Refused
 from galaxia.agents.protocols.agent_api import AgentId, Covering, Scope, Version
+from galaxia.agents.protocols.organization import GroupChanges
 from galaxia.agents.model import scope as domain_scope
 from galaxia.agents.model.plain import plain
 from galaxia.agents.model.agent import GroupId
-from .parts import AgentParts
-from .today import today_errors
+from galaxia.agents.service.handlers.parts import AgentParts
+from galaxia.agents.service.handlers.today import today_errors
 
 
 @contextlib.contextmanager
@@ -49,9 +48,9 @@ class OrganizationCalls:
     parts: AgentParts
     _version: Callable[[], Version]                         # LocalAgentAPI's
 
-    def _groups(self) -> today_groups.Groups:
-        """The changes of groups, with the application's side the parts hold."""
-        return today_groups.Groups(self.parts.application)
+    def _groups(self) -> GroupChanges:
+        """The changes of groups, with the application's side the parts hold and execution's facts."""
+        return self.parts.organization.group_changes(self.parts.application, self.parts.runtime)
 
     # -- groups --------------------------------------------------------------------------------------------------------
 
@@ -62,7 +61,7 @@ class OrganizationCalls:
         differs -- and the list rung (groups.py's `make`)."""
         if not as_title:
             with _refused():
-                made = sessions.new_group(name)
+                made = self.parts.runtime.new_group(name)
             return {"group": made["name"], "title": made["name"]}
         with _refused():
             made = self._groups().make(name)
@@ -133,7 +132,7 @@ class OrganizationCalls:
         """The coordinator agents whose scopes cover the agent, the nearest first (the smallest scope; of two equal ones,
         the older coordinator agent's) -- a coordinator agent's, those whose scopes include its own."""
         coordination = self._coordination()
-        rows = self.parts.sessions.list()
+        rows = self.parts.execution.list()
         sc = coordination.scopes(rows)
         if agent in sc.rows:
             over = sc.above(agent)

@@ -1,7 +1,8 @@
-"""LocalAgentAPI's history calls (galaxia/agents/api/local/history.py): each answers what the view's function does -- the
-reads of a group's log (galaxia/agents/view/: events.py's, reads.py's, group.py's, tasks.py's, files.py's), a group with no log's error
-included -- ag asked to build an agent's history (runtime/builds.py), the group's model asked of a prompt as a job
-(runtime/jobs.py), and their errors as AgentAPI's. The routes answer what the calls do."""
+"""LocalAgentAPI's history calls (galaxia/agents/service/handlers/history.py): each answers what the view's function
+does -- the reads of a group's log (galaxia/agents/knowledge/: events.py's, reads.py's, group.py's, tasks.py's,
+files.py's), a group with no log's error included -- ag asked to build an agent's history (runtime/builds.py), the
+group's model asked of a prompt as a job (runtime/jobs.py), and their errors as AgentAPI's. The routes answer what the
+calls do."""
 import json
 import os
 import sqlite3
@@ -17,13 +18,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.runtime import builds  # noqa: E402
-from galaxia.agents.view import events as view_events
-from galaxia.agents.view import reads as view_reads
+from galaxia.agents.knowledge.history import events as view_events
+from galaxia.agents.knowledge.history import reads as view_reads
 from galaxia.agents.runtime import jobs  # noqa: E402
-from galaxia.agents.view import files, group as group_view, parts, tasks as view_tasks  # noqa: E402
+from galaxia.agents.knowledge.history import files, group as group_view, parts, tasks as view_tasks  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.api import NotFound, Refused  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_files import asked, call, result, said  # noqa: E402
 from test_platform_history import HistoryBase  # noqa: E402

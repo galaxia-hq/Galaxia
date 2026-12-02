@@ -89,7 +89,7 @@ def _url(host: str, port: int) -> str:
 def _env(home: str) -> Dict[str, str]:
     """What the services run in: this command's environment less what ties it to an agent (or to another supervisor),
     the home named (core/services' `environment` puts this Galaxia first on PYTHONPATH)."""
-    from galaxia.agents.api import environment
+    from galaxia.agents.service import environment
     from galaxia.core.clients import supervisor as sv
     env = sv.without_own(environment.without_agent())
     env["GALAXIA_HOME"] = home
@@ -118,7 +118,7 @@ def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optio
 def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port: int = 4200,
              passed: Optional[List[str]] = None, cwd: str = "", env: Optional[Dict[str, str]] = None) -> List[Any]:
     """The home's services, as each layer declares them (module doc), in the order `galaxia start` takes them."""
-    from galaxia.agents import service as agents
+    from galaxia.agents.service import process as agents
     from galaxia.agents.context import service as context
     from galaxia.core.log import service as log
     return [log.declared(), agents.declared(live_updates), context.declared(home=home),
@@ -133,7 +133,7 @@ def _declared_named(home: str, name: str) -> Any:
 
 
 def agents_spec(home: str, env: Dict[str, str], cwd: str, live_updates: bool = True) -> dict:
-    from galaxia.agents import service as agents
+    from galaxia.agents.service import process as agents
     from galaxia.core import services
     return services.spec(agents.declared(live_updates), home, env, cwd)
 
@@ -206,7 +206,7 @@ def _answers(client: Any, url: str, spec: dict, wait: float = START_WAIT) -> boo
 
 
 def start(home: str, rest: List[str]) -> int:
-    from galaxia.agents.api import daemon as agent_service
+    from galaxia.agents.service import files as agent_service
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     host, port, opened, passed = _options(rest)
@@ -313,7 +313,7 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
                 if not _restart_web(client, home, env, host, port, opened):
                     code = 1
             elif name == "agents":
-                from galaxia.agents import service as agents
+                from galaxia.agents.service import process as agents
                 listed = _listed(client, agents.NAME)
                 live = ((listed or {}).get("labels") or {}).get("live_updates") is not False
                 got = services.restart(agents.declared(live), home, client, env, cwd, wait=AGENTS_WAIT)

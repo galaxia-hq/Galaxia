@@ -24,8 +24,8 @@ cannot be a key.
                 get_build, get_built_through, is_joinable; get_basis, is_waiting, is_join
     boundaries  claim_boundary, record_boundary, get_boundary_verdict, has_checked_since
 
-The platform's views read these tables by SQL (History's tasks and builds: galaxia/agents/view/), so their names and
-columns are kept as they are until the views ask through a declared contract (DESIGN.md, "Step 22").
+The platform's views read these tables by SQL (History's tasks and builds: galaxia/agents/knowledge/), so their names
+and columns are kept as they are until the views ask through a declared contract (DESIGN.md, "Step 22").
 """
 
 import json

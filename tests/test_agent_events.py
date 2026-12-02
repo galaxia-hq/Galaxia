@@ -1,8 +1,9 @@
-"""An agent's events as AgentAPI's `events` answers them (DESIGN.md, "Step 11b: the plan"; galaxia/agents/view/events.py):
-a page from a cursor, a range, some types, from its latest turns on; every event once, in order, as rows are stored
-between pages; each body past the preview cut, where told, and fetched whole by `event_body`; the events withdrawn and
-the model calls beside them; the first read of a long session its latest turns' rows, whatever else the database
-holds -- and `agent_now`, the agent's record as the home lists it, through JSON as over the socket."""
+"""An agent's events as AgentAPI's `events` answers them (DESIGN.md, "Step 11b: the plan";
+galaxia/agents/knowledge/history/events.py): a page from a cursor, a range, some types, from its latest turns on; every
+event once, in order, as rows are stored between pages; each body past the preview cut, where told, and fetched whole by
+`event_body`; the events withdrawn and the model calls beside them; the first read of a long session its latest turns'
+rows, whatever else the database holds -- and `agent_now`, the agent's record as the home lists it, through JSON as over
+the socket."""
 import dataclasses
 import json
 import os
@@ -18,10 +19,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pro
 from joined import joined  # noqa: E402
 from galaxia.agents.protocols.agent_api import AgentNow, ContextSize, EventPage, StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.store import agent_records
-from galaxia.agents.view import parts as view_parts
-from galaxia.agents.view import events  # noqa: E402
-from galaxia.agents.view import records as view_records  # noqa: E402
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.history import parts as view_parts
+from galaxia.agents.knowledge.history import events  # noqa: E402
+from galaxia.agents.knowledge.agents import records as view_records  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402
 
 
@@ -56,7 +57,7 @@ class LongSession(unittest.TestCase):
         import long_session
         from galaxia.agents.context import home as ag_home
         from galaxia.agents.context.store import paths
-        from galaxia.agents.api import where
+        from galaxia.agents.service import where
         cls.tmp = tempfile.mkdtemp(prefix="agent-events-")
         home = os.path.join(cls.tmp, "made")
         was = paths.HOME, paths.TRACE_DIR, where.home()
@@ -307,8 +308,8 @@ class AgentNowTest(HomeBase):
 
     def setUp(self):
         super().setUp()
-        from galaxia.agents.api import loopback
-        from galaxia.agents.api.local import AgentParts, LocalAgentAPI
+        from galaxia.agents.protocols import loopback
+        from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI
         self.local = LocalAgentAPI(AgentParts(sessions=None, hub=None))
         self.api = loopback.Loopback(self.local)
 

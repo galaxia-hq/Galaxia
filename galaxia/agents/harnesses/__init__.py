@@ -52,7 +52,7 @@ from what was printed to it (Screen): what each harness's `box` reads to tell wh
 keys.
  A new harness is a folder here with its class, and its line in HARNESSES (or a class of the user's own, named by its
 section of config.toml, `class = "file.py:Class"`: the registry's, in every process). Each class's `own_folders` are
-what the agent layer leaves out of a session's work (galaxia/agents/view/calls.py's HARNESS_FOLDERS).
+what the agent layer leaves out of a session's work (galaxia/agents/knowledge/history/calls.py's HARNESS_FOLDERS).
 
 | harness | type | what the launch does | group | channel | the context model's own messages arrive as | turned off | token counts |
 |---|---|---|---|---|---|---|---|

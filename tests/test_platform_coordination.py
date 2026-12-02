@@ -1,8 +1,9 @@
-"""Actors talking to one another and the gatherer agent (galaxia/agents/coordination/, and the view's actors.py): the envelope a
-message goes in, the gatherer agent's role and instructions as its sessions are run with them, what `galaxia actors` asks
-(galaxia/cli/actors.py) and how the platform answers -- each message typed to its receiver as Chat sends one, here to the
-fake ag of test_platform_sessions -- and the watches that tell an actor when another's turn is over. The gatherer's
-actors are given by the test (`agents`), as the view would read them; one test reads them from a real gatherer."""
+"""Actors talking to one another and the gatherer agent (galaxia/agents/organization/, and the view's actors.py): the
+envelope a message goes in, the gatherer agent's role and instructions as its sessions are run with them, what `galaxia
+actors` asks (galaxia/cli/actors.py) and how the platform answers -- each message typed to its receiver as Chat sends
+one, here to the fake ag of test_platform_sessions -- and the watches that tell an actor when another's turn is over.
+The gatherer's actors are given by the test (`agents`), as the view would read them; one test reads them from a real
+gatherer."""
 import dataclasses
 import io
 import json
@@ -22,30 +23,31 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.base import Box  # noqa: E402
 from galaxia.cli import actors as cli  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
 from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
-from galaxia.agents.coordination import groups
-from galaxia.agents.coordination import actors as coordination
-from galaxia.agents.coordination import messages as crew_messages
-from galaxia.agents.coordination import reach as crew_reach
-from galaxia.agents.coordination import scopes
-from galaxia.agents.coordination import watches as crew_watches
+from galaxia.agents.organization import groups
+from galaxia.agents.service import actors as coordination
+from galaxia.agents.service import messages as crew_messages
+from galaxia.agents.organization import reach as crew_reach
+from galaxia.agents.organization import roles, scopes
+from galaxia.agents.service import guide
+from galaxia.agents.service import watches as crew_watches
 from galaxia.agents.runtime import actions
 from galaxia.core import home
-from galaxia.agents.view import actors as view_actors  # noqa: E402
+from galaxia.agents.service import listing as view_actors  # noqa: E402
 from application_layer.server.folders import actors as folder_actors, coordinators, kept  # noqa: E402
 from application_layer.server.folders import in_groups as folders, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders import tree as folder_tree  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.store import groups as store_groups
-from galaxia.agents.view import placement
-from galaxia.agents.view import events as view_events
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import files  # noqa: E402
+from galaxia.agents.organization import members as store_groups
+from galaxia.agents.knowledge.agents import placement
+from galaxia.agents.knowledge.history import events as view_events
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.history import files  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.api import Refused, Scope  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.view.agents import session_of  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed, Running  # noqa: E402
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn  # noqa: E402
 from test_platform_sessions import FAKE_AG, SessionsBase  # noqa: E402
@@ -125,7 +127,7 @@ class InstructionsTest(unittest.TestCase):
 
     def test_a_coordinator_agent_is_told_its_folder_and_the_commands(self):
         with unittest.mock.patch.object(store_groups, 'group_names', return_value=["making_ag"]):
-            text = scopes.instructions("making_ag", "c0ffee00-1")
+            text = guide.instructions("making_ag", "c0ffee00-1")
         self.assertIn('# You are a coordinator agent, over "making_ag"', text)
         self.assertIn("The user started you over the group making_ag", text)
         self.assertIn("requests the user made to the actors of the group making_ag", text)
@@ -139,13 +141,13 @@ class InstructionsTest(unittest.TestCase):
         import tempfile
         from galaxia.core import home
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.multiple(home, HOME=tmp, GALAXIA=tmp):
-            with open(scopes.INSTRUCTIONS) as fh:
+            with open(guide.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
-            self.assertIn('You are a coordinator agent, over "g"', scopes.instructions("g"))
+            self.assertIn('You are a coordinator agent, over "g"', guide.instructions("g"))
             os.makedirs(os.path.join(tmp, "agents"))                                  # the agent layer's own folder
             with open(os.path.join(tmp, "agents", "coordinator.md"), "w") as fh:
                 fh.write("Coordinate {gatherer}.")
-            self.assertEqual(scopes.instructions("t1"), "Coordinate t1.")       # read anew: no restart
+            self.assertEqual(guide.instructions("t1"), "Coordinate t1.")       # read anew: no restart
 
     def test_every_actor_is_told_of_the_others_and_of_the_gatherer_agent(self):
         from galaxia.agents.context.policies.proactive_context_manager.config import ProactiveContextManagerConfig
@@ -234,7 +236,7 @@ class CoordinationTest(CoordinationBase):
     def test_ids_are_shown_whole_as_codex_actors_started_together_share_their_first_characters(self):
         x, y = "01a180e2-c53a-7d52-bdea-9cbb744b46b6", "01a180e2-c54d-73a3-91f6-6a7567a8d050"     # codex threads, a second apart
         agents = [HomeAgent(id=c, harness="codex", cwd="/w", status=status_words.IDLE) for c in (x, y)]
-        self.assertEqual([self.coordination.reacher.shown(a)["id"] for a in agents], [x, y])
+        self.assertEqual([view_actors.as_shown(a)["id"] for a in agents], [x, y])
         self.assertEqual(crew_messages.opened(crew_messages.envelope({"kind": "actor", "id": x, "name": None}, "pong"))["id"], x)
         with self.assertRaisesRegex(crew_reach.CoordinationError, "starts 2 actors' ids"):
             self.coordination.reacher.find("g", x[:8], agents)
@@ -293,7 +295,7 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual(got["to"]["id"], row["session_id"])
         log = self.until(lambda: [x for x in self.agent_log(row["session_id"]) if "argv" in x])[0]
         i = log["argv"].index("--append-system-prompt")
-        self.assertEqual(log["argv"][i + 1], scopes.instructions("g", row["session_id"]))
+        self.assertEqual(log["argv"][i + 1], guide.instructions("g", row["session_id"]))
         self.assertEqual(log["actor"], row["session_id"])                          # who it is, for its own `galaxia actors`
         sent = self.until(lambda: self.messages(row["session_id"]))
         self.assertEqual(crew_messages.opened(sent[0])["from"], "actor")
@@ -345,7 +347,8 @@ class CoordinationTest(CoordinationBase):
         """Codex picks its thread's id at its first call, but its session is kept under the platform's id from that call
         on (`ag --channel`): its name goes into that channel at once, as a Claude Code actor's does."""
         named = []
-        with unittest.mock.patch.object(coordination, '_name_it', lambda g, channel, name: named.append((g, channel, name))):
+        with unittest.mock.patch.object(coordination, '_name_it',
+                                        lambda o, g, channel, name: named.append((g, channel, name))):
             mine = self.coordination.new(self.a, "Write the tests.", name="Tests")["actor"]["channel"]
             codex = self.coordination.new(self.a, "Port the parser.", harness="codex",
                                           name="Parser")["actor"]["channel"]
@@ -370,7 +373,7 @@ class CoordinationTest(CoordinationBase):
         os.environ[app_host.PATH_ENV] = os.pathsep.join([os.path.join(ROOT, "tests", "apps"), more])
         self.addCleanup(lambda: os.environ.pop(app_host.PATH_ENV, None) if was is None
                         else os.environ.update({app_host.PATH_ENV: was}))
-        from galaxia.agents.view import feed                  # its AgentAPI's: the test's sessions, as the server's are
+        from galaxia.agents.knowledge import feed                  # its AgentAPI's: the test's sessions, as the server's are
         h = app_host.AppHost(0, write=lambda *a, **k: None,
                              agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=feed.Hub())))
         self.addCleanup(h.close)
@@ -598,11 +601,11 @@ class NodesTest(CoordinationBase):
         put, marked = [], []
         record = lambda g, ch, ev, wait=False: marked.append((ch, ev[0]["payload"]))  # noqa: E731
         with unittest.mock.patch.object(home, "merged", return_value=True), \
-                unittest.mock.patch.object(actions, "insert", side_effect=lambda g, ev: put.append((g, ev))), \
+                unittest.mock.patch.object(store_groups, "insert", side_effect=lambda g, ev: put.append((g, ev))), \
                 unittest.mock.patch.object(actions, "record", side_effect=record), \
                 unittest.mock.patch.object(store_groups, "runs_under", return_value="g"), \
                 unittest.mock.patch.object(sessions.home, "db_path", return_value=__file__), \
-                unittest.mock.patch.object(coordination, '_role_in', return_value=None):
+                unittest.mock.patch.object(roles, 'recorded', return_value=None):
             row = self.start_crew(f"groups:{self.research}")
         self.assertEqual((row["gatherer"], row["over"], row["role"]),
                          (f"self:{row['session_id']}", f"groups:{self.research}", sessions.COORDINATOR))
@@ -625,7 +628,7 @@ class NodesTest(CoordinationBase):
         with unittest.mock.patch.object(actions, "record", side_effect=record), \
                 unittest.mock.patch.object(store_groups, "runs_under", return_value="g"), \
                 unittest.mock.patch.object(sessions.home, "db_path", return_value=__file__), \
-                unittest.mock.patch.object(coordination, '_role_in', return_value=None):
+                unittest.mock.patch.object(roles, 'recorded', return_value=None):
             self.coordination._mark_roles()
             self.coordination._mark_roles()                                                  # the same: nothing new
             gatherer_folders.file(["h"], None)                                        # h taken out of Research,
@@ -677,13 +680,13 @@ class NodesTest(CoordinationBase):
     def test_its_instructions_name_its_folder(self):
         on_editor = self.over(f"folder:{self.editor}")
         on_research = self.over(f"groups:{self.research}")
-        with unittest.mock.patch.object(scopes, 'INSTRUCTIONS', os.path.join(self.tmp.name, "i.md")):
-            with open(scopes.INSTRUCTIONS, "w") as fh:
+        with unittest.mock.patch.object(guide, 'INSTRUCTIONS', os.path.join(self.tmp.name, "i.md")):
+            with open(guide.INSTRUCTIONS, "w") as fh:
                 fh.write("over {over}: {over_long}; shown {reads}{across}; paths {paths}; you {id}")
-            self.assertEqual(scopes.instructions("g", on_editor),
+            self.assertEqual(guide.instructions("g", on_editor),
                              'over "g/Editor": the scope Editor, in the group g; shown the group g; paths from your '
                              f"scope down (`Plots`, a folder in it); you {on_editor}")
-            self.assertEqual(scopes.instructions(f"self:{on_research}", on_research),
+            self.assertEqual(guide.instructions(f"self:{on_research}", on_research),
                              'over "Research": the scope Research, which holds the groups g and h; shown the '
                              "groups g and h, across the groups in it; paths with the group's name (`paper/Figures`); "
                              f"you {on_research}")
@@ -1025,9 +1028,10 @@ class RealGathererTest(unittest.TestCase):
                 "answer": None, "typed": None, "fullscreen": False, "pid": None, "since": None}
 
     def test_a_coordinator_agent_is_named_after_its_group_and_the_others_as_they_were(self):
+        given = view_home.Given(coordinator_names=scopes.names)     # each named after its scope, as the service wires it
         got = {a["channel"]: a for a in view_home.group_agents("g", [Listed(Agent.from_session(self.row(c, role)), Running())
                                                                      for c, role in (("c1", sessions.COORDINATOR),
-                                                                                     ("new", None))])}
+                                                                                     ("new", None))], given)}
         self.assertEqual(set(got), {"c1", "c2", "new"})                           # one with no message yet too
         self.assertEqual((got["c1"]["role"], got["c1"]["name"]), (sessions.COORDINATOR, {"text": "g coordinator", "by": "platform"}))
         self.assertNotIn("role", got["c2"])

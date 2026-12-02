@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.harnesses.base import Box  # noqa: E402
 from galaxia.agents.runtime import registry, runner, sessions  # noqa: E402
-from galaxia.agents.view.agents import session_of  # noqa: E402
+from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 
 

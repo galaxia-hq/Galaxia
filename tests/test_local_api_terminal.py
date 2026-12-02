@@ -1,5 +1,5 @@
-"""An agent's terminal through AgentAPI (galaxia/agents/api/local/terminal.py): opened, typed into, resized, and what it
-prints read by where it ends -- each done with today's sessions.py, its refusals AgentAPI's -- and the routes of
+"""An agent's terminal through AgentAPI (galaxia/agents/service/handlers/terminal.py): opened, typed into, resized, and
+what it prints read by where it ends -- each done with today's sessions.py, its refusals AgentAPI's -- and the routes of
 api/terminal.py, which call them, answering and streaming as they did before. A fake ag runs in each terminal
 (test_platform_sessions.py's); no real agent runs."""
 
@@ -19,13 +19,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.api import Invalid, Refused  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.view import feed  # noqa: E402
+from galaxia.agents.knowledge import feed  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
 

@@ -18,10 +18,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from application_layer.server import models, server, sync  # noqa: E402
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import home_index  # noqa: E402
-from galaxia.agents.view import feed  # noqa: E402
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.agents import home_index  # noqa: E402
+from galaxia.agents.knowledge import feed  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.utils.processes import recorded  # noqa: E402
 from channels import ch  # noqa: E402
@@ -313,7 +313,7 @@ class KeptTest(HomeBase):
     def test_a_database_made_again_is_read_from_its_start(self):
         self.home()
         conn = self.m._conn("g")
-        from galaxia.agents.store import db as agent_store
+        from galaxia.agents import db as agent_store
         reader = agent_store.group_db("g")                     # the log, as the home reads it: its index's
         self.addCleanup(reader.close)
         index = home_index.of(reader)

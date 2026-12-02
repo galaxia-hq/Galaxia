@@ -1,7 +1,7 @@
 """An agent's state (DESIGN.md, "Step 20c": the domain): what an agent is doing (its status), what it waits on the
 person for (an Ask, of an AskKind, with its Options), its calls failing (Failing), the background tasks it went on
 without (BackgroundTask), how much of its context it fills (ContextSize) -- what the reducer works out from the log
-(galaxia/agents/state/step.py) and the view hands out. Standard library only."""
+(galaxia/agents/knowledge/state/step.py) and the view hands out. Standard library only."""
 
 import enum
 from dataclasses import dataclass, field, fields
@@ -66,9 +66,10 @@ class ContextSize(Base):
 
 @dataclass
 class Memory(Base):
-    """What the reducer remembers of an agent between events, to work its state out (galaxia/agents/state/step.py):
-    each field set by the events it reads, in their order. Kept with the state in the follower's snapshot (agent.db's
-    `agent_states`, as JSON, by these names): a snapshot that lacks one was kept by a reducer that remembered less."""
+    """What the reducer remembers of an agent between events, to work its state out
+    (galaxia/agents/knowledge/state/step.py): each field set by the events it reads, in their order. Kept with the state
+    in the follower's snapshot (agent.db's `agent_states`, as JSON, by these names): a snapshot that lacks one was kept
+    by a reducer that remembered less."""
 
     def copy(self) -> "Memory":
         """A shallow copy, to step on: what the reducer's `memory_of` gives (as a dict's {**memory} was)."""

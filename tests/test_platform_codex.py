@@ -14,12 +14,12 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.view import status as view_status
+from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.runtime import actions, sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
-from galaxia.agents.view.agents import session_of  # noqa: E402
+from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 
 THREAD = "01a16f39-7f0a-7531-a545-d854579d7d68"
 # A fake `ag ... codex`: writes its arguments (and an exec's stdin) to $FAKE_AG_LOG. `exec` answers as
@@ -267,16 +267,16 @@ class TerminalTest(CodexBase):
 
 class DataTest(CodexBase):
     def test_a_codex_session_with_a_directory_can_be_messaged(self):
-        from galaxia.agents.store.home_reads import AgentRead
-        from galaxia.agents.view.records import Entry
+        from galaxia.agents.knowledge.agents.home_reads import AgentRead
+        from galaxia.agents.knowledge.agents.records import Entry
         self.assertTrue(view_status.chattable(Entry(read=AgentRead(channel="c", harness="codex", cwd="/w"))))
         self.assertFalse(view_status.chattable(Entry(read=AgentRead(channel="c", harness="pi", cwd="/w"))))
 
     @unittest.skipUnless(os.path.isdir("/proc"), "needs /proc")
     def test_the_platform_s_own_terminal_is_its_own_though_codex_calls_from_a_child(self):
         import subprocess
-        from galaxia.agents.store.home_reads import AgentRead
-        from galaxia.agents.view.records import Entry
+        from galaxia.agents.knowledge.agents.home_reads import AgentRead
+        from galaxia.agents.knowledge.agents.records import Entry
         child = subprocess.Popen(["sleep", "30"])            # codex's real codex, under the wrapper the platform ran
         try:
             read = AgentRead(channel="c", harness="codex", cwd="/w", alive=True, pid=child.pid)

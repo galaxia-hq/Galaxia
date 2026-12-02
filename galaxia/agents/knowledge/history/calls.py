@@ -34,11 +34,11 @@ from galaxia.utils.files.readings import (  # the library's reading of a call's 
     temporary as temporary, view)
 from galaxia.utils.files.shell import resolve_path, runs_git, worktrees_added
 
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.view import parts as view_parts
-from galaxia.agents.store import git_found
-from galaxia.agents.view.work import doing as doing  # one of the readings, as events.py takes them
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.history import parts as view_parts
+from galaxia.agents.knowledge.history import git_found
+from galaxia.agents.knowledge.history.work import doing as doing  # one of the readings, as events.py takes them
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.harnesses import registry

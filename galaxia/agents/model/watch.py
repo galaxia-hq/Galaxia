@@ -1,5 +1,5 @@
 """A watch (DESIGN.md, "Step 20c": the domain): what an agent asked to be told of another (`galaxia actors when`), until
-it is told. The store keeps them (galaxia/agents/store/watches.py); coordination tells them (coordination/watches.py).
+it is told. The store keeps them (galaxia/agents/service/watches.py); coordination tells them (service/watches.py).
 Standard library only."""
 
 from dataclasses import dataclass

@@ -1,13 +1,13 @@
 """Sessions as the runtime's registry lists them (the model's Listed), made of rows as the wire says them (AgentAPI's
-`session`: view/agents.py's `session_of`) -- for the tests' stand-ins of the registry (`Sessions.list`), of what its
-commands answer, and of the sessions a home is read with."""
+`session`: knowledge/agents/agents.py's `session_of`) -- for the tests' stand-ins of the registry (`Sessions.list`), of
+what its commands answer, and of the sessions a home is read with."""
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.agent import Agent, Answered, Listed, Running, SentMessage  # noqa: E402
-from galaxia.agents.store.agents import harness_of  # noqa: E402
+from galaxia.agents.runtime.agents import harness_of  # noqa: E402
 
 #: What the runtime holds of a session beside its row (the model's Running), as the wire names it.
 RUNNING = ("queued", "terminal", "answer", "typed", "stopped_at", "shown", "box", "fullscreen", "pid", "since", "sent")

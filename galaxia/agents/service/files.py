@@ -1,6 +1,6 @@
 """Where a home's agent service is, and whether it runs (DESIGN.md, "The daemon"): what the platform, the `galaxia`
-command and the tests ask of it beside its calls -- the service itself is galaxia/agents/service.py, declared as core
-runs it (`declared`), its calls galaxia/agents/protocols/agent_api.json over utils/rpc (client.py).
+command and the tests ask of it beside its calls -- the service itself is galaxia/agents/service/process.py, declared as
+core runs it (`declared`), its calls galaxia/agents/protocols/agent_api.json over utils/rpc (client.py).
 
     paths(home)         where a home's agent service is: its socket, lock, pid file and log (the socket of a home whose
                         path is too long for one in the temporary folder: core's home.py's `socket_path`)

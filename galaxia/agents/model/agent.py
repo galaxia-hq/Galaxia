@@ -2,12 +2,12 @@
 id, its group, its harness, its folder on disk, its role (the agent layer's own: a coordinator, or none), how it is
 driven, and the variables its environment names it by. An app's own agent is no role: the platform's app host records
 whom an app's instance was started for (DESIGN.md, "Step 20c", "Attachments: the platform's"). The store keeps one
-per agent it started (galaxia/agents/store/agents.py). Standard library only.
+per agent it started (galaxia/agents/runtime/agents.py). Standard library only.
 
 An agent's GROUP is what it shares context with. In the home's one database it is the log's record of it, the latest
-`group` event of its channel (galaxia/agents/store/groups.py) -- the one record of a group's members, which context is
-built from; `started_in`, the group it was started in, is what its group is until it has such a record (a home with a
-database per group: always).
+`group` event of its channel (galaxia/agents/organization/members.py) -- the one record of a group's members, which
+context is built from; `started_in`, the group it was started in, is what its group is until it has such a record (a
+home with a database per group: always).
 
 `session()` is the agent as AgentAPI's `session` and `sessions` give it, and as the application's contributions are
 asked with it: its columns under their names, its role, its group as `gatherer` -- the wire's shape until step 20c's
@@ -16,7 +16,7 @@ phase 5 types it.
 
 import enum
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, NewType, Optional
+from typing import Any, Dict, Iterable, List, NewType, Optional, Sequence, Tuple
 
 from .plain import new_list
 
@@ -30,7 +30,7 @@ HarnessName = NewType("HarnessName", str)
 
 #: The harness of an agent whose harness nothing recorded (an agent from before the harness was recorded), and of a
 #: start that names none: Claude Code, the first ag ran. Given once for each: by the store, as it makes an Agent of a row
-#: or of the log (store/agents.py, store/agent_records.py), and by StartSpec, its `harness`'s default.
+#: or of the log (runtime/agents.py, knowledge/agents/agent_records.py), and by StartSpec, its `harness`'s default.
 DEFAULT_HARNESS = HarnessName("claude")
 
 
@@ -177,3 +177,39 @@ class Listed:
     @property
     def id(self) -> str:
         return self.agent.id
+
+
+# ---- an agent's harness, and an agent named by its id (the runtime's table's rules, here since step 22.4a: every
+#      part reads them)
+
+def harness_of(recorded: Optional[str]) -> HarnessName:
+    """An agent's harness as its record gives it: the one its row or its log records -- the default (the model's
+    DEFAULT_HARNESS) where nothing does, an agent from before the harness was recorded having been Claude Code's. The
+    one place an agent's harness is defaulted: its Agent made of its row (`_agent`), of its log (agent_records.py's
+    `agent_harness`), and the rules a channel's events are read by where its log names none (the view's, the
+    reducer's)."""
+    return HarnessName(recorded) if recorded else DEFAULT_HARNESS
+
+
+def aliases(agents: Iterable[Agent]) -> Dict[str, str]:
+    """{the id an agent was started under: its id} of the `agents` that have one (`started_as`: a codex session's
+    thread, as it was first named)."""
+    return {a.started_as: a.id for a in agents if a.started_as}
+
+
+def named(agents: Sequence[Agent], ref: str, known: Iterable[str] = (),
+          start: bool = True) -> Tuple[Optional[Agent], bool]:
+    """The agent of `agents` (those the store keeps, as the registry lists them) the id `ref` names -- the one rule for
+    every match of an agent by its id (DESIGN.md, "Step 20c"): a whole id, or the id one was started under; else, `ref`
+    a whole id among `known` (agents seen in the log, not run here), none of the sessions; only then, `start`, the
+    start of one agent's id (or of the id it was started under), where it names that one alone (`galaxia actors --as
+    <start>`). -> (the agent, or None; whether `ref` was found whole -- among `agents` or `known`)."""
+    whole = next((a for a in agents if ref in (a.id, a.started_as)), None)
+    if whole is not None:
+        return whole, True
+    if ref in set(known):
+        return None, True
+    if not start or not ref:
+        return None, False
+    some = [a for a in agents if a.id.startswith(ref) or (a.started_as or "").startswith(ref)]
+    return (some[0] if len(some) == 1 else None), False

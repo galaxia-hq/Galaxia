@@ -98,7 +98,7 @@ class LongSession(unittest.TestCase):
         import long_session
         from galaxia.agents.context import home as ag_home
         from galaxia.agents.context.store import paths
-        from galaxia.agents.api import where
+        from galaxia.agents.service import where
         cls.tmp = tempfile.mkdtemp(prefix="chat-backend-")
         home = os.path.join(cls.tmp, "made")
         was = paths.HOME, paths.TRACE_DIR, where.home()

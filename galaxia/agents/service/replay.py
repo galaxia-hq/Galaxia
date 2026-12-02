@@ -1,6 +1,6 @@
 """The reducer run over a home from its start, read-only:
 
-    python -m galaxia.agents.view.replay [--home H] [--group G] [--show N]
+    python -m galaxia.agents.service.replay [--home H] [--group G] [--show N]
 
 prints the home's agents now by status -- as the home lists them (data.py's words) and as the reducer has them
 (StatusCode) -- and, where a platform kept the reducer's snapshot (follow.py: `agent_states`, `agent_state_rows` in
@@ -24,11 +24,12 @@ from typing import Any, Callable, Dict, Generator, List, Optional, cast
 
 from galaxia.agents.harnesses import registry
 from galaxia.agents.runtime import sessions
-from galaxia.agents.state import follow, step as reducer, tail
-from galaxia.agents.store import db as store, groups as store_groups
+from galaxia.agents.knowledge.state import follow, step as reducer, tail
+from galaxia.agents import db as store
+from galaxia.agents.organization import members as store_groups, scopes
 from galaxia.core import home
-from galaxia.agents.view import placement
-from galaxia.agents.view import home as view_home
+from galaxia.agents.knowledge.agents import placement
+from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.model.agent import GroupId
 
 
@@ -75,7 +76,8 @@ def now_listed(group: Optional[GroupId] = None) -> Dict[str, Any]:
     began = time.time()
     follower = follow.Follower(keep=False, info=registry.info)
     follower.catch_up()
-    given = view_home.Given(follower=follower)           # the home's reads given it, as the agent service's are
+    given = view_home.Given(follower=follower,           # the home's reads given it, as the agent service's are
+                            coordinator_names=scopes.names)
     words: Dict[str, int] = collections.Counter()
     codes: Dict[str, int] = collections.Counter()
     stored = sessions.stored()
@@ -163,7 +165,8 @@ def _replayed_to(conn: sqlite3.Connection, last_row: int) -> Dict[str, reducer.A
 # ---- the command
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m galaxia.agents.view.replay", description=(__doc__ or "").split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="python -m galaxia.agents.service.replay",
+                                     description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--home", help="Galaxia's home to read, ag's in it (default: GALAXIA_HOME, else ~/.galaxia)")
     parser.add_argument("--group", help="one group's agents only")
     parser.add_argument("--show", type=int, default=50, help="the most disagreements printed (default 50)")

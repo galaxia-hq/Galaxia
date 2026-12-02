@@ -8,12 +8,12 @@ group's defaults set and the file saved as the reader edited it (`set_defaults`,
 import contextlib
 from typing import Any, Callable, Dict, List, Optional
 
-from galaxia.agents.runtime import config as ag_config
+from galaxia.agents.runtime.config import BadSetting, ConfigError
 
 from galaxia.agents.model.errors import Invalid, Refused
 from galaxia.agents.protocols.agent_api import ModelSet, Version
-from .parts import AgentParts
-from .today import today_errors
+from galaxia.agents.service.handlers.parts import AgentParts
+from galaxia.agents.service.handlers.today import today_errors
 
 
 @contextlib.contextmanager
@@ -21,9 +21,9 @@ def _config_errors():
     """config.py's errors made AgentAPI's: what was asked not a setting ag takes, Invalid; any other, Refused."""
     try:
         yield
-    except ag_config.BadSetting as exc:
+    except BadSetting as exc:
         raise Invalid(str(exc)) from exc
-    except ag_config.ConfigError as exc:
+    except ConfigError as exc:
         raise Refused(str(exc)) from exc
 
 
@@ -35,7 +35,7 @@ class SettingsCalls:
         """config.toml as the page shows it (config.py's `read`): its text and `version`, and what it says -- the
         model ag's policies call, the policies and pollers there are and those a new group gets, ag's [cli] -- with
         `error`, why it does not parse; `exists` False before ag first ran here."""
-        return ag_config.read()
+        return self.parts.runtime.read_settings()
 
     def set_model(self, model: str, *, api_base: Optional[str] = None, key_env: Optional[str] = None) -> ModelSet:
         """[context.model] set by `ag model`, which makes config.toml if there is none: what ag says the model runs on.
@@ -45,7 +45,7 @@ class SettingsCalls:
         if not model:
             raise Invalid("name a model, e.g. claude-code/sonnet or gemini/gemini-3.8-flash")
         with today_errors(), _config_errors():         # a SessionError: no ag to run
-            said = ag_config.set_model(model, api_base, key_env)
+            said = self.parts.runtime.set_model(model, api_base, key_env)
         return ModelSet(v=self._version(), said=said)
 
     def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
@@ -55,10 +55,10 @@ class SettingsCalls:
         a policy or poller it does not have, a group's name ag would not take. Refused: there is no config.toml yet,
         or it changed since it was read."""
         with _config_errors():
-            return ag_config.set_defaults(version, policy, pollers, gatherer)
+            return self.parts.runtime.set_defaults(version, policy, pollers, gatherer)
 
     def save_config(self, text: str, version: str) -> Dict[str, Any]:
         """config.toml replaced by `text`, as the reader edited the one they read (`version`): as `config` answers it.
         Invalid: the text does not parse. Refused: the file changed since it was read."""
         with _config_errors():
-            return ag_config.save_text(text, version)
+            return self.parts.runtime.save_settings(text, version)

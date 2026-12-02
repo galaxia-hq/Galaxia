@@ -65,7 +65,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if wrong:
             return _error(wrong)
         _point(home)
-        from galaxia.agents.api import where
+        from galaxia.agents.service import where
         return supervised.start(where.home(), rest)
     if command == "restart":
         return restart(home, rest, given)
@@ -124,7 +124,7 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
         ap.add_argument(f"--{name}", action="store_true", help=what)
     args = ap.parse_args(rest)
     _point(args.home or home)
-    from galaxia.agents.api import where
+    from galaxia.agents.service import where
     what = [n for n in ("log", "agents", "context", "hooks", "web") if getattr(args, n)] or ["web"]
     code = supervised.restart(where.home(), what, args.host, args.port, args.open)
     if code != -1:
@@ -136,7 +136,7 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
 
 
 def stop(everything: bool = False) -> int:
-    from galaxia.agents.api import daemon as agent_service, where
+    from galaxia.agents.service import files as agent_service, where
     from application_layer.server import restart
     from . import supervised
     code = supervised.stop(where.home(), everything)
@@ -165,7 +165,7 @@ def status() -> int:
     """What runs on the home (supervised.py's `status`): the platform's address, the supervisor, every declared service
     (one not running "absent"), a pool's workers -- the groups each holds, its requests in flight -- the jobs running,
     the hook relays and context sources, the agents' terminals and headless processes, and what else it holds."""
-    from galaxia.agents.api import daemon as agent_service, where
+    from galaxia.agents.service import files as agent_service, where
     from . import supervised
     old, problem = platform()
     alone = agent_service.running(where.home())
@@ -215,7 +215,7 @@ def status() -> int:
 
 
 def show_home() -> int:
-    from galaxia.agents.api import where
+    from galaxia.agents.service import where
     print(f"{where.home()}\tGalaxia's home")
     return 0
 
@@ -225,7 +225,7 @@ def show_home() -> int:
 def ag(command: str, rest: List[str]) -> int:
     """`ag <command> <rest>` (this Python's ag), its GALAXIA_HOME this home's ag/ and its GALAXIA_PLATFORM the platform that runs
     on it -> its exit code. None running: said, and not run (but for its help)."""
-    from galaxia.agents.api import where
+    from galaxia.agents.service import where
     env = dict(os.environ, GALAXIA_HOME=where.home())
     old, problem = platform()
     if old:
@@ -270,7 +270,7 @@ def _point(home: Optional[str]) -> None:
     """This process's agent layer, and so the application's, at Galaxia's home `home` (None: GALAXIA_HOME's, else
     ~/.galaxia)."""
     if home:
-        from galaxia.agents.api import where
+        from galaxia.agents.service import where
         where.point_at(home)
 
 

@@ -112,7 +112,7 @@ class RecordingsTest(unittest.TestCase):
     def test_each_run_replays_through_the_reducer_and_chat_s_view_passing_its_checks(self):
         import chat_backend
         from chat_check import check
-        from galaxia.agents.state import follow
+        from galaxia.agents.knowledge.state import follow
         for name in sorted(chat_replay.recordings("chat_runs")):
             with self.subTest(name):
                 run = chat_replay.load(name)
@@ -136,8 +136,8 @@ class RecordingsTest(unittest.TestCase):
         the reducer's state itself before AgentAPI's protocol 7 (`said_before`): its code, its turn, what it asks, its
         calls failing, how its turn was cut off."""
         from application_layer.server.apps import calls
-        from galaxia.agents.state import follow
-        from galaxia.agents.view import status
+        from galaxia.agents.knowledge.state import follow
+        from galaxia.agents.knowledge.state import status
         import json
         runs = {**chat_replay.recordings("chat_runs"), **chat_replay.recordings("esc_runs")}
         for name, path in sorted(runs.items()):

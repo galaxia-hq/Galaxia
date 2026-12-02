@@ -216,8 +216,9 @@ class Provider:
         return mcp.listed(endpoint(actor_of(s))) if server.name == NAME else None
 
     def tell_through(self, tell) -> None:
-        """Over the agent layer's socket, where the daemon answers `listed` itself (galaxia/agents/api/callbacks.py): each
-        listing of an agent's apps' server told it as it happens, the server by the url `contributions` gave it."""
+        """Over the agent layer's socket, where the daemon answers `listed` itself
+        (galaxia/agents/protocols/callbacks.py): each listing of an agent's apps' server told it as it happens, the
+        server by the url `contributions` gave it."""
         prefix = endpoint("")
 
         def listed(at: str, when: float) -> None:

@@ -3,8 +3,8 @@ written of the context side's database -- a read logged ("read"), its counts ("c
 the policy's builds, tasks and boundary checks ("build", "tasks", "boundary", or a name of its own), a context source's
 events ("events") -- and each call of the context model logged ("llm"), told to the home's context server
 (run/context.sock), which tells each process that follows it (the agent service: what AgentAPI's watchers and the
-home's streams wait on; galaxia/agents/view/feed.py's ContextFollower). In place of ag's doorbell, a datagram to each
-socket of a listeners/ folder, which it replaces.
+home's streams wait on; galaxia/agents/knowledge/feed.py's ContextFollower). In place of ag's doorbell, a datagram to
+each socket of a listeners/ folder, which it replaces.
 
     changed(group, what, properties, row, home)   one change told: True where the context server took it
 

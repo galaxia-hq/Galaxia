@@ -15,10 +15,9 @@ agents until the stage that removes them:
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents.protocols.agent_api import AgentId, AppEvent, Version
-from galaxia.agents.view import agents as view_agents, events as view_events, files
 from galaxia.agents.model.agent import GroupId
 
-from .parts import AgentParts
+from galaxia.agents.service.handlers.parts import AgentParts
 
 
 
@@ -33,26 +32,26 @@ class AppEventsCalls:
                    limit: Optional[int] = None) -> List[AppEvent]:
         """The group's events of `types`, each with every property ag keeps beside it (the view's
         events.app_events)."""
-        return view_events.app_events(group, types, after=after, agent=agent, agents=agents, properties=properties,
-                                      limit=limit)
+        return self.parts.knowledge.app_events(group, types, after=after, agent=agent, agents=agents,
+                                               properties=properties, limit=limit)
 
     # -- transitional (module doc) -------------------------------------------------------------------------------------
 
     def runs_under(self, group: GroupId) -> str:
         """The group ag runs a write of `group`'s under (the view's agents.runs_under)."""
-        return view_agents.runs_under(group)
+        return self.parts.organization.runs_under(group)
 
     def has_calls(self, agent: AgentId, *, group: GroupId) -> bool:
         """Whether the agent has made a model call (the view's agents.has_calls)."""
-        return view_agents.has_calls(group, agent)
+        return self.parts.runtime.has_calls(group, agent)
 
     def group_names(self) -> List[str]:
         """The home's groups, by name (the view's agents.group_names)."""
-        return view_agents.group_names()
+        return self.parts.organization.group_names()
 
     def writers(self, directories: Sequence[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
         """The agents that changed a file under any of the directories since `since` (seconds), by the file's path from
         its directory: [{gatherer, channel, at, how}], each agent's latest change, the latest first (files.py's
         `writers`)."""
-        return files.writers(list(directories), since)
+        return self.parts.knowledge.writers(list(directories), since)
 

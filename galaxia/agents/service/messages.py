@@ -15,8 +15,7 @@ import json
 import re
 from typing import Any, Dict, Optional
 
-
-ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` and `when` take for a coordinator agent
+from galaxia.agents.organization.reach import ALIASES   # what `send`, `show` and `when` take for a coordinator agent
 
 # The envelope a message goes in, its first line saying who it is from and how to answer, then a blank line, then the
 # message: from a coordinator agent (the node it is over, `everything` or its label as JSON, and its id to answer to),
@@ -83,3 +82,16 @@ def opened(text: str) -> Optional[Dict[str, Any]]:
     except ValueError:
         name = None
     return {"from": "actor", "id": m.group(3), "name": name, "text": m.group(6)}
+
+
+def unwrapped(text: Optional[str]) -> Optional[str]:
+    """A message as a list says it: one in an envelope, by whom it is from, then its words (reach.py's until step
+    22.4a)."""
+    got = opened(text or "")
+    if got is None:
+        return text
+    if got["from"] == "update":
+        return f"(update) actor {got['id']} is done: {got['how']}"
+    who = ("the coordinator agent" + (f" over {got['over']}" if got.get("over") else "")) \
+        if got["from"] == "coordinator" else f"actor {got['id']}"
+    return f"(from {who}) {got['text']}"

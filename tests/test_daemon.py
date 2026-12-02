@@ -1,8 +1,8 @@
-"""The agent layer's daemon (galaxia/agents/service.py) and its socket (utils/rpc's frames, agent_api.json; client.py,
-callbacks.py): the platform in socket mode leaves its agents running in the daemon when it stops, and finds them there
-when it starts again; one daemon per home; a platform and a daemon of different versions of agent_api refuse each
-other; what crosses the socket (errors by their kind, feeds, calls back both ways); and what each call back does while
-no application is connected.
+"""The agent layer's daemon (galaxia/agents/service/process.py) and its socket (utils/rpc's frames, agent_api.json;
+client.py, callbacks.py): the platform in socket mode leaves its agents running in the daemon when it stops, and finds
+them there when it starts again; one daemon per home; a platform and a daemon of different versions of agent_api refuse
+each other; what crosses the socket (errors by their kind, feeds, calls back both ways); and what each call back does
+while no application is connected.
 
 Every daemon runs on a scratch home, with the fake ag the sessions tests use: no real agent runs."""
 
@@ -25,9 +25,10 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from galaxia.agents import service as agent_daemon  # noqa: E402
-from galaxia.agents.api import (AgentAPIError, Contributions, NotFound, Refused, Ring, ToolServer, callbacks, client,
-                                daemon as wire)
+from galaxia.agents.service import process as agent_daemon  # noqa: E402
+from galaxia.agents.api import AgentAPIError, Contributions, NotFound, Refused, Ring, ToolServer
+from galaxia.agents.protocols import callbacks, agent_client as client
+from galaxia.agents.service import files as wire
 from galaxia.agents.protocols import agent_api  # noqa: E402
 from galaxia.utils import rpc  # noqa: E402
 from galaxia.agents.api import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
@@ -424,9 +425,9 @@ class OneDaemonTest(DaemonBase):
 
 class ProtocolTest(DaemonBase):
     def start_daemon(self, version=None):
-        code = "import sys; from galaxia.agents import service as daemon; sys.exit(daemon.main(sys.argv[1:]))"
+        code = "import sys; from galaxia.agents.service import process as daemon; sys.exit(daemon.main(sys.argv[1:]))"
         if version is not None:
-            code = (f"from galaxia.agents.api import declared; declared.interface().version = {version!r}; "
+            code = (f"from galaxia.agents.protocols import declared; declared.interface().version = {version!r}; "
                     + code)
         proc = subprocess.Popen([PYTHON, "-c", code, "--home", self.home, "--no-live-updates"], env=self.env,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -730,8 +731,9 @@ class _Answers(_Local):
 
 
 class SocketTest(_Served):
-    """What crosses the agent service's socket, its values and errors as the agent layer's (service.py's `_call`,
-    client.py's `agent_error`): errors by their kind, a feed item by item until it is cancelled, a lost connection."""
+    """What crosses the agent service's socket, its values and errors as the agent layer's (service/process.py's
+    `_call`, client.py's `agent_error`): errors by their kind, a feed item by item until it is cancelled, a lost
+    connection."""
 
     def setUp(self):
         super().setUp()

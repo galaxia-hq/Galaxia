@@ -16,11 +16,11 @@ from typing import Optional
 from galaxia.agents.model.errors import Invalid
 from galaxia.agents.protocols.agent_api import AgentId
 from galaxia.utils.terminal.ptys import Printed      # output_after's: the bytes, their end, a start over, an exit code
-from galaxia.agents.view import terminal as view_terminal
+from galaxia.agents.service import terminal as view_terminal
 from galaxia.agents.model.agent import GroupId
 
-from .parts import AgentParts
-from .today import today_errors
+from galaxia.agents.service.handlers.parts import AgentParts
+from galaxia.agents.service.handlers.today import today_errors
 
 
 class TerminalCalls:
@@ -32,7 +32,7 @@ class TerminalCalls:
         with `fullscreen` the screen its settings choose -- `cols` x `rows` (sessions.py's `terminal`): its id, the
         agent's. An agent of `group` not started here is taken into the platform's table first (`adopt`), as `send`
         takes it."""
-        started = self.parts.sessions
+        started = self.parts.execution
         with today_errors():
             if group and agent:                          # one not started here: in the table, to be opened
                 agent = started.adopt(group, agent).id
@@ -47,15 +47,15 @@ class TerminalCalls:
         except UnicodeDecodeError as exc:
             raise Invalid(f"what was typed isn't UTF-8: {exc}") from exc
         with today_errors():
-            self.parts.sessions.type(terminal, text)
+            self.parts.execution.type(terminal, text)
 
     def resize(self, terminal: str, cols: int, rows: int) -> None:
         """Its process told its new size (sessions.py's `resize`)."""
         with today_errors():
-            self.parts.sessions.resize(terminal, cols, rows)
+            self.parts.execution.resize(terminal, cols, rows)
 
     # -- transitional (module doc) -------------------------------------------------------------------------------------
 
     def output_after(self, terminal: str, since: int, wait: float = 0.0) -> Optional[Printed]:
         """What the terminal printed after byte `since` (the view's terminal.output_after)."""
-        return view_terminal.output_after(self.parts.sessions, terminal, since, wait)
+        return view_terminal.output_after(self.parts.execution, terminal, since, wait)

@@ -32,14 +32,14 @@ from galaxia.cli.pylib import agapps  # noqa: E402
 from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.server.apps import calls as app_calls, capabilities as app_capabilities, pane  # noqa: E402
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
-from galaxia.agents.store import log as agent_log
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents import log as agent_log
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia_interface.events import context_stream  # noqa: E402
 from application_layer.server.app_backend import AppError, Caller  # noqa: E402
 from galaxia.core import home  # noqa: E402
-from galaxia.agents.api import where  # noqa: E402
+from galaxia.agents.service import where  # noqa: E402
 from channels import ch  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 import socket_mode  # noqa: E402

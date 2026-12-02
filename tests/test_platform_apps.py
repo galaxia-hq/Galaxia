@@ -20,13 +20,13 @@ from application_layer.server import mcp  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
-MOVED_TO = ("galaxia/agents/state", "galaxia/agents/runtime", "galaxia/agents/coordination", "galaxia/agents/store",
-            "galaxia/agents/view")
+MOVED_TO = ("galaxia/agents/knowledge", "galaxia/agents/runtime", "galaxia/agents/organization",
+            "galaxia/agents/service", "galaxia/agents/db.py", "galaxia/agents/log.py")
 #: Galaxia's commands an agent runs, in ag (ag/: a dependency in steps 14-15, back in since step 16): `galaxia actors`,
 #: `galaxia apps`, and agapps.
 CLI = ("galaxia/cli/actors.py", "galaxia/cli/apps.py", "galaxia/cli/pylib/agapps.py")
 #: What agents are told by the host: the coordinator agent's instructions, and the guide every actor is given (ag's).
-TOLD = ("galaxia/agents/coordination/coordinator.md", "galaxia/agents/context/policies/proactive_context_manager/prompts.py")
+TOLD = ("galaxia/agents/service/coordinator.md", "galaxia/agents/context/policies/proactive_context_manager/prompts.py")
 #: The page's code, the packages it is built on and the desktop app's (TypeScript; its tests, and what is generated,
 #: aside).
 PAGE = ("frontend/compositor/src", "frontend/packages", "frontend/desktop/src")
@@ -82,6 +82,8 @@ def modules() -> list:
     out = sorted("application_layer/server/" + n for n in os.listdir(PLATFORM) if n.endswith(".py")) + \
         sorted("application_layer/server/api/" + n for n in os.listdir(os.path.join(PLATFORM, "api")) if n.endswith(".py"))
     for package in MOVED_TO:
+        if os.path.isfile(os.path.join(ROOT, package)):          # a module of its own (db.py, log.py)
+            out.append(package)
         for folder, dirs, names in os.walk(os.path.join(ROOT, package)):
             dirs[:] = sorted(d for d in dirs if d != "__pycache__")
             out += sorted(os.path.relpath(os.path.join(folder, n), ROOT) for n in names if n.endswith(".py"))

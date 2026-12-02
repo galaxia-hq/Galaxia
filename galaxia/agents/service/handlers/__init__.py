@@ -1,9 +1,11 @@
-"""AgentAPI in the platform's own process (DESIGN.md, stage 1): each call done with today's code -- the platform's
-Sessions, Coordination and hub, moved into the agent layer as they were (stage 3). What it and they still
-import of application_layer is listed in tests/test_layers.py, until stage 3's untangling.
+"""AgentAPI's handlers (DESIGN.md, "Step 22: the agent layer by its parts": the agent service's, by area; api/local/
+until step 22.4a): each call answered of the parts the agent service holds -- execution, organization and knowledge
+through their interfaces (parts.py's AgentParts: protocols/execution.py, organization.py, knowledge.py), and what the
+service made of them as it wired them (the hub, the state follower, coordination). The agent service serves them
+(process.py's `_call`); in this process, a test's platform or a host made alone.
 
     LocalAgentAPI(parts)    parts: what the agent side holds (parts.py)
-    build(...)              the agent side in this process, made and wired (service.py's `build`)
+    build(...)              the agent side in this process, made and wired (service/process.py's `build`)
     alone()                 one over none of a server's parts: the log's reads alone
 
 One module per area of AgentAPI, each a class LocalAgentAPI is made of, so areas move onto it side by side (DESIGN.md,
@@ -15,16 +17,16 @@ from typing import Optional
 
 from galaxia.agents.model.ports import Application, ContributionsProvider
 
-from .agents import AgentsCalls
-from .app_events import AppEventsCalls
-from .events import EventsCalls
-from .feeds import FeedsCalls
-from .history import HistoryCalls
-from .lifecycle import LifecycleCalls
-from .organization import OrganizationCalls
-from .parts import AgentParts
-from .settings import SettingsCalls
-from .terminal import TerminalCalls
+from galaxia.agents.service.handlers.agents import AgentsCalls
+from galaxia.agents.service.handlers.app_events import AppEventsCalls
+from galaxia.agents.service.handlers.events import EventsCalls
+from galaxia.agents.service.handlers.feeds import FeedsCalls
+from galaxia.agents.service.handlers.history import HistoryCalls
+from galaxia.agents.service.handlers.lifecycle import LifecycleCalls
+from galaxia.agents.service.handlers.organization import OrganizationCalls
+from galaxia.agents.service.handlers.parts import AgentParts
+from galaxia.agents.service.handlers.settings import SettingsCalls
+from galaxia.agents.service.handlers.terminal import TerminalCalls
 
 
 class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, EventsCalls, AppEventsCalls,
@@ -35,10 +37,8 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
         self.parts = parts
 
     def _given(self):
-        """What a read of the home is given of the other parts now (the view's home.py Given): the state follower,
-        once watching, and the application's titles of groups."""
-        from galaxia.agents.view.home import Given
-        return Given(follower=self.parts.follower, titles=self.parts.application.group_titles)
+        """What a read of the home is given of the other parts now (parts.py's `given`)."""
+        return self.parts.given()
 
     def _version(self) -> int:
         """The version the `changes` feed is at: the hub's count of changes rung (0 over parts with no hub: what runs
@@ -48,10 +48,10 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
 
 def build(live_updates: bool, contributions: Optional[ContributionsProvider] = None,
           application: Optional[Application] = None) -> "LocalAgentAPI":
-    """The agent side in this process, made and wired by the agent service (galaxia/agents/service.py's `build`: the one
-    place its parts are made): `contributions`, what it gives each agent at launch (contributions.py); `application`,
-    its side, which coordination reads and tells of changes of groups (application.py)."""
-    from galaxia.agents import service
+    """The agent side in this process, made and wired by the agent service (galaxia/agents/service/process.py's `build`:
+    the one place its parts are made): `contributions`, what it gives each agent at launch (contributions.py);
+    `application`, its side, which coordination reads and tells of changes of groups (application.py)."""
+    from galaxia.agents.service import process as service
     return service.build(live_updates, contributions, application)
 
 

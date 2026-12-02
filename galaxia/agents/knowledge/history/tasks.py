@@ -15,11 +15,11 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 
 from galaxia.agents.context import history
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.store import db as store
+from galaxia.agents import log as agent_log
+from galaxia.agents import db as store
 from galaxia.agents.model.agent import GroupId
 
-from . import placement
+from galaxia.agents.knowledge.agents import placement
 
 
 def _channels(conn: sqlite3.Connection, group: GroupId, agent: Optional[str]) -> Optional[List[str]]:

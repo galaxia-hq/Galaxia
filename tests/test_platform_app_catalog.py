@@ -15,7 +15,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.api.local.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from application_layer.server import app_requests, app_settings, server, tool_gateway  # noqa: E402
 from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server.app_backend import Caller  # noqa: E402

@@ -12,7 +12,7 @@ import collections
 import threading
 from typing import Iterator, Optional
 
-from galaxia.agents.view import feed
+from galaxia.agents.knowledge import feed
 
 from galaxia.agents.protocols.agent_api import Ring, Version
 from galaxia.agents.model.agent import GroupId

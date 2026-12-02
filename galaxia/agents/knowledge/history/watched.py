@@ -25,12 +25,13 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents.model.plain import is_object
 from galaxia.agents import harnesses
-from galaxia.agents.store import agents as kept_agents
-from galaxia.agents.store import agent_records
-from galaxia.agents.store import groups as store_groups, log as agent_log
+from galaxia.agents.model import agent as kept_agents
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.organization import members as store_groups
+from galaxia.agents import log as agent_log
 from galaxia.core import home as paths
-from galaxia.agents.view import placement
-from galaxia.agents.view import parts as view_parts
+from galaxia.agents.knowledge.agents import placement
+from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.agents.model.agent import GroupId
 from galaxia.core.log import query
 

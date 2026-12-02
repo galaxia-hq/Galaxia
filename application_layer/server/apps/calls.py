@@ -376,7 +376,7 @@ def _send(c: _Ctx, a: dict) -> dict:
 
 
 #: How long a message sent from Chat to an agent's terminal opens a turn its state does not have yet: as long as its
-#: state counts it at work (galaxia/agents/state/step.py's UNSEEN_SECONDS, `_sent_pending`).
+#: state counts it at work (galaxia/agents/knowledge/state/step.py's UNSEEN_SECONDS, `_sent_pending`).
 OPENING_SECONDS = 15.0
 
 

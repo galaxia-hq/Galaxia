@@ -1,7 +1,7 @@
 """Organization: the list's folders answered by the platform (application_layer/server/folders/calls.py: the Sidebar's
-organize calls, in their shapes), groups made, moved, merged and split through AgentAPI (galaxia/agents/api/local/
-organization.py: no folder in them), the coordinator agents' scopes set and read through it -- and the routes of
-api/home.py, which call them, answering as they did before."""
+organize calls, in their shapes), groups made, moved, merged and split through AgentAPI
+(galaxia/agents/service/handlers/ organization.py: no folder in them), the coordinator agents' scopes set and read
+through it -- and the routes of api/home.py, which call them, answering as they did before."""
 
 import json
 import os
@@ -22,16 +22,17 @@ from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.folders import groups as list_groups, in_groups as folders  # noqa: E402
 from application_layer.server.folders import manage as group_admin, of_groups as gatherer_folders  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
-from galaxia.agents.coordination import actors as coordination  # noqa: E402
-from galaxia.agents.view import actors as view_actors  # noqa: E402
-from galaxia.agents.store import db as agent_store, groups as store_groups
-from galaxia.agents.view import home as view_home
+from galaxia.agents.service import actors as coordination  # noqa: E402
+from galaxia.agents.service import listing as view_actors  # noqa: E402
+from galaxia.agents import db as agent_store
+from galaxia.agents.organization import members as store_groups
+from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.view import feed  # noqa: E402
+from galaxia.agents.knowledge import feed  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Covering, Invalid, NotFound, Refused, Scope  # noqa: E402
-from galaxia.agents.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from galaxia.agents.api.local.testing import version as agent_version  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.service.handlers.testing import version as agent_version  # noqa: E402
 # test_platform_groups.GroupsTest's home -- groups a (c1, c3) and b (c2) in the home's one database -- borrowed by its
 # methods: the class itself is not named in this module, so its own tests run in theirs only
 import test_platform_groups  # noqa: E402

@@ -1,5 +1,5 @@
-"""The log's events in row order, after a row: what `state` follows (galaxia/agents/state/follow.py) -- read as the view
-reads ag's tables, each database opened read-only.
+"""The log's events in row order, after a row: what `state` follows (galaxia/agents/knowledge/state/follow.py) -- read
+as the view reads ag's tables, each database opened read-only.
 
     sources()                  the databases the home's events are in: [source] -- "" for the home's one database
                                (ag's `merged`), else each group's own, by its name (groups.py's `group_names`)
@@ -20,10 +20,10 @@ import sqlite3
 from typing import List, Optional, Sequence
 
 from galaxia.core import home as paths
-from galaxia.agents.store import db as store
+from galaxia.agents import db as store
 
-from galaxia.agents.store import groups as store_groups
-from galaxia.agents.store import log as agent_log
+from galaxia.agents.organization import members as store_groups
+from galaxia.agents import log as agent_log
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.model import event_types
 from galaxia.agents.model.event import NO_PROPERTIES, Event

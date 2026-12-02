@@ -15,9 +15,10 @@ from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.utils.processes import peer, recorded  # noqa: E402
 from galaxia.agents.model.state import StatusCode  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import status as view_status
-from galaxia.agents.state import step as reducer  # noqa: E402
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.state import status as view_status
+from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
+from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import agent, user  # noqa: E402
@@ -65,7 +66,8 @@ class PeerTest(unittest.TestCase):
 
 
 class StatusTest(unittest.TestCase):
-    """The rule, as the reducer has it (galaxia/agents/state/step.py), with what a read sees of the process."""
+    """The rule, as the reducer has it (galaxia/agents/knowledge/state/step.py), with what a read sees of the
+    process."""
 
     @staticmethod
     def status(alive, over, ago, now=1_000_000.0):
@@ -90,7 +92,7 @@ class AgentsTest(HomeBase):
     """Status as the home lists it, from what the gatherer holds."""
 
     def status(self, channel="c1"):
-        a = next(a for g in view_home.home()["gatherers"] for a in g["agents"] if a["channel"] == channel)
+        a = next(a for g in view_home.home(sessions.stored())["gatherers"] for a in g["agents"] if a["channel"] == channel)
         return a["status"], a["turn_over"], a["alive"]
 
     def pend(self, events, stop=None, channel="c1"):
@@ -161,7 +163,7 @@ class AgentsTest(HomeBase):
                    {"type": "tool_call", "payload": {"role": "assistant", "content": [question]}, "text": "AskUserQuestion(...)"}],
                   "tool_use")
         self.facts(("asked", {"call": "t1", "kind": "question", "questions": question["input"]["questions"], "async": False}))
-        a = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        a = next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual((a["status"], a["running"], a["turn_over"]), (status_words.ASKING, False, False))
         self.assertEqual((a["asking"]["kind"], a["asking"]["call"]), ("question", "t1"))
         self.assertEqual(a["asking"]["questions"], [{"id": None, "header": "Layout", "question": "Which layout?", "multiSelect": False,
@@ -177,9 +179,9 @@ class AgentsTest(HomeBase):
             {"type": "tool_use", "id": "t3", "name": "ExitPlanMode", "input": {"plan": "1. Split the pane"}}]}, "text": "ExitPlanMode"}],
                   "tool_use")
         self.facts(("asked", {"call": "t3", "kind": "plan", "plan": "1. Split the pane", "async": False}))
-        a = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        a = next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual((a["status"], a["asking"]["kind"], a["asking"]["plan"]), (status_words.ASKING, "plan", "1. Split the pane"))
-        self.assertIsNone(next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c2")["asking"])
+        self.assertIsNone(next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c2")["asking"])
 
     def test_a_turn_opened_since_it_asked_leaves_its_question(self):
         """Its session closed as it asked, then resumed: Claude Code keeps no unanswered call, and its record never says
@@ -198,7 +200,7 @@ class AgentsTest(HomeBase):
         self.carried()                                          # the new turn's call: the question not in it
         self.pend([{"type": "tool_call", "payload": {"role": "assistant", "content": [
             {"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "ls"}}]}, "text": "Bash(ls)"}], "tool_use")
-        a = next(a for a in view_home.home()["gatherers"][0]["agents"] if a["channel"] == "c1")
+        a = next(a for a in view_home.home(sessions.stored())["gatherers"][0]["agents"] if a["channel"] == "c1")
         self.assertEqual((a["status"], a["asking"]), (status_words.RUNNING, None))
         self.assertIsNone(view_status.asking_of("g", "c1"))
 

@@ -32,7 +32,7 @@ that moves -- is the application's to drop, told of the move, as attaching acros
                                             of its actors but it), and its app's own window if it is an app's agent;
                                             `move` brings it back
     start_alone(started, group, cwd, harness)   a new actor on its own from its start (the list's "+" beside
-                                            "+ New group"): its session made (sessions.py's `create`, `alone`) and its
+                                            "+ New group"): its session made (`started`'s `create`, `alone`) and its
                                             `group` record in before its first call, so it never shares
     make(title)                             a new group named after what the user called it
     merge(group, to)                     every actor of a group moved into another, its rows and the application's
@@ -50,19 +50,24 @@ as any agent does: its scope is the application's to set again (AgentAPI's `set_
 THE APPLICATION'S SIDE (galaxia.agents.api.application) is what a change reads of the application -- the user's titles
 for groups, the tasks, the apps' instances -- and whom it tells what it did (`groups_changed`: GroupMade, AgentsMoved,
 GroupMerged), the application then bringing its own records along. The changes that need it -- `plan`, `move`,
-`split`, `make`, `merge_plan`, `merge`, `alone` -- are a `Groups`'s, made with the application's side handed in
-(`Groups(application)`); the rest -- `start_alone`, `runs_under`, `settled` -- this module's own."""
+`split`, `make`, `merge_plan`, `merge`, `alone` -- are a `Groups`'s, made with the application's side handed in, and
+what they need of execution -- the agents started here, a new group's context made -- through its interface
+(`Groups(application, runtime)`: protocols/execution.py's Runtime, which the agent service hands in; organization
+imports nothing of execution); the rest -- `start_alone`, `runs_under`, `settled` -- this module's own. The `group`
+records are put in by members.py's `insert` (the log's writer).
+"""
 import functools
 import re
 import secrets
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, TypeVar, cast
 
 from galaxia.agents.model.ports import AgentsMoved, Application, AppInstance, GroupMade, GroupMerged
-from galaxia.agents.model.agent import Agent, GroupId, HarnessName
-from galaxia.agents.store import groups as store_groups
-from galaxia.agents.runtime import actions, sessions
-from galaxia.agents.store import merged as merges
-from galaxia.agents.store import db as store
+from galaxia.agents.model.agent import COORDINATOR, Agent, GroupId, HarnessName
+from galaxia.agents.organization.errors import SessionError
+from galaxia.agents.protocols.execution import Runtime, Started
+from galaxia.agents.organization import members as store_groups
+from galaxia.agents.organization import merged as merges
+from galaxia.agents import db as store
 from galaxia.agents.context.settings import context as group_settings
 from galaxia.core import home
 from galaxia.agents.model import event_types
@@ -86,9 +91,6 @@ def _whole(change: _Change) -> _Change:
         with store_groups.CHANGING:
             return change(*args, **kwargs)
     return cast(_Change, made)
-
-
-_new_group = cast(Callable[[str], Dict[str, Any]], cast(Any, sessions).new_group)   # (the runtime's: untyped)
 
 
 class GroupError(ValueError):
@@ -167,7 +169,7 @@ def _settings_from(group: GroupId, made: str) -> None:
         pass
 
 
-def start_alone(started: Any, group: GroupId, cwd: str, harness: HarnessName, permission_mode: str = "auto",
+def start_alone(started: Started, group: GroupId, cwd: str, harness: HarnessName, permission_mode: str = "auto",
                 model: Optional[str] = None) -> Agent:
     """A new actor on its own from its start: a session of `harness` in `cwd` (`started`'s `create`), listed as its group
     of one and run under `gatherer`, a group of the home's -- ag runs every session in one (`launch_group`) -- with its
@@ -187,7 +189,7 @@ def start_alone(started: Any, group: GroupId, cwd: str, harness: HarnessName, pe
     event = {"type": GROUP, "id": f"{GROUP}:{channel}:{secrets.token_hex(6)}", "properties": {"channel": channel},
              "payload": {"group": ALONE + channel, "under": group, "name": ""}}
     try:
-        actions.insert(group, [event])
+        store_groups.insert(group, [event])
     except (RuntimeError, OSError, ValueError) as exc:
         started.discard(channel)
         raise GroupError(f"Galaxia couldn't record it ({exc}). Nothing was started.") from None
@@ -199,8 +201,8 @@ class Groups:
     application's side handed in (galaxia.agents.api.application): what they read of it -- the groups' titles, the tasks,
     the apps' instances -- and whom they tell what they did (`groups_changed`)."""
 
-    def __init__(self, application: Application):
-        self.application = application
+    def __init__(self, application: Application, runtime: Runtime):
+        self.application, self.runtime = application, runtime
 
     def _title(self, group: GroupId) -> str:
         """The user's title for the group, else its name."""
@@ -314,7 +316,7 @@ class Groups:
                    "payload": dict(said)} for c in moving]
         try:
             if events:
-                actions.insert(to, events)                # ag first: what the policy reads
+                store_groups.insert(to, events)                # ag first: what the policy reads
         except (RuntimeError, OSError, ValueError) as exc:
             raise GroupError(f"Galaxia couldn't make the move ({exc}). Nothing changed.") from None
         got = _members(to)
@@ -343,8 +345,8 @@ class Groups:
         self.actors(group, channels)                   # an app that stays: refused before anything is made
         name = _group_name(title)
         try:
-            _new_group(name)
-        except sessions.SessionError as exc:
+            self.runtime.new_group(name)
+        except SessionError as exc:
             raise GroupError(str(exc)) from None
         self.application.groups_changed(GroupMade(group=name, title=title))   # its title, before the move names it
         if settings:
@@ -365,8 +367,8 @@ class Groups:
             raise GroupError(f'"{title}": folder names can\'t contain "/"')
         name = _group_name(title)
         try:
-            _new_group(name)
-        except sessions.SessionError as exc:
+            self.runtime.new_group(name)
+        except SessionError as exc:
             raise GroupError(str(exc)) from None
         self.application.groups_changed(GroupMade(group=name, title=title))   # its title, where ag took another name
         return {"group": name, "title": title}
@@ -377,7 +379,7 @@ class Groups:
         _check(group, to)
         if store_groups.is_alone(group) or store_groups.is_alone(to):
             raise GroupError("an actor on its own can only join a group by moving into it")
-        channels = _members(group) | {r.agent.id for r in sessions.stored() if r.agent.group == group}
+        channels = _members(group) | {r.agent.id for r in self.runtime.stored() if r.agent.group == group}
         return sorted(channels), self.application.app_instances(group)
 
     def merge_plan(self, group: GroupId, to: str) -> Dict[str, Any]:
@@ -413,7 +415,7 @@ class Groups:
                    "payload": dict(said)} for c in channels]
         try:
             if events:
-                actions.insert(to, events)                # ag first: what the policy reads
+                store_groups.insert(to, events)                # ag first: what the policy reads
         except (RuntimeError, OSError, ValueError) as exc:
             raise GroupError(f"Galaxia couldn't make the merge ({exc}). Nothing changed.") from None
         missed = [c for c in channels if c not in _members(to)]
@@ -443,7 +445,7 @@ class Groups:
             raise GroupError("it is on its own already")
         if channel not in _members(group):
             raise GroupError(f"{group} has no actor {channel}")
-        if any(r.agent.id == channel and r.agent.role == sessions.COORDINATOR for r in sessions.stored()):
+        if any(r.agent.id == channel and r.agent.role == COORDINATOR for r in self.runtime.stored()):
             raise GroupError("the coordinator agent stays with its group")
         items = self.actors(group, [channel])
         if [c for c in items if not c.startswith(APP)] != [channel]:
@@ -453,7 +455,7 @@ class Groups:
         event = {"type": GROUP, "id": f"{GROUP}:{channel}:{secrets.token_hex(6)}", "properties": {"channel": channel},
                  "payload": {"group": to, "was": group, "name": "", "was_name": self._title(group)}}
         try:                                              # ag runs it under a group of the home's: the one it leaves
-            actions.insert(group, [event])
+            store_groups.insert(group, [event])
         except (RuntimeError, OSError, ValueError) as exc:
             raise GroupError(f"Galaxia couldn't make the change ({exc}). Nothing changed.") from None
         if channel not in _members(to):

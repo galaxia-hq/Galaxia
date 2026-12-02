@@ -59,6 +59,6 @@ def _guard() -> None:
 
 
 _guard()
-# Every read of the home's index (galaxia/agents/view/home_index.py) checked against the SQL read of the same agents, in the
-# suite and every process it starts: the two differing fails the read.
+# Every read of the home's index (galaxia/agents/knowledge/agents/home_index.py) checked against the SQL read of the
+# same agents, in the suite and every process it starts: the two differing fails the read.
 os.environ.setdefault("GALAXIA_HOME_INDEX_CHECK", "1")

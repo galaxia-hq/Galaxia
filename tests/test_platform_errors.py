@@ -1,6 +1,6 @@
-"""A turn that stopped where ag does not see it, as the home lists it (galaxia/agents/state/step.py's rules): model
-calls that failed, as the hook recorded them (`failing`); the harness giving up on them, by Claude Code's record of
-the session (`stopped`) or, with none, by time -- ERROR; and the user's interruption in the terminal -- IDLE."""
+"""A turn that stopped where ag does not see it, as the home lists it (galaxia/agents/knowledge/state/step.py's rules):
+model calls that failed, as the hook recorded them (`failing`); the harness giving up on them, by Claude Code's record
+of the session (`stopped`) or, with none, by time -- ERROR; and the user's interruption in the terminal -- IDLE."""
 import json
 import os
 import sqlite3
@@ -14,10 +14,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.context.store import schema  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.store import agent_records
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import feed  # noqa: E402
-from galaxia.agents.state import step as reducer  # noqa: E402
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge import feed  # noqa: E402
+from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
 from followed import Followed  # noqa: E402
 from test_platform_answers import GathererBase, event  # noqa: E402
 

@@ -192,11 +192,12 @@ class Server:
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
         self.hub = Hub()                                               # every change rung: streams and apps wait on it
         # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- in this
-        # process; each call through JSON with GALAXIA_AGENT_API=loopback (galaxia/agents/api/loopback.py); or, with
-        # GALAXIA_AGENT_API=socket, over the socket of the home's agent daemon, which runs the agents and outlives the
-        # platform (galaxia/agents/api/client.py: started if none runs). Given what the application contributes to each
-        # agent at launch (the apps' tools), and the application's side, which its coordination reads and tells of
-        # changes of groups (application_side.py). Its changes rung on the hub as they come (its `rings`).
+        # process; each call through JSON with GALAXIA_AGENT_API=loopback (galaxia/agents/protocols/loopback.py); or,
+        # with GALAXIA_AGENT_API=socket, over the socket of the home's agent daemon, which runs the agents and outlives
+        # the platform (galaxia/agents/protocols/agent_client.py: started if none runs). Given what the application
+        # contributes to each agent at launch (the apps' tools), and the application's side, which its coordination
+        # reads and tells of changes of groups (application_side.py). Its changes rung on the hub as they come (its
+        # `rings`).
         self.application = application_side.ApplicationSide()
         self.agent_api = agent_client.chosen(galaxia_home.home(), live_updates, contributions=tool_gateway.PROVIDER,
                                              application=self.application, default=agents)
@@ -430,9 +431,9 @@ def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True,
     """The server, bound and ready (`serve_forever()` runs it); `server_close()` stops it, its
     listener and its sessions' agents. Without `live_updates`, streams are woken by nothing but
     their keep-alive (and the sessions' own changes). `agents`: how it reaches its agents unless GALAXIA_AGENT_API says
-    (galaxia/agents/api/client.py's `mode`): the platform's own process, over the home's daemon (__main__.py).
-    `first_run`: the home's first run (the installer's first_run.py) -- the apps of Galaxia's index it starts with
-    installed in the background, unless they were -- as `galaxia` serves; never a test's. `test_control`: the test
-    harness's control routes (api/test_control.py), on a test's server alone. `warm`: Chat's backend started with it
-    (`galaxia`'s), not on its first need."""
+    (galaxia/agents/protocols/agent_client.py's `mode`): the platform's own process, over the home's daemon
+    (__main__.py). `first_run`: the home's first run (the installer's first_run.py) -- the apps of Galaxia's index it
+    starts with installed in the background, unless they were -- as `galaxia` serves; never a test's. `test_control`:
+    the test harness's control routes (api/test_control.py), on a test's server alone. `warm`: Chat's backend started
+    with it (`galaxia`'s), not on its first need."""
     return Server((host, port), live_updates, agents, first_run, test_control, warm)

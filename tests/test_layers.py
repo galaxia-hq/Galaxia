@@ -5,21 +5,28 @@ import inside a function counts as much as one at the top.
                           step 19b only the edit guard's old path: a script, for the agents launched before it)
     the application layer imports of galaxia only core (galaxia.core), its libraries of no layer (galaxia.utils) and
                           AgentAPI (galaxia.agents.api, and its contract, galaxia.agents.protocols), and of AgentAPI
-                          never the tests' way to the agent side behind it (galaxia.agents.api.local.testing), nor
+                          never the agent service behind it (galaxia.agents.service: the tests' way to it), nor
                           reaches its parts (`.parts`); and nothing of ag -- in every one of its packages (cli, server,
                           installer, interface, sdk, testing), at any depth; nor names the agent layer's own folder of
                           the home, <home>/agent_layer/, nor its database (step 13: its store's)
     model                 galaxia/agents/model (step 19b): the agent layer's typed records, which every part of it
                           imports, import the standard library alone -- no part of the agent layer, no I/O
-    api                   galaxia/agents/api (step 19b): AgentAPI, the boundary -- no part of the agent layer imports
-                          it; the agent service (service.py) serves it
-    the agent layer's parts  galaxia/agents/ (step 19b, phase 6): no cycle between runtime, state, coordination and
-                          context; the doing side (every part but the view and AgentAPI) never imports the view nor
-                          AgentAPI; the parts made and handed to one another in service.py alone, and no module but
-                          it sets another module's attribute (no module-level wiring); no folder of the list named
-    state                 galaxia/agents/state (step 20b): the reducer, its follower and the log's events after a row,
-                          alone -- it imports of Galaxia only the model, the store and the utilities, and of the rest
-                          the standard library
+    api                   galaxia/agents/api: AgentAPI as the application imports it -- since step 22.4a names alone,
+                          each the agent layer's own (protocols/, service/, model/); no part of the agent layer imports
+                          it
+    the agent layer's parts  galaxia/agents/ (step 22.4a, DESIGN.md "Step 22: the agent layer by its parts"):
+                          organization, knowledge, execution (runtime/ and harnesses/, until step 22.5 puts them under
+                          execution/) and context -- a part imports of the agent layer only model/, protocols/, the
+                          settings (context/settings/, until step 22.6 moves them to settings/), the shared modules
+                          db.py (agents.db) and log.py (the log's words), and itself, never another part -- knowledge
+                          also reading events through the harnesses' classes; protocols/ imports model/ and itself;
+                          service/, the agent service, imports every part, and makes and hands them to one another
+                          alone, and no module but its process.py sets another module's attribute (no module-level
+                          wiring). Every import across them left is named below (PARTS_STILL_IMPORT), with the phase
+                          that takes it away; no folder of the list named
+    state                 galaxia/agents/knowledge/state (step 20b): the reducer, its follower and the log's events
+                          after a row, alone -- it imports of Galaxia only the model, the shared db.py and log.py, the
+                          utilities and core, and of the rest the standard library
     utils                 galaxia/utils/ (step 20, its first part): plain libraries of no layer -- a utility imports
                           nothing of Galaxia but other utilities, and of the rest the standard library and what
                           pyproject.toml declares; any layer, and ag, may import one; the supervisor only
@@ -47,7 +54,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WIRE = "galaxia.agents.protocols.agent_api"     # AgentAPI's wire types, generated: the view and api/local map to them
+WIRE = "galaxia.agents.protocols.agent_api"     # AgentAPI's wire types, generated: knowledge, the service map to them
 
 AG = ("galaxia",)                                    # the agent layer, core, the supervisor, the utilities, the command
 APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
@@ -86,8 +93,8 @@ APPLICATION_STILL_IMPORTS_AG = {
 # The modules of the application that open the agent layer's database: none since step 21's home move took the list's
 # folders (step 19b, phase 4: folders/kept.py, until then) into the platform's own.
 STILL_OPENS: set = set()
-# The agent side's parts (galaxia/agents/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
-# these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
+# The agent side's parts (galaxia/agents/service/handlers/parts.py): a route reaches agents through `srv.agent_api`,
+# never these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "coordination", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
 # The Python packages at the top level: the application layer, ag (until step 21 moves it), galaxia (the agent layer,
@@ -237,7 +244,7 @@ class LayersTest(unittest.TestCase):
                  for m in _imported(path) if m.startswith("application_layer")}
         self.assertEqual(found, set())
         gone = [n for n in ("folders", "gatherer_folders", "coordinators", "group_admin")
-                if os.path.exists(os.path.join(ROOT, "galaxia", "agents", "coordination", n + ".py"))]
+                if os.path.exists(os.path.join(ROOT, "galaxia", "agents", "organization", n + ".py"))]
         self.assertEqual(gone, [], "the agent layer's folders: the platform's (application_layer/server/folders/)")
 
     def test_the_application_layer_uses_only_agent_api(self):
@@ -289,25 +296,24 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(found, set())
 
     def test_no_part_of_the_agent_layer_imports_its_api(self):
-        """AgentAPI (galaxia/agents/api) is the agent layer's boundary: the application imports it, the agent service
-        serves it (service.py), and no part of the agent layer imports it -- the model holds what they share -- but the
-        view, which makes the wire's types of the domain's (WIRE: that module alone)."""
+        """galaxia.agents.api is AgentAPI as the application imports it (since step 22.4a names alone, each the agent
+        layer's own): no module of the agent layer imports it but its own."""
         found = set()
-        view = os.path.join("galaxia", "agents", "view") + os.sep
         for path in _files(os.path.join("galaxia", "agents")):
             rel = os.path.relpath(path, ROOT)
-            if rel.startswith(os.path.join("galaxia", "agents", "api") + os.sep) or \
-                    rel == os.path.join("galaxia", "agents", "service.py"):
+            if rel.startswith(os.path.join("galaxia", "agents", "api") + os.sep):
                 continue
-            found |= {(rel, m) for m in _imported(path) if (m == "galaxia.agents.api" or m.startswith("galaxia.agents.api."))
-                      and not (rel.startswith(view) and m == WIRE)}
+            found |= {(rel, m) for m in _imported(path)
+                      if m == "galaxia.agents.api" or m.startswith("galaxia.agents.api.")}
         self.assertEqual(found, set())
 
-    def test_the_view_and_api_local_alone_import_the_wire(self):
+    def test_knowledge_and_the_service_alone_import_the_wire(self):
         """The wire's types (protocols/agent_api.py, generated from AgentAPI's data: DESIGN.md, "Step 20c") are made of the
-        domain's, and the domain's of them, by the view and api/local alone -- the rest of api/ declares and carries
-        them -- so the doing side, the model and the agent service name none of them."""
-        allowed = (os.path.join("galaxia", "agents", "view") + os.sep, os.path.join("galaxia", "agents", "api") + os.sep)
+        domain's, and the domain's of them, by knowledge (its reads answer them) and the agent service (its handlers)
+        alone -- the contracts and AgentAPI's names declare and carry them -- so execution, organization, context and
+        the model name none of them."""
+        allowed = tuple(os.path.join("galaxia", "agents", p) + os.sep
+                        for p in ("knowledge", "service", "protocols", "api"))
         found = {(os.path.relpath(path, ROOT), m) for path in _files(os.path.join("galaxia", "agents"))
                  if not os.path.relpath(path, ROOT).startswith(allowed)
                  for m in _imported(path) if m == WIRE or m.startswith(WIRE + ".")}
@@ -348,14 +354,15 @@ class LayersTest(unittest.TestCase):
             m == u or m.startswith(u + ".") for u in SUPERVISOR_UTILS)], [])
 
     def test_the_daemon_is_the_agent_layer_s_and_its_client_agentapi_s(self):
-        """The agent layer's daemon (galaxia/agents/service.py) is agent layer: the application starts it as a process, and
-        reaches it through galaxia.agents.api's client (client.py), which imports neither the daemon nor the
-        application."""
-        daemon = os.path.join(ROOT, "galaxia", "agents", "service.py")
-        self.assertEqual({m for m in _imported(daemon) if _top(m) in APPLICATION}, set())
-        client = os.path.join(ROOT, "galaxia", "agents", "api", "client.py")
-        self.assertEqual({m for m in _imported(client) if _top(m) in APPLICATION or m.startswith("galaxia.agents.service")},
-                         set())
+        """The agent service (galaxia/agents/service/) is agent layer: the application starts it as a process, and
+        reaches it through the platform's client (protocols/agent_client.py, its name galaxia.agents.api.client), which
+        imports nothing of the application, nor of the service but where it is (to start one) and, in-process, its
+        handlers (CLIENT_STILL_IMPORTS)."""
+        for path in _files(os.path.join("galaxia", "agents", "service")):
+            self.assertEqual({m for m in _imported(path) if _top(m) in APPLICATION}, set(), path)
+        client = os.path.join(ROOT, "galaxia", "agents", "protocols", "agent_client.py")
+        self.assertEqual({m for m in _imported(client) if _top(m) in APPLICATION}, set())
+        self.assertEqual({m for m in _imported(client) if m.startswith("galaxia.agents.service")}, CLIENT_STILL_IMPORTS)
         found = {(os.path.relpath(path, ROOT), module) for package in APPLICATION for path in _files(package)
                  for module in _imported(path) if module.startswith("galaxia.agents.service")}
         self.assertEqual(found, set())
@@ -367,8 +374,8 @@ class LayersTest(unittest.TestCase):
                 rel = os.path.relpath(path, ROOT)
                 with open(path, encoding="utf-8") as fh:
                     tree = ast.parse(fh.read(), path)
-                found |= {(rel, "galaxia.agents.api.local.testing") for module in _imported(path)
-                          if module.startswith("galaxia.agents.api.local.testing")}
+                found |= {(rel, module) for module in _imported(path)
+                          if module.startswith(("galaxia.agents.service", "galaxia.agents.api.local.testing"))}
                 found |= {(rel, node.attr) for node in ast.walk(tree)
                           if isinstance(node, ast.Attribute) and node.attr in ("parts", "_local")}
         self.assertEqual(found, set())
@@ -388,52 +395,137 @@ class LayersTest(unittest.TestCase):
         self.assertOnly(found, ROUTES_STILL_USE)
 
 
-# ---------------------------------------------------------------- the agent layer's parts (step 19b, phase 6)
+# ---------------------------------------------------------------- the agent layer's parts (step 22.4a)
 
 AGENTS = os.path.join("galaxia", "agents")
-#: The agent layer's parts (DESIGN.md, "Step 19b": the structure after): each a package of galaxia/agents/, and the
-#: agent service, service.py, which builds them and wires them.
-PARTS = ("model", "store", "harnesses", "runtime", "state", "coordination", "context", "view", "api", "protocols")
-#: The doing side: every part but the view and AgentAPI. None of them imports the view (nor AgentAPI): what they read of
-#: agents from the view -- coordination's records of a group's agents -- they are given, where the service wires them.
-DOING = ("model", "store", "harnesses", "runtime", "state", "coordination", "context")
-#: Among these, no cycle: each may import those after it in some order, never back.
-NO_CYCLES = ("runtime", "state", "coordination", "context")
-#: Where a part is made and handed to another: the service alone (`build`, `start_watching`, `shutdown`). Each is the
-#: class (or function) that makes one of the agent side's parts; made in its own module, a test, or service.py only.
+#: What galaxia/agents/ holds (DESIGN.md, "Step 22: the agent layer by its parts"): the parts -- organization,
+#knowledge, : execution (runtime/ and harnesses/ until step 22.5 puts them under execution/), context -- the agent
+#service that : holds them (service/), what they share (model/, protocols/, db.py, log.py), and AgentAPI's names for the
+#application : (api/).
+TOP = {"model", "protocols", "db", "log", "organization", "knowledge", "runtime", "harnesses", "context", "service",
+       "api"}
+#: The parts, each a package (or two) of galaxia/agents/.
+PARTS = {"organization": ("organization",), "knowledge": ("knowledge",), "execution": ("runtime", "harnesses"),
+         "context": ("context",)}
+#: What every part may import of the agent layer besides itself: the model, the contracts, the settings (context's
+#: settings/ until step 22.6 moves them to galaxia/agents/settings/), agents.db's opener and the log's words.
+SHARED = ("galaxia.agents.model", "galaxia.agents.protocols", "galaxia.agents.context.settings", "galaxia.agents.db",
+          "galaxia.agents.log")
+#: And knowledge, the harnesses' classes: how each reads its events (its parts), and what each is.
+KNOWLEDGE_READS = ("galaxia.agents.harnesses",)
+#: Every import of a part from another left, (the importing file, the module) -- each a known exception, with the
+#: phase that takes it away (the test fails when one is gone, so the list only shrinks):
+PARTS_STILL_IMPORT = {
+    # 22.5: the path every model call takes (the hooks' recording, the relay, the adaptor contract) out of context/ into
+    # execution/model_calls/ -- context names no harness, the harnesses no context
+    ("galaxia/agents/context/calls/adaptor.py", "galaxia.agents.harnesses"),
+    ("galaxia/agents/context/calls/counting.py", "galaxia.agents.harnesses"),
+    ("galaxia/agents/context/calls/proxy_hook.py", "galaxia.agents.harnesses"),
+    ("galaxia/agents/context/calls/proxy_hook.py", "galaxia.agents.harnesses.base"),
+    ("galaxia/agents/context/calls/proxy_hook.py", "galaxia.agents.harnesses.records"),
+    ("galaxia/agents/context/calls/proxy_hook.py", "galaxia.agents.harnesses.session_files"),
+    ("galaxia/agents/harnesses/agy/adaptor.py", "galaxia.agents.context.calls.adaptor"),
+    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.adaptor"),
+    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.call_ag"),
+    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.counting"),
+    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.proxy_hook"),
+    ("galaxia/agents/harnesses/agy/hook.py", "galaxia.agents.context.calls.reach"),
+    ("galaxia/agents/harnesses/claude/adaptor.py", "galaxia.agents.context.calls.adaptor"),
+    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.calls.adaptor"),
+    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.calls.call_ag"),
+    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.calls.proxy_hook"),
+    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.calls.reach"),
+    ("galaxia/agents/harnesses/claude/hook.py", "galaxia.agents.context.hook_server.hook_server"),
+    ("galaxia/agents/harnesses/codex/adaptor.py", "galaxia.agents.context.calls.adaptor"),
+    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.adaptor"),
+    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.call_ag"),
+    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.counting"),
+    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.proxy_hook"),
+    ("galaxia/agents/harnesses/codex/hook.py", "galaxia.agents.context.calls.reach"),
+    # 22.5/22.6: what launching and the runtime still do with the context code itself -- a session's claim (claims to
+    # execution, 22.6), a new group's context (asked of the context service), its change feed, its sources' settings
+    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.feed"),
+    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.home"),
+    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.home.__main__"),
+    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.operations"),
+    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.paths"),
+    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.schema"),
+    ("galaxia/agents/runtime/config.py", "galaxia.agents.context.sources.found"),
+    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.feed"),
+    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.home"),
+    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.operations"),
+    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.paths"),
+    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.schema"),
+    # 22.5: the runtime reads an agent's records and the home's reads of the log (knowledge's), and a group's members,
+    # the group its writes run under and a coordinator agent's scope (organization's) -- handed in by the agent service
+    # once runtime/ is execution/
+    ("galaxia/agents/runtime/runner.py", "galaxia.agents.knowledge.agents.agent_records"),
+    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.knowledge.agents.agent_records"),
+    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.knowledge.agents.home_reads"),
+    ("galaxia/agents/runtime/actions.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/runtime/agents.py", "galaxia.agents.organization.kept_scopes"),
+    ("galaxia/agents/runtime/agents.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/runtime/launch.py", "galaxia.agents.organization.members"),
+    # 22.5: what the runtime refuses (SessionError), which organization's refusals are, into model/
+    ("galaxia/agents/organization/errors.py", "galaxia.agents.runtime.errors"),
+    # 22.6: History's tasks and the read log asked of the context service (`tasks`, `reads`, `read_items`): read here,
+    # in-process, by the context side's own SQL until then -- over the socket they were slower (DESIGN.md, 22.4a)
+    ("galaxia/agents/knowledge/history/reads.py", "galaxia.agents.context.history"),
+    ("galaxia/agents/knowledge/history/tasks.py", "galaxia.agents.context.history"),
+    # 22.6: which groups the home has (their settings: galaxia/agents/settings/ then) and each channel's group, read of
+    # organization's `group` records (members.py) -- knowledge's own reader of them over the event catalog
+    ("galaxia/agents/knowledge/agents/home.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/knowledge/agents/placement.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/knowledge/history/files.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/knowledge/history/watched.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/knowledge/state/tail.py", "galaxia.agents.organization.members"),
+}
+#: protocols/ imports of the agent layer the model alone, and itself -- but the platform's client (agent_client.py),
+#: which finds and starts the agent service (service/files.py: where it is) and, in-process (a test's platform, a host
+#: made alone), builds the agent side (service/handlers/): 22.4b, with the one API's client.
+CLIENT_STILL_IMPORTS = {"galaxia.agents.service.files", "galaxia.agents.service.handlers"}
+#: Where a part is made and handed to another: the service alone (process.py's `build`, `start_watching`, `shutdown`).
+#: Each is the class (or function) that makes one of the agent side's parts; made in its own module, a test, or the
+#: service only.
 PARTS_MADE = {"Sessions", "Coordination", "RingsHub", "Kept", "CallLog", "Follower", "Listener", "Fallback",
               "LogFollower", "Records"}
 #: Made elsewhere all the same, and why (an entry the test finds gone fails it, so the list only shrinks).
 MADE_ELSEWHERE = {
-    # the replay tool's own follower: it reads a home once, read-only, and keeps nothing (`python -m ...view.replay`)
-    (os.path.join(AGENTS, "view", "replay.py"), "Follower"),
-    # AgentAPI over no platform's parts (api/local's `alone`): its `state` and `changes` read by a follower of its own
-    (os.path.join(AGENTS, "api", "local", "feeds.py"), "Follower"),
+    # the replay tool's own follower: it reads a home once, read-only, and keeps nothing (`python -m ...service.replay`)
+    (os.path.join(AGENTS, "service", "replay.py"), "Follower"),
+    # AgentAPI over no platform's parts (handlers' `alone`): its `state` and `changes` read by a follower of its own
+    (os.path.join(AGENTS, "service", "handlers", "feeds.py"), "Follower"),
     # the context model's clients' log of their own calls (context/llm/calllog.py's CallLog: of the policies' model
-    # calls, no part of the agent side -- the view's CallLog, a part, is another class of the same name)
+    # calls, no part of the agent side -- knowledge's CallLog, a part, is another class of the same name)
     (os.path.join(AGENTS, "context", "llm", "cli_client.py"), "CallLog"),
     (os.path.join(AGENTS, "context", "llm", "litellm_client.py"), "CallLog"),
 }
-#: A module of the agent layer that sets another module's attribute: none but the service's -- the one place the
-#: process's switches are flipped -- and these, each said why (the list only shrinks).
+#: A module of the agent layer that sets another module's attribute: none but the service's process -- the one place
+#: the process's switches are flipped -- and these, each said why (the list only shrinks).
 SETS_ELSEWHERE = {
     # the replay tool's read-only guard: agent.db's writes and any open of the home not read-only refused while it runs
-    (os.path.join(AGENTS, "view", "replay.py"), "store.write"),
-    (os.path.join(AGENTS, "view", "replay.py"), "store.transaction"),
-    (os.path.join(AGENTS, "view", "replay.py"), "sqlite3.connect"),
+    (os.path.join(AGENTS, "service", "replay.py"), "store.write"),
+    (os.path.join(AGENTS, "service", "replay.py"), "store.transaction"),
+    (os.path.join(AGENTS, "service", "replay.py"), "sqlite3.connect"),
     # a library's own switch: LiteLLM's debug lines off, as its client is made (the context model's)
     (os.path.join(AGENTS, "context", "llm", "litellm_client.py"), "litellm.suppress_debug_info"),
     # the context's background worker, its own process: its stdout the protocol's, any print sent to its log
     (os.path.join(AGENTS, "context", "worker", "__main__.py"), "sys.stdout"),
 }
-#: State (step 20b): the reducer, its follower and the log's events after a row -- each module of it imports of Galaxia
-#: only the model, the store (and state itself) and the utilities (galaxia.utils), and of the rest the standard library.
-#: (core: the home's paths and the log's read schema -- step 20c's rule)
-STATE_IMPORTS_ONLY = ("galaxia.agents.model", "galaxia.agents.store", "galaxia.agents.state", "galaxia.utils",
+#: State (step 20b): the reducer, its follower and the log's events after a row (knowledge/state/'s step.py, follow.py,
+#: tail.py) -- each imports of Galaxia only the model, the shared db.py and log.py, state itself, an agent's records
+#beside : the reducer (knowledge/agents/agent_records.py: the store's until step 22.4a), the utilities (galaxia.utils)
+#and core : (the home's paths and the log's read schema: step 20c's rule), and of the rest the standard library.
+STATE = os.path.join(AGENTS, "knowledge", "state")
+STATE_MODULES = ("step.py", "follow.py", "tail.py")
+STATE_IMPORTS_ONLY = ("galaxia.agents.model", "galaxia.agents.db", "galaxia.agents.log",
+                      "galaxia.agents.knowledge.state", "galaxia.agents.knowledge.agents.agent_records", "galaxia.utils",
                       "galaxia.core")
-#: What it imports besides, each said why (the list only shrinks: empty since step 20c, the reducer handed each
-#: harness's info by what runs it, step.py's `Lookup`).
-STATE_STILL_IMPORTS: set = set()
+#: What it imports besides, each said why (the list only shrinks).
+STATE_STILL_IMPORTS = {
+    # 22.6: which groups the home has, read of organization's members.py (PARTS_STILL_IMPORT's)
+    (os.path.join(STATE, "tail.py"), "galaxia.agents.organization.members"),
+}
 #: The list's folders are the platform's (phase 4): the agent layer names none of their tables or records -- but these,
 #: each said why (the list only shrinks).
 FOLDER_WORDS = {"folder", "folders", "filed", "gatherer_folders", "gatherers_filed", "folders_in_home"}
@@ -444,7 +536,7 @@ FOLDERS_STILL_NAMED = {
     (os.path.join(AGENTS, "model", "event_types.py"), "folder"),
     (os.path.join(AGENTS, "model", "event_types.py"), "filed"),
     # the field `galaxia actors list` and `show` give each actor, None here: the platform fills it (folders/actors.py)
-    (os.path.join(AGENTS, "coordination", "reach.py"), "folder"),
+    (os.path.join(AGENTS, "service", "listing.py"), "folder"),
 }
 #: galaxia/utils/ (DESIGN.md, "Utilities: `galaxia/utils/`, the plan"): the plain libraries of no layer. A utility
 #: imports nothing of Galaxia but other utilities, and of the rest the standard library and the packages pyproject.toml
@@ -467,18 +559,22 @@ FORWARDERS = {
 
 
 def _part(module):
-    """The agent layer's part `module` is of ("service" for the service), None for none."""
+    """The part (PARTS' name) or other folder of galaxia/agents/ `module` is of ("settings" for context's settings, the
+    shared modules by their names); None for none."""
     p = module.split(".")
     if p[:2] != ["galaxia", "agents"] or len(p) < 3:
         return None
-    return p[2]
+    if p[2] == "context" and len(p) > 3 and p[3] == "settings":
+        return "settings"
+    return next((name for name, folders in PARTS.items() if p[2] in folders), p[2])
 
 
 def _part_of_path(rel):
     p = rel.split(os.sep)
     if p[:2] != ["galaxia", "agents"] or len(p) < 3:
         return None
-    return p[2][:-3] if p[2].endswith(".py") else p[2]
+    return _part(".".join(["galaxia", "agents", p[2][:-3] if p[2].endswith(".py") else p[2]] +
+                          ([p[3]] if len(p) > 3 else [])))
 
 
 def _agent_files():
@@ -486,63 +582,81 @@ def _agent_files():
         yield path, os.path.relpath(path, ROOT)
 
 
+def _within(module, packages):
+    return any(module == p or module.startswith(p + ".") for p in packages)
+
+
 class AgentPartsTest(unittest.TestCase):
-    """The agent layer's parts and how they reach one another (DESIGN.md, "Step 19b": Rules), checked on every
-    module's imports at any depth."""
+    """The agent layer's parts and how they reach one another (DESIGN.md, "Step 22: the agent layer by its parts": The
+    rules), checked on every module's imports at any depth."""
 
     assertOnly = LayersTest.assertOnly
 
-    def edges(self):
-        found = {}
+    def test_a_part_imports_no_other_part(self):
+        """A part imports of the agent layer only what is shared (SHARED) and itself -- knowledge also the harnesses'
+        classes (KNOWLEDGE_READS) -- never another part, the agent service nor AgentAPI's names: the service is handed
+        the parts and reaches each through its interface (protocols/), and what one part needs of another it is
+        given."""
+        found = set()
         for path, rel in _agent_files():
             src = _part_of_path(rel)
-            for module in _imported(path):
-                dst = _part(module)
-                if dst and src and dst != src:
-                    found.setdefault((src, dst), set()).add((rel, module))
-        return found
+            if src not in PARTS:
+                continue
+            for module in _imported_relative_too(path):
+                if _part(module) in (None, src) or _within(module, SHARED) or \
+                        (src == "knowledge" and _within(module, KNOWLEDGE_READS)):
+                    continue
+                found.add((rel, module))
+        self.assertOnly(found, PARTS_STILL_IMPORT)
 
-    def test_no_cycle_between_the_runtime_state_coordination_and_context(self):
-        edges = {e for e in self.edges() if e[0] in NO_CYCLES and e[1] in NO_CYCLES}
-        graph = {p: {d for s, d in edges if s == p} for p in NO_CYCLES}
-        seen, path, cycles = set(), [], []
+    def test_no_part_imports_the_runtime_s_sessions(self):
+        """Neither organization nor knowledge imports the runtime's registry or its sessions module (step 22.4a): what
+        they read of the agents started here they are handed (protocols/execution.py's Started), and the facts only
+        execution has the agent service puts beside theirs."""
+        found = {(rel, m) for path, rel in _agent_files() if _part_of_path(rel) in ("organization", "knowledge")
+                 for m in _imported_relative_too(path)
+                 if _within(m, ("galaxia.agents.runtime.sessions", "galaxia.agents.runtime.registry"))}
+        self.assertEqual(found, set())
 
-        def walk(p):
-            if p in path:
-                cycles.append(path[path.index(p):] + [p])
-                return
-            if p in seen:
-                return
-            seen.add(p)
-            path.append(p)
-            for q in sorted(graph[p]):
-                walk(q)
-            path.pop()
-        for p in NO_CYCLES:
-            walk(p)
-        found = self.edges()
-        self.assertEqual(cycles, [], "cycles: " + "; ".join(
-            " -> ".join(c) + ": " + ", ".join(sorted(f"{f} imports {m}" for a, b in zip(c, c[1:])
-                                                     for f, m in found[(a, b)]))
-            for c in cycles))
+    def test_the_contracts_import_the_model_alone(self):
+        """protocols/ -- every contract between the parts, and nothing that answers one -- imports of the agent layer
+        the model and itself (but the platform's client: CLIENT_STILL_IMPORTS)."""
+        found = set()
+        for path in _files(os.path.join(AGENTS, "protocols")):
+            for module in _imported_relative_too(path):
+                if _part(module) in (None, "protocols", "model"):
+                    continue
+                found.add(module)
+        self.assertEqual(found, CLIENT_STILL_IMPORTS)
 
-    def test_the_doing_side_never_imports_the_view_nor_agent_api(self):
-        found = sorted((f, m) for (s, d), lst in self.edges().items() if s in DOING and d in ("view", "api")
-                       for f, m in lst)
-        self.assertEqual(found, [])
+    def test_agent_api_names_alone(self):
+        """galaxia/agents/api: AgentAPI's names for the application, each the agent layer's own -- its modules import
+        the contracts, the model and the agent service's, and define nothing (each a name it takes, and its __all__)."""
+        for path in _files(os.path.join(AGENTS, "api")):
+            rel = os.path.relpath(path, ROOT)
+            self.assertEqual({m for m in _imported(path) if _part(m) not in (None, "protocols", "model", "service")},
+                             set(), rel)
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), path)
+            made = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef))]
+            self.assertEqual(made, [], f"{rel}: names alone")
 
     def test_every_module_is_of_a_part(self):
         top = os.path.join(ROOT, AGENTS)
         found = {n[:-3] if n.endswith(".py") else n for n in os.listdir(top) if not _made(n)
                  and (n.endswith(".py") or os.path.isdir(os.path.join(top, n)))} - {"__init__"}
-        self.assertEqual(found, set(PARTS) | {"service"})
+        self.assertEqual(found, TOP)
+        gone = [n for n in ("store", "state", "view", "coordination", "service.py")
+                if os.path.exists(os.path.join(top, n))]
+        self.assertEqual(gone, [], "step 22.4a's structure: these are gone")
 
     def test_only_the_service_makes_the_parts_and_hands_them_on(self):
-        """The agent side's parts are made in service.py alone (and in their own modules), so what one part is given of
-        another is the service's to say."""
+        """The agent side's parts are made in the agent service alone (and in their own modules), so what one part is
+        given of another is the service's to say."""
         found = set()
+        service = os.path.join(AGENTS, "service") + os.sep
         for path, rel in _agent_files():
-            if rel == os.path.join(AGENTS, "service.py"):
+            if rel.startswith(service) and not rel.endswith(("replay.py", "feeds.py")):
                 continue
             with open(path, encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), path)
@@ -558,10 +672,10 @@ class AgentPartsTest(unittest.TestCase):
     def test_no_module_sets_another_s_attribute_but_the_service(self):
         """No module-level wiring: no part finds another through a module's attribute set from outside it -- the
         process's switches (actions.py's ENABLED, home_index.py's KEEP, launch.py's PLATFORM) are flipped by their own
-        modules' calls, and the service alone calls them."""
+        modules' calls, and the service's process alone calls them."""
         found = set()
         for path, rel in _agent_files():
-            if rel == os.path.join(AGENTS, "service.py"):
+            if rel == os.path.join(AGENTS, "service", "process.py"):
                 continue
             with open(path, encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), path)
@@ -580,19 +694,19 @@ class AgentPartsTest(unittest.TestCase):
                             found.add((rel, f"{x.value.id}.{x.attr}"))
         self.assertOnly(found, SETS_ELSEWHERE)
 
-    def test_state_imports_only_the_model_and_the_store(self):
-        """`state/` works out what each agent is doing (the reducer and its follower) and nothing else: what it reads of
-        an agent's records is the store's, and what tells the platform of a change is the view's (step 20b)."""
+    def test_state_imports_only_the_model_and_the_shared(self):
+        """The reducer, its follower and the log's events after a row work out what each agent is doing and nothing
+        else (step 20b): what they read of an agent's records is knowledge's, and what tells the platform of a change
+        the agent service's."""
         import sys
         stdlib = set(sys.stdlib_module_names)
         found = set()
-        for path, rel in _agent_files():
-            if _part_of_path(rel) != "state":
-                continue
+        for name in STATE_MODULES:
+            path = os.path.join(ROOT, STATE, name)
             for module in _imported_relative_too(path):
-                if _top(module) in stdlib or any(module == p or module.startswith(p + ".") for p in STATE_IMPORTS_ONLY):
+                if _top(module) in stdlib or _within(module, STATE_IMPORTS_ONLY):
                     continue
-                found.add((rel, module))
+                found.add((os.path.relpath(path, ROOT), module))
         self.assertOnly(found, STATE_STILL_IMPORTS)
 
     def test_the_agent_layer_names_no_folder_of_the_list(self):
@@ -612,16 +726,18 @@ class AgentPartsTest(unittest.TestCase):
         self.assertOnly(found, FOLDERS_STILL_NAMED)
 
 
-#: What the agent layer may know of files (step 20): its view reads the file activity app's records (`file_touched`)
+#: What the agent layer may know of files (step 20): knowledge reads the file activity app's records (`file_touched`)
 #: and hands them on, a call's files read by the library (readings, who), and a call's words read for its line and its
-#: kind (shell: the view's work.py, codex's code-mode scripts in its facts) -- nothing makes a file record, watches a
+#: kind (shell: knowledge's work.py, codex's code-mode scripts in its facts) -- nothing makes a file record, watches a
 #: folder or tells a file's change: the app does (apps/file_activity/).
-FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/view/",), "galaxia.utils.files.who": ("galaxia/agents/view/",),
-                 "galaxia.utils.files.shell": ("galaxia/agents/view/", "galaxia/agents/harnesses/")}
-#: Where the agent layer names the app's records: its view (reading them), the store's list of record types, and the
-#: hooks' records' list.
-FILE_RECORDS_NAMED_IN = ("galaxia/agents/view/", "galaxia/agents/store/log.py", "galaxia/agents/model/event_types.py",
-                         "galaxia/agents/harnesses/records.py")
+FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/knowledge/history/",),
+                 "galaxia.utils.files.who": ("galaxia/agents/knowledge/history/",),
+                 "galaxia.utils.files.shell": ("galaxia/agents/knowledge/history/", "galaxia/agents/harnesses/")}
+#: Where the agent layer names the app's records: knowledge (reading them), the log's words (the record types), the
+#: catalog, and the hooks' records' list.
+FILE_RECORDS_NAMED_IN = ("galaxia/agents/knowledge/", "galaxia/agents/log.py", "galaxia/agents/model/event_types.py",
+                         "galaxia/agents/harnesses/records.py",
+                         "galaxia/agents/service/listing.py")     # (an actor's latest turn's files: `actors show`)
 AGENT_LAYER_PACKAGES = (os.path.join("galaxia", "agents"),)
 
 

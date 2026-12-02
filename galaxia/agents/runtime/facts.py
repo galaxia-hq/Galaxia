@@ -27,7 +27,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from galaxia.agents.model.agent import Agent, GroupId
 from galaxia.agents.runtime import actions
-from galaxia.agents.store import db as store
+from galaxia.agents import db as store
 from galaxia.agents.model import event_types
 
 SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = (event_types.SESSION_MADE, event_types.SESSION_STATE,

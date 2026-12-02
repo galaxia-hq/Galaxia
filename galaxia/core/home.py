@@ -339,7 +339,7 @@ def hook_servers() -> List[Dict[str, Any]]:
 #     context.db           the context side's database: the read log, made items, preambles, the policy's own tables
 #                          (the context server writes it, with log.db attached: galaxia/agents/context/store/)
 #     coordinator.md       the home's own instructions for a coordinator agent, where the reader wrote some
-#                          (galaxia/agents/coordination/scopes.py's `instructions`)
+#                          (galaxia/agents/organization/scopes.py's `instructions`)
 #     logs/                what each agent's process printed (<agent>.log), and the context side's logs: each group's
 #                          worker (groups/<group>/), the hook servers', the context model's calls (llm/)
 #     bin/galaxia          the `galaxia` command as the agent layer runs it, first on each agent's PATH

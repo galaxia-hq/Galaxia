@@ -17,9 +17,9 @@ from galaxia.agents.harnesses.claude.terminal import MENU_FOOT as CLAUDE_FOOT  #
 from galaxia.utils.terminal.screen import Screen  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.store import agent_records
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import status as view_status
+from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402

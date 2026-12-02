@@ -24,8 +24,8 @@ from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude.launcher import session_args  # noqa: E402
 from context_lines import Requests  # noqa: E402
 from galaxia.agents.context.hook_server.hook_server import Answer  # noqa: E402
-from galaxia.agents.view import home as view_home
-from galaxia.agents.view import status as view_status
+from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.runtime import sessions  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
@@ -115,12 +115,12 @@ class ClaimTest(HomeBase):
         child, other = sleeper()
         self.addCleanup(child.kill)
         store.claim(self.conn(), "c1", other, "launcher")
-        a = next(a for g in view_home.home()["gatherers"] for a in g["agents"] if a["channel"] == "c1")
+        a = next(a for g in view_home.home(sessions.stored())["gatherers"] for a in g["agents"] if a["channel"] == "c1")
         self.assertEqual((a["holder"]["pid"], a["alive"]), (child.pid, True))
         self.assertEqual(sessions.holder("g", "c1")["pid"], child.pid)
         child.kill()
         child.wait()
-        a = next(a for g in view_home.home()["gatherers"] for a in g["agents"] if a["channel"] == "c1")
+        a = next(a for g in view_home.home(sessions.stored())["gatherers"] for a in g["agents"] if a["channel"] == "c1")
         self.assertNotIn("holder", a)
         self.assertIsNone(sessions.holder("g", "c1"))
 
@@ -200,8 +200,8 @@ class HookRefusalTest(unittest.TestCase):
 
 class ChattableTest(unittest.TestCase):
     def test_the_rule(self):
-        from galaxia.agents.store.home_reads import AgentRead, HolderRead
-        from galaxia.agents.view.records import Entry
+        from galaxia.agents.knowledge.agents.home_reads import AgentRead, HolderRead
+        from galaxia.agents.knowledge.agents.records import Entry
 
         def chattable(**read):
             return view_status.chattable(Entry(read=AgentRead(channel="c", **read)))

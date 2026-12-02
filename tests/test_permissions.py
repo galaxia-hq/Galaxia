@@ -34,10 +34,10 @@ from context_lines import Requests, Typed  # noqa: E402
 from galaxia.agents.context.hook_server.hook_server import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
-from galaxia.agents.view import status as view_status
+from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.runtime import answers, sessions  # noqa: E402
 from galaxia.agents.runtime.drivers import terminal  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from test_platform_answers import GathererBase, call  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402

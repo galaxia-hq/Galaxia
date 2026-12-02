@@ -12,12 +12,12 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import chat_backend  # noqa: E402
-from galaxia.agents.store import log as agent_log
-from galaxia.agents.view import parts as view_parts
-from galaxia.agents.store import git_found
-from galaxia.agents.view import files, calls as readings  # noqa: E402
+from galaxia.agents import log as agent_log
+from galaxia.agents.knowledge.history import parts as view_parts
+from galaxia.agents.knowledge.history import git_found
+from galaxia.agents.knowledge.history import files, calls as readings  # noqa: E402
 from galaxia.utils.files import shell  # noqa: E402
-from galaxia.agents.store import db as store  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 
 words = lambda replies: [{k: v for k, v in r.items() if k != "after"} for r in replies]   # what they say, not where

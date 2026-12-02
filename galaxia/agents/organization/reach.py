@@ -1,6 +1,6 @@
 """Who an agent reaches (DESIGN.md, "Step 19b": coordination): the asker found by its id, the agents it can name, and
 the coordinator agents over and under it -- what every `galaxia actors` answer starts from (coordination/README: actors.py's
-actions, watches.py's watches, and the view's reads, view/actors.py, are given one Reacher).
+actions, watches.py's watches, and the view's reads, service/listing.py, are given one Reacher).
 
     Reacher(started, application, records)
         asker(actor)             (its group, the asker as an agent, its group's agents)
@@ -11,35 +11,42 @@ actions, watches.py's watches, and the view's reads, view/actors.py, are given o
         find(group, ref, agents), target(reach, ref), locate(reach, ref), nearest(reach, with_)
                                  the agent a reference names: an id or its start, a name, `coordinator`; in any group
                                  of the home; the coordinator agent of the smallest scope over the asker and others
-        shown(agent, me, saved)  an agent as `galaxia actors` shows it
         scopes(rows)             every coordinator agent's scope (scopes.py's Scopes), each agent's group as the log
                                  has it now
 
-`started`: the runtime's registry of agents; `application`: the application's side (what is saved, the apps);
-`records`: what the reacher reads of agents, from the view, handed in where the agent layer is wired (service.py):
-`group(group, rows)`, a group's agents as the home lists them; `of(group, channels, rows)`, some of them;
-`latest(group, channel, cwd)`, an agent's latest turn (view/actors.py's Records). The doing side never imports the
-view: it is given these.
+`started`: the agents started here, as execution lists them (protocols/execution.py's Started: the runtime's
+registry); `application`: the application's side (what is saved, the apps);
+`records`: what the reacher reads of agents, from the view, handed in where the agent layer is wired
+(service/process.py): `group(group, rows)`, a group's agents as the home lists them; `of(group, channels, rows)`, some
+of them; `latest(group, channel, cwd)`, an agent's latest turn (protocols/organization.py's Records:
+service/listing.py's). Organization imports neither knowledge nor execution (tests/test_layers.py): it is given these.
+How an agent is shown to another (`shown`) and a message's envelope read back (`unwrapped`) are the agent service's
+(service/listing.py, messages.py).
 """
 
 import dataclasses
 import json
 import sqlite3
-from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional, Protocol, Tuple
+from typing import Any, Dict, List, Mapping, NamedTuple, Optional, Tuple
 
-from galaxia.agents.coordination import messages as messaging, scopes
-from galaxia.agents.coordination.errors import CoordinationError  # noqa: F401 - named here for the rest
-from galaxia.agents.coordination.scopes import Scopes, alone as _alone
+from galaxia.agents.organization import scopes
+from galaxia.agents.organization.errors import CoordinationError  # noqa: F401 - named here for the rest
+from galaxia.agents.organization.scopes import Scopes, alone as _alone
 from galaxia.agents.model import status as status_words
-from galaxia.agents.model.agent import Agent, GroupId, Listed
-from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
+from galaxia.agents.model.agent import ACTOR_VAR, Agent, GroupId, Listed
+from galaxia.agents.model.agent import COORDINATOR as ROLE_COORDINATOR
+from galaxia.agents.model.home_agent import HomeAgent
 from galaxia.agents.model.ports import Application
-from galaxia.agents.runtime import sessions
-from galaxia.agents.store import agents as kept_agents, groups as store_groups, scopes as kept_scopes
+from galaxia.agents.protocols.execution import Started
+from galaxia.agents.protocols.organization import Records as Records   # what it is handed of knowledge
+from galaxia.agents.model import agent as kept_agents
+from galaxia.agents.organization import members as store_groups, kept_scopes
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
+from galaxia.core import home as galaxia_home
 
 
-COORDINATOR = sessions.COORDINATOR
+COORDINATOR = str(ROLE_COORDINATOR)       # the role of a coordinator agent, as its session's row says it
+ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` and `when` take for a coordinator agent
 ASKED_CHARS = 300               # the most of what an actor was asked, in a list
 SAID_CHARS = 1500               # the most of what it said last, in `show` and a watch's message
 
@@ -89,18 +96,6 @@ def kept_as(a: HomeAgent, keys: Mapping[str, Any]) -> Optional[str]:
     return a.id if a.id in keys else started if started and started in keys else None
 
 
-def unwrapped(text: Optional[str]) -> Optional[str]:
-    """A message as a list says it: one in an envelope, by whom it is from, then its words."""
-    got = messaging.opened(text or "")
-    if got is None:
-        return text
-    if got["from"] == "update":
-        return f"(update) actor {got['id']} is done: {got['how']}"
-    who = ("the coordinator agent" + (f" over {got['over']}" if got.get("over") else "")) \
-        if got["from"] == "coordinator" else f"actor {got['id']}"
-    return f"(from {who}) {got['text']}"
-
-
 def name_of(a: Optional[HomeAgent]) -> Optional[str]:
     return a.name if a is not None else None
 
@@ -112,24 +107,10 @@ def clip(text: Optional[str], chars: int) -> Optional[str]:
     return text if len(text) <= chars else text[:chars].rstrip() + "…"
 
 
-class Records(Protocol):
-    """What the reacher reads of agents, from the view (module doc): a group's agents as the home lists them, some of
-    them, an agent's latest turn (view/actors.py's Records)."""
-
-    def group(self, group: GroupId, rows: List[Listed]) -> List[HomeAgent]:
-        ...
-
-    def of(self, group: GroupId, channels: Iterable[str], rows: List[Listed]) -> List[HomeAgent]:
-        ...
-
-    def latest(self, group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
-        ...
-
-
 class Reacher:
     """Who reaches whom (module doc)."""
 
-    def __init__(self, started: "sessions.Sessions", application: Application, records: Records):
+    def __init__(self, started: Started, application: Application, records: Records):
         self.started, self.application, self.records = started, application, records
 
     def saved(self, group: GroupId) -> Dict[str, Any]:
@@ -155,7 +136,7 @@ class Reacher:
         actor = (actor or "").strip()
         if not actor:
             raise CoordinationError("which actor asks? Run `galaxia actors` from an actor's shell: its harness says which "
-                                    f"session it is (or set {sessions.ACTOR_VAR})")
+                                    f"session it is (or set {ACTOR_VAR})")
         rows = self.started.list()
         now_in = store_groups.now()              # an agent's whole id first (one not run here: in its group), then
         row, _ = kept_agents.named([r.agent for r in rows], actor, now_in)   # its id's start, where it names one alone
@@ -169,7 +150,7 @@ class Reacher:
             mine = [a for a in agents if a.id == channel] or [a for a in agents if a.id.startswith(channel)]
             if len(mine) == 1:
                 return g, mine[0], agents
-        raise CoordinationError(f"no actor {actor} in this platform's home ({sessions.home.GALAXIA})")
+        raise CoordinationError(f"no actor {actor} in this platform's home ({galaxia_home.GALAXIA})")
 
     @staticmethod
     def is_coordinator(a: Optional[HomeAgent]) -> bool:
@@ -182,7 +163,7 @@ class Reacher:
         if not ref:
             raise CoordinationError("which actor? Give its id (`galaxia actors` lists them), or `coordinator` for the "
                                     "coordinator agent over you")
-        if ref.lower() in messaging.ALIASES:
+        if ref.lower() in ALIASES:
             return next((a for a in agents if a.coordinator), None)
         exact = [a for a in agents if ref in a.ids()]
         if exact:
@@ -255,7 +236,7 @@ class Reacher:
 
     def target(self, sc: Reach, ref: str) -> HomeAgent:
         """The agent `ref` names in the reach: a coordinator agent's alias, the nearest over the asker."""
-        if (ref or "").strip().lower() in messaging.ALIASES:
+        if (ref or "").strip().lower() in ALIASES:
             if not sc.over:
                 raise CoordinationError(none_over(sc, []))
             return sc.over[0]
@@ -268,24 +249,6 @@ class Reacher:
         if sc.me.coordinator:
             return {"kind": "coordinator", "id": sc.me.id, "over": sc.scopes.of(sc.me.id).label}
         return {"kind": "actor", "id": sc.me.id, "name": sc.me.name}
-
-    def shown(self, a: HomeAgent, me: Optional[HomeAgent] = None,
-              saved: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
-        """An actor as `galaxia actors` shows it -- by its whole id: a codex thread's opens with the time it was made, so
-        codex actors started within a minute share their first characters (a command takes any start of an id that
-        names one actor). With `saved` -- its group's (_saved) -- whether it is saved, and its folder: none here (the
-        list's folders are the application's, which fills it in, as it names an app's own agent's app: the platform's
-        app host's record, DESIGN.md's "Attachments: the platform's")."""
-        s = a.agent
-        mark: Dict[str, Any] = {} if saved is None else {"saved": kept_as(a, saved) is not None, "folder": None}
-        return {**mark, "id": a.id, "channel": a.id, "name": a.name or (scopes.COORDINATOR_NAME if a.coordinator else None),
-                "status": a.status, "harness": a.harness or (s.harness if s is not None else None),
-                "cwd": a.cwd or (s.cwd if s is not None else None),
-                "asked": clip(unwrapped(a.asked), ASKED_CHARS), "recap": clip(a.recap, ASKED_CHARS),
-                "last": a.last, "you": me is not None and a.id == me.id,
-                "gatherer_agent": a.coordinator,
-                **({"over": a.over} if a.coordinator and a.over is not None else {}),
-                **({"group": a.group} if a.group else {})}
 
     def nearest(self, sc: Reach, with_: List[str]) -> HomeAgent:
         """The coordinator agent of the smallest scope over the asker and the actors `with_` names (module doc): one
