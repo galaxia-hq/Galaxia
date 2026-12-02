@@ -115,7 +115,7 @@ class Request:
         self.tell = bool(header.get("tell"))
         self.read = time.monotonic()
         self._args: Any = None
-        self._stop = threading.Event()
+        self._stop = False                          # (a flag: read where the request runs, set by its connection)
         self.why = ""
         self._answerer: Optional["Answerer"] = None
         self._later = False
@@ -150,12 +150,12 @@ class Request:
 
     def stopped(self) -> bool:
         """Whether its client is no longer there for its answer: hung up, or cancelled it."""
-        return self._stop.is_set()
+        return self._stop
 
     def stop(self, why: str = "stopped") -> None:
-        if not self._stop.is_set():
+        if not self._stop:
             self.why = why
-            self._stop.set()
+            self._stop = True
 
     def ask(self, op: str, args: Optional[Mapping[str, Any]] = None, timeout: Optional[float] = 30.0) -> Any:
         """`op` of its client's -- a call back, over the connection it came by -- answered (its value). Raises the
@@ -690,7 +690,9 @@ class Server:
         if op == "ping":
             link.send({"id": rid}, frames.dumps(dict(self.hello(), pong=True)))
             return
-        if not isinstance(op, str) or not all(isinstance(header.get(h), (str, type(None))) for h in ("key", "lane")):
+        key, lane = header.get("key"), header.get("lane")
+        if not isinstance(op, str) or not (key is None or isinstance(key, str)) or \
+                not (lane is None or isinstance(lane, str)):
             if not header.get("tell"):
                 link.send({"id": rid, **Invalid("a request's op, key and lane are text").header()})
             return

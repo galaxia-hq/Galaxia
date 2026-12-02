@@ -87,6 +87,9 @@ def _value(value: Any) -> Optional[str]:
 def head(header: Header, body: bytes) -> bytes:
     """A frame's header line, `bytes` said where there is a body. Its plain values (an id, an op's name, a size, a
     flag, a plain key) written as they are; any other header by the JSON encoder -- the same line either way."""
+    if len(header) == 1 and _type_of(header.get("id")) is int:          # (an answer's, the commonest: {"id": n})
+        rid = header["id"]
+        return (f'{{"id":{rid},"bytes":{len(body)}}}\n' if body else f'{{"id":{rid}}}\n').encode()
     parts: List[str] = []
     for key, value in header.items():
         if key == "bytes":

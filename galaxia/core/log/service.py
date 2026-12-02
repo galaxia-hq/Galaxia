@@ -662,7 +662,8 @@ def serve(home: str, path: Optional[str] = None, parent: Optional[int] = None) -
         return 3
     path = path or homes.log_socket(home)
     service = Service(home)
-    server = rpc.Server(path, interface(), Handlers(service), name="log", hello={"schema": schema.VERSION})
+    server = rpc.Server(path, interface(), Handlers(service), name="log", hello={"schema": schema.VERSION},
+                        check_args=False)          # (its arguments checked by the service, as they always were)
     listener = _listen(path)
     inode = os.stat(path).st_ino
     server.inode = inode                            # (listened on here: each connection told apart first)
