@@ -179,6 +179,41 @@ for (const [where, readTo] of [
   });
 }
 
+test("at its end: scrolled up a little, the conversation stays where the reader put it as a reply streams in below", async ({
+  page,
+}) => {
+  let lines = 0;
+  // Claude's latest turn, its reply streaming in: `lines` lines of it so far
+  const sent = await chatAs(page, (v, of) => {
+    if (of.channel !== CLAUDE_CHANNEL || !lines) return v;
+    const turns = v.turns as { replies?: unknown[] }[];
+    const last = turns[turns.length - 1];
+    const text = Array.from({ length: lines }, (_, i) => `Streamed line ${i}.`).join("\n\n");
+    return {
+      ...v,
+      turns: [...turns.slice(0, -1), { ...last, replies: [...(last.replies || []), { kind: "text", text }] }],
+    };
+  });
+  const streams = async (to: number) => {
+    lines = to;
+    sent.again();
+    await expect(chat(page).locator("#main .fl-turn", { hasText: `Streamed line ${to - 1}.` })).toHaveCount(1);
+  };
+  await atItsEnd(page);
+  await talk(page).hover();
+  await page.mouse.wheel(0, -15); // up a little: still within END_PX of the end
+  const was = await settled(page);
+  expect(was.fromEnd).toBeGreaterThan(5);
+  expect(was.fromEnd).toBeLessThan(40);
+  for (const to of [1, 2, 3, 4]) await streams(to); // each line not putting the reader back at the end
+  await backAt(page, was);
+  expect((await placeOf(page)).fromEnd).toBeGreaterThan(was.fromEnd + 40);
+  await page.mouse.wheel(0, 2000); // down to the end again: followed there
+  expect((await settled(page)).fromEnd).toBeLessThanOrEqual(1);
+  for (const to of [5, 6]) await streams(to);
+  await expect.poll(async () => (await placeOf(page)).fromEnd).toBeLessThanOrEqual(1);
+});
+
 test("further up: its pane minimized and shown whole again, the conversation is where the reader left it", async ({
   page,
 }) => {

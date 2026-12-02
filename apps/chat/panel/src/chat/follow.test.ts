@@ -2,7 +2,7 @@
 // had it there; further up, the same turn at the same place -- as the box is resized, hidden and shown, taken from the
 // page and put back, or made again for its actor -- whatever scrolls the browser and the list make as it is.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { END_PX, followContent, followEnd, isAtEnd, placeAt, placeOf, placed, unfollow } from "./follow";
+import { END_PX, LEAVE_PX, followContent, followEnd, isAtEnd, placeAt, placeOf, placed, unfollow } from "./follow";
 
 // jsdom lays nothing out: each box's sizes set by hand, its turns laid out from their heights (taller as the box is
 // narrower), and its size changes told by hand
@@ -221,6 +221,33 @@ describe("followContent", () => {
     grew(0);
     expect(n.scrollTop).toBe(1750);
     expect(isAtEnd(n)).toBe(false);
+  });
+
+  it("takes a box from its end by a small scroll up: what grows below after does not bring it back", () => {
+    const [, grew] = part();
+    n.scrolled(1500);
+    n.scrolled(1500 - LEAVE_PX - 6); // the reader up a little, well within END_PX of the end
+    for (const by of [20, 20, 20]) {
+      grew(by); // a reply streaming in
+      expect(n.scrollTop).toBe(1490);
+    }
+    expect(isAtEnd(n)).toBe(false);
+    n.scrolled(1560 - END_PX + 1); // and down again, near the end (1560 now): at it
+    grew(100);
+    expect(n.scrollTop).toBe(1660);
+    expect(isAtEnd(n)).toBe(true);
+  });
+
+  it("keeps a box at its end through a scroll up that ends there, or barely off it", () => {
+    const [, grew] = part();
+    n.scrolled(1500);
+    n.grows(-100); // what it holds shorter below: the browser's scroll up, to the end (1400)
+    n.scrolled(1500);
+    expect(n.scrollTop).toBe(1400);
+    n.scrolled(1400 - LEAVE_PX + 1); // a fraction of a pixel off the end, or a jolt of the trackpad
+    grew(200);
+    expect(n.scrollTop).toBe(1600);
+    expect(isAtEnd(n)).toBe(true);
   });
 
   it("leaves a box read further up, or put elsewhere by Chat, where it is", () => {

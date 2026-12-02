@@ -19,7 +19,15 @@
 // And at its end, only a scroll up takes it from there: a scroll is told on the frame after it is made, and what the
 // box holds may have grown below by then (a turn drawn, a reply streaming in) -- followed as its size is told, after
 // the scroll -- so measured as it is told, a scroll Chat made to the end, or the browser's, would be off it by what came.
+// A scroll up takes it from there once it is more than LEAVE_PX from the end, not END_PX: a reader who scrolls up a
+// little, to read what is just above, is not put back at the end by the next thing that grows below -- each growth did,
+// and their next bit of scrolling took them up again, the conversation jumping up and down under them as a reply
+// streamed in. A scroll down to within END_PX of the end puts it there again.
 export const END_PX = 40;
+/** At its end, how far from it a scroll up leaves it: not none, as at the end the browser's scroll position can be a
+ * fraction of a pixel off it (more at a zoom); and the browser's own scroll up, as what the box holds gets shorter
+ * below, puts it at the end exactly, so keeps it there. */
+export const LEAVE_PX = 4;
 
 /** Where the reader is in a conversation: at its end; or turn `turn`'s top `y` pixels below the box's top (above it: less
  * than 0); or, no turn drawn in it (the actor waving hello), scrolled `y` pixels down. */
@@ -40,13 +48,13 @@ const listened = new WeakSet<Element>();
 const holds = new WeakMap<Element, HTMLElement>(); // a part of what a box holds, watched: its box
 let sizes: ResizeObserver | null = null;
 
-const atEnd = (n: HTMLElement) => n.scrollHeight - n.scrollTop - n.clientHeight < END_PX;
+const atEnd = (n: HTMLElement, within = END_PX) => n.scrollHeight - n.scrollTop - n.clientHeight < within;
 const sizeOf = (n: HTMLElement) => (n.isConnected && n.clientHeight ? `${n.clientWidth}x${n.clientHeight}` : null);
 const turnOf = (n: HTMLElement, turn: number) => n.querySelector<HTMLElement>(`:scope .fl-item > #fl-turn-${turn}`);
 
-/** Where the reader is in `n` now, as laid out. */
-function measure(n: HTMLElement): Place {
-  if (atEnd(n)) return { end: true };
+/** Where the reader is in `n` now, as laid out: at its end if within `within` of it. */
+function measure(n: HTMLElement, within = END_PX): Place {
+  if (atEnd(n, within)) return { end: true };
   const top = n.getBoundingClientRect().top;
   for (const t of n.querySelectorAll<HTMLElement>(":scope .fl-item > [id^='fl-turn-']")) {
     const r = t.getBoundingClientRect();
@@ -80,8 +88,9 @@ function scrolled(n: HTMLElement) {
   const up = n.scrollTop < b.top;
   b.top = n.scrollTop;
   // in a box laid out at the size it was last told (one shown, put back or resized just now is put back as its size's
-  // change is told, which comes after its scroll); at its end, scrolled up from it
-  if (b.size && sizeOf(n) === b.size && (up || !places.get(b.key)?.end)) places.set(b.key, measure(n));
+  // change is told, which comes after its scroll); at its end, scrolled up from it -- by more than LEAVE_PX
+  if (b.size && sizeOf(n) === b.size && (up || !places.get(b.key)?.end))
+    places.set(b.key, measure(n, up ? LEAVE_PX : END_PX));
 }
 
 function resized(seen: ResizeObserverEntry[]) {
