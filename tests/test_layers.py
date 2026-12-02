@@ -407,33 +407,41 @@ SHARED = ("galaxia.agents.model", "galaxia.agents.protocols", "galaxia.agents.se
           "galaxia.agents.log")
 #: And knowledge, the harnesses' classes: how each reads its events (its parts), and what each is.
 KNOWLEDGE_READS = ("galaxia.agents.execution.harnesses",)
-#: Every import of a part from another left, (the importing file, the module) -- each a known exception, with the
-#: phase that takes it away (the test fails when one is gone, so the list only shrinks):
+#: Every import of a part from another left, (the importing file, the module) -- each a known exception, with why it
+#: is left (the test fails when one is gone, so the list only shrinks):
 PARTS_STILL_IMPORT = {
-    # what launching and the runtime still do with the context code itself (the claims are execution's since 22.5b):
-    # a launch's contract checked and a new group's context made (building.py, in this process: asked of the context
-    # service, it would need one running for `galaxia <harness>` from a shell), the context sources' names a new group
-    # gets (sources/found.py)
+    # Left after step 22 (22.5b: runtime/ and harnesses/ under execution/, the claims execution's, SessionError the
+    # model's), each with why -- what would take it away is a change of behaviour or of a call's shape, not a move:
+    #
+    # launching and the runtime make what a run needs of the context code in their own process: a launch's contract
+    # checked before the harness starts (the policy's event types against the adaptor's) and a new group's settings
+    # made (building.py, at the home's paths) -- asked of the context service instead, `galaxia <harness>` from a shell
+    # would need one running before it could start -- and the context sources a new group gets, by name, as the apps'
+    # folders declare them (sources/found.py)
     ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.building"),
     ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.store.paths"),
     ("galaxia/agents/execution/runtime/config.py", "galaxia.agents.context.sources.found"),
     ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.building"),
     ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.store.paths"),
-    # 22.5: the runtime reads an agent's records and the home's reads of the log (knowledge's), and a group's members,
-    # the group its writes run under and a coordinator agent's scope (organization's) -- handed in by the agent service
-    # once runtime/ is execution/
+    # the runtime reads what an agent's records say of its turns (knowledge's agent_records: when a message was typed,
+    # a read hung up on, the harness a session ran on) and organization's records of groups (the group an agent's
+    # writes run under, the group it launches in, a discarded agent's scope forgotten) in its runners' own calls:
+    # handed in instead, through protocols/knowledge.py and organization.py, the registry and every runner would take
+    # them -- the runtime's calls' shapes changed, for a later step
     ("galaxia/agents/execution/runtime/runner.py", "galaxia.agents.knowledge.agents.agent_records"),
     ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.knowledge.agents.agent_records"),
     ("galaxia/agents/execution/runtime/actions.py", "galaxia.agents.organization.members"),
     ("galaxia/agents/execution/runtime/agents.py", "galaxia.agents.organization.kept_scopes"),
     ("galaxia/agents/execution/runtime/agents.py", "galaxia.agents.organization.members"),
     ("galaxia/agents/execution/runtime/launch.py", "galaxia.agents.organization.members"),
-    # 22.6: History's tasks and the read log asked of the context service (`tasks`, `reads`, `read_items`): read here,
-    # in-process, by the context side's own SQL until then -- over the socket they were slower (DESIGN.md, 22.4a)
+    # History's tasks and the read log, read in knowledge's process by the context side's own SQL (history.py): asked of
+    # the context service (`tasks`, `reads`, `read_items`) they were slower, a round trip and megabytes of JSON a read
+    # (DESIGN.md, "As built (22.4a)")
     ("galaxia/agents/knowledge/history/reads.py", "galaxia.agents.context.history"),
     ("galaxia/agents/knowledge/history/tasks.py", "galaxia.agents.context.history"),
-    # 22.6: which groups the home has (their settings: galaxia/agents/settings/ then) and each channel's group, read of
-    # organization's `group` records (members.py) -- knowledge's own reader of them over the event catalog
+    # which groups the home has (their settings, less those merged into another: organization's merged_groups) and each
+    # channel's group (organization's `group` records, members.py's reader, kept per file): knowledge's own reader of
+    # them would be a second copy of members.py's
     ("galaxia/agents/knowledge/agents/home.py", "galaxia.agents.organization.members"),
     ("galaxia/agents/knowledge/agents/placement.py", "galaxia.agents.organization.members"),
     ("galaxia/agents/knowledge/history/files.py", "galaxia.agents.organization.members"),
@@ -471,7 +479,7 @@ STATE_IMPORTS_ONLY = ("galaxia.agents.model", "galaxia.agents.db", "galaxia.agen
                       "galaxia.core")
 #: What it imports besides, each said why (the list only shrinks).
 STATE_STILL_IMPORTS = {
-    # 22.6: which groups the home has, read of organization's members.py (PARTS_STILL_IMPORT's)
+    # which groups the home has, read of organization's members.py (PARTS_STILL_IMPORT's, with why)
     (os.path.join(STATE, "tail.py"), "galaxia.agents.organization.members"),
 }
 #: The list's folders are the platform's (phase 4): the agent layer names none of their tables or records -- but these,
