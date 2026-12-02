@@ -83,8 +83,6 @@ ENVIRONMENT = (
                                                 "(<home>/run/address.json)."),
     ("GALAXIA_AGENT_API", "", "socket", "How the platform reaches the agent layer: socket (the agent service's), "
                                         "in-process or loopback (tests)."),
-    ("GALAXIA_HOOK_RECORD", "", "set by the supervisor", "Where a supervised hook server writes its pid as it "
-                                                         "starts."),
     ("GALAXIA_APPS_PATH", "", "", "Folders of apps (os.pathsep apart) found besides those installed: an app being "
                                   "written."),
     ("GALAXIA_FIRST_PARTY_APPS", "", "", "A folder whose apps count as first party (tests)."),

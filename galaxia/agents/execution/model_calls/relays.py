@@ -14,9 +14,9 @@ its output is in <home>/agents/logs/hook_servers/<port>.log.
 
 With no supervisor (a test's agent service alone, a harness run in a terminal of its own), it is started detached --
 so that it outlives the run that started it and later runs share it -- and recorded in the home's run/hook_servers/
-<port>.json (its pid, port, upstream and hook). A record a hook server the supervisor ran wrote before step 22.3 (its
-`supervised`) is read until `galaxia restart --hooks` declares it (`declare_again`); a record that is not one of these
-(an older ag's, which named a module to run, `setup`) is not read: its server is neither found nor stopped here.
+<port>.json (its pid, port, upstream and hook). (A record of one the supervisor ran before step 22.3 was read until
+`galaxia restart --hooks` declared it again, until step 22.5b's full restart ended them all; an older ag's record, which
+named a module to run, is not read either.)
 """
 
 import base64
@@ -108,8 +108,7 @@ class HookServers:
 
     def running(self) -> List[HookServer]:
         """The hook servers running: the supervisor's, as its labels say (where this process is its client), and those
-        recorded in run/hook_servers/ (started with no supervisor, or by one before step 22.3, whose records stay until
-        `declare_again`); the records of the others are removed."""
+        recorded in run/hook_servers/ (started with no supervisor); the records of the others are removed."""
         found = self.supervised()
         ports = {s.port for s in found}
         d = self.directory
@@ -126,8 +125,8 @@ class HookServers:
                 continue
             if server.port in ports:
                 continue                              # (declared since: its labels say what it is)
-            if running(server.pid) or (server.supervised and _listening(server.port)):
-                found.append(server)                  # (one of before, started again: its pid was rewritten)
+            if running(server.pid):
+                found.append(server)
             else:
                 os.remove(p)
         return found
@@ -284,20 +283,9 @@ class HookServers:
 
     def declare_again(self, client: "sv.Client") -> List[str]:
         """`galaxia restart --hooks`: each hook server the supervisor runs started again on the code on disk, from its
-        declaration -- one of before step 22.3 (its kind's label, no declaration's: what it is read from its record)
-        declared now, on its own port, its record removed. -> each one's name."""
+        declaration -> each one's name."""
         from galaxia.core.services import restart
         done: List[str] = []
-        records: Dict[int, HookServer] = {}
-        if os.path.isdir(self.directory):
-            for name in os.listdir(self.directory):
-                try:
-                    with open(os.path.join(self.directory, name), encoding="utf-8") as fh:
-                        server = HookServer(**json.load(fh))
-                except (OSError, ValueError, TypeError):
-                    continue
-                if server.supervised:
-                    records[server.port] = server
         for p in client.list():
             labels = p.get("labels") or {}
             if labels.get("kind") != KIND or p.get("state") not in ("running", "waiting"):
@@ -308,18 +296,11 @@ class HookServers:
                                          str(labels.get("log_dir") or ""), dict(labels.get("options") or {}),
                                          str(labels.get("trace_root") or ""),
                                          tuple(labels.get("thread_headers") or ("thread-id", "session-id")))
-            elif port in records:
-                r = records[port]
-                declared = self.declared(port, r.upstream, r.hook, r.log_dir, r.options, r.trace_root)
             else:
                 client.restart(str(p["name"]))      # (what it is not known: started again as it was)
                 done.append(str(p["name"]))
                 continue
             restart(declared, self.home, client, env=sv.without_own(dict(os.environ)))
-            try:
-                os.remove(os.path.join(self.directory, f"{port}.json"))
-            except FileNotFoundError:
-                pass
             done.append(declared.name)
         return done
 
