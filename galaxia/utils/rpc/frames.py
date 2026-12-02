@@ -158,6 +158,17 @@ class Reader:
     def read(self) -> Optional[Tuple[Header, bytes]]:
         """The next frame; None: the connection ended between frames. EOFError: it ended within one; FrameError: what
         came is not one (TooLarge: one too long, its body dropped); OSError as the socket raises it."""
+        if not self.buf:                            # (the commonest: one read holds the frame whole, nothing after)
+            chunk = self.sock.recv(CHUNK)
+            if not chunk:
+                return None
+            at = chunk.find(b"\n")
+            if 0 <= at <= self.header_limit:
+                header = _header(chunk[:at])
+                size: int = header.get("bytes", 0)
+                if at + 1 + size == len(chunk) and size <= self.body_limit:
+                    return header, chunk[at + 1:]
+            self.buf += chunk
         start = 0
         while True:
             at = self.buf.find(b"\n", start)

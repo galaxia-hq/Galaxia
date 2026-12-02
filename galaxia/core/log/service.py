@@ -453,6 +453,7 @@ class Service:
         self.home = home
         self.real = os.path.realpath(home)
         self.databases: Dict[str, Database] = {}
+        self.named: Dict[str, Database] = {}             # each path a writer gave, once found in the home: its database
         self.lock = threading.Lock()
         self.followers: List[Follower] = []
         self.stopping = threading.Event()
@@ -463,15 +464,19 @@ class Service:
 
     def database(self, req: dict) -> Database:
         path = req.get("db")
+        known = self.named.get(path) if isinstance(path, str) else None
+        if known is not None:                           # (a path seen before, as given: found in the home then)
+            return known
         if not isinstance(path, str) or not path:
             raise Refused("no db")
-        path = os.path.abspath(path)
+        given, path = path, os.path.abspath(path)
         if not os.path.realpath(path).startswith(self.real + os.sep):
             raise Refused(f"not a database of this home: {path}")
         with self.lock:
             db = self.databases.get(path)
             if db is None:
                 db = self.databases[path] = Database(self, path)
+            self.named[given] = db
             return db
 
     def publish(self, changes: List[dict]) -> None:
