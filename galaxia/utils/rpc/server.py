@@ -631,7 +631,8 @@ class Server:
 
     def incoming(self, link: Any, header: Header, body: bytes) -> None:
         """A message read on a connection of another's making -- one told apart from frames elsewhere, which speaks
-        another protocol (the context service's clients of before) -- handled as one read on a connection of its own:
+        another protocol (the context service's clients of before did, until step 22.5b; the tests' lines do) --
+        handled as one read on a connection of its own:
         `link` has what a Link has of it (`send`, `close`, `closed`, `data`: its hello, said for it)."""
         link.data.setdefault("pending", {})
         self._incoming(link, header, body)

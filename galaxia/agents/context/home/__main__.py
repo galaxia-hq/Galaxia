@@ -26,7 +26,7 @@ import json
 import os
 import sys
 
-from galaxia.agents.context.building import ConfigError, contract, home  # noqa: F401 - (contract: a launch of before)
+from galaxia.agents.context.building import ConfigError, home
 from galaxia.agents.context.interface import EventType, Property
 from galaxia.agents.context.store import paths
 

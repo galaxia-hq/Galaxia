@@ -28,8 +28,8 @@ It answers `hello`, `ping` and `pool` itself: `pool` -> {service, pid, in_flight
 name, up, pid, keys, in_flight, served, restarts}]}. Stopped (SIGTERM, SIGINT, SIGHUP; its socket gone; the supervisor
 gone), it stops listening, gives its requests in flight `stop_wait` seconds -- but feeds, which end with their
 connections -- and ends, its workers left running, to be taken back by the next front (running.py's `stop` stops
-them). A service's own front is a Front made otherwise (`accepted`: the context service's takes its clients of before
-too), run by its module's `main` (Pool.front).
+them). A service's own front is a Front made otherwise (`accepted`: the context service's took its clients of before
+too, until step 22.5b), run by its module's `main` (Pool.front).
 """
 
 import argparse
@@ -336,7 +336,7 @@ class Front:
 
     def accepted(self, sock: socket.socket, buffered: bytes = b"") -> None:
         """A client's connection, served (`buffered`: its first bytes, read already). A front of a service's own
-        overrides it to take connections of another kind too (the context service's: its clients of before)."""
+        overrides it to take connections of another kind too (the context service's did: its clients of before)."""
         link = Link(sock, requests=self.from_client, closed=self.client_gone, name=f"{self.name}-client",
                     buffered=buffered)
         link.data["own"] = {}

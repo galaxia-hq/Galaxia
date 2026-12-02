@@ -15,7 +15,8 @@ as data -- running.py starts them through the supervisor, from one place. Standa
                  `workers` processes of the service's `run`, behind a front on its socket (front.py): a request goes
                  to the worker its header's `key` field is held by, else the least busy, and the key stays there while
                  it is active (`idle` seconds after its last answer); `front`, the module run as the front (a service's
-                 own front, made of front.py's Front: the context service's takes its clients of before too)
+                 own front, made of front.py's Front: the context service's took its clients of before too, until
+                 step 22.5b)
     Job(name, run, log)
                  one-off work through the supervisor (python -P -m <run> <args>), its output in its log
     socket_path(home, name)   a socket's path in the home's run/, or -- too long for a socket -- in the temporary
