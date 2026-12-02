@@ -64,7 +64,6 @@ function paneActs(actor: string): ReturnType<TurnsHost["paneActs"]> {
 
 const host: TurnsHost = {
   avatarMode: () => P().avatarMode(),
-  envelope: (text) => P().envelope(text),
   actors: (group) => P().actors(group),
   typedAs,
   sameWords,

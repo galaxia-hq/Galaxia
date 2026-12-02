@@ -58,7 +58,8 @@ def session_of(listed: Listed) -> Dict[str, Any]:
         out.update(queued=list(now.queued), terminal=now.terminal,
                    answer=now.answer.said() if now.answer is not None else None, typed=now.typed,
                    stopped_at=now.stopped_at, shown=now.shown, box=now.box, fullscreen=now.fullscreen, pid=now.pid,
-                   since=now.since, sent=[{"cid": m.cid, "text": m.text, "at": m.at} for m in now.sent])
+                   since=now.since, sent=[{"cid": m.cid, "text": m.text, "at": m.at,
+                                           **({"sender": m.sender} if m.sender is not None else {})} for m in now.sent])
     return out
 
 

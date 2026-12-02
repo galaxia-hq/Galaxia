@@ -10,7 +10,7 @@ store.py), table `own_agents`, one row an agent:
 
 What reads it: the page, which shows an app's agent by its record's `role`, {"app": name, "key": instance} as JSON --
 the agent layer said it so before attachments were the platform's (views/home.py fills it in: `role`); `galaxia actors`,
-which names an app's agent by its app (folders/actors.py: `labelled`); a move of agents between groups, which takes an
+which names an app's agent by its app (application_side.py's `app_agents`, which the agent layer asks); a move of agents between groups, which takes an
 app's own agent with its instance (application_side.py's AppInstance `own_agents`); and a group's merge, whose
 instance closed for the other group's one of its app leaves its own agent the other one's (`repoint`). Access is not
 this table's: an agent uses an instance through its task or its group (access.py).

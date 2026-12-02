@@ -1,0 +1,83 @@
+"""Who a message an agent was given is from (step 22.4b; galaxia/agents/knowledge/history/senders.py): the runtime's
+`delivered` record of it, read as data -- in an agent's events (its first part of the user's words' `sender`), in what a
+list says it was last asked (`senders_of`) -- and, for a message delivered before there was a record, its envelope read
+back, the agent layer's one reader of it."""
+import os
+import sqlite3
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from galaxia.core import home as platform_home  # noqa: E402
+from galaxia.core.log import writer  # noqa: E402
+from galaxia.agents import db as store  # noqa: E402
+from galaxia.agents.knowledge.history import events, senders  # noqa: E402
+from galaxia.agents.model import sender as model_sender  # noqa: E402
+from galaxia.agents.service import messages  # noqa: E402
+from test_platform_sessions import SessionsBase  # noqa: E402
+
+ACTOR = {"kind": "actor", "id": "1a2b3c4d-0000", "name": "Fix it"}
+WATCH = (3, "1a2b3c4d-0000", None, "its turn is over", "It said last: done.")
+
+
+def user(n, words):
+    return {"type": "user_message", "id": f"user_message:{n}", "payload": {"role": "user", "content": words},
+            "text": words, "properties": {"kind": "user", "words": words}}
+
+
+class SendersTest(SessionsBase):
+    def setUp(self):
+        super().setUp()
+        self.keeps_log("g")
+        self.sent = messages.envelope(ACTOR, "Take x.py.")
+        self.news = messages.update(*WATCH)
+        self.recorded = {**messages.sender_of(ACTOR, "Take x.py."), "name": "As recorded"}   # (not what it says)
+        writer.insert(platform_home.galaxia(), "g", [
+            {"type": "delivered", "id": "delivered:1", "payload": {"text": self.sent, "sender": self.recorded}},
+            user(1, self.sent),                                          # delivered now: its record says who from
+            user(2, messages.envelope({"kind": "coordinator", "id": "c0ffee00-1", "over": "g/Figures"}, "Wait.")),
+            user(3, self.news),                                          # delivered before step 22.4b: no record
+            user(4, "an ordinary request"),
+        ], {"channel": "b1"})
+
+    def page(self):
+        conn = store.group_db("g")
+        try:
+            return events.page(conn, "b1", types=["user_message"])["events"]
+        finally:
+            conn.close()
+
+    def test_each_message_says_who_it_is_from_by_its_record_else_by_its_envelope(self):
+        got = [next((p.get("sender") for p in e["parts"] if p.get("sender")), None) for e in self.page()]
+        self.assertEqual(got[0], self.recorded)                         # the record's, not the envelope's words
+        self.assertEqual(got[1], {"from": "coordinator", "id": "c0ffee00-1", "name": None, "over": "g/Figures",
+                                  "text": "Wait."})
+        self.assertEqual(got[2], messages.news(*WATCH))
+        self.assertIsNone(got[3])                                       # the user's own
+
+    def test_a_list_reads_each_agent_s_last_message_the_same_way(self):
+        got = senders.senders_of("g", {"b1": self.sent, "b2": self.news, "b3": "mine", "b4": None, "b5": self.sent})
+        self.assertEqual(got, {"b1": self.recorded, "b2": messages.news(*WATCH), "b3": None, "b4": None,
+                               "b5": messages.sender_of(ACTOR, "Take x.py.")})    # (b5: no record of its own)
+
+    def test_what_a_message_is_written_with_is_what_its_envelope_says(self):
+        for said, text in ((ACTOR, "a\n\nb"), ({"kind": "actor", "id": "x", "name": None}, "hi"),
+                           ({"kind": "coordinator", "id": "c1", "over": "everything"}, "Go."),
+                           ({"kind": "coordinator", "id": None, "over": None}, "Go."),
+                           ({"kind": "coordinator", "id": "coordinator", "over": 'a "b"/c'}, "Go.")):
+            with self.subTest(said):
+                self.assertEqual(messages.sender_of(said, text), senders.opened(messages.envelope(said, text)))
+        self.assertEqual(messages.news(*WATCH), senders.opened(messages.update(*WATCH)))
+        self.assertTrue(model_sender.is_sender(messages.news(*WATCH)))
+        self.assertIsNone(senders.opened("Message from someone:\n\nno"))
+
+    def test_a_database_with_no_record_of_any_reads_envelopes_alone(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT)")
+        self.assertEqual(senders.deliveries(conn), {})
+        self.assertEqual(senders.sender(self.news, {}), messages.news(*WATCH))
+
+
+if __name__ == "__main__":
+    unittest.main()

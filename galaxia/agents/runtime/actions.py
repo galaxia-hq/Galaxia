@@ -8,6 +8,9 @@ harness then did can be checked against what the reader did:
                      records is checked against `expect` (agent_records.py's `answer_of`)
     terminal_input   keys typed into the session's terminal from the page: the first after QUIET_SECONDS of none --
                      what the check that nothing was typed since a question was asked needs (sessions.py's `answer`)
+    delivered        text, cid, sender: a message from another agent, or a watch's news, as it was typed (its envelope:
+                     what the receiving model reads) and who it is from (model/sender.py's Sender) -- what Chat, `galaxia
+                     actors` and the policies know such a message by (DESIGN.md, "As built (22.4b)")
 
 and, of what the harness asked, what its own record or calls would say once they could: a permission answered here
 whose dialog the terminal then showed closed -- the tool it allowed may run long before its next call says so --
@@ -37,8 +40,9 @@ from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import Answered, GroupId
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = event_types.CHAT_SENT, event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT
+DELIVERED = event_types.DELIVERED
 ASK_SETTLED = event_types.ASK_SETTLED     # a harness's fact (Facts), kept here for a permission answered here
-ACTIONS = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT)
+ACTIONS = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT, DELIVERED)
 QUIET_SECONDS = 2.0             # keys typed after this long with none: another terminal_input
 ENABLED = False                 # whether the actions are kept: by an agent service that follows ag (`keep`)
 NO_DATABASE = writer.NO_LOG                   # before a new group's first call made its database: tried again
@@ -125,6 +129,14 @@ def chat_sent(group: GroupId, channel: str, text: str, at: Optional[float] = Non
     """`at`: when it was sent, where that was before now (as the platform took it, before typing it; a new codex
     session's, kept until it had its thread). `cid`: the send's id (sessions.py's `send`)."""
     record(group, channel, [new_event(CHAT_SENT, text=text, **({"at": at} if at is not None else {}),
+                                      **({"cid": cid} if cid else {}))])
+
+
+def delivered(group: GroupId, channel: str, text: str, sender: Dict[str, Any], at: Optional[float] = None,
+              cid: Optional[str] = None) -> None:
+    """A message from another agent, or a watch's news, delivered to the session: `text` as typed (its envelope),
+    `sender` who it is from (model/sender.py), `at` and `cid` its send's (as `chat_sent` has them)."""
+    record(group, channel, [new_event(DELIVERED, text=text, sender=sender, **({"at": at} if at is not None else {}),
                                       **({"cid": cid} if cid else {}))])
 
 

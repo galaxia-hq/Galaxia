@@ -136,10 +136,12 @@ class Answered:
 
 @dataclass
 class SentMessage:
-    """A message sent from Chat, as the runtime kept it before its harness had it: its send's id, its words, when."""
+    """A message sent from Chat, as the runtime kept it before its harness had it: its send's id, its words, when --
+    and, one another agent sent (or a watch's news), who it is from (model/sender.py's Sender; None: the user's)."""
     cid: str
     text: str
     at: float
+    sender: Optional[Dict[str, Any]] = None
 
 
 @dataclass

@@ -1,15 +1,12 @@
 // An actor's state and face as Chat words and draws them -- the same as the page's list (its features/list/status.ts,
 // seen.ts, faces.ts), less what only the list knows: whether the reader has looked at an actor since its turn ended
-// (its "Finished"), which Chat says as at rest. A message between actors read as the list reads it (@galaxia/ui's
-// envelope).
+// (its "Finished"), which Chat says as at rest. (Who a message between actors is from is the view's: its `sender`.)
 import { avatarUrl } from "@galaxia/ui/stage/model";
 import { sessionStatus } from "../core/model/session";
 import { el } from "../core/page/dom";
 import { ICONS, strokeIcon } from "../core/page/icons";
 import type { PageActor } from "../core/page/types";
 import { opened } from "../chat/files-view";
-
-export { envelope } from "@galaxia/ui/envelope";
 
 /** An actor's state as the list words it: [its class, its word]. */
 export type Status = readonly [string, string];

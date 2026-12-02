@@ -785,16 +785,16 @@ export interface paths {
     put?: never;
     /**
      * Actors
-     * @description {actor, ...}: what an actor's `galaxia actors <op>` asks (the agent layer's coordination; `actor`, its id) -> what it answers; an
-     *     error's text for the command to print (400).
+     * @description {actor, ...}: what an actor's `galaxia actors <op>` asks of the list's folders (`actor`, its id) -> what it
+     *     answers; an error's text for the command to print (400).
      *
-     *     list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for
-     *     `coordinator`), new {text, cwd?, harness?, model?, like?, name?, folder?, group?,
-     *     app? (the name of an app that starts an agent of its own; {<app>: true} too)}, apps (the apps that do), when {ref,
-     *     note?}, watches, unwatch {watch},
      *     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
      *     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
-     *     groups.py), alone {ref} -- the list's folders' the platform's (folders/actors.py), the rest the agent layer's.
+     *     groups.py), alone {ref} -- the platform's own (folders/actors.py). And, for one release, the agent layer's as a
+     *     `galaxia` of before asked them here -- list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?},
+     *     new {text, cwd?, harness?, model?, like?, name?, folder?, group?, app?}, apps, when {ref, note?}, watches, unwatch
+     *     {watch} -- passed on to it, each its own call made as the platform for `actor`: the command asks the agent service
+     *     itself now (DESIGN.md, "As built (22.4b)").
      */
     post: operations["actors_api_actors__op__post"];
     delete?: never;
@@ -1476,8 +1476,8 @@ export interface components {
     };
     /**
      * AgentDetail
-     * @description One agent over time (`detail`; the view's reads.py `agent`): its calls and their sizes, what is pending, what the
-     *     user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent.
+     * @description One agent over time (`detail`; knowledge's reads.py `agent`): its calls and their sizes, what is pending, what
+     *     the user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent.
      */
     AgentDetail: {
       gatherer: string;
@@ -1694,7 +1694,7 @@ export interface components {
     };
     /**
      * AskView
-     * @description What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them. Its fields: `id`: what an answer names it by: a permission's own key, else the call's; `kind`: question, plan, permission, dialog; `harness`: whose dialog answers it; `async`: asked as it goes on working: its turn does not wait on the answer; `at`: when it asked; `questions`: a question's; `plan`: a plan's; `tool`: a permission's call: its tool, what it is for, its input and how its harness shows the call; `agent`: the subagent asking; None: the session; `title`: a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its harness ends after to update itself.
+     * @description What an agent waits on the user for, for the page (knowledge's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them. Its fields: `id`: what an answer names it by: a permission's own key, else the call's; `kind`: question, plan, permission, dialog; `harness`: whose dialog answers it; `async`: asked as it goes on working: its turn does not wait on the answer; `at`: when it asked; `questions`: a question's; `plan`: a plan's; `tool`: a permission's call: its tool, what it is for, its input and how its harness shows the call; `agent`: the subagent asking; None: the session; `title`: a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its harness ends after to update itself.
      */
     AskView: {
       id: string | null;
@@ -2034,7 +2034,7 @@ export interface components {
     };
     /**
      * EventInParts
-     * @description One event in parts, as the transcript shows it (`event_parts`; the view's parts.py `event_parts`).
+     * @description One event in parts, as the transcript shows it (`event_parts`; knowledge's parts.py `event_parts`).
      */
     EventInParts: {
       row_id: number;
@@ -2164,7 +2164,7 @@ export interface components {
     };
     /**
      * HistoryItem
-     * @description An event of an agent's own history (the view's reads.py `history`): its type (`name`), size, time and text
+     * @description An event of an agent's own history (knowledge's reads.py `history`): its type (`name`), size, time and text
      *     (`clipped`: how much more there is); after its newest, what is pending, as a context lists it.
      */
     HistoryItem: {
@@ -2407,7 +2407,7 @@ export interface components {
     };
     /**
      * Item
-     * @description An item of a context (the view's reads.py `context`), or one the next call will carry: an event, ag's made item,
+     * @description An item of a context (knowledge's reads.py `context`), or one the next call will carry: an event, ag's made item,
      *     a preamble's part -- its kind's group, its size and text (`clipped`: how much more there is).
      */
     Item: {
@@ -2489,7 +2489,7 @@ export interface components {
     };
     /**
      * Name
-     * @description An agent's name (the view's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
+     * @description An agent's name (knowledge's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
      *     platform's.
      */
     Name: {
@@ -2539,16 +2539,18 @@ export interface components {
       seen: boolean;
       unseen: boolean;
       stopped?: components["schemas"]["Stopped"] | null;
+      sender?: components["schemas"]["Sender"];
     };
     /**
      * Part
-     * @description A part of an event, as its harness's rules read it, whatever harness wrote it (the view's parts.py `parts`), by
+     * @description A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
      *     `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`;
      *     what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result"
      *     (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
      *     `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
      *     of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that
-     *     loaded it.
+     *     loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first part of the user's
+     *     words).
      */
     Part: {
       kind: string;
@@ -2574,6 +2576,7 @@ export interface components {
       files?: {
         [key: string]: unknown;
       };
+      sender?: components["schemas"]["Sender"];
     };
     /**
      * PartSaid
@@ -2614,7 +2617,7 @@ export interface components {
     };
     /**
      * ReadItems
-     * @description The context a call sent (`read`; the view's reads.py `context`), in order; what the harness sent besides its
+     * @description The context a call sent (`read`; knowledge's reads.py `context`), in order; what the harness sent besides its
      *     messages (`preamble`).
      */
     ReadItems: {
@@ -2690,6 +2693,19 @@ export interface components {
       user: unknown;
     };
     /**
+     * Sender
+     * @description Who a message an agent was given is from, where another agent sent it or a watch's news told it (galaxia/agents/model/sender.py): `from` "actor", "coordinator" or "update" (a watch's news); the sender's `id` (a coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it as it delivered the message; one delivered before step 22.4b, as its envelope says.
+     */
+    Sender: {
+      from: string;
+      id: string | null;
+      name: string | null;
+      over?: string | null;
+      how?: string;
+      watch?: number;
+      text: string;
+    };
+    /**
      * SentMessage
      * @description A message the actor sent another (files.py's `sent`: `galaxia actors send`, or a new actor started with it).
      */
@@ -2702,12 +2718,15 @@ export interface components {
     };
     /**
      * SentShown
-     * @description A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when.
+     * @description A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when -- and,
+     *     one another agent sent or a watch's news, who it is from.
      */
     SentShown: {
       cid: string | null;
       text: string;
       at: number;
+      /** @description who it is from: another agent's message, or a watch's news (none: the user's) */
+      sender?: components["schemas"]["Sender"];
     };
     /**
      * Session
@@ -2840,7 +2859,7 @@ export interface components {
     };
     /**
      * StateWords
-     * @description The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how
+     * @description The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how
      *     its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of
      *     its harness.
      */
@@ -2886,7 +2905,7 @@ export interface components {
     };
     /**
      * StoppedNow
-     * @description How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on --
+     * @description How a turn stopped short (knowledge's status.py `with_state`): interrupted (Esc), on an error it gave up on --
      *     when, its words, its HTTP status -- or cut off at a time alone.
      */
     StoppedNow: {
@@ -3068,6 +3087,8 @@ export interface components {
       /** @description Chat's view's: the send it is (sent from Chat), and when its message was sent */
       cid?: string | null;
       began?: number | null;
+      /** @description its message another agent's, or a watch's news: who it is from */
+      sender?: components["schemas"]["Sender"];
     };
     /**
      * TurnFile
@@ -3107,7 +3128,7 @@ export interface components {
     };
     /**
      * Usage
-     * @description Every item every call of the agent sent, added up by kind (the view's reads.py `_usage`).
+     * @description Every item every call of the agent sent, added up by kind (knowledge's reads.py `_usage`).
      */
     Usage: {
       tokens: number;
@@ -3129,7 +3150,8 @@ export interface components {
     };
     /**
      * UserMessage
-     * @description A message of the user's written while a turn ran (`more`), with its send's id, sent from Chat (Chat's view's).
+     * @description A message of the user's written while a turn ran (`more`), with its send's id, sent from Chat (Chat's view's);
+     *     one another agent sent, or a watch's news, who it is from (`sender`).
      */
     UserMessage: {
       text: string;
@@ -3137,6 +3159,7 @@ export interface components {
       at: number | null;
       kind: string;
       cid?: string | null;
+      sender?: components["schemas"]["Sender"];
     };
     /**
      * Waits
@@ -3148,6 +3171,7 @@ export interface components {
       cid: string | null;
       /** @enum {string} */
       how: "queued" | "chat" | "platform";
+      sender?: components["schemas"]["Sender"];
     };
     /**
      * Work

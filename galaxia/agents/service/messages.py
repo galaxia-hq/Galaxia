@@ -1,49 +1,58 @@
 """The envelope a message between agents goes in, and a watch's news (DESIGN.md, "Step 19b": coordination): written
-for the receiver, and read back -- by `galaxia actors` (what an actor was last asked) and by Chat's backend, which knows a
-message by its envelope (the same patterns).
+for the receiver -- what its model reads -- with who it is from as data beside it (model/sender.py's Sender), which the
+runtime keeps with the message as it delivers it (its `delivered` record) and every reader reads in place of the
+envelope (DESIGN.md, "As built (22.4b)"). The envelope's one reader is knowledge's (knowledge/history/senders.py), for a
+message delivered before there was a record of who it is from.
 
-    envelope(sender, text)     `text` as the receiver gets it: its first line who it is from and how to answer, a
+    envelope(said, text)       `text` as the receiver gets it: its first line who it is from and how to answer, a
                                blank line, the message -- from a coordinator agent (its scope's label, its id) or from
                                another actor (its id, its name)
+    sender_of(said, text)      who that message is from, as data: the Sender its envelope says
     update(n, target, name, how, text)   a watch's news: which watch, what became of the actor watched, then `text`
-    opened(text)               either read back; None for a message in neither (also those from before coordinator
-                               agents had scopes: "the coordinator agent", "the coordinator agent", answered to
-                               `coordinator`)
+    news(n, target, name, how, text)     the Sender of that news
+    unwrapped(text, sender)    a message as a list says it: by whom it is from (its Sender, knowledge's), then its words
 """
 
 import json
-import re
 from typing import Any, Dict, Optional
 
+from galaxia.agents.model import sender as senders
+from galaxia.agents.model.sender import Sender
 from galaxia.agents.organization.reach import ALIASES   # what `send`, `show` and `when` take for a coordinator agent
 
 # The envelope a message goes in, its first line saying who it is from and how to answer, then a blank line, then the
 # message: from a coordinator agent (the node it is over, `everything` or its label as JSON, and its id to answer to),
-# or from another actor (its id, and its name as JSON). ENVELOPE reads it back (as the page's `envelope` does, the same
-# pattern) -- also with its lines made one, as data.py's `last_user_message` has a message, and as those from before
-# coordinator agents had nodes said it ("the coordinator agent", "the coordinator agent", answered to `coordinator`). A
-# watch's news (`update`) is no one's message: its first line says which watch and what became of the actor watched,
-# then what it was asked and said last, and the watcher's note (UPDATE reads it back).
+# or from another actor (its id, and its name as JSON). A watch's news (`update`) is no one's message: its first line
+# says which watch and what became of the actor watched, then what it was asked and said last, and the watcher's note.
+# (Their words are what the receiving model reads, and what an older message is read back by: knowledge's senders.py.)
 FROM_COORDINATOR = 'Message from the coordinator agent{over} (answer it with: galaxia actors send {id} "..."):'
 FROM_ACTOR = 'Message from actor {id}{name} (answer it with: galaxia actors send {id} "..."):'
-ENVELOPE = re.compile(r'^Message from (the (?:gatherer|coordinator) agent(?: over (everything|"(?:[^"\\]|\\.)*"))?|'
-                      r'actor ([\w-]+)(?:, ("(?:[^"\\]|\\.)*"))?)'
-                      r'(?: \(answer it with: (?:(?:galaxia|ag) actors send ([\w-]+) )?[^\n]*?\))?:\s+([\s\S]*)$')
 UPDATE_HEAD = "Update (you asked with `galaxia actors when`, watch {n}): actor {id}{name} is done: {how}."
-UPDATE = re.compile(r'^Update \(you asked with `(?:galaxia|ag) actors when`, watch (\d+)\): actor ([\w-]+)(?: \(("(?:[^"\\]|\\.)*")\))?'
-                    r' is done: ([^\n]*?)\.(?:\s+([\s\S]*))?$')
+
+__all__ = ["ALIASES", "FROM_ACTOR", "FROM_COORDINATOR", "UPDATE_HEAD", "envelope", "news", "sender_of", "unwrapped",
+           "update"]
 
 
-def envelope(sender: Dict[str, Any], text: str) -> str:
-    """`text` as the receiver gets it, from `sender`: {"kind": "coordinator", "id": its id, "over": the label of its scope
-    (its scope's label; "everything" for all)}, or {"kind": "actor", "id": its id, "name": its name or None}."""
-    if sender["kind"] == "coordinator":
-        over = sender.get("over")
+def envelope(said: Dict[str, Any], text: str) -> str:
+    """`text` as the receiver gets it, from `said`: {"kind": "coordinator", "id": its id, "over": the label of its scope
+    (its scope's label; "everything" for all)}, or {"kind": "actor", "id": its id, "name": its name or None}
+    (organization's reach.py `sender`)."""
+    if said["kind"] == "coordinator":
+        over = said.get("over")
         head = FROM_COORDINATOR.format(over="" if not over else " over everything" if over == "everything"
-                                       else f" over {json.dumps(over)}", id=sender.get("id") or "coordinator")
+                                       else f" over {json.dumps(over)}", id=said.get("id") or "coordinator")
     else:
-        head = FROM_ACTOR.format(id=sender["id"], name=f", {json.dumps(sender['name'])}" if sender.get("name") else "")
+        head = FROM_ACTOR.format(id=said["id"], name=f", {json.dumps(said['name'])}" if said.get("name") else "")
     return f"{head}\n\n{text.strip()}"
+
+
+def sender_of(said: Dict[str, Any], text: str) -> Sender:
+    """Who the message `envelope(said, text)` is from, as data -- what its envelope says, and so what knowledge's
+    reading of one of before gives: a coordinator agent's id None where it names an alias of one."""
+    if said["kind"] == "coordinator":
+        reply: Optional[str] = said.get("id") or None
+        return senders.coordinator(None if reply is None or reply.lower() in ALIASES else reply, said.get("over"), text)
+    return senders.actor(said["id"], said.get("name"), text)
 
 
 def update(n: int, target: str, name: Optional[str], how: str, text: str) -> str:
@@ -52,46 +61,18 @@ def update(n: int, target: str, name: Optional[str], how: str, text: str) -> str
     return f"{head}\n\n{text.strip()}" if text.strip() else head
 
 
-def opened(text: str) -> Optional[Dict[str, Any]]:
-    """A message's envelope read back: {"from": "actor", "id", "name", "text"}, or {"from": "coordinator", "id" (its, to
-    answer to: None in one from before), "name": None, "over" (its node's label; None in one from before), "text"} --
-    or a watch's news, {"from": "update", "id" (the actor watched), "name", "how", "watch", "text"}; None for a message
-    in neither."""
-    m = UPDATE.match(text or "")
-    if m is not None:
-        try:
-            name = json.loads(m.group(3)) if m.group(3) else None
-        except ValueError:
-            name = None
-        return {"from": "update", "id": m.group(2), "name": name, "how": m.group(4), "watch": int(m.group(1)),
-                "text": m.group(5) or ""}
-    m = ENVELOPE.match(text or "")
-    if m is None:
-        return None
-    if m.group(1).startswith("the "):                  # a coordinator agent's: its old names too
-        over = m.group(2)
-        try:
-            over = json.loads(over) if over and over != "everything" else over
-        except ValueError:
-            over = None
-        reply = m.group(5)
-        return {"from": "coordinator", "id": None if not reply or reply.lower() in ALIASES else reply, "name": None,
-                "over": over, "text": m.group(6)}
-    try:
-        name = json.loads(m.group(4)) if m.group(4) else None
-    except ValueError:
-        name = None
-    return {"from": "actor", "id": m.group(3), "name": name, "text": m.group(6)}
+def news(n: int, target: str, name: Optional[str], how: str, text: str) -> Sender:
+    """The Sender of `update(n, target, name, how, text)`."""
+    return senders.news(n, target, name, how, text)
 
 
-def unwrapped(text: Optional[str]) -> Optional[str]:
-    """A message as a list says it: one in an envelope, by whom it is from, then its words (reach.py's until step
-    22.4a)."""
-    got = opened(text or "")
-    if got is None:
+def unwrapped(text: Optional[str], sender: Optional[Sender]) -> Optional[str]:
+    """A message as a list says it: one from another agent (`sender`: who it is from, as knowledge gives it), by whom
+    it is from, then its words; any other as it is."""
+    if sender is None:
         return text
-    if got["from"] == "update":
-        return f"(update) actor {got['id']} is done: {got['how']}"
-    who = ("the coordinator agent" + (f" over {got['over']}" if got.get("over") else "")) \
-        if got["from"] == "coordinator" else f"actor {got['id']}"
-    return f"(from {who}) {got['text']}"
+    if sender["from"] == senders.UPDATE:
+        return f"(update) actor {sender['id']} is done: {sender['how']}"
+    who = ("the coordinator agent" + (f" over {sender['over']}" if sender.get("over") else "")) \
+        if sender["from"] == senders.COORDINATOR else f"actor {sender['id']}"
+    return f"(from {who}) {sender['text']}"

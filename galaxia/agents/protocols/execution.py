@@ -56,9 +56,10 @@ class Execution(Started, Protocol):
         ...
 
     def send(self, session_id: str, text: str, cols: int = 120, rows: int = 32, fullscreen: bool = False,
-             cid: Optional[str] = None) -> Listed:
+             cid: Optional[str] = None, sender: Optional[Dict[str, Any]] = None) -> Listed:
         """The message to the agent: typed into its terminal (NotAtBox while its box can't take it), or given to its
-        headless agent, as the home's settings say."""
+        headless agent, as the home's settings say. `sender`: who it is from, another agent's message or a watch's news
+        (model/sender.py's Sender), kept beside it as the runtime's `delivered` record; None: the user's."""
         ...
 
     def stop(self, session_id: str) -> Listed:

@@ -24,7 +24,8 @@ the end it missed, whatever its target does meanwhile. A watch whose target or w
 them, or ends (`_regrouped`); a coordinator agent's, once the actor leaves its scope (`_left`).
 
     Watches(reacher, deliver, organization)    `reacher`: organization's (protocols/organization.py's Reaching);
-                                 `deliver(group, to, body)`: a message typed into an agent's terminal (actors.py's);
+                                 `deliver(group, to, body, sender)`: a message typed into an agent's terminal, who it
+                                 is from kept beside it (actors.py's: a watch's news, messages.py's `news`);
                                  `organization`: where each actor is now (its `now`)
 """
 
@@ -65,7 +66,7 @@ def _due(w: Watch) -> Optional[str]:
 class Watches:
     """The watches (module doc)."""
 
-    def __init__(self, reacher: Reaching, deliver: Callable[[str, HomeAgent, str], Any],
+    def __init__(self, reacher: Reaching, deliver: Callable[[str, HomeAgent, str, Dict[str, Any]], Any],
                  organization: Organization = ORGANIZED):
         self.reacher, self.deliver, self.organization = reacher, deliver, organization
 
@@ -160,8 +161,8 @@ class Watches:
             "you left its group, so this watch has ended"
         self._mark(w.id, fired=now, outcome="moved")
         try:
-            self.deliver(watcher_in, self._watcher(w, watcher_in), messaging.update(w.id, w.target, None,
-                                                                                                how, ""))
+            self.deliver(watcher_in, self._watcher(w, watcher_in), messaging.update(w.id, w.target, None, how, ""),
+                         messaging.news(w.id, w.target, None, how, ""))
         except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
             self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
@@ -178,10 +179,10 @@ class Watches:
                 self._mark(w.id, group=g)
             return False
         self._mark(w.id, fired=now, outcome="moved")
+        how = "it left your scope, so this watch has ended"
         try:
-            self.deliver(row.group, self._watcher(w, row.group),
-                          messaging.update(w.id, w.target, None,
-                                                       "it left your scope, so this watch has ended", ""))
+            self.deliver(row.group, self._watcher(w, row.group), messaging.update(w.id, w.target, None, how, ""),
+                         messaging.news(w.id, w.target, None, how, ""))
         except Exception as exc:  # noqa: BLE001 - one watcher's trouble is not the others'
             self._mark(w.id, outcome=f"moved, not told: {exc}"[:300])
         return True
@@ -209,12 +210,14 @@ class Watches:
         except Exception:  # noqa: BLE001 - told all the same, without it
             got = LatestTurn()
         if got.asked:
-            lines.append(f"It was asked: {reaching.clip(messaging.unwrapped(got.asked), reaching.SAID_CHARS)}")
+            lines.append(f"It was asked: {reaching.clip(messaging.unwrapped(got.asked, got.asked_by), reaching.SAID_CHARS)}")
         if got.said:
             lines.append(f"It said last: {reaching.clip(got.said, reaching.SAID_CHARS)}")
         if w.note:
             lines.append(f"Your note: {w.note}")
-        self.deliver(g, self._watcher(w, g), messaging.update(w.id, target, name, how, "\n\n".join(lines)))
+        told = "\n\n".join(lines)
+        self.deliver(g, self._watcher(w, g), messaging.update(w.id, target, name, how, told),
+                     messaging.news(w.id, target, name, how, told))
 
     def _mark(self, n: int, **values: Any) -> None:
         mark_watch(n, **values)

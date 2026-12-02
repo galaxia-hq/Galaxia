@@ -44,6 +44,10 @@ from galaxia.agents.model import event_types
 
 
 WHO_SECONDS = 24 * 3600         # how far back `who` looks
+#: The fields of an agent's view the agent layer leaves to the application (`as_shown`'s None; handlers/actors.py fills
+#: them with what its `marks` say): where the platform's list keeps it -- its folder, the platform's alone (DESIGN.md,
+#: "Folders out")
+LEFT_TO_APPLICATION = ("folder",)
 
 
 
@@ -52,14 +56,15 @@ def as_shown(a: HomeAgent, me: Optional[HomeAgent] = None,
     """An actor as `galaxia actors` shows it (Reacher's `shown` until step 22.4a) -- by its whole id: a codex thread's
     opens with the time it was made, so codex actors started within a minute share their first characters (a command
     takes any start of an id that names one actor). With `saved` -- its group's (_saved) -- whether it is saved, and its
-    folder: none here (the list's folders are the application's, which fills it in, as it names an app's own agent's
-    app: the platform's app host's record, DESIGN.md's "Attachments: the platform's")."""
+    folder: none here (LEFT_TO_APPLICATION: the list's folders are the application's, whose `marks` fill it in, as its
+    `app_agents` name an app's own agent's app: DESIGN.md's "Attachments: the platform's")."""
     s = a.agent
-    mark: Dict[str, Any] = {} if saved is None else {"saved": reaching.kept_as(a, saved) is not None, "folder": None}
+    mark: Dict[str, Any] = {} if saved is None else {"saved": reaching.kept_as(a, saved) is not None,
+                                                     **dict.fromkeys(LEFT_TO_APPLICATION)}
     return {**mark, "id": a.id, "channel": a.id, "name": a.name or (scopes.COORDINATOR_NAME if a.coordinator else None),
             "status": a.status, "harness": a.harness or (s.harness if s is not None else None),
             "cwd": a.cwd or (s.cwd if s is not None else None),
-            "asked": reaching.clip(messaging.unwrapped(a.asked), reaching.ASKED_CHARS),
+            "asked": reaching.clip(messaging.unwrapped(a.asked, a.asked_by), reaching.ASKED_CHARS),
             "recap": reaching.clip(a.recap, reaching.ASKED_CHARS),
             "last": a.last, "you": me is not None and a.id == me.id,
             "gatherer_agent": a.coordinator,
@@ -84,6 +89,7 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
     finally:
         conn.close()
     asked: Any = None
+    asked_by: Any = None
     said: Any = None
     now: Optional[Dict[str, Any]] = None
     changed: Dict[str, None] = {}
@@ -99,6 +105,7 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
             continue
         if asked is None and e["row"] == opens[-1]:
             asked = e["properties"].get("words")
+            asked_by = next((p["sender"] for p in e["parts"] if p.get("sender")), None)   # (events.py's: who from)
         for p in e["parts"]:
             kind = p.get("kind")
             if kind == "call":
@@ -114,7 +121,7 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         if cid not in touched:
             for path in paths:
                 changed.setdefault(path)
-    return LatestTurn(turns=len(opens), asked=asked, now=now, said=said,
+    return LatestTurn(turns=len(opens), asked=asked, asked_by=asked_by, now=now, said=said,
                       changed=[p for p in changed if not readings.temporary(p)])
 
 
@@ -148,7 +155,7 @@ def show(coordination: Any, actor: str, ref: str) -> Dict[str, Any]:
     got = latest(g, a.id, a.cwd)
     return {**as_shown(a, sc.me, coordination.reacher.saved(g)),
             "said": reaching.clip(got.said, reaching.SAID_CHARS),
-            "asked": reaching.clip(messaging.unwrapped(got.asked), reaching.SAID_CHARS)
+            "asked": reaching.clip(messaging.unwrapped(got.asked, got.asked_by), reaching.SAID_CHARS)
             or as_shown(a, sc.me)["asked"],
             "turns": got.turns, "now": got.now, "changed": got.changed or []}
 
@@ -213,25 +220,29 @@ class Records:
         self.given = given
 
     def group(self, group: GroupId, rows: List[Listed]) -> List[HomeAgent]:
-        return as_home_agents(KNOWN.group_agents(group, rows, self.given()), rows)
+        return as_home_agents(KNOWN.group_agents(group, rows, self.given()), rows, group)
 
     def of(self, group: GroupId, channels: Iterable[str], rows: List[Listed]) -> List[HomeAgent]:
-        return as_home_agents(KNOWN.actors(group, set(channels), rows, self.given()), rows)
+        return as_home_agents(KNOWN.actors(group, set(channels), rows, self.given()), rows, group)
 
     def latest(self, group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         return latest(group, channel, cwd)
 
 
-def as_home_agents(records: List[Dict[str, Any]], rows: List[Listed]) -> List[HomeAgent]:
+def as_home_agents(records: List[Dict[str, Any]], rows: List[Listed], group: Optional[GroupId] = None) -> List[HomeAgent]:
     """The home's records of some agents (home.py's: each with its session's row, `session`, where it was started
-    here -- one of `rows`) as coordination reads them."""
+    here -- one of `rows`) as coordination reads them; with `group` (theirs), who each one's message was from, another
+    agent's (knowledge's `senders`: `asked_by`)."""
     started = {r.agent.id: r.agent for r in rows}
+    asked = {a["channel"]: a.get("last_user_message") for a in records}
+    by = KNOWN.senders(group, asked) if group is not None and any(asked.values()) else {}
     out: List[HomeAgent] = []
     for a in records:
         n, recap = a.get("name"), a.get("recap")
         out.append(HomeAgent(id=a["channel"], agent=started.get(a["channel"]) if a.get("session") else None,
                              harness=a.get("harness"), cwd=a.get("cwd"), status=a.get("status"),
                              name=(n.get("text") if is_object(n) else n) or None,
-                             asked=a.get("last_user_message"), recap=recap.get("text") if is_object(recap) else None,
+                             asked=a.get("last_user_message"), asked_by=by.get(a["channel"]),
+                             recap=recap.get("text") if is_object(recap) else None,
                              last=a.get("last"), role=a.get("role"), group=a.get("group")))
     return out

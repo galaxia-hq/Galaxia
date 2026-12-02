@@ -17,6 +17,7 @@ export type {
   Current,
   Opening,
   Reply,
+  Sender,
   SentMessage,
   Stopped,
   Turn,
@@ -97,8 +98,6 @@ export interface TurnsHost extends CardsHost {
   crewFace(a: Actor | null, coordinator: boolean): Node;
   /** a message an app wrote with its own block (a Browser's), as the app draws it; null for any other */
   appWords(text: string): Node | null;
-  /** a message between actors (coordination.py's envelope) */
-  envelope(text: string): Envelope | null;
   /** the actors of group `group` as the list shows them (null: of every group): who a message between actors names */
   actors(group: string | null): Actor[];
   /** a message's words as matched with one stored, and whether two say the same */
@@ -114,7 +113,8 @@ export interface TurnsHost extends CardsHost {
   setFilesTurn(actor: string, n: number | null): Promise<unknown>;
 }
 
-/** A message between actors, or a watch's news (coordination.py's `envelope`, `update`). */
+/** A message between actors, or a watch's news, as its bubble draws it: who it is from (the view's `sender`, Bubble.tsx's
+ * `envelopeOf`). */
 export interface Envelope {
   from: "coordinator" | "actor" | "update";
   id: string | null;

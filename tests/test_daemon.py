@@ -27,7 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.service import process as agent_daemon  # noqa: E402
 from galaxia.agents.api import AgentAPIError, Contributions, NotFound, Refused, Ring, ToolServer
-from galaxia.agents.protocols import callbacks, agent_client as client
+from galaxia.agents.protocols import callbacks
+from galaxia.agents.service import callers, client
 from galaxia.agents.service import files as wire
 from galaxia.agents.protocols import agent_api  # noqa: E402
 from galaxia.utils import rpc  # noqa: E402
@@ -779,6 +780,61 @@ class SocketTest(_Served):
         self.assertEqual(sent["tag"], "agents_moved")
         self.assertEqual(typed(GroupChange, sent), moved)
         self.assertEqual(typed(GroupChange, plain(GroupMade(group="g", title="T"))), GroupMade(group="g", title="T"))
+
+
+class _Actors(_Local):
+    """The agent side's `galaxia actors` calls, each saying whom it was asked as (callers.py's `asker`)."""
+
+    def actors_list(self, *, all=False, actor=None):
+        return {"gatherer": "g", "you": callers.asker(actor), "node": None, "actors": [], "over": [], "closed": 0}
+
+    def actors_show(self, ref, *, actor=None):
+        return {"id": ref, "channel": ref, "you": callers.asker(actor) == ref}
+
+
+class CallersTest(_Served):
+    """Who calls the agent service (agent_api.json's `callers`, callers.py): the platform every call; an agent -- its
+    shell's `galaxia actors`, `agent:<its id>` in its hello -- the calls of the group "actors" alone, each answered as
+    itself."""
+
+    def setUp(self):
+        super().setUp()
+        self.daemon.local = _Actors()
+        self.server.stop(0.2)                                   # served as the agent service serves (`_server`)
+        self.server = self.daemon._server(self.path)
+
+    def as_agent(self, said="agent:a1"):
+        link = rpc.Client(self.path, interface=agent_api.INTERFACE, version=agent_api.VERSION, caller=said,
+                          timeout=10.0, reconnect=False, name="test-agent")
+        self.links.append(link)
+        return agent_api.Client(link)
+
+    def test_an_agent_makes_its_own_calls_alone_each_as_itself(self):
+        agent = self.as_agent()
+        self.assertEqual(agent.actors_list()["you"], "a1")
+        self.assertEqual(agent.actors_show("a1")["you"], True)
+        with self.assertRaisesRegex(rpc.Refused, "an agent asks as itself"):
+            agent.actors_list(actor="a2")
+        for op, args in (("sessions", {}), ("send", {"agent": "a2", "text": "hi"}), ("attach", {}),
+                         ("actors_reach", {})):
+            with self.subTest(op), self.assertRaisesRegex(rpc.Refused, f"{op} is not for agent to make"):
+                agent.rpc.call(op, args)
+
+    def test_the_platform_names_whom_it_asks_as(self):
+        link = self.connect()
+        self.assertEqual(link.call("actors_list", {"actor": "a2"})["you"], "a2")
+        with self.assertRaisesRegex(AgentAPIError, "which actor asks"):
+            self.call(link, "actors_list", {})
+
+    def test_a_hello_that_names_another_caller_is_refused_and_one_that_names_none_may_only_ask_if_it_answers(self):
+        for said in ("agent:", "agent:a b", "someone"):
+            with self.subTest(said), self.assertRaisesRegex(rpc.Refused, "answers the platform, or an agent"):
+                self.as_agent(said)
+        anyone = self.as_agent(None)                          # (core/services' `ensure`, `galaxia status`: a ping)
+        self.assertTrue(anyone.rpc.ping()["pong"])
+        with self.assertRaisesRegex(rpc.Refused, "actors_list is not for this caller to make"):
+            anyone.actors_list()
+        self.assertIsNotNone(rpc.ping(self.path))
 
 
 class InterfacesTest(unittest.TestCase):

@@ -10,7 +10,7 @@ export type Obj = Record<string, unknown>;
 // conversation's event as its harness's rules read it, with what the agent layer's reading says beside (a call's
 // `label`, `doing` and `files`, a result's `spawned`); where a preview cut a body; an event; what ag withdrew; a model
 // call; a page of an agent's events -- AgentAPI's EventPage
-export type { Cut, Event, Part, Read, Withdrawn } from "./agent_api.gen.ts";
+export type { Cut, Event, Part, Read, Sender, Withdrawn } from "./agent_api.gen.ts";
 import type { AgentNow as Now, EventPage } from "./agent_api.gen.ts";
 export type Page = EventPage;
 

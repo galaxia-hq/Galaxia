@@ -17,6 +17,7 @@ from typing import Optional
 
 from galaxia.agents.model.ports import Application, ContributionsProvider
 
+from galaxia.agents.service.handlers.actors import ActorsCalls
 from galaxia.agents.service.handlers.agents import AgentsCalls
 from galaxia.agents.service.handlers.app_events import AppEventsCalls
 from galaxia.agents.service.handlers.events import EventsCalls
@@ -29,8 +30,8 @@ from galaxia.agents.service.handlers.settings import SettingsCalls
 from galaxia.agents.service.handlers.terminal import TerminalCalls
 
 
-class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, EventsCalls, AppEventsCalls,
-                    SettingsCalls, FeedsCalls, LifecycleCalls):
+class LocalAgentAPI(AgentsCalls, ActorsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, EventsCalls,
+                    AppEventsCalls, SettingsCalls, FeedsCalls, LifecycleCalls):
     """AgentAPI over today's code (module doc)."""
 
     def __init__(self, parts: AgentParts):

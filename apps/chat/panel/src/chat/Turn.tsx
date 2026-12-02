@@ -104,6 +104,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
         <Bubble
           text={t.text}
           kind={t.kind}
+          sender={t.sender}
           title={titled(null)}
           button={earlier}
           expanded={whole}
@@ -145,6 +146,7 @@ export function Turn({ t, place }: { t: TurnData; place: TurnPlace }) {
           key={i}
           text={m.text}
           kind={m.kind}
+          sender={m.sender}
           joined
           title={titled("Sent while the agent was working")}
           button={earlier}

@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 # harness's description, an agent over time, its reads, transcript and history, an event in parts (DESIGN.md, "Step
 # 20c", phase 5)
 from galaxia.agents.protocols import agent_api
-from galaxia.agents.protocols.agent_api import (AgentDetail, AgentHistory, AgentRecord, AskView, EventInParts,
+from galaxia.agents.protocols.agent_api import (Sender, AgentDetail, AgentHistory, AgentRecord, AskView, EventInParts,
                                                 FailingNow, HarnessInfo, HookServer, Item, NotRequired, ReadItems,
                                                 SessionRow, Transcript)
 
@@ -674,13 +674,15 @@ class CallRun(Call):
 
 
 class UserMessage(Model):
-    """A message of the user's written while a turn ran (`more`), with its send's id, sent from Chat (Chat's view's)."""
+    """A message of the user's written while a turn ran (`more`), with its send's id, sent from Chat (Chat's view's);
+    one another agent sent, or a watch's news, who it is from (`sender`)."""
 
     text: str
     row_id: Optional[int]
     at: Optional[Number]
     kind: str
     cid: Maybe[Optional[str]]
+    sender: Maybe[Sender]
 
 
 class SentMessage(Model):
@@ -739,6 +741,8 @@ class Turn(Model):
     cid: Maybe[Optional[str]]
     """Chat's view's: the send it is (sent from Chat), and when its message was sent"""
     began: Maybe[Optional[Number]]
+    sender: Maybe[Sender]
+    """its message another agent's, or a watch's news: who it is from"""
 
 
 class Block(Model):
@@ -829,6 +833,7 @@ class Opening(Model):
     seen: bool
     unseen: bool
     stopped: Maybe[Optional[Stopped]]
+    sender: Maybe[Sender]
 
 
 class Current(Model):
@@ -850,6 +855,7 @@ class Waits(Model):
     text: str
     cid: Optional[str]
     how: Literal["queued", "chat", "platform"]
+    sender: Maybe[Sender]
 
 
 class ChatView(Model):

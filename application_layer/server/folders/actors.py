@@ -1,7 +1,10 @@
 """What an actor's `galaxia actors` asks of the list's folders (api/sessions.py's /api/actors/<op>; galaxia/cli/actors.py),
 answered by the platform: the folders are its own (DESIGN.md, "Folders out"). Whom the asker can name, and the agent a
-name names for it, are the agent layer's (AgentAPI's `actors_op`: `reach`, `find`); the rest of `galaxia actors` is the
-agent layer's too, its answers given the folders the actors are in (`answer`).
+name names for it, are the agent layer's (AgentAPI's `actors_reach`, `actors_find`, asked as the platform for the
+asker); the rest of `galaxia actors` is the agent layer's, each its own call, which `galaxia actors` makes of the agent
+service itself (DESIGN.md, "As built (22.4b)") -- the agent layer asking the platform, as its application, what it keeps
+of the agents it shows (application_side.py: `marks`, `app_agents`) and where a new one goes (`place`, `placed`: here
+`place_new`, `file_new`).
 
     folders   the folders under the asker's node, each with the actors in it and the folders in it, and the actors at
               its top
@@ -12,24 +15,26 @@ agent layer's too, its answers given the folders the actors are in (`answer`).
     save      an actor saved for later, as the bookmark in the list saves one (saved.py) -- and put in a folder, if one
               is named (made if new), or at the group's top (`unfiled`); `unsave`, no longer saved (it stays where it is)
     alone     an actor taken out of every group, its group of one at the list's top
-    new       the agent layer's, in the folder at the path `folder` if given (made if new; from the asker's node down,
-              a coordinator agent's) -- a coordinator agent over a folder's, in its folder -- in the asker's group, a
-              coordinator agent's above groups: `group`, or the one its path starts with
-    list, show   the agent layer's, each actor with the path of its folder
+    place_new, file_new   where a new actor an agent starts goes (`galaxia actors new`, the agent layer's): in the
+              folder at the path `folder` if given (made if new; from the asker's node down, a coordinator agent's) -- a
+              coordinator agent over a folder's, in its folder -- in the asker's group, a coordinator agent's above
+              groups: `group`, or the one its path starts with; then, started, filed there
 
 A coordinator agent is over a node of the list (tree.py): it names a folder by its path from its node down, and moves
 and files actors under it alone. Each change is made whole (`changing`), the coordinator agents' scopes set after it
 (coordinators.py's `follow`), and every open page's list rung (`ring`). A refusal is a FolderError, in the words the
 command prints.
 
-    answer(agents, actor, op, body, ring)    the answer to one `galaxia actors <op>`
+    answer(agents, actor, op, body, ring)    the answer to one `galaxia actors <op>`: the list's folders' ops; the agent
+                                             layer's, passed on to it as the platform (one release: a `galaxia` of
+                                             before asked them here)
     tree_text(agents, actor, where)          platform_ls (tool_gateway.py's AG_TOOLS), `galaxia tasks`: one place of the list
 """
 
 import json
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .. import application_side, own_agents, tasks
+from .. import application_side, tasks
 from . import changing, coordinators, groups, in_groups, kept
 from .errors import FolderError
 from .tree import Tree, above_groups, group_node, kind
@@ -54,7 +59,7 @@ class Asker:
     agent's -- the node it is over (`node`; None for an actor)."""
 
     def __init__(self, agents, actor: str):
-        got = agents.actors_op(actor, "reach", {})
+        got = agents.actors_reach(actor=actor)
         self.agents_api = agents
         self.g = got["gatherer"]
         self.agents: List[dict] = got["agents"]
@@ -157,8 +162,8 @@ def _filed(group: str) -> dict:
 
 
 def _find(agents, actor: str, ref: str) -> dict:
-    """The agent `ref` names for the asker, never a coordinator agent (the agent layer's `find`)."""
-    return agents.actors_op(actor, "find", {"ref": ref, "ownable": True})
+    """The agent `ref` names for the asker, never a coordinator agent (the agent layer's `actors_find`)."""
+    return agents.actors_find(ref, ownable=True, actor=actor)
 
 
 # ---- what an actor asks of the folders
@@ -315,58 +320,84 @@ def folder(agents, sc: Asker, actor: str, do: str, name: str, to: str = "", grou
     return {**folders(agents, Asker(agents, actor)), **done}
 
 
-def new(agents, sc: Asker, actor: str, body: dict, ring: Ring) -> dict:
-    """The agent layer's `new`, in the folder the asker names (module doc): the folder found, or made, first; the new
-    actor filed in it by the id it is started under once started; its answer's actor given its folder."""
-    folder_path = str(body.get("folder") or "") or None
-    g, where = sc.where(folder_path or "", str(body.get("group") or "") or None)
-    if where:
-        with changing():
-            target = in_groups.find_or_make(g, where)
-    else:
-        target = None
-    got = agents.actors_op(actor, "new", {**{k: v for k, v in body.items() if k != "folder"}, "group": g})
-    if target is None:                               # (started, its message typed: outside any change of the list)
-        return got
-    channel = got["actor"]["id"]
+def place_new(agents, actor: str, folder: Optional[str], group: Optional[str]) -> dict:
+    """Where a new actor the agent `actor` starts goes (module doc; the agent layer's `actors_new` asks it, as the
+    application's `place`): {group, folder: the id of the folder at the path `folder` (made if new), or the asker's
+    own a folder's coordinator agent's; None: none}. FolderError for a folder or group the asker may not name."""
+    sc = Asker(agents, actor)
+    g, where = sc.where(str(folder or ""), str(group or "") or None)
+    if not where:
+        return {"group": g, "folder": None}
     with changing():
-        in_groups.file(g, [channel], target)
+        return {"group": g, "folder": in_groups.find_or_make(g, where)}
+
+
+def file_new(agents, actor: str, group: str, target: int, channel: str, ring: Ring) -> dict:
+    """The new actor `channel` the agent `actor` started filed in the folder `target` (`place_new`'s), the coordinator
+    agents' scopes following, every open page told -> {saved, folder: its path as the asker names it}."""
+    with changing():
+        in_groups.file(group, [channel], target)
         coordinators.follow(agents)
     ring()
-    kept_of = sc.kept(g)
-    view = {"saved": _kept_as({"channel": channel}, kept_of[0]) is not None,
-            "folder": kept_of[1].get(channel), **got["actor"]}
-    if view.get("folder") and sc.node:
-        view["folder"] = sc.shown_path(g, view["folder"])
-    return {**got, "actor": view}
+    sc = Asker(agents, actor)
+    kept_of = sc.kept(group)
+    folder = kept_of[1].get(channel)
+    if folder and sc.node:
+        folder = sc.shown_path(group, folder)
+    return {"saved": _kept_as({"channel": channel}, kept_of[0]) is not None, "folder": folder}
 
 
-def _joined(group: str, views: List[dict], rows: List[dict]) -> None:
-    """Each view of `views` (the agent layer's, with `saved` and `folder`) given the path of its folder in its group,
-    from its top -- found by its id, or the one it was started under (`rows`: the sessions) -- as `list` and `show`
-    give it."""
-    trees: Dict[str, dict] = {}
-    started = {r["session_id"]: r.get("started_as") for r in rows}
-    for v in views:
-        if "folder" not in v:
-            continue
-        g = v.get("group") or group
-        if g not in trees:
-            trees[g] = in_groups.of(g)
-        tree = trees[g]
-        key = _kept_as({"channel": v["id"], "started_as": started.get(v["id"])}, tree["filed"])
-        v["folder"] = in_groups.path(tree, tree["filed"][key]) if key else None
+#: Each `galaxia actors` op of the agent layer's, as a `galaxia` of before asked it here: its call (AgentAPI's, made as
+#: the platform for the asker) and its arguments from the body (one release; the command asks the agent service itself)
+_AGENT_LAYER = ("list", "coordinators", "show", "who", "send", "new", "apps", "when", "watches", "unwatch")
+
+
+def _passed_on(agents, actor: str, op: str, body: dict) -> Any:
+    """The agent layer's answer to the `galaxia actors <op>` of before (`_AGENT_LAYER`), asked as the platform."""
+    text = lambda k: str(body.get(k) or "")              # noqa: E731
+    given = lambda k: text(k) or None                     # noqa: E731
+    if op == "list":
+        return agents.actors_list(all=bool(body.get("all")), actor=actor)
+    if op == "coordinators":
+        return agents.actors_coordinators(actor=actor)
+    if op == "show":
+        return agents.actors_show(text("ref"), actor=actor)
+    if op == "who":
+        return agents.actors_who(text("path"), actor=actor)
+    if op == "send":
+        conflict = body.get("with")
+        return agents.actors_send(text("ref"), text("text"), with_actors=[str(w) for w in conflict]
+                                  if isinstance(conflict, list) else [], actor=actor)
+    if op == "new":
+        if body.get("branch") or body.get("approve"):    # an older ag's --branch, --approve
+            raise FolderError("an actor on a branch of its own: agent branches were removed. Start it without "
+                              "--branch and --approve: it works in its folder")
+        older = [n for n, v in body.items() if v is True and n not in ("all", "unfiled")]    # {<app>: true}, older
+        starters = {a["name"] for a in agents.actors_apps(actor=actor)["apps"]} if older else set()
+        asked = sorted({*(n for n in older if n in starters), *([text("app")] if given("app") else [])})
+        if len(asked) > 1:                                # (as the agent layer refused them, in its words)
+            raise FolderError("an actor is one app's at most: " + " or ".join(f"--{n} alone" for n in asked))
+        app = asked[0] if asked else None
+        return agents.actors_new(text("text"), cwd=given("cwd"), harness=given("harness"), model=given("model"),
+                                 like=given("like"), name=given("name"), place=given("folder"),
+                                 group=given("group"), app=app, actor=actor)
+    if op == "apps":
+        return agents.actors_apps(actor=actor)
+    if op == "when":
+        return agents.actors_when(text("ref"), note=text("note"), actor=actor)
+    if op == "watches":
+        return agents.actors_watches(actor=actor)
+    return agents.actors_unwatch(body.get("watch"), actor=actor)
 
 
 def answer(agents, actor: str, op: str, body: dict, ring: Ring) -> dict:
-    """The answer to one `galaxia actors <op>` (module doc): the list's folders' ops the platform's, the rest the agent
-    layer's (AgentAPI's `actors_op`), `list`'s and `show`'s actors given their folders' paths."""
+    """The answer to one `galaxia actors <op>` (module doc): the list's folders' ops the platform's; the rest the agent
+    layer's (each its own call of AgentAPI's, asked as the platform for `actor`), as a `galaxia` of before asked them
+    here."""
     text = lambda k: str(body.get(k) or "")              # noqa: E731
     given = lambda k: text(k) or None                     # noqa: E731
     if op == "folders":
         return folders(agents, Asker(agents, actor))
-    if op == "new":
-        return labelled(new(agents, Asker(agents, actor), actor, body, ring))
     if op in OWN:
         with changing():
             sc = Asker(agents, actor)
@@ -385,39 +416,10 @@ def answer(agents, actor: str, op: str, body: dict, ring: Ring) -> dict:
             coordinators.follow(agents)
         ring()                                       # (the change over: what a page reads then is whole)
         return got
-    got = agents.actors_op(actor, op, body)
-    if op in ("list", "show"):
-        _joined(got.get("gatherer") or "", got["actors"] if op == "list" else [got], agents.sessions())
-    return labelled(got)
-
-
-def labelled(got: Any) -> Any:
-    """`galaxia actors`' answer with each agent an app started named by its app, as the agent layer once named it (an
-    actor's view -- its `id`, `channel` and `gatherer_agent` -- given `app`: {name, label}, and `<app>: true`, its older
-    form): the app host's records (own_agents.py), of the apps the host runs. In place, wherever an actor's view is in
-    it (its actors, the coordinators over and under, a send's or a watch's target, ...)."""
-    host = application_side._host()
-    if host is None:
-        return got
-    rows = own_agents.every()
-    if not rows:
-        return got
-
-    def visit(v: Any) -> None:
-        if isinstance(v, dict):
-            if "gatherer_agent" in v and "channel" in v:
-                made = rows.get(str(v.get("id") or v.get("channel"))) or rows.get(str(v.get("started_as") or ""))
-                h = host.apps.get(made[0]) if made is not None else None
-                if made is not None and h is not None and made[0] not in v:
-                    v[made[0]] = True
-                    v["app"] = {"name": made[0], "label": h.manifest.label}
-            for x in list(v.values()):
-                visit(x)
-        elif isinstance(v, list):
-            for x in v:
-                visit(x)
-    visit(got)
-    return got
+    if op in _AGENT_LAYER:
+        return _passed_on(agents, actor, op, body)
+    raise FolderError(f"no `galaxia actors {op}`: one of list, coordinators, show, who, send, new, when, watches, "
+                      "unwatch, save, unsave, folders, folder, move, alone")
 
 
 # ---- platform_ls
@@ -540,4 +542,4 @@ def _name(a: Optional[dict]) -> Optional[str]:
     return (n.get("text") if isinstance(n, dict) else n) or None
 
 
-__all__ = ["answer", "tree_text", "Asker", "group_node", "Tree"]
+__all__ = ["answer", "file_new", "place_new", "tree_text", "Asker", "group_node", "Tree"]

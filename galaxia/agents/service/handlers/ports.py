@@ -47,6 +47,18 @@ class ApplicationPort:
     def tasks(self, group: GroupId) -> Dict[str, Any]:
         return self.application.tasks(group)
 
+    def marks(self, group: GroupId) -> Dict[str, Dict[str, Any]]:
+        return self.application.marks(group)
+
+    def place(self, asker: str, place: Optional[str], group: Optional[GroupId]) -> Optional[Dict[str, Any]]:
+        return self.application.place(asker, place, group)
+
+    def placed(self, asker: str, agent: str, group: GroupId, then: Any) -> Optional[Dict[str, Any]]:
+        return self.application.placed(asker, agent, group, then)
+
+    def app_agents(self) -> Dict[str, Dict[str, Any]]:
+        return {agent: dict(app) for agent, app in self.application.app_agents().items()}
+
     def runs_apps(self) -> bool:
         return self.application.runs_apps()
 

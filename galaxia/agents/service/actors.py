@@ -1,10 +1,12 @@
-"""What agents do to one another through the platform (DESIGN.md, "Step 19b": coordination's actions): `galaxia actors`,
-run in an agent's shell, asks the platform (api/sessions.py's /api/actors/<op>), which asks AgentAPI's `actors_op`:
+"""What agents do to one another (DESIGN.md, "Step 19b": coordination's actions): `galaxia actors`, run in an agent's
+shell, asks the agent service, each op its own call of AgentAPI's, answered as that agent (handlers/actors.py; step
+22.4b -- before, through the platform's /api/actors/<op> and AgentAPI's `actors_op`):
 
     send      a message to an actor, typed into its terminal as a message of its conversation, as Chat sends one
               (sessions.py's `send`: its terminal opened for it, if it has none open), in an envelope saying who it is
-              from and how to answer (messages.py) -- `coordinator` names the coordinator agent of the smallest scope
-              over the asker and the actors given `with` (reach.py's `nearest`), none started for it
+              from and how to answer (messages.py), who it is from kept beside it (execution's `delivered` record:
+              what Chat, `galaxia actors` and the policies read it by) -- `coordinator` names the coordinator agent of
+              the smallest scope over the asker and the actors given `with` (reach.py's `nearest`), none started for it
     new       a new actor in the asker's group -- a coordinator agent's over groups: in `group`, one of them -- started
               with a message: in a directory, on a harness and model, as given, else as the actor it is `like` has them,
               else as the asker's -- or an app's actor (`--<name>`, an app that starts an agent of its own: the
@@ -27,11 +29,12 @@ Its channel is PRIVATE: no other actor's context shows what is said in it. The p
 in it ({role: "coordinator", private: true, reads}; ag's proactive_context_manager, `unseen`), which the platform puts
 there, and again whenever the groups it reads change (`_mark_roles`): the agent sees the requests of the actors it is
 shown, they see none of its. The messages it and the actors send one another are not shown to the others either (the
-policy's `unshared_openings`, which these envelopes open with).
+policy reads the receiver's `delivered` records; for messages of before, `unshared_openings`, which these envelopes
+open with).
 
 Each message is kept in its sender's channel as an `actor_message` event (actions.py's `record`) -- {to, to_name, text,
 kind: "send" or "new"} -- which Chat shows in the sender's turn; the message itself is the receiver's, in its
-conversation, where Chat knows it by its envelope.
+conversation, with who it is from beside it (its `delivered` record: model/sender.py's Sender), which Chat knows it by.
 
 THE APPLICATION'S SIDE (galaxia.agents.model.ports), handed to Coordination (`application`): what it reads of the
 records the application keeps -- which actors are saved, the groups' titles, the apps and their instances -- and asks
@@ -207,7 +210,8 @@ class Coordination:
             raise reaching.CoordinationError(reaching.none_over(sc, []))
         if to.id == sc.me.id:
             raise reaching.CoordinationError("that is you")
-        got = self._deliver(to.group or sc.g, to, messaging.envelope(self.reacher.sender(sc), text))
+        said = self.reacher.sender(sc)
+        got = self._deliver(to.group or sc.g, to, messaging.envelope(said, text), messaging.sender_of(said, text))
         self._keep(sc.g, sc.me.id, "send", to, text)
         return {"sent": True, "to": listing.as_shown(to, sc.me),
                 "session": {"status": got.agent.status, "terminal": bool(got.now is not None and got.now.terminal)}}
@@ -253,7 +257,8 @@ class Coordination:
                 threading.Thread(target=_name_it, args=(self.organization, g, row.id, name), daemon=True).start()
         to = HomeAgent(id=row.id, agent=row, harness=harness, cwd=row.cwd, status=status_words.IDLE, name=name or None,
                        group=g)
-        self._deliver(g, to, messaging.envelope(self.reacher.sender(sc), text))
+        said = self.reacher.sender(sc)
+        self._deliver(g, to, messaging.envelope(said, text), messaging.sender_of(said, text))
         self._keep(sc.g, me.id, "new", to, text)
         if self.ring is not None:
             self.ring(g)
@@ -313,17 +318,19 @@ class Coordination:
 
     # ---- delivering, and keeping what was sent
 
-    def _deliver(self, group: GroupId, to: HomeAgent, body: str) -> Listed:
+    def _deliver(self, group: GroupId, to: HomeAgent, body: str, sender: Dict[str, Any]) -> Listed:
         """`body` typed into the actor `to`'s terminal, as Chat sends a message (sessions.py's `send`): its session
-        taken into the platform's table first, if it was not started here (`adopt`). Refused (NotAtBox), nothing typed,
-        while its message box cannot take it -- a dialog or a question open in its terminal, or something typed there
-        and not sent: said to the sender as what it can do about it."""
+        taken into the platform's table first, if it was not started here (`adopt`) -- who it is from (`sender`:
+        model/sender.py's Sender, of what `body`'s envelope says) kept beside it (execution's `delivered` record), which
+        Chat, `galaxia actors` and the policies read it by. Refused (NotAtBox), nothing typed, while its message box
+        cannot take it -- a dialog or a question open in its terminal, or something typed there and not sent: said to
+        the sender as what it can do about it."""
         s = to.agent
         sid = s.id if s is not None else self.started.adopt(group, to.id).id
         harness = (s.harness if s is not None else None) or to.harness
         try:
             rules = harnesses.get(harness)          # its screen, as the page opens a terminal
-            return self.started.send(sid, body, fullscreen=bool(rules is None or rules.fullscreen))
+            return self.started.send(sid, body, fullscreen=bool(rules is None or rules.fullscreen), sender=sender)
         except NotAtBox as exc:
             who = ("the coordinator agent" + (f" over {to.over}" if to.over else "")) if to.coordinator \
                 else f"actor {to.id[:8]}"

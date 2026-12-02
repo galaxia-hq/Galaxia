@@ -135,10 +135,11 @@ class ProactiveContextManagerConfig:
     reads_added: str = prompts.READS_ADDED
     reads_removed: str = prompts.READS_REMOVED
 
-    # A user message of another channel that opens a line, in its first characters, with one of these is not
-    # shown to this one (read/visibility.py's `is_user_request`): a message the actors of the group sent each other
-    # through the platform (`galaxia actors`, the envelopes the platform wraps them in), the receiver's to act on, not a
-    # request of the user's. () = every one shown. (The words of before step 21 are kept: old conversations have them.)
+    # A user message of another channel that another agent sent it (`galaxia actors`), or a watch's news, is not shown
+    # to this one (read/visibility.py's `is_user_request`): the receiver's to act on, not a request of the user's --
+    # known by the agent layer's record of its delivery (DELIVERED) or, events before step 22.4b (no such record), as
+    # one that opens a line, in its first characters, with one of these (the envelopes the platform wraps them in).
+    # () = every one shown. (The words of before step 21 are kept: old conversations have them.)
     unshared_openings: Tuple[str, ...] = ("Message from the coordinator agent", "Message from the gatherer agent", "Message from actor ",
                                           "Update (you asked with `galaxia actors when`",
                                           "Update (you asked with `ag actors when`")   # (an update from before step 21)

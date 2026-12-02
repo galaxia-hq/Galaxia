@@ -1,4 +1,4 @@
-// agent_api 8.0's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 9.0's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -60,9 +60,9 @@ export interface AgentTerminal {
  * stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at
  * the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's
  * terminal, the sends from Chat as each came, when its process ended, and what its terminal shows. `agent_now` answers
- * it as the home lists the agent (the view's home.py `now_of`): its state read with the runtime's row and what is seen
+ * it as the home lists the agent (knowledge's home.py `now_of`): its state read with the runtime's row and what is seen
  * of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its
- * state alone (the view's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.
+ * state alone (knowledge's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.
  */
 export interface AgentNow {
   agent: AgentId;
@@ -246,7 +246,7 @@ export interface Event {
   payload: Json;
   /** kept beside it by ag: its channel, an app's own, ... */
   properties: Record<string, Json>;
-  /** a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking,
+  /** a conversation's event as its harness's rules read it (knowledge's parts.py `parts`): each {kind: text, thinking,
    * call, result or note, ...}; none for a record, or where not read (`app_events`)
    */
   parts: Part[];
@@ -426,7 +426,7 @@ export type GroupChange = GroupMade | AgentsMoved | GroupMerged;
  */
 export type Json = unknown;
 
-/** An agent's name (the view's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
+/** An agent's name (knowledge's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
  * platform's.
  */
 export interface Name {
@@ -463,7 +463,7 @@ export interface AskQuestion {
   options: AskOption[];
 }
 
-/** What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or
+/** What an agent waits on the user for, for the page (knowledge's status.py `ask_view`, `shown_ask`): a question or
  * questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only
  * its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen
  * lists them.
@@ -527,7 +527,7 @@ export interface AnswerNow {
   recorded: boolean | null;
 }
 
-/** How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on -- when,
+/** How a turn stopped short (knowledge's status.py `with_state`): interrupted (Esc), on an error it gave up on -- when,
  * its words, its HTTP status -- or cut off at a time alone.
  */
 export interface StoppedNow {
@@ -583,7 +583,7 @@ export interface TurnStop {
   status: unknown;
 }
 
-/** The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how its
+/** The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how its
  * turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its
  * harness.
  */
@@ -614,14 +614,18 @@ export interface Shown {
   restarts?: number[];
 }
 
-/** A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when. */
+/** A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when -- and, one
+ * another agent sent or a watch's news, who it is from.
+ */
 export interface SentShown {
   cid: string | null;
   text: string;
   at: number;
+  /** who it is from: another agent's message, or a watch's news (none: the user's) */
+  sender?: Sender;
 }
 
-/** An agent started from the platform, as AgentAPI's `session` and `sessions` give it (the view's agents.py
+/** An agent started from the platform, as AgentAPI's `session` and `sessions` give it (knowledge's agents.py
  * `session_of`): its row under the table's names -- its role as AgentAPI says it, an app's attachment as its JSON --
  * and, where a runtime runs, what it holds of it now.
  */
@@ -668,7 +672,7 @@ export interface SessionRow {
   sent?: SentShown[];
 }
 
-/** An agent as the home lists it (the view's home.py: agents.py's `agents_of`, or the home's index, with the sessions
+/** An agent as the home lists it (knowledge's home.py: agents.py's `agents_of`, or the home's index, with the sessions
  * started here and every agent's status): its events and model calls and their sizes, its process, its name, harness
  * and last message; its session, if the platform started it; its status and what it came of. One started here with no
  * event yet is listed all the same, without what only its events say (`pid`, `alive`, `said_at`).
@@ -723,7 +727,7 @@ export interface AgentRecord {
   chattable: boolean;
 }
 
-/** A record the app host kept of one of a group's app instances (the view's agents.py `app_records`): its type, app,
+/** A record the app host kept of one of a group's app instances (knowledge's agents.py `app_records`): its type, app,
  * instance and payload.
  */
 export interface AppRecord {
@@ -828,7 +832,7 @@ export interface HarnessInfo {
   saves: Record<string, SaveKind>;
 }
 
-/** Every group and its agents, at once (the view's home.py `home`): the hook servers ag started, what each harness is,
+/** Every group and its agents, at once (knowledge's home.py `home`): the hook servers ag started, what each harness is,
  * the harness taken for an agent that names none.
  */
 export interface HomeRead {
@@ -848,7 +852,7 @@ export interface Failed {
   error: string;
 }
 
-/** An item of a context (the view's reads.py `context`), or one the next call will carry: an event, ag's made item, a
+/** An item of a context (knowledge's reads.py `context`), or one the next call will carry: an event, ag's made item, a
  * preamble's part -- its kind's group, its size and text (`clipped`: how much more there is).
  */
 export interface Item {
@@ -968,7 +972,7 @@ export interface UsageEntry {
   tokens: number;
 }
 
-/** Every item every call of the agent sent, added up by kind (the view's reads.py `_usage`). */
+/** Every item every call of the agent sent, added up by kind (knowledge's reads.py `_usage`). */
 export interface Usage {
   tokens: number;
   entries: UsageEntry[];
@@ -978,7 +982,7 @@ export interface Usage {
   real_calls: number;
 }
 
-/** One agent over time (`detail`; the view's reads.py `agent`): its calls and their sizes, what is pending, what the
+/** One agent over time (`detail`; knowledge's reads.py `agent`): its calls and their sizes, what is pending, what the
  * user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent.
  */
 export interface AgentDetail {
@@ -999,8 +1003,8 @@ export interface AgentDetail {
   llm_attributed_by_time: number;
 }
 
-/** The context a call sent (`read`; the view's reads.py `context`), in order; what the harness sent besides its messages
- * (`preamble`).
+/** The context a call sent (`read`; knowledge's reads.py `context`), in order; what the harness sent besides its
+ * messages (`preamble`).
  */
 export interface ReadItems {
   read_id: number;
@@ -1029,7 +1033,7 @@ export interface GroupSize {
   by_name: KindSize[];
 }
 
-/** What a read put in its context, by kind (`read_by_kind`; the view's reads.py `read`). */
+/** What a read put in its context, by kind (`read_by_kind`; knowledge's reads.py `read`). */
 export interface ReadByKind {
   read_id: number;
   cut: unknown;
@@ -1038,7 +1042,7 @@ export interface ReadByKind {
   groups: GroupSize[];
 }
 
-/** An event of an agent's own history (the view's reads.py `history`): its type (`name`), size, time and text
+/** An event of an agent's own history (knowledge's reads.py `history`): its type (`name`), size, time and text
  * (`clipped`: how much more there is); after its newest, what is pending, as a context lists it.
  */
 export interface HistoryItem {
@@ -1082,13 +1086,14 @@ export interface Spawned {
   later: boolean;
 }
 
-/** A part of an event, as its harness's rules read it, whatever harness wrote it (the view's parts.py `parts`), by
+/** A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
  * `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`; what
  * it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result" (its
  * call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
  * `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
  * of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that
- * loaded it.
+ * loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first part of the user's
+ * words).
  */
 export interface Part {
   kind: string;
@@ -1110,9 +1115,10 @@ export interface Part {
   spawned?: Spawned;
   loaded_by?: string;
   files?: CallFiles;
+  sender?: Sender;
 }
 
-/** One event in parts, as the transcript shows it (`event_parts`; the view's parts.py `event_parts`). */
+/** One event in parts, as the transcript shows it (`event_parts`; knowledge's parts.py `event_parts`). */
 export interface EventInParts {
   row_id: number;
   type: string;
@@ -1149,7 +1155,7 @@ export interface StoredEvent {
   payload: Json;
 }
 
-/** An event of a group, light (the view's group.py `events`): its row, agent, type, size, time and a preview of its
+/** An event of a group, light (knowledge's group.py `events`): its row, agent, type, size, time and a preview of its
  * words.
  */
 export interface GroupEvent {
@@ -1167,7 +1173,7 @@ export interface GroupEvents {
   more: boolean;
 }
 
-/** An event whose words hold a query (the view's group.py `find`): its row, its words around the first match, and
+/** An event whose words hold a query (knowledge's group.py `find`): its row, its words around the first match, and
  * whether they go on before and after.
  */
 export interface FoundEvent {
@@ -1183,7 +1189,7 @@ export interface Found {
   more: boolean;
 }
 
-/** A task ag made of an agent's history (the view's tasks.py), from its first row. */
+/** A task ag made of an agent's history (knowledge's tasks.py), from its first row. */
 export interface GroupTask {
   channel: string;
   index: number;
@@ -1211,7 +1217,7 @@ export interface GroupTasks {
   builds: Record<string, BuildState>;
 }
 
-/** An event picked whole (the view's group.py `picked`), in parts. */
+/** An event picked whole (knowledge's group.py `picked`), in parts. */
 export interface PickedEvent {
   row_id: number;
   channel: string | null;
@@ -1416,17 +1422,17 @@ export interface Writer {
   how: string;
 }
 
-/** The app an agent is the own agent of, as `ag actors` names it. */
+/** The app an agent is the own agent of, as `galaxia actors` names it. */
 export interface AppShown {
   name: string;
   label: string;
 }
 
-/** An agent as `ag actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory, what it
- * was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's saved ones
- * are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its older form,
- * `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said and was asked
- * in its latest turn (`show`), its row's id and group (`reach`, `find`).
+/** An agent as `galaxia actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory,
+ * what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's saved
+ * ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its older
+ * form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said and was
+ * asked in its latest turn (`show`), its row's id and group (`reach`, `find`).
  */
 export interface ActorShown {
   saved?: boolean;
@@ -1457,7 +1463,7 @@ export interface ActorShown {
   [key: string]: unknown;
 }
 
-/** A watch an agent keeps (`ag actors watches`): its number, note, when made, whom it watches. */
+/** A watch an agent keeps (`galaxia actors watches`): its number, note, when made, whom it watches. */
 export interface WatchShown {
   watch: number;
   note: string | null;
@@ -1465,7 +1471,7 @@ export interface WatchShown {
   target: ActorShown;
 }
 
-/** An app that starts an agent of its own (`ag actors apps`). */
+/** An app that starts an agent of its own (`galaxia actors apps`). */
 export interface AppStarter {
   name: string;
   label: string;
@@ -1478,43 +1484,10 @@ export interface SentTo {
   terminal: boolean;
 }
 
-/** What `ag actors <op>` answers (`actors_op`), its fields by op: list -- gatherer, you, node, actors, over, closed;
- * coordinators -- you, node, over, under; show and find -- the agent shown; who -- path, actors; send -- sent, to,
- * session; new -- started, actor, an app's agent's app (and its older form, `<app>:` what the app made); apps -- apps;
- * when -- watch, target, note; watches -- watches; unwatch -- dropped; reach -- gatherer, you, coordinator, label,
- * agents, over (their ids).
- */
-export interface ActorsAnswer {
-  gatherer?: string;
-  you?: unknown;
-  node?: string | null;
-  actors?: ActorShown[];
-  over?: unknown[];
-  closed?: number;
-  under?: ActorShown[];
-  path?: string;
-  sent?: boolean;
-  to?: ActorShown;
-  session?: SentTo;
-  started?: boolean;
-  actor?: ActorShown;
-  app?: Record<string, unknown>;
-  apps?: AppStarter[];
-  watch?: number;
-  target?: ActorShown;
-  note?: string | null;
-  watches?: WatchShown[];
-  dropped?: unknown;
-  coordinator?: boolean;
-  label?: string | null;
-  agents?: ActorShown[];
-  [key: string]: unknown;
-}
-
-/** What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's (the view's
- * calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the same kind to it
- * in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this call, the session's
- * own]); {} for none.
+/** What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's
+ * (knowledge's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the
+ * same kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this
+ * call, the session's own]); {} for none.
  */
 export interface Reading {
   ags?: boolean;
@@ -1522,7 +1495,7 @@ export interface Reading {
   trees?: unknown[][];
 }
 
-/** The agents' part of a page that stands alone (`snapshot`; the view's home.py `snapshot`): the home, every agent over
+/** The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent over
  * time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by
  * a NUL.
  */
@@ -1533,7 +1506,7 @@ export interface Snapshot {
   contexts: Record<string, ReadItems | Failed>;
 }
 
-/** what a call did to files, as the view's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's
+/** what a call did to files, as knowledge's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's
  * files-read.ts reads it): its one-line label; a script's calls' own (`inner`); a shell command's reads and changes
  * (`shell`: where it ran, what it changed and read); an edit's; and, of a result, what was found
  */
@@ -1552,7 +1525,7 @@ export interface AppEvent {
   payload: Json;
   /** kept beside it by ag: its channel, an app's own, ... */
   properties: Record<string, Json>;
-  /** a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking,
+  /** a conversation's event as its harness's rules read it (knowledge's parts.py `parts`): each {kind: text, thinking,
    * call, result or note, ...}; none for a record, or where not read (`app_events`)
    */
   parts: Part[];
@@ -1574,4 +1547,104 @@ export interface Attached {
   started: number;
   home: string;
   pid: number;
+}
+
+/** Who a message an agent was given is from, where another agent sent it or a watch's news told it
+ * (galaxia/agents/model/sender.py): `from` "actor", "coordinator" or "update" (a watch's news); the sender's `id` (a
+ * coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's
+ * `over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it as
+ * it delivered the message; one delivered before step 22.4b, as its envelope says.
+ */
+export interface Sender {
+  from: string;
+  id: string | null;
+  name: string | null;
+  over?: string | null;
+  how?: string;
+  watch?: number;
+  text: string;
+}
+
+/** `galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over (`node`),
+ * the actors (each with whether it is saved and its folder), the coordinator agents over it (`over`, the nearest
+ * first), how many closed ones are not listed.
+ */
+export interface ActorsListed {
+  gatherer: string;
+  you: unknown;
+  node: string | null;
+  actors: ActorShown[];
+  over: ActorShown[];
+  closed: number;
+}
+
+/** `galaxia actors coordinators`: the asker's id, its node, the coordinator agents over it (the nearest first) and, a
+ * coordinator agent's, those under it.
+ */
+export interface CoordinatorsShown {
+  you: unknown;
+  node: string | null;
+  over: ActorShown[];
+  under: ActorShown[];
+}
+
+/** `galaxia actors who`: the file's path, and the actors that changed it lately, the latest first (one of another group
+ * by its id and group alone: `other`).
+ */
+export interface WhoChanged {
+  path: string;
+  actors: ActorShown[];
+}
+
+/** `galaxia actors send`: sent, to whom, and how its session took it. */
+export interface ActorMessaged {
+  sent: boolean;
+  to: ActorShown;
+  session: SentTo;
+}
+
+/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an app's
+ * agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).
+ */
+export interface ActorStarted {
+  started: boolean;
+  actor: ActorShown;
+  app?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+/** `galaxia actors apps`: the apps that start an agent of their own. */
+export interface AppsOffered {
+  apps: AppStarter[];
+}
+
+/** `galaxia actors when`: the watch's number, the actor watched, the note said back. */
+export interface Watching {
+  watch: number;
+  target: ActorShown;
+  note: string;
+}
+
+/** `galaxia actors watches`: the asker's watches not told yet. */
+export interface WatchesKept {
+  watches: WatchShown[];
+}
+
+/** `galaxia actors unwatch`: the watch dropped. */
+export interface Unwatched {
+  dropped: number;
+}
+
+/** Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders): its
+ * group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it first;
+ * each with `started_as`, `group`, `coordinator`, `status`, `last`), and the coordinator agents over it (ids, the
+ * nearest first).
+ */
+export interface Reach {
+  gatherer: string;
+  you: string;
+  coordinator: boolean;
+  label: string | null;
+  agents: ActorShown[];
+  over: string[];
 }

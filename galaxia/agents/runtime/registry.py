@@ -258,7 +258,7 @@ class Sessions:
     # -- commands, each run by the session's runner: the answer waited for
 
     def send(self, session_id: str, text: str, cols: int = 120, rows: int = 32, fullscreen: bool = False,
-             cid: Optional[str] = None) -> Listed:
+             cid: Optional[str] = None, sender: Optional[Dict[str, Any]] = None) -> Listed:
         """The message to the session: typed into its terminal, if one is open -- only into its message box, empty: refused
         (NotAtBox) while a dialog, a menu, a question or a permission it asks has the keys, or while something typed
         there is not sent (its driver's `at_box`); else, as `chat_mode` says, its
@@ -267,8 +267,11 @@ class Sessions:
         running. A turn of the agent's running or waiting takes it in either mode. The session as `list` has it;
         the message kept in its group as sent from Chat (actions.py's `chat_sent`). `cid`: the send's id,
         as the page that sent it knows it (one made here if none): kept with it, before it is typed (`sent`), and with
-        `chat_sent` -- Chat's view tells the message it became by it."""
-        sent = SentMessage(cid=str(cid or f"chat:{uuid.uuid4().hex}")[:80], text=(text or "").strip(), at=time.time())
+        `chat_sent` -- Chat's view tells the message it became by it. `sender`: who it is from, another agent's message
+        or a watch's news (model/sender.py's Sender: its envelope is `text`) -- kept with it, and in the group beside
+        `chat_sent` as the record readers know it by (actions.py's `delivered`); None: the user's, from Chat."""
+        sent = SentMessage(cid=str(cid or f"chat:{uuid.uuid4().hex}")[:80], text=(text or "").strip(), at=time.time(),
+                           sender=sender)
         kept = None
         if sent.text and not sent.text.startswith("/"):
             row = self._row(session_id)
@@ -287,6 +290,8 @@ class Sessions:
                         kept.sent.remove(sent)
             raise
         actions.chat_sent(got.agent.group, got.agent.id, sent.text, sent.at, sent.cid)
+        if sender is not None:
+            actions.delivered(got.agent.group, got.agent.id, sent.text, sender, sent.at, sent.cid)
         return got
 
     def _send(self, session_id: str, text: str, cols: int, rows: int, fullscreen: bool) -> Listed:

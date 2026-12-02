@@ -18,9 +18,9 @@ IN_THE_DAEMON = ("it reaches the agent side's own objects, which run in the agen
 
 
 def local(api: Any) -> LocalAgentAPI:
-    """The LocalAgentAPI behind `api`. Over the socket (galaxia/agents/protocols/agent_client.py) there is none in this
+    """The LocalAgentAPI behind `api`. Over the socket (galaxia/agents/service/client.py) there is none in this
     process: the test reaching it is skipped (IN_THE_DAEMON)."""
-    from galaxia.agents.protocols.agent_client import SocketAgentAPI
+    from galaxia.agents.service.client import SocketAgentAPI
     if isinstance(api, SocketAgentAPI):
         raise unittest.SkipTest(IN_THE_DAEMON)
     return api.__dict__.get("_local", api)
@@ -32,7 +32,7 @@ def parts(api: Any) -> AgentParts:
 
 def version(api: Any) -> int:
     """Over the socket: the daemon's, asked of it."""
-    from galaxia.agents.protocols.agent_client import SocketAgentAPI
+    from galaxia.agents.service.client import SocketAgentAPI
     if isinstance(api, SocketAgentAPI):
         return api._daemon("version")  # pyright: ignore[reportPrivateUsage] - a test's look inside the client
     return local(api)._version()  # pyright: ignore[reportPrivateUsage] - and inside the agent side

@@ -490,7 +490,10 @@ class LaunchTest(unittest.TestCase):
                                            "galaxia.agents.harnesses.launching",                 # alone: step 20c)
                                            # `galaxia config`'s commands, in its own process (step 22.6): the
                                            # context side's settings as building.py resolves them
-                                           "galaxia.agents.context.building"), rel(path))
+                                           "galaxia.agents.context.building",
+                                           # the agent service's contract and its generated client, over utils/rpc:
+                                           # `galaxia actors` asks it straight (step 22.4b)
+                                           "galaxia.agents.protocols", "galaxia.utils"), rel(path))
             self.assertNotRegex(open(path, encoding="utf-8").read(), r"integrations[./]harnesses", rel(path))
 
     def test_every_harness_is_in_ag_s_default_config_by_its_name_alone(self):

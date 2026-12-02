@@ -50,7 +50,7 @@ The package:
 from typing import Any, Dict, Optional
 
 from galaxia.agents.context.interface import LLM, Format, Tokenizer
-from galaxia.agents.context.interface.event_types import EVENT_TYPES, GROUP, ROLE
+from galaxia.agents.context.interface.event_types import DELIVERED, EVENT_TYPES, GROUP, ROLE
 from galaxia.agents.context.interface.policy import Context, Policy, Read
 from galaxia.agents.context.policies.toolkit.properties import channel_of
 from galaxia.agents.context.policies.toolkit.type_groups import TypeGroups
@@ -66,7 +66,8 @@ class ProactiveContextManager(Assembly, Policy):
 
     name = "proactive_context_manager"
     event_types = EVENT_TYPES           # the standard types (the interface's event_types), their order their ids
-    reads = (GROUP, ROLE)               # the agent layer's records of each agent's group and role (read/visibility.py)
+    reads = (GROUP, ROLE, DELIVERED)    # the agent layer's records of each agent's group and role, and of the messages
+    #                                     it delivered from other agents (read/visibility.py)
 
     def __init__(self, format: Format, llm: LLM, config: Optional[ProactiveContextManagerConfig] = None,
                  tokenizer: Optional[Tokenizer] = None, jobs=None, options: Optional[dict] = None):

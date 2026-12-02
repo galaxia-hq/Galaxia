@@ -10,7 +10,7 @@ from types import ModuleType
 from typing import Any, Dict, Tuple, cast
 
 from galaxia.agents.knowledge.agents import agents as who, home
-from galaxia.agents.knowledge.history import events, files, group, parts, tasks
+from galaxia.agents.knowledge.history import events, files, group, parts, senders, tasks
 from galaxia.agents.knowledge.state import status
 from galaxia.agents.protocols.knowledge import Knowledge
 
@@ -31,7 +31,7 @@ class Known:
         "event_parts": (parts, "event_parts"), "image": (files, "image"), "writers": (files, "writers"),
         "tasks": (tasks, "tasks"),
         "state": (status, "state"), "changes": (status, "changes"), "asking_of": (status, "asking_of"),
-        "shown_ask": (status, "shown_ask"),
+        "shown_ask": (status, "shown_ask"), "senders": (senders, "senders_of"),
     }
 
     def __getattr__(self, name: str) -> Any:

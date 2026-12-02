@@ -251,14 +251,22 @@ class OwnAgentsTest(StartTest):
         self.assertEqual(len(own_agents.every()), 2)
 
     def test_galaxia_actors_names_an_app_s_own_agent_by_its_app(self):
-        from application_layer.server.folders import actors as folder_actors
+        """The application's `app_agents` (application_side.py: own_agents.py's, of the apps the host runs), as the
+        agent layer names each such agent wherever `galaxia actors` shows it (handlers/actors.py's `_labelled`)."""
+        from application_layer.server import application_side
+        from galaxia.agents.model.ports import NoApplication
+        from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI
         with mock.patch.object(app_agents, "_name", lambda *a: None):
             s, inst = app_agents.start(self.agents, self.host, "scribe", "g", self.root, "claude")
         saved = tool_gateway.HOST
         tool_gateway.HOST = self.host
         self.addCleanup(setattr, tool_gateway, "HOST", saved)
+        side = application_side.ApplicationSide()
+        self.assertEqual(side.app_agents(), {s["session_id"]: {"name": "scribe", "label": "Scribe"}})
+        coordination = mock.Mock(application=side)
+        api = LocalAgentAPI(AgentParts(sessions=None, hub=None, coordination=coordination, application=NoApplication()))
         view = {"id": s["session_id"], "channel": s["session_id"], "gatherer_agent": False}
-        got = folder_actors.labelled({"actors": [dict(view)], "to": dict(view)})
+        got = api._labelled({"actors": [dict(view)], "to": dict(view)})
         self.assertEqual(got["to"]["app"], {"name": "scribe", "label": "Scribe"})
         self.assertTrue(got["to"]["scribe"])
         self.assertEqual(got["actors"][0]["app"], {"name": "scribe", "label": "Scribe"})

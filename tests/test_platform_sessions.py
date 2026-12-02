@@ -268,6 +268,22 @@ class AgentTest(SessionsBase):
         self.assertEqual(kept.call_args.args, ("g", sid, "hello", x["at"], "page-1"))
         self.assertEqual(self.session(sid)["sent"], [x])                    # in the home's row of it too
 
+    def test_a_message_from_another_agent_is_recorded_with_who_it_is_from(self):
+        """`sender` (galaxia actors' messages, a watch's news): kept with the send, and recorded beside `chat_sent` as
+        the runtime's `delivered` -- what Chat, `galaxia actors` and the policies know the message by."""
+        sid = self.s.create("g", self.work, harness="claude").id
+        sender = {"from": "actor", "id": "a1", "name": None, "text": "hi"}
+        listed = Listed(Agent(id=sid, group="g", harness="claude", cwd="/", permission_mode="auto", created_at=""))
+        with unittest.mock.patch.object(actions, "chat_sent"), \
+                unittest.mock.patch.object(actions, "delivered") as delivered, \
+                unittest.mock.patch.object(self.s, "_send", return_value=listed):
+            self.s.send(sid, "Message from actor a1 (...):\n\nhi", cid="c-1", sender=sender)
+            self.s.send(sid, "the user's own")
+        [x, _] = session_of(self.s.listed(sid))["sent"]
+        self.assertEqual(x["sender"], sender)
+        self.assertEqual(delivered.call_args_list, [unittest.mock.call(
+            "g", sid, "Message from actor a1 (...):\n\nhi", sender, x["at"], "c-1")])   # the user's: none
+
     def test_a_send_that_fails_is_not_kept(self):
         sid = self.s.create("g", self.work, harness="claude").id
         with unittest.mock.patch.object(self.s, "_send", side_effect=sessions.SessionError("no")), \

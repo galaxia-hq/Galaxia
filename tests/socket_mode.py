@@ -16,7 +16,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.protocols import agent_client as client  # noqa: E402
+from galaxia.agents.service import client  # noqa: E402
 
 ON = os.environ.get(client.ENV, "").strip().lower() == client.SOCKET
 

@@ -21,11 +21,12 @@ then: ag's records, the agents' sessions.
 Told an agent was discarded (`agent_discarded`: one that never started, forgotten), it lets go of its own rows of it --
 its saved mark, seen mark, avatar, its place in a task (store.py's `discard_actor`) -- as the agent layer did of its own.
 
-It counts the changes of groups it is told of (`changes_told`), each as it begins to bring its records along: a home
-read across which the count did not move read none of its records half moved (server.py's `read_home`), as the agent
-layer reads its own part of the home with no change half made.
-
-An app's refusal (app_backend.py's AppError) is the agent layer's own Refused here, at the application's edge.
+What `galaxia actors` shows of the platform's own (DESIGN.md, "As built (22.4b)": the command asks the agent service,
+which asks it here): each agent's folder in the list (`marks`: {agent: {"folder": its path}}), an app's own agent's app
+(`app_agents`: own_agents.py's, of the apps the host runs), and where a new actor an agent starts goes (`place`, then
+`placed`: folders/actors.py's `place_new` and `file_new`, which ask the agent layer whom the asker reaches -- `agents`,
+the server's AgentAPI, and `ring`, its pages told, handed in once it has them). The agent layer knows none of it but as
+the application's own (DESIGN.md, "Folders out").
 """
 
 from typing import Any, Dict, Iterable, List, Optional
@@ -34,6 +35,7 @@ from galaxia.agents.api import AgentsMoved, App, AppAgent, AppInstance, GroupCha
 from application_layer.server.app_backend import AppError
 
 from . import access, app_agents, own_agents, saved, store, task_links, tasks, titles, tool_gateway
+from .folders import in_groups
 
 
 def _host():
@@ -46,6 +48,8 @@ class ApplicationSide:
 
     def __init__(self):
         self.changes_told = 0                   # the changes of groups told of (module doc)
+        self.agents: Any = None                 # the server's AgentAPI, and its pages told of a change of the list
+        self.ring: Any = None                   # (module doc): handed in by the server once it has them
 
     # -- the user's records of groups and agents
 
@@ -66,6 +70,47 @@ class ApplicationSide:
 
     def tasks(self, group: str) -> Dict[str, Any]:
         return tasks.of(group)
+
+    # -- the list's folders, and an app's own agents, as `galaxia actors` shows them
+
+    def marks(self, group: str) -> Dict[str, Dict[str, Any]]:
+        tree = in_groups.of(group)
+        return {c: {"folder": in_groups.path(tree, fid)} for c, fid in tree["filed"].items()}
+
+    def place(self, asker: str, place: Optional[str], group: Optional[str]) -> Optional[Dict[str, Any]]:
+        """folders/actors.py's `place_new` -> {group, then: the folder's id, or None}: its refusal (FolderError)
+        Refused, in its words."""
+        if self.agents is None:
+            return None
+        from .folders import actors as folder_actors
+        from .folders.errors import FolderError
+        try:
+            got = folder_actors.place_new(self.agents, asker, place, group)
+        except FolderError as exc:
+            raise Refused(str(exc)) from None
+        return {"group": got["group"], "then": got["folder"]}
+
+    def placed(self, asker: str, agent: str, group: str, then: Any) -> Optional[Dict[str, Any]]:
+        """folders/actors.py's `file_new`, in the folder `then` -> {saved, folder}."""
+        if self.agents is None or not isinstance(then, int):
+            return None
+        from .folders import actors as folder_actors
+        from .folders.errors import FolderError
+        try:
+            return folder_actors.file_new(self.agents, asker, group, then, agent, self.ring or (lambda: None))
+        except FolderError as exc:
+            raise Refused(str(exc)) from None
+
+    def app_agents(self) -> Dict[str, Dict[str, Any]]:
+        host = _host()
+        if host is None:
+            return {}
+        out: Dict[str, Dict[str, str]] = {}
+        for agent, (app, _) in own_agents.every().items():
+            hosted = host.apps.get(app)
+            if hosted is not None:
+                out[agent] = {"name": app, "label": hosted.manifest.label}
+        return out
 
     # -- the apps
 

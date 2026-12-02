@@ -141,6 +141,32 @@ class Application(Protocol):
         channel, or an app's instance as "app:<its id>"; a task is two items or more."""
         ...
 
+    # -- what the application shows of agents, and where it puts a new one (`galaxia actors`: DESIGN.md, "As built
+    #    (22.4b)") -- its own, opaque here: the platform's list's folders (DESIGN.md, "Folders out")
+
+    def marks(self, group: GroupId) -> Dict[str, Dict[str, Any]]:
+        """What the application shows of each of `group`'s agents in the fields the agent layer leaves it (an agent's
+        view in `galaxia actors list` and `show`) -- {agent: {field: its value}}, each by the channel it keeps the agent
+        as: its own, or the one it was started under."""
+        ...
+
+    def place(self, asker: str, place: Optional[str], group: Optional[GroupId]) -> Optional[Dict[str, Any]]:
+        """Where a new actor the agent `asker` starts goes: {group, then} -- the group it is started in, and what the
+        application does with it once started (`placed`'s `then`; None: nothing) -- `place` the application's own name
+        of where (None: the asker's own). Refused, in the words `galaxia actors` prints, for one the asker may not
+        name. None: no application to say."""
+        ...
+
+    def placed(self, asker: str, agent: str, group: GroupId, then: Any) -> Optional[Dict[str, Any]]:
+        """The new actor `agent` the agent `asker` started, put where `place` said (its `then`) -> what the application
+        shows of it then ({field: its value}, ahead of the agent layer's)."""
+        ...
+
+    def app_agents(self) -> Dict[str, Dict[str, Any]]:
+        """{agent: the app it is the own agent of, {name, label}}, of the agents the apps the application runs started
+        -- each by the id it was started as."""
+        ...
+
     # -- the apps
 
     def runs_apps(self) -> bool:
@@ -200,6 +226,18 @@ class NoApplication:
 
     def tasks(self, group: GroupId) -> Dict[str, Any]:
         return {"tasks": [], "tasked": {}}
+
+    def marks(self, group: GroupId) -> Dict[str, Dict[str, Any]]:
+        return {}
+
+    def place(self, asker: str, place: Optional[str], group: Optional[GroupId]) -> Optional[Dict[str, Any]]:
+        return None
+
+    def placed(self, asker: str, agent: str, group: GroupId, then: Any) -> Optional[Dict[str, Any]]:
+        return None
+
+    def app_agents(self) -> Dict[str, Dict[str, Any]]:
+        return {}
 
     def runs_apps(self) -> bool:
         return False

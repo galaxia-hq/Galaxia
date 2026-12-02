@@ -7,7 +7,7 @@ import { drawChat } from "./mount";
 import { actorOf, currentOf, gathererOf, homeOf, replyOf, sessionOf, turnOf } from "../core/api/testing";
 import { sizesForTests } from "@galaxia/ui/lists";
 import type { Home } from "../core/api/types";
-import type { Actor, ChatFeed, TurnsHost, ChatView, Current, Envelope, PageFeed, Turn } from "./types";
+import type { Actor, ChatFeed, TurnsHost, ChatView, Current, PageFeed, Turn } from "./types";
 
 // jsdom lays nothing out: the turn list (react-virtuoso) takes its box as tall as a few hundred turns, each 40px, and
 // puts every turn of the tests on the page
@@ -28,7 +28,6 @@ export interface TestHost extends TurnsHost {
   /** what the turn list called of the page, in order: [name, ...arguments] */
   calls: unknown[][];
   /** the messages between actors it reads as such */
-  envelopes: Record<string, Envelope>;
 }
 
 /** The old page's host, standing in: its stage a span telling what it shows (data-sig), its other drawing plain. */
@@ -46,7 +45,6 @@ export function testHost(): TestHost {
       .replace(/^!\s*/, "! ");
   const host: TestHost = {
     calls,
-    envelopes: {},
     avatarMode: () => "acting",
     crewFace: (a, coordinator) => {
       const n = document.createElement("img");
@@ -55,7 +53,6 @@ export function testHost(): TestHost {
       return n;
     },
     appWords: (text) => (text.startsWith("[app] ") ? span("tx", null, text.slice(6)) : null),
-    envelope: (text) => host.envelopes[text] ?? null,
     actors: () => [],
     typedAs,
     sameWords: (a, b) => typedAs(a).slice(0, 200) === typedAs(b).slice(0, 200),

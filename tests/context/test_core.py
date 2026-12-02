@@ -979,7 +979,7 @@ class ParallelTest(Base):
 
 class PrivateTest(Base):
     """A channel its `role` record makes private (the platform's gatherer agent) is shown to no other channel; nor is a
-    message the actors sent one another (`unshared_openings`)."""
+    message the actors sent one another (the agent layer's `delivered` record of it; one of before, `unshared_openings`)."""
 
     def private(self, channel):
         from replies import insert
@@ -1013,6 +1013,23 @@ class PrivateTest(Base):
         self.cfg.unshared_openings = ()                             # none: every one shown
         self.put([user("mine again", 98)])
         self.assertIn("Stop editing x.py", "\n".join(self.texts(self.read())))
+
+    def test_a_message_delivered_from_another_agent_is_known_by_its_record_not_its_words(self):
+        """The agent layer's `delivered` record of a message (who it is from, beside what was typed) says it is another
+        agent's, whatever its words; one with no record, as before, by its envelope's opening."""
+        from replies import insert
+        self.put(PREAMBLE + conversation(3))
+        insert(self.m, "s", ch("c2"), [{"type": "delivered", "id": "delivered:1", "payload": {
+            "text": "Please  stop editing x.py.", "cid": "chat:1",
+            "sender": {"from": "actor", "id": "c1", "name": None, "text": "Please stop editing x.py."}}}])
+        self.put([user("Please stop editing x.py.", "d1"), user("an ordinary request", "u1")], "c2")
+        self.put([user("mine", 99)])
+        mine = "\n".join(self.texts(self.read()))
+        self.assertIn("an ordinary request", mine)
+        self.assertNotIn("Please stop editing x.py.", mine)
+        self.cfg.unshared_openings = ()                             # none: every one shown, delivered or not
+        self.put([user("mine again", 98)])
+        self.assertIn("Please stop editing x.py.", "\n".join(self.texts(self.read())))
 
 
 

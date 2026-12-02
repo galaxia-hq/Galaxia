@@ -1,4 +1,4 @@
-"""agent_api 8.0's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 9.0's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "8.0"
+VERSION = "9.0"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -82,7 +82,7 @@ Json = Any
 PolicyAnswer = Dict[str, Any]
 
 
-#: what a call did to files, as the view's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's
+#: what a call did to files, as knowledge's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's
 #: files-read.ts reads it): its one-line label; a script's calls' own (`inner`); a shell command's reads and changes
 #: (`shell`: where it ran, what it changed and read); an edit's; and, of a result, what was found
 CallFiles = Dict[str, Any]
@@ -139,7 +139,7 @@ class AgentTerminal(Base):
 
 
 class StoppedNow(TypedDict):
-    """How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on --
+    """How a turn stopped short (knowledge's status.py `with_state`): interrupted (Esc), on an error it gave up on --
     when, its words, its HTTP status -- or cut off at a time alone."""
     kind: str
     """interrupted, error"""
@@ -193,7 +193,7 @@ AskView = TypedDict("AskView", {"id": Optional[str], "kind": str, "harness": Opt
                                 "options": NotRequired[List[str]], "cursor": NotRequired[Optional[int]],
                                 "menu": NotRequired[bool], "restarts": NotRequired[List[int]]})
 AskView.__doc__ = (
-    "What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or "
+    "What an agent waits on the user for, for the page (knowledge's status.py `ask_view`, `shown_ask`): a question or "
     "questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only"
     " its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the "
     "screen lists them. Its fields: `id`: what an answer names it by: a permission's own key, else the call's; `kind`: "
@@ -226,11 +226,26 @@ class TakenBackNow(TypedDict):
     since: Optional[Number]
 
 
+Sender = TypedDict("Sender", {"from": str, "id": Optional[str], "name": Optional[str],
+                              "over": NotRequired[Optional[str]], "how": NotRequired[str], "watch": NotRequired[int],
+                              "text": str})
+Sender.__doc__ = (
+    "Who a message an agent was given is from, where another agent sent it or a watch's news told it "
+    "(galaxia/agents/model/sender.py): `from` \"actor\", \"coordinator\" or \"update\" (a watch's news); the sender's `id` (a"
+    " coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's "
+    "`over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it "
+    "as it delivered the message; one delivered before step 22.4b, as its envelope says."
+)
+
+
 class SentShown(TypedDict):
-    """A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when."""
+    """A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when -- and,
+    one another agent sent or a watch's news, who it is from."""
     cid: Optional[str]
     text: str
     at: Number
+    sender: NotRequired[Sender]
+    """who it is from: another agent's message, or a watch's news (none: the user's)"""
 
 
 @dataclass
@@ -239,10 +254,10 @@ class AgentNow(Base):
     stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at
     the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's
     terminal, the sends from Chat as each came, when its process ended, and what its terminal shows. `agent_now` answers
-    it as the home lists the agent (the view's home.py `now_of`): its state read with the runtime's row and what is seen
-    of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its
-    state alone (the view's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.
-    """
+    it as the home lists the agent (knowledge's home.py `now_of`): its state read with the runtime's row and what is
+    seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed,
+    of its state alone (knowledge's status.py `now_of_state`): of the log, at the state's version, the runtime's fields
+    empty."""
     agent: AgentId
     group: str
     status: str
@@ -437,13 +452,14 @@ class Spawned(TypedDict):
 
 
 class Part(TypedDict):
-    """A part of an event, as its harness's rules read it, whatever harness wrote it (the view's parts.py `parts`), by
+    """A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
     `kind`: "text" (`role`: user, assistant, system), "thinking" ("" when encrypted), "call" (`id`, `name`, `input`;
     what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result"
     (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
     `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
     of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that
-    loaded it."""
+    loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first part of the user's
+    words)."""
     kind: str
     role: NotRequired[str]
     text: NotRequired[str]
@@ -463,6 +479,7 @@ class Part(TypedDict):
     spawned: NotRequired[Spawned]
     loaded_by: NotRequired[str]
     files: NotRequired[CallFiles]
+    sender: NotRequired[Sender]
 
 
 @dataclass
@@ -476,10 +493,10 @@ class Cut(Base):
 
 
 class Reading(TypedDict):
-    """What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's (the
-    view's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the same
-    kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this call,
-    the session's own]); {} for none."""
+    """What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's
+    (knowledge's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the
+    same kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this
+    call, the session's own]); {} for none."""
     ags: NotRequired[bool]
     changed: NotRequired[List[List[Any]]]
     trees: NotRequired[List[List[Any]]]
@@ -499,7 +516,7 @@ class Event(Base):
     properties: Dict[str, Json] = field(default_factory=new_dict)
     """kept beside it by ag: its channel, an app's own, ..."""
     parts: List[Part] = field(default_factory=new_list)
-    """a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking,
+    """a conversation's event as its harness's rules read it (knowledge's parts.py `parts`): each {kind: text, thinking,
     call, result or note, ...}; none for a record, or where not read (`app_events`)"""
     cut: List[Cut] = field(default_factory=new_list)
     """where `events` cut its bodies to a preview: fetched whole by `event_body`"""
@@ -660,7 +677,7 @@ class GroupMerged(Base):
 
 
 class Name(TypedDict):
-    """An agent's name (the view's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
+    """An agent's name (knowledge's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
     platform's."""
     text: str
     by: Optional[str]
@@ -704,7 +721,7 @@ class AnswerNow(TypedDict):
 
 
 class StateWords(TypedDict):
-    """The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how
+    """The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how
     its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of
     its harness."""
     code: StatusCode
@@ -719,7 +736,7 @@ class StateWords(TypedDict):
 
 
 class SessionRow(TypedDict):
-    """An agent started from the platform, as AgentAPI's `session` and `sessions` give it (the view's agents.py
+    """An agent started from the platform, as AgentAPI's `session` and `sessions` give it (knowledge's agents.py
     `session_of`): its row under the table's names -- its role as AgentAPI says it, an app's attachment as its JSON --
     and, where a runtime runs, what it holds of it now."""
     session_id: AgentId
@@ -764,7 +781,7 @@ class SessionRow(TypedDict):
 
 
 class AgentRecord(TypedDict):
-    """An agent as the home lists it (the view's home.py: agents.py's `agents_of`, or the home's index, with the
+    """An agent as the home lists it (knowledge's home.py: agents.py's `agents_of`, or the home's index, with the
     sessions started here and every agent's status): its events and model calls and their sizes, its process, its name,
     harness and last message; its session, if the platform started it; its status and what it came of. One started here
     with no event yet is listed all the same, without what only its events say (`pid`, `alive`, `said_at`)."""
@@ -818,8 +835,8 @@ class AgentRecord(TypedDict):
 
 
 class AppRecord(TypedDict):
-    """A record the app host kept of one of a group's app instances (the view's agents.py `app_records`): its type, app,
-    instance and payload."""
+    """A record the app host kept of one of a group's app instances (knowledge's agents.py `app_records`): its type,
+    app, instance and payload."""
     type: str
     app: Optional[str]
     instance: Optional[str]
@@ -918,7 +935,7 @@ class HarnessInfo(TypedDict):
 
 
 class HomeRead(TypedDict):
-    """Every group and its agents, at once (the view's home.py `home`): the hook servers ag started, what each harness
+    """Every group and its agents, at once (knowledge's home.py `home`): the hook servers ag started, what each harness
     is, the harness taken for an agent that names none."""
     home: str
     merged: bool
@@ -937,7 +954,7 @@ class Failed(TypedDict):
 
 
 class Item(TypedDict):
-    """An item of a context (the view's reads.py `context`), or one the next call will carry: an event, ag's made item,
+    """An item of a context (knowledge's reads.py `context`), or one the next call will carry: an event, ag's made item,
     a preamble's part -- its kind's group, its size and text (`clipped`: how much more there is)."""
     position: Optional[int]
     group: str
@@ -1056,7 +1073,7 @@ class UsageEntry(TypedDict):
 
 
 class Usage(TypedDict):
-    """Every item every call of the agent sent, added up by kind (the view's reads.py `_usage`)."""
+    """Every item every call of the agent sent, added up by kind (knowledge's reads.py `_usage`)."""
     tokens: int
     entries: List[UsageEntry]
     not_counted: int
@@ -1066,8 +1083,8 @@ class Usage(TypedDict):
 
 
 class AgentDetail(TypedDict):
-    """One agent over time (`detail`; the view's reads.py `agent`): its calls and their sizes, what is pending, what the
-    user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent."""
+    """One agent over time (`detail`; knowledge's reads.py `agent`): its calls and their sizes, what is pending, what
+    the user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent."""
     gatherer: str
     channel: AgentId
     harness: Optional[str]
@@ -1086,7 +1103,7 @@ class AgentDetail(TypedDict):
 
 
 class ReadItems(TypedDict):
-    """The context a call sent (`read`; the view's reads.py `context`), in order; what the harness sent besides its
+    """The context a call sent (`read`; knowledge's reads.py `context`), in order; what the harness sent besides its
     messages (`preamble`)."""
     read_id: int
     cut: Any
@@ -1115,7 +1132,7 @@ class GroupSize(TypedDict):
 
 
 class ReadByKind(TypedDict):
-    """What a read put in its context, by kind (`read_by_kind`; the view's reads.py `read`)."""
+    """What a read put in its context, by kind (`read_by_kind`; knowledge's reads.py `read`)."""
     read_id: int
     cut: Any
     at: Optional[Number]
@@ -1124,7 +1141,7 @@ class ReadByKind(TypedDict):
 
 
 class HistoryItem(TypedDict):
-    """An event of an agent's own history (the view's reads.py `history`): its type (`name`), size, time and text
+    """An event of an agent's own history (knowledge's reads.py `history`): its type (`name`), size, time and text
     (`clipped`: how much more there is); after its newest, what is pending, as a context lists it."""
     row_id: Optional[int]
     name: str
@@ -1146,7 +1163,7 @@ class AgentHistory(TypedDict):
 
 
 class EventInParts(TypedDict):
-    """One event in parts, as the transcript shows it (`event_parts`; the view's parts.py `event_parts`)."""
+    """One event in parts, as the transcript shows it (`event_parts`; knowledge's parts.py `event_parts`)."""
     row_id: int
     type: str
     parts: List[Part]
@@ -1181,7 +1198,7 @@ class StoredEvent(TypedDict):
 
 
 class GroupEvent(TypedDict):
-    """An event of a group, light (the view's group.py `events`): its row, agent, type, size, time and a preview of its
+    """An event of a group, light (knowledge's group.py `events`): its row, agent, type, size, time and a preview of its
     words."""
     row_id: int
     channel: Optional[str]
@@ -1198,7 +1215,7 @@ class GroupEvents(TypedDict):
 
 
 class FoundEvent(TypedDict):
-    """An event whose words hold a query (the view's group.py `find`): its row, its words around the first match, and
+    """An event whose words hold a query (knowledge's group.py `find`): its row, its words around the first match, and
     whether they go on before and after."""
     row_id: int
     text: str
@@ -1213,7 +1230,7 @@ class Found(TypedDict):
 
 
 class GroupTask(TypedDict):
-    """A task ag made of an agent's history (the view's tasks.py), from its first row."""
+    """A task ag made of an agent's history (knowledge's tasks.py), from its first row."""
     channel: str
     index: int
     name: str
@@ -1241,7 +1258,7 @@ class GroupTasks(TypedDict):
 
 
 class PickedEvent(TypedDict):
-    """An event picked whole (the view's group.py `picked`), in parts."""
+    """An event picked whole (knowledge's group.py `picked`), in parts."""
     row_id: int
     channel: Optional[str]
     type: str
@@ -1423,18 +1440,18 @@ class Writer(TypedDict):
 
 
 class AppShown(TypedDict):
-    """The app an agent is the own agent of, as `ag actors` names it."""
+    """The app an agent is the own agent of, as `galaxia actors` names it."""
     name: str
     label: str
 
 
 class ActorShown(TypedDict):
-    """An agent as `ag actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory,
-    what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's
-    saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its
-    older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said
-    and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`). (And any other key, a boolean:
-    its older form.)"""
+    """An agent as `galaxia actors` shows it (coordination's reach.py `shown`): its id, name, status, harness,
+    directory, what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its
+    group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app
+    (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`),
+    what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`). (And any other
+    key, a boolean: its older form.)"""
     saved: NotRequired[bool]
     folder: NotRequired[Any]
     id: AgentId
@@ -1463,7 +1480,7 @@ class ActorShown(TypedDict):
 
 
 class WatchShown(TypedDict):
-    """A watch an agent keeps (`ag actors watches`): its number, note, when made, whom it watches."""
+    """A watch an agent keeps (`galaxia actors watches`): its number, note, when made, whom it watches."""
     watch: int
     note: Optional[str]
     created: Optional[Number]
@@ -1471,7 +1488,7 @@ class WatchShown(TypedDict):
 
 
 class AppStarter(TypedDict):
-    """An app that starts an agent of its own (`ag actors apps`)."""
+    """An app that starts an agent of its own (`galaxia actors apps`)."""
     name: str
     label: str
     about: Optional[str]
@@ -1483,39 +1500,8 @@ class SentTo(TypedDict):
     terminal: bool
 
 
-class ActorsAnswer(TypedDict):
-    """What `ag actors <op>` answers (`actors_op`), its fields by op: list -- gatherer, you, node, actors, over, closed;
-    coordinators -- you, node, over, under; show and find -- the agent shown; who -- path, actors; send -- sent, to,
-    session; new -- started, actor, an app's agent's app (and its older form, `<app>:` what the app made); apps -- apps;
-    when -- watch, target, note; watches -- watches; unwatch -- dropped; reach -- gatherer, you, coordinator, label,
-    agents, over (their ids). (And any other key, a object: its older form.)"""
-    gatherer: NotRequired[str]
-    you: NotRequired[Any]
-    node: NotRequired[Optional[str]]
-    actors: NotRequired[List[ActorShown]]
-    over: NotRequired[List[Any]]
-    closed: NotRequired[int]
-    under: NotRequired[List[ActorShown]]
-    path: NotRequired[str]
-    sent: NotRequired[bool]
-    to: NotRequired[ActorShown]
-    session: NotRequired[SentTo]
-    started: NotRequired[bool]
-    actor: NotRequired[ActorShown]
-    app: NotRequired[Dict[str, Any]]
-    apps: NotRequired[List[AppStarter]]
-    watch: NotRequired[int]
-    target: NotRequired[ActorShown]
-    note: NotRequired[Optional[str]]
-    watches: NotRequired[List[WatchShown]]
-    dropped: NotRequired[Any]
-    coordinator: NotRequired[bool]
-    label: NotRequired[Optional[str]]
-    agents: NotRequired[List[ActorShown]]
-
-
 class Snapshot(TypedDict):
-    """The agents' part of a page that stands alone (`snapshot`; the view's home.py `snapshot`): the home, every agent
+    """The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent
     over time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id)
     joined by a NUL."""
     home: HomeRead
@@ -1538,7 +1524,7 @@ class AppEvent(Base):
     properties: Dict[str, Json] = field(default_factory=new_dict)
     """kept beside it by ag: its channel, an app's own, ..."""
     parts: List[Part] = field(default_factory=new_list)
-    """a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking,
+    """a conversation's event as its harness's rules read it (knowledge's parts.py `parts`): each {kind: text, thinking,
     call, result or note, ...}; none for a record, or where not read (`app_events`)"""
     cut: List[Cut] = field(default_factory=new_list)
     """where `events` cut its bodies to a preview: fetched whole by `event_body`"""
@@ -1557,6 +1543,85 @@ class Attached(TypedDict):
     """when it started (epoch seconds)"""
     home: str
     pid: int
+
+
+class ActorsListed(TypedDict):
+    """`galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over
+    (`node`), the actors (each with whether it is saved and its folder), the coordinator agents over it (`over`, the
+    nearest first), how many closed ones are not listed."""
+    gatherer: str
+    you: Any
+    node: Optional[str]
+    actors: List[ActorShown]
+    over: List[ActorShown]
+    closed: int
+
+
+class CoordinatorsShown(TypedDict):
+    """`galaxia actors coordinators`: the asker's id, its node, the coordinator agents over it (the nearest first) and,
+    a coordinator agent's, those under it."""
+    you: Any
+    node: Optional[str]
+    over: List[ActorShown]
+    under: List[ActorShown]
+
+
+class WhoChanged(TypedDict):
+    """`galaxia actors who`: the file's path, and the actors that changed it lately, the latest first (one of another
+    group by its id and group alone: `other`)."""
+    path: str
+    actors: List[ActorShown]
+
+
+class ActorMessaged(TypedDict):
+    """`galaxia actors send`: sent, to whom, and how its session took it."""
+    sent: bool
+    to: ActorShown
+    session: SentTo
+
+
+class ActorStarted(TypedDict):
+    """`galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an
+    app's agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}). (And any other key, a
+    object: its older form.)"""
+    started: bool
+    actor: ActorShown
+    app: NotRequired[Dict[str, Any]]
+
+
+class AppsOffered(TypedDict):
+    """`galaxia actors apps`: the apps that start an agent of their own."""
+    apps: List[AppStarter]
+
+
+class Watching(TypedDict):
+    """`galaxia actors when`: the watch's number, the actor watched, the note said back."""
+    watch: int
+    target: ActorShown
+    note: str
+
+
+class WatchesKept(TypedDict):
+    """`galaxia actors watches`: the asker's watches not told yet."""
+    watches: List[WatchShown]
+
+
+class Unwatched(TypedDict):
+    """`galaxia actors unwatch`: the watch dropped."""
+    dropped: int
+
+
+class Reach(TypedDict):
+    """Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders):
+    its group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it
+    first; each with `started_as`, `group`, `coordinator`, `status`, `last`), and the coordinator agents over it (ids,
+    the nearest first)."""
+    gatherer: str
+    you: str
+    coordinator: bool
+    label: Optional[str]
+    agents: List[ActorShown]
+    over: List[str]
 
 
 #: what a change of groups did, told with the application's `groups_changed`: one of these, each naming itself by its
@@ -1615,6 +1680,89 @@ class Handlers(Protocol):
         """Its name, here and inside its harness: what came of it there."""
         ...
 
+    def actors_list(self, *, all: bool = False, actor: Optional[AgentId] = None) -> ActorsListed:
+        """`galaxia actors [list]`: the actors of the asker's group -- a coordinator agent's, those its scope covers --
+        not closed (`all`: every one), each one's id, name, status, harness, directory, what it was last asked and its
+        recap, whether it is saved and its folder (the application's: its `saved` and `marks`), and an app's own agent's
+        app; and the coordinator agents over it, the nearest first. Asked as its caller: an agent, itself (an `actor`
+        refused); the platform, the agent `actor` names (service/callers.py)."""
+        ...
+
+    def actors_coordinators(self, *, actor: Optional[AgentId] = None) -> CoordinatorsShown:
+        """`galaxia actors coordinators`: the coordinator agents over the asker, the nearest first -- and, a coordinator
+        agent's, those under it. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent
+        `actor` names (service/callers.py)."""
+        ...
+
+    def actors_show(self, ref: str, *, actor: Optional[AgentId] = None) -> ActorShown:
+        """`galaxia actors show <ref>`: one actor the asker reaches (`ref`: its id or the start of it, its name, or
+        `coordinator`), with what it was asked and said last in its latest turn, what it is doing, and the files its
+        latest turn changed. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
+        names (service/callers.py)."""
+        ...
+
+    def actors_who(self, path: str, *, actor: Optional[AgentId] = None) -> WhoChanged:
+        """`galaxia actors who <path>`: the actors that changed the file in the last day, the latest first -- those the
+        asker reaches in full, any other by its id and group alone. Asked as its caller: an agent, itself (an `actor`
+        refused); the platform, the agent `actor` names (service/callers.py)."""
+        ...
+
+    def actors_send(self, ref: str, text: str, *, with_actors: Sequence[str] = (), actor: Optional[AgentId] = None
+                    ) -> ActorMessaged:
+        """`galaxia actors send <ref> <text>`: the message to the actor `ref` names (`coordinator`: the coordinator
+        agent of the smallest scope over the asker and the actors `with_actors` names, of any group), in an envelope
+        saying who it is from and how to answer -- typed into its terminal, or one opened for it, who it is from kept
+        beside it (the runtime's `delivered` record); and kept in the asker's channel (`actor_message`). Asked as its
+        caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        ...
+
+    def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
+                   model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
+                   place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
+                   actor: Optional[AgentId] = None) -> ActorStarted:
+        """`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in
+        `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given,
+        else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the
+        platform's list (`--folder`'s path: made if new; a folder's coordinator agent's, from its folder, its own by
+        default) -- where it goes is the application's to say (its `place`, `placed`). `app`: the agent of a new
+        instance of that app (one that starts an agent of its own: `actors_apps`). Asked as its caller: an agent, itself
+        (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        ...
+
+    def actors_apps(self, *, actor: Optional[AgentId] = None) -> AppsOffered:
+        """`galaxia actors apps`: the apps that start an agent of their own (`actors_new`'s `app`), each its name, label
+        and what it is. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
+        names (service/callers.py)."""
+        ...
+
+    def actors_when(self, ref: str, *, note: str = "", actor: Optional[AgentId] = None) -> Watching:
+        """`galaxia actors when <ref>`: a watch -- an update in the asker's conversation once the actor `ref` names is
+        done (`note`, said back then). Asked as its caller: an agent, itself (an `actor` refused); the platform, the
+        agent `actor` names (service/callers.py)."""
+        ...
+
+    def actors_watches(self, *, actor: Optional[AgentId] = None) -> WatchesKept:
+        """`galaxia actors watches`: the asker's watches not told yet. Asked as its caller: an agent, itself (an `actor`
+        refused); the platform, the agent `actor` names (service/callers.py)."""
+        ...
+
+    def actors_unwatch(self, watch: Any, *, actor: Optional[AgentId] = None) -> Unwatched:
+        """`galaxia actors unwatch <n>`: the asker's watch `watch` dropped. Asked as its caller: an agent, itself (an
+        `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        ...
+
+    def actors_reach(self, *, actor: Optional[AgentId] = None) -> Reach:
+        """Whom the agent reaches, as the application's own answers to its `galaxia actors` read it (the list's folders:
+        the platform's). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
+        names (service/callers.py)."""
+        ...
+
+    def actors_find(self, ref: str, *, ownable: bool = False, actor: Optional[AgentId] = None) -> ActorShown:
+        """The agent `ref` names for the asker, as `actors_reach` lists one (`coordinator`: the nearest coordinator
+        agent over it); `ownable`: never a coordinator agent, as saving and filing refuse one. Asked as its caller: an
+        agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        ...
+
     def agents(self, *, group: Optional[str] = None, closed: bool = False, page: Optional[int] = None
                ) -> List[AgentSummary]:
         """The agents, as a list shows them: `group`'s (None: every group's), the closed ones with `closed`, a page of
@@ -1629,8 +1777,8 @@ class Handlers(Protocol):
 
     def agent_now(self, agent: AgentId, *, group: str) -> AgentNow:
         """What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone
-        (the view's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound:
-        the home lists no such agent of the group."""
+        (knowledge's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal.
+        NotFound: the home lists no such agent of the group."""
         ...
 
     def detail(self, agent: AgentId, *, group: str) -> Union[AgentDetail, Failed]:
@@ -1709,15 +1857,17 @@ class Handlers(Protocol):
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None
                ) -> EventPage:
-        """A page of the agent's events (`EventPage`; galaxia/agents/view/events.py): after row `after` (its cursor) and
-        before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
-        or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
-        where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its
-        text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
-        user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls
-        after read `reads_after` (-1: from the one before the page's first row; None: none). Read in the session's
-        directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the
-        file touches of these calls alone, wherever they were stored. `group`: as the history calls'."""
+        """A page of the agent's events (`EventPage`; galaxia/agents/knowledge/history/events.py): after row `after`
+        (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`,
+        `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its
+        latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules
+        read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it
+        (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now,
+        and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). A
+        message another agent sent, or a watch's news: who it is from, as its first part of the user's words' `sender`
+        (a Sender). Read in the session's directory `cwd`, each call's reading of files too (`files` in its parts, a
+        file touch's `reading`). `calls`: the file touches of these calls alone, wherever they were stored. `group`: as
+        the history calls'."""
         ...
 
     def event_body(self, agent: AgentId, row: int, path: Sequence[Any], *, group: str) -> Json:
@@ -1841,13 +1991,8 @@ class Handlers(Protocol):
         feed. (Not served yet.)"""
         ...
 
-    def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Union[ActorShown, ActorsAnswer]:
-        """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the
-        view's: actors.py)."""
-        ...
-
     def home_records(self, group: str, agents: Sequence[AgentId]) -> List[AgentRecord]:
-        """The records of those agents of the group, each with its session, as the home lists them (the view's home.py
+        """The records of those agents of the group, each with its session, as the home lists them (knowledge's home.py
         `actors`): read for them alone."""
         ...
 
@@ -1931,7 +2076,7 @@ class Handlers(Protocol):
         ...
 
     def home_agents(self, app_record_types: Sequence[str] = ()) -> HomeRead:
-        """Every group and its agents (the view's home.py `home`), as the agent layer reads them, with no change of
+        """Every group and its agents (knowledge's home.py `home`), as the agent layer reads them, with no change of
         groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the
         application folds its own records into, which a change of groups brings along once it has told the application.
         With each group read, the records of `app_record_types` the app host kept of its instances, oldest first
@@ -1959,7 +2104,7 @@ class Handlers(Protocol):
         ...
 
     def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Snapshot]:
-        """The agents' part of a page with no server (the view's home.py `snapshot`): `home_agents`, every agent over
+        """The agents' part of a page with no server (knowledge's home.py `snapshot`): `home_agents`, every agent over
         time, its last read's contents. The application folds in its own (application_layer/server/views/home.py)."""
         ...
 
@@ -2074,6 +2219,32 @@ class ApplicationCallbacks(Protocol):
         agent layer's are by then."""
         ...
 
+    def marks(self, group: str) -> Dict[str, Dict[str, Any]]:
+        """What the application shows of each of `group`'s agents in the fields the agent layer leaves it -- an agent's
+        view in `galaxia actors list` and `show`, where its folder in the platform's list goes -- {agent: {field: its
+        value}}, each by the channel the application keeps the agent as: its own, or the one it was started under."""
+        ...
+
+    def place(self, asker: str, place: Optional[str], group: Optional[str]) -> Optional[Dict[str, Any]]:
+        """Where a new actor the agent `asker` starts goes (`galaxia actors new`): {group, then} -- the group it is
+        started in (the asker's; a coordinator agent's above groups, `group`, or the one `place` names) and what the
+        application does with it once started, handed back to `placed` (None: nothing) -- `place` the application's own
+        name of where in its list (`galaxia actors new --folder`'s path). Refused, in the words `galaxia actors` prints,
+        for a place or a group the asker may not name. None: no application to say (the agent layer's own group, put
+        nowhere)."""
+        ...
+
+    def placed(self, asker: str, agent: str, group: str, then: Any) -> Optional[Dict[str, Any]]:
+        """The new actor `agent`, of `group`, which the agent `asker` started, put where `place` said (its `then`), the
+        application's own records following -> what it shows of the agent then ({field: its value}, ahead of the agent
+        layer's)."""
+        ...
+
+    def app_agents(self) -> Dict[str, AppShown]:
+        """{agent: the app it is the own agent of, {name, label}}, of the agents the apps the application runs started
+        -- each by the id it was started as (`galaxia actors` names an app's own agent by its app)."""
+        ...
+
 
 def _typed_items(kind: Any, feed: Any) -> Iterator[Any]:
     """A feed's items, each made `kind` again; the feed closed once no longer read."""
@@ -2126,6 +2297,99 @@ class Client:
         return typed(Renamed, self.rpc.call("rename", plain({"agent": agent, "name": name, "group": group, "harness": harness, "cwd": cwd}),
                                                       timeout=timeout))
 
+    def actors_list(self, *, all: bool = False, actor: Optional[AgentId] = None, timeout: Optional[float] = None
+                    ) -> ActorsListed:
+        """`galaxia actors [list]`: the actors of the asker's group -- a coordinator agent's, those its scope covers --
+        not closed (`all`: every one), each one's id, name, status, harness, directory, what it was last asked and its
+        recap, whether it is saved and its folder (the application's: its `saved` and `marks`), and an app's own agent's
+        app; and the coordinator agents over it, the nearest first. Asked as its caller: an agent, itself (an `actor`
+        refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(ActorsListed, self.rpc.call("actors_list", plain({"all": all, "actor": actor}), timeout=timeout))
+
+    def actors_coordinators(self, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None
+                            ) -> CoordinatorsShown:
+        """`galaxia actors coordinators`: the coordinator agents over the asker, the nearest first -- and, a coordinator
+        agent's, those under it. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent
+        `actor` names (service/callers.py)."""
+        return typed(CoordinatorsShown, self.rpc.call("actors_coordinators", plain({"actor": actor}), timeout=timeout))
+
+    def actors_show(self, ref: str, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> ActorShown:
+        """`galaxia actors show <ref>`: one actor the asker reaches (`ref`: its id or the start of it, its name, or
+        `coordinator`), with what it was asked and said last in its latest turn, what it is doing, and the files its
+        latest turn changed. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
+        names (service/callers.py)."""
+        return typed(ActorShown, self.rpc.call("actors_show", plain({"ref": ref, "actor": actor}), timeout=timeout))
+
+    def actors_who(self, path: str, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> WhoChanged:
+        """`galaxia actors who <path>`: the actors that changed the file in the last day, the latest first -- those the
+        asker reaches in full, any other by its id and group alone. Asked as its caller: an agent, itself (an `actor`
+        refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(WhoChanged, self.rpc.call("actors_who", plain({"path": path, "actor": actor}), timeout=timeout))
+
+    def actors_send(self, ref: str, text: str, *, with_actors: Sequence[str] = (), actor: Optional[AgentId] = None,
+                    timeout: Optional[float] = None) -> ActorMessaged:
+        """`galaxia actors send <ref> <text>`: the message to the actor `ref` names (`coordinator`: the coordinator
+        agent of the smallest scope over the asker and the actors `with_actors` names, of any group), in an envelope
+        saying who it is from and how to answer -- typed into its terminal, or one opened for it, who it is from kept
+        beside it (the runtime's `delivered` record); and kept in the asker's channel (`actor_message`). Asked as its
+        caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(ActorMessaged, self.rpc.call("actors_send", plain({"ref": ref, "text": text, "with_actors": with_actors, "actor": actor}),
+                                                                 timeout=timeout))
+
+    def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
+                   model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
+                   place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
+                   actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> ActorStarted:
+        """`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in
+        `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given,
+        else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the
+        platform's list (`--folder`'s path: made if new; a folder's coordinator agent's, from its folder, its own by
+        default) -- where it goes is the application's to say (its `place`, `placed`). `app`: the agent of a new
+        instance of that app (one that starts an agent of its own: `actors_apps`). Asked as its caller: an agent, itself
+        (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(ActorStarted, self.rpc.call("actors_new", plain({"text": text, "cwd": cwd, "harness": harness, "model": model, "like": like, "name": name, "place": place, "group": group, "app": app, "actor": actor}),
+                                                               timeout=timeout))
+
+    def actors_apps(self, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> AppsOffered:
+        """`galaxia actors apps`: the apps that start an agent of their own (`actors_new`'s `app`), each its name, label
+        and what it is. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
+        names (service/callers.py)."""
+        return typed(AppsOffered, self.rpc.call("actors_apps", plain({"actor": actor}), timeout=timeout))
+
+    def actors_when(self, ref: str, *, note: str = "", actor: Optional[AgentId] = None, timeout: Optional[float] = None
+                    ) -> Watching:
+        """`galaxia actors when <ref>`: a watch -- an update in the asker's conversation once the actor `ref` names is
+        done (`note`, said back then). Asked as its caller: an agent, itself (an `actor` refused); the platform, the
+        agent `actor` names (service/callers.py)."""
+        return typed(Watching, self.rpc.call("actors_when", plain({"ref": ref, "note": note, "actor": actor}),
+                                                            timeout=timeout))
+
+    def actors_watches(self, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> WatchesKept:
+        """`galaxia actors watches`: the asker's watches not told yet. Asked as its caller: an agent, itself (an `actor`
+        refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(WatchesKept, self.rpc.call("actors_watches", plain({"actor": actor}), timeout=timeout))
+
+    def actors_unwatch(self, watch: Any, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None
+                       ) -> Unwatched:
+        """`galaxia actors unwatch <n>`: the asker's watch `watch` dropped. Asked as its caller: an agent, itself (an
+        `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(Unwatched, self.rpc.call("actors_unwatch", plain({"watch": watch, "actor": actor}), timeout=timeout
+                                                                ))
+
+    def actors_reach(self, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> Reach:
+        """Whom the agent reaches, as the application's own answers to its `galaxia actors` read it (the list's folders:
+        the platform's). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
+        names (service/callers.py)."""
+        return typed(Reach, self.rpc.call("actors_reach", plain({"actor": actor}), timeout=timeout))
+
+    def actors_find(self, ref: str, *, ownable: bool = False, actor: Optional[AgentId] = None,
+                    timeout: Optional[float] = None) -> ActorShown:
+        """The agent `ref` names for the asker, as `actors_reach` lists one (`coordinator`: the nearest coordinator
+        agent over it); `ownable`: never a coordinator agent, as saving and filing refuse one. Asked as its caller: an
+        agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(ActorShown, self.rpc.call("actors_find", plain({"ref": ref, "ownable": ownable, "actor": actor}),
+                                                              timeout=timeout))
+
     def state(self, agent: AgentId, *, timeout: Optional[float] = None) -> AgentNow:
         """What the agent is doing now (`state`'s reducer over the log), at the version it was at: its AgentNow, of its
         state alone -- no read of the home, so what is seen of its process and the runtime's row are not in it
@@ -2134,8 +2398,8 @@ class Client:
 
     def agent_now(self, agent: AgentId, *, group: str, timeout: Optional[float] = None) -> AgentNow:
         """What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone
-        (the view's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound:
-        the home lists no such agent of the group."""
+        (knowledge's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal.
+        NotFound: the home lists no such agent of the group."""
         return typed(AgentNow, self.rpc.call("agent_now", plain({"agent": agent, "group": group}), timeout=timeout))
 
     def detail(self, agent: AgentId, *, group: str, timeout: Optional[float] = None) -> Union[AgentDetail, Failed]:
@@ -2213,15 +2477,17 @@ class Client:
                limit: int = 2000, preview: Optional[int] = 4000, stored: bool = False,
                reads_after: Optional[int] = None, cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None,
                timeout: Optional[float] = None) -> EventPage:
-        """A page of the agent's events (`EventPage`; galaxia/agents/view/events.py): after row `after` (its cursor) and
-        before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most --
-        or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows),
-        where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its
-        text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the
-        user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls
-        after read `reads_after` (-1: from the one before the page's first row; None: none). Read in the session's
-        directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the
-        file touches of these calls alone, wherever they were stored. `group`: as the history calls'."""
+        """A page of the agent's events (`EventPage`; galaxia/agents/knowledge/history/events.py): after row `after`
+        (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`,
+        `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its
+        latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules
+        read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it
+        (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now,
+        and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). A
+        message another agent sent, or a watch's news: who it is from, as its first part of the user's words' `sender`
+        (a Sender). Read in the session's directory `cwd`, each call's reading of files too (`files` in its parts, a
+        file touch's `reading`). `calls`: the file touches of these calls alone, wherever they were stored. `group`: as
+        the history calls'."""
         return typed(EventPage, self.rpc.call("events", plain({"agent": agent, "group": group, "after": after, "before": before, "types": types, "skip": skip, "turns": turns, "limit": limit, "preview": preview, "stored": stored, "reads_after": reads_after, "cwd": cwd, "calls": calls}),
                                                         timeout=timeout))
 
@@ -2346,16 +2612,9 @@ class Client:
         now; a feed, every change then each as it comes, once the application follows it (DESIGN.md's plan)."""
         return typed(List[Change], self.rpc.call("changes", plain({"since": since}), timeout=timeout))
 
-    def actors_op(self, actor: str, op: str, body: Dict[str, Any], *, timeout: Optional[float] = None
-                  ) -> Union[ActorShown, ActorsAnswer]:
-        """What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the
-        view's: actors.py)."""
-        return typed(Union[ActorShown, ActorsAnswer], self.rpc.call("actors_op", plain({"actor": actor, "op": op, "body": body}),
-                                                                                 timeout=timeout))
-
     def home_records(self, group: str, agents: Sequence[AgentId], *, timeout: Optional[float] = None
                      ) -> List[AgentRecord]:
-        """The records of those agents of the group, each with its session, as the home lists them (the view's home.py
+        """The records of those agents of the group, each with its session, as the home lists them (knowledge's home.py
         `actors`): read for them alone."""
         return typed(List[AgentRecord], self.rpc.call("home_records", plain({"group": group, "agents": agents}),
                                                                       timeout=timeout))
@@ -2450,7 +2709,7 @@ class Client:
                                                                        timeout=timeout))
 
     def home_agents(self, app_record_types: Sequence[str] = (), *, timeout: Optional[float] = None) -> HomeRead:
-        """Every group and its agents (the view's home.py `home`), as the agent layer reads them, with no change of
+        """Every group and its agents (knowledge's home.py `home`), as the agent layer reads them, with no change of
         groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the
         application folds its own records into, which a change of groups brings along once it has told the application.
         With each group read, the records of `app_record_types` the app host kept of its instances, oldest first
@@ -2479,7 +2738,7 @@ class Client:
         self.rpc.call("shutdown", {}, timeout=timeout)
 
     def snapshot(self, app_record_types: Sequence[str] = (), *, timeout: Optional[float] = None) -> Optional[Snapshot]:
-        """The agents' part of a page with no server (the view's home.py `snapshot`): `home_agents`, every agent over
+        """The agents' part of a page with no server (knowledge's home.py `snapshot`): `home_agents`, every agent over
         time, its last read's contents. The application folds in its own (application_layer/server/views/home.py)."""
         return typed(Optional[Snapshot], self.rpc.call("snapshot", plain({"app_record_types": app_record_types}),
                                                                    timeout=timeout))

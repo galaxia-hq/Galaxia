@@ -14,7 +14,7 @@
 // What is typed here is all Chat reads of the page, and nothing else.
 import type { ComponentType } from "react";
 import type { Ask } from "./asking/ask";
-import type { Actor, Envelope, FilesData, Harnesses } from "./types";
+import type { Actor, FilesData, Harnesses } from "./types";
 import { infoOf } from "./data";
 import type { ChatView, ChatViewDef, FeedDef } from "./views";
 
@@ -112,8 +112,6 @@ export interface ChatHost {
   turnStatus(a: Actor): Status;
   /** an actor's face, small; the coordinator's picture for one with none (the list's)            -> @galaxia/ui's */
   crewFace(a: Actor | null, coordinator: boolean): Node;
-  /** a message between actors (coordination.py's envelope), read                         -> @galaxia/ui's, as above */
-  envelope(text: string): Envelope | null;
   /** the actors of group `group` as the list shows them (null: of every group's): who a message between actors names
    *                                                         -> ui.actors (every group's, for a coordinator: to add) */
   actors(group: string | null): Actor[];

@@ -45,7 +45,7 @@ import { appWords, say } from "./shim";
 import { offeredIn } from "./offered";
 import { contributionIcon } from "@galaxia/ui/contribution-icons";
 import { frameState } from "./ui";
-import { crewFace, envelope, statusOf, turnStatus } from "./words";
+import { crewFace, statusOf, turnStatus } from "./words";
 
 const asFrame = (p: Pane | null | undefined) => p as unknown as FramePane;
 const asChat = (p: FramePane | null) => p as unknown as Pane | null;
@@ -179,7 +179,6 @@ export function linkChat(): void {
     statusOf: (a) => statusOf(a as unknown as PageActor),
     turnStatus: (a) => turnStatus(a as unknown as PageActor),
     crewFace: (a, coordinator) => crewFace(a as unknown as PageActor, coordinator),
-    envelope: (text) => envelope(text) as ReturnType<ChatHost["envelope"]>,
     actors: (group) =>
       (frameState.actors?.gatherers ?? [])
         .filter((g) => group === null || g.name === group)

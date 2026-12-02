@@ -16,7 +16,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents.model.ask import Asked, Choice  # noqa: E402
 from galaxia.agents import harnesses  # noqa: E402
 from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
-from galaxia.agents.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
+from galaxia.agents.api import COORDINATOR, Harness, Invalid, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
+from galaxia.agents.model.ports import NoApplication  # noqa: E402
+from galaxia.agents.service import callers  # noqa: E402
+from galaxia.utils import rpc  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.agent import Agent, HarnessName  # noqa: E402
 from galaxia.agents.organization import groups
@@ -258,34 +261,93 @@ class QueriesTest(AgentsBase):
         self.assertGreater(self.api.session(sid)["kept"], 0)
 
 
-class ActorsOpTest(AgentsBase):
-    def test_each_op_is_coordination_s(self):
+class _Request:
+    """What callers.py reads of a request: its caller's kind, and an agent caller's id on its connection."""
+
+    def __init__(self, caller, agent=None):
+        self.caller = caller
+        self.link = type("Link", (), {"data": {"agent": agent} if agent else {}})()
+
+
+class ActorsCallsTest(AgentsBase):
+    """`galaxia actors`' calls (handlers/actors.py), each its own: coordination's, answered as their asker."""
+
+    def setUp(self):
+        super().setUp()
+        self.coordination.application = NoApplication()
+
+    def test_each_call_is_coordination_s_asked_as_the_actor_the_platform_names(self):
         """Its actions coordination's; what only reads (`show`, `list`, ...) the view's, on the same coordination."""
         with unittest.mock.patch.object(view_actors, "show", return_value={"actor": "b"}) as show:
-            self.assertEqual(self.api.actors_op("a1", "show", {"ref": "b"}), {"actor": "b"})
+            self.assertEqual(self.api.actors_show("b", actor="a1"), {"actor": "b"})
         show.assert_called_once_with(self.coordination, "a1", "b")
-        self.api.actors_op("a1", "send", {"ref": "b", "text": "hi", "with": ["c", 2]})
+        self.api.actors_send("b", "hi", with_actors=["c", "2"], actor="a1")
         self.coordination.send.assert_called_once_with("a1", "b", "hi", ["c", "2"])
-        self.coordination.starters.return_value = {"browser": object()}          # the apps that start an agent: the crew's
-        self.api.actors_op("a1", "new", {"text": "go", "browser": True, "docwriter": True})
+        self.coordination.new.return_value = {"started": True, "actor": {"id": "n1"}}
+        self.api.actors_new("go", app="browser", actor="a1")
         self.assertEqual(self.coordination.new.call_args.args, ("a1", "go", None, None, None, None, None))
-        self.assertEqual(self.coordination.new.call_args.kwargs, {"group": None,
-                                                                  "browser": True})   # no folder: the list's
-        for older in ({"branch": 1}, {"approve": True}):                  # an older ag's: agent branches are gone
-            with self.subTest(older), self.assertRaisesRegex(Refused, "agent branches were removed"):
-                self.api.actors_op("a1", "new", {"text": "go", **older})
-        self.assertEqual(self.coordination.new.call_count, 1)
+        self.assertEqual(self.coordination.new.call_args.kwargs, {"group": None, "browser": True})
+        with self.assertRaisesRegex(Invalid, "which actor asks"):                 # the platform names one
+            self.api.actors_list()
+
+    def test_an_agent_asks_as_itself_never_as_another(self):
+        with unittest.mock.patch.object(view_actors, "show", return_value={"actor": "b"}) as show, \
+                callers.answering(_Request(callers.AGENT, "a7")):
+            self.api.actors_show("b")
+            self.api.actors_show("b", actor="a7")                                # (itself, named: the same)
+            with self.assertRaisesRegex(Refused, "an agent asks as itself"):
+                self.api.actors_show("b", actor="a1")
+        self.assertEqual([c.args for c in show.call_args_list], [(self.coordination, "a7", "b")] * 2)
+        with callers.answering(_Request(callers.PLATFORM)):
+            self.assertEqual(callers.asker("a1"), "a1")
+        self.assertEqual(callers.calling(), (callers.PLATFORM, None))            # (none answered now: the platform's)
+
+    def test_a_hello_names_the_platform_or_an_agent(self):
+        link = type("Link", (), {"data": {}})()
+        self.assertEqual(callers.caller({"caller": "platform"}, link), "platform")
+        self.assertEqual(callers.caller({"caller": "agent:019a-b_c"}, link), "agent")
+        self.assertEqual(link.data["agent"], "019a-b_c")
+        self.assertIsNone(callers.caller({}, link))                    # (one that only asks if it answers)
+        for said in ({"caller": "agent:"}, {"caller": "agent:a b"}, {"caller": "someone"}):
+            with self.subTest(said), self.assertRaises(rpc.Refused):
+                callers.caller(said, type("Link", (), {"data": {}})())
+
+    def test_where_a_new_actor_goes_is_the_application_s(self):
+        application = self.coordination.application = unittest.mock.Mock()
+        application.app_agents.return_value = {}
+        application.place.return_value = {"group": "g2", "then": 7}
+        application.placed.return_value = {"saved": False, "folder": "F"}
+        self.coordination.new.return_value = {"started": True, "actor": {"id": "n1", "channel": "n1"}}
+        got = self.api.actors_new("go", place="F", actor="a1")
+        application.place.assert_called_once_with("a1", "F", None)
+        self.assertEqual(self.coordination.new.call_args.kwargs, {"group": "g2"})
+        application.placed.assert_called_once_with("a1", "n1", "g2", 7)
+        self.assertEqual(list(got["actor"].items()), [("saved", False), ("folder", "F"), ("id", "n1"), ("channel", "n1")])
+        application.place.return_value = None                                    # no platform to say
+        with self.assertRaisesRegex(Refused, "no platform answers to put it in F"):
+            self.api.actors_new("go", place="F", actor="a1")
+        self.api.actors_new("go", actor="a1")                                    # (put nowhere: started all the same)
+        self.assertEqual(self.coordination.new.call_count, 2)
+
+    def test_an_app_s_own_agent_is_named_by_its_app_wherever_it_is_shown(self):
+        application = self.coordination.application = unittest.mock.Mock()
+        application.app_agents.return_value = {"x1": {"name": "docwriter", "label": "DocWriter"}}
+        with unittest.mock.patch.object(view_actors, "coordinators_of", return_value={
+                "you": "a1", "node": None, "over": [{"id": "x1", "channel": "x1", "gatherer_agent": False}],
+                "under": [{"id": "y", "channel": "y", "gatherer_agent": False}]}):
+            got = self.api.actors_coordinators(actor="a1")
+        self.assertEqual(got["over"][0], {"id": "x1", "channel": "x1", "gatherer_agent": False, "docwriter": True,
+                                          "app": {"name": "docwriter", "label": "DocWriter"}})
+        self.assertNotIn("app", got["under"][0])
 
     def test_refused_as_coordination_refuses(self):
-        with self.assertRaisesRegex(Refused, "no `galaxia actors nope`"):
-            self.api.actors_op("a1", "nope", {})
         with unittest.mock.patch.object(view_actors, "listed",
                                         side_effect=crew_reach.CoordinationError("no actor a1 in this platform's home")), \
                 self.assertRaisesRegex(Refused, "no actor a1"):
-            self.api.actors_op("a1", "list", {})
+            self.api.actors_list(actor="a1")
         self.api.parts.coordination = None
         with self.assertRaisesRegex(Refused, "no coordination"):
-            self.api.actors_op("a1", "list", {})
+            self.api.actors_list(actor="a1")
 
 
 class TypesTest(unittest.TestCase):

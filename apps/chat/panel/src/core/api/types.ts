@@ -94,6 +94,9 @@ export type Work = Schemas["Work"];
 /** A turn's latest call, while nothing readable followed it. */
 export type CallRun = Schemas["CallRun"];
 export type UserMessage = Schemas["UserMessage"];
+/** Who a message is from, another actor's or a watch's news (the agent layer's record of its delivery, model/sender.py;
+ * one of before, read from its envelope there): a turn's, a message written while it ran, an opening's, what waits. */
+export type Sender = Schemas["Sender"];
 export type SentMessage = Schemas["SentMessage"];
 /** A file a turn touched, and a call of a turn as its commands list it. */
 export type TurnFile = Schemas["TurnFile"];

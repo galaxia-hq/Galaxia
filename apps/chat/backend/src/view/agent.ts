@@ -39,8 +39,9 @@ export { isRecord, RECORDS, SKIP_FIRST, SKIP_FOLLOW, TOLD } from "./kinds.ts";
 export const MORE_TURNS = 4;
 export const LIMIT = 5000;
 export const MOST = 20000;
-/** What is kept on disk changes in a way nothing else would tell. */
-export const FORMAT = 2;
+/** What is kept on disk changes in a way nothing else would tell (3: a message's sender, step 22.4b -- what was kept
+ * before is read again, so that every message another agent sent says who it is from). */
+export const FORMAT = 3;
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}
@@ -119,12 +120,14 @@ export class AgentView {
     const t = e.type;
     if (t === "user_message") {
       const p = e.properties || {};
+      const sender = e.parts.find((x) => x.sender)?.sender;
       this.store.addUser({
         row: e.row,
         at: e.at,
         said: e.parts.filter((x) => x.kind === "text" && x.role === "user").map((x) => x.text || ""),
         kind: (p.kind as string) ?? null,
         words: (p.words as string) ?? null,
+        ...(sender ? { sender } : {}),
       });
     }
     if (isRecord(t)) {
@@ -306,7 +309,12 @@ export class AgentView {
         row: u.row,
         type: "user_message",
         at: u.at,
-        parts: u.said.map((t) => ({ kind: "text", role: "user", text: t })),
+        parts: u.said.map((t, k) => ({
+          kind: "text",
+          role: "user",
+          text: t,
+          ...(k === 0 && u.sender ? { sender: u.sender } : {}),
+        })),
         stored: u.kind && u.words !== null ? [u.kind, u.words] : null,
       }));
     const { starts } = turnStarts(users, [...ctx.held]);

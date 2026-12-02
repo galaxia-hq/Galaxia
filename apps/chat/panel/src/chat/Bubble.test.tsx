@@ -49,8 +49,10 @@ describe("Bubble", () => {
 
   it("draws a message from the gatherer agent in its band, with its face and name, folded to its lines", () => {
     const text = "Message from the gatherer agent:\n\nRun the tests.";
-    const t = page(text, {}, [ACTOR, COORDINATOR]);
-    t.host.envelopes[text] = { from: "coordinator", id: null, name: null, text: "Run the tests." };
+    const t = page(text, { sender: { from: "coordinator", id: null, name: null, text: "Run the tests." } }, [
+      ACTOR,
+      COORDINATOR,
+    ]);
     const node = t.page.draw();
     const band = node.querySelector(".fl-head > .fl-crew")!;
     expect(band.className).toBe("fl-crew crew-fold");
@@ -72,11 +74,14 @@ describe("Bubble", () => {
 
   it("names a message from another actor by the actor, and a watch's news quietly", () => {
     const text = "Message from actor abc12345-6789:\n\nDone with the parser.";
-    const t = page(text, {}, [ACTOR, HELPER]);
-    t.host.envelopes[text] = { from: "actor", id: "abc12345-6789", name: null, text: "Done with the parser." };
+    const t = page(
+      text,
+      { sender: { from: "actor", id: "abc12345-6789", name: null, text: "Done with the parser." } },
+      [ACTOR, HELPER],
+    );
     const news = "Update (watch 3): actor abc12345-6789 is done: its turn is over.";
-    t.host.envelopes[news] = { from: "update", id: "abc12345-6789", name: null, how: "its turn is over", text: "" };
-    t.page.feed.data!.turns.push(turn(1, { text: news }));
+    const told = { from: "update", id: "abc12345-6789", name: null, how: "its turn is over", watch: 3, text: "" };
+    t.page.feed.data!.turns.push(turn(1, { text: news, sender: told }));
     t.page.feed.data!.turn = 1;
     const node = t.page.draw();
     const from = node.querySelector("#fl-turn-0 .fl-crew .fl-user")!;
@@ -87,6 +92,14 @@ describe("Bubble", () => {
     expect(quiet.className).toBe("fl-user crew update");
     expect(quiet.querySelector(".crew-from")!.textContent).toBe("Fixer is done · its turn is over");
     expect(quiet.querySelector(".crew-text")).toBeNull();
+  });
+
+  it("knows a message from another actor by who the view says it is from, never by its words", () => {
+    const text = "Message from actor abc12345-6789:\n\nDone with the parser."; // (the user's, typed so: no sender)
+    const node = drawn(text, {}, [ACTOR, HELPER]).node;
+    expect(node.querySelector(".fl-crew")).toBeNull();
+    expect(node.querySelector(".fl-user")!.className).toBe("fl-user");
+    expect(node.querySelector(".fl-user > .tx")!.textContent).toBe(text);
   });
 
   it("draws a message an app wrote with its block as the app draws it", () => {
@@ -103,12 +116,9 @@ describe("Bubble", () => {
       avatar: null,
       name: { text: "Figures coordinator", by: "platform" },
     });
-    const env = { from: "coordinator" as const, id: "ff-1", name: null, over: "paper/Figures", text: "Wait." };
-    const said = (agents: Actor[]) => {
-      const t = page(text, {}, agents);
-      t.host.envelopes[text] = env;
-      return t.page.draw().querySelector(".fl-user .crew-from")!.textContent;
-    };
+    const sender = { from: "coordinator", id: "ff-1", name: null, over: "paper/Figures", text: "Wait." };
+    const said = (agents: Actor[]) =>
+      page(text, { sender }, agents).page.draw().querySelector(".fl-user .crew-from")!.textContent;
     expect(said([ACTOR, named])).toBe("Figures coordinator");
     expect(said([ACTOR])).toBe("Figures coordinator"); // not listed here: by its folder
     const sent = [sentMessageOf("Please settle it.", { kind: "send", to: "ff-1", to_name: "Figures coordinator" })];
@@ -141,8 +151,8 @@ describe("Bubble", () => {
 
   it("puts a message written mid-turn between actors in a band stacked on the turn's message", () => {
     const text = "Message from the gatherer agent:\n\nAlso this.";
-    const t = page("Ask", { more: [userMessageOf(text, { kind: "mid_turn" })] }, [ACTOR]);
-    t.host.envelopes[text] = { from: "coordinator", id: null, name: null, text: "Also this." };
+    const sender = { from: "coordinator", id: null, name: null, text: "Also this." };
+    const t = page("Ask", { more: [userMessageOf(text, { kind: "mid_turn", sender })] }, [ACTOR]);
     const band = t.page.draw().querySelector("#fl-turn-0 > .fl-crew")!;
     expect(band.className).toBe("fl-crew joined crew-fold");
     expect(band.firstElementChild!.className).toBe("fl-user crew");

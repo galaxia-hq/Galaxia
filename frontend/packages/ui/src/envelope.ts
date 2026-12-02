@@ -1,9 +1,11 @@
-// A MESSAGE BETWEEN ACTORS (coordination.py's `envelope`), typed into the receiver's terminal: its first line who it is
-// from -- a coordinator agent, or another actor (its id, its name as JSON) -- and how to answer, then a blank line, then
-// the message (or, as the list has it, its lines made one). Or the news of a watch the actor asked for
-// (coordination.py's `update`, UPDATE): which actor is done, and how, then what it was asked and said. Chat draws one
-// with its sender's avatar and name (features/chat/Bubble.tsx); the list, as a line (crewLine). Its patterns are
-// coordination.py's (test_platform_coordination.py checks).
+// A MESSAGE BETWEEN ACTORS (the agent service's messages.py `envelope`), typed into the receiver's terminal: its first
+// line who it is from -- a coordinator agent, or another actor (its id, its name as JSON) -- and how to answer, then a
+// blank line, then the message (or, as the list has it, its lines made one). Or the news of a watch the actor asked for
+// (messages.py's `update`, UPDATE): which actor is done, and how, then what it was asked and said. The list says what an
+// actor was last asked in a line (crewLine), reading the home's `last_user_message` so; Chat reads who a message is from
+// as its view says it (its `sender`: the agent layer's record of the delivery, since step 22.4b), never its words. Its
+// patterns are the agent layer's one reader of envelopes' (knowledge/history/senders.py:
+// test_platform_coordination.py checks).
 
 // prettier-ignore
 const ENVELOPE = /^Message from (the (?:gatherer|coordinator) agent(?: over (everything|"(?:[^"\\]|\\.)*"))?|actor ([\w-]+)(?:, ("(?:[^"\\]|\\.)*"))?)(?: \(answer it with: (?:(?:galaxia|ag) actors send ([\w-]+) )?[^\n]*?\))?:\s+([\s\S]*)$/;

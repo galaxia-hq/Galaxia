@@ -102,7 +102,7 @@ class Keys:
 
 def _api():
     """AgentAPI over the home's agent service's socket: the one running (never started here: `galaxia start` runs it)."""
-    from galaxia.agents.protocols import agent_client as client
+    from galaxia.agents.service import client
     from galaxia.agents.service import where
     return client.SocketAgentAPI(where.home(), live_updates=False, start=False)
 

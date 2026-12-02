@@ -355,14 +355,11 @@ class LayersTest(unittest.TestCase):
 
     def test_the_daemon_is_the_agent_layer_s_and_its_client_agentapi_s(self):
         """The agent service (galaxia/agents/service/) is agent layer: the application starts it as a process, and
-        reaches it through the platform's client (protocols/agent_client.py, its name galaxia.agents.api.client), which
-        imports nothing of the application, nor of the service but where it is (to start one) and, in-process, its
-        handlers (CLIENT_STILL_IMPORTS)."""
+        reaches it through the platform's client (service/client.py, its name galaxia.agents.api.client: since step
+        22.4b the service's own, which finds it, starts it and, in-process, builds its handlers), which imports nothing
+        of the application -- nor does anything of the service."""
         for path in _files(os.path.join("galaxia", "agents", "service")):
             self.assertEqual({m for m in _imported(path) if _top(m) in APPLICATION}, set(), path)
-        client = os.path.join(ROOT, "galaxia", "agents", "protocols", "agent_client.py")
-        self.assertEqual({m for m in _imported(client) if _top(m) in APPLICATION}, set())
-        self.assertEqual({m for m in _imported(client) if m.startswith("galaxia.agents.service")}, CLIENT_STILL_IMPORTS)
         found = {(os.path.relpath(path, ROOT), module) for package in APPLICATION for path in _files(package)
                  for module in _imported(path) if module.startswith("galaxia.agents.service")}
         self.assertEqual(found, set())
@@ -479,10 +476,6 @@ PARTS_STILL_IMPORT = {
     ("galaxia/agents/knowledge/history/watched.py", "galaxia.agents.organization.members"),
     ("galaxia/agents/knowledge/state/tail.py", "galaxia.agents.organization.members"),
 }
-#: protocols/ imports of the agent layer the model alone, and itself -- but the platform's client (agent_client.py),
-#: which finds and starts the agent service (service/files.py: where it is) and, in-process (a test's platform, a host
-#: made alone), builds the agent side (service/handlers/): 22.4b, with the one API's client.
-CLIENT_STILL_IMPORTS = {"galaxia.agents.service.files", "galaxia.agents.service.handlers"}
 #: Where a part is made and handed to another: the service alone (process.py's `build`, `start_watching`, `shutdown`).
 #: Each is the class (or function) that makes one of the agent side's parts; made in its own module, a test, or the
 #: service only.
@@ -613,14 +606,15 @@ class AgentPartsTest(unittest.TestCase):
 
     def test_the_contracts_import_the_model_alone(self):
         """protocols/ -- every contract between the parts, and nothing that answers one -- imports of the agent layer
-        the model and itself (but the platform's client: CLIENT_STILL_IMPORTS)."""
+        the model and itself (the platform's client, which finds and starts the agent service, is the service's since
+        step 22.4b: service/client.py)."""
         found = set()
         for path in _files(os.path.join(AGENTS, "protocols")):
             for module in _imported_relative_too(path):
                 if _part(module) in (None, "protocols", "model"):
                     continue
                 found.add(module)
-        self.assertEqual(found, CLIENT_STILL_IMPORTS)
+        self.assertEqual(found, set())
 
     def test_agent_api_names_alone(self):
         """galaxia/agents/api: AgentAPI's names for the application, each the agent layer's own -- its modules import

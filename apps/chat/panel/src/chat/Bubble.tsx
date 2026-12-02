@@ -3,22 +3,26 @@
 // "user_command") in the terminal's type, as is one typed in this page's box ("!ls"), which the harness runs as one. A
 // `!` command's bubble is a bash bubble: its `!` in bash mode's colour, and under it, once run, what it printed.
 //
-// A message between the actors of a gatherer (coordination.py's `envelope`, read by the host), drawn with its sender's
-// avatar and name -- a coordinator agent's, the manager, with the folder it is over -- or the news of a watch, as a quiet line with the avatar of the
-// actor it is about; long as they mostly are, folded to their first lines (.crew-fold; news, two) with a toggle to show
-// the rest. A message an app wrote with its own block (a Browser's), as the app draws it (the host's appWords).
+// A message between the actors of a gatherer -- who it is from, as the view says it (`sender`: the agent layer's record
+// of its delivery; one of before, read from its envelope there) -- drawn with its sender's avatar and name -- a
+// coordinator agent's, the manager, with the folder it is over -- or the news of a watch, as a quiet line with the avatar
+// of the actor it is about; long as they mostly are, folded to their first lines (.crew-fold; news, two) with a toggle to
+// show the rest. A message an app wrote with its own block (a Browser's), as the app draws it (the host's appWords).
 import { createContext, useContext, useLayoutEffect, useReducer, useRef, type MouseEvent, type ReactNode } from "react";
 import { hlLines, outputHtml } from "@galaxia/ui/highlight";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
-import type { Actor, ChatFeed, TurnsHost, Envelope, SentMessage, Turn } from "./types";
+import type { Actor, ChatFeed, TurnsHost, Envelope, Sender, SentMessage, Turn } from "./types";
 
 export const isBash = (text: string | null | undefined): boolean => !!text && /^\s*!/.test(text);
 
+/** Who a message is from, as the view says it (its `sender`), as its bubble draws it; null: the user's own. */
+export const envelopeOf = (sender: Sender | null | undefined): Envelope | null =>
+  sender ? ({ ...sender, from: sender.from as Envelope["from"] } as Envelope) : null;
+
 /** A bubble's classes after "fl-user": a bash bubble's, or a message between actors' (news: quieter). */
-export function bubbleClass(host: TurnsHost, text: string): string {
+export function bubbleClass(text: string, env: Envelope | null): string {
   if (isBash(text)) return " bash";
-  const env = host.envelope(text);
   return !env ? "" : env.from === "update" ? " crew update" : " crew";
 }
 
@@ -27,8 +31,8 @@ const ShellSpan = ({ text }: { text: string }) => (
   <span className="sh-t" dangerouslySetInnerHTML={{ __html: hlLines(text, "shell").join("\n") }} />
 );
 
-/** A message's words, in its bubble. */
-export function UserWords({ text, kind }: { text: string; kind?: string }) {
+/** A message's words, in its bubble -- one from another actor (`env`), by who it is from. */
+export function UserWords({ text, kind, env }: { text: string; kind?: string; env?: Envelope | null }) {
   const { host } = useChat();
   if (isBash(text))
     return (
@@ -39,7 +43,6 @@ export function UserWords({ text, kind }: { text: string; kind?: string }) {
         <ShellSpan text={String(text).trim().replace(/^!\s*/, "")} />
       </span>
     );
-  const env = host.envelope(text);
   if (env) return <CrewWords env={env} />;
   const app = host.appWords(text);
   if (app) return <Html node={app} />;
@@ -187,6 +190,8 @@ function CrewMore({ open, toggle }: { open: boolean; toggle: () => void }) {
 export interface BubbleProps {
   text: string;
   kind?: string;
+  /** who it is from, another actor's message or a watch's news (the view's `sender`); none: the user's own */
+  sender?: Sender | null;
   /** written while the turn worked, and given to the agent in it: stacked on the turn's message */
   joined?: boolean;
   title: string;
@@ -205,6 +210,7 @@ export interface BubbleProps {
 export function Bubble({
   text,
   kind,
+  sender,
   joined = false,
   title,
   button = false,
@@ -213,13 +219,13 @@ export function Bubble({
   end,
   wrap,
 }: BubbleProps) {
-  const { feed, host } = useChat();
-  const env = host.envelope(text);
+  const { feed } = useChat();
+  const env = envelopeOf(sender);
   const banded = !!env && !!env.text;
-  const cls = "fl-user" + (joined && !banded ? " joined" : "") + bubbleClass(host, text);
+  const cls = "fl-user" + (joined && !banded ? " joined" : "") + bubbleClass(text, env);
   const words = (
     <>
-      <UserWords text={text} kind={kind} />
+      <UserWords text={text} kind={kind} env={env} />
       {end}
     </>
   );

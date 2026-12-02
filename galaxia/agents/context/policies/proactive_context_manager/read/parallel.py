@@ -126,10 +126,14 @@ class ParallelSessions(Visibility):
     def make_parallel_requests(self, conn, types: TypeIds, channel_id, after_row: int) -> List[tuple]:
         """(made_id, item, tokens, its row id) for each user message stored in
         another channel after `after_row`, oldest first."""
-        out, hidden = [], self.get_hidden_sessions(conn, types, channel_id)
+        out, hidden, delivered = [], self.get_hidden_sessions(conn, types, channel_id), None
         for row in conn.rows(after_row, types.of(*self.type_groups.user), differ=channel_filter(channel_id)):
             other = channel_of(row)
-            if other is None or other == channel_id or other in hidden or not self.is_user_request(row):
+            if other is None or other == channel_id or other in hidden:
+                continue
+            if delivered is None:                     # (read at the first request it may be)
+                delivered = self.get_delivered(conn, types)
+            if not self.is_user_request(row, delivered):
                 continue
             made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, self.get_parallel_request_text(conn, other, event_text(row) or ""),
                                               PARALLEL_REQUEST, f"request {row.row_id}")
@@ -208,9 +212,9 @@ class ParallelSessions(Visibility):
                     if name == PARALLEL_BEFORE]
             if kept and not self.has_group_changed(conn, types, channel_id, last_read.get("row_id") or 0):
                 return kept[:1], start
-        hidden = self.get_hidden_sessions(conn, types, channel_id)
+        hidden, delivered = self.get_hidden_sessions(conn, types, channel_id), self.get_delivered(conn, types)
         earlier_requests = [(other_channel, entry) for other_channel, entry in history.other_requests(conn, types, self.type_groups, self.tokenizer, channel_id,
-                                                            keep=lambda row: channel_of(row) not in hidden and self.is_user_request(row))
+                                                            keep=lambda row: channel_of(row) not in hidden and self.is_user_request(row, delivered))
                   if entry.row_id < start]
         budget, used = config.all_task_tokens + config.parallel_index_tokens, 0
         for other_channel, entry in earlier_requests:

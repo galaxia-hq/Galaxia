@@ -216,7 +216,7 @@ export interface components {
     };
     /**
      * AskView
-     * @description What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them. Its fields: `id`: what an answer names it by: a permission's own key, else the call's; `kind`: question, plan, permission, dialog; `harness`: whose dialog answers it; `async`: asked as it goes on working: its turn does not wait on the answer; `at`: when it asked; `questions`: a question's; `plan`: a plan's; `tool`: a permission's call: its tool, what it is for, its input and how its harness shows the call; `agent`: the subagent asking; None: the session; `title`: a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its harness ends after to update itself.
+     * @description What an agent waits on the user for, for the page (knowledge's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them. Its fields: `id`: what an answer names it by: a permission's own key, else the call's; `kind`: question, plan, permission, dialog; `harness`: whose dialog answers it; `async`: asked as it goes on working: its turn does not wait on the answer; `at`: when it asked; `questions`: a question's; `plan`: a plan's; `tool`: a permission's call: its tool, what it is for, its input and how its harness shows the call; `agent`: the subagent asking; None: the session; `title`: a dialog's: its title, lines and options, the one its cursor is on; a menu shown as it starts; the options its harness ends after to update itself.
      */
     AskView: {
       id: string | null;
@@ -550,7 +550,7 @@ export interface components {
     };
     /**
      * Name
-     * @description An agent's name (the view's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
+     * @description An agent's name (knowledge's agents.py `names_of`): the reader's (`by` "user"), else its harness's own, or the
      *     platform's.
      */
     Name: {
@@ -643,13 +643,29 @@ export interface components {
       user: unknown;
     };
     /**
+     * Sender
+     * @description Who a message an agent was given is from, where another agent sent it or a watch's news told it (galaxia/agents/model/sender.py): `from` "actor", "coordinator" or "update" (a watch's news); the sender's `id` (a coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it as it delivered the message; one delivered before step 22.4b, as its envelope says.
+     */
+    Sender: {
+      from: string;
+      id: string | null;
+      name: string | null;
+      over?: string | null;
+      how?: string;
+      watch?: number;
+      text: string;
+    };
+    /**
      * SentShown
-     * @description A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when.
+     * @description A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when -- and,
+     *     one another agent sent or a watch's news, who it is from.
      */
     SentShown: {
       cid: string | null;
       text: string;
       at: number;
+      /** @description who it is from: another agent's message, or a watch's news (none: the user's) */
+      sender?: components["schemas"]["Sender"];
     };
     /**
      * Session
@@ -703,7 +719,7 @@ export interface components {
     };
     /**
      * StateWords
-     * @description The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how
+     * @description The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how
      *     its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of
      *     its harness.
      */
@@ -737,7 +753,7 @@ export interface components {
     };
     /**
      * StoppedNow
-     * @description How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on --
+     * @description How a turn stopped short (knowledge's status.py `with_state`): interrupted (Esc), on an error it gave up on --
      *     when, its words, its HTTP status -- or cut off at a time alone.
      */
     StoppedNow: {

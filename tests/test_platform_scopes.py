@@ -92,6 +92,9 @@ class ScopesTest(unittest.TestCase):
         self.addCleanup(self.httpd.shutdown)
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
         self.agents = self.httpd.agent_api
+        from galaxia.agents.service import process as agent_service           # its agent layer, where agents'
+        here = agent_service.serve_here(self.agents, platform_home.agents_socket(platform_home.HOME))   # `galaxia
+        self.addCleanup(here.stop, 0.2)                                       # actors` reach it
         self.ids = {}                                                    # a coordinator agent's name here -> its id
         self.editor = self.call("folders.create", group="a", name="Editor")["made"]
         self.latex = self.call("folders.create", group="a", name="LaTeX", parent=self.editor)["made"]
@@ -147,7 +150,8 @@ class ScopesTest(unittest.TestCase):
 
     def run_cli(self, who, *args):
         out, err = io.StringIO(), io.StringIO()
-        with unittest.mock.patch.dict(os.environ, {"GALAXIA_PLATFORM": self.url, "GALAXIA_AGENT": self.ids.get(who, who)}), \
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_PLATFORM": self.url, "GALAXIA_AGENT": self.ids.get(who, who),
+                                                   "GALAXIA_HOME": platform_home.HOME}), \
                 redirect_stdout(out), redirect_stderr(err):
             code = cli.main(list(args))
         return code, self.named(out.getvalue()), err.getvalue()

@@ -8,6 +8,7 @@ import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, takenBack, HUNG_
 import type { Head, Held } from "./heads.ts";
 import { FACTS_READ, type Store } from "./store.ts";
 import { said, strip } from "./text.ts";
+import { fromWhom, ownSender, whose } from "./senders.ts";
 import type { AgentNow, Obj } from "./types.ts";
 
 export const OPENING = "opening",
@@ -412,23 +413,26 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   );
   let opening: Obj | null = null;
   const waiting: Obj[] = [];
+  const from = fromWhom(s, now);
   for (const x of pending) {
     if ([...held, ...dropped].some((q) => said(q.text) === said(x.text))) continue;
     if (opening === null && !atWork) {
       const seen = fresh.some((p) => said(p.text) === said(x.text));
-      opening = { text: x.text, cid: x.cid, began: x.at, seen, unseen: !seen && at - x.at > UNSEEN_SECONDS };
-    } else waiting.push({ text: x.text, cid: x.cid, how: "chat" });
+      const unseen = !seen && at - x.at > UNSEEN_SECONDS;
+      opening = { text: x.text, cid: x.cid, began: x.at, seen, unseen, ...whose(from, x.cid, x.text) };
+    } else waiting.push({ text: x.text, cid: x.cid, how: "chat", ...whose(from, x.cid, x.text) });
   }
   if (opening === null && !atWork) {
     const p = fresh.find((p) => !sendList.some((x) => said(p.text) === said(x.text)));
-    if (p) opening = { text: p.text, cid: null, began: p.sent, seen: true, unseen: false };
+    if (p)
+      opening = { text: p.text, cid: null, began: p.sent, seen: true, unseen: false, ...whose(from, null, p.text) };
   }
   const [opened, stoppedBack] = stopOn(opening, now);
   opening = opened;
   back = back || stoppedBack;
   for (const q of held) {
     const x = pending.find((x) => said(x.text) === said(q.text));
-    waiting.push({ text: q.text, cid: x ? x.cid : null, how: "queued" });
+    waiting.push({ text: q.text, cid: x ? x.cid : null, how: "queued", ...whose(from, x?.cid, q.text) });
   }
   for (const m of meanwhile(s)) {
     const w = m.words || m.text;
@@ -439,10 +443,10 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
       !shown.some(([, text, when]) => said(text) === said(w) && when !== null && when >= m.sent! - SENT_BEFORE)
     ) {
       const x = pending.find((x) => said(x.text) === said(w));
-      waiting.push({ text: w, cid: x ? x.cid : null, how: "queued" });
+      waiting.push({ text: w, cid: x ? x.cid : null, how: "queued", ...whose(from, x?.cid, w) });
     }
   }
-  for (const text of now?.queued || []) waiting.push({ text, cid: null, how: "platform" });
+  for (const text of now?.queued || []) waiting.push({ text, cid: null, how: "platform", ...whose(from, null, text) });
   const current = state(s, turns, opening, backs, now);
   // when the time alone changes it: a take-back once its record has said nothing for long enough, an opening its
   // harness has not had once long enough
@@ -500,11 +504,12 @@ export function unstored(now: AgentNow | null, at: number): Obj {
       began: x.at,
       seen: false,
       unseen: at - (x.at as number) > UNSEEN_SECONDS,
+      ...ownSender(x),
     };
   }
   const [opened, back] = stopOn(opening, now);
   opening = opened;
-  const waiting: Obj[] = sent.slice(1).map((x) => ({ text: x.text, cid: x.cid ?? null, how: "chat" }));
+  const waiting: Obj[] = sent.slice(1).map((x) => ({ text: x.text, cid: x.cid ?? null, how: "chat", ...ownSender(x) }));
   for (const t of now?.queued || []) waiting.push({ text: t, cid: null, how: "platform" });
   const stopped = (opening?.stopped as Obj | undefined) || null;
   const asking = now?.asking || null;

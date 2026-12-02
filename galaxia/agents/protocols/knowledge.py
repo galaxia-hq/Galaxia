@@ -15,7 +15,7 @@ the other contracts alone.
 """
 
 import sqlite3
-from typing import Any, Dict, List, Optional, Protocol, Sequence, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Protocol, Sequence, Set, Tuple
 
 from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.protocols.agent_api import AgentId, AgentNow, AppEvent, Change, EventPage
@@ -218,6 +218,11 @@ class Knowledge(Protocol):
         none."""
         ...
 
+    def senders(self, group: GroupId, asked: Mapping[str, Optional[str]]) -> Dict[str, Optional[Dict[str, Any]]]:
+        """{channel: who its message is from, or None} of each agent's message `asked` names (the home's `asked`):
+        another agent's, or a watch's news, as its delivery was recorded -- one delivered before step 22.4b, as its
+        envelope says (knowledge/history/senders.py) -- None for the user's own (model/sender.py's Sender)."""
+        ...
 
 
 __all__ = ["Knowledge"]

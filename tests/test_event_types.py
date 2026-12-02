@@ -79,7 +79,7 @@ class CatalogTest(unittest.TestCase):
         from galaxia.agents.context.policies.proactive_context_manager.policy import ProactiveContextManager
         known = set(event_types.CONVERSATION + event_types.TOLD)
         self.assertLessEqual({t.name for t in ProactiveContextManager.event_types}, known)
-        self.assertEqual(ProactiveContextManager.reads, (event_types.GROUP, event_types.ROLE))
+        self.assertEqual(ProactiveContextManager.reads, (event_types.GROUP, event_types.ROLE, event_types.DELIVERED))
         self.assertLessEqual(set(ProactiveContextManager.reads), set(event_types.RECORDS))
 
     def test_the_built_in_policy_imports_no_harness(self):

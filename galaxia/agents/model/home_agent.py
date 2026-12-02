@@ -21,6 +21,7 @@ class HomeAgent:
     status: Optional[str] = None       # the home's word for it (model/status.py)
     name: Optional[str] = None         # its name's words: the reader's, else its harness's
     asked: Optional[str] = None        # what it was last asked (its newest message of the user's)
+    asked_by: Optional[Dict[str, Any]] = None   # who that message is from, another agent's (model/sender.py's Sender)
     recap: Optional[str] = None        # its newest recap's words
     last: Optional[float] = None       # its latest activity
     role: Optional[str] = None         # its role, as its row says it (AgentAPI's)
@@ -46,11 +47,12 @@ class HomeAgent:
 @dataclass
 class LatestTurn:
     """Of an agent's latest turn, read from its events: how many of its messages opened one (`turns`; 0, none yet),
-    that message's words (`asked`), the last it said since (`said`), what it is doing (`now`: {kind: "call", id,
-    text} for its latest call with no result yet, {kind: "thinking"}; None: neither) and the files its calls since
-    changed (`changed`)."""
+    that message's words (`asked`) and who it is from, another agent's (`asked_by`: model/sender.py's Sender), the
+    last it said since (`said`), what it is doing (`now`: {kind: "call", id, text} for its latest call with no result
+    yet, {kind: "thinking"}; None: neither) and the files its calls since changed (`changed`)."""
     turns: int = 0
     asked: Optional[str] = None
+    asked_by: Optional[Dict[str, Any]] = None
     said: Optional[str] = None
     now: Optional[Dict[str, Any]] = None
     changed: List[str] = field(default_factory=new_list)

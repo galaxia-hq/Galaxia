@@ -2,7 +2,7 @@
 // facts its harness's record and the platform keep, its failed calls, what it messaged other actors), its user's
 // messages (every one: which open a turn is decided over the whole session), its model calls (ag's read log), and its
 // events withdrawn now -- each read the way data.py reads the database for chat_view.py, so the view's parts agree.
-import type { Obj, Read, Withdrawn } from "./types.ts";
+import type { Obj, Read, Sender, Withdrawn } from "./types.ts";
 
 /** A record, as kept: its row, type, when stored, its payload (parsed), the read of the call it came with (its
  * `read_id` property), and the sizes of its payload's strings a preview cut (by path, "/error"). */
@@ -15,13 +15,16 @@ export interface Fact {
   sizes?: Record<string, number>;
 }
 
-/** A user's message, as kept: its row, when stored, its texts in the user's role (its parts'), its kind and words. */
+/** A user's message, as kept: its row, when stored, its texts in the user's role (its parts'), its kind and words --
+ * and, one another agent sent or a watch's news, who it is from (its part's `sender`: the agent layer's, as the message
+ * was delivered, or read from its envelope for one of before). */
 export interface UserMessage {
   row: number;
   at: number | null;
   said: string[];
   kind: string | null;
   words: string | null;
+  sender?: Sender | null;
 }
 
 /** The records kept by type: those Chat's view reads (chat_view.py's, data.py's, files.py's). */
@@ -38,6 +41,7 @@ export const FACT_TYPES = [
   "task_ended",
   "call_failed",
   "actor_message",
+  "delivered",
 ] as const;
 /** What the harness's own record of a session says (data.py's FACTS, but its tasks' activity, which Chat reads none of). */
 export const FACTS = [

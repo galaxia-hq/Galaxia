@@ -1,9 +1,10 @@
 {
  "interface": "agent_api",
- "version": "8.0",
- "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service.py) on the home's run/galaxia.sock, utils/rpc's frames; its client the platform's (galaxia/agents/api/client.py). A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) is 8.0 here: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`).",
+ "version": "9.0",
+ "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did.",
  "groups": {
   "agents": "Agents",
+  "actors": "What agents ask of one another",
   "terminal": "An agent's terminal",
   "organization": "Organization",
   "history": "History",
@@ -14,7 +15,8 @@
   "service": "The agent service's own: a connection attached, left, and what it is told"
  },
  "callers": {
-  "platform": "the application layer's platform: every call; its hello names the services it answers (`callbacks`)"
+  "platform": "the application layer's platform: every call; its hello names the services it answers (`callbacks`)",
+  "agent": "an agent of the home, as its shell's `galaxia actors` asks: `agent:<its id>` in its hello -- the id its environment says (its harness's session, else GALAXIA_AGENT), taken as said: who calls is not verified (DESIGN.md, step 19b's TODO; the agent service's service/callers.py is the one place it is read) -- the calls of the group \"actors\" alone, each answered as that agent: only the agents it reaches listed, shown or messaged"
  },
  "errors": {
   "error": {
@@ -233,7 +235,7 @@
    ]
   },
   "AgentNow": {
-   "doc": "What is an agent's now and not an event: its status in the page's words and its state's own code, how its turn stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal shows. `agent_now` answers it as the home lists the agent (the view's home.py `now_of`): its state read with the runtime's row and what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its state alone (the view's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.",
+   "doc": "What is an agent's now and not an event: its status in the page's words and its state's own code, how its turn stopped or was cut off, what it waits on the person for, its tasks that run, what Esc took back -- the reducer's, at the version it was at (`v`), with its context's size and its recap -- and the runtime's: its queue for the agent's terminal, the sends from Chat as each came, when its process ended, and what its terminal shows. `agent_now` answers it as the home lists the agent (knowledge's home.py `now_of`): its state read with the runtime's row and what is seen of its process and terminal (step.py's `as_read`), the one the Sidebar shows; `state` and the `changes` feed, of its state alone (knowledge's status.py `now_of_state`): of the log, at the state's version, the runtime's fields empty.",
    "class": true,
    "fields": [
     {
@@ -769,7 +771,7 @@
       "list": "Part"
      },
      "default": [],
-     "doc": "a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
+     "doc": "a conversation's event as its harness's rules read it (knowledge's parts.py `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
     },
     {
      "name": "cut",
@@ -1198,7 +1200,7 @@
    "alias": "any"
   },
   "Name": {
-   "doc": "An agent's name (the view's agents.py `names_of`): the reader's (`by` \"user\"), else its harness's own, or the platform's.",
+   "doc": "An agent's name (knowledge's agents.py `names_of`): the reader's (`by` \"user\"), else its harness's own, or the platform's.",
    "fields": [
     {
      "name": "text",
@@ -1297,7 +1299,7 @@
    ]
   },
   "AskView": {
-   "doc": "What an agent waits on the user for, for the page (the view's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them.",
+   "doc": "What an agent waits on the user for, for the page (knowledge's status.py `ask_view`, `shown_ask`): a question or questions, a plan to approve, a permission before a tool runs (the call as its harness shows it), or a dialog only its terminal's screen shows (a menu as it starts, or a permission no hook reported), with its options as the screen lists them.",
    "fields": [
     {
      "name": "id",
@@ -1501,7 +1503,7 @@
    ]
   },
   "StoppedNow": {
-   "doc": "How a turn stopped short (the view's status.py `with_state`): interrupted (Esc), on an error it gave up on -- when, its words, its HTTP status -- or cut off at a time alone.",
+   "doc": "How a turn stopped short (knowledge's status.py `with_state`): interrupted (Esc), on an error it gave up on -- when, its words, its HTTP status -- or cut off at a time alone.",
    "fields": [
     {
      "name": "kind",
@@ -1662,7 +1664,7 @@
    ]
   },
   "StateWords": {
-   "doc": "The state's own words of what an agent's status came of (the view's status.py `with_state`): its StatusCode, how its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its harness.",
+   "doc": "The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its harness.",
    "fields": [
     {
      "name": "code",
@@ -1759,7 +1761,7 @@
    ]
   },
   "SentShown": {
-   "doc": "A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when.",
+   "doc": "A message sent from Chat, as the runtime keeps it until its harness has it: its send's id, words, when -- and, one another agent sent or a watch's news, who it is from.",
    "fields": [
     {
      "name": "cid",
@@ -1774,11 +1776,17 @@
     {
      "name": "at",
      "type": "number"
+    },
+    {
+     "name": "sender",
+     "type": "Sender",
+     "optional": true,
+     "doc": "who it is from: another agent's message, or a watch's news (none: the user's)"
     }
    ]
   },
   "SessionRow": {
-   "doc": "An agent started from the platform, as AgentAPI's `session` and `sessions` give it (the view's agents.py `session_of`): its row under the table's names -- its role as AgentAPI says it, an app's attachment as its JSON -- and, where a runtime runs, what it holds of it now.",
+   "doc": "An agent started from the platform, as AgentAPI's `session` and `sessions` give it (knowledge's agents.py `session_of`): its row under the table's names -- its role as AgentAPI says it, an app's attachment as its JSON -- and, where a runtime runs, what it holds of it now.",
    "fields": [
     {
      "name": "session_id",
@@ -1938,7 +1946,7 @@
    ]
   },
   "AgentRecord": {
-   "doc": "An agent as the home lists it (the view's home.py: agents.py's `agents_of`, or the home's index, with the sessions started here and every agent's status): its events and model calls and their sizes, its process, its name, harness and last message; its session, if the platform started it; its status and what it came of. One started here with no event yet is listed all the same, without what only its events say (`pid`, `alive`, `said_at`).",
+   "doc": "An agent as the home lists it (knowledge's home.py: agents.py's `agents_of`, or the home's index, with the sessions started here and every agent's status): its events and model calls and their sizes, its process, its name, harness and last message; its session, if the platform started it; its status and what it came of. One started here with no event yet is listed all the same, without what only its events say (`pid`, `alive`, `said_at`).",
    "fields": [
     {
      "name": "channel",
@@ -2150,7 +2158,7 @@
    ]
   },
   "AppRecord": {
-   "doc": "A record the app host kept of one of a group's app instances (the view's agents.py `app_records`): its type, app, instance and payload.",
+   "doc": "A record the app host kept of one of a group's app instances (knowledge's agents.py `app_records`): its type, app, instance and payload.",
    "fields": [
     {
      "name": "type",
@@ -2438,7 +2446,7 @@
    ]
   },
   "HomeRead": {
-   "doc": "Every group and its agents, at once (the view's home.py `home`): the hook servers ag started, what each harness is, the harness taken for an agent that names none.",
+   "doc": "Every group and its agents, at once (knowledge's home.py `home`): the hook servers ag started, what each harness is, the harness taken for an agent that names none.",
    "fields": [
     {
      "name": "home",
@@ -2491,7 +2499,7 @@
    ]
   },
   "Item": {
-   "doc": "An item of a context (the view's reads.py `context`), or one the next call will carry: an event, ag's made item, a preamble's part -- its kind's group, its size and text (`clipped`: how much more there is).",
+   "doc": "An item of a context (knowledge's reads.py `context`), or one the next call will carry: an event, ag's made item, a preamble's part -- its kind's group, its size and text (`clipped`: how much more there is).",
    "fields": [
     {
      "name": "position",
@@ -2908,7 +2916,7 @@
    ]
   },
   "Usage": {
-   "doc": "Every item every call of the agent sent, added up by kind (the view's reads.py `_usage`).",
+   "doc": "Every item every call of the agent sent, added up by kind (knowledge's reads.py `_usage`).",
    "fields": [
     {
      "name": "tokens",
@@ -2939,7 +2947,7 @@
    ]
   },
   "AgentDetail": {
-   "doc": "One agent over time (`detail`; the view's reads.py `agent`): its calls and their sizes, what is pending, what the user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent.",
+   "doc": "One agent over time (`detail`; knowledge's reads.py `agent`): its calls and their sizes, what is pending, what the user typed, its tasks, builds and checks, ag's own model calls for it, what all its calls sent.",
    "fields": [
     {
      "name": "gatherer",
@@ -3017,7 +3025,7 @@
    ]
   },
   "ReadItems": {
-   "doc": "The context a call sent (`read`; the view's reads.py `context`), in order; what the harness sent besides its messages (`preamble`).",
+   "doc": "The context a call sent (`read`; knowledge's reads.py `context`), in order; what the harness sent besides its messages (`preamble`).",
    "fields": [
     {
      "name": "read_id",
@@ -3108,7 +3116,7 @@
    ]
   },
   "ReadByKind": {
-   "doc": "What a read put in its context, by kind (`read_by_kind`; the view's reads.py `read`).",
+   "doc": "What a read put in its context, by kind (`read_by_kind`; knowledge's reads.py `read`).",
    "fields": [
     {
      "name": "read_id",
@@ -3139,7 +3147,7 @@
    ]
   },
   "HistoryItem": {
-   "doc": "An event of an agent's own history (the view's reads.py `history`): its type (`name`), size, time and text (`clipped`: how much more there is); after its newest, what is pending, as a context lists it.",
+   "doc": "An event of an agent's own history (knowledge's reads.py `history`): its type (`name`), size, time and text (`clipped`: how much more there is); after its newest, what is pending, as a context lists it.",
    "fields": [
     {
      "name": "row_id",
@@ -3269,7 +3277,7 @@
    ]
   },
   "Part": {
-   "doc": "A part of an event, as its harness's rules read it, whatever harness wrote it (the view's parts.py `parts`), by `kind`: \"text\" (`role`: user, assistant, system), \"thinking\" (\"\" when encrypted), \"call\" (`id`, `name`, `input`; what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), \"result\" (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), \"note\" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that loaded it.",
+   "doc": "A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by `kind`: \"text\" (`role`: user, assistant, system), \"thinking\" (\"\" when encrypted), \"call\" (`id`, `name`, `input`; what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), \"result\" (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`, `took`), \"note\" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first part of the user's words).",
    "fields": [
     {
      "name": "kind",
@@ -3370,11 +3378,16 @@
      "name": "files",
      "type": "CallFiles",
      "optional": true
+    },
+    {
+     "name": "sender",
+     "type": "Sender",
+     "optional": true
     }
    ]
   },
   "EventInParts": {
-   "doc": "One event in parts, as the transcript shows it (`event_parts`; the view's parts.py `event_parts`).",
+   "doc": "One event in parts, as the transcript shows it (`event_parts`; knowledge's parts.py `event_parts`).",
    "fields": [
     {
      "name": "row_id",
@@ -3480,7 +3493,7 @@
    ]
   },
   "GroupEvent": {
-   "doc": "An event of a group, light (the view's group.py `events`): its row, agent, type, size, time and a preview of its words.",
+   "doc": "An event of a group, light (knowledge's group.py `events`): its row, agent, type, size, time and a preview of its words.",
    "fields": [
     {
      "name": "row_id",
@@ -3528,7 +3541,7 @@
    ]
   },
   "FoundEvent": {
-   "doc": "An event whose words hold a query (the view's group.py `find`): its row, its words around the first match, and whether they go on before and after.",
+   "doc": "An event whose words hold a query (knowledge's group.py `find`): its row, its words around the first match, and whether they go on before and after.",
    "fields": [
     {
      "name": "row_id",
@@ -3564,7 +3577,7 @@
    ]
   },
   "GroupTask": {
-   "doc": "A task ag made of an agent's history (the view's tasks.py), from its first row.",
+   "doc": "A task ag made of an agent's history (knowledge's tasks.py), from its first row.",
    "fields": [
     {
      "name": "channel",
@@ -3669,7 +3682,7 @@
    ]
   },
   "PickedEvent": {
-   "doc": "An event picked whole (the view's group.py `picked`), in parts.",
+   "doc": "An event picked whole (knowledge's group.py `picked`), in parts.",
    "fields": [
     {
      "name": "row_id",
@@ -4229,7 +4242,7 @@
    ]
   },
   "AppShown": {
-   "doc": "The app an agent is the own agent of, as `ag actors` names it.",
+   "doc": "The app an agent is the own agent of, as `galaxia actors` names it.",
    "fields": [
     {
      "name": "name",
@@ -4242,7 +4255,7 @@
    ]
   },
   "ActorShown": {
-   "doc": "An agent as `ag actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory, what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`).",
+   "doc": "An agent as `galaxia actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory, what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`).",
    "fields": [
     {
      "name": "saved",
@@ -4391,7 +4404,7 @@
    "extra": "boolean"
   },
   "WatchShown": {
-   "doc": "A watch an agent keeps (`ag actors watches`): its number, note, when made, whom it watches.",
+   "doc": "A watch an agent keeps (`galaxia actors watches`): its number, note, when made, whom it watches.",
    "fields": [
     {
      "name": "watch",
@@ -4416,7 +4429,7 @@
    ]
   },
   "AppStarter": {
-   "doc": "An app that starts an agent of its own (`ag actors apps`).",
+   "doc": "An app that starts an agent of its own (`galaxia actors apps`).",
    "fields": [
     {
      "name": "name",
@@ -4447,147 +4460,8 @@
     }
    ]
   },
-  "ActorsAnswer": {
-   "doc": "What `ag actors <op>` answers (`actors_op`), its fields by op: list -- gatherer, you, node, actors, over, closed; coordinators -- you, node, over, under; show and find -- the agent shown; who -- path, actors; send -- sent, to, session; new -- started, actor, an app's agent's app (and its older form, `<app>:` what the app made); apps -- apps; when -- watch, target, note; watches -- watches; unwatch -- dropped; reach -- gatherer, you, coordinator, label, agents, over (their ids).",
-   "fields": [
-    {
-     "name": "gatherer",
-     "type": "string",
-     "optional": true
-    },
-    {
-     "name": "you",
-     "type": "any",
-     "optional": true
-    },
-    {
-     "name": "node",
-     "type": {
-      "optional": "string"
-     },
-     "optional": true
-    },
-    {
-     "name": "actors",
-     "type": {
-      "list": "ActorShown"
-     },
-     "optional": true
-    },
-    {
-     "name": "over",
-     "type": {
-      "list": "any"
-     },
-     "optional": true
-    },
-    {
-     "name": "closed",
-     "type": "integer",
-     "optional": true
-    },
-    {
-     "name": "under",
-     "type": {
-      "list": "ActorShown"
-     },
-     "optional": true
-    },
-    {
-     "name": "path",
-     "type": "string",
-     "optional": true
-    },
-    {
-     "name": "sent",
-     "type": "boolean",
-     "optional": true
-    },
-    {
-     "name": "to",
-     "type": "ActorShown",
-     "optional": true
-    },
-    {
-     "name": "session",
-     "type": "SentTo",
-     "optional": true
-    },
-    {
-     "name": "started",
-     "type": "boolean",
-     "optional": true
-    },
-    {
-     "name": "actor",
-     "type": "ActorShown",
-     "optional": true
-    },
-    {
-     "name": "app",
-     "type": "object",
-     "optional": true
-    },
-    {
-     "name": "apps",
-     "type": {
-      "list": "AppStarter"
-     },
-     "optional": true
-    },
-    {
-     "name": "watch",
-     "type": "integer",
-     "optional": true
-    },
-    {
-     "name": "target",
-     "type": "ActorShown",
-     "optional": true
-    },
-    {
-     "name": "note",
-     "type": {
-      "optional": "string"
-     },
-     "optional": true
-    },
-    {
-     "name": "watches",
-     "type": {
-      "list": "WatchShown"
-     },
-     "optional": true
-    },
-    {
-     "name": "dropped",
-     "type": "any",
-     "optional": true
-    },
-    {
-     "name": "coordinator",
-     "type": "boolean",
-     "optional": true
-    },
-    {
-     "name": "label",
-     "type": {
-      "optional": "string"
-     },
-     "optional": true
-    },
-    {
-     "name": "agents",
-     "type": {
-      "list": "ActorShown"
-     },
-     "optional": true
-    }
-   ],
-   "extra": "object"
-  },
   "Reading": {
-   "doc": "What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's (the view's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the same kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this call, the session's own]); {} for none.",
+   "doc": "What the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's (knowledge's calls.py `touch_reading`) -- whether the file is in ag's home (ag's own write), git's changes of the same kind to it in other calls ([when, in this session]), the work trees git made it is in ([root, when, by this call, the session's own]); {} for none.",
    "fields": [
     {
      "name": "ags",
@@ -4615,7 +4489,7 @@
    ]
   },
   "Snapshot": {
-   "doc": "The agents' part of a page that stands alone (`snapshot`; the view's home.py `snapshot`): the home, every agent over time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by a NUL.",
+   "doc": "The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent over time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by a NUL.",
    "fields": [
     {
      "name": "home",
@@ -4657,7 +4531,7 @@
    ]
   },
   "CallFiles": {
-   "doc": "what a call did to files, as the view's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's files-read.ts reads it): its one-line label; a script's calls' own (`inner`); a shell command's reads and changes (`shell`: where it ran, what it changed and read); an edit's; and, of a result, what was found",
+   "doc": "what a call did to files, as knowledge's calls.py reads it, asked for with `events`' `cwd` (Chat's backend's files-read.ts reads it): its one-line label; a script's calls' own (`inner`); a shell command's reads and changes (`shell`: where it ran, what it changed and read); an edit's; and, of a result, what was found",
    "alias": "object"
   },
   "AppEvent": {
@@ -4710,7 +4584,7 @@
       "list": "Part"
      },
      "default": [],
-     "doc": "a conversation's event as its harness's rules read it (the view's parts.py `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
+     "doc": "a conversation's event as its harness's rules read it (knowledge's parts.py `parts`): each {kind: text, thinking, call, result or note, ...}; none for a record, or where not read (`app_events`)"
     },
     {
      "name": "cut",
@@ -4755,6 +4629,244 @@
      "type": "integer"
     }
    ]
+  },
+  "Sender": {
+   "doc": "Who a message an agent was given is from, where another agent sent it or a watch's news told it (galaxia/agents/model/sender.py): `from` \"actor\", \"coordinator\" or \"update\" (a watch's news); the sender's `id` (a coordinator agent's None where it named none; news: the actor watched), an actor's `name`, a coordinator agent's `over` (its scope's label), news' `how` and `watch`, the message's own words (`text`). As the runtime recorded it as it delivered the message; one delivered before step 22.4b, as its envelope says.",
+   "fields": [
+    {
+     "name": "from",
+     "type": "string"
+    },
+    {
+     "name": "id",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "name",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "over",
+     "type": {
+      "optional": "string"
+     },
+     "optional": true
+    },
+    {
+     "name": "how",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "watch",
+     "type": "integer",
+     "optional": true
+    },
+    {
+     "name": "text",
+     "type": "string"
+    }
+   ]
+  },
+  "ActorsListed": {
+   "doc": "`galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over (`node`), the actors (each with whether it is saved and its folder), the coordinator agents over it (`over`, the nearest first), how many closed ones are not listed.",
+   "fields": [
+    {
+     "name": "gatherer",
+     "type": "string"
+    },
+    {
+     "name": "you",
+     "type": "any"
+    },
+    {
+     "name": "node",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "actors",
+     "type": {
+      "list": "ActorShown"
+     }
+    },
+    {
+     "name": "over",
+     "type": {
+      "list": "ActorShown"
+     }
+    },
+    {
+     "name": "closed",
+     "type": "integer"
+    }
+   ]
+  },
+  "CoordinatorsShown": {
+   "doc": "`galaxia actors coordinators`: the asker's id, its node, the coordinator agents over it (the nearest first) and, a coordinator agent's, those under it.",
+   "fields": [
+    {
+     "name": "you",
+     "type": "any"
+    },
+    {
+     "name": "node",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "over",
+     "type": {
+      "list": "ActorShown"
+     }
+    },
+    {
+     "name": "under",
+     "type": {
+      "list": "ActorShown"
+     }
+    }
+   ]
+  },
+  "WhoChanged": {
+   "doc": "`galaxia actors who`: the file's path, and the actors that changed it lately, the latest first (one of another group by its id and group alone: `other`).",
+   "fields": [
+    {
+     "name": "path",
+     "type": "string"
+    },
+    {
+     "name": "actors",
+     "type": {
+      "list": "ActorShown"
+     }
+    }
+   ]
+  },
+  "ActorMessaged": {
+   "doc": "`galaxia actors send`: sent, to whom, and how its session took it.",
+   "fields": [
+    {
+     "name": "sent",
+     "type": "boolean"
+    },
+    {
+     "name": "to",
+     "type": "ActorShown"
+    },
+    {
+     "name": "session",
+     "type": "SentTo"
+    }
+   ]
+  },
+  "ActorStarted": {
+   "doc": "`galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an app's agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).",
+   "fields": [
+    {
+     "name": "started",
+     "type": "boolean"
+    },
+    {
+     "name": "actor",
+     "type": "ActorShown"
+    },
+    {
+     "name": "app",
+     "type": "object",
+     "optional": true
+    }
+   ],
+   "extra": "object"
+  },
+  "AppsOffered": {
+   "doc": "`galaxia actors apps`: the apps that start an agent of their own.",
+   "fields": [
+    {
+     "name": "apps",
+     "type": {
+      "list": "AppStarter"
+     }
+    }
+   ]
+  },
+  "Watching": {
+   "doc": "`galaxia actors when`: the watch's number, the actor watched, the note said back.",
+   "fields": [
+    {
+     "name": "watch",
+     "type": "integer"
+    },
+    {
+     "name": "target",
+     "type": "ActorShown"
+    },
+    {
+     "name": "note",
+     "type": "string"
+    }
+   ]
+  },
+  "WatchesKept": {
+   "doc": "`galaxia actors watches`: the asker's watches not told yet.",
+   "fields": [
+    {
+     "name": "watches",
+     "type": {
+      "list": "WatchShown"
+     }
+    }
+   ]
+  },
+  "Unwatched": {
+   "doc": "`galaxia actors unwatch`: the watch dropped.",
+   "fields": [
+    {
+     "name": "dropped",
+     "type": "integer"
+    }
+   ]
+  },
+  "Reach": {
+   "doc": "Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders): its group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it first; each with `started_as`, `group`, `coordinator`, `status`, `last`), and the coordinator agents over it (ids, the nearest first).",
+   "fields": [
+    {
+     "name": "gatherer",
+     "type": "string"
+    },
+    {
+     "name": "you",
+     "type": "string"
+    },
+    {
+     "name": "coordinator",
+     "type": "boolean"
+    },
+    {
+     "name": "label",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "agents",
+     "type": {
+      "list": "ActorShown"
+     }
+    },
+    {
+     "name": "over",
+     "type": {
+      "list": "string"
+     }
+    }
+   ]
   }
  },
  "ops": {
@@ -4767,7 +4879,10 @@
      "type": "StartSpec"
     }
    ],
-   "returns": "Started"
+   "returns": "Started",
+   "callers": [
+    "platform"
+   ]
   },
   "send": {
    "group": "agents",
@@ -4826,7 +4941,10 @@
      "keyword": true
     }
    ],
-   "returns": "Sent"
+   "returns": "Sent",
+   "callers": [
+    "platform"
+   ]
   },
   "stop": {
    "group": "agents",
@@ -4837,7 +4955,10 @@
      "type": "AgentId"
     }
    ],
-   "returns": "Version"
+   "returns": "Version",
+   "callers": [
+    "platform"
+   ]
   },
   "answer": {
    "group": "agents",
@@ -4856,7 +4977,10 @@
      "type": "object"
     }
    ],
-   "returns": "Version"
+   "returns": "Version",
+   "callers": [
+    "platform"
+   ]
   },
   "close": {
    "group": "agents",
@@ -4868,7 +4992,10 @@
      "type": "AgentId"
     }
    ],
-   "returns": "Version"
+   "returns": "Version",
+   "callers": [
+    "platform"
+   ]
   },
   "reopen": {
    "group": "agents",
@@ -4880,7 +5007,10 @@
      "type": "AgentId"
     }
    ],
-   "returns": "Version"
+   "returns": "Version",
+   "callers": [
+    "platform"
+   ]
   },
   "discard": {
    "group": "agents",
@@ -4891,7 +5021,10 @@
      "type": "AgentId"
     }
    ],
-   "returns": "Version"
+   "returns": "Version",
+   "callers": [
+    "platform"
+   ]
   },
   "rename": {
    "group": "agents",
@@ -4930,7 +5063,358 @@
      "keyword": true
     }
    ],
-   "returns": "Renamed"
+   "returns": "Renamed",
+   "callers": [
+    "platform"
+   ]
+  },
+  "actors_list": {
+   "group": "actors",
+   "doc": "`galaxia actors [list]`: the actors of the asker's group -- a coordinator agent's, those its scope covers -- not closed (`all`: every one), each one's id, name, status, harness, directory, what it was last asked and its recap, whether it is saved and its folder (the application's: its `saved` and `marks`), and an app's own agent's app; and the coordinator agents over it, the nearest first. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "all",
+     "type": "boolean",
+     "default": false,
+     "keyword": true
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "ActorsListed",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_coordinators": {
+   "group": "actors",
+   "doc": "`galaxia actors coordinators`: the coordinator agents over the asker, the nearest first -- and, a coordinator agent's, those under it. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "CoordinatorsShown",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_show": {
+   "group": "actors",
+   "doc": "`galaxia actors show <ref>`: one actor the asker reaches (`ref`: its id or the start of it, its name, or `coordinator`), with what it was asked and said last in its latest turn, what it is doing, and the files its latest turn changed. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "ActorShown",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_who": {
+   "group": "actors",
+   "doc": "`galaxia actors who <path>`: the actors that changed the file in the last day, the latest first -- those the asker reaches in full, any other by its id and group alone. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "path",
+     "type": "string"
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "WhoChanged",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_send": {
+   "group": "actors",
+   "doc": "`galaxia actors send <ref> <text>`: the message to the actor `ref` names (`coordinator`: the coordinator agent of the smallest scope over the asker and the actors `with_actors` names, of any group), in an envelope saying who it is from and how to answer -- typed into its terminal, or one opened for it, who it is from kept beside it (the runtime's `delivered` record); and kept in the asker's channel (`actor_message`). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "with_actors",
+     "type": {
+      "list": "string"
+     },
+     "default": [],
+     "keyword": true
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "ActorMessaged",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_new": {
+   "group": "actors",
+   "doc": "`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given, else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the platform's list (`--folder`'s path: made if new; a folder's coordinator agent's, from its folder, its own by default) -- where it goes is the application's to say (its `place`, `placed`). `app`: the agent of a new instance of that app (one that starts an agent of its own: `actors_apps`). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "cwd",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "harness",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "model",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "like",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "name",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "place",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "group",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "app",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "ActorStarted",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_apps": {
+   "group": "actors",
+   "doc": "`galaxia actors apps`: the apps that start an agent of their own (`actors_new`'s `app`), each its name, label and what it is. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "AppsOffered",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_when": {
+   "group": "actors",
+   "doc": "`galaxia actors when <ref>`: a watch -- an update in the asker's conversation once the actor `ref` names is done (`note`, said back then). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "note",
+     "type": "string",
+     "default": "",
+     "keyword": true
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Watching",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_watches": {
+   "group": "actors",
+   "doc": "`galaxia actors watches`: the asker's watches not told yet. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "WatchesKept",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_unwatch": {
+   "group": "actors",
+   "doc": "`galaxia actors unwatch <n>`: the asker's watch `watch` dropped. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "watch",
+     "type": "any"
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Unwatched",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_reach": {
+   "group": "actors",
+   "doc": "Whom the agent reaches, as the application's own answers to its `galaxia actors` read it (the list's folders: the platform's). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "Reach",
+   "callers": [
+    "platform"
+   ]
+  },
+  "actors_find": {
+   "group": "actors",
+   "doc": "The agent `ref` names for the asker, as `actors_reach` lists one (`coordinator`: the nearest coordinator agent over it); `ownable`: never a coordinator agent, as saving and filing refuse one. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "ownable",
+     "type": "boolean",
+     "default": false,
+     "keyword": true
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "ActorShown",
+   "callers": [
+    "platform"
+   ]
   },
   "agents": {
    "group": "agents",
@@ -4962,7 +5446,10 @@
    ],
    "returns": {
     "list": "AgentSummary"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "state": {
    "group": "agents",
@@ -4973,11 +5460,14 @@
      "type": "AgentId"
     }
    ],
-   "returns": "AgentNow"
+   "returns": "AgentNow",
+   "callers": [
+    "platform"
+   ]
   },
   "agent_now": {
    "group": "agents",
-   "doc": "What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone (the view's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home lists no such agent of the group.",
+   "doc": "What is the agent's now and not an event (`AgentNow`): its record as the home lists it, read for it alone (knowledge's home.py `actors`) -- the status the Sidebar shows -- and the runtime's queue and terminal. NotFound: the home lists no such agent of the group.",
    "params": [
     {
      "name": "agent",
@@ -4989,7 +5479,10 @@
      "keyword": true
     }
    ],
-   "returns": "AgentNow"
+   "returns": "AgentNow",
+   "callers": [
+    "platform"
+   ]
   },
   "detail": {
    "group": "agents",
@@ -5010,7 +5503,10 @@
      "AgentDetail",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "harnesses": {
    "group": "agents",
@@ -5018,7 +5514,10 @@
    "params": [],
    "returns": {
     "list": "Harness"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "models": {
    "group": "agents",
@@ -5029,7 +5528,10 @@
      "type": "string"
     }
    ],
-   "returns": "Models"
+   "returns": "Models",
+   "callers": [
+    "platform"
+   ]
   },
   "open_terminal": {
    "group": "terminal",
@@ -5062,7 +5564,10 @@
      "keyword": true
     }
    ],
-   "returns": "string"
+   "returns": "string",
+   "callers": [
+    "platform"
+   ]
   },
   "type": {
    "group": "terminal",
@@ -5077,7 +5582,10 @@
      "type": "bytes"
     }
    ],
-   "returns": "null"
+   "returns": "null",
+   "callers": [
+    "platform"
+   ]
   },
   "resize": {
    "group": "terminal",
@@ -5096,7 +5604,10 @@
      "type": "integer"
     }
    ],
-   "returns": "null"
+   "returns": "null",
+   "callers": [
+    "platform"
+   ]
   },
   "output": {
    "group": "terminal",
@@ -5109,7 +5620,10 @@
     }
    ],
    "returns": "bytes",
-   "feed": true
+   "feed": true,
+   "callers": [
+    "platform"
+   ]
   },
   "make_group": {
    "group": "organization",
@@ -5126,7 +5640,10 @@
      "keyword": true
     }
    ],
-   "returns": "GroupNamed"
+   "returns": "GroupNamed",
+   "callers": [
+    "platform"
+   ]
   },
   "rename_group": {
    "group": "organization",
@@ -5142,7 +5659,10 @@
      "type": "string"
     }
    ],
-   "returns": "Version"
+   "returns": "Version",
+   "callers": [
+    "platform"
+   ]
   },
   "merge_groups": {
    "group": "organization",
@@ -5157,7 +5677,10 @@
      "type": "string"
     }
    ],
-   "returns": "Regrouped"
+   "returns": "Regrouped",
+   "callers": [
+    "platform"
+   ]
   },
   "split_group": {
    "group": "organization",
@@ -5186,7 +5709,10 @@
      "keyword": true
     }
    ],
-   "returns": "Regrouped"
+   "returns": "Regrouped",
+   "callers": [
+    "platform"
+   ]
   },
   "move": {
    "group": "organization",
@@ -5211,7 +5737,10 @@
      "keyword": true
     }
    ],
-   "returns": "Moved"
+   "returns": "Moved",
+   "callers": [
+    "platform"
+   ]
   },
   "set_scope": {
    "group": "organization",
@@ -5226,7 +5755,10 @@
      "type": "Scope"
     }
    ],
-   "returns": "Version"
+   "returns": "Version",
+   "callers": [
+    "platform"
+   ]
   },
   "scopes": {
    "group": "organization",
@@ -5234,7 +5766,10 @@
    "params": [],
    "returns": {
     "map": "Scope"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "covering": {
    "group": "organization",
@@ -5247,11 +5782,14 @@
    ],
    "returns": {
     "list": "Covering"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "events": {
    "group": "history",
-   "doc": "A page of the agent's events (`EventPage`; galaxia/agents/view/events.py): after row `after` (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). Read in the session's directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the file touches of these calls alone, wherever they were stored. `group`: as the history calls'.",
+   "doc": "A page of the agent's events (`EventPage`; galaxia/agents/knowledge/history/events.py): after row `after` (its cursor) and before row `before` (None: to the newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- or from the `turns`-th newest message that opens a turn (a long session's first read: its latest turns' rows), where that is later. Each event as it was stored, a conversation's as its harness's rules read it (`parts`; its text and payload too with `stored`), every body longer than `preview` characters cut to it (None: none), but the user's and the model's words and its thinking. With them the agent's events withdrawn now, and its model calls after read `reads_after` (-1: from the one before the page's first row; None: none). A message another agent sent, or a watch's news: who it is from, as its first part of the user's words' `sender` (a Sender). Read in the session's directory `cwd`, each call's reading of files too (`files` in its parts, a file touch's `reading`). `calls`: the file touches of these calls alone, wherever they were stored. `group`: as the history calls'.",
    "params": [
     {
      "name": "agent",
@@ -5351,7 +5889,10 @@
      "keyword": true
     }
    ],
-   "returns": "EventPage"
+   "returns": "EventPage",
+   "callers": [
+    "platform"
+   ]
   },
   "event_body": {
    "group": "history",
@@ -5377,7 +5918,10 @@
      "keyword": true
     }
    ],
-   "returns": "Json"
+   "returns": "Json",
+   "callers": [
+    "platform"
+   ]
   },
   "event": {
    "group": "history",
@@ -5389,7 +5933,10 @@
      "type": "integer"
     }
    ],
-   "returns": "Event"
+   "returns": "Event",
+   "callers": [
+    "platform"
+   ]
   },
   "transcript": {
    "group": "history",
@@ -5426,7 +5973,10 @@
      "Transcript",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "read": {
    "group": "history",
@@ -5447,7 +5997,10 @@
      "ReadItems",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "group_events": {
    "group": "history",
@@ -5489,7 +6042,10 @@
      "GroupEvents",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "tasks": {
    "group": "history",
@@ -5513,7 +6069,10 @@
      "GroupTasks",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "find": {
    "group": "history",
@@ -5553,7 +6112,10 @@
      "Found",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "picked_events": {
    "group": "history",
@@ -5575,7 +6137,10 @@
      "Picked",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "image": {
    "group": "history",
@@ -5600,7 +6165,10 @@
      "string",
      "bytes"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "build": {
    "group": "history",
@@ -5616,7 +6184,10 @@
      "keyword": true
     }
    ],
-   "returns": "PolicyAnswer"
+   "returns": "PolicyAnswer",
+   "callers": [
+    "platform"
+   ]
   },
   "complete": {
    "group": "history",
@@ -5649,7 +6220,10 @@
      "keyword": true
     }
    ],
-   "returns": "string"
+   "returns": "string",
+   "callers": [
+    "platform"
+   ]
   },
   "save_for_harness": {
    "group": "history",
@@ -5686,7 +6260,10 @@
      "keyword": true
     }
    ],
-   "returns": "Saving"
+   "returns": "Saving",
+   "callers": [
+    "platform"
+   ]
   },
   "app_events": {
    "group": "app_events",
@@ -5747,13 +6324,19 @@
    ],
    "returns": {
     "list": "AppEvent"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "config": {
    "group": "settings",
    "doc": "ag's settings (its config.toml): the model its policies call, its policies, its pollers.",
    "params": [],
-   "returns": "Config"
+   "returns": "Config",
+   "callers": [
+    "platform"
+   ]
   },
   "set_model": {
    "group": "settings",
@@ -5780,7 +6363,10 @@
      "keyword": true
     }
    ],
-   "returns": "ModelSet"
+   "returns": "ModelSet",
+   "callers": [
+    "platform"
+   ]
   },
   "set_defaults": {
    "group": "settings",
@@ -5817,7 +6403,10 @@
      "keyword": true
     }
    ],
-   "returns": "Config"
+   "returns": "Config",
+   "callers": [
+    "platform"
+   ]
   },
   "save_config": {
    "group": "settings",
@@ -5832,7 +6421,10 @@
      "type": "string"
     }
    ],
-   "returns": "Config"
+   "returns": "Config",
+   "callers": [
+    "platform"
+   ]
   },
   "whoami": {
    "group": "settings",
@@ -5844,7 +6436,10 @@
      "type": "string"
     }
    ],
-   "returns": "AgentId"
+   "returns": "AgentId",
+   "callers": [
+    "platform"
+   ]
   },
   "contribute": {
    "group": "settings",
@@ -5856,7 +6451,10 @@
      "type": "Contributions"
     }
    ],
-   "returns": "null"
+   "returns": "null",
+   "callers": [
+    "platform"
+   ]
   },
   "changes": {
    "group": "feeds",
@@ -5872,7 +6470,10 @@
    ],
    "returns": {
     "list": "Change"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "new_events": {
    "group": "feeds",
@@ -5894,37 +6495,15 @@
     }
    ],
    "returns": "Event",
-   "feed": true
-  },
-  "actors_op": {
-   "group": "agents",
-   "transitional": "stage 7",
-   "doc": "What the agent `actor`'s `ag actors <op>` asked, `body` its options: coordination's answer (its reads the view's: actors.py).",
-   "params": [
-    {
-     "name": "actor",
-     "type": "string"
-    },
-    {
-     "name": "op",
-     "type": "string"
-    },
-    {
-     "name": "body",
-     "type": "object"
-    }
-   ],
-   "returns": {
-    "either": [
-     "ActorShown",
-     "ActorsAnswer"
-    ]
-   }
+   "feed": true,
+   "callers": [
+    "platform"
+   ]
   },
   "home_records": {
    "group": "agents",
    "transitional": "stage 4",
-   "doc": "The records of those agents of the group, each with its session, as the home lists them (the view's home.py `actors`): read for them alone.",
+   "doc": "The records of those agents of the group, each with its session, as the home lists them (knowledge's home.py `actors`): read for them alone.",
    "params": [
     {
      "name": "group",
@@ -5939,7 +6518,10 @@
    ],
    "returns": {
     "list": "AgentRecord"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "put_away": {
    "group": "agents",
@@ -5955,7 +6537,10 @@
      "type": "number"
     }
    ],
-   "returns": "boolean"
+   "returns": "boolean",
+   "callers": [
+    "platform"
+   ]
   },
   "session": {
    "group": "agents",
@@ -5967,7 +6552,10 @@
      "type": "AgentId"
     }
    ],
-   "returns": "SessionRow"
+   "returns": "SessionRow",
+   "callers": [
+    "platform"
+   ]
   },
   "sessions": {
    "group": "agents",
@@ -5976,7 +6564,10 @@
    "params": [],
    "returns": {
     "list": "SessionRow"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "output_after": {
    "group": "terminal",
@@ -6008,7 +6599,10 @@
       }
      ]
     }
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "merge_plan": {
    "group": "organization",
@@ -6024,7 +6618,10 @@
      "type": "string"
     }
    ],
-   "returns": "MergePlan"
+   "returns": "MergePlan",
+   "callers": [
+    "platform"
+   ]
   },
   "move_plan": {
    "group": "organization",
@@ -6050,7 +6647,10 @@
      "keyword": true
     }
    ],
-   "returns": "MovePlan"
+   "returns": "MovePlan",
+   "callers": [
+    "platform"
+   ]
   },
   "agent_history": {
    "group": "history",
@@ -6083,7 +6683,10 @@
      "AgentHistory",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "event_parts": {
    "group": "history",
@@ -6105,7 +6708,10 @@
      "EventInParts",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "job": {
    "group": "history",
@@ -6123,7 +6729,10 @@
      "keyword": true
     }
    ],
-   "returns": "JobNow"
+   "returns": "JobNow",
+   "callers": [
+    "platform"
+   ]
   },
   "read_by_kind": {
    "group": "history",
@@ -6145,7 +6754,10 @@
      "ReadByKind",
      "Failed"
     ]
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "stop_job": {
    "group": "history",
@@ -6157,7 +6769,10 @@
      "type": "string"
     }
    ],
-   "returns": "null"
+   "returns": "null",
+   "callers": [
+    "platform"
+   ]
   },
   "stored_events": {
    "group": "history",
@@ -6177,7 +6792,10 @@
    ],
    "returns": {
     "list": "StoredEvent"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "group_names": {
    "group": "app_events",
@@ -6186,7 +6804,10 @@
    "params": [],
    "returns": {
     "list": "string"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "has_calls": {
    "group": "app_events",
@@ -6203,7 +6824,10 @@
      "keyword": true
     }
    ],
-   "returns": "boolean"
+   "returns": "boolean",
+   "callers": [
+    "platform"
+   ]
   },
   "runs_under": {
    "group": "app_events",
@@ -6215,7 +6839,10 @@
      "type": "string"
     }
    ],
-   "returns": "string"
+   "returns": "string",
+   "callers": [
+    "platform"
+   ]
   },
   "writers": {
    "group": "app_events",
@@ -6237,12 +6864,15 @@
     "map": {
      "list": "Writer"
     }
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "home_agents": {
    "group": "lifecycle",
    "transitional": "stage 6",
-   "doc": "Every group and its agents (the view's home.py `home`), as the agent layer reads them, with no change of groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its own records into, which a change of groups brings along once it has told the application. With each group read, the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now.",
+   "doc": "Every group and its agents (knowledge's home.py `home`), as the agent layer reads them, with no change of groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its own records into, which a change of groups brings along once it has told the application. With each group read, the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now.",
    "params": [
     {
      "name": "app_record_types",
@@ -6252,14 +6882,20 @@
      "default": []
     }
    ],
-   "returns": "HomeRead"
+   "returns": "HomeRead",
+   "callers": [
+    "platform"
+   ]
   },
   "listening": {
    "group": "lifecycle",
    "transitional": "stage 7",
    "doc": "How the home's changes are known, as the platform says when it starts",
    "params": [],
-   "returns": "string"
+   "returns": "string",
+   "callers": [
+    "platform"
+   ]
   },
   "rings": {
    "group": "lifecycle",
@@ -6275,7 +6911,10 @@
     }
    ],
    "returns": "Ring",
-   "feed": true
+   "feed": true,
+   "callers": [
+    "platform"
+   ]
   },
   "serve_at": {
    "group": "lifecycle",
@@ -6287,19 +6926,25 @@
      "type": "string"
     }
    ],
-   "returns": "null"
+   "returns": "null",
+   "callers": [
+    "platform"
+   ]
   },
   "shutdown": {
    "group": "lifecycle",
    "transitional": "stage 7",
    "doc": "Nothing: the agent side stopped (listener, fallback, coordination, sessions). Over the socket the client's own: its connection ended, the daemon left running",
    "params": [],
-   "returns": "null"
+   "returns": "null",
+   "callers": [
+    "platform"
+   ]
   },
   "snapshot": {
    "group": "lifecycle",
    "transitional": "stage 6",
-   "doc": "The agents' part of a page with no server (the view's home.py `snapshot`): `home_agents`, every agent over time, its last read's contents. The application folds in its own (application_layer/server/views/home.py).",
+   "doc": "The agents' part of a page with no server (knowledge's home.py `snapshot`): `home_agents`, every agent over time, its last read's contents. The application folds in its own (application_layer/server/views/home.py).",
    "params": [
     {
      "name": "app_record_types",
@@ -6311,39 +6956,57 @@
    ],
    "returns": {
     "optional": "Snapshot"
-   }
+   },
+   "callers": [
+    "platform"
+   ]
   },
   "start_options": {
    "group": "lifecycle",
    "transitional": "stage 6",
    "doc": "What a new agent can start with: permission modes, terminals, harnesses",
    "params": [],
-   "returns": "StartOptions"
+   "returns": "StartOptions",
+   "callers": [
+    "platform"
+   ]
   },
   "start_watching": {
    "group": "lifecycle",
    "transitional": "stage 7",
    "doc": "Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does it as it starts, and answers the call with nothing",
    "params": [],
-   "returns": "null"
+   "returns": "null",
+   "callers": [
+    "platform"
+   ]
   },
   "attach": {
    "group": "service",
    "doc": "This connection attached: counted as the agent service's (a platform that stops the agent service with it stops it only when none is left), and -- its hello naming the services it answers -- called back from now on, once told, in order, what was called back while no application was connected (each `queue` call back). -> what the agent service says of itself then: `version`, how far its `rings` have gone (a platform's `rings` go on from there), `supervised`, `started`, `home`, `pid`.",
    "params": [],
-   "returns": "Attached"
+   "returns": "Attached",
+   "callers": [
+    "platform"
+   ]
   },
   "leave": {
    "group": "service",
    "doc": "this connection no longer counted: how many others are left (a platform that stops the daemon with it, as the tests' do, stops it only when none is)",
    "params": [],
-   "returns": "integer"
+   "returns": "integer",
+   "callers": [
+    "platform"
+   ]
   },
   "version": {
    "group": "service",
    "doc": "how far the agent side's `rings` have gone",
    "params": [],
-   "returns": "Version"
+   "returns": "Version",
+   "callers": [
+    "platform"
+   ]
   },
   "listed": {
    "group": "service",
@@ -6360,7 +7023,10 @@
    ],
    "returns": "null",
    "tell": true,
-   "key": "url"
+   "key": "url",
+   "callers": [
+    "platform"
+   ]
   }
  },
  "callbacks": {
@@ -6564,6 +7230,77 @@
      ],
      "returns": "null",
      "away": "queue"
+    },
+    "marks": {
+     "doc": "What the application shows of each of `group`'s agents in the fields the agent layer leaves it -- an agent's view in `galaxia actors list` and `show`, where its folder in the platform's list goes -- {agent: {field: its value}}, each by the channel the application keeps the agent as: its own, or the one it was started under.",
+     "params": [
+      {
+       "name": "group",
+       "type": "string"
+      }
+     ],
+     "returns": {
+      "map": "object"
+     },
+     "away": "last"
+    },
+    "place": {
+     "doc": "Where a new actor the agent `asker` starts goes (`galaxia actors new`): {group, then} -- the group it is started in (the asker's; a coordinator agent's above groups, `group`, or the one `place` names) and what the application does with it once started, handed back to `placed` (None: nothing) -- `place` the application's own name of where in its list (`galaxia actors new --folder`'s path). Refused, in the words `galaxia actors` prints, for a place or a group the asker may not name. None: no application to say (the agent layer's own group, put nowhere).",
+     "params": [
+      {
+       "name": "asker",
+       "type": "string"
+      },
+      {
+       "name": "place",
+       "type": {
+        "optional": "string"
+       }
+      },
+      {
+       "name": "group",
+       "type": {
+        "optional": "string"
+       }
+      }
+     ],
+     "returns": {
+      "optional": "object"
+     },
+     "away": "nothing"
+    },
+    "placed": {
+     "doc": "The new actor `agent`, of `group`, which the agent `asker` started, put where `place` said (its `then`), the application's own records following -> what it shows of the agent then ({field: its value}, ahead of the agent layer's).",
+     "params": [
+      {
+       "name": "asker",
+       "type": "string"
+      },
+      {
+       "name": "agent",
+       "type": "string"
+      },
+      {
+       "name": "group",
+       "type": "string"
+      },
+      {
+       "name": "then",
+       "type": "any"
+      }
+     ],
+     "returns": {
+      "optional": "object"
+     },
+     "away": "queue"
+    },
+    "app_agents": {
+     "doc": "{agent: the app it is the own agent of, {name, label}}, of the agents the apps the application runs started -- each by the id it was started as (`galaxia actors` names an app's own agent by its app).",
+     "params": [],
+     "returns": {
+      "map": "AppShown"
+     },
+     "away": "last"
     }
    }
   }

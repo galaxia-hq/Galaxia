@@ -20,7 +20,7 @@ registry); `application`: the application's side (what is saved, the apps);
 (service/process.py): `group(group, rows)`, a group's agents as the home lists them; `of(group, channels, rows)`, some
 of them; `latest(group, channel, cwd)`, an agent's latest turn (protocols/organization.py's Records:
 service/listing.py's). Organization imports neither knowledge nor execution (tests/test_layers.py): it is given these.
-How an agent is shown to another (`shown`) and a message's envelope read back (`unwrapped`) are the agent service's
+How an agent is shown to another (`shown`) and a message as a list says it (`unwrapped`) are the agent service's
 (service/listing.py, messages.py).
 """
 

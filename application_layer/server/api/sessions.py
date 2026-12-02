@@ -85,14 +85,14 @@ def answer_ask(agents: Agents, body: Body) -> Response:
 
 @router.post("/api/actors/{op:path}")
 def actors(srv: Parts, agents: Agents, op: str, body: Body) -> Response:
-    """{actor, ...}: what an actor's `galaxia actors <op>` asks (the agent layer's coordination; `actor`, its id) -> what it answers; an
-    error's text for the command to print (400).
+    """{actor, ...}: what an actor's `galaxia actors <op>` asks of the list's folders (`actor`, its id) -> what it
+    answers; an error's text for the command to print (400).
 
-    list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for
-    `coordinator`), new {text, cwd?, harness?, model?, like?, name?, folder?, group?,
-    app? (the name of an app that starts an agent of its own; {<app>: true} too)}, apps (the apps that do), when {ref,
-    note?}, watches, unwatch {watch},
     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
-    groups.py), alone {ref} -- the list's folders' the platform's (folders/actors.py), the rest the agent layer's."""
+    groups.py), alone {ref} -- the platform's own (folders/actors.py). And, for one release, the agent layer's as a
+    `galaxia` of before asked them here -- list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?},
+    new {text, cwd?, harness?, model?, like?, name?, folder?, group?, app?}, apps, when {ref, note?}, watches, unwatch
+    {watch} -- passed on to it, each its own call made as the platform for `actor`: the command asks the agent service
+    itself now (DESIGN.md, "As built (22.4b)")."""
     return answer(folder_actors.answer(agents, str(body.get("actor") or ""), op, body, srv.lists_changed))

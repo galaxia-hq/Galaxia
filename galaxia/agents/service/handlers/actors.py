@@ -1,0 +1,203 @@
+"""What an agent asks of the others -- `galaxia actors` (DESIGN.md, "One API, two kinds of caller"; "As built (22.4b)"):
+agent_api.json's group "actors", each call its own, answered as its asker (callers.py's `asker`: an agent caller
+itself; the platform, the agent `actor` names). The agent layer's coordination answers each (service/actors.py, its
+reads listing.py and watches.py); what the platform keeps of the agents shown -- what it shows of each beside the agent
+layer (its list's folders, opaque here: DESIGN.md, "Folders out"), which app started an agent of its own, where it puts a
+new actor -- the application gives (model/ports.py's Application: `marks`, `app_agents`, `place`, `placed`), as it gives
+which are saved.
+
+    actors_list, actors_coordinators, actors_show, actors_who      what the asker reaches, read
+    actors_send, actors_new                                        a message to an actor, a new actor started with one
+    actors_apps                                                    the apps that start an agent of their own
+    actors_when, actors_watches, actors_unwatch                    the asker's watches
+    actors_reach, actors_find                                      whom it reaches, for the application's own answers
+                                                                   to it (the list's folders; the platform's alone)
+
+Each answer as `galaxia actors` has always printed it: each actor of `list` and `show` given what the application shows
+of it in the fields left to it (`marks`), and every actor shown that an app started named by its app (`labelled`),
+where the platform once put them in on its way back.
+"""
+
+import contextlib
+from typing import Any, Dict, Generator, List, Optional, Sequence, cast
+
+from galaxia.agents.model.errors import Refused
+from galaxia.agents.organization.errors import CoordinationError
+from galaxia.agents.protocols.agent_api import (ActorMessaged, ActorShown, ActorStarted, ActorsListed, AppsOffered,
+                                                CoordinatorsShown, Reach, Unwatched, Watching, WatchesKept, WhoChanged)
+from galaxia.agents.service import callers, listing
+from galaxia.agents.service.handlers.parts import AgentParts
+from galaxia.agents.service.handlers.today import today_errors
+
+
+@contextlib.contextmanager
+def _refused() -> Generator[None, None, None]:
+    """today_errors, and coordination's other refusals with a reason to show (a ValueError: CoordinationError, a
+    name's): Refused, the reason its text -- the words `galaxia actors` prints."""
+    try:
+        with today_errors():
+            yield
+    except ValueError as exc:
+        raise Refused(str(exc)) from exc
+
+
+class ActorsCalls:
+    parts: AgentParts
+
+    def _coordination(self) -> Any:
+        coordination = self.parts.coordination
+        if coordination is None:
+            raise Refused("this platform runs no coordination")
+        return coordination
+
+    # -- reads
+
+    def actors_list(self, *, all: bool = False, actor: Optional[str] = None) -> ActorsListed:
+        me = callers.asker(actor)
+        with _refused():
+            got = listing.listed(self._coordination(), me, bool(all))
+            self._marked(got.get("gatherer") or "", got["actors"])
+            return cast(ActorsListed, self._labelled(got))
+
+    def actors_coordinators(self, *, actor: Optional[str] = None) -> CoordinatorsShown:
+        me = callers.asker(actor)
+        with _refused():
+            return cast(CoordinatorsShown, self._labelled(listing.coordinators_of(self._coordination(), me)))
+
+    def actors_show(self, ref: str, *, actor: Optional[str] = None) -> ActorShown:
+        me = callers.asker(actor)
+        with _refused():
+            got = listing.show(self._coordination(), me, str(ref or ""))
+            self._marked("", [got])
+            return cast(ActorShown, self._labelled(got))
+
+    def actors_who(self, path: str, *, actor: Optional[str] = None) -> WhoChanged:
+        me = callers.asker(actor)
+        with _refused():
+            return cast(WhoChanged, self._labelled(listing.who(self._coordination(), me, str(path or ""))))
+
+    # -- what an agent does to another
+
+    def actors_send(self, ref: str, text: str, *, with_actors: Sequence[str] = (),
+                    actor: Optional[str] = None) -> ActorMessaged:
+        me = callers.asker(actor)
+        with _refused():
+            got = self._coordination().send(me, str(ref or ""), str(text or ""),
+                                            [str(w) for w in with_actors or ()])
+            return cast(ActorMessaged, self._labelled(got))
+
+    def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
+                   model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
+                   place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
+                   actor: Optional[str] = None) -> ActorStarted:
+        """A new actor (agent_api.json's `actors_new`): where it goes the application's to say (its `place`: the group
+        it starts in, and what it does with it once started -- refused, nothing started, for one the asker may not
+        name), then started with its message (coordination's `new`), then put there (`placed`), its answer's actor
+        given what the application shows of it then."""
+        me = callers.asker(actor)
+        coordination = self._coordination()
+        application = coordination.application
+        place = str(place or "") or None
+        group = str(group or "") or None
+        with _refused():
+            where = application.place(me, place, group)
+            if where is None and place:
+                raise Refused(f"no platform answers to put it in {place}: start it without --folder, or again once "
+                              "the platform runs")
+            into = where["group"] if where is not None else group
+            got: Dict[str, Any] = coordination.new(me, str(text or ""), cwd or None, harness or None, model or None,
+                                                   like or None, name or None, group=into,
+                                                   **({str(app): True} if app else {}))
+            then = where.get("then") if where is not None else None
+            if then is not None:                         # (started, its message typed: outside any change of the list)
+                shown = application.placed(me, str(got["actor"]["id"]), str(into or ""), then)
+                if shown is not None:
+                    got = {**got, "actor": {**shown, **got["actor"]}}
+            return cast(ActorStarted, self._labelled(got))
+
+    def actors_apps(self, *, actor: Optional[str] = None) -> AppsOffered:
+        callers.asker(actor)
+        with _refused():
+            return cast(AppsOffered, self._labelled(self._coordination().apps_offering()))
+
+    # -- the watches
+
+    def actors_when(self, ref: str, *, note: str = "", actor: Optional[str] = None) -> Watching:
+        me = callers.asker(actor)
+        with _refused():
+            return cast(Watching, self._labelled(self._coordination().when(me, str(ref or ""), str(note or ""))))
+
+    def actors_watches(self, *, actor: Optional[str] = None) -> WatchesKept:
+        me = callers.asker(actor)
+        with _refused():
+            return cast(WatchesKept, self._labelled(self._coordination().watches(me)))
+
+    def actors_unwatch(self, watch: Any, *, actor: Optional[str] = None) -> Unwatched:
+        me = callers.asker(actor)
+        with _refused():
+            return cast(Unwatched, self._labelled(self._coordination().unwatch(me, watch)))
+
+    # -- for the application's own answers (the list's folders)
+
+    def actors_reach(self, *, actor: Optional[str] = None) -> Reach:
+        me = callers.asker(actor)
+        with _refused():
+            return cast(Reach, listing.reach_of(self._coordination(), me))
+
+    def actors_find(self, ref: str, *, ownable: bool = False, actor: Optional[str] = None) -> ActorShown:
+        me = callers.asker(actor)
+        with _refused():
+            return cast(ActorShown, listing.find(self._coordination(), me, str(ref or ""), bool(ownable)))
+
+    # -- what the application keeps of the agents shown
+
+    def _marked(self, group: str, views: List[Dict[str, Any]]) -> None:
+        """Each view of `views` given what the application shows of its agent (its `marks`, of each group once) in the
+        fields the agent layer left it (listing.py's `as_shown`: None there) -- its agent found by its id, or the one it
+        was started under (the platform's table's) -- as `list` and `show` give it."""
+        kept: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        started: Optional[Dict[str, Optional[str]]] = None
+        for v in views:
+            left = [k for k in v if k in listing.LEFT_TO_APPLICATION]
+            if not left:
+                continue
+            if started is None:
+                started = {r.agent.id: r.agent.started_as for r in self.parts.execution.list()} \
+                    if self.parts.sessions is not None else {}
+            g = v.get("group") or group
+            if g not in kept:
+                kept[g] = self._coordination().application.marks(g)
+            marks = kept[g]
+            first = started.get(v["id"])
+            mark = marks.get(v["id"]) if v["id"] in marks else marks.get(first) if first and first in marks else None
+            for k in left:
+                v[k] = (mark or {}).get(k)
+
+    def _labelled(self, got: Any) -> Any:
+        """`galaxia actors`' answer with each agent an app started named by its app (the application's `app_agents`):
+        an actor's view -- its `id`, `channel` and `gatherer_agent` -- given `app`: {name, label}, and `<app>: true`,
+        its older form. In place, wherever an actor's view is in it (its actors, the coordinator agents over and under,
+        a send's or a watch's target, ...)."""
+        rows = self._coordination().application.app_agents()
+        if not rows:
+            return got
+
+        def visit(v: Any) -> None:
+            if isinstance(v, dict):
+                view = cast(Dict[str, Any], v)
+                if "gatherer_agent" in view and "channel" in view:
+                    made = rows.get(str(view.get("id") or view.get("channel"))) or \
+                        rows.get(str(view.get("started_as") or ""))
+                    if made is not None and made["name"] not in view:
+                        view[made["name"]] = True
+                        view["app"] = {"name": made["name"], "label": made["label"]}
+                for x in list(view.values()):
+                    visit(x)
+            elif isinstance(v, list):
+                for x in cast(List[Any], v):
+                    visit(x)
+        visit(got)
+        return got
+
+
+__all__ = ["ActorsCalls", "CoordinationError"]

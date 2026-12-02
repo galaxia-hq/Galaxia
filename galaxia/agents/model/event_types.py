@@ -88,7 +88,10 @@ CHAT_SENT = "chat_sent"              # a message sent from Chat (a sent message:
                                      # turn's end, where the agent is at work)
 ANSWER_GIVEN = "answer_given"        # an answer to what the agent asks, given through Galaxia
 TERMINAL_INPUT = "terminal_input"    # keys typed into the agent's terminal
-RUNTIME_ACTIONS: Tuple[str, ...] = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT)
+DELIVERED = "delivered"              # a message delivered from another agent (`galaxia actors send`, `new`) or a
+                                     # watch's news, in the receiver's channel: what was typed, and who it is from (its
+                                     # `sender`: model/sender.py) -- what readers know the message by, never its envelope
+RUNTIME_ACTIONS: Tuple[str, ...] = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT, DELIVERED)
 
 # ---------------------------------------------------------------- coordination, roles, groups
 
@@ -115,7 +118,8 @@ APP_RECORDS: Tuple[str, ...] = (APP_OPENED, APP_CLOSED, APP_ATTACHED, APP_DETACH
 RECORDS: Tuple[str, ...] = (MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECAP, NAME, HARNESS, SESSION_FILE, ASKED,
                             ASK_SETTLED, TURN_STOPPED, TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, MESSAGE_QUEUED,
                             MESSAGE_SENT, MESSAGE_WITHDRAWN, FILE_TOUCHED, CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT,
-                            ACTOR_MESSAGE, ROLE, GROUP, FOLDER, FILED, SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
+                            ACTOR_MESSAGE, ROLE, GROUP, FOLDER, FILED, SESSION_MADE, SESSION_STATE, SESSION_DISCARDED,
+                            DELIVERED)
 
 # ---------------------------------------------------------------- properties
 

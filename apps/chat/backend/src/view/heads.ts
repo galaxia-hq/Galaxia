@@ -10,7 +10,7 @@
 // events from the carry's row on, on top of it -- the same as a pass from the start, but where what came later changed
 // what was kept (a held message matched with an earlier turn's, an earlier event withdrawn: `Stale`).
 import { clip, pySlice, rstrip, strip } from "./text.ts";
-import { Kind, Shape, type Obj, type Part } from "./types.ts";
+import { Kind, Shape, type Obj, type Part, type Sender } from "./types.ts";
 import { ok, summary, type Act } from "./work.ts";
 
 export const HELD_SECONDS = 30;
@@ -99,6 +99,12 @@ export const heldKey = (q: Held): string =>
 
 const userTexts = (parts: Part[]): string[] =>
   parts.filter((p) => p.kind === "text" && p.role === "user").map((p) => p.text || "");
+/** Who a user's message is from, where another agent sent it or a watch's news told it (the agent layer's `sender`, on
+ * its first part of the user's words): {sender} to spread into what shows it, {} for the user's own. */
+const senderOf = (parts: Part[]): { sender?: Sender } => {
+  const sender = parts.find((p) => p.sender)?.sender;
+  return sender ? { sender } : {};
+};
 
 export interface Start {
   i: number;
@@ -106,6 +112,7 @@ export interface Start {
   at: number | null;
   text: string;
   kind: string;
+  sender?: Sender;
 }
 
 /** Where the turns start, of the events `evs` (files.py's `_turn_starts`): ([start], more) -- `more`, what the user
@@ -137,8 +144,8 @@ export function turnStarts(evs: Ev[], held: Held[]): { starts: Start[]; more: Ma
     if (meanwhile && starts.length) {
       const n = starts.length - 1;
       if (!more.has(n)) more.set(n, []);
-      more.get(n)!.push({ row_id: e.row, at: e.at, text: rstrip(text), kind });
-    } else starts.push({ i, row: e.row, at: e.at, text, kind });
+      more.get(n)!.push({ row_id: e.row, at: e.at, text: rstrip(text), kind, ...senderOf(e.parts) });
+    } else starts.push({ i, row: e.row, at: e.at, text, kind, ...senderOf(e.parts) });
   }
   return { starts, more };
 }
@@ -260,7 +267,10 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
   const used = new Set([...was].filter((k) => !left.has(k)));
   if (carry && (!starts.length || starts[0].row !== carry.row)) throw new Stale("the first turn after those kept");
   const heads = starts.map((s, n) => new Turn(first + n, s.row, s.at, s.text));
-  heads.forEach((h, n) => (h.head.kind = starts[n].kind));
+  heads.forEach((h, n) => {
+    h.head.kind = starts[n].kind;
+    if (starts[n].sender) h.head.sender = starts[n].sender;
+  });
   for (const [n, got] of more) heads[n].head.more = got;
   for (const [row, m] of ctx.sent) {
     let n: number | null = null;

@@ -21,7 +21,7 @@ It builds the agent side (`build`, below: the one place the agent layer's parts 
 application's callbacks made over the socket (Remote: each call made of the application connected, or as callbacks.py's
 rule says while none is), follows the log (`start_watching`), and only then serves AgentAPI -- its interface
 galaxia/agents/protocols/agent_api.json, utils/rpc's frames -- on the home's run/galaxia.sock (mode 0600) to the
-applications that connect: the platform, through galaxia/agents/protocols/agent_client.py, which starts it, detached,
+applications that connect: the platform, through galaxia/agents/service/client.py, which starts it, detached,
 when none runs. A connection's hello names its caller and the services it answers; its `attach` is answered once what
 was called back while none was connected has been told it. Each request runs on a thread of its own (no lanes: a call
 back made while a call waits is answered meanwhile); a feed ends at its next item once its client cancels it or goes. It
@@ -119,6 +119,56 @@ def rpc_error(exc: BaseException) -> rpc.Error:
     if isinstance(exc, AgentAPIError):
         return rpc.Error(str(exc), exc.details, kind=exc.kind)
     return rpc.Error(str(exc), {}, kind=AgentAPIError.kind)
+
+
+def answered(local: "LocalAgentAPI", call: str, args: Dict[str, Any]) -> Any:
+    """An AgentAPI call of the agent side `local`, its arguments (as JSON gave them) made their types again, its answer
+    plain -- a feed's items, each as it comes (`_items`)."""
+    from galaxia.agents.protocols import loopback
+    value = getattr(local, call)(**loopback.arguments(call, args))
+    if isinstance(value, collections.abc.Iterator):
+        return _items(call, cast(Iterator[Any], value))
+    return made_plain(value, f"{call}'s answer")
+
+
+def _items(call: str, items: Iterator[Any]) -> Iterator[Any]:
+    """A feed's items, each plain as it comes; its own iterator closed once the feed ends (cancelled, its client gone:
+    at its next item)."""
+    try:
+        for item in items:
+            yield made_plain(item, f"{call}'s item")
+    except GeneratorExit:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise rpc_error(exc) from None
+    finally:
+        close = getattr(items, "close", None)
+        if close is not None:
+            close()
+
+
+def serve_here(local: "LocalAgentAPI", path: str) -> rpc.Server:
+    """The agent side `local`, made in this process -- a platform's that runs its agent layer in its own process, as
+    the tests' do -- served on `path` as the agent service serves its own: AgentAPI's calls, each answered as its caller
+    (callers.py), so that its agents' `galaxia actors` reach it at the home's socket (core's home.py `agents_socket`).
+    None of the agent service's own ops, nor calls back: the application is in this process. -> the server, started
+    (its `stop` ends it)."""
+    from galaxia.agents.protocols import declared as calls
+    from galaxia.agents.service import callers
+
+    def call(op: str, /, **args: Any) -> Any:
+        with callers.answering(rpc.current()):
+            try:
+                return answered(local, op, args)
+            except Exception as exc:  # noqa: BLE001 - every error goes back, as its kind
+                raise rpc_error(exc) from None
+    def own(op: str, /, **_: Any) -> Any:
+        raise rpc.Refused(f"{op}: the agent service's own, and this is its agent layer served in a platform's process")
+    handlers: Dict[str, Any] = {name: functools.partial(call, name) for name in calls.CALLS}
+    handlers.update({name: functools.partial(own, name) for name in calls.SERVICE})
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return rpc.serve(path, calls.interface(), handlers, check_args=False, caller=callers.caller,
+                     hello={"side": "agent layer, in a platform's process"}, name="agent-layer-here")
 
 
 def say(text: str) -> None:
@@ -288,13 +338,19 @@ class Daemon:
 
     def _listen(self) -> None:
         """AgentAPI served on its socket (a daemon's before, ended, replaced: this one holds the lock), mode 0600."""
-        self.server = rpc.serve(self.where["socket"], self._interface(), self._handlers(), check_args=False,
-                                hello={"side": "agent layer", "home": self.home}, name="agent-daemon")
+        self.server = self._server(self.where["socket"])
         self.inode = self.server.inode
         try:
             self.lock_inode = os.stat(self.where["lock"]).st_ino
         except OSError:
             self.lock_inode = None                  # (none taken: a daemon made by a test)
+
+    def _server(self, path: str) -> rpc.Server:
+        """AgentAPI and its own ops served on `path`, each call answered as its caller (callers.py's `caller`: the
+        platform, or an agent as itself)."""
+        from galaxia.agents.service import callers
+        return rpc.serve(path, self._interface(), self._handlers(), check_args=False, caller=callers.caller,
+                         hello={"side": "agent layer", "home": self.home}, name="agent-daemon")
 
     def _watch_socket(self) -> None:
         while not self.stopping.wait(SOCKET_CHECK):
@@ -472,42 +528,28 @@ class Daemon:
 
     def _call(self, call: str, **args: Any) -> Any:
         """An AgentAPI call of the agent side's (`local`), its arguments made their types again, its answer plain (a
-        feed's items, each as it comes); an error its kind (`rpc_error`)."""
+        feed's items, each as it comes); an error its kind (`rpc_error`). Answered as its caller (callers.py: an agent's
+        `galaxia actors` as that agent)."""
+        from galaxia.agents.service import callers
+        with callers.answering(rpc.current()):
+            return self._answer(call, **args)
+
+    def _answer(self, call: str, **args: Any) -> Any:
         from galaxia.agents.model.errors import Refused
         from galaxia.agents.protocols import loopback
         try:
-            arguments = loopback.arguments(call, args)
             if call == "start_watching":
                 return None                         # the log followed since the service started
             if call == "shutdown":
                 raise Refused("the agent layer's daemon stops with SIGTERM, or python -m galaxia.agents.service --stop")
             if call == "serve_at":
                 connection = self._connection()
-                connection.url = arguments.get("url")
+                connection.url = loopback.arguments(call, args).get("url")
                 self._platform_url()
                 return None
-            value = getattr(self.local, call)(**arguments)
-            if isinstance(value, collections.abc.Iterator):
-                return self._items(call, cast(Iterator[Any], value))
-            return made_plain(value, f"{call}'s answer")
+            return answered(self._api(), call, args)
         except Exception as exc:  # noqa: BLE001 - every error goes back, as its kind
             raise rpc_error(exc) from None
-
-    @staticmethod
-    def _items(call: str, items: Iterator[Any]) -> Iterator[Any]:
-        """A feed's items, each plain as it comes; its own iterator closed once the feed ends (cancelled, its client
-        gone: at its next item)."""
-        try:
-            for item in items:
-                yield made_plain(item, f"{call}'s item")
-        except GeneratorExit:
-            raise
-        except Exception as exc:  # noqa: BLE001
-            raise rpc_error(exc) from None
-        finally:
-            close = getattr(items, "close", None)
-            if close is not None:
-                close()
 
     # -- calling the application back
 
@@ -609,7 +651,7 @@ def build(live_updates: bool, contributions: Optional["ContributionsProvider"] =
     knowledge (listing.py's Records: the home's records, each read given what the parts' `given` says -- the state
     follower once it runs, the application's titles of groups, each coordinator agent's name after its scope).
     Nothing is started that follows the log: `start_watching` does. The agent service builds one (Daemon's `run`); a
-    platform with the agent layer in its own process does (protocols/agent_client.py's in-process mode, through
+    platform with the agent layer in its own process does (service/client.py's in-process mode, through
     handlers' `build`). What the application gives and takes is AgentAPI's wire types, the parts the domain's: each
     mapped as it crosses (handlers/ports.py)."""
     from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI

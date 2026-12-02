@@ -66,6 +66,18 @@ class FakeApplication:
     def runs_apps(self):
         return self.running_apps
 
+    def marks(self, group):
+        return {}
+
+    def place(self, asker, place, group):
+        return None
+
+    def placed(self, asker, agent, group, then):
+        return None
+
+    def app_agents(self):
+        return {a: {"name": app, "label": app.title()} for a, (app, _) in self.own.items()}
+
     def apps(self):
         return dict(self.app_list)
 
@@ -100,7 +112,7 @@ class InterfaceTest(unittest.TestCase):
                  if not n.startswith("_")}
         self.assertEqual(set(calls), {"group_titles", "give_title", "saved", "save", "unsave", "tasks", "runs_apps",
                                       "apps", "app_instances", "start_app_agent", "groups_changed",
-                                      "agent_discarded"})
+                                      "agent_discarded", "marks", "place", "placed", "app_agents"})
         for side in (NoApplication, application_side.ApplicationSide, FakeApplication):
             for name, signature in calls.items():
                 with self.subTest(side=side.__name__, call=name):

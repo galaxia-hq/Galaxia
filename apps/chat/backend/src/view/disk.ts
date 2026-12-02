@@ -3,7 +3,7 @@ import { WINDOW } from "./chat.ts";
 import type { Carry, Head } from "./heads.ts";
 
 /** What of a head its lighter form on disk keeps (`toJSON`): its message, what came with it, and when it ended. */
-const BARE_HEAD = ["n", "row_id", "at", "text", "kind", "more", "end", "stopped", "sent"];
+const BARE_HEAD = ["n", "row_id", "at", "text", "kind", "more", "end", "stopped", "sent", "sender"];
 
 /** What is kept is lighter on disk (`toJSON`): of the earlier turns carried, all but the latest WINDOW hold their
  * messages alone (BARE_HEAD), as a first read's bare carry does -- most of a long session's kept bytes are its earlier

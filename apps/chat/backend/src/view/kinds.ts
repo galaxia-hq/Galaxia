@@ -8,7 +8,7 @@ export const RECORDS = new Set([
   "model_call", "reply_part", "reply_end", "call_failed", "recap", "name", "harness", "session_file", "asked",
   "ask_settled", "turn_stopped", "task_started", "task_ended", "task_activity", "message_queued", "message_sent",
   "message_withdrawn", "file_touched", "chat_sent", "answer_given", "terminal_input", "actor_message", "role",
-  "group", "folder", "filed", "session_made", "session_state", "session_discarded",
+  "group", "folder", "filed", "session_made", "session_state", "session_discarded", "delivered",
   "app_opened", "app_closed", "app_attached", "app_detached", "app_call", "app_notified", "app_notice_settled",
   "app_named", "app_regrouped", "app_access",
 ]); // prettier-ignore

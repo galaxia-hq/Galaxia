@@ -19,8 +19,10 @@ again in the harness's own format, sent only where asked (`stored`); a record's 
 but an answer's piece recorded as it came (`reply_part`), whose parts are that piece's. With them what the harness's
 rules and the agent layer say of them besides (`_read`), so that a reader of the events reads neither a harness's
 format nor its rules: a call's line (`label`) and the kind of work it does (`doing`), the subagent a result says its
-call started (`spawned`), and a user's message stored before ag kept its kind and words, those (its `kind` and
-`words` properties) as its harness's rules read its text.
+call started (`spawned`), a user's message stored before ag kept its kind and words, those (its `kind` and
+`words` properties) as its harness's rules read its text, and a message another agent sent or a watch's news, who it is
+from (its first part of the user's words' `sender`: senders.py's -- the runtime's record of its delivery, or, delivered
+before step 22.4b, its envelope read).
 A body is any string longer than the preview, or a list whose strings come to more (a file's lines, a long detail):
 cut to it -- but the user's and the model's words and the model's thinking (a part of kind "text" in the role "user"
 or "assistant", or "thinking"; the text of a user's or the model's message), which are never cut. Each cut is told
@@ -50,7 +52,7 @@ from galaxia.agents.model import agent as kept_agents
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
-from galaxia.agents.knowledge.history import parts as view_parts, reads as view_reads
+from galaxia.agents.knowledge.history import parts as view_parts, reads as view_reads, senders
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 from galaxia.agents.knowledge.history import calls as readings
@@ -149,6 +151,18 @@ class _Calls:
         self.conn, self.channel, self.harness, self.cols = conn, channel, harness, cols
         path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
         self.key = (path, channel)
+        self._delivered: Optional[Dict[str, Dict[str, Any]]] = None
+
+    @property
+    def delivered(self) -> Dict[str, Dict[str, Any]]:
+        """The channel's messages delivered from other agents (senders.py's `deliveries`): read once a page, at its
+        first message of the user's."""
+        if self._delivered is None:
+            try:
+                self._delivered = senders.deliveries(self.conn, [self.channel]).get(self.channel, {})
+            except sqlite3.Error:
+                self._delivered = {}
+        return self._delivered
 
     def take(self, part: Dict[str, Any]) -> None:
         if not part.get("id"):
@@ -210,8 +224,10 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
     (`label`, readings.py's, from no directory) and the kind of work it does (`doing`, work.py's); a result, the
     subagent its call started (`spawned` {id, name, later}: the harness's `spawned`); a user's message stored before ag
     kept its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if
-    stored). Read in the session's directory `cwd` (None: not), what a call says it does to files and what its result
-    says of them (readings.py's `call_reading`, `result_reading`): each part's `files`."""
+    stored); a message another agent sent, or a watch's news, who it is from (its first part of the user's words'
+    `sender`: senders.py's `sender` -- its delivery's record, or a message of before, its envelope). Read in the
+    session's directory `cwd` (None: not), what a call says it does to files and what its result says of them
+    (readings.py's `call_reading`, `result_reading`): each part's `files`."""
     rules = harnesses.get(kept_agents.harness_of(harness))
     for p in parts:
         if p.get("kind") == "call":
@@ -233,6 +249,13 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
         said = next((p.get("text") or "" for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
         kind, words = harnesses.words(said if said is not None else text or "", harness)   # (its words as sent)
         properties["kind"], properties["words"] = kind, words
+    if typ == "user_message" and calls is not None:  # another agent's message, a watch's news: who it is from
+        told = next((p for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
+        if told is not None:
+            words = properties.get("words")
+            got = senders.sender(words if isinstance(words, str) else told.get("text"), calls.delivered)
+            if got is not None:
+                told["sender"] = got
 
 
 def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str], preview: Optional[int], stored: bool,

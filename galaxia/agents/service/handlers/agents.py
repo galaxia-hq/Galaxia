@@ -7,24 +7,20 @@ Transitional calls (DESIGN.md's table), what today's routes and modules read unt
     sessions(), session(agent)         today's rows of the sessions started from the platform (stage 5)
     home_records(group, agents)        today's records of some agents of a group, as the home lists them (stage 4)
     put_away(agent, unused_since)      the platform's process for an agent left unused ended, kept to resume (stage 5)
-    actors_op(actor, op, body)         what an agent's `galaxia actors <op>` asks, done by coordination's actors.py, its reads by the view's actors.py -- but
-                                       what the list's folders are, the application's (`folders`, `folder`, `move`,
-                                       `save`, `unsave`, `alone`), which asks `reach` and `find` for its answers
+
+What an agent's `galaxia actors <op>` asks is actors.py's, each its own call (step 22.4b: `actors_op` gone).
 """
 
 import contextlib
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from galaxia.agents import harnesses
-from galaxia.agents.organization.errors import CoordinationError
-from galaxia.agents.service import listing as view_actors
 
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.protocols.agent_api import AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
 from galaxia.agents.model.agent import COORDINATOR, GroupId
 from galaxia.agents.model.ask import PLAN, Asked, Choice
 from galaxia.agents.model.agent import HarnessName
-from galaxia.agents.model.plain import is_list
 from galaxia.agents.service.handlers.parts import AgentParts
 from galaxia.agents.service.handlers.today import today_errors
 
@@ -215,48 +211,3 @@ class AgentsCalls:
         resumed by its next message or terminal -- if nothing was done with it since `unused_since` (sessions.py's
         `put_away`): whether it was."""
         return self.parts.execution.put_away(agent, unused_since)
-
-    def actors_op(self, actor: str, op: str, body: Dict[str, Any]) -> Dict[str, Any]:
-        """What the agent `actor`'s `galaxia actors <op>` asked, `body` its options: coordination's answer (its reads the view's)."""
-        coordination = self.parts.coordination
-        if coordination is None:
-            raise Refused("this platform runs no coordination")
-        text: Callable[[str], str] = lambda k: str(body.get(k) or "")              # noqa: E731
-        given: Callable[[str], Optional[str]] = lambda k: text(k) or None         # noqa: E731
-        with _refused():
-            if op == "list":
-                return view_actors.listed(coordination, actor, bool(body.get("all")))
-            if op == "show":
-                return view_actors.show(coordination, actor, text("ref"))
-            if op == "who":
-                return view_actors.who(coordination, actor, text("path"))
-            if op == "send":
-                conflict = body.get("with")
-                return coordination.send(actor, text("ref"), text("text"),
-                                 [str(w) for w in conflict] if is_list(conflict) else [])
-            if op == "coordinators":
-                return view_actors.coordinators_of(coordination, actor)
-            if op == "new":                                      # an app's agent: `app` (or the older {<app>: true})
-                if body.get("branch") or body.get("approve"):    # an older ag's --branch, --approve
-                    raise Refused("an actor on a branch of its own: agent branches were removed. Start it without "
-                                  "--branch and --approve: it works in its folder")
-                asked = {**{n: True for n in coordination.starters() if body.get(n) is True},
-                         **({text("app"): True} if given("app") else {})}
-                return coordination.new(actor, text("text"), given("cwd"), given("harness"), given("model"),
-                                        given("like"),
-                                given("name"), group=given("group"), **asked)
-            if op == "apps":
-                return coordination.apps_offering()
-            if op == "when":
-                return coordination.when(actor, text("ref"), text("note"))
-            if op == "watches":
-                return coordination.watches(actor)
-            if op == "unwatch":
-                return coordination.unwatch(actor, body.get("watch"))
-            if op == "reach":                                    # the application's, for its own answers
-                return view_actors.reach_of(coordination, actor)
-            if op == "find":
-                return view_actors.find(coordination, actor, text("ref"), bool(body.get("ownable")))
-            raise CoordinationError(f"no `galaxia actors {op}`: one of list, coordinators, show, who, send, "
-                                                 "new, when, watches, unwatch, save, unsave, folders, folder, move, "
-                                                 "alone")

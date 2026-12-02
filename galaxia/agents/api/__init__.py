@@ -7,7 +7,7 @@ Since step 22.4a it holds no code of its own: each name, and each of its modules
                                   version, "<major>.<minor>"
     the wire's types              protocols/agent_api.py's (AgentId, AgentNow, StartSpec, ...)
     the errors, EDIT, Application, COORDINATOR, plain    the model's (model/errors.py, ports.py, agent.py, plain.py)
-    client     protocols/agent_client.py: the platform's client of the agent service (`chosen`, SocketAgentAPI, ...)
+    client     service/client.py: the platform's client of the agent service (`chosen`, SocketAgentAPI, ...)
     loopback   protocols/loopback.py: AgentAPI through JSON, in one process
     daemon     service/files.py: where a home's agent service is, whether it runs, `stop`
     environment  service/environment.py: what ties a process to an agent, to leave out

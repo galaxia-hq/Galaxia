@@ -8,7 +8,7 @@ import { Bubble } from "./Bubble";
 import { turnsSeen } from "./store";
 import { currentOf, waitsOf } from "./view";
 import { Status, StoppedLine, Working } from "./Working";
-import type { ChatFeed, Opening } from "./types";
+import type { ChatFeed, Opening, Sender } from "./types";
 
 /** A turn that opens grows in (fl-in, features/chat/files-view.css) this long; the stored turn after it goes on from where it is. */
 export const GROW_MS = 320;
@@ -42,19 +42,21 @@ function growingFor(key: string, now = Date.now()): number | null {
 
 export interface Waiting {
   texts: string[];
+  /** who each is from (another actor's message, a watch's news), by its place in `texts`; none: the user's own */
+  senders: (Sender | null)[];
 }
 
 /** What waits for the agent's next step (view.ts's waitsOf): null for nothing. */
 export function waiting(feed: ChatFeed): Waiting | null {
-  const texts = waitsOf(feed).map((w) => w.text);
-  return texts.length ? { texts } : null;
+  const waits = waitsOf(feed);
+  return waits.length ? { texts: waits.map((w) => w.text), senders: waits.map((w) => w.sender ?? null) } : null;
 }
 
 export function Pending({ w }: { w: Waiting }) {
   return (
     <div className="fl-pending">
       {w.texts.map((text, i) => (
-        <Bubble key={i} text={text} title="Waiting for the agent's next step" />
+        <Bubble key={i} text={text} sender={w.senders[i]} title="Waiting for the agent's next step" />
       ))}
       <span className="lbl">Pending</span>
     </div>
@@ -80,7 +82,7 @@ export function OpenedTurn({ o, interrupting }: { o: Opening; interrupting: bool
   if (o.stopped)
     return (
       <div className={cls} style={grow ?? undefined}>
-        <Bubble text={o.text} title="Stopped in the terminal before the agent received it" />
+        <Bubble text={o.text} sender={o.sender} title="Stopped in the terminal before the agent received it" />
         <StoppedLine t={{ n: -1, text: o.text, stopped: o.stopped }} latest={true} />
         {w ? <Pending w={w} /> : null}
       </div>
@@ -88,7 +90,7 @@ export function OpenedTurn({ o, interrupting }: { o: Opening; interrupting: bool
   return (
     <>
       <div className={cls} style={grow ?? undefined}>
-        <Bubble text={o.text} title="Sent to the agent" />
+        <Bubble text={o.text} sender={o.sender} title="Sent to the agent" />
         {held ? (
           <div className="fl-pending">
             <span className="lbl">Not sent yet. Answer the question below first.</span>

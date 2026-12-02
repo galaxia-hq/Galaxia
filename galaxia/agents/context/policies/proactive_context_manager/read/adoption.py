@@ -78,9 +78,9 @@ class Adoption:
         ranked = [by_key[tuple(ranking_key)] for ranking_key in build["ranking"] if tuple(ranking_key) in by_key]
         ranked = [task for task in ranked if id(task) not in in_earlier_messages]
         parallel_mark = build["parallel_mark"]
-        hidden = self.get_hidden_sessions(conn, types, channel_id)
+        hidden, delivered = self.get_hidden_sessions(conn, types, channel_id), self.get_delivered(conn, types)
         others = [(other_channel, entry) for other_channel, entry in history.other_requests(conn, types, groups, tokenizer, channel_id,
-                                                            keep=lambda row: channel_of(row) not in hidden and self.is_user_request(row))
+                                                            keep=lambda row: channel_of(row) not in hidden and self.is_user_request(row, delivered))
                   if entry.row_id <= parallel_mark]
         tables.apply_cleaned_texts(conn, [entry for _, entry in others])
         laid_out = sections.build_sections(turns, tasks, ranked, earlier, others, turns_by_channel, channel_id, config, tokenizer,
