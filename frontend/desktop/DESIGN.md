@@ -171,11 +171,14 @@ A native view is drawn above the page's HTML, so anything the platform draws ove
   page counts that as nothing over it (frontend/compositor/src/features/apps/native.ts, while a drag of the page's own
   goes on). Until then it counted as covered, and the page was hidden under a still picture of it: a picture at the
   pane's new size came only some 300-400 ms after each change (`restill`), so all through a drag the pane showed an
-  older one -- cut short as the pane shrank, stretched, or with nothing past it as it grew. The panels' frames keep
-  their sizes while the pointer moves (frontend/compositor/src/core/page/held-frames.ts: a frame resized at every move
-  cost the platform's page every second or third frame), so the page is placed where its frame will be, its box's
-  place, stretched as much as the frame will have grown -- the Browser's screen stretches with its frame -- and stays so
-  as the frame takes its size, till its panel tells where the screen is now. Shown, the page doesn't
+  older one -- cut short as the pane shrank, stretched, or with nothing past it as it grew. Meanwhile the panels' frames
+  beside the bar are held larger than their panes, each panel laid out to what its pane shows of it
+  (frontend/compositor/src/features/layout/stretch.ts: a frame resized at every move made the platform's page wait for
+  it, every second frame of a drag): the page is placed from where its panel says it is, in the panel's pane -- its
+  place kept as far from the pane's edges, as much larger as the pane has grown since the panel told it (the Browser's
+  screen stretches with its pane) -- and clipped to the pane, so it follows the pane at each move without waiting for
+  the panel. (Frames held at their old sizes while the pointer moved, 2026-12-01 to 12-02, left a panel's content as it
+  was, with a band of its colour beside it, until the pointer stopped.) Shown, the page doesn't
   take the drag: the Mac sends a drag's moves and its release to the view the button went down in, the platform's
   page, wherever the pointer goes (checked with a real pointer, 2026-12-02: the page over the pane heard nothing). A
   picture of a covered page whose pane changes size (`restill`) is drawn at its own size, from the screen's top left,

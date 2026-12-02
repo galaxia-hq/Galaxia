@@ -5,10 +5,11 @@
 // page's own stylesheet lays them out.
 import { createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { followHeld, holdWhileMoving, letGoFrames } from "../../core/page/held-frames";
 import { followPress } from "../../core/page/press-drag";
 import { mountIn, type Mount } from "../../core/ui/mounts";
+import { leaves } from "./arrange";
 import { workPart } from "./cards";
+import { stretch } from "./stretch";
 import {
   drag,
   draggable,
@@ -158,7 +159,6 @@ export class Placer {
     this.laid = laid;
     this.watch(new Set([...fitted].map((id) => now.get(id)).filter((e): e is HTMLElement => !!e)));
     this.drawBars();
-    followHeld(); // (a bar dragged: its frames kept where they were, as their boxes move: core/page/held-frames.ts)
     this.hooks.placed?.();
   }
 
@@ -232,13 +232,6 @@ export class Placer {
     return (kid !== undefined && this.hooks.folds?.(b.split.key, kid)?.tip) || "Drag to expand chat";
   }
 
-  // the frames a bar's drag resizes: the work area's, but those of the panels as long as what they show (minimized:
-  // their frames as tall as their small forms ask, which they measure)
-  private frames(): HTMLIFrameElement[] {
-    const fitted = [...(this.laid?.fitted ?? [])].map((id) => this.placed.get(id)).filter((e) => !!e);
-    return [...this.work.querySelectorAll("iframe")].filter((f) => !fitted.some((e) => e.contains(f)));
-  }
-
   private barAt(i: number) {
     return this.laid ? this.laid.bars[i] || null : null;
   }
@@ -256,9 +249,7 @@ export class Placer {
   // release heard or not (followPress: let go over a native page of the desktop app, the window losing the keys). A kid
   // beside it that can be minimized (folds), dragged shorter than it says, minimized -- its sizes as they were before
   // the drag kept, to show it whole again so; dragged longer again, whole, as long as the pointer says. Double-clicked
-  // (Bars): its kids even. The panels' frames keep their sizes while the pointer moves, each taking its box's once it
-  // rests or the drag is over (core/page/held-frames.ts: a frame resized at every move cost the page every second or
-  // third frame); a kid minimized or shown whole, at once.
+  // (Bars): its kids even.
   private press(i: number, ev: PointerEvent): void {
     const b = this.barAt(i),
       e = this.barEls[i];
@@ -275,9 +266,15 @@ export class Placer {
       sizes: Size[] | null = null;
     e.classList.add("on");
     this.work.dataset.resizing = b.split.dir;
-    const frames = holdWhileMoving(() => this.frames());
+    // the frames beside the bar stretched for the drag (stretch.ts): the page never waiting for them as it goes
+    const side = (k: 0 | 1) =>
+      leaves(b.split.kids[at + k])
+        .filter((id) => !this.laid?.fitted.has(id)) // (minimized: as tall as its small form, which it measures)
+        .map((id) => this.placed.get(id))
+        .filter((el): el is HTMLElement => !!el)
+        .map((el) => ({ el, end: k === 1, grow: b.lengths[at + 1 - k] }));
+    let frames: ReturnType<typeof stretch> | null = stretch(b.split.dir, [...side(0), ...side(1)]);
     const move = (m: PointerEvent): void => {
-      frames.moving(); // (held as they are, before the move changes their boxes)
       const a = a0 + (row ? m.clientX : m.clientY) - from,
         want = [a, both - a];
       let now = this.barAt(i);
@@ -288,14 +285,16 @@ export class Placer {
           least = this.hooks.folds?.(key, kid)?.under ?? null;
         if (least === null || !this.hooks.fold) continue;
         if (!fit && want[k] < least) {
-          letGoFrames(); // (its frame as small as its small form asks)
+          frames?.end(); // (a kid minimized: the frames as their panes are from now on)
+          frames = null;
           if (whole && sizes) this.hooks.resized(key, whole, true); // (shown whole again, as it was)
           sizes = null;
           this.hooks.fold(key, kid, true);
           return;
         }
         if (fit && want[k] >= least + SLACK) {
-          letGoFrames();
+          frames?.end();
+          frames = null;
           this.hooks.fold(key, kid, false);
           now = this.barAt(i);
           if (!now || now.split.key !== key || now.split.sizes.some((z) => z.fit)) return;
@@ -305,9 +304,10 @@ export class Placer {
       if (!draggable(now.split, at)) return;
       sizes = drag(now.split, at, now.lengths, a - now.lengths[at]);
       this.hooks.resized(key, sizes, false);
+      frames?.follow();
     };
     const end = (): void => {
-      frames.end();
+      frames?.end();
       e.classList.remove("on");
       delete this.work.dataset.resizing;
       if (sizes) this.hooks.resized(key, sizes, true);

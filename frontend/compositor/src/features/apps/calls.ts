@@ -8,7 +8,7 @@
 import { CALLS, SYSTEM } from "@galaxia/protocol";
 import type { AppInfo, AppPane } from "./host";
 import { dragStart } from "./drag";
-import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
+import { desktop, laidOut, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
 import { openPopup } from "./popups";
 
 type Args = Record<string, unknown>;
@@ -51,7 +51,7 @@ export const ANSWERS: Record<string, Answer> = {
     if (!desktop()) throw new Error(`${p.app.label} shows no native page here: only in the desktop app`);
     const place = a.place as NativePlace | null;
     p.native = place && typeof place.target === "string" ? place : null;
-    p.nativeFor = { w: p.frame.clientWidth, h: p.frame.clientHeight };
+    p.nativeFor = laidOut(p.frame);
     if (p.native) nativePanes.add(p);
     else nativePanes.delete(p);
     nativeSoon();

@@ -323,3 +323,24 @@ describe("following a press (1.4)", () => {
     expect(f.sent.find((m) => m.reply === 14)).toEqual({ reply: 14, value: false });
   });
 });
+
+describe("what shows of a panel while a bar beside it is dragged", () => {
+  it("lays the panel's page out to it, where it shows in the frame; none: as the panel lays itself out", async () => {
+    const f = frame();
+    await f.Galaxia.connect();
+    const s = document.documentElement.style;
+    s.setProperty("width", "50%"); // (the panel's own, given back after)
+    f.push({ push: "visible", value: { w: 300.4, h: 200, endX: false, endY: true }, n: 7 });
+    expect([s.width, s.height, s.position, s.marginLeft]).toEqual(["300px", "200px", "relative", "0px"]);
+    expect(s.marginTop).toMatch(/calc\(.*100vh.*200px.*\)/); // (against the frame's bottom, at any size of the frame)
+    expect(s.getPropertyPriority("height")).toBe("important");
+    expect(calls(f, "_visible").at(-1)!.args).toEqual({ n: 7 }); // (said: the page may make the frame larger)
+    f.push({ push: "visible", value: { w: 280, h: 200, endX: true, endY: false }, n: 8 });
+    expect(s.marginLeft).toMatch(/calc\(.*100vw.*280px.*\)/);
+    expect(s.marginTop).toBe("0px");
+    f.push({ push: "visible", value: null, n: 9 });
+    expect([s.width, s.height, s.position, s.marginLeft, s.marginTop]).toEqual(["50%", "", "", "", ""]);
+    expect(calls(f, "_visible").at(-1)!.args).toEqual({ n: 9 });
+    s.removeProperty("width");
+  });
+});

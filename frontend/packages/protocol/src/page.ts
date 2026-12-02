@@ -20,7 +20,8 @@ export const MARK = 1;
 
 /** The kit's own calls of the page's: the panel's hello (`_hello`, its instance and what the page serves) and its
  * connection's id told (`_ready`); a key or a press it leaves to the page (`_key`, `_pressed`); a popup's (1.3); a
- * stream of the page's no longer wanted (`_close` {id}). */
+ * stream of the page's no longer wanted (`_close` {id}); what shows of it laid out to (`_visible` {n}: the push
+ * "visible"). */
 export const OPS = [
   "_hello",
   "_ready",
@@ -30,11 +31,24 @@ export const OPS = [
   "_popup_hover",
   "_popup_size",
   "_close",
+  "_visible",
 ] as const;
 
 /** What the page tells a panel on its own: its theme, the agent in focus, the group's actors, a native page's still
- * picture, the panel's mode (1.3), the room its buttons take at its top right, a popup's place or end, a popup opened. */
-export const PUSHES = ["theme", "selection", "actors", "still", "mode", "corner", "popup", "opened"] as const;
+ * picture, the panel's mode (1.3), the room its buttons take at its top right, a popup's place or end, a popup opened;
+ * what its pane shows of its frame while a bar beside it is dragged ({value: {w, h, endX, endY} | null, n}: the kit
+ * lays the panel's page out to it, and says so, `_visible` {n}). */
+export const PUSHES = [
+  "theme",
+  "selection",
+  "actors",
+  "still",
+  "mode",
+  "corner",
+  "popup",
+  "opened",
+  "visible",
+] as const;
 export type Push = (typeof PUSHES)[number];
 
 /** A panel's message to the page. */

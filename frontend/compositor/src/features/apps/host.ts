@@ -126,10 +126,9 @@ export class AppPane {
    * tier's ui.theme; the Monitor's cards). */
   private readonly themeNow = (): AgTheme => (this.agentPane || this.app.first_party ? paneTheme() : theme());
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates; and
-   * the frame's size as it was told it -- the size its panel had laid itself out at (features/apps/native.ts: the page
-   * stretched as much as the frame has grown since, till the panel tells where it is now). */
+   * where its panel was laid out as it told it (native.ts's laidOut: its frame's box, which its page is laid out to). */
   native: NativePlace | null = null;
-  nativeFor = { w: 0, h: 0 };
+  nativeFor = { x: 0, y: 0, w: 0, h: 0 };
   /** MINIMIZED, as the layout last said (`minimized`), and whether it can be; its small form's height. */
   private mini = false;
   private compactPx: number = COMPACT.first;
@@ -345,6 +344,18 @@ export class AppPane {
     this.push("released", {});
   }
 
+  /** What its pane shows of its frame (features/layout/stretch.ts: the frame held larger as a bar beside it is dragged),
+   * told its panel, which lays its page out to it (the kit's `showVisible`); none: as the panel lays itself out. Whether
+   * the panel heard it -- once it says so (false at once: no panel connected to tell). */
+  visible(v: { w: number; h: number; endX: boolean; endY: boolean } | null): Promise<boolean> {
+    if (!this.ready || !this.frame.contentWindow) return Promise.resolve(false);
+    const n = ++this.visibleTold;
+    this.push("visible", { value: v, n });
+    return new Promise((resolve) => this.visibleSaid.push([n, () => resolve(true)]));
+  }
+  private visibleTold = 0;
+  private visibleSaid: [number, () => void][] = []; // (each said once the panel says it has that one, or a later)
+
   private push(kind: string, body: Record<string, unknown>): void {
     if (!this.ready || !this.frame.contentWindow) return;
     this.frame.contentWindow.postMessage({ ag: MARK, push: kind, ...body }, this.app.origin);
@@ -425,6 +436,10 @@ export class AppPane {
         return null;
       case "_key":
         pageKey(a);
+        return null;
+      case "_visible": // the panel laid out to what its pane shows of it (visible)
+        for (const [, done] of this.visibleSaid.filter(([k]) => k <= Number(a.n))) done();
+        this.visibleSaid = this.visibleSaid.filter(([k]) => k > Number(a.n));
         return null;
       case "_drops": // (1.4) its panel takes drops now (galaxia.ui.onDrop)
         this.takesDrops = !!a.on;

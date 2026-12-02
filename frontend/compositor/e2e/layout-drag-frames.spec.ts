@@ -1,11 +1,11 @@
-// The panels' FRAMES HELD AT THEIR SIZES while a bar between them is dragged (core/page/held-frames.ts): a frame resized
-// is drawn by the page only once its own page has drawn itself at its new size, so a frame resized at every move of the
-// pointer cost the page every second or third frame of the drag. While the pointer moves, none is resized: each keeps
-// its size, where it was on the screen as its box grows or shrinks on its side toward the bar (Chat's pane under a
-// Notepad, the bar between them dragged up: Chat's frame stays put, its pane taller over it; the Notepad's stays at its
-// pane's top, cut short); its box clips it, and shows the frame's own colour past it. Once the pointer rests, and once
-// the drag is over, each frame is as large as its box.
-import type { FrameLocator, Locator, Page } from "@playwright/test";
+// A bar between panels dragged: each PANEL LAID OUT TO ITS PANE as the bar goes, the page never waiting for it
+// (features/layout/stretch.ts). Each frame beside the bar is made, once, as large as its pane can grow in the drag, and
+// its panel is told what its pane shows of it, which the panel kit lays the panel's page out to, there; so the frames
+// keep their sizes as the pointer moves -- a frame resized is one the page waits for -- and each panel follows its pane
+// all the same: Chat's conversation and its message box at the pane's size at each move, not left as they were with a
+// band of nothing beside them. Nothing of a pane shows but its panel: its frame covers it, clipped to it. Let go, each
+// frame takes its pane's size, and its panel lays itself out as before.
+import type { FrameLocator, Page } from "@playwright/test";
 import { expect, paneChat, test } from "./test";
 import { CLAUDE, open } from "./home";
 import { addNotepad } from "./task-home";
@@ -13,30 +13,40 @@ import { side } from "./sidebar";
 
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 type R = { x: number; y: number; w: number; h: number };
-type Look = {
-  t: number;
-  chat: R;
-  chatBox: R;
-  note: R;
-  noteBox: R;
-  boxColour: string;
-  frameColour: string;
-  clip: string;
-};
+type Look = { t: number; chat: R; chatBox: R; note: R; noteBox: R; clip: string };
 
-/** Each resize of a frame's page, when (ms since the epoch: the same clock in every process). */
-async function countResizes(frame: FrameLocator): Promise<void> {
+/** Each of a panel's own frames from now on: when (ms since the epoch, every process's clock), its window's size (its
+ * frame's), and where its page's root is laid out in it. */
+async function sizes(frame: FrameLocator): Promise<void> {
   await frame.locator(":root").evaluate(() => {
-    const w = window as unknown as { __resized: number[] };
+    const w = window as unknown as { __sizes: number[][]; __resized: number[] };
+    w.__sizes = [];
     w.__resized = [];
     addEventListener("resize", () => w.__resized.push(performance.timeOrigin + performance.now()));
+    const look = () => {
+      const r = document.documentElement.getBoundingClientRect();
+      w.__sizes.push([
+        performance.timeOrigin + performance.now(),
+        innerWidth,
+        innerHeight,
+        r.x,
+        r.y,
+        r.width,
+        r.height,
+      ]);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
   });
 }
-const resizes = (frame: FrameLocator): Promise<number[]> =>
-  frame.locator(":root").evaluate(() => (window as unknown as { __resized: number[] }).__resized);
+const sizesOf = (frame: FrameLocator) =>
+  frame.locator(":root").evaluate(() => {
+    const w = window as unknown as { __sizes: number[][]; __resized: number[] };
+    return { sizes: w.__sizes, resized: w.__resized };
+  });
 
-/** The page's look at each of its frames from now on (requestAnimationFrame): Chat's frame and its box, the Notepad's
- * frame and its box -- and the moves of the pointer, when. */
+/** The page's look at each of its frames from now on: Chat's frame and its box, the Notepad's frame and its box, and
+ * whether Chat's box clips its frame -- and the moves of the pointer with its button held, when. */
 async function watch(page: Page): Promise<void> {
   await page.evaluate(() => {
     const w = window as unknown as { __looks: Look[]; __moves: number[] };
@@ -60,9 +70,7 @@ async function watch(page: Page): Promise<void> {
         chatBox: r(chat.parentElement!),
         note: r(note),
         noteBox: r(note.parentElement!),
-        boxColour: getComputedStyle(chat.parentElement!).backgroundColor,
-        frameColour: getComputedStyle(chat).backgroundColor,
-        clip: getComputedStyle(chat.parentElement!).overflow,
+        clip: getComputedStyle(chat.parentElement!).overflowY,
       });
       requestAnimationFrame(look);
     };
@@ -75,13 +83,14 @@ const looks = (page: Page) =>
     return { __looks: w.__looks, __moves: w.__moves };
   });
 
-/** Two places the same, but for a fraction of a pixel. */
-const same = (a: R, b: R) => ["x", "y", "w", "h"].every((k) => Math.abs(a[k as keyof R] - b[k as keyof R]) < 0.5);
+const near = (a: number, b: number, by = 1) => Math.abs(a - b) < by;
+/** `f` covering all of `b`. */
+const covers = (f: R, b: R) =>
+  f.x <= b.x + 0.5 && f.y <= b.y + 0.5 && f.x + f.w >= b.x + b.w - 0.5 && f.y + f.h >= b.y + b.h - 0.5;
 /** The frame filling its box (Chat's: all of it; the Notepad's: all of its panel). */
-const fills = (f: R, b: R) =>
-  Math.abs(f.x - b.x) < 1 && Math.abs(f.w - b.w) < 1 && Math.abs(f.y + f.h - (b.y + b.h)) < 1;
+const fills = (f: R, b: R) => near(f.x, b.x) && near(f.w, b.w) && near(f.y, b.y) && near(f.h, b.h);
 
-test("a bar dragged: the panels' frames keep their sizes while the pointer moves, and take their boxes' once it rests or lets go", async ({
+test("a bar dragged: each panel laid out to its pane as the bar goes, its frame kept at one size meanwhile", async ({
   page,
 }) => {
   await open(page);
@@ -92,10 +101,10 @@ test("a bar dragged: the panels' frames keep their sizes while the pointer moves
   const chat = paneChat(page.locator("#pane-here")),
     note = notes(page).frameLocator("iframe");
   await expect(chat.locator("#main")).toBeVisible();
-  const bar: Locator = page.locator(".lay-bar.thick");
+  const bar = page.locator(".lay-bar.thick");
   await expect(bar).toHaveCount(1);
-  await countResizes(chat);
-  await countResizes(note);
+  await sizes(chat);
+  await sizes(note);
   await watch(page);
   const b = (await bar.boundingBox())!,
     x = b.x + b.width / 2,
@@ -103,47 +112,67 @@ test("a bar dragged: the panels' frames keep their sizes while the pointer moves
   await page.mouse.move(x, y);
   await page.waitForTimeout(100); // (its looks begun)
   await page.mouse.down();
-  // dragged 60 px up in steps, a move as soon as the last is made: Chat's pane taller, the Notepad's shorter
-  await page.mouse.move(x, y - 60, { steps: 12 });
+  await page.waitForTimeout(300); // (the frames beside the bar made larger, once each panel lays itself out to its pane)
+  // dragged 60 px up, a move at a time, each a moment after the last as a hand's: Chat's pane taller (below the bar:
+  // its frame held against its bottom), the Notepad's shorter (above it: against its top)
+  for (let i = 1; i <= 12; i++) {
+    await page.mouse.move(x, y - 5 * i);
+    await page.waitForTimeout(16);
+  }
   const moved = await looks(page);
-  // at rest, still pressed: every frame as large as its box
-  await page.waitForTimeout(400);
-  const rested = (await looks(page)).__looks.at(-1)!;
-  expect(fills(rested.chat, rested.chatBox), JSON.stringify(rested)).toBe(true);
-  expect(fills(rested.note, rested.noteBox), JSON.stringify(rested)).toBe(true);
-  await page.mouse.move(x, y - 80, { steps: 4 });
+  const during = { chat: await sizesOf(chat), note: await sizesOf(note) };
   await page.mouse.up();
   await expect(page.locator(".work[data-resizing]")).toHaveCount(0);
+  await page.waitForTimeout(300);
 
-  // while the pointer moved, no frame resized -- the moves a burst, each well within the rest's time of the one before
-  // (a moment between two moves longer than a hand's -- a slow machine's -- left out: the pointer may have rested there)
   const moves = moved.__moves,
-    first = moves[0];
+    first = moves[0],
+    last = moves.at(-1)!;
   expect(moves.length).toBeGreaterThanOrEqual(10);
-  const moving = (t: number) => {
-    const i = moves.findIndex((m) => m >= t);
-    return i > 0 && moves[i] - moves[i - 1] < 50;
-  };
-  const during = async (frame: FrameLocator) => (await resizes(frame)).filter(moving);
-  expect(await during(chat)).toEqual([]);
-  expect(await during(note)).toEqual([]);
-  // ... each where it was on the screen, its box moving round it: Chat's taller at its top over it, the Notepad's
-  // shorter at its bottom, cutting it short -- the box clipping its frame, in its frame's colour past it
+  const going = moved.__looks.filter((l) => l.t > first && l.t <= last);
+  expect(going.length).toBeGreaterThan(0);
   const before = moved.__looks.filter((l) => l.t < first).at(-1)!;
-  const held = moved.__looks.filter((l) => moving(l.t));
-  expect(held.length).toBeGreaterThan(0);
-  // (the looks a slow engine took while the moves came: the boxes moved some way, at least)
-  expect(Math.max(...held.map((l) => l.chatBox.h))).toBeGreaterThan(before.chatBox.h + 5);
-  expect(Math.min(...held.map((l) => l.noteBox.h))).toBeLessThan(before.noteBox.h - 5);
-  for (const l of held) {
-    expect(same(l.chat, before.chat), JSON.stringify([l, before])).toBe(true);
-    expect(same(l.note, before.note), JSON.stringify([l, before])).toBe(true);
+  expect(going.at(-1)!.chatBox.h).toBeGreaterThan(before.chatBox.h + 20);
+  // as the pointer went, each frame larger than its pane, covering it, clipped to it: nothing of the pane but the panel
+  for (const l of going) {
+    expect(covers(l.chat, l.chatBox) && covers(l.note, l.noteBox), JSON.stringify(l)).toBe(true);
+    expect(l.chat.h).toBeGreaterThan(l.chatBox.h);
     expect(l.clip).toBe("clip");
-    expect(l.boxColour).toBe(l.frameColour);
   }
-  // let go: each frame as large as its box again
+  // ... its size the same throughout: no frame resized as the pointer moved (the page waits for a frame resized)
+  for (const f of [during.chat, during.note]) expect(f.resized.filter((t) => t > first && t <= last)).toEqual([]);
+  // ... and each panel laid out to its pane at sizes between, where its pane shows it: at each of its frames as the
+  // pointer went, its root as large as its pane was at some frame of the page's then, and at the pane's place on the
+  // screen (the frame's place, and the root's in it) -- one of the pane's sizes as the page drew it, not the clocks of
+  // two documents compared (WebKit's frames' differ)
+  const shown = (name: string, s: number[][], which: "chat" | "note") => {
+    const at = s.filter(([t]) => t > first && t <= last + 40),
+      pane = moved.__looks.filter((l) => l.t > first - 40);
+    expect(at.length, name).toBeGreaterThan(0);
+    for (const [t, , , rx, ry, rw, rh] of at) {
+      const fits = pane.some((l) => {
+        const f = l[which],
+          b = l[which === "chat" ? "chatBox" : "noteBox"];
+        return near(rh, b.h, 1.5) && near(rw, b.w, 1.5) && near(f.x + rx, b.x, 1.5) && near(f.y + ry, b.y, 1.5);
+      });
+      expect(fits, `${name} at ${Math.round(t - first)} ms: its root ${rw} x ${rh} at ${rx}, ${ry}`).toBe(true);
+    }
+    expect(new Set(at.map((v) => Math.round(v[6]))).size, name).toBeGreaterThanOrEqual(3);
+  };
+  shown("Chat", during.chat.sizes, "chat");
+  shown("the Notepad", during.note.sizes, "note");
+  // let go: each frame as large as its pane again, its panel laid out as it lays itself out (told nothing of the kind)
   const end = (await looks(page)).__looks.at(-1)!;
   expect(fills(end.chat, end.chatBox), JSON.stringify(end)).toBe(true);
   expect(fills(end.note, end.noteBox), JSON.stringify(end)).toBe(true);
-  expect(end.clip).not.toBe("clip");
+  for (const [f, r] of [
+    [chat, end.chat],
+    [note, end.note],
+  ] as const) {
+    const now = (await sizesOf(f)).sizes.at(-1)!;
+    expect(near(now[1], r.w) && near(now[2], r.h), JSON.stringify([now, r])).toBe(true);
+    expect(await f.locator(":root").evaluate((h) => (h as HTMLElement).style.cssText)).not.toMatch(
+      /width|height|margin/,
+    );
+  }
 });

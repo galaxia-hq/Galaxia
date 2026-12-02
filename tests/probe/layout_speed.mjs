@@ -183,8 +183,9 @@ async function round(url) {
       await page.mouse.up();
     }
     // the pane beside closed (its ×, in its Chat's head), then a in a tab of its own: two tabs, switched between (the
-    // click made again if it was not taken: the panels' frames take their panes' sizes as the drag ends -- held at their
-    // own while it went: core/page/held-frames.ts -- and one made as Chat's is laid out anew can miss its ×)
+    // click made again if it was not taken: a frame beside a bar takes its pane's size again as the drag ends --
+    // larger while it went: features/layout/stretch.ts -- and a click placed as Chat's page is laid out anew in it can
+    // miss its ×)
     const beside = page.locator("#panes > .pane").nth(1);
     await taken(
       () =>

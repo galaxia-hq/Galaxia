@@ -499,6 +499,35 @@ function applyTheme(t) {
   for (const [k, v] of Object.entries(t.vars || {})) root.style.setProperty(k, v);
 }
 
+// WHAT SHOWS OF THE PANEL while a bar beside it is dragged (the page's features/layout/stretch.ts): its frame held larger
+// than its pane, so the page needn't wait for it at each move, and its pane showing part of it -- the panel laid out to
+// that part, at its place in the frame: the page's root that large, there (against the frame's end where its pane
+// grows and shrinks at its start, `endX`/`endY`), what is placed within the page placed within it. Its place in the
+// frame is the frame's own size less the part's (100vw, 100vh), so it stays right as the frame takes its pane's size.
+// None: as the panel lays itself out.
+const VISIBLE = ["position", "width", "height", "margin-left", "margin-top", "contain"];
+let visibleWas = null; // (the root's own style of each, given back)
+function showVisible(v) {
+  const s = document.documentElement.style;
+  if (!v) {
+    if (visibleWas) for (const k of VISIBLE) visibleWas[k] ? s.setProperty(k, ...visibleWas[k]) : s.removeProperty(k);
+    visibleWas = null;
+    return;
+  }
+  if (!visibleWas)
+    visibleWas = Object.fromEntries(
+      VISIBLE.map((k) => [k, s.getPropertyValue(k) ? [s.getPropertyValue(k), s.getPropertyPriority(k)] : null]),
+    );
+  const w = Math.round(Number(v.w) || 0),
+    h = Math.round(Number(v.h) || 0);
+  s.setProperty("position", "relative", "important");
+  s.setProperty("contain", "layout", "important");
+  s.setProperty("width", `${w}px`, "important");
+  s.setProperty("height", `${h}px`, "important");
+  s.setProperty("margin-left", v.endX ? `calc(100vw - ${w}px)` : "0px", "important");
+  s.setProperty("margin-top", v.endY ? `calc(100vh - ${h}px)` : "0px", "important");
+}
+
 window.addEventListener("message", (ev) => {
   if (ev.source !== window.parent || ev.origin !== HOST) return;
   const m = ev.data;
@@ -540,6 +569,10 @@ window.addEventListener("message", (ev) => {
       break;
     case "released": // (1.4) the button let go where the frame never heard it: every press followed ended
       endPresses();
+      break;
+    case "visible":
+      showVisible(m.value || null);
+      post({ op: "_visible", args: { n: m.n } }); // (shown so: the page may hold the frame larger now)
       break;
   }
 });

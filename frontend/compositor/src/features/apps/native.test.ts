@@ -28,7 +28,7 @@ function pane(): AppPane {
   };
   return {
     native: { target: "t1", x: 0, y: 0, w: 400, h: 300, covered: false },
-    nativeFor: { w: 400, h: 300 },
+    nativeFor: { x: 0, y: 0, w: 400, h: 300 },
     frame: f,
     app: { name: "browser" },
     instance: { id: "i1" },
@@ -223,9 +223,12 @@ describe("native pages' look", () => {
     const iframe = document.createElement("iframe");
     work.append(iframe);
     document.body.append(work);
-    for (const [k, v] of Object.entries({ clientLeft: 0, clientTop: 0, clientWidth: 400, clientHeight: 300 }))
+    for (const [k, v] of Object.entries({ clientLeft: 0, clientTop: 0, clientWidth: 400, clientHeight: 300 })) {
       Object.defineProperty(iframe, k, { value: v });
+      Object.defineProperty(work, k, { value: v }); // (the frame's box: all of it the frame)
+    }
     iframe.getBoundingClientRect = () => ({ left: 0, top: 0 }) as DOMRect;
+    work.getBoundingClientRect = () => ({ left: 0, top: 0 }) as DOMRect;
     iframe.checkVisibility = () => true;
     let passing = false; // the frame letting the pointer by (place.css's .work[data-resizing] iframe)
     const computed = window.getComputedStyle;
@@ -270,50 +273,55 @@ describe("native pages' look", () => {
     expect(out).toBe(true);
   });
 
-  it("follows its frame's box as a bar is dragged, the frame held at its size, and as the frame takes it, till the panel tells where it goes", async () => {
+  it("follows its panel's box -- its frame stretched larger as a bar beside it is dragged -- before its panel tells where the page goes now", async () => {
     const { nativePanes, nativeSoon } = await import("./native");
-    const { holdFrames, followHeld, letGoFrames } = await import("../../core/page/held-frames");
-    // a panel's box 400 x 340 at (100, 50), its frame all of it; the panel's page laid over all of its frame but a bar
-    // 40 px tall at its top
-    let box = { left: 100, top: 50, width: 400, height: 340 };
+    // a panel's box 400 x 340 at (100, 50), its frame all of it; the panel's page laid over all of it but a bar 40 px
+    // tall at its top
+    let box = { left: 100, top: 50, width: 400, height: 340 },
+      frameBox = box;
     const panel = document.createElement("section"),
       iframe = document.createElement("iframe");
     panel.append(iframe);
     document.body.append(panel);
     const r = (b: typeof box) => ({ ...b, right: b.left + b.width, bottom: b.top + b.height }) as DOMRect;
     panel.getBoundingClientRect = () => r(box);
-    iframe.getBoundingClientRect = () =>
-      r(
-        iframe.style.width
-          ? { ...box, width: parseFloat(iframe.style.width), height: parseFloat(iframe.style.height) }
-          : box,
-      );
-    Object.defineProperty(iframe, "clientWidth", { get: () => iframe.getBoundingClientRect().width });
-    Object.defineProperty(iframe, "clientHeight", { get: () => iframe.getBoundingClientRect().height });
+    Object.defineProperty(panel, "clientWidth", { get: () => box.width });
+    Object.defineProperty(panel, "clientHeight", { get: () => box.height });
+    iframe.getBoundingClientRect = () => r(frameBox);
+    Object.defineProperty(iframe, "clientWidth", { get: () => frameBox.width });
+    Object.defineProperty(iframe, "clientHeight", { get: () => frameBox.height });
     iframe.checkVisibility = () => true;
     document.elementFromPoint = () => iframe;
+    const { laidOut } = await import("./native");
     const p = pane();
     Object.assign(p, { frame: iframe, native: { target: "t1", x: 0, y: 40, w: 400, h: 300, covered: false } });
+    p.nativeFor = laidOut(iframe);
     const at = () => (placed.at(-1) as { x: number; y: number; w: number; h: number }[])[0];
     try {
       nativePanes.add(p);
       nativeSoon();
       frame();
       expect(at()).toMatchObject({ x: 100, y: 90, w: 400, h: 300 });
-      holdFrames([iframe]); // a bar beside it pressed, and moved: the box 60 px wider at its right
-      box = { ...box, width: 460 };
-      followHeld();
+      // a bar at its left pressed: its frame made 200 px wider, held against the box's right (stretch.ts), its panel
+      // laid out to the box, where it shows (the kit): told so, at the frame's new place
+      frameBox = { ...box, left: -100, width: 600 };
+      p.native = { ...p.native!, x: 200 };
+      p.nativeFor = laidOut(iframe);
       frame();
-      expect(at()).toMatchObject({ x: 100, y: 90, w: 460, h: 300 }); // (the frame still 400 wide)
-      letGoFrames(); // the pointer at rest: the frame as wide as its box, its panel not yet told
+      expect(at()).toMatchObject({ x: 100, y: 90, w: 400, h: 300 });
+      // the bar moved 60 px left: the box wider at its left, the panel not yet told
+      box = { ...box, left: 40, width: 460 };
       frame();
-      expect(at()).toMatchObject({ x: 100, y: 90, w: 460, h: 300 });
-      p.native = { ...p.native!, w: 460 }; // the panel's word, at its new size
-      p.nativeFor = { w: 460, h: 340 };
+      expect(at()).toMatchObject({ x: 40, y: 90, w: 460, h: 300 });
+      // let go: the frame its box again, the panel not yet told; then told
+      frameBox = box;
       frame();
-      expect(at()).toMatchObject({ x: 100, y: 90, w: 460, h: 300 });
+      expect(at()).toMatchObject({ x: 40, y: 90, w: 460, h: 300 });
+      p.native = { ...p.native!, x: 0, w: 460 };
+      p.nativeFor = laidOut(iframe);
+      frame();
+      expect(at()).toMatchObject({ x: 40, y: 90, w: 460, h: 300 });
     } finally {
-      letGoFrames();
       panel.remove();
     }
   });
