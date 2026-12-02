@@ -21,8 +21,9 @@ import os
 import sqlite3
 import threading
 import time
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from galaxia.agents.model.plain import is_object
 from galaxia.agents import harnesses
 from galaxia.agents.store import agents as kept_agents
 from galaxia.agents.store import agent_records
@@ -42,7 +43,7 @@ class Feed:
         self.lock = threading.Lock()
         self.cwds: Dict[Tuple[str, str], Optional[str]] = {}
         self.harnesses: Dict[Tuple[str, str], Optional[str]] = {}
-        self.scripts: Dict[str, dict] = {}            # a script call's part, by its id
+        self.scripts: Dict[str, Dict[str, Any]] = {}            # a script call's part, by its id
 
     def dbs(self) -> List[Tuple[str, Optional[str]]]:
         """[(database, its group: None for the home's one)]."""
@@ -109,7 +110,7 @@ class Feed:
             conn.close()
 
     def read_before(self, db: str, group: Optional[GroupId], channel: str, before: int, types: Sequence[str],
-                    limit: int) -> List[dict]:
+                    limit: int) -> List[Dict[str, Any]]:
         """One agent's newest rows of some types before row `before`, newest first (`limit` at most): what a source
         looks back for -- the answer whose results came while it was not following."""
         try:
@@ -129,7 +130,7 @@ class Feed:
                                 f"row_id < ? AND event_type_id IN ({marks}) ORDER BY row_id DESC LIMIT ?",
                                 (channel, before, *ids.values(), limit)).fetchall()
             places = placement.of(conn) if group is None else None
-            out = []
+            out: List[Dict[str, Any]] = []
             for r in rows:
                 properties = {c[2:]: r[c] for c in props if r[c] is not None}
                 ch = str(properties.pop("channel", "") or "")
@@ -139,7 +140,7 @@ class Feed:
         finally:
             conn.close()
 
-    def read(self, db: str, group: Optional[GroupId], after: int, types: Sequence[str], limit: int) -> Tuple[List[dict], int]:
+    def read(self, db: str, group: Optional[GroupId], after: int, types: Sequence[str], limit: int) -> Tuple[List[Dict[str, Any]], int]:
         try:
             conn = self._open(db)
         except sqlite3.Error:
@@ -157,7 +158,7 @@ class Feed:
                                 f"({marks}) ORDER BY row_id LIMIT ?", (after, *ids.values(), limit)).fetchall()
             last = rows[-1]["row_id"] if len(rows) >= limit else query.high_water(conn)
             places = placement.of(conn) if group is None else None
-            out = []
+            out: List[Dict[str, Any]] = []
             for r in rows:
                 properties = {c[2:]: r[c] for c in props if r[c] is not None}
                 channel = str(properties.pop("channel", "") or "")
@@ -167,7 +168,7 @@ class Feed:
         finally:
             conn.close()
 
-    def _cwd(self, conn, db: str, channel: str, given: Optional[str]) -> Optional[str]:
+    def _cwd(self, conn: sqlite3.Connection, db: str, channel: str, given: Optional[str]) -> Optional[str]:
         key = (db, channel)
         with self.lock:
             if given:
@@ -184,9 +185,9 @@ class Feed:
             self.cwds[key] = got
         return got
 
-    def _harness(self, conn, db: str, channel: str, typ: str, payload) -> Optional[str]:
+    def _harness(self, conn: sqlite3.Connection, db: str, channel: str, typ: str, payload: Any) -> Optional[str]:
         key = (db, channel)
-        if typ == "model_call" and isinstance(payload, dict) and payload.get("harness"):
+        if typ == "model_call" and is_object(payload) and payload.get("harness"):
             with self.lock:
                 self.harnesses[key] = payload["harness"]
         with self.lock:
@@ -197,17 +198,17 @@ class Feed:
             self.harnesses[key] = got
         return got
 
-    def _event(self, conn, db: str, r, typ: str, channel: str, properties: dict, group: Optional[GroupId]) -> dict:
+    def _event(self, conn: sqlite3.Connection, db: str, r: sqlite3.Row, typ: str, channel: str, properties: Dict[str, Any], group: Optional[GroupId]) -> Dict[str, Any]:
         raw, text = r["payload_json"], r["text"]
         record = typ in agent_log.RECORDS or typ in agent_log.APP_RECORDS or "." in typ
         payload = agent_log.parsed(raw) if record else None
         harness = self._harness(conn, db, channel, typ, payload)
         parts = [] if record else view_parts.parts(typ, raw, text, None, harness, properties.get("kind"))
-        if typ == "reply_part" and isinstance(payload, dict):
+        if typ == "reply_part" and is_object(payload):
             parts = view_parts.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")),
                                      payload.get("text"), None, harness)
         cwd = self._cwd(conn, db, channel, properties.get("cwd") if isinstance(properties.get("cwd"), str) else None)
-        out = {"db": db, "row": r["row_id"], "type": typ, "at": agent_log.seconds(r["inserted_at"]), "agent": channel,
+        out: Dict[str, Any] = {"db": db, "row": r["row_id"], "type": typ, "at": agent_log.seconds(r["inserted_at"]), "agent": channel,
                "group": group, "cwd": cwd, "harness": harness, "properties": properties, "parts": parts,
                "payload": payload}
         rules = harnesses.get(kept_agents.harness_of(harness))

@@ -24,9 +24,10 @@ database, those of the agents whose latest `group` record names it (placement.py
 record (the hook's, the harness's, the platform's, the runtime's, an app's). A group with no database: {"error"}, as
 the other reads of events answer it (log.py's NOTHING_YET where it has stored nothing yet)."""
 
+import sqlite3
 import json
 import re
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from galaxia.agents import harnesses
 from galaxia.agents.store import agent_records
@@ -36,6 +37,7 @@ from galaxia.agents.view import parts as view_parts
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.store import db as store
 from galaxia.agents.model.agent import GroupId
+from galaxia.agents.model.plain import as_list
 
 from . import calls as readings
 
@@ -47,7 +49,7 @@ AROUND = 90                 # the characters `find` keeps on either side of a ma
 MOST_ROWS = 200_000         # the most rows one request may pick
 
 
-def _which(conn, group: GroupId, agent: Optional[str], column: str = f"e.{CHANNEL}") -> Tuple[str, list]:
+def which_rows(conn: sqlite3.Connection, group: GroupId, agent: Optional[str], column: str = f"e.{CHANNEL}") -> Tuple[str, List[Any]]:
     """(" AND ...", its args): the named agent's rows alone; with none, in the home's one database, the group's
     (data.members) -- ("", []) for every channel of a database the group has to itself."""
     if agent is not None:
@@ -58,7 +60,7 @@ def _which(conn, group: GroupId, agent: Optional[str], column: str = f"e.{CHANNE
     return f" AND ifnull({column}, '') IN ({', '.join('?' * len(mine))})", sorted(mine)
 
 
-def _no_database(group: GroupId) -> dict:
+def _no_database(group: GroupId) -> Dict[str, Any]:
     return {"error": f"no database for gatherer {group!r}"}
 
 
@@ -86,7 +88,7 @@ def events(group: GroupId, agent: Optional[str] = None, after: int = 0, limit: i
         if not agent_log.channels_kept(conn):
             return dict(agent_log.NOTHING_YET)
         limit, preview = max(1, int(limit)), max(0, int(preview))
-        which, mine = _which(conn, group, agent)
+        which, mine = which_rows(conn, group, agent)
         where, args = f"e.row_id > ? AND e.{CHANNEL} IS NOT NULL AND {agent_log.NOT_RECORD}{which}", [after, *mine]
         # a user message as ag stored it cleaned -- the harness's wrapper around it taken off -- where it has
         cleaned = "cleaned_messages" in agent_log.tables(conn)
@@ -132,11 +134,11 @@ def find(group: GroupId, query: str, agent: Optional[str] = None, around: int = 
         limit, around = max(1, int(limit)), max(0, int(around))
         like = "%" + re.sub(r"([\\%_])", r"\\\1", q) + "%"
         words = "CASE WHEN e.text IS NULL OR e.text = '' THEN e.payload_json ELSE e.text END"
-        which, mine = _which(conn, group, agent)
+        which, mine = which_rows(conn, group, agent)
         where, args = f"e.{CHANNEL} IS NOT NULL AND {agent_log.NOT_RECORD} AND {words} LIKE ? ESCAPE '\\'{which}", [like, *mine]
         rows = conn.execute(f"SELECT e.row_id, e.text, e.payload_json FROM events e WHERE {where} ORDER BY e.row_id LIMIT ?",
                             (*args, limit + 1)).fetchall()
-        hits = []
+        hits: List[Dict[str, Any]] = []
         for r in rows[:limit]:
             words = r["text"] if r["text"] else agent_log.readable(r["payload_json"]) or r["payload_json"] or ""
             at = words.lower().find(q.lower())
@@ -154,12 +156,14 @@ def find(group: GroupId, query: str, agent: Optional[str] = None, around: int = 
 def rows(picked: Any) -> List[int]:
     """The rows picked, sorted, each once: given each as a number, or a run of them as [first, last]. Refused: none,
     one not a row, more than MOST_ROWS."""
-    got, n = set(), 0
-    given: List[Any] = picked if isinstance(picked, list) else []
+    got: Set[int] = set()
+    n = 0
+    given: List[Any] = as_list(picked) or []
     for r in given:
         try:
             one: Any = r                             # (read as it was given: a row, or a run [first, last])
-            a, b = (int(one[0]), int(one[1])) if isinstance(r, list) and len(r) == 2 else (int(one), int(one))
+            pair = as_list(one)
+            a, b = (int(pair[0]), int(pair[1])) if pair is not None and len(pair) == 2 else (int(one), int(one))
         except (TypeError, ValueError):
             raise Refused("rows are the events' row numbers, or [first, last] runs of them") from None
         n += max(0, b - a + 1)
@@ -182,9 +186,9 @@ def runs(rows: List[int]) -> List[List[int]]:
     return out
 
 
-def _fetch(conn, rows: List[int]) -> list:
+def _fetch(conn: sqlite3.Connection, rows: List[int]) -> List[Any]:
     """The events with these rows that belong to a channel, as stored, oldest first."""
-    got = []
+    got: List[Any] = []
     for i in range(0, len(rows), 900):                       # SQLite's limit on the ?s of one statement
         chunk = rows[i:i + 900]
         got += conn.execute(
@@ -205,7 +209,7 @@ def stored(group: GroupId, picked: Any) -> List[Dict[str, Any]]:
         got = _fetch(conn, wanted)
     finally:
         conn.close()
-    events = []
+    events: List[Dict[str, Any]] = []
     for r in got:
         try:
             payload = json.loads(r["payload_json"]) if r["payload_json"] else None

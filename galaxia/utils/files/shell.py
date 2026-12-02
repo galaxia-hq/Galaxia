@@ -54,7 +54,7 @@ def _segments(command: str):
     return [(w, op) for w, op in segs if w]
 
 
-def _resolve(path: str, cwd: str) -> str:
+def resolve_path(path: str, cwd: str) -> str:
     path = os.path.expanduser(path)
     return os.path.normpath(path if os.path.isabs(path) or not cwd else os.path.join(cwd, path))
 
@@ -74,7 +74,7 @@ def _path(word: str, cwd: Optional[str]) -> Optional[str]:
     Asked before it is resolved, which would make `$S/../x` plain `x`."""
     if "$" in word or (cwd is None and not os.path.isabs(os.path.expanduser(word))):
         return None
-    return _resolve(word, cwd or "")
+    return resolve_path(word, cwd or "")
 
 
 def _among(path: str, named: List[str]) -> bool:
@@ -294,7 +294,7 @@ def shell_reads(command: str, output: str, cwd: str):
                     continue
                 m = GREP_PATH_LINE.match(t)
                 if m and u["cwd"] is not None:
-                    p = _resolve(m.group(1), u["cwd"])
+                    p = resolve_path(m.group(1), u["cwd"])
                     if _among(p, named):
                         found.append((p, "hit", int(m.group(2)), m.group(3)))
             continue
@@ -347,7 +347,7 @@ def _heredocs(command: str):
 PARSED_KEPT = 4096        # the commands whose reading is kept (`_parsed`): a few MB at most
 
 
-def _simple_commands(command: str):
+def simple_commands(command: str) -> Optional[List[Tuple[List[str], List[Tuple[str, str]]]]]:
     """A shell command's simple commands, in order: (words, redirections [(op, target)]), heredoc
     bodies standing as their text; None when it cannot be read. Fresh lists each time, the caller's to change."""
     got = _parsed(command)
@@ -356,7 +356,7 @@ def _simple_commands(command: str):
 
 @functools.lru_cache(maxsize=PARSED_KEPT)
 def _parsed(command: str):
-    """`_simple_commands`, as tuples, kept: a command's reading never changes, and a view of an actor reads every
+    """`simple_commands`, as tuples, kept: a command's reading never changes, and a view of an actor reads every
     command it ran again each time it is made (shlex, the most of that time on a long one)."""
     cmds = _read_commands(command)
     return None if cmds is None else tuple((tuple(words), tuple(redirs)) for words, redirs in cmds)
@@ -450,7 +450,7 @@ def read_only(command: str) -> bool:
     outer, inner = got
     if not all(read_only(c) for c in inner):
         return False
-    cmds = _simple_commands(outer)
+    cmds = simple_commands(outer)
     if cmds is None:
         return False
     for words, redirs in cmds:
@@ -640,7 +640,7 @@ def shell_changes(command: str, cwd: str):
     did: a script, or a command that also ran something else, is a command as well. A path may be a
     pattern (`sed -i ... *.py`): what the shell made of it is not known here; one that is not known
     at all (a variable the command did not set) is left out."""
-    cmds = _simple_commands(command)
+    cmds = simple_commands(command)
     if cmds is None:
         return [], False
     out, pure, env = [], True, {}
@@ -723,7 +723,7 @@ GIT_TAKES = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace", "-
 def runs_git(command: str) -> bool:
     """Whether a shell command runs git so as to change a checkout's files: a pull, a merge, a checkout ... (GIT_CHANGES),
     `gh pr checkout` too -- the files git writes then are the repository's, not the command's own work."""
-    for words, _ in _simple_commands(command) or []:
+    for words, _ in simple_commands(command) or []:
         words = [w.strip("()") for w in words]           # (cd x && git pull)
         while words and (ASSIGNMENT.fullmatch(words[0]) or words[0] in ("env", "command", "time", "nohup")):
             words = words[1:]                            # GIT_EDITOR=true git merge ...
@@ -748,7 +748,7 @@ def worktrees_added(command: str, cwd: str) -> List[str]:
     and git's -C followed, the variables it sets filled in) -- the files git checks out there are the repository's,
     not the command's own work. One not known (a variable it didn't set) is left out."""
     out, env = [], {}
-    for words, _ in _simple_commands(command) or []:
+    for words, _ in simple_commands(command) or []:
         words = [w.strip("()") for w in words]           # (cd x && git worktree add ...)
         if words and all(ASSIGNMENT.fullmatch(w) for w in words):   # WT=../x
             for w in words:

@@ -9,8 +9,9 @@ its harness's class (`parts`), the only place a harness's format is read for any
 """
 
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
+from galaxia.agents.model.plain import is_list, is_object
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind, USERS
 from galaxia.agents.harnesses.base import output_of as _output
@@ -43,19 +44,19 @@ ROLES = {event_types.USER_MESSAGE: "user", event_types.AGENT_MESSAGE: "assistant
          event_types.TOOL_CALL: "assistant", event_types.TOOL_OUTPUT: "user"}
 
 
-def clip(value, chars: int = TEXT_CHARS):
+def clip(value: Any, chars: int = TEXT_CHARS) -> Any:
     """`value` with every string in it at most `chars` long: a tool's input, as the page shows it."""
     if isinstance(value, str):
         return value if len(value) <= chars else value[:chars] + f"\n… ({len(value) - chars:,} more characters)"
-    if isinstance(value, list):
+    if is_list(value):
         return [clip(v, chars) for v in value]
-    if isinstance(value, dict):
+    if is_object(value):
         return {k: clip(v, chars) for k, v in value.items()}
     return value
 
 
 def parts(event_type: Optional[str], payload_json: Optional[str], text: Optional[str],
-          chars: Optional[int] = TEXT_CHARS, harness: Optional[str] = None, kind: Optional[str] = None) -> List[dict]:
+          chars: Optional[int] = TEXT_CHARS, harness: Optional[str] = None, kind: Optional[str] = None) -> List[Dict[str, Any]]:
     """An event as the transcript shows it, whatever harness wrote it: its parts, each one of
         {"kind": "text", "role": user/assistant/system, "text"}
         {"kind": "thinking", "text"}                ("" when it is encrypted)
@@ -91,7 +92,7 @@ def parts(event_type: Optional[str], payload_json: Optional[str], text: Optional
     else:
         read = _read(h, p, kind)
         out = [v for x in read for v in _view(x, role)]
-        if not out and isinstance(p, dict) and isinstance(p.get("content"), list):
+        if not out and is_object(p) and is_list(p.get("content")):
             out = _blocks_view(p["content"], "system" if p.get("role") in ("system", "developer") else role)
         if not out:                          # a format this does not read: its words, as its type says
             words = text or agent_log.readable(payload_json)
@@ -107,9 +108,9 @@ def parts(event_type: Optional[str], payload_json: Optional[str], text: Optional
     return out
 
 
-def _read(h: Optional["harnesses.Harness"], payload, kind: Optional[str] = None) -> List["harnesses.Part"]:
+def _read(h: Optional["harnesses.Harness"], payload: Any, kind: Optional[str] = None) -> List["harnesses.Part"]:
     """A stored piece as `h`'s rules read it on its own ([] where there are none, or it is no piece of theirs)."""
-    if h is None or not isinstance(payload, dict):
+    if h is None or not is_object(payload):
         return []
     try:
         return h.read_one(payload, kind)
@@ -117,18 +118,19 @@ def _read(h: Optional["harnesses.Harness"], payload, kind: Optional[str] = None)
         return []
 
 
-def _reading(x: "harnesses.Part") -> dict:
+def _reading(x: "harnesses.Part") -> Dict[str, Any]:
     """What a harness's rules read of a note: its Kind, and what that kind says besides (Part.detail)."""
     return {"kind": x.kind, "detail": {k: v for k, v in x.detail.items() if k != "block"}}
 
 
-def _view(x: "harnesses.Part", role: str) -> List[dict]:
+def _view(x: "harnesses.Part", role: str) -> List[Dict[str, Any]]:
     """A piece, as its harness's rules read it (harness_kit's Part), as the transcript draws it -- the same for every
     harness: a tool call (and the calls of a script), a result, thinking, an attachment, the user's or the model's
     words in the role they came in (a system message's as the system's), and the harness's own text a note."""
     if x.tool is not None:
-        bare = lambda v: {k: x for k, x in (v or {}).items() if x is not None}     # noqa: E731 - what it says, no more
-        call = {"kind": "call", "id": x.tool.id, "name": x.tool.name, "input": x.tool.input, "action": x.tool.action,
+        bare: Callable[[Optional[Dict[str, Any]]], Dict[str, Any]] = \
+            lambda v: {k: x for k, x in (v or {}).items() if x is not None}     # noqa: E731 - what it says, no more
+        call: Dict[str, Any] = {"kind": "call", "id": x.tool.id, "name": x.tool.name, "input": x.tool.input, "action": x.tool.action,
                 "view": bare(x.tool.view)}
         if x.tool.calls:
             call["calls"] = [{"name": c.name, "input": c.input, "action": c.action, "view": bare(c.view)} for c in x.tool.calls]
@@ -150,12 +152,12 @@ def _view(x: "harnesses.Part", role: str) -> List[dict]:
     return [{"kind": "note", "name": "context", "text": x.text, "said": _reading(x)}]
 
 
-def _blocks_view(content: list, speaker: str) -> List[dict]:
+def _blocks_view(content: List[Any], speaker: str) -> List[Dict[str, Any]]:
     """Content blocks of a format no harness's rules read (pi's; an item codex sends untyped), as the transcript draws
     them: their words and thinking, any calls and results among them, an image as a note."""
-    out = []
+    out: List[Dict[str, Any]] = []
     for b in content:
-        if not isinstance(b, dict):
+        if not is_object(b):
             continue
         t = b.get("type")
         if t in ("text", "input_text", "output_text"):

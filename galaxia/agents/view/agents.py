@@ -22,7 +22,8 @@ Each agent of a database as the home lists it -- its events, reads, sizes, proce
 agent started here.
 """
 
-from typing import Any, Dict, List, Optional, Sequence
+import sqlite3
+from typing import Any, Dict, List, Optional, Sequence, Set
 
 from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.errors import NotFound
@@ -85,7 +86,7 @@ def runs_under(group: GroupId) -> str:
 def harnesses() -> List[Harness]:
     """Those a new session can run on here (sessions.py's `available`), as harness_kit knows each: its label,
     whether it runs in a terminal and headless; harness_kit's DEFAULT first, the one `start` takes for none."""
-    out = []
+    out: List[Harness] = []
     for name in sorted(runtime.available(), key=lambda n: n != kinds.DEFAULT):
         h = kinds.get(HarnessName(name))
         if h is not None:
@@ -105,10 +106,10 @@ def start_options() -> Dict[str, Any]:
 
 
 
-_HARNESS_INFO: Optional[Dict[str, dict]] = None
+_HARNESS_INFO: Optional[Dict[str, Dict[str, Any]]] = None
 
 
-def harness_info() -> Dict[str, dict]:
+def harness_info() -> Dict[str, Dict[str, Any]]:
     """What the page shows of each harness harness_kit knows, by its name -- the page names none itself:
         label       its name, for a person
         mark        its mark, an SVG (galaxia/agents/harnesses/<folder>/mark.svg); None: it has none
@@ -125,7 +126,7 @@ def harness_info() -> Dict[str, dict]:
     Read once: what harness_kit says does not change while the platform runs."""
     global _HARNESS_INFO
     if _HARNESS_INFO is None:                       # (each harness's info: its plugin's, the registry's)
-        _HARNESS_INFO = {n: {"label": i.label, "mark": i.mark, "runs": i.terminal, "fullscreen": i.fullscreen,
+        _HARNESS_INFO = {n: {"label": i.label, "mark": i.mark, "runs": i.terminal, "fullscreen": i.fullscreen,  # pyright: ignore[reportConstantRedefinition]
                              "stopped": dict(i.stopped_says), "ask_says": dict(i.ask_says),
                              "asks_shown_again": i.asks_shown_again, "reply_block": i.reply_block, "mcp": i.mcp,
                              "memory_folder": i.memory_folder, "saves": dict(i.saves)}
@@ -145,7 +146,7 @@ def has_conversation(group: GroupId, channel: str) -> bool:
         conn.close()
 
 
-def app_records(conn, group: Optional[GroupId], types: Sequence[str]) -> List[home_reads.AppRecordRead]:
+def app_records(conn: sqlite3.Connection, group: Optional[GroupId], types: Sequence[str]) -> List[home_reads.AppRecordRead]:
     """The records of `types` (some of APP_RECORDS) the app host kept of the group's app instances, oldest first
     (the store's home_reads.py `app_records`): what the application reads an instance's state from, as `_status` reads an
     agent's from its facts -- its notifications, sent and not settled since, its instance not closed
@@ -155,7 +156,7 @@ def app_records(conn, group: Optional[GroupId], types: Sequence[str]) -> List[ho
     return home_reads.app_records(conn, types, mine)
 
 
-def _instances_of(conn, group: GroupId) -> set:
+def _instances_of(conn: sqlite3.Connection, group: GroupId) -> Set[Any]:
     """The app instances in `gatherer` now, by id (placement.py's `apps`): opened in it, or moved to it since -- as the
     app host reads them, so a notification is listed in the group that lists its app."""
     return placement.of(conn).instances(group)

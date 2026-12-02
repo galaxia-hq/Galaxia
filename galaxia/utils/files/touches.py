@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from galaxia.utils.files import rules
-from galaxia.utils.files.shell import (GLOB, GREP_PATH_LINE, READ_LINE, _expand, _patch_files, _path, _resolve, _simple_commands,
+from galaxia.utils.files.shell import (GLOB, GREP_PATH_LINE, READ_LINE, _expand, _patch_files, _path, resolve_path, simple_commands,
                        read_only, shell_changes, shell_reads)
 
 
@@ -90,7 +90,7 @@ def _shell(call: ToolCall, cwd: Optional[str]) -> Tuple[str, Optional[str]]:
     v = call.view or {}
     if v.get("shape") != Shape.SHELL:
         return "", cwd
-    return str(v.get("command") or ""), _resolve(v["cwd"], cwd or "") if isinstance(v.get("cwd"), str) and v["cwd"] else cwd
+    return str(v.get("command") or ""), resolve_path(v["cwd"], cwd or "") if isinstance(v.get("cwd"), str) and v["cwd"] else cwd
 
 
 def _repo(folder: str) -> Optional[str]:
@@ -112,7 +112,7 @@ def _works_in(command: str, cwd: Optional[str]) -> Optional[set]:
     git repository it names (`git worktree add ../x`, `git clone … x`, `cp -r a ../x/`): that repository's top. A
     folder it names in none (`ls ~`) is not one: it may hold everything. None when where it runs is not known: a
     `cd` to a variable it does not set, `cd -`, a command that cannot be read, no folder to start from."""
-    cmds = _simple_commands(command)
+    cmds = simple_commands(command)
     if cmds is None or not cwd:
         return None
     env, out, outer = {}, set(), []                     # outer: where each subshell open was entered from
@@ -246,7 +246,7 @@ def record(t: dict) -> dict:
 def _words(command: str, cwd: Optional[str]) -> Iterable[str]:
     """Every word of a shell command that could be a path, as one from where it is: its variables
     filled in where the command sets them, each `cd` followed, patterns expanded on disk."""
-    cmds = _simple_commands(command)
+    cmds = simple_commands(command)
     if cmds is None:                                     # not plain: its words, from where it starts
         try:
             words = shlex.split(command, comments=False)
@@ -285,13 +285,13 @@ def named(call: ToolCall, cwd: Optional[str]) -> List[str]:
     shape = v.get("shape")
     if shape in (Shape.READ, Shape.WRITE, Shape.EDIT, Shape.SEARCH):
         if isinstance(v.get("path"), str) and v["path"]:
-            out.append(_resolve(v["path"], cwd or ""))
+            out.append(resolve_path(v["path"], cwd or ""))
     elif shape not in (Shape.SHELL, Shape.PATCH) and isinstance(call.input, dict):
         for k in ("file_path", "notebook_path", "path"):
             if isinstance(call.input.get(k), str) and call.input[k]:
-                out.append(_resolve(call.input[k], cwd or ""))
+                out.append(resolve_path(call.input[k], cwd or ""))
     if shape == Shape.PATCH:
-        out += [_resolve(p, cwd or "") for p, _, _ in _patch_files(str(v.get("patch") or ""))]
+        out += [resolve_path(p, cwd or "") for p, _, _ in _patch_files(str(v.get("patch") or ""))]
     if shape == Shape.SHELL:
         command, here = _shell(call, cwd)
         out += [p for p in _words(command, here) if os.path.isfile(p)]
@@ -434,7 +434,7 @@ def _reads(call: ToolCall, text: str, cwd: Optional[str], was: Dict[str, Optiona
 
     v = call.view or {}
     if v.get("shape") == Shape.READ and isinstance(v.get("path"), str) and v["path"]:
-        path = _resolve(v["path"], cwd or "")
+        path = resolve_path(v["path"], cwd or "")
         if text.strip() == "[image]":
             if path in moved or os.path.isfile(path):
                 found.unsplit(path, image=True)
@@ -467,13 +467,13 @@ def _reads(call: ToolCall, text: str, cwd: Optional[str], was: Dict[str, Optiona
                     found.unsplit(p)
         return
     if v.get("shape") == Shape.SEARCH:
-        root = _resolve(str(v.get("path") or "."), cwd or "")
+        root = resolve_path(str(v.get("path") or "."), cwd or "")
         for line in text.split("\n"):
             m = GREP_PATH_LINE.match(line)
             if m:
-                hit(_resolve(m.group(1), root), int(m.group(2)), m.group(3), True)
+                hit(resolve_path(m.group(1), root), int(m.group(2)), m.group(3), True)
             elif line.strip() and not line.startswith(" "):
-                p = _resolve(line.strip(), root)
+                p = resolve_path(line.strip(), root)
                 if os.path.isfile(p):
                     found.listed(p)
 
@@ -606,7 +606,7 @@ def _says(call: ToolCall, path: str, cwd: Optional[str]) -> Optional[List[Tuple[
         return [(str(e.get("old") or "").split("\n"), str(e.get("new") or "").split("\n"))
                 for e in v.get("edits") or [] if isinstance(e, dict)]
     if v.get("shape") == Shape.PATCH:
-        return [(old, new) for p, how, hunks in _patch_files(str(v.get("patch") or "")) if _resolve(p, cwd or "") == path
+        return [(old, new) for p, how, hunks in _patch_files(str(v.get("patch") or "")) if resolve_path(p, cwd or "") == path
                 and how == "update" for old, new in hunks] or None
     if v.get("shape") == Shape.SHELL:
         command, here = _shell(call, cwd)

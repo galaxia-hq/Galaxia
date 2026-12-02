@@ -10,8 +10,9 @@ import base64
 import binascii
 import json
 import sqlite3
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
+from galaxia.agents.model.plain import is_list, is_object
 from galaxia.agents.store import groups as store_groups
 from galaxia.core import home as paths
 from galaxia.agents.store import log as agent_log
@@ -23,7 +24,7 @@ from galaxia.utils.files import who  # who changed which files lately, of the re
 
 IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 
-def image(group: GroupId, row_id: int, call_id: str) -> Optional[tuple]:
+def image(group: GroupId, row_id: int, call_id: str) -> Optional[Tuple[Any, ...]]:
     """The image a call's result holds, as stored in event `row_id`: (media type, bytes), or None.
     Claude Code's {"type": "image", "source": {"media_type", "data"}}, or codex's input_image with a
     data URL."""
@@ -39,23 +40,23 @@ def image(group: GroupId, row_id: int, call_id: str) -> Optional[tuple]:
     except (TypeError, ValueError):
         return None
 
-    def found(value, inside: bool):
-        if isinstance(value, list):
+    def found(value: Any, inside: bool) -> Optional[Tuple[Any, Any]]:
+        if is_list(value):
             for v in value:
                 got = found(v, inside)
                 if got:
                     return got
-        elif isinstance(value, dict):
+        elif is_object(value):
             mine = inside or value.get("tool_use_id") == call_id or value.get("call_id") == call_id
             src = value.get("source")
-            if mine and value.get("type") == "image" and isinstance(src, dict) and src.get("type") == "base64":
+            if mine and value.get("type") == "image" and is_object(src) and src.get("type") == "base64":
                 return src.get("media_type"), src.get("data")
             url = value.get("image_url")
             if mine and value.get("type") == "input_image" and isinstance(url, str) and url.startswith("data:"):
                 head, _, body = url.partition(",")
                 return head[5:].split(";")[0], body
             for v in value.values():
-                if isinstance(v, (list, dict)):
+                if is_list(v) or is_object(v):
                     got = found(v, mine)
                     if got:
                         return got
@@ -76,7 +77,7 @@ def image(group: GroupId, row_id: int, call_id: str) -> Optional[tuple]:
 GUESS_SPAN = who.GUESS_SPAN     # how far back before `since` the records are read (the library's rule)
 
 
-def writers(directories: List[str], since: float) -> Dict[str, List[dict]]:
+def writers(directories: List[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
     """The actors that changed a file under any of `directories` since `since` (seconds), by the file's path from
     its directory: [{gatherer, channel, at, how}], each actor's latest change, the latest first -- what each tool call
     did on disk, as the file activity app records it (`file_touched`: before step 20, ag's hook's; an older group's
@@ -85,7 +86,7 @@ def writers(directories: List[str], since: float) -> Dict[str, List[dict]]:
     is listed is the library's rule (galaxia/utils/files/who.py): a change no call of the actor's names, left out when
     another actor's call that names the file made it."""
     prefixes = [d.rstrip("/") + "/" for d in set(directories)]
-    found: Dict[str, List[dict]] = {}               # by path: its changes
+    found: Dict[str, List[Dict[str, Any]]] = {}     # by path: its changes
     names = store_groups.group_names()
     for group in names[:1] if paths.merged() else names:        # the home's one database: read once
         conn = store.group_db(group)

@@ -9,8 +9,9 @@ import collections.abc
 import dataclasses
 import enum
 import functools
+import types
 import typing
-from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple, cast
+from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple, TypeGuard, cast
 
 
 #: A field's empty list or dict, made anew for each record (`field(default_factory=new_list)`): `list` and `dict`
@@ -32,6 +33,9 @@ class Base:
 
 _type_of = cast(Callable[[Any], Any], type)       # (a value's exact type, any)
 
+#: An empty JSON object, read only: what `value.get(key) or NO_OBJECT` reads a key of where there is none.
+NO_OBJECT: Mapping[str, Any] = types.MappingProxyType({})
+
 #: A JSON object as it crosses a boundary untyped by design (a payload as stored, the wire's object, a harness's or the
 #: supervisor's JSON): its keys text, its values any JSON.
 JsonObject = Dict[str, Any]
@@ -45,6 +49,16 @@ def as_object(value: Any) -> Optional[Dict[str, Any]]:
 def as_list(value: Any) -> Optional[List[Any]]:
     """`value` where it is a JSON array (a list), else None."""
     return cast(List[Any], value) if isinstance(value, list) else None
+
+
+def is_object(value: Any) -> TypeGuard[Dict[str, Any]]:
+    """Whether `value` is a JSON object (a dict) -- `isinstance(value, dict)`, read by the checks as one of text keys."""
+    return isinstance(value, dict)
+
+
+def is_list(value: Any) -> TypeGuard[List[Any]]:
+    """Whether `value` is a JSON array (a list) -- `isinstance(value, list)`, typed for the checks."""
+    return isinstance(value, list)
 
 
 #: The values JSON holds as they are, by their exact type: most of what a large answer holds (the home's read).

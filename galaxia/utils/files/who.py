@@ -8,13 +8,13 @@ file made it (`_made_by_another`). Standard library only: knows nothing of agent
     writers(found, prefixes, since)          {path from its folder: [{gatherer, channel, at, how}]}, `found` the changes
                                              read, by file: [{gatherer, channel, at, how, named, lines}]
     GUESS_SPAN                               how far back before `since` a reader reads the records (seconds)"""
-from typing import Dict, List, Tuple
+from typing import Any, Dict, FrozenSet, List, Tuple
 
 GUESS_SPAN = 600.0          # seconds: how far apart another actor's change, its call naming the file, may be from a
                             # change no call of an actor's names, to be taken as the one that made it (`_made_by_another`)
 
 
-def writers(found: Dict[str, List[dict]], prefixes: List[str], since: float) -> Dict[str, List[dict]]:
+def writers(found: Dict[str, List[Dict[str, Any]]], prefixes: List[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
     """The actors that changed each file under one of `prefixes` (folders, each ending "/") since `since`, by the file's
     path from its folder: [{gatherer, channel, at, how}], each actor's latest change, the latest first."""
     out: Dict[str, Dict[tuple, dict]] = {}
@@ -31,7 +31,7 @@ def writers(found: Dict[str, List[dict]], prefixes: List[str], since: float) -> 
     return {rel: sorted(by.values(), key=lambda w: -w["at"]) for rel, by in out.items()}
 
 
-def touched_lines(detail) -> Tuple[frozenset, frozenset]:
+def touched_lines(detail: Any) -> Tuple[FrozenSet[str], FrozenSet[str]]:
     """The lines a change took out and put in, by its `file_touched` detail (a change's hunks, a file made's lines):
     each stripped, a blank one left out. Neither: not known (a file not seen before, not text)."""
     d = detail if isinstance(detail, dict) else {}

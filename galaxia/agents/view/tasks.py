@@ -10,20 +10,21 @@ history into, and each agent's latest build of its own history -- facts of the c
                           agent's own. A group with no database, or none stored yet: none of either.
 """
 
-from typing import Any, Dict, List, Optional
+import sqlite3
+from typing import Any, Dict, List, Optional, Set
 
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.store import db as store
 from galaxia.agents.model.agent import GroupId
 
-from .group import CHANNEL, _which
+from .group import CHANNEL, which_rows
 
 
-def of(conn, group: GroupId, agent: Optional[str]) -> List[dict]:
+def of(conn: sqlite3.Connection, group: GroupId, agent: Optional[str]) -> List[Dict[str, Any]]:
     """The tasks (module doc), of a database open."""
     if "tasks" not in agent_log.tables(conn):
         return []
-    which, args = _which(conn, group, agent, "channel_key")
+    which, args = which_rows(conn, group, agent, "channel_key")
     where = f"WHERE 1{which}" if which else ""
     return [{"channel": r["channel_key"], "index": r["task_index"], "name": r["name"], "description": r["description"],
              "first_row": r["first_row"], "last_row": r["last_row"], "tokens": r["tokens"]}
@@ -31,16 +32,16 @@ def of(conn, group: GroupId, agent: Optional[str]) -> List[dict]:
                                   f"FROM tasks {where} ORDER BY channel_key, task_index", args)]
 
 
-def builds(conn, group: GroupId, agent: Optional[str]) -> Dict[str, dict]:
+def builds(conn: sqlite3.Connection, group: GroupId, agent: Optional[str]) -> Dict[str, Dict[str, Any]]:
     """Each agent's latest build and its user messages since (module doc), of a database open."""
     tables = agent_log.tables(conn)
-    which, args = _which(conn, group, agent)
+    which, args = which_rows(conn, group, agent)
     where = f"WHERE e.{CHANNEL} IS NOT NULL{which}"
-    cols = agent_log.columns(conn, "_builds") if "_builds" in tables else set()
+    cols: Set[str] = agent_log.columns(conn, "_builds") if "_builds" in tables else set()
     own = "WHERE coalesce(reason, '') != 'join'" if "reason" in cols else ""
     through = dict(conn.execute(f"SELECT channel_key, max(through_row) FROM _builds {own} GROUP BY channel_key")) \
         if "_builds" in tables else {}
-    out: Dict[str, dict] = {}
+    out: Dict[str, Dict[str, Any]] = {}
     for ch, row_id in conn.execute(
             f"SELECT e.{CHANNEL}, e.row_id FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
             f"{where} AND t.name = 'user_message'", args):

@@ -38,13 +38,15 @@ that ends with no word is noticed by the processes the home reads watch (feed.py
 The snapshot: two tables of agent.db, each database's marks and each of its channels, by the database's file under the
 home (`context.db`, `gatherers/<g>/context.db`), written at most every SAVE_SECONDS where KEEP, in one transaction."""
 
+import sqlite3
 import dataclasses
 import json
 import os
 import threading
 import time
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, cast
 
+from galaxia.agents.model.plain import NO_OBJECT
 from galaxia.agents import harnesses
 from galaxia.core import home as paths
 from galaxia.agents.store import db as store
@@ -76,15 +78,15 @@ HARNESS = (event_types.MODEL_CALL, event_types.HARNESS)
 HAND_BACK = "[subagent hand-back]"   # a background agent's report, which comes as a user message (LIKE: any case)
 
 _lock = threading.Lock()
-_indexes: Dict[tuple, "Index"] = {}
-_told: Dict[str, dict] = {}          # a database's file -> what "counts" told of it, not yet read again
+_indexes: Dict[Tuple[Any, ...], "Index"] = {}
+_told: Dict[str, Dict[str, Any]] = {}          # a database's file -> what "counts" told of it, not yet read again
 
 
-def _file_of(conn) -> str:
+def _file_of(conn: sqlite3.Connection) -> str:
     return conn.execute("PRAGMA database_list").fetchone()[2]
 
 
-def _key(path: str) -> Optional[tuple]:
+def _key(path: str) -> Optional[Tuple[Any, ...]]:
     try:
         st = os.stat(path)
     except OSError:
@@ -92,7 +94,7 @@ def _key(path: str) -> Optional[tuple]:
     return os.path.realpath(path), st.st_dev, st.st_ino
 
 
-def of(conn) -> "Index":
+def of(conn: sqlite3.Connection) -> "Index":
     """The index of `conn`'s database (module doc)."""
     path = _file_of(conn)
     key = _key(path) or (path, 0, 0)
@@ -137,7 +139,7 @@ def newest(file: str, channel: str) -> Optional[int]:
 LOOKS_KEPT = 4               # a channel's answers whose lookups are kept (the newest is the one the home asks)
 
 
-def looked(file: str, channel: str, call: str) -> Optional[list]:
+def looked(file: str, channel: str, call: str) -> Optional[List[Any]]:
     """[the channel's newest row then, what was found then or None] of the last `look` of `call` in the channel, where
     the index of `file` keeps one; else None."""
     index = _of_file(file)
@@ -145,7 +147,7 @@ def looked(file: str, channel: str, call: str) -> Optional[list]:
         return None
     with index.lock:
         c = index.channels.get(channel)
-        got = (c.get("looked") or {}).get(call) if c else None
+        got = (c.get("looked") or NO_OBJECT).get(call) if c else None
         return list(got) if got else None
 
 
@@ -175,7 +177,7 @@ def keep(on: bool) -> bool:
     """Each index's snapshot kept in agent.db from now on (`on`), or in memory alone -> whether it was (KEEP): the agent
     service's switch, as it starts following ag and as it stops (service.py's `start_watching`, `shutdown`)."""
     global KEEP
-    was, KEEP = KEEP, bool(on)
+    was, KEEP = KEEP, bool(on)  # pyright: ignore[reportConstantRedefinition] - a switch, set as the service starts
     return was
 
 
@@ -189,7 +191,7 @@ def save_all() -> None:
             agent_log.say(f"the home's index of {index.path} not kept: {exc!r}")
 
 
-def _new() -> dict:
+def _new() -> Dict[str, Any]:
     return {"row": 0, "n": 0, "first": None, "last": None, "ans": None, "users": [], "recap": None, "harness": None,
             "uname": None, "oname": None, "reads": 0, "read_at": None, "read": 0, "sizes": {}, "cwd": None,
             "sent": None, "prow": 0, "pid": None, "pstart": None, "firsts": [], "msg": None}
@@ -211,26 +213,26 @@ class Index:
         self._reset()
 
     def _reset(self) -> None:
-        self.channels: Dict[str, dict] = {}
+        self.channels: Dict[str, Dict[str, Any]] = {}
         self.events_after = self.reads_after = 0
-        self.mark: Optional[list] = None              # [row, inserted_at, event_id] of events_after: the same file
+        self.mark: Optional[List[Any]] = None              # [row, inserted_at, event_id] of events_after: the same file
         self.types: Dict[int, str] = {}
         self.withdrawn: Set[int] = set()
-        self.withdrawn_mark: Optional[list] = None
+        self.withdrawn_mark: Optional[List[Any]] = None
         self.tasks: Dict[str, int] = {}
-        self.tasks_mark: Optional[list] = None
-        self.ended: Set[tuple] = set()                # (pid, started) known to have ended: never asked again
+        self.tasks_mark: Optional[List[Any]] = None
+        self.ended: Set[Tuple[Any, Any]] = set()                # (pid, started) known to have ended: never asked again
         self.dirty: Set[str] = set()                  # channels changed since the snapshot was kept
         self.reset = True                             # the snapshot to be kept whole
         self.saved_at = 0.0
         self.caught_now: Optional[float] = None       # the read of the home (its `now`) it last caught up for
-        self.holders: Dict[str, tuple] = {}
-        self.building: set = set()
+        self.holders: Dict[str, Tuple[Any, ...]] = {}
+        self.building: Set[Any] = set()
         self.reads_by_channel = False
 
     # ---- catching up
 
-    def agents(self, conn, only: Optional[Iterable[str]], now: float) -> List[AgentRead]:
+    def agents(self, conn: sqlite3.Connection, only: Optional[Iterable[str]], now: float) -> List[AgentRead]:
         """The agents of `only` (None: every channel), each as `_agents` has it, newest created first; with `watch`
         where its process is seen running (home()'s: feed.py's `watch_processes`). sqlite3.Error: the database could
         not be read (what was caught up before kept)."""
@@ -245,7 +247,7 @@ class Index:
             if begun and conn.in_transaction:
                 conn.rollback()
 
-    def _agents(self, conn, only: Optional[Iterable[str]], now: float) -> List[AgentRead]:
+    def _agents(self, conn: sqlite3.Connection, only: Optional[Iterable[str]], now: float) -> List[AgentRead]:
         with self.lock:
             if not self.loaded:
                 self.loaded = True
@@ -271,7 +273,7 @@ class Index:
             self._check(conn, wanted, out, now)
         return out
 
-    def catch_up(self, conn) -> None:
+    def catch_up(self, conn: sqlite3.Connection) -> None:
         """What was written since folded in (module doc)."""
         with self.lock:
             if self.mark is not None:
@@ -286,10 +288,10 @@ class Index:
             self._tasks(conn, tables)
             self._counts(conn)
 
-    def _types(self, conn) -> None:
+    def _types(self, conn: sqlite3.Connection) -> None:
         self.types = query.type_names(conn)
 
-    def _events(self, conn) -> None:
+    def _events(self, conn: sqlite3.Connection) -> None:
         if not self.types:
             self._types(conn)
         while True:
@@ -333,10 +335,10 @@ class Index:
                 del c["users"][:-USERS_KEPT]
         elif name == "recap":
             if ch and (c["recap"] is None or row > c["recap"][0]):
-                c["recap"] = [row, (agent_log.parsed(raw) or {}).get("text"), at]
+                c["recap"] = [row, (agent_log.parsed(raw) or NO_OBJECT).get("text"), at]
         elif name in HARNESS:
             if c["harness"] is None or row > c["harness"][0]:
-                c["harness"] = [row, (agent_log.parsed(raw) or {}).get("harness")]
+                c["harness"] = [row, (agent_log.parsed(raw) or NO_OBJECT).get("harness")]
         elif name == "name" and ch:
             got = agent_log.parsed(raw) or {}
             key = [agent_log.seconds(at) or 0, row]
@@ -344,7 +346,7 @@ class Index:
             if c[mine] is None or key >= c[mine][:2]:
                 c[mine] = key + [" ".join((got.get("text") or "").split())[:120], got.get("by")]
 
-    def _reads(self, conn) -> None:
+    def _reads(self, conn: sqlite3.Connection) -> None:
         cols = agent_log.columns(conn, "_reads")
         process = "pid, pid_started" if {"pid", "pid_started"} <= cols else "NULL, NULL"
         while True:
@@ -376,7 +378,7 @@ class Index:
             if len(rows) < BATCH:
                 return
 
-    def _withdrawals(self, conn, tables: set) -> None:
+    def _withdrawals(self, conn: sqlite3.Connection, tables: Set[Any]) -> None:
         if "_withdrawn" not in tables:
             self.withdrawn, self.withdrawn_mark = set(), None
             return
@@ -385,7 +387,7 @@ class Index:
             self.withdrawn = {r for (r,) in conn.execute("SELECT row_id FROM _withdrawn")}
             self.withdrawn_mark = mark
 
-    def _tasks(self, conn, tables: set) -> None:
+    def _tasks(self, conn: sqlite3.Connection, tables: Set[Any]) -> None:
         if "tasks" not in tables:
             self.tasks, self.tasks_mark = {}, None
             return
@@ -395,7 +397,7 @@ class Index:
             self.tasks_mark = mark
             self.dirty.update(ch for ch in self.tasks if ch in self.channels)
 
-    def _counts(self, conn) -> None:
+    def _counts(self, conn: sqlite3.Connection) -> None:
         """What "counts" told of: those reads' sizes read again (`_agent` reads a newest read's when its `sent` is None)."""
         with _lock:
             told = _told.pop(os.path.realpath(self.path), None)
@@ -414,26 +416,26 @@ class Index:
 
     # ---- each agent
 
-    def _holders(self, conn, tables: set) -> Dict[str, tuple]:
+    def _holders(self, conn: sqlite3.Connection, tables: Set[Any]) -> Dict[str, Tuple[Any, ...]]:
         """{session: (pid, started, opened_by, opened_at, alive)} of `_open`'s rows whose process is not known ended."""
         if "_open" not in tables:
             return {}
-        out = {}
+        out: Dict[str, Tuple[Any, ...]] = {}
         for ch, pid, started, by, opened in conn.execute("SELECT session, pid, pid_started, opened_by, opened_at FROM _open"):
             alive = self._alive(pid, started)
             if alive is not False:
                 out[ch] = (pid, started, by, opened, alive)
         return out
 
-    def _alive(self, pid, started) -> Optional[bool]:
+    def _alive(self, pid: Any, started: Any) -> Optional[bool]:
         if (pid, started) in self.ended:
             return False
-        alive = recorded.alive(pid, started)
+        alive: Optional[bool] = cast(Any, recorded).alive(pid, started)      # (the library's, untyped there)
         if alive is False:
             self.ended.add((pid, started))
         return alive
 
-    def _agent(self, conn, ch: str, c: dict) -> AgentRead:
+    def _agent(self, conn: sqlite3.Connection, ch: str, c: Dict[str, Any]) -> AgentRead:
         if c["read"] and c["sent"] is None:          # its newest read's sizes, read once for it
             self._sizes(conn, c)
         a = AgentRead(channel=ch, events=c["n"], created=agent_log.seconds(c["first"]),
@@ -476,7 +478,7 @@ class Index:
         a.watch = watch
         return a
 
-    def _sizes(self, conn, c: dict) -> None:
+    def _sizes(self, conn: sqlite3.Connection, c: Dict[str, Any]) -> None:
         cols = agent_log.columns(conn, "_reads")
         sizes = [k for k in ("est_tokens", "real_tokens", "limit_tokens") if k in cols]
         got = conn.execute(f"SELECT {', '.join(['read_id'] + sizes + (['p_cwd'] if 'p_cwd' in cols else []))} FROM _reads "
@@ -487,7 +489,7 @@ class Index:
         c["cwd"] = got["p_cwd"] if "p_cwd" in cols else None
         c["sent"] = home_reads.read_sent(conn, c["read"])
 
-    def _said(self, conn, c: dict, harness: Optional[str]) -> Tuple[Optional[str], Optional[float]]:
+    def _said(self, conn: sqlite3.Connection, c: Dict[str, Any], harness: Optional[str]) -> Tuple[Optional[str], Optional[float]]:
         """(the newest user message not withdrawn, as the user typed it, clipped; when ag stored it)."""
         users = [r for r in c["users"] if r not in self.withdrawn]
         if not users and c["users"]:                 # all kept withdrawn: the ones before them
@@ -506,10 +508,11 @@ class Index:
                 text = "" if typed is not None else ((got[0] if got[0] else agent_log.readable(got[1])) or "")
                 stored = agent_log.seconds(got[3])
         said = typed if typed is not None else harnesses.words(text, harness)[1]
-        c["msg"] = [row, harness, " ".join(said.split())[:600] or None, stored]
-        return c["msg"][2], c["msg"][3]
+        msg: List[Any] = [row, harness, " ".join(said.split())[:600] or None, stored]
+        c["msg"] = msg
+        return msg[2], msg[3]
 
-    def _users_before(self, conn, row: int) -> List[int]:
+    def _users_before(self, conn: sqlite3.Connection, row: int) -> List[int]:
         ch = next((k for k, v in self.channels.items() if v["users"] and v["users"][0] == row), None)
         if ch is None:
             return []
@@ -519,7 +522,7 @@ class Index:
         kept = [r for r, text in got if HAND_BACK not in (text or "").lower() and r not in self.withdrawn]
         return sorted(kept)[-USERS_KEPT:]
 
-    def _check(self, conn, wanted, out: List[AgentRead], now: float) -> None:
+    def _check(self, conn: sqlite3.Connection, wanted: Optional[Set[Any]], out: List[AgentRead], now: float) -> None:
         mine = [dataclasses.replace(a, watch=None) for a in out]
         theirs = home_reads.agents_of(conn, now, wanted)
         if mine != theirs:

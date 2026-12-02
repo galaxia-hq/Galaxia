@@ -19,13 +19,15 @@ replaced. A database written before a column existed reads as None there. Nothin
 """
 
 
+import sqlite3
 import glob
 import json
 import os
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from galaxia.agents.model.plain import NO_OBJECT, is_list, is_object
 from galaxia.agents.model.records import Typed
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
@@ -34,10 +36,10 @@ from galaxia.agents.view import parts as view_parts
 from galaxia.agents.model.agent import GroupId
 
 
-_USAGE: Dict[tuple, Tuple[Any, dict]] = {}   # (database, channel) -> (its last read, its usage): reads only add up
+_USAGE: Dict[Tuple[Any, ...], Tuple[Any, Dict[str, Any]]] = {}   # (database, channel) -> (its last read, its usage): reads only add up
 
 
-def _channel_items(tables: set) -> str:
+def _channel_items(tables: Set[Any]) -> str:
     """SQL, a subquery over `:channel`, for the items every read of a channel returned: (read_id, position, row_id,
     made_id). ag keeps them as stays (each item's run through its context's reads: those with the same properties),
     and the stays that span a read are its items; an older file's read log is one row per item, as an older ag left
@@ -66,7 +68,7 @@ g AS (SELECT at, sum(tok) AS t FROM d GROUP BY at)
 SELECT r.read_id, sum(coalesce(g.t, 0)) OVER (PARTITION BY r.context_id ORDER BY r.read_id) FROM r LEFT JOIN g ON g.at = r.read_id"""
 
 
-def sent_by_read(conn, channel: str, tables: set) -> Dict[int, int]:
+def sent_by_read(conn: sqlite3.Connection, channel: str, tables: Set[Any]) -> Dict[int, int]:
     """{read_id: ag's count of all it returned} for each read of the channel, by the sizes stored now."""
     if "_stays" in tables and not {"_read_items", "_read_items_old"} & tables:
         return dict(conn.execute(SENT_BY_STAYS, {"channel": channel}))
@@ -76,7 +78,7 @@ def sent_by_read(conn, channel: str, tables: set) -> Dict[int, int]:
         {"channel": channel}))
 
 
-def _usage(conn, channel: str, tables: set) -> dict:
+def _usage(conn: sqlite3.Connection, channel: str, tables: Set[Any]) -> Dict[str, Any]:
     """Every item every read of the channel sent, added up by kind and name -- each message
     counted once per call it went in -- with the harness's preamble of each call (PREAMBLE):
     {tokens, entries: [{group, name, items, tokens}], not_counted}, the groups as read() names
@@ -96,7 +98,7 @@ def _usage(conn, channel: str, tables: set) -> dict:
         f"FROM {_channel_items(tables)} i JOIN _reads r ON r.read_id = i.read_id {cut}"
         "LEFT JOIN events e ON e.row_id = i.row_id LEFT JOIN event_types t ON t.event_type_id = e.event_type_id "
         "LEFT JOIN _made_items m ON m.made_id = i.made_id GROUP BY 1, 2", {"channel": channel}).fetchall()
-    entries = [{"group": RECENT if r["kind"] == "recent" else KEPT if r["kind"] == "kept"
+    entries: List[Dict[str, Any]] = [{"group": RECENT if r["kind"] == "recent" else KEPT if r["kind"] == "kept"
                 else AG_KINDS.get(r["item"], "ag's sections"), "name": r["item"], "items": r["n"], "tokens": r["tok"] or 0}
                for r in rows]
     cols = agent_log.columns(conn, "_reads")
@@ -105,7 +107,7 @@ def _usage(conn, channel: str, tables: set) -> dict:
     per_read = conn.execute(f"SELECT read_id, {pre}, {real} FROM _reads WHERE ifnull({agent_log.CHANNEL}, '') = ?", (channel,)).fetchall()
     ids = {r[0]: _preamble_ids(r[1]) for r in per_read}
     known = _preambles(conn, [i for v in ids.values() for i in v])
-    by_name: Dict[str, dict] = {}
+    by_name: Dict[str, Dict[str, Any]] = {}
     for v in ids.values():
         for i in v:
             if i in known:
@@ -116,14 +118,14 @@ def _usage(conn, channel: str, tables: set) -> dict:
     sent = sent_by_read(conn, channel, tables)
     not_counted = sum(max(0, r[2] - sent.get(r[0], 0) - sum(known[i]["tokens"] for i in ids[r[0]] if i in known))
                       for r in per_read if r[2])
-    usage = {"tokens": sum(e["tokens"] for e in entries), "entries": entries, "not_counted": not_counted}
+    usage: Dict[str, Any] = {"tokens": sum(e["tokens"] for e in entries), "entries": entries, "not_counted": not_counted}
     _USAGE[(path, channel)] = (last, usage)
     return dict(usage)
 
 
 # ---------------------------------------------------------------- one agent over time
 
-def agent(group: GroupId, channel: str, llm: Optional[List[dict]] = None) -> dict:
+def agent(group: GroupId, channel: str, llm: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """One agent over time, as the module says. `llm` is the context model calls
     (`llm_calls()`), when the caller has them already."""
     conn = store.group_db(group)
@@ -137,17 +139,17 @@ def agent(group: GroupId, channel: str, llm: Optional[List[dict]] = None) -> dic
         conn.close()
 
 
-def _agent(conn, group: GroupId, channel: str, llm: List[dict]) -> dict:
+def _agent(conn: sqlite3.Connection, group: GroupId, channel: str, llm: List[Dict[str, Any]]) -> Dict[str, Any]:
     tables, read_cols = agent_log.tables(conn), agent_log.columns(conn, "_reads")
     sizes = [c for c in ("est_tokens", "real_tokens", "limit_tokens") if c in read_cols]
     recorded = "sent_tokens" if "sent_tokens" in read_cols else "NULL"
-    reads = []
+    reads: List[Dict[str, Any]] = []
     for r in conn.execute(f"SELECT read_id, read_at, row_id, basis{''.join(', ' + c for c in sizes)}, "
                           f"{recorded} AS recorded FROM _reads WHERE ifnull({agent_log.CHANNEL}, '') = ? ORDER BY read_id", (channel,)):
         reads.append({"read_id": r["read_id"], "at": agent_log.seconds(r["read_at"]), "row_id": r["row_id"],
                       "basis": r["basis"], "recorded_tokens": r["recorded"],
                       **{k: (r[k] if k in sizes else None) for k in ("est_tokens", "real_tokens", "limit_tokens")}})
-    tasks = []
+    tasks: List[Dict[str, Any]] = []
     if "tasks" in tables:
         times = dict(conn.execute(f"SELECT row_id, inserted_at FROM events WHERE ifnull({agent_log.CHANNEL}, '') = ?", (channel,)))
         for r in conn.execute("SELECT task_index, name, description, first_row, last_row, tokens FROM tasks "
@@ -168,7 +170,7 @@ def _agent(conn, group: GroupId, channel: str, llm: List[dict]) -> dict:
     for i, r in enumerate(reads):          # the tasks begun by then (a read may answer an older event)
         r["tasks"] = sum(1 for s in starts if r["at"] is not None and s <= r["at"])
         r["rebuild"] = i > 0 and r["basis"] != reads[i - 1]["basis"]
-    builds = []
+    builds: List[Dict[str, Any]] = []
     if "_builds" in tables:
         cols = agent_log.columns(conn, "_builds")
         for r in conn.execute(f"SELECT build_id, status, started_at, finished_at, through_row, error"
@@ -177,7 +179,7 @@ def _agent(conn, group: GroupId, channel: str, llm: List[dict]) -> dict:
             builds.append({"build_id": r["build_id"], "status": r["status"], "started": agent_log.seconds(r["started_at"]),
                            "finished": agent_log.seconds(r["finished_at"]), "through_row": r["through_row"],
                            "error": r["error"], "reason": r["reason"] if "reason" in cols else None})
-    checks = []
+    checks: List[Dict[str, Any]] = []
     if "_boundaries" in tables:
         for r in conn.execute("SELECT row_id, asked_at, decided_at, new_task, why FROM _boundaries "
                               "WHERE channel_key = ? ORDER BY row_id", (channel,)):
@@ -197,7 +199,7 @@ def _agent(conn, group: GroupId, channel: str, llm: List[dict]) -> dict:
             "llm_attributed_by_time": sum(1 for c in mine if not c.get("job"))}
 
 
-def unstored(conn, channel: str, typed: List[Typed]) -> List[Typed]:
+def unstored(conn: sqlite3.Connection, channel: str, typed: List[Typed]) -> List[Typed]:
     """What the user wrote to the session as it worked (`typed`), less each message that opened a turn ag has stored since. ag
     stores a call's messages before the call goes on to the model, so every turn that ended before a message was sent
     was stored before it: a user message stored after it is its own, or a later one's -- and so is a call ag read after
@@ -242,11 +244,11 @@ def _count(text: str) -> int:
     return max(1, len(text) // 4)
 
 
-def _pending(conn, channel: str, tables: set) -> List[dict]:
+def _pending(conn: sqlite3.Connection, channel: str, tables: Set[Any]) -> List[Dict[str, Any]]:
     """The channel's pending events, oldest first, as `context` lists items (group PENDING): each one's
     type, size by ag's own count, time and text (at most TEXT_CHARS; `clipped` says how much more).
     [] when the channel has none: its last call carried them all (`replies`)."""
-    items = []
+    items: List[Dict[str, Any]] = []
     for r in agent_records.replies(conn, channel, tables):
         text = r.text if r.text else agent_log.readable(r.payload_json)
         items.append({"position": None, "group": PENDING, "name": r.type, "tokens": _count(r.text or ""),
@@ -255,13 +257,13 @@ def _pending(conn, channel: str, tables: set) -> List[dict]:
     return items
 
 
-def _after_read(conn, channel: str, tables: set, row_id: Optional[int]) -> List[dict]:
+def _after_read(conn: sqlite3.Connection, channel: str, tables: Set[Any], row_id: Optional[int]) -> List[Dict[str, Any]]:
     """What the channel has that its latest read's context does not, oldest first: the events stored
     after the one that read responded to (`row_id`) -- by a call that logged no read, such as a
     harness's read-only side call, which stores the turn's final answer and clears it from pending --
     merged by time (`inserted_at`, `received_at`) with the pending events. Just the pending ones
     before any read (`row_id` None)."""
-    items = []
+    items: List[Dict[str, Any]] = []
     if row_id is not None:
         for r in conn.execute(
                 "SELECT e.row_id, t.name AS type, e.tokens, e.text, e.payload_json, e.inserted_at FROM events e "
@@ -286,15 +288,15 @@ RECENT, KEPT = "Recent history", "Kept from before the cut"
 PREAMBLE = "Harness preamble"
 
 
-def _preamble_ids(raw) -> List[int]:
+def _preamble_ids(raw: Any) -> List[int]:
     try:
-        ids = json.loads(raw) if raw else []
+        ids: Any = json.loads(raw) if raw else []
     except ValueError:
         return []
-    return [i for i in ids if isinstance(i, int)] if isinstance(ids, list) else []
+    return [i for i in ids if isinstance(i, int)] if is_list(ids) else []
 
 
-def _preambles(conn, ids) -> Dict[int, dict]:
+def _preambles(conn: sqlite3.Connection, ids: Iterable[int]) -> Dict[int, Dict[str, Any]]:
     """The _preambles with these ids: {id: {name, text, tokens}}; {} in a file from before them."""
     ids = sorted(set(ids))
     if not ids or "_preambles" not in agent_log.tables(conn):
@@ -306,7 +308,7 @@ AG_KINDS = {"environment_update": "File-change notices", "parallel_request": "Ot
             "context_stream": "Stream messages", "gatherer_guide": "Gatherer guide"}
 
 
-def _items(conn, read_id: int):
+def _items(conn: sqlite3.Connection, read_id: int) -> Tuple[Any, Any, List[Dict[str, Any]]]:
     """(the read's row, the cut of its build or None, its items in order): each item's place,
     group (RECENT / KEPT for the agent's own events, AG_KINDS or "ag's sections" for ag's),
     name (the event type, or the made item's name), size (the manager's own count), the event
@@ -324,7 +326,7 @@ def _items(conn, read_id: int):
         "LEFT JOIN event_types t ON t.event_type_id = e.event_type_id "
         "LEFT JOIN _made_items m ON m.made_id = i.made_id WHERE i.read_id = ? ORDER BY i.position",
         (read_id,)).fetchall()
-    items = []
+    items: List[Dict[str, Any]] = []
     for r in rows:
         if r["row_id"] is not None:              # the agent's own, verbatim
             group = RECENT if cut is None or r["row_id"] >= cut else KEPT
@@ -333,16 +335,16 @@ def _items(conn, read_id: int):
             name, tokens = r["made"] or "?", r["mtok"] or 0
             group = AG_KINDS.get(name, "ag's sections")
             try:
-                made = json.loads(r["item"]) if r["item"] else {}
+                made: Any = json.loads(r["item"]) if r["item"] else {}
             except ValueError:
                 made = {}
-            text = made.get("text") if isinstance(made, dict) and isinstance(made.get("text"), str) else r["item"]
+            text = made.get("text") if is_object(made) and isinstance(made.get("text"), str) else r["item"]
         items.append({"position": r["position"], "group": group, "name": name, "tokens": tokens,
                       "row_id": r["row_id"], "made_id": r["made_id"], "at": agent_log.seconds(r["at"]), "text": text or ""})
     return meta, cut, items
 
 
-def read(group: GroupId, read_id: int) -> dict:
+def read(group: GroupId, read_id: int) -> Dict[str, Any]:
     """What read `read_id` put in the context: each item's kind and size (the manager's own
     count; all of them add up to its `sent_tokens`), grouped as the agent's own events,
     verbatim, by event type -- RECENT (since the cut of the read's build) and KEPT (before
@@ -352,7 +354,7 @@ def read(group: GroupId, read_id: int) -> dict:
         return {"error": f"no database for gatherer {group!r}"}
     try:
         meta, cut, items = _items(conn, read_id)
-        groups: Dict[str, dict] = {}
+        groups: Dict[str, Dict[str, Any]] = {}
         for it in items:
             g = groups.setdefault(it["group"], {"group": it["group"], "tokens": 0, "items": 0, "by_name": {}})
             g["tokens"] += it["tokens"]
@@ -371,7 +373,7 @@ def read(group: GroupId, read_id: int) -> dict:
 HISTORY_ITEMS = 3000        # the most events `history` returns at once
 
 
-def history(group: GroupId, channel: str, first_row: int, last_row: Optional[int] = None) -> dict:
+def history(group: GroupId, channel: str, first_row: int, last_row: Optional[int] = None) -> Dict[str, Any]:
     """The channel's own events from row `first_row` to `last_row` (None: to its newest), in
     order, as `context` lists items: each one's type, size, time and text (at most
     TEXT_CHARS; `clipped` says how much more), at most HISTORY_ITEMS of them (`more` counts
@@ -386,7 +388,7 @@ def history(group: GroupId, channel: str, first_row: int, last_row: Optional[int
         top = last_row if last_row is not None else 2 ** 62
         where = f"ifnull(e.{agent_log.CHANNEL}, '') = ? AND e.row_id >= ? AND e.row_id <= ? AND {agent_log.NOT_RECORD}"
         n = conn.execute(f"SELECT count(*) FROM events e WHERE {where}", (channel, first_row, top)).fetchone()[0]
-        items = []
+        items: List[Dict[str, Any]] = []
         for r in conn.execute(
                 "SELECT e.row_id, t.name AS type, e.tokens, e.text, e.payload_json, e.inserted_at FROM events e "
                 f"LEFT JOIN event_types t ON t.event_type_id = e.event_type_id WHERE {where} ORDER BY e.row_id LIMIT ?",
@@ -402,7 +404,7 @@ def history(group: GroupId, channel: str, first_row: int, last_row: Optional[int
         conn.close()
 
 
-def context(group: GroupId, read_id: int) -> dict:
+def context(group: GroupId, read_id: int) -> Dict[str, Any]:
     """Every item read `read_id` put in the context, in the order the model got them: its
     group, name, size and text (at most TEXT_CHARS of it; `clipped` says how much more)."""
     conn = store.group_db(group)
@@ -412,7 +414,7 @@ def context(group: GroupId, read_id: int) -> dict:
         meta, cut, items = _items(conn, read_id)
         ids = _preamble_ids(meta["preamble_json"]) if meta is not None and "preamble_json" in meta.keys() else []
         known = _preambles(conn, ids)
-        preamble = [{"position": None, "group": PREAMBLE, "name": known[i]["name"], "tokens": known[i]["tokens"],
+        preamble: List[Dict[str, Any]] = [{"position": None, "group": PREAMBLE, "name": known[i]["name"], "tokens": known[i]["tokens"],
                      "row_id": None, "made_id": None, "at": None, "text": known[i]["text"]} for i in ids if i in known]
         for it in preamble + items:
             it["clipped"] = max(0, len(it["text"]) - view_parts.TEXT_CHARS)
@@ -450,33 +452,33 @@ class CallLog:
             self.at = 0.0
 
 
-def llm_calls() -> List[dict]:
+def llm_calls() -> List[Dict[str, Any]]:
     """The context model calls, as its call log keeps them (<home>/logs/llm): each one's
     purpose, model, start, seconds, tokens in and out, error, and the job it ran for when
     the worker named it (`job`: group, job, id, properties)."""
-    out = []
+    out: List[Dict[str, Any]] = []
     for path in sorted(glob.glob(os.path.join(paths.llm_log_dir(), "*.json"))):
         try:
             with open(path, encoding="utf-8") as fh:
-                rec = json.load(fh)
+                rec: Dict[str, Any] = json.load(fh)
         except (OSError, ValueError):
             continue
-        usage = rec.get("usage") or {}
+        usage: Dict[str, Any] = rec.get("usage") or {}
         tin = usage.get("prompt_tokens", usage.get("input_tokens"))
         tout = usage.get("completion_tokens", usage.get("output_tokens"))
         out.append({"purpose": rec.get("purpose"), "model": rec.get("model"), "started": agent_log.seconds(rec.get("started")),
                     "seconds": rec.get("seconds"), "tokens_in": tin if isinstance(tin, int) else 0,
                     "tokens_out": tout if isinstance(tout, int) else 0, "error": rec.get("error"),
-                    "job": rec.get("job") if isinstance(rec.get("job"), dict) else None})
+                    "job": rec.get("job") if is_object(rec.get("job")) else None})
     return out
 
 
-def _belongs(call: dict, group: GroupId, channel: str, builds: List[dict], checks: List[dict]) -> bool:
+def _belongs(call: Dict[str, Any], group: GroupId, channel: str, builds: List[Dict[str, Any]], checks: List[Dict[str, Any]]) -> bool:
     """Whether a model call was made for this agent: as its job says, else (a log from before
     jobs were named) by time -- within one of its builds, or one of its new-task checks."""
     job = call.get("job")
     if job:
-        return job.get("gatherer") == group and (job.get("properties") or {}).get("channel") in (channel, None)
+        return job.get("gatherer") == group and (job.get("properties") or NO_OBJECT).get("channel") in (channel, None)
     t = call.get("started")
     if t is None:
         return False
@@ -499,8 +501,8 @@ def _cost(model: Optional[str], tin: int, tout: int) -> Optional[float]:
         return None
 
 
-def _llm_summary(calls: List[dict]) -> dict:
-    by: Dict[str, dict] = {}
+def _llm_summary(calls: List[Dict[str, Any]]) -> Dict[str, Any]:
+    by: Dict[str, Dict[str, Any]] = {}
     for c in calls:
         p = by.setdefault(c["purpose"] or "?", {"purpose": c["purpose"] or "?", "calls": 0, "tokens_in": 0,
                                                 "tokens_out": 0, "seconds": 0.0, "errors": 0, "cost": 0.0,

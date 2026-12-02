@@ -276,7 +276,7 @@ def llm_log_dir() -> str:
     return os.path.join(agent_folder(HOME), AGENT_LOGS, "llm")
 
 
-def runs_under(pid, root) -> bool:
+def runs_under(pid: Any, root: Any) -> bool:
     """Whether process `pid` is `root` or runs under it (Linux's /proc): a harness whose command is a
     wrapper -- codex's `codex` starts the real codex as its child -- makes its calls from below the
     process the platform started. False when either is not known, or it cannot be told."""

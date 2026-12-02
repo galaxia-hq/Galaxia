@@ -36,8 +36,9 @@ import threading
 import time
 import weakref
 import zlib
-from typing import Callable, Dict, List, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Tuple
 
+from galaxia.agents.model.plain import NO_OBJECT, is_object
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import registry
 from galaxia.agents.model import status as status_words
@@ -54,8 +55,11 @@ from galaxia.agents.view import parts as view_parts
 from galaxia.agents.store.home_reads import AgentRead
 from galaxia.agents.view.records import Entry, now_of_entry
 
+if TYPE_CHECKING:
+    from galaxia.agents.state.follow import Follower
 
-def state(follower, agent: AgentId) -> AgentNow:
+
+def state(follower: "Follower", agent: AgentId) -> AgentNow:
     now = time.time()
     follower.catch_up(now)
     got = follower.tracked(agent)
@@ -64,7 +68,7 @@ def state(follower, agent: AgentId) -> AgentNow:
     return _alone(follower, agent, got, now)
 
 
-def changes(follower, since: Optional[int] = None) -> List[Change]:
+def changes(follower: "Follower", since: Optional[int] = None) -> List[Change]:
     now = time.time()
     follower.catch_up(now)
     return [Change(v=c.v, kind="agent", id=c.agent, set=_alone(follower, c.agent, c.state, now).to_dict())
@@ -77,7 +81,7 @@ def changes(follower, since: Optional[int] = None) -> List[Change]:
 _PLACED: "weakref.WeakKeyDictionary[object, Tuple[int, Dict[str, Optional[str]]]]" = weakref.WeakKeyDictionary()
 
 
-def _alone(follower, agent: AgentId, state: AgentState, now: float) -> AgentNow:
+def _alone(follower: "Follower", agent: AgentId, state: AgentState, now: float) -> AgentNow:
     """`now_of_state` of an agent the follower has: its group the one whose database its state is read from (its
     source), else where the home places it (in the home's one database: `_PLACED`), that database opened only if
     asked."""
@@ -120,7 +124,7 @@ PLAN_CHARS = 20000             # the most of a plan it returns
 ERROR_CHARS = 2000             # the most of an error's words it returns
 
 
-def with_states(groups: List[dict], now: float, follower=None, listed: Optional[Mapping[str, Listed]] = None) -> None:
+def with_states(groups: List[Dict[str, Any]], now: float, follower: Optional["Follower"] = None, listed: Optional[Mapping[str, Listed]] = None) -> None:
     """Each agent's status, as the reducer has it (galaxia/agents/state: its state read now, with its session's row --
     `listed`, the runtime's Listed of each agent that has a `session`, by its id -- and what is seen of its process and
     terminal -- step.py's `as_read`), in the words the page reads (`with_state`): each group's `agents` the home's
@@ -140,20 +144,20 @@ def with_states(groups: List[dict], now: float, follower=None, listed: Optional[
         opened: List[Optional[sqlite3.Connection]] = []   # its database, opened once a status names what only it says
         #                                                     in full: what is asked, the message Esc took back
 
-        def database(group=agents[0][0]) -> Optional[sqlite3.Connection]:
+        def database(group: GroupId = agents[0][0]) -> Optional[sqlite3.Connection]:
             if not opened:
                 opened.append(store.group_db(source or group))
             return opened[0]
         try:
             for _, a in agents:
-                row = (listed or {}).get(a.channel) if a.session is not None else None
+                row = (listed or NO_OBJECT).get(a.channel) if a.session is not None else None
                 with_state(a, states.get(a.channel), now, database, row)
         finally:
             if opened and opened[0] is not None:
                 opened[0].close()
 
 
-def with_state(e: Entry, state, now: float, database: Callable[[], Optional[sqlite3.Connection]],
+def with_state(e: Entry, state: Optional[AgentState], now: float, database: Callable[[], Optional[sqlite3.Connection]],
                listed: Optional[Listed] = None) -> None:
     """The agent's status fields from its state (galaxia/agents/state/step.py's; None: nothing of it read), on its record
     (records.py's Entry): `status` (in the page's words, WORDS), `turn_over`, `stopped` (how its turn stopped: {kind
@@ -210,8 +214,8 @@ def with_state(e: Entry, state, now: float, database: Callable[[], Optional[sqli
         e.wake = wake
 
 
-def ask_of(ask: Optional[dict], harness: Optional[str],
-            database: Callable[[], Optional[sqlite3.Connection]]) -> Optional[dict]:
+def ask_of(ask: Optional[Dict[str, Any]], harness: Optional[str],
+            database: Callable[[], Optional[sqlite3.Connection]]) -> Optional[Dict[str, Any]]:
     """What an ask of the reducer's (step.py's `Why.ask`) asks, for the page: a dialog as its terminal shows it
     (`shown_ask`'s); else the `asked` fact it was remembered from, read whole (`ask_view`) -- a question or permission
     its turn waits on, a question asked as it goes on, the plan its turn proposed; None: nothing asked."""
@@ -246,7 +250,7 @@ def chattable(e: Entry) -> bool:
     return a.alive is not True or bool(e.session and paths.runs_under(a.pid, e.session.get("pid")))
 
 
-def ask_view(f: Optional[dict], harness: Optional[str] = None) -> Optional[dict]:
+def ask_view(f: Optional[Dict[str, Any]], harness: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """What an `asked` fact asks, for the page: {id (what an answer names: its call, or a permission's own key), kind,
     harness (whose dialog answers it: answers.py), async (the turn goes on while it asks), at, call, questions (clipped,
     each {id, header, question, multiSelect, options: [{label, description}]}: a question's title for its words, an
@@ -260,16 +264,19 @@ def ask_view(f: Optional[dict], harness: Optional[str] = None) -> Optional[dict]
            "at": f.get("at"), "call": f.get("call")}
     if out["kind"] == "permission":
         return {**out, "call": f.get("tool_call"), "tool": str(f.get("tool") or ""), "said": view_parts.clip(f.get("said"), ASK_CHARS) or "",
-                "input": f.get("input") if isinstance(f.get("input"), dict) else {},
-                "view": f.get("view") if isinstance(f.get("view"), dict) else {}, "agent": f.get("agent")}
+                "input": f.get("input") if is_object(f.get("input")) else {},
+                "view": f.get("view") if is_object(f.get("view")) else {}, "agent": f.get("agent")}
     if out["kind"] == "plan":
         out["plan"] = view_parts.clip(f.get("plan"), PLAN_CHARS)
         return out
     out["questions"] = []
-    for q in f.get("questions") or []:
-        if not isinstance(q, dict):
+    questions: List[Any] = f.get("questions") or []
+    for q in questions:
+        if not is_object(q):
             continue
-        options = [o if isinstance(o, dict) else {"label": str(o)} for o in q.get("options") or [] if isinstance(o, (dict, str))]
+        given: List[Any] = q.get("options") or []
+        options: List[Dict[str, Any]] = [o if is_object(o) else {"label": str(o)} for o in given
+                                         if is_object(o) or isinstance(o, str)]
         out["questions"].append({"id": q.get("id"), "header": q.get("header"),
                                  "question": view_parts.clip(q.get("question") or q.get("title"), ASK_CHARS),
                                  "multiSelect": bool(q.get("multiSelect")),
@@ -283,7 +290,7 @@ def ask_view(f: Optional[dict], harness: Optional[str] = None) -> Optional[dict]
 SHOWN_SECONDS = sessions.SHOWN_SECONDS
 
 
-def shown_ask(shown: Optional[dict], harness: Optional[str], now: Optional[float] = None) -> Optional[dict]:
+def shown_ask(shown: Optional[Dict[str, Any]], harness: Optional[str], now: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """A dialog the platform's terminal shows that no hook reported, shown SHOWN_SECONDS: a permission (some the
     harness asks of a person alone: Claude Code's auto mode, when its check gave no verdict), or a menu its harness
     shows as it starts, before its message box (`menu`: an update it offers, a folder to trust, a project's MCP
@@ -300,7 +307,8 @@ def shown_ask(shown: Optional[dict], harness: Optional[str], now: Optional[float
             "cursor": shown.get("cursor"), "menu": bool(shown.get("menu")), "restarts": list(shown.get("restarts") or [])}
 
 
-def asking_of(group: GroupId, channel: str, cwd: Optional[str] = None, follower=None) -> Optional[dict]:
+def asking_of(group: GroupId, channel: str, cwd: Optional[str] = None,
+              follower: Optional["Follower"] = None) -> Optional[Dict[str, Any]]:
     """What the agent waits on the user for now, as its hook recorded it -- what its turn waits on, or a question asked
     as it goes on; its turn over, the plan it proposed (galaxia/agents/state/step.py's `asking`) -- as `ask_view` has it,
     None if nothing; `cwd`, where the session runs (no longer needed)."""

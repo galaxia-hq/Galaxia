@@ -519,7 +519,7 @@ class TranscriptBase:
     def read(self, items: list) -> List[Part]:
         """Each piece read, one Part per piece, in order. The whole list, because what a piece is may
         depend on its neighbours."""
-    def read_one(self, payload, kind: Optional[str] = None) -> List[Part]:
+    def read_one(self, payload: Any, kind: Optional[str] = None) -> List[Part]:
         """A stored piece read on its own (its neighbours not known): one Part per piece it splits into. `kind`, the Kind
         it was read as when it was stored, with its neighbours: what a harness whose pieces its neighbours decide (a
         skill's bare instructions, after the call that loaded it) reads it as again. By default, not needed."""
@@ -534,12 +534,12 @@ class TranscriptBase:
         """(a tool's output without the harness's own lines about the run, the exit code they give, how long they say
         it ran): its header or note around a command's output. By default the output as it is."""
         return text, None, None
-    def spawned(self, call: ToolCall, output: str) -> Optional[dict]:
+    def spawned(self, call: ToolCall, output: str) -> Optional[Dict[str, Any]]:
         """The subagent a call started, as its result (`output`) says: {id (what its report is handed back by), name
         (what it was started for, to show it by), later (its report comes with a later call, not this one's
         result)}; None for a call that started none."""
         return None
-    def script_results(self, call: ToolCall, result: Optional[Tuple[str, bool]]) -> Tuple[List[tuple], str]:
+    def script_results(self, call: ToolCall, result: Optional[Tuple[str, bool]]) -> Tuple[List[Tuple[Any, ...]], str]:
         """A call that runs a script calling other tools (`call.calls`), as those calls, each a call of its own: ([(id,
         name, input, its own result (text, failed) or None)], what the script printed); ([], "") for any other."""
         return [], ""
@@ -985,7 +985,7 @@ def _said(reply: List[Part]) -> Optional[str]:
     return text or None
 
 
-def output_of(value) -> str:
+def output_of(value: Any) -> str:
     """A tool result's words, as a reader sees them: a string, or the text of its blocks ("[image]" for an image,
     "Loaded <tool>" for a tool a tool search loaded)."""
     if isinstance(value, str):

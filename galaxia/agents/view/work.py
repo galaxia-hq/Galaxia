@@ -18,10 +18,10 @@ A shell command that runs several is the first of these it does: test, ship, run
 read (`grep x f | head` searches; `sed -i ... && python -m unittest` tests)."""
 import os
 import re
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from galaxia.agents.harnesses import Action, Shape
-from galaxia.utils.files.shell import _simple_commands, shell_changes
+from galaxia.utils.files.shell import simple_commands, shell_changes
 
 KINDS = ("test", "ship", "run", "edit", "wait", "search", "read")    # most first: what a command of several is
 #: A tool call's kind by what it does (harness_kit's Action); a shell command's, by what it runs.
@@ -62,7 +62,7 @@ def _program(words: List[str]) -> List[str]:
     return w
 
 
-def _one(words: List[str], redirs) -> Optional[str]:
+def _one(words: List[str], redirs: List[Tuple[str, str]]) -> Optional[str]:
     """The kind of one simple command: None for one that does nothing of its own (cd, export)."""
     w = _program(words)
     if not w:
@@ -93,7 +93,7 @@ def _one(words: List[str], redirs) -> Optional[str]:
     return "run"
 
 
-def doing(action: Optional[str], view: Optional[dict] = None) -> str:
+def doing(action: Optional[str], view: Optional[Dict[str, Any]] = None) -> str:
     """The kind of a call that does `action`, shown as `view` (harness_kit's ToolCall.action and .view; the module doc):
     "run" when nothing tells -- an MCP server's tool, or one its harness's rules do not know."""
     view = view or {}
@@ -104,7 +104,7 @@ def doing(action: Optional[str], view: Optional[dict] = None) -> str:
     command = str(view.get("command") or "")
     if TEST.search(command):
         return "test"
-    cmds = _simple_commands(command)
+    cmds = simple_commands(command)
     if cmds is None:
         return "run"
     kinds = {k for k in (_one(w, r) for w, r in cmds) if k}

@@ -208,7 +208,7 @@ def count(conn: sqlite3.Connection, types: Optional[Sequence[str]] = None,
 NEAR = 5000
 
 
-def select_columns(conn: sqlite3.Connection, prop: str, have: Optional[set] = None) -> List[str]:
+def select_columns(conn: sqlite3.Connection, prop: str, have: Optional[Set[str]] = None) -> List[str]:
     """The property columns a conversation's rows are read with (`conversation_select`): every one but `prop`'s,
     sorted (of `have`, the events' columns, where the caller read them)."""
     return [c for c in sorted(have if have is not None else columns(conn))
@@ -235,7 +235,7 @@ def fewer_by_type(conn: sqlite3.Connection, prop: str, value: str, types: Sequen
 
 
 def span(conn: sqlite3.Connection, select: str, prop: str, value: str, first: int, upper: int,
-         types: Optional[Sequence[int]], skip: Sequence[int], limit: int, near: int = NEAR) -> list:
+         types: Optional[Sequence[int]], skip: Sequence[int], limit: int, near: int = NEAR) -> List[Any]:
     """The conversation's rows from `first` to `upper` (module doc), as `select` (`conversation_select`) reads them."""
     if upper < first or (types is not None and not types):
         return []

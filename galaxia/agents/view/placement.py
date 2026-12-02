@@ -26,8 +26,9 @@ from galaxia.agents.store import groups as group_records
 from galaxia.core import home
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.model import event_types
-from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one
+from galaxia.agents.model.group import ALONE as ALONE  # an actor on its own: its group of one (groups.py's `alone`)
 from galaxia.agents.model.agent import GroupId
+from galaxia.agents.model.plain import as_object, new_dict
 
 GROUP = event_types.GROUP
 OPENED, REGROUPED = event_types.APP_OPENED, event_types.APP_REGROUPED
@@ -36,9 +37,9 @@ TYPES = (GROUP, OPENED, REGROUPED)
 
 @dataclass
 class Placement:
-    groups: Dict[str, Optional[str]] = field(default_factory=dict)
-    apps: Dict[str, str] = field(default_factory=dict)
-    changed: Dict[str, float] = field(default_factory=dict)
+    groups: Dict[str, Optional[str]] = field(default_factory=new_dict)
+    apps: Dict[str, str] = field(default_factory=new_dict)
+    changed: Dict[str, float] = field(default_factory=new_dict)
     # each group's channels and app instances, worked out once from `groups` and `apps` (a home's read asks each group's)
     _members: Optional[Dict[Optional[str], Set[str]]] = field(default=None, repr=False, compare=False)
     _instances: Optional[Dict[str, Set[str]]] = field(default=None, repr=False, compare=False)
@@ -67,19 +68,19 @@ class Placement:
 
 
 NONE = Placement()
-_kept: Dict[tuple, Tuple[tuple, Placement]] = {}    # (database file) -> (what its records were then, what they said)
+_kept: Dict[Tuple[Any, ...], Tuple[Tuple[Any, ...], Placement]] = {}    # (database file) -> (what its records were then, what they said)
 _lock = threading.Lock()
 
 
-def _payload(raw) -> Optional[dict]:
+def _payload(raw: Any) -> Optional[Dict[str, Any]]:
     try:
-        got = json.loads(raw) if isinstance(raw, str) else raw
+        got: Any = json.loads(raw) if isinstance(raw, str) else raw
     except ValueError:
         return None
-    return got if isinstance(got, dict) else None
+    return as_object(got)
 
 
-def _seconds(value) -> Optional[float]:
+def _seconds(value: Any) -> Optional[float]:
     if value is None:
         return None
     try:
@@ -139,7 +140,7 @@ def _read(conn: sqlite3.Connection) -> Placement:
         return NONE
     p = Placement()
     marks = ", ".join("?" * len(TYPES))
-    for kind, ch, instance, raw, at in conn.execute(
+    for kind, _ch, instance, raw, at in conn.execute(
             f"SELECT t.name, e.p_channel, {inst}, e.payload_json, e.inserted_at FROM events e JOIN event_types t "
             f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({marks}) ORDER BY e.row_id", TYPES):
         payload = _payload(raw)
@@ -151,8 +152,8 @@ def _read(conn: sqlite3.Connection) -> Placement:
                 if isinstance(name, str) and name and when:
                     p.changed[name] = max(p.changed.get(name, 0.0), when)
         if kind == OPENED and instance:
-            made = payload.get("instance")
-            if isinstance(made, dict) and made.get("gatherer"):
+            made = as_object(payload.get("instance"))
+            if made is not None and made.get("gatherer"):
                 p.apps[instance] = str(made["gatherer"])
         elif kind == REGROUPED and instance and instance in p.apps and payload.get("group"):
             p.apps[instance] = str(payload["group"])
@@ -160,15 +161,13 @@ def _read(conn: sqlite3.Connection) -> Placement:
     return p
 
 
-def members(conn, group: GroupId) -> Optional[set]:
+def members(conn: sqlite3.Connection, group: GroupId) -> Optional[Set[Any]]:
     """The channels of `gatherer` in its database: None -- every one -- while each group has a database of its own;
     in the home's one database (ag's `paths.merged`), those whose latest `group` record names it (placement.py)."""
     if not home.merged():
         return None
     return of(conn).members(group)
 
-
-ALONE = ALONE          # an actor on its own: its group of one (groups.py's `alone`)
 
 
 def groups_now() -> Dict[str, Any]:

@@ -21,11 +21,11 @@ Standard library only (and the other utilities): knows nothing of agents."""
 import json
 import os
 import re
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from galaxia.utils.files import rules
 from galaxia.utils.files.shell import (
-    GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, runs_git, shell_changes, shell_reads, worktrees_added)
+    GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, resolve_path, runs_git, shell_changes, shell_reads, worktrees_added)
 
 SHELL, READ, WRITE, EDIT, PATCH, SEARCH = "shell", "read", "write", "edit", "patch", "search"
 #: How changes are told by a touch (its `how`): what changes a file.
@@ -37,13 +37,13 @@ class Shape:
     SHELL, READ, WRITE, EDIT, PATCH, SEARCH = SHELL, READ, WRITE, EDIT, PATCH, SEARCH
 
 
-def view(part: dict) -> dict:
+def view(part: Dict[str, Any]) -> Dict[str, Any]:
     """How a call is shown, as its harness's rules read it ({} where none do)."""
     v = part.get("view")
     return v if isinstance(v, dict) else {}
 
 
-def command(part: dict) -> tuple:
+def command(part: Dict[str, Any]) -> Tuple[Any, ...]:
     """A shell call's command and the directory it runs in (None: the session's); ("", None) for any other call."""
     v = view(part)
     if v.get("shape") != Shape.SHELL:
@@ -51,7 +51,7 @@ def command(part: dict) -> tuple:
     return str(v.get("command") or ""), v["cwd"] if isinstance(v.get("cwd"), str) and v["cwd"] else None
 
 
-def shown(result: Optional[dict]) -> str:
+def shown(result: Optional[Dict[str, Any]]) -> str:
     """A call's output as it printed it: its harness's own lines about the run taken off."""
     result = result or {}
     return str(result.get("shown", result.get("text")) or "")
@@ -72,28 +72,28 @@ def ags(path: str, home: Optional[str] = None) -> bool:
     return rules.unless_written(path, home)
 
 
-def says_writes(part: dict, cwd: str) -> set:
+def says_writes(part: Dict[str, Any], cwd: str) -> Set[Any]:
     """The files a call says it changes, as its harness's rules show it (its view): a write's or an edit's file, a
     patch's, or a shell command's that says so."""
     v = view(part)
     shape = v.get("shape")
     if shape == Shape.SHELL:
         line, workdir = command(part)
-        return {p for p, _, _ in shell_changes(line, _resolve(workdir, cwd) if workdir else cwd)[0]}
+        return {p for p, _, _ in shell_changes(line, resolve_path(workdir, cwd) if workdir else cwd)[0]}
     if shape in (Shape.WRITE, Shape.EDIT):
-        return {_resolve(v["path"], cwd)} if isinstance(v.get("path"), str) and v["path"] else set()
+        return {resolve_path(v["path"], cwd)} if isinstance(v.get("path"), str) and v["path"] else set()
     if shape == Shape.PATCH:
-        return {_resolve(p, cwd) for p, _, _ in _patch_files(str(v.get("patch") or ""))}
+        return {resolve_path(p, cwd) for p, _, _ in _patch_files(str(v.get("patch") or ""))}
     return set()
 
 
-def _own(part: dict, cwd: str) -> dict:
+def _own(part: Dict[str, Any], cwd: str) -> Dict[str, Any]:
     """What one call (not a script) says it does to files, its paths read from `cwd` (call_reading's doc)."""
     v = view(part)
     shape = v.get("shape")
-    out: dict = {}
+    out: Dict[str, Any] = {}
     if shape == Shape.READ and isinstance(v.get("path"), str) and v["path"]:
-        out["read"] = _resolve(v["path"], cwd)
+        out["read"] = resolve_path(v["path"], cwd)
     elif shape in (Shape.WRITE, Shape.EDIT, Shape.PATCH):
         edits = []                                              # [path, old (None: the whole file), new, whole?]
         if shape == Shape.WRITE:
@@ -108,12 +108,12 @@ def _own(part: dict, cwd: str) -> dict:
                 else:
                     for old, new in hunks:
                         edits.append((path, "\n".join(old), "\n".join(new), False))
-        out["edits"] = [[_resolve(p, cwd), old, new, whole] for p, old, new, whole in edits if isinstance(p, str) and p]
+        out["edits"] = [[resolve_path(p, cwd), old, new, whole] for p, old, new, whole in edits if isinstance(p, str) and p]
     elif shape == Shape.SEARCH:
-        out["search"] = _resolve(str(v.get("path") or "."), cwd)
+        out["search"] = resolve_path(str(v.get("path") or "."), cwd)
     line, workdir = command(part)
     if shape == Shape.SHELL:
-        here = _resolve(workdir, cwd) if workdir else cwd
+        here = resolve_path(workdir, cwd) if workdir else cwd
         changes, _ = shell_changes(line, here)
         reads, _ = shell_reads(line, "", here)                      # (what it reads while no output came yet)
         out["shell"] = {"here": here, "changes": [[p, how, list(what) if how == "pairs" else what]
@@ -122,7 +122,7 @@ def _own(part: dict, cwd: str) -> dict:
     if runs_git(line):
         out["git"] = True
     if "worktree" in line:
-        trees = worktrees_added(line, _resolve(workdir, cwd) if workdir else cwd)
+        trees = worktrees_added(line, resolve_path(workdir, cwd) if workdir else cwd)
         if trees:
             out["trees"] = sorted({p for t in trees for p in (t, os.path.realpath(t))})
     writes = says_writes(part, cwd)
@@ -131,7 +131,7 @@ def _own(part: dict, cwd: str) -> dict:
     return out
 
 
-def call_reading(part: dict, cwd: str, inner: Optional[List[tuple]] = None) -> dict:
+def call_reading(part: Dict[str, Any], cwd: str, inner: Optional[List[Tuple[Any, ...]]] = None) -> Dict[str, Any]:
     """What a call says it does to files, its paths read from `cwd` (the session's directory, as the reader names it):
     {read (a Read's file), edits ([[path, old, new, whole]]: a write's, an edit's, a patch's), search (a search's
     folder), shell ({here, changes: shell.py's shell_changes, [[path, how, what]], a pattern's left out; reads: its
@@ -145,34 +145,34 @@ def call_reading(part: dict, cwd: str, inner: Optional[List[tuple]] = None) -> d
                       for q, _ in inner]}
 
 
-def _found(part: dict, result: dict, cwd: str) -> dict:
+def _found(part: Dict[str, Any], result: Dict[str, Any], cwd: str) -> Dict[str, Any]:
     """What one call's result says of the files (result_reading's doc)."""
     v = view(part)
     shape = v.get("shape")
     error = bool(result.get("error"))
     text = result.get("text") or ""
-    out: dict = {}
+    out: Dict[str, Any] = {}
     if shape == Shape.READ:
         out["lines"] = [] if error else [[int(m.group(1)), m.group(2)] for m in map(READ_LINE.match, text.split("\n")) if m]
     elif shape == Shape.SHELL:
         line, workdir = command(part)
-        here = _resolve(workdir, cwd) if workdir else cwd
+        here = resolve_path(workdir, cwd) if workdir else cwd
         found, _ = shell_reads(line, "" if error else shown(result), here)
         out["reads"] = [[p, how, n, got] for p, how, n, got in found if not GLOB.search(p)]
     elif shape == Shape.SEARCH:
-        root = _resolve(str(v.get("path") or "."), cwd)
+        root = resolve_path(str(v.get("path") or "."), cwd)
         hits = []
         for line in text.split("\n") if not error else []:
             m = GREP_PATH_LINE.match(line)
             if m:
-                hits.append([_resolve(m.group(1), root), int(m.group(2)), m.group(3)])
+                hits.append([resolve_path(m.group(1), root), int(m.group(2)), m.group(3)])
             elif line.strip().startswith("/") and " " not in line.strip():
-                hits.append([_resolve(line.strip(), root), None, None])
+                hits.append([resolve_path(line.strip(), root), None, None])
         out["hits"] = hits
     return out
 
 
-def result_reading(call: Optional[dict], result: dict, cwd: str, inner: Optional[List[tuple]] = None) -> dict:
+def result_reading(call: Optional[Dict[str, Any]], result: Dict[str, Any], cwd: str, inner: Optional[List[Tuple[Any, ...]]] = None) -> Dict[str, Any]:
     """What a call's result says of the files, by its call (`call`, None: not known): {lines (a Read's numbered lines),
     reads (a command's: shell.py's shell_reads, [[path, how, n, got]]), hits (a search's: [[path, n, text]], n None for
     a file listed by name)} -- and a script's calls each with its own result (`inner`: [(call, result)], the harness's
@@ -191,7 +191,7 @@ def result_reading(call: Optional[dict], result: dict, cwd: str, inner: Optional
 TOUCH_ID = re.compile(r"^file_touched:(.*?):(read|hit|created|modified|deleted|-):(.*)$", re.S)
 
 
-def git_tree(raw, cid, path, how) -> Optional[str]:
+def git_tree(raw: Any, cid: Any, path: Any, how: Any) -> Optional[str]:
     """The root of the work tree a touch (its record `raw`) found made, by the `.git` file created there; else None."""
     t = _parsed(raw) if raw else None
     lines = t["detail"].get("lines") if isinstance(t, dict) and isinstance(t.get("detail"), dict) else None

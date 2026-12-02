@@ -60,14 +60,13 @@ include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coord
            "galaxia/agents/service.py", "galaxia/agents/view"]
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
           "galaxia/agents/context/settings", "galaxia/agents/runtime", "galaxia/agents/context/server.py",
-          "galaxia/agents/context/client/__init__.py", "galaxia/agents/context/sources"]
+          "galaxia/agents/context/client/__init__.py", "galaxia/agents/context/sources", "galaxia/agents/view"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.galaxia.types.standard]
 # The parts [tool.pyright] checks with its standard checks, not strict: each with why (tests/test_types.py).
 "galaxia/agents/api/local" = "it answers the view's reads, which are dicts until the view's read models (phase 4's plan) type them"
 "galaxia/agents/service.py" = "the wire's links and calls are JSON objects, typed at AgentAPI's edge by its declarations"
-"galaxia/agents/view" = "the home read and the events' reads make the wire's dicts as they read (the home's records, an event's parts): typed once the home read is on read models (phase 4's plan)"
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are

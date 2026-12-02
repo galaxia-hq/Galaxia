@@ -34,16 +34,18 @@ deletes one, so every row a later read finds is after it -- a database made agai
 (`remade`).
 """
 
+import sqlite3
 import collections
 import json
 import re
 import threading
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Collection, Dict, List, Optional, Sequence, Tuple
 
+from galaxia.agents.model.plain import NO_OBJECT, is_list, is_object
 from galaxia.agents import harnesses
 from galaxia.agents.harnesses import Kind
 from galaxia.agents.model.errors import Invalid, NotFound
-from galaxia.agents.api.types import AppEvent, Event, EventPage
+from galaxia.agents.api.types import AppEvent, EventPage
 from galaxia.agents.store import agents as kept_agents
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import db as store, log as agent_log
@@ -78,18 +80,18 @@ def is_record(type_name: str) -> bool:
 # ---------------------------------------------------------------- bodies cut
 
 
-def _chars(value) -> int:
+def _chars(value: Any) -> int:
     """About how many characters `value` comes to: its strings' (a list's or a dict's, all of them)."""
     if isinstance(value, str):
         return len(value)
-    if isinstance(value, list):
+    if is_list(value):
         return sum(_chars(v) for v in value) + len(value)
-    if isinstance(value, dict):
+    if is_object(value):
         return sum(len(k) + _chars(v) for k, v in value.items())
     return 4
 
 
-def cut(value, limit: int, path: List[Any], cuts: List[dict]):
+def cut(value: Any, limit: int, path: List[Any], cuts: List[Dict[str, Any]]) -> Any:
     """`value` with every body longer than `limit` cut to it (module doc) -- a string to its first `limit` characters, a
     list to its items while their characters come to `limit` (at least its first) -- each cut told in `cuts`, by its
     path from `path`. A dict's keys are kept, each value cut on its own."""
@@ -98,10 +100,11 @@ def cut(value, limit: int, path: List[Any], cuts: List[dict]):
             return value
         cuts.append({"path": list(path), "size": len(value), "kept": limit})
         return value[:limit]
-    if isinstance(value, list):
+    if is_list(value):
         if _chars(value) <= limit:
             return value
-        out, used = [], 0
+        out: List[Any] = []
+        used = 0
         for i, item in enumerate(value):
             size = _chars(item)
             if out and used + size > limit:
@@ -110,12 +113,12 @@ def cut(value, limit: int, path: List[Any], cuts: List[dict]):
             out.append(cut(item, limit, path + [i], cuts))
             used += min(size, limit)
         return out
-    if isinstance(value, dict):
+    if is_object(value):
         return {k: cut(v, limit, path + [k], cuts) for k, v in value.items()}
     return value
 
 
-def _words(part: dict) -> bool:
+def _words(part: Dict[str, Any]) -> bool:
     """Whether a part is the user's or the model's words, or its thinking: never cut."""
     return part.get("kind") == "thinking" or (part.get("kind") == "text" and part.get("role") in ("user", "assistant"))
 
@@ -126,7 +129,7 @@ def _words(part: dict) -> bool:
 class _Columns:
     """What a page reads its rows with, worked out once: ag's columns of the events, its types by id."""
 
-    def __init__(self, conn):
+    def __init__(self, conn: sqlite3.Connection):
         cols = agent_log.columns(conn, "events")
         self.ok = agent_log.CHANNEL in cols
         self.props = query.select_columns(conn, "channel", cols)
@@ -141,12 +144,12 @@ class _Calls:
     calls of the page before), else the newest earlier row of the channel whose payload names the id (a first page that
     begins after a call it holds the result of)."""
 
-    def __init__(self, conn, channel: str, harness: Optional[str], cols: "_Columns"):
+    def __init__(self, conn: sqlite3.Connection, channel: str, harness: Optional[str], cols: "_Columns"):
         self.conn, self.channel, self.harness, self.cols = conn, channel, harness, cols
         path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
         self.key = (path, channel)
 
-    def take(self, part: dict) -> None:
+    def take(self, part: Dict[str, Any]) -> None:
         if not part.get("id"):
             return
         v = agent_log.obj(part.get("view"))
@@ -166,11 +169,11 @@ class _Calls:
             while len(_CALLS) > KEPT_CHANNELS:
                 _CALLS.popitem(last=False)
 
-    def find(self, cid: str, row: int) -> Optional[dict]:
+    def find(self, cid: str, row: int) -> Optional[Dict[str, Any]]:
         """The call `cid`, made before row `row`, as kept ({id, name, input, action, view: what a result's reading
         reads of it, calls}); None: none found."""
         with _CALLS_LOCK:
-            got = (_CALLS.get(self.key) or {}).get(cid)
+            got = (_CALLS.get(self.key) or NO_OBJECT).get(cid)
         if got is not None:
             return got
         kind = "e.p_kind" if "p_kind" in self.cols.props else "NULL"
@@ -185,11 +188,11 @@ class _Calls:
                 if p.get("kind") == "call" and p.get("id") == cid:
                     self.take(p)
                     with _CALLS_LOCK:
-                        return (_CALLS.get(self.key) or {}).get(cid)
+                        return (_CALLS.get(self.key) or NO_OBJECT).get(cid)
         return None
 
 
-_CALLS: "collections.OrderedDict[tuple, collections.OrderedDict]" = collections.OrderedDict()
+_CALLS: "collections.OrderedDict[Tuple[Any, ...], collections.OrderedDict[Any, Dict[str, Any]]]" = collections.OrderedDict()
 _CALLS_LOCK = threading.Lock()
 #: Calls kept for each channel (`_Calls`), the latest read last; channels kept; and how many rows (of every channel)
 #: before a result its call is looked for, where it is kept nowhere.
@@ -199,7 +202,7 @@ KEPT_CALLS, KEPT_CHANNELS, CALL_SPAN = 512, 64, 200_000
 CALL_VIEW = ("shape", "command", "cwd", "path")
 
 
-def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], harness: Optional[str],
+def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], text: Optional[str], harness: Optional[str],
           calls: Optional[_Calls], row: int, cwd: Optional[str] = None) -> None:
     """What the harness's rules (and the agent layer's reading of a call) say of an event beside its parts, put in them,
     so that a reader of the events (Chat's backend) reads neither a harness's format nor its rules: each call's line
@@ -231,33 +234,34 @@ def _read(typ: str, parts: List[dict], properties: dict, text: Optional[str], ha
         properties["kind"], properties["words"] = kind, words
 
 
-def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Optional[int], stored: bool,
-           calls: Optional[_Calls] = None, cwd: Optional[str] = None) -> dict:
+def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str], preview: Optional[int], stored: bool,
+           calls: Optional[_Calls] = None, cwd: Optional[str] = None) -> Dict[str, Any]:
     """One row (`_Columns.select`'s) as an event (module doc), its bodies cut to `preview` (None: none); a
     conversation's event with its text and payload as stored (`stored`), else its parts alone. A record's parts are
     none -- but an answer's piece recorded as it came (`reply_part`): that piece's, as the conversation's event of its
     type would have them (agent_records.py's `replies`). Each with what `_read` puts in -- and, read in the session's directory
     `cwd`, a file touch with what readings.py's `touch_reading` says beside it (its `reading`)."""
     typ = cols.names.get(r[1]) or "?"
-    raw, text = r[4], r[3]
-    properties = {c[2:]: r[5 + i] for i, c in enumerate(cols.props) if r[5 + i] is not None}
+    raw: Any = r[4]
+    text: Any = r[3]
+    properties: Dict[str, Any] = {c[2:]: r[5 + i] for i, c in enumerate(cols.props) if r[5 + i] is not None}
     record = is_record(typ)
-    payload = None
+    payload: Any = None
     if record or stored:
         try:
             payload = json.loads(raw) if raw else None
         except ValueError:
             payload = raw
-    parts = [] if record else view_parts.parts(typ, raw, text, None, harness, properties.get("kind"))
-    if typ == "reply_part" and isinstance(payload, dict):
+    parts: List[Dict[str, Any]] = [] if record else view_parts.parts(typ, raw, text, None, harness, properties.get("kind"))
+    if typ == "reply_part" and is_object(payload):
         parts = view_parts.parts(str(payload.get("type") or "?"), json.dumps(payload.get("payload")), payload.get("text"),
                            None, harness)
     _read(typ, parts, properties, text, harness, calls, r[0], cwd)
     reading = readings.touch_reading(calls.conn, payload, channel, cwd, harness) \
-        if typ == "file_touched" and cwd is not None and calls is not None and isinstance(payload, dict) else {}
+        if typ == "file_touched" and cwd is not None and calls is not None and is_object(payload) else {}
     if not (record or stored):
         text = None
-    cuts: List[dict] = []
+    cuts: List[Dict[str, Any]] = []
     if preview is not None:
         if text is not None and typ not in WORDS:
             text = cut(text, preview, ["text"], cuts)
@@ -267,18 +271,18 @@ def _event(r, cols: _Columns, channel: str, harness: Optional[str], preview: Opt
             "properties": properties, "parts": parts, "cut": cuts, "reading": reading}
 
 
-def _rows(conn, cols: _Columns, channel: str, first: int, upper: int, ids: Optional[List[int]], skip: List[int],
-          n: int) -> list:
+def _rows(conn: sqlite3.Connection, cols: _Columns, channel: str, first: int, upper: int, ids: Optional[List[int]], skip: List[int],
+          n: int) -> List[Any]:
     """The channel's rows from `first` to `upper`, of the types `ids` alone (None: any) and none of `skip`, oldest
     first, `n` at most: core's query library's `span` (by whichever index reads least)."""
     return query.span(conn, cols.select, "channel", channel, first, upper, ids, skip, n, NEAR)
 
 
-def _touches(conn, cols: _Columns, channel: str, calls: Sequence[str], top: int) -> list:
+def _touches(conn: sqlite3.Connection, cols: _Columns, channel: str, calls: Sequence[str], top: int) -> List[Any]:
     """The channel's file touches of the calls `calls`, oldest first, wherever they were stored (an older group's,
     copied in after the rest): by the touches' ids, ag's hook's -- "file_touched:<call>:<how>:<path>" -- from the
     index of ids alone."""
-    out = []
+    out: List[Any] = []
     for cid in dict.fromkeys(str(c) for c in calls if c):
         out += conn.execute(f"{cols.select} WHERE e.event_id >= ? AND e.event_id < ? AND e.row_id <= ? "
                             f"AND ifnull(e.{agent_log.CHANNEL}, '') = ?",
@@ -286,18 +290,18 @@ def _touches(conn, cols: _Columns, channel: str, calls: Sequence[str], top: int)
     return sorted(out, key=lambda r: r[0])
 
 
-def _by_type(conn, channel: str, ids: Sequence[int]) -> bool:
+def _by_type(conn: sqlite3.Connection, channel: str, ids: Sequence[int]) -> bool:
     """Whether the channel's events of the types `ids` are fewer to read by the types' index (core's query library's
     `fewer_by_type`)."""
     return query.fewer_by_type(conn, "channel", channel, ids)
 
 
-_HARNESSES: "collections.OrderedDict[tuple, str]" = collections.OrderedDict()   # (database, channel) -> its harness
+_HARNESSES: "collections.OrderedDict[Tuple[Any, ...], str]" = collections.OrderedDict()   # (database, channel) -> its harness
 _HARNESSES_LOCK = threading.Lock()
 KEPT_HARNESSES = 1024
 
 
-def agent_harness(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_Columns] = None) -> Optional[str]:
+def agent_harness(conn: sqlite3.Connection, channel: str, rows: Sequence[Any] = (), cols: Optional[_Columns] = None) -> Optional[str]:
     """The harness the channel runs on, as its hook recorded it with its newest model call (agent_records.py's `harness_in`): of
     the newest such record among `rows` (a page's, `_Columns.select`'s), else as last found for the channel (kept, by
     the database's file), else agent_records.py's read of it -- by the channel's index, every one of its rows: a long session's
@@ -309,7 +313,7 @@ def agent_harness(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_
         for r in reversed(rows):
             if cols.names.get(r[1]) in ("model_call", "harness"):
                 try:
-                    found = (json.loads(r[4]) or {}).get("harness")
+                    found = (json.loads(r[4]) or NO_OBJECT).get("harness")
                 except (ValueError, AttributeError):
                     found = None
                 if found:
@@ -326,7 +330,7 @@ def agent_harness(conn, channel: str, rows: Sequence[Any] = (), cols: Optional[_
     return agent_records.harness_in(conn, channel)
 
 
-def openings(conn, channel: str) -> List[int]:
+def openings(conn: sqlite3.Connection, channel: str) -> List[int]:
     """The rows of the messages that open the agent's turns, oldest first: its user messages of the kinds OPENS, as
     stored (their `kind`) or as its harness's rules read their text -- not one written as a turn ran (MID_TURN), an
     answer to what it asked (ASK_REPLY), nor a subagent's report handed back. By the type's index where that reads
@@ -338,12 +342,12 @@ def openings(conn, channel: str) -> List[int]:
     kind = "e.p_kind" if "p_kind" in cols else "NULL"
     if _by_type(conn, channel, [tid]):
         where = f"e.event_type_id = ? AND ifnull(+e.{agent_log.CHANNEL}, '') = ?"
-        args: tuple = (tid, channel)
+        args: Tuple[Any, ...] = (tid, channel)
     else:
         where = f"ifnull(e.{agent_log.CHANNEL}, '') = ? AND +e.event_type_id = ?"
         args = (channel, tid)
     harness = None
-    out = []
+    out: List[int] = []
     for row, stored, text in conn.execute(f"SELECT e.row_id, {kind}, e.text FROM events e WHERE {where} "
                                           f"ORDER BY e.row_id", args):
         if not stored:
@@ -353,7 +357,7 @@ def openings(conn, channel: str) -> List[int]:
     return out
 
 
-def withdrawn(conn, channel: str) -> List[dict]:
+def withdrawn(conn: sqlite3.Connection, channel: str) -> List[Dict[str, Any]]:
     """The channel's events ag withdrew, now: [{row, read (the read of the call it came with; None: not known), at}],
     by their rows -- few: those of calls hung up on (`_withdrawn`, each looked up by its row)."""
     if "_withdrawn" not in agent_log.tables(conn):
@@ -363,7 +367,7 @@ def withdrawn(conn, channel: str) -> List[dict]:
         f"WHERE ifnull(+e.{agent_log.CHANNEL}, '') = ? ORDER BY w.row_id", (channel,))]
 
 
-def reads(conn, channel: str, after: int, first: int, limit: int) -> Tuple[List[dict], int, bool]:
+def reads(conn: sqlite3.Connection, channel: str, after: int, first: int, limit: int) -> Tuple[List[Dict[str, Any]], int, bool]:
     """The channel's model calls (ag's read log) after read `after` (-1: from the newest before row `first` -- the
     call that came before the page's events -- or the first), oldest first, `limit` at most: ([{id, at, row (the event
     it answered)}], the cursor to read on from, more)."""
@@ -377,14 +381,14 @@ def reads(conn, channel: str, after: int, first: int, limit: int) -> Tuple[List[
                         f"AND read_id > ? ORDER BY read_id LIMIT ?", (channel, after, limit + 1)).fetchall()
     more = len(rows) > limit
     rows = rows[:limit]
-    out = [{"id": r[0], "at": agent_log.seconds(r[1]), "row": r[2]} for r in rows]
+    out: List[Dict[str, Any]] = [{"id": r[0], "at": agent_log.seconds(r[1]), "row": r[2]} for r in rows]
     return out, (out[-1]["id"] if out else after), more
 
 
-def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types: Optional[Sequence[str]] = None,
+def page(conn: sqlite3.Connection, channel: str, after: int = 0, before: Optional[int] = None, types: Optional[Sequence[str]] = None,
          skip: Optional[Sequence[str]] = None, turns: Optional[int] = None, limit: int = LIMIT,
          preview: Optional[int] = PREVIEW, stored: bool = False, reads_after: Optional[int] = None,
-         cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None) -> dict:
+         cwd: Optional[str] = None, calls: Optional[Sequence[str]] = None) -> Dict[str, Any]:
     """A page of the channel's events (module doc): those after row `after` and before row `before` (None: to the
     newest), of `types` alone (None: any) and none of `skip`, `limit` at most -- from the `turns`-th newest message
     that opens a turn (`openings`), where that is later; a conversation's event its parts alone, or with its text and
@@ -398,7 +402,7 @@ def page(conn, channel: str, after: int = 0, before: Optional[int] = None, types
     limit = max(1, min(int(limit), MOST))
     preview = None if preview is not None and preview <= 0 else preview      # (0: none cut, as with None)
     top = query.high_water(conn)
-    out = {"events": [], "first": after + 1, "next": after, "more": False, "newest": top, "remade": after > top,
+    out: Dict[str, Any] = {"events": [], "first": after + 1, "next": after, "more": False, "newest": top, "remade": after > top,
            "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
     cols = _Columns(conn)
     if out["remade"] or not cols.ok:
@@ -435,7 +439,7 @@ class NoSuch(LookupError):
     """No such event of the channel, or nothing at that path of it."""
 
 
-def body(conn, channel: str, row: int, path: Sequence[Any]) -> Any:
+def body(conn: sqlite3.Connection, channel: str, row: int, path: Sequence[Any]) -> Any:
     """The value at `path` of the channel's event of row `row` (its form in `page`, nothing cut): a body a preview cut,
     by its Cut's path. NoSuch: no such event of the channel, or no such path in it."""
     cols = _Columns(conn)
@@ -447,16 +451,16 @@ def body(conn, channel: str, row: int, path: Sequence[Any]) -> Any:
     harness = agent_harness(conn, channel)
     value: Any = _event(r, cols, channel, harness, None, True, _Calls(conn, channel, harness, cols))
     for step in path:
-        if isinstance(value, dict) and isinstance(step, str) and step in value:
+        if is_object(value) and isinstance(step, str) and step in value:
             value = value[step]
-        elif isinstance(value, list) and type(step) is int and 0 <= step < len(value):
+        elif is_list(value) and type(step) is int and 0 <= step < len(value):
             value = value[step]
         else:
             raise NoSuch(f"event {row}: nothing at {list(path)}")
     return value
 
 
-def empty(after: int = 0, reads_after: Optional[int] = None) -> dict:
+def empty(after: int = 0, reads_after: Optional[int] = None) -> Dict[str, Any]:
     """The page of a channel with no database yet: nothing in it."""
     return {"events": [], "first": max(0, after) + 1, "next": max(0, after), "more": False, "newest": 0,
             "remade": False, "withdrawn": [], "reads": [], "reads_next": max(reads_after or 0, 0), "reads_more": False}
@@ -499,7 +503,7 @@ def event_body(group: GroupId, agent: str, row: int, path: Sequence[Any]) -> Any
         conn.close()
 
 
-def _marks(values) -> str:
+def _marks(values: Collection[Any]) -> str:
     return ", ".join("?" for _ in values)
 
 
@@ -542,7 +546,7 @@ def app_events(group: GroupId, types: Sequence[str], after: int = 0, agent: Opti
             + (" LIMIT ?" if limit is not None else ""), args).fetchall()
     finally:
         conn.close()
-    out = []
+    out: List[AppEvent] = []
     for r in rows:
         try:
             payload = json.loads(r["payload_json"])
@@ -568,7 +572,7 @@ def stored_events(group: GroupId, rows: Sequence[Any]) -> List[Dict[str, Any]]:
 
 # ---- its model calls (the read log)
 
-def detail(group: GroupId, agent: str, llm: Optional[List[dict]] = None) -> Dict[str, Any]:
+def detail(group: GroupId, agent: str, llm: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """data.agent: its calls and reads, what is pending, its tasks, builds and checks, the group's model calls for
     it, the tokens it was sent by kind, what the user wrote as it worked."""
     return view_reads.agent(group, agent, llm)
@@ -589,7 +593,7 @@ def read_by_kind(group: GroupId, read_id: int) -> Dict[str, Any]:
 TRANSCRIPT_ITEMS = 400      # the most events `transcript` returns at once
 
 
-def transcript(group: GroupId, channel: str, after: Optional[int] = None, before: Optional[int] = None) -> dict:
+def transcript(group: GroupId, channel: str, after: Optional[int] = None, before: Optional[int] = None) -> Dict[str, Any]:
     """The channel's conversation as the transcript shows it: each event's row, type, time and
     `parts` (`parts`), oldest first, at most TRANSCRIPT_ITEMS of them -- those after row `after`,
     else the newest before row `before` (None: the newest of all). `earlier` says whether the

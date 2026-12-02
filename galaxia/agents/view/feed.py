@@ -23,8 +23,9 @@ import os
 import socket
 import threading
 import time
-from typing import Any, Callable, Dict, Optional, Tuple, cast
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, cast
 
+from galaxia.agents.model.plain import is_object
 from galaxia.agents.model.agent import GroupId
 
 from galaxia.core import home
@@ -35,7 +36,7 @@ RECORD_SECONDS = 1.0
 PROCESS_SECONDS = 2.0
 HEARD_SECONDS = 2 * FALLBACK_SECONDS   # a group ag told of a change this lately: its files' change was told of
 _WAKES: Dict[Tuple[str, str], float] = {}           # (group, channel) -> when to ring it
-_RUNNING: Dict[Tuple[str, str], tuple] = {}         # (group, channel) -> its process seen running: (pid, started)
+_RUNNING: Dict[Tuple[str, str], Tuple[Any, ...]] = {}         # (group, channel) -> its process seen running: (pid, started)
 _RECORDS_LOCK = threading.Lock()
 
 
@@ -48,16 +49,16 @@ class Watch:
     """One open stream: what it shows -- the home, the actor picked (`gatherer`, `channel`), and the page's
     other actors (`also`: [(group, channel)], its other panes) -- and what has changed since it last looked."""
 
-    def __init__(self, group: Optional[GroupId], channel: Optional[str], also=()):
+    def __init__(self, group: Optional[GroupId], channel: Optional[str], also: Iterable[Tuple[str, str]] = ()):
         self.group = group_key(group) if group else None
         self.channel = channel
         self.also = [(group_key(g), c) for g, c in also]
         self.wake = threading.Event()
         self.home = self.agent = True               # a new stream sends them all at once
-        self.others = set(range(len(self.also)))
+        self.others: Set[int] = set(range(len(self.also)))
         self.wake.set()
 
-    def take(self):
+    def take(self) -> Tuple[bool, bool, Set[int]]:
         """(home changed, agent changed, which of `also` changed: their indexes) since the last take, cleared."""
         self.wake.clear()
         got = self.home, self.agent, self.others
@@ -68,18 +69,18 @@ class Watch:
 class Hub:
     def __init__(self):
         self.lock = threading.Lock()
-        self.watches = set()
+        self.watches: Set[Watch] = set()
         self.on_llm: Optional[Callable[[], None]] = None     # the call log changed (the server's cache)
         self.on_change: Optional[Callable[..., None]] = None   # an actor's data: (group, channel, what, row)
         self.version = 0                                     # the home's changes rung: one more each
         self.heard: Dict[str, float] = {}                    # group -> when ag last told of a change of it
-        self.listeners: list = []                            # each told the group of every change (`listen`)
+        self.listeners: List[Any] = []                            # each told the group of every change (`listen`)
 
     def listen(self, fn: Callable[[Optional[str]], None]) -> None:
         """`fn(gatherer)` on every change rung (None: any gatherer): the apps' host follows its instances' events so."""
         self.listeners.append(fn)
 
-    def watch(self, group: Optional[GroupId], channel: Optional[str], also=()) -> Watch:
+    def watch(self, group: Optional[GroupId], channel: Optional[str], also: Iterable[Tuple[str, str]] = ()) -> Watch:
         w = Watch(group, channel, also)
         with self.lock:
             self.watches.add(w)
@@ -89,7 +90,7 @@ class Hub:
         with self.lock:
             self.watches.discard(w)
 
-    def shown(self) -> set:
+    def shown(self) -> Set[Any]:
         """The actors the open streams show: {(gatherer, channel)}, the gatherer as ag names its directory."""
         with self.lock:
             watches = list(self.watches)
@@ -107,7 +108,8 @@ class Hub:
         if what == "llm" and self.on_llm:
             self.on_llm()
         g = group_key(group) if group else None
-        concerns = lambda wg, wc: (g is None or g == wg) and (channel is None or channel == wc)   # noqa: E731
+        concerns: Callable[[Optional[str], Optional[str]], bool] = \
+            lambda wg, wc: (g is None or g == wg) and (channel is None or channel == wc)   # noqa: E731
         now = time.time()
         if g and what not in ("", "file", "llm", "list"):
             self.heard[g] = now
@@ -142,7 +144,7 @@ class LogFollower:
         self.lost = False
         self.feed = log_client.follow(self.path, self._change, self._lost) if self.path else None
 
-    def _change(self, c: dict) -> None:
+    def _change(self, c: Dict[str, Any]) -> None:
         if self.lost:
             self.lost = False
             self.hub.ring(None)                          # followed again: whatever was written meanwhile
@@ -208,8 +210,8 @@ class ContextFollower:
                     msg = json.loads(raw)
                 except ValueError:
                     continue
-                said = msg.get("changed") if isinstance(msg, dict) else None
-                if not isinstance(said, dict):
+                said = msg.get("changed") if is_object(msg) else None
+                if not is_object(said):
                     continue
                 props = _obj(said.get("properties"))
                 self.hub.ring(said.get("group") if isinstance(said.get("group"), str) else None,
@@ -249,7 +251,7 @@ def wake_at(found: Dict[Tuple[str, str], float]) -> None:
         _WAKES.update(found)
 
 
-def watch_processes(found: Dict[Tuple[str, str], tuple]) -> None:
+def watch_processes(found: Dict[Tuple[str, str], Tuple[Any, ...]]) -> None:
     """The actors whose process the home saw running, from now on in place of those before: {(group, channel): (pid,
     started)} -- rung once it has ended (galaxia/utils/processes/recorded.py's `alive` False), which nothing writes of."""
     with _RECORDS_LOCK:
@@ -257,7 +259,7 @@ def watch_processes(found: Dict[Tuple[str, str], tuple]) -> None:
         _RUNNING.update(found)
 
 
-def files() -> dict:
+def files() -> Dict[Optional[str], Any]:
     """What the fallback compares: the call log's folder (a new file changes its time), and the home's two databases,
     each with its -wal: the log (log.db) and the context side's (agents/context.db), every group's since step 21 --
     the log service's feed tells of every event, the context side's of every other write, and this finds what neither
@@ -300,7 +302,7 @@ class Fallback:
     def check_processes(self) -> None:
         with _RECORDS_LOCK:
             running = list(_RUNNING.items())
-        ended = [k for k, (pid, started) in running if recorded.alive(pid, started) is False]
+        ended = [k for k, (pid, started) in running if cast(Any, recorded).alive(pid, started) is False]   # (untyped there)
         with _RECORDS_LOCK:
             for k in ended:
                 _RUNNING.pop(k, None)
@@ -331,4 +333,4 @@ class Fallback:
 
 def _obj(value: Any) -> Dict[str, Any]:
     """`value` where it is a JSON object, else {} (store/log.py's `obj`: this module imports none of the store)."""
-    return cast(Dict[str, Any], value) if isinstance(value, dict) else {}
+    return value if is_object(value) else {}

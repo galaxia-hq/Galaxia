@@ -23,8 +23,9 @@ Reacher says who reaches whom (coordination/reach.py).
 
 import os
 import time
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from galaxia.agents.model.plain import NO_OBJECT, is_object
 from galaxia.agents.coordination import reach as reaching
 from galaxia.agents.coordination.reach import Reach
 from galaxia.agents.model import status as status_words
@@ -55,15 +56,18 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
                           cwd=cwd or "")
     finally:
         conn.close()
-    asked = said = now = None
+    asked: Any = None
+    said: Any = None
+    now: Optional[Dict[str, Any]] = None
     changed: Dict[str, None] = {}
-    touched, written = set(), []
+    touched: Set[Any] = set()
+    written: List[Tuple[Any, Any]] = []
     for e in got["events"]:
         if e["type"] == "file_touched":
-            t = e["payload"] if isinstance(e["payload"], dict) else {}
+            t: Dict[str, Any] = e["payload"] if is_object(e["payload"]) else {}
             touched.add(t.get("call"))
             if t.get("how") in ("created", "modified", "deleted") and isinstance(t.get("path"), str) \
-                    and not (e.get("reading") or {}).get("ags"):
+                    and not (e.get("reading") or NO_OBJECT).get("ags"):
                 changed.setdefault(t["path"])
             continue
         if asked is None and e["row"] == opens[-1]:
@@ -71,9 +75,9 @@ def latest(group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         for p in e["parts"]:
             kind = p.get("kind")
             if kind == "call":
-                now = {"kind": "call", "id": p.get("id"), "text": (p.get("files") or {}).get("label") or p.get("label")}
-                written.append((p.get("id"), (p.get("files") or {}).get("writes") or []))
-            elif kind == "result" and (now or {}).get("id") == p.get("id"):
+                now = {"kind": "call", "id": p.get("id"), "text": (p.get("files") or NO_OBJECT).get("label") or p.get("label")}
+                written.append((p.get("id"), (p.get("files") or NO_OBJECT).get("writes") or []))
+            elif kind == "result" and (now or NO_OBJECT).get("id") == p.get("id"):
                 now = None
             elif kind == "text" and p.get("role") == "assistant" and (p.get("text") or "").strip():
                 said, now = p["text"], None
@@ -132,7 +136,7 @@ def who(coordination: Any, actor: str, path: str) -> Dict[str, Any]:
     full = os.path.normpath(os.path.join(sc.me.cwd or os.getcwd(), os.path.expanduser(path)))
     found = files.writers([os.path.dirname(full)], time.time() - WHO_SECONDS).get(os.path.basename(full), [])
     by = {a.id: a for a in sc.agents}
-    out = []
+    out: List[Dict[str, Any]] = []
     for w in found:
         if w["channel"] in by:
             out.append({**coordination.reacher.shown(by[w["channel"]], sc.me), "how": w["how"], "at": w["at"]})
@@ -193,12 +197,12 @@ def as_home_agents(records: List[Dict[str, Any]], rows: List[Listed]) -> List[Ho
     """The home's records of some agents (home.py's: each with its session's row, `session`, where it was started
     here -- one of `rows`) as coordination reads them."""
     started = {r.agent.id: r.agent for r in rows}
-    out = []
+    out: List[HomeAgent] = []
     for a in records:
         n, recap = a.get("name"), a.get("recap")
         out.append(HomeAgent(id=a["channel"], agent=started.get(a["channel"]) if a.get("session") else None,
                              harness=a.get("harness"), cwd=a.get("cwd"), status=a.get("status"),
-                             name=(n.get("text") if isinstance(n, dict) else n) or None,
-                             asked=a.get("last_user_message"), recap=recap.get("text") if isinstance(recap, dict) else None,
+                             name=(n.get("text") if is_object(n) else n) or None,
+                             asked=a.get("last_user_message"), recap=recap.get("text") if is_object(recap) else None,
                              last=a.get("last"), role=a.get("role"), group=a.get("group")))
     return out

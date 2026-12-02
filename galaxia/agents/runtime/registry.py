@@ -20,6 +20,7 @@ import uuid
 from typing import Any, Callable, Dict, Iterable, List, Literal, Optional, overload
 
 from galaxia.agents.model import roles
+from galaxia.utils.terminal import ptys
 from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.agent import (NOTHING_RUNNING, Agent, RunPhase, Answered, GroupId, HarnessName, Listed,
                                          Running, SentMessage)
@@ -190,7 +191,7 @@ class Sessions:
             since=t.since if t else a.since if a else None,
             sent=list(runner.sent)))
 
-    def output(self, session_id: str, since: int, wait: float = 0.0):
+    def output(self, session_id: str, since: int, wait: float = 0.0) -> Optional[ptys.Printed]:
         """What the session's terminal printed after byte `since`, waiting up to `wait` seconds for
         something: (bytes, where they end, whether they start further back than asked -- what was
         kept, all of it; exit code or None). None when it has no terminal."""

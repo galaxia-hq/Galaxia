@@ -21,22 +21,24 @@ are the reader's.
 What git did to files in any of the group's sessions (`_git`) is read once a touch is read with its call's
 reading (`touch_reading`), and kept: in memory, by the database's file, and on disk (git_found.py).
 """
+import sqlite3
 import os
 import re
 import threading
-from typing import Dict, List, Optional
+from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
-from galaxia.agents.harnesses import Shape, ToolCall
+from galaxia.agents.harnesses import Harness, Shape, ToolCall
 from galaxia.utils.files import readings
-from galaxia.utils.files.readings import (  # noqa: F401 - the library's reading of a call's files, as the view hands it on
-    CHANGES, TEMPORARY, TOUCH_ID, command, says_writes, shown, temporary, view)
-from galaxia.utils.files.shell import _resolve, runs_git, worktrees_added
+from galaxia.utils.files.readings import (  # the library's reading of a call's files, as the view hands it on
+    CHANGES, TEMPORARY as TEMPORARY, TOUCH_ID, command, says_writes as says_writes, shown as shown,
+    temporary as temporary, view)
+from galaxia.utils.files.shell import resolve_path, runs_git, worktrees_added
 
 from galaxia.agents.store import agent_records
 from galaxia.agents.store import log as agent_log
 from galaxia.agents.view import parts as view_parts
 from galaxia.agents.store import git_found
-from galaxia.agents.view.work import doing  # noqa: F401 - one of the readings, as events.py takes them
+from galaxia.agents.view.work import doing as doing  # one of the readings, as events.py takes them
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 from galaxia.agents.harnesses import registry
@@ -44,7 +46,7 @@ from galaxia.agents.harnesses import registry
 COMMAND_OUTPUT = 4000      # the most of a command's output sent
 
 
-def _harness_folders() -> tuple:
+def _harness_folders() -> Tuple[Any, ...]:
     """Every harness's own folders and files (harness_kit's `own_folders`), as given and resolved."""
     return tuple(sorted({p for h in registry.load().values() for f in h.own_folders()
                          for p in (os.path.abspath(f), os.path.realpath(f))}))
@@ -60,7 +62,7 @@ def ags(path: str) -> bool:
     return readings.ags(path, paths.HOME)
 
 
-def under(path: str, roots) -> bool:
+def under(path: str, roots: Iterable[str]) -> bool:
     return any(path == r or path.startswith(r.rstrip("/") + "/") for r in roots)
 
 
@@ -90,7 +92,7 @@ def short_path(path: str, cwd: str) -> str:
     return "~" + path[len(home):] if path.startswith(home + "/") else path
 
 
-def label(part: dict, cwd: str) -> str:
+def label(part: Dict[str, Any], cwd: str) -> str:
     """A call in a line, as its harness's rules show it (its view): a script's calls; its own description; a shell
     command's line; a subagent by its name; a question by what it asks; a skill loaded; the harness's own line for it;
     else its tool and what it worked on."""
@@ -127,20 +129,22 @@ def label(part: dict, cwd: str) -> str:
 
 # ------------------------------------------------------------------ a call's reading of files
 
-def opened(rules, part: dict, result: Optional[dict]) -> List[tuple]:
+def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict[str, Any]]) -> List[Tuple[Any, ...]]:
     """[(call, its result)]: a script's calls (codex's code mode), each with its own result, as its harness's rules
     split them (`script_results`) -- the last also with what the script printed (`printed`), shown as its output; any
     other call as it is."""
+    inner: List[Tuple[Any, ...]]
+    printed: str
     inner, printed = rules.script_results(ToolCall(part.get("id"), part.get("name") or "", part.get("input")),
                                           None if result is None else (result.get("text") or "", bool(result.get("error")))) \
         if part.get("calls") and rules is not None else ([], "")
     if not inner:
         return [(part, result)]
-    views = list(part.get("calls") or [])
-    out = []
+    views: List[Any] = list(part.get("calls") or [])
+    out: List[Tuple[Any, ...]] = []
     for n, (iid, name, inp, got) in enumerate(inner, 1):
-        own = views[n - 1] if n - 1 < len(views) else {}
-        q = {k: v for k, v in part.items() if k not in ("calls", "files", "label", "doing")}
+        own: Dict[str, Any] = views[n - 1] if n - 1 < len(views) else {}
+        q: Dict[str, Any] = {k: v for k, v in part.items() if k not in ("calls", "files", "label", "doing")}
         q.update(id=iid, name=name, input=inp, view=own.get("view") or {}, action=own.get("action"))
         r = None if got is None else {k: v for k, v in dict(result or {}, text=got[0], error=got[1],
                                                                printed=printed if n == len(inner) else got[0]).items()
@@ -149,7 +153,7 @@ def opened(rules, part: dict, result: Optional[dict]) -> List[tuple]:
     return out
 
 
-def _labelled(reading: dict, part: dict, cwd: str) -> dict:
+def _labelled(reading: Dict[str, Any], part: Dict[str, Any], cwd: str) -> Dict[str, Any]:
     """A reading of a call (the library's) with each call's line in it (`label`), as the view has always handed it."""
     if "inner" in reading:
         for q in reading["inner"]:
@@ -157,14 +161,15 @@ def _labelled(reading: dict, part: dict, cwd: str) -> dict:
     return {"label": label(part, cwd), **reading}
 
 
-def call_reading(part: dict, cwd: str, rules) -> dict:
+def call_reading(part: Dict[str, Any], cwd: str, rules: Optional[Harness]) -> Dict[str, Any]:
     """What a call says it does to files, its paths read from `cwd` (the session's directory, as the reader names it):
     galaxia/utils/files/readings.py's `call_reading` -- a script's calls (codex's code mode) split by its harness's
     rules (`opened`) -- with each call's line (`label`)."""
     return _labelled(readings.call_reading(part, cwd, opened(rules, part, None)), part, cwd)
 
 
-def result_reading(part: dict, call: Optional[dict], cwd: str, rules) -> dict:
+def result_reading(part: Dict[str, Any], call: Optional[Dict[str, Any]], cwd: str,
+                   rules: Optional[Harness]) -> Dict[str, Any]:
     """What a call's result (`part`) says of the files, by its call (`call`): the library's `result_reading`, a
     script's calls each with its own result (`opened`), each inner call with its line (`label`)."""
     if call is None:
@@ -181,10 +186,10 @@ class _GitRead:
     """What `_git` has of one database, in this process: what it found up to row `last`; `waiting`, of that, found
     since row `kept` (what git_found.py keeps up to), not kept yet -- `fresh`: in place of what is kept."""
 
-    def __init__(self, last: int = 0, found=(), fresh: bool = True):
-        self.got: dict = {"calls": {}, "changed": {}, "trees": []}
+    def __init__(self, last: int = 0, found: Iterable[Tuple[Any, ...]] = (), fresh: bool = True):
+        self.got: Dict[str, Any] = {"calls": {}, "changed": {}, "trees": []}
         self.last = self.kept = last
-        self.waiting: list = []
+        self.waiting: List[Any] = []
         self.fresh = fresh
         for f in found:
             _git_take(self.got, f)
@@ -194,7 +199,7 @@ _GIT: Dict[str, _GitRead] = {}   # a group's database -> what `_git` has of it
 _GIT_LOCK = threading.Lock()
 
 
-def _git_take(got: dict, f) -> None:
+def _git_take(got: Dict[str, Any], f: Tuple[Any, ...]) -> None:
     """One thing `_git` found (git_found.Found) taken into what it has (`got`)."""
     _, kind, cid, at, session, path, how = f
     if kind == git_found.CALL:
@@ -207,10 +212,10 @@ def _git_take(got: dict, f) -> None:
 
 #: Rows `_git` reads on by their records, as before; more (a database read first, or long unread): by the touches' ids.
 GIT_FAR = 50_000
-NO_GIT = {"calls": {}, "changed": {}, "trees": []}
+NO_GIT: Dict[str, Any] = {"calls": {}, "changed": {}, "trees": []}
 
 
-def git(conn) -> dict:
+def git(conn: sqlite3.Connection) -> Dict[str, Any]:
     """What git did to files in any of the group's sessions, as ag's hook found it: {calls: {id: (when stored,
     session)} -- the calls that ran git so as to change a checkout's files (`runs_git`: a pull, a merge, a checkout,
     `git worktree add` ...); changed: {path: [(when, session, call, how)]} -- the files they changed, and how (created,
@@ -252,10 +257,10 @@ def git(conn) -> dict:
         return held.got
 
 
-def _git_calls(conn, call: int, last: int, top: int) -> list:
+def _git_calls(conn: sqlite3.Connection, call: int, last: int, top: int) -> List[Any]:
     """The calls of rows `last` to `top` that ran git so as to change files (`git`), as found: [git_found.Found]."""
     harnesses_of: Dict[str, Optional[str]] = {}        # each channel's harness, as its calls recorded it
-    out = []
+    out: List[Tuple[Any, ...]] = []
     for row_id, session, inserted, raw in conn.execute(
             "SELECT row_id, p_channel, inserted_at, payload_json FROM events WHERE event_type_id = ? AND row_id > ? "
             "AND row_id <= ? AND (text IS NULL OR text LIKE '%git%') ORDER BY row_id", (call, last, top)):
@@ -269,11 +274,11 @@ def _git_calls(conn, call: int, last: int, top: int) -> list:
     return out
 
 
-def _git_near(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> list:
+def _git_near(conn: sqlite3.Connection, touch: int, last: int, top: int, calls: Dict[str, int]) -> List[Any]:
     """What git did as found in the files touched of rows `last` to `top`, read by their records -- `calls`, those that
     ran git, by the row each was found at: [git_found.Found]."""
-    of = lambda key: f"json_extract(payload_json, '$.{key}')"      # noqa: E731
-    out = []
+    of: Callable[[str], str] = lambda key: f"json_extract(payload_json, '$.{key}')"      # noqa: E731
+    out: List[Tuple[Any, ...]] = []
     for row_id, session, inserted, cid, at_path, how, gitdir in conn.execute(
             f"SELECT row_id, p_channel, inserted_at, {of('call')}, {of('path')}, {of('how')}, "
             "CASE WHEN payload_json LIKE '%gitdir: %' THEN payload_json END "
@@ -287,13 +292,14 @@ def _git_near(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> l
     return out
 
 
-def _git_far(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> Optional[list]:
+def _git_far(conn: sqlite3.Connection, touch: int, last: int, top: int, calls: Dict[str, int]) -> Optional[List[Any]]:
     """`_git_near`'s, read by the touches' ids (TOUCH_ID) from the index of ids alone -- the records of those git changed
     and of the `.git` files made read, no other: their records are the most of a database (every line a call read).
     None where a touch of those rows has no such id (not stored by ag's hook): read by their records then."""
     if not any(r[1] == "events_id" for r in conn.execute("PRAGMA index_list(events)")):
         return None
-    ids, kept = [], 0
+    ids: List[Tuple[Any, ...]] = []
+    kept = 0
     for session, eid, row_id in conn.execute(
             "SELECT ifnull(p_channel, ''), event_id, row_id FROM events INDEXED BY events_id "
             "WHERE event_id >= 'file_touched:' AND event_id < 'file_touched;'"):
@@ -311,7 +317,7 @@ def _git_far(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> Op
                          (touch, last, top)).fetchone()[0]
     if count != kept:                                # a touch with another id, or none: by the records
         return None
-    out = []
+    out: List[Tuple[Any, ...]] = []
     for k in range(0, len(ids), 500):
         part = ids[k:k + 500]
         got = {r[0]: r[1:] for r in conn.execute(
@@ -329,7 +335,7 @@ def _git_far(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> Op
     return out
 
 
-def worktrees(conn, channel: str, cwd: str, harness: Optional[str]) -> frozenset:
+def worktrees(conn: sqlite3.Connection, channel: str, cwd: str, harness: Optional[str]) -> FrozenSet[str]:
     """The work trees the session's calls add (`git worktree add`), read from `cwd`: its calls that name a work tree
     (by the type's index where cheaper), read by its harness's rules. Kept, by the database's file, the channel, the
     directory and the newest row: asked only where a touch found a file made in a work tree another call made."""
@@ -341,7 +347,7 @@ def worktrees(conn, channel: str, cwd: str, harness: Optional[str]) -> frozenset
         if got is not None and got[0] == top:
             return got[1]
     tid = query.type_ids(conn, ["tool_call"]).get("tool_call")
-    out = set()
+    out: Set[str] = set()
     if tid is not None:
         for raw, text in conn.execute(
                 f"SELECT payload_json, text FROM events WHERE event_type_id = ? AND ifnull(+{agent_log.CHANNEL}, '') = ? "
@@ -349,7 +355,7 @@ def worktrees(conn, channel: str, cwd: str, harness: Optional[str]) -> frozenset
             for p in view_parts.parts("tool_call", raw, text, None, harness):       # (a script's own: not its calls')
                 line, workdir = command(p)
                 if p.get("kind") == "call" and p.get("id") and "worktree" in line:
-                    for tree in worktrees_added(line, _resolve(workdir, cwd) if workdir else cwd):
+                    for tree in worktrees_added(line, resolve_path(workdir, cwd) if workdir else cwd):
                         out.update((tree, os.path.realpath(tree)))
     with _TREES_LOCK:
         _TREES[key] = (top, frozenset(out))
@@ -358,11 +364,11 @@ def worktrees(conn, channel: str, cwd: str, harness: Optional[str]) -> frozenset
     return frozenset(out)
 
 
-_TREES: Dict[tuple, tuple] = {}
+_TREES: Dict[Tuple[Any, ...], Tuple[Any, ...]] = {}
 _TREES_LOCK = threading.Lock()
 
 
-def touch_reading(conn, touch: dict, channel: str, cwd: str, harness: Optional[str]) -> dict:
+def touch_reading(conn: sqlite3.Connection, touch: Dict[str, Any], channel: str, cwd: str, harness: Optional[str]) -> Dict[str, Any]:
     """What ag's hook found a call did to a file (`touch`: a file_touched record's payload, {call, path, how, ...}),
     beside what git did then, in any session (`git`): {ags (the file is in ag's home: ag's own write), changed ([[when,
     same]]: git's changes of the same kind to the file in other calls, when each was stored and whether in this
@@ -371,13 +377,13 @@ def touch_reading(conn, touch: dict, channel: str, cwd: str, harness: Optional[s
     path, how, cid = touch.get("path"), touch.get("how"), touch.get("call")
     if not isinstance(path, str) or how not in CHANGES:
         return {}
-    out: dict = {"ags": ags(path)} if ags(path) else {}
+    out: Dict[str, Any] = {"ags": ags(path)} if ags(path) else {}
     found = git(conn)
     changed = [[when, session == channel] for when, session, c, h in found["changed"].get(path, ()) if c != cid and h == how]
     trees = [w for w in found["trees"] if under(path, (w["root"],))]
     if changed:
         out["changed"] = changed
     if trees:
-        mine = worktrees(conn, channel, cwd, harness) if how == "created" else frozenset()
+        mine: FrozenSet[str] = worktrees(conn, channel, cwd, harness) if how == "created" else frozenset()
         out["trees"] = [[w["root"], w["at"], w["call"] == cid, w["root"] in mine] for w in trees]
     return out

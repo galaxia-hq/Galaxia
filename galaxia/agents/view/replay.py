@@ -20,7 +20,7 @@ import os
 import sqlite3
 import sys
 import time
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Callable, Dict, Generator, List, Optional, cast
 
 from galaxia.agents.harnesses import registry
 from galaxia.agents.runtime import sessions
@@ -34,7 +34,7 @@ from galaxia.agents.model.agent import GroupId
 
 
 @contextlib.contextmanager
-def read_only(root: str) -> Iterator[None]:
+def read_only(root: str) -> Generator[None, None, None]:
     """No write to the home while it lasts: agent.db's writes refused, and any database in `root` opened other than
     read-only (sqlite's mode=ro) refused -- each with sqlite3.OperationalError, which the readers take for nothing
     kept."""
@@ -45,8 +45,8 @@ def read_only(root: str) -> Iterator[None]:
         path = os.path.realpath(path)
         return path == root or path.startswith(root + os.sep)
 
-    def guarded(database, *args, **kwargs):
-        name = os.fspath(database) if not isinstance(database, str) else database
+    def guarded(database: Any, *args: Any, **kwargs: Any) -> sqlite3.Connection:
+        name: Any = cast(Callable[[Any], Any], os.fspath)(database) if not isinstance(database, str) else database   # (text, or bytes)
         if name.startswith("file:"):
             path, _, query = name[len("file:"):].partition("?")
             if path not in ("", ":memory:") and "mode=ro" not in query and "mode=memory" not in query and inside(path):
@@ -55,7 +55,7 @@ def read_only(root: str) -> Iterator[None]:
             raise sqlite3.OperationalError(f"replay: read-only ({name})")
         return connect(database, *args, **kwargs)
 
-    def refused(*_args, **_kwargs):
+    def refused(*_args: Any, **_kwargs: Any) -> Any:
         raise sqlite3.OperationalError("replay: read-only (agent.db)")
 
     saved = store.write, store.transaction
@@ -117,7 +117,7 @@ def against_snapshot(group: Optional[GroupId] = None) -> Optional[Dict[str, Any]
     for source, agent, raw in kept:
         if source in rows and (group is None or source in (tail.HOME_SOURCE, group)):
             by_source[source][agent] = reducer.AgentState.from_dict(json.loads(raw))
-    lines: List[dict] = []
+    lines: List[Dict[str, Any]] = []
     compared = 0
     for source, theirs in by_source.items():
         conn = tail.opened(source)
@@ -145,7 +145,7 @@ def against_snapshot(group: Optional[GroupId] = None) -> Optional[Dict[str, Any]
             "pairs": collections.Counter((x["kept"], x["replayed"]) for x in lines)}
 
 
-def _replayed_to(conn, last_row: int) -> Dict[str, reducer.AgentState]:
+def _replayed_to(conn: sqlite3.Connection, last_row: int) -> Dict[str, reducer.AgentState]:
     """Every agent's state from the database's events up to row `last_row`."""
     out: Dict[str, reducer.AgentState] = {}
     after = 0

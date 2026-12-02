@@ -30,13 +30,13 @@ class CommandsTest(unittest.TestCase):
         from galaxia.utils.files import shell
         command = "cd sub && echo 1 > a.txt; cat <<'EOF' > b.txt\nhi\nEOF"
         shell._parsed.cache_clear()
-        first = shell._simple_commands(command)
+        first = shell.simple_commands(command)
         first[0][0].append("changed")                                   # the caller's to change
-        second = shell._simple_commands(command)
+        second = shell.simple_commands(command)
         self.assertEqual(second, [(["cd", "sub"], []), (["echo", "1"], [(">", "a.txt")]), (["cat"], [("<<", "hi"), (">", "b.txt")])])
         self.assertEqual(shell._parsed.cache_info().misses, 1)         # read once
-        self.assertIsNone(shell._simple_commands("echo 'unclosed"))     # what cannot be read: kept as such
-        self.assertIsNone(shell._simple_commands("echo 'unclosed"))
+        self.assertIsNone(shell.simple_commands("echo 'unclosed"))     # what cannot be read: kept as such
+        self.assertIsNone(shell.simple_commands("echo 'unclosed"))
 
     def test_a_line_of_another_command_s_output_is_not_a_search_match(self):
         found, _ = shell_reads("grep -n foo a.py; date", "3:foo\nSat Oct 24 18:12:34 2026", "/r")
