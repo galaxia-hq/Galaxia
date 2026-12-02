@@ -180,6 +180,9 @@ def status() -> int:
     procs = held["processes"]
     print(f"supervisor:    pid {held['pid']}")
     shown = set()
+    kind_of = {p["name"]: (p.get("labels") or {}).get("kind") for p in procs}
+    words = {"agent_service": "agent service", "web": "web server", "context_server": "context service",
+             "hook_server": "hook relay", "log_service": "log service", "context_source": "context source"}
     for r in held["services"]:
         shown.add(r.name)
         if r.process == "worker":
@@ -187,7 +190,7 @@ def status() -> int:
         elif r.process == "job":
             what = f"job {r.job or ''}".strip()
         else:
-            what = r.name
+            what = words.get(kind_of.get(r.name) or "", r.name)
         line = f"  {what + ':':<16}{r.name}  " + (f"pid {r.pid}  {r.state}" if r.state != "absent" else "absent")
         line += f" (exit {r.code})" if r.state == "exited" else ""
         line += f"  restarted {r.restarts}x" if r.restarts else ""
@@ -200,9 +203,7 @@ def status() -> int:
         kinds.setdefault(kind, []).append(p)
         if p["name"] in shown or kind in ("terminal", "headless"):
             continue
-        what = {"agent_service": "agent service", "web": "web server", "context_server": "context service",
-                "hook_server": "hook relay", "log_service": "log service",
-                "context_source": "context source"}.get(kind, kind)
+        what = words.get(kind, kind)
         print(f"  {what + ':':<16}{p['name']}  pid {p['pid']}  {p['state']}  (as before its declaration)"
               + (f" (exit {p['code']})" if p["state"] == "exited" else "")
               + (f"  restarted {p['restarts']}x" if p.get("restarts") else ""))
