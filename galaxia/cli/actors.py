@@ -46,8 +46,7 @@ over this one. Who asks is the
 session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else GALAXIA_AGENT (which the
 platform sets in the sessions it starts), else `--as <id>`: the agent service answers it as that agent (its hello's
 `agent:<id>`), and only with the agents it reaches. Its socket is the home's (run/galaxia.sock: core's home.py
-`agents_socket`); an agent service of before (AgentAPI 8, before step 22.4b) refuses this command's hello, which then
-asks the platform as it did. The platform is GALAXIA_PLATFORM's (which it sets too), else the platform serving the home
+`agents_socket`). The platform is GALAXIA_PLATFORM's (which it sets too), else the platform serving the home
 names itself there (<home>/platform.json: galaxia/agents/context/platform.py). `--json` prints its answer as JSON."""
 
 import argparse
@@ -122,13 +121,6 @@ def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
                           f"through the platform that runs them") from None
 
 
-def _major(version: object) -> int:
-    try:
-        return int(str(version or "").split(".")[0])
-    except ValueError:
-        return 0
-
-
 def _sandboxed(path: str) -> bool:
     """Whether the socket `path` is kept from this process by the sandbox it runs in (SANDBOXED), not by no one
     listening."""
@@ -143,15 +135,9 @@ def _sandboxed(path: str) -> bool:
     return False
 
 
-class OlderService(Exception):
-    """The agent service speaks AgentAPI of before (8, before step 22.4b): it serves no `galaxia actors` call of its own,
-    and refuses this command's hello -- the platform of before answers them (`ask`)."""
-
-
 def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: Optional[str]) -> dict:
     """The agent service's answer to `op` (every op but PLATFORM_OPS), asked as the actor `me` -- AgentAPI's call of
-    that op (galaxia/agents/protocols/agent_api.py's Client). ActorsError in the words of its refusal; OlderService for
-    an agent service of before."""
+    that op (galaxia/agents/protocols/agent_api.py's Client). ActorsError in the words of its refusal."""
     from galaxia.core import home as homes
     from galaxia.agents.protocols import agent_api
     from galaxia.utils import rpc
@@ -168,9 +154,6 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
                 raise
             link = connected(CONNECT_WAIT)
     except rpc.Mismatch as exc:
-        server = exc.details.get("server")
-        if _major((server if isinstance(server, dict) else {}).get("version")) < _major(agent_api.VERSION):
-            raise OlderService(exc.message) from None
         raise ActorsError(exc.message) from None
     except rpc.Error as exc:
         if _sandboxed(path):
@@ -216,12 +199,9 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
 
 
 def _body(op: str, me: str, opts: argparse.Namespace, flagged: Optional[str]) -> dict:
-    """`op`'s request to the platform (POST /api/actors/<op>): {actor, ...} -- its list's folders' ops, and, asked of a
-    platform of before (`OlderService`), every other."""
+    """`op`'s request to the platform (POST /api/actors/<op>): {actor, ...} -- its list's folders' ops (PLATFORM_OPS)."""
     body: dict = {"actor": me}
-    if op == "list":
-        body["all"] = bool(opts.all)
-    elif op in ("show", "send", "when", "save", "unsave", "alone"):
+    if op in ("save", "unsave", "alone"):
         body["ref"] = opts.actor
     if op == "save":
         if opts.folder is not None:
@@ -235,25 +215,6 @@ def _body(op: str, me: str, opts: argparse.Namespace, flagged: Optional[str]) ->
         if len(opts.actors) < 2:
             raise ActorsError("move which actors where? `galaxia actors move <actor>... <folder|top>`")
         body.update({"refs": opts.actors[:-1], "folder": opts.actors[-1], **({"group": opts.group} if opts.group else {})})
-    if op == "who":
-        body["path"] = os.path.abspath(os.path.expanduser(opts.file))
-    if op in ("send", "new"):
-        body["text"] = _words(opts.message)
-    if op == "send" and opts.with_:
-        body["with"] = opts.with_
-    if op == "new":
-        body.update({k: getattr(opts, k) for k in ("like", "cwd", "harness", "model", "name", "folder", "group")
-                     if getattr(opts, k)})
-        if body.get("cwd"):
-            body["cwd"] = os.path.abspath(os.path.expanduser(body["cwd"]))
-        if opts.app and flagged and opts.app != flagged:
-            raise ActorsError(f"an actor is one app's at most: --{flagged} or --app {opts.app}, not both")
-        if opts.app or flagged:
-            body["app"] = opts.app or flagged
-    if op == "when":
-        body["note"] = opts.note
-    if op == "unwatch":
-        body["watch"] = opts.watch
     return body
 
 
@@ -377,10 +338,7 @@ def main(argv: List[str]) -> int:
         if op in PLATFORM_OPS:
             got = _platform(op, me, opts, flagged)
         else:
-            try:
-                got = agent_layer(config.home(), me, op, opts, flagged)
-            except OlderService:                     # (AgentAPI 8: the platform of before answers it, as it did)
-                got = _platform(op, me, opts, flagged)
+            got = agent_layer(config.home(), me, op, opts, flagged)
     except ActorsError as exc:
         print(f"galaxia actors: {exc}", file=sys.stderr)
         return 1

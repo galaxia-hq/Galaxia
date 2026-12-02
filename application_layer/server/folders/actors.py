@@ -25,14 +25,13 @@ and files actors under it alone. Each change is made whole (`changing`), the coo
 (coordinators.py's `follow`), and every open page's list rung (`ring`). A refusal is a FolderError, in the words the
 command prints.
 
-    answer(agents, actor, op, body, ring)    the answer to one `galaxia actors <op>`: the list's folders' ops; the agent
-                                             layer's, passed on to it as the platform (one release: a `galaxia` of
-                                             before asked them here)
+    answer(agents, actor, op, body, ring)    the answer to one `galaxia actors <op>` of the list's folders' (the rest
+                                             is the agent layer's: the command asks the agent service itself)
     tree_text(agents, actor, where)          platform_ls (tool_gateway.py's AG_TOOLS), `galaxia tasks`: one place of the list
 """
 
 import json
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .. import application_side, tasks
 from . import changing, coordinators, groups, in_groups, kept
@@ -347,53 +346,10 @@ def file_new(agents, actor: str, group: str, target: int, channel: str, ring: Ri
     return {"saved": _kept_as({"channel": channel}, kept_of[0]) is not None, "folder": folder}
 
 
-#: Each `galaxia actors` op of the agent layer's, as a `galaxia` of before asked it here: its call (AgentAPI's, made as
-#: the platform for the asker) and its arguments from the body (one release; the command asks the agent service itself)
-_AGENT_LAYER = ("list", "coordinators", "show", "who", "send", "new", "apps", "when", "watches", "unwatch")
-
-
-def _passed_on(agents, actor: str, op: str, body: dict) -> Any:
-    """The agent layer's answer to the `galaxia actors <op>` of before (`_AGENT_LAYER`), asked as the platform."""
-    text = lambda k: str(body.get(k) or "")              # noqa: E731
-    given = lambda k: text(k) or None                     # noqa: E731
-    if op == "list":
-        return agents.actors_list(all=bool(body.get("all")), actor=actor)
-    if op == "coordinators":
-        return agents.actors_coordinators(actor=actor)
-    if op == "show":
-        return agents.actors_show(text("ref"), actor=actor)
-    if op == "who":
-        return agents.actors_who(text("path"), actor=actor)
-    if op == "send":
-        conflict = body.get("with")
-        return agents.actors_send(text("ref"), text("text"), with_actors=[str(w) for w in conflict]
-                                  if isinstance(conflict, list) else [], actor=actor)
-    if op == "new":
-        if body.get("branch") or body.get("approve"):    # an older ag's --branch, --approve
-            raise FolderError("an actor on a branch of its own: agent branches were removed. Start it without "
-                              "--branch and --approve: it works in its folder")
-        older = [n for n, v in body.items() if v is True and n not in ("all", "unfiled")]    # {<app>: true}, older
-        starters = {a["name"] for a in agents.actors_apps(actor=actor)["apps"]} if older else set()
-        asked = sorted({*(n for n in older if n in starters), *([text("app")] if given("app") else [])})
-        if len(asked) > 1:                                # (as the agent layer refused them, in its words)
-            raise FolderError("an actor is one app's at most: " + " or ".join(f"--{n} alone" for n in asked))
-        app = asked[0] if asked else None
-        return agents.actors_new(text("text"), cwd=given("cwd"), harness=given("harness"), model=given("model"),
-                                 like=given("like"), name=given("name"), place=given("folder"),
-                                 group=given("group"), app=app, actor=actor)
-    if op == "apps":
-        return agents.actors_apps(actor=actor)
-    if op == "when":
-        return agents.actors_when(text("ref"), note=text("note"), actor=actor)
-    if op == "watches":
-        return agents.actors_watches(actor=actor)
-    return agents.actors_unwatch(body.get("watch"), actor=actor)
-
-
 def answer(agents, actor: str, op: str, body: dict, ring: Ring) -> dict:
-    """The answer to one `galaxia actors <op>` (module doc): the list's folders' ops the platform's; the rest the agent
-    layer's (each its own call of AgentAPI's, asked as the platform for `actor`), as a `galaxia` of before asked them
-    here."""
+    """The answer to one `galaxia actors <op>` of the list's folders' (module doc), the platform's own. The rest are the
+    agent layer's: `galaxia actors` asks the agent service itself (until step 22.5b's full restart, the platform passed
+    a `galaxia` of before's on to it)."""
     text = lambda k: str(body.get(k) or "")              # noqa: E731
     given = lambda k: text(k) or None                     # noqa: E731
     if op == "folders":
@@ -416,10 +372,8 @@ def answer(agents, actor: str, op: str, body: dict, ring: Ring) -> dict:
             coordinators.follow(agents)
         ring()                                       # (the change over: what a page reads then is whole)
         return got
-    if op in _AGENT_LAYER:
-        return _passed_on(agents, actor, op, body)
-    raise FolderError(f"no `galaxia actors {op}`: one of list, coordinators, show, who, send, new, when, watches, "
-                      "unwatch, save, unsave, folders, folder, move, alone")
+    raise FolderError(f"no `galaxia actors {op}` here: the platform answers its list's folders' ({', '.join(OWN)}); "
+                      "the rest the agent service does")
 
 
 # ---- platform_ls

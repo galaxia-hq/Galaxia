@@ -52,6 +52,7 @@ from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed, Running  # noqa: E402
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn  # noqa: E402
 from test_platform_sessions import FAKE_AG, SessionsBase  # noqa: E402
+import actors_ops  # noqa: E402
 import socket_mode  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -195,9 +196,9 @@ class CoordinationBase(SessionsBase):
         self.delivered = []                                             # the runtime's records of who sent what
 
     def ask(self, actor, op, **body):
-        """What `galaxia actors <op>` answers the actor, as the platform does: the list's folders its own (folders/actors.py),
-        the rest the agent layer's."""
-        return folder_actors.answer(self.api, actor, op, body, lambda: None)
+        """What `galaxia actors <op>` answers the actor: the list's folders the platform's (folders/actors.py), the rest
+        the agent layer's, asked as the platform for it (actors_ops.py)."""
+        return actors_ops.ask(self.api, actor, op, body)
 
     def start_crew(self, node, cwd=None):
         """The coordinator agent over `node`, as the page starts one (folders/coordinators.py's `start`)."""
@@ -906,20 +907,14 @@ class CommandTest(CoordinationBase):
         self.assertEqual(code, 1)
         self.assertIn("no app named nosuch here starts an agent of its own", err)
 
-    def test_an_actor_on_a_branch_is_refused_saying_branches_were_removed(self):
+    def test_an_actor_on_a_branch_is_refused(self):
+        """(An older `galaxia`'s --branch and --approve, which the platform refused saying agent branches were removed,
+        until step 22.5b's full restart: the command has no such flag.)"""
         before = len(self.s.list())
-        for asked in ({"branch": True}, {"branch": True, "approve": True}, {"approve": True}):   # an older ag's
-            body = {"actor": self.a, "text": "Try another layout.", "cwd": self.work, **asked}
-            request = urllib.request.Request(f"{self.url}/api/actors/new", json.dumps(body).encode(),
-                                             {"Content-Type": "application/json"})
-            with self.assertRaises(urllib.error.HTTPError) as refused:
-                urllib.request.urlopen(request, timeout=30)
-            self.assertEqual(refused.exception.code, 400)
-            self.assertIn("agent branches were removed", json.loads(refused.exception.read())["error"])
-        self.assertEqual(len(self.s.list()), before)                                    # nothing started
         code, _, err = self.run_cli("new", "--branch", "--cwd", self.work, "Go.")       # ag's own: no such flag now
         self.assertEqual(code, 1)
         self.assertIn("no app named branch here starts an agent of its own", err)
+        self.assertEqual(len(self.s.list()), before)                                    # nothing started
 
     @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
     def test_the_gatherer_agent_keeps_actors_in_folders_from_its_shell(self):
@@ -991,20 +986,17 @@ class CommandTest(CoordinationBase):
         self.assertIn("galaxia actors: no agent service answers for this home", err)
 
     @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
-    def test_an_agent_service_of_before_is_asked_through_the_platform_of_before(self):
-        """An agent service of AgentAPI 8 (before step 22.4b: during an update, before its restart) refuses the
-        command's hello: the command asks the platform, as it did -- its answer the same."""
+    def test_an_agent_service_of_another_version_is_said_in_its_words(self):
+        """An agent service of another AgentAPI refuses the command's hello: said, in rpc's words (the platform of
+        before asked in its place for one of AgentAPI 8, until step 22.5b's full restart)."""
         from galaxia.utils import rpc
-        code, mine, err = self.run_cli("list")
-        self.assertEqual((code, err), (0, ""))
-        older = rpc.Mismatch("the server serves agent_api 8.0, its client speaks 10.0", {"server": {"version": "8.0"}})
-        with unittest.mock.patch.object(rpc, "Client", side_effect=older):
-            code, out, err = self.run_cli("list")
-        self.assertEqual((code, err, out), (0, "", mine))
-        newer = rpc.Mismatch("the server serves agent_api 11.0, its client speaks 10.0", {"server": {"version": "11.0"}})
-        with unittest.mock.patch.object(rpc, "Client", side_effect=newer):
-            code, out, err = self.run_cli("list")
-        self.assertEqual((code, err.strip()), (1, "galaxia actors: the server serves agent_api 11.0, its client speaks 10.0"))
+        for version in ("8.0", "11.0"):
+            other = rpc.Mismatch(f"the server serves agent_api {version}, its client speaks 10.0",
+                                 {"server": {"version": version}})
+            with unittest.mock.patch.object(rpc, "Client", side_effect=other):
+                code, out, err = self.run_cli("list")
+            self.assertEqual((code, out, err.strip()),
+                             (1, "", f"galaxia actors: the server serves agent_api {version}, its client speaks 10.0"))
 
     def test_a_sandbox_that_blocks_the_platform_is_named_with_the_way_around_it(self):
         import errno

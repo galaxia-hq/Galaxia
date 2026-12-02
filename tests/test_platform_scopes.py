@@ -36,6 +36,7 @@ from application_layer.server.apps import organize  # noqa: E402
 from galaxia.agents.api import AgentAPIError, Scope  # noqa: E402
 from galaxia.agents.execution.runtime import registry, sessions  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
+import actors_ops  # noqa: E402
 import codex_items  # noqa: E402
 import socket_mode  # noqa: E402
 from channels import ch  # noqa: E402
@@ -115,8 +116,14 @@ class ScopesTest(unittest.TestCase):
         return organize.CALLS[which](ctx, args)
 
     def ask(self, who, op, **body):
-        """`galaxia actors <op>` asked by `who` (a name here, or an actor's channel), through the platform's route."""
+        """`galaxia actors <op>` asked by `who` (a name here, or an actor's channel): the agent layer's ops of its own
+        AgentAPI, as the platform for the asker (actors_ops.py); the list's folders' through the platform's route."""
         body = {"actor": self.ids.get(who, who), **body}
+        if op in actors_ops.AGENT_LAYER:
+            try:
+                return self.named(json.loads(json.dumps(actors_ops.ask(self.agents, body["actor"], op, body))))
+            except AgentAPIError as exc:
+                return self.named({"error": str(exc)})
         req = urllib.request.Request(f"{self.url}/api/actors/{op}", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
         try:

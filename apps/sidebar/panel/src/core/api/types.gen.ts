@@ -791,11 +791,8 @@ export interface paths {
      *
      *     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
      *     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
-     *     groups.py), alone {ref} -- the platform's own (folders/actors.py). And, for one release, the agent layer's as a
-     *     `galaxia` of before asked them here -- list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?},
-     *     new {text, cwd?, harness?, model?, like?, name?, folder?, group?, app?}, apps, when {ref, note?}, watches, unwatch
-     *     {watch} -- passed on to it, each its own call made as the platform for `actor`: the command asks the agent service
-     *     itself now (DESIGN.md, "As built (22.4b)").
+     *     groups.py), alone {ref} -- the platform's own (folders/actors.py). The rest of `galaxia actors` is the agent
+     *     layer's, which the command asks of the agent service itself (DESIGN.md, "As built (22.4b)").
      */
     post: operations["actors_api_actors__op__post"];
     delete?: never;
