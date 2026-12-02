@@ -1,31 +1,36 @@
-"""ag's own settings: the [cli] section of the home's config.toml -- how each
-harness is launched.
+"""`galaxia config`: the home's settings -- the command's own ([start], [harnesses]: how each harness is launched) and
+the context side's ([context], [groups], each group's groups/<g>.toml), shown and changed in this process.
 
-    [cli]                   ag's own: the group runs file into
-    [harnesses.<name>]  each harness ag can run: its settings, over its
-                            class's defaults (a built-in harness's class found by
-                            its name, galaxia/agents/harnesses/<harness>/; a harness of
-                            your own named by `class`: galaxia/agents/harnesses/launching.py)
+    [start]                 the group a harness's agent starts in, the terminal's detach key
+    [harnesses.<name>]      each harness Galaxia can run: its settings, over its class's defaults (a built-in harness's
+                            class found by its name, galaxia/agents/harnesses/<harness>/; a harness of your own named
+                            by `class`: galaxia/agents/harnesses/launching.py)
 
-The rest of the file -- [policies], [pollers] -- is the context manager's,
-which ignores [cli]. When the file is new, the context manager's home makes it
-(`python -m galaxia.agents.context.home path`: ag imports nothing of it); when it has
-no [cli], ag adds one with every default written out -- and the harnesses
-Galaxia has, each with its class's defaults. A missing key (or a missing file,
-when the home cannot be written) is the default. The file is read, parsed and
-written by the agent layer's settings alone (galaxia/agents/context/settings/).
+    galaxia config path                 the home (made, with its config.toml, if new)
+    galaxia config list                 every policy, the context sources a new group gets, and any problem
+    galaxia config groups               every group: its policy and context sources; then what the home's log holds
+    galaxia config show <group>         a group's settings, as they resolve
+    galaxia config new <group> [--policy P] [--poller X ... | --no-pollers] [--force]
+                                        a group's settings made ahead of use
+    galaxia config model [NAME] [--api-base URL] [--key-env VAR]
+                                        the context model: shown, or set in config.toml ([context.model])
+
+The rest of the file -- [context], [groups] -- is the context side's (galaxia/agents/context/building.py), which
+ignores [start] and [harnesses]. When the file is new, the context side makes it (`Home.ensure`); when it has no
+[start], the command adds one with every default written out -- and the harnesses Galaxia has, each with its class's
+defaults. A missing key (or a missing file, when the home cannot be written) is the default. The file is read, parsed
+and written by the agent layer's settings alone (galaxia/agents/context/settings/).
 """
 
+import argparse
 import os
-import subprocess
+import sqlite3
 import sys
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 from galaxia.agents.context.settings import agents as agent_settings
 from galaxia.agents.context.settings import files as settings_files
 from galaxia.agents.model.settings import DEFAULT_DETACH_KEY
-
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the directory that holds ag/
 
 HEADER = '''
 # ================================================================ start and harnesses
@@ -120,14 +125,14 @@ def path() -> str:
 
 
 def ensure() -> str:
-    """config.toml, made by the context manager's home if there is none, with
-    a [cli] section added if it has none; its path."""
+    """config.toml, made by the context side if there is none (`Home.ensure`), with a [start] section added if it has
+    none; its path."""
     p = path()
     if not settings_files.exists(p):
-        env = {**os.environ, "GALAXIA_HOME": home(),
-               "PYTHONPATH": os.pathsep.join(x for x in (REPO, os.environ.get("PYTHONPATH")) if x)}
-        subprocess.run([os.environ.get("GALAXIA_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", "path"],
-                       cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # this clone's
+        try:
+            context_home().ensure()
+        except (OSError, ConfigError):
+            pass
     if not agent_settings.cli_written(p):
         try:
             settings_files.append(p, template())
@@ -136,8 +141,8 @@ def ensure() -> str:
     return p
 
 
-#: ag's own commands: no harness may be named one. `gatherers`, `show` and `new`
-#: are the home's (`ag home <them>`), given at the top for short.
+#: The command's own words: no harness may be named one. `gatherers`, `show`, `new` and `model` are `galaxia config`'s,
+#: given at the top for short by the command of before (`run_here`).
 HOME_SHORTCUTS = ("gatherers", "show", "new", "model")
 RESERVED = ("help", "home", "config", "status", "stop", "actors", "apps", "tasks", "groups") + HOME_SHORTCUTS
 
@@ -165,3 +170,169 @@ def load() -> Dict[str, Any]:
             raise ConfigError(str(exc)) from None
     return {"defaults": {**DEFAULTS, "gatherer": start.group, "detach_key": start.detach_key},
             "harnesses": {name: section.as_dict() for name, section in harnesses.items()}}
+
+
+# ---------------------------------------------------------------- the context side's settings: `galaxia config ...`
+
+
+def context_home() -> Any:
+    """The context side's Home of this home (galaxia/agents/context/building.py)."""
+    from galaxia.agents.context.building import home as made
+    return made(home())
+
+
+def context_at() -> Any:
+    """The context side's Home of this home, its paths at it while the block runs (building.py's `at`)."""
+    from galaxia.agents.context.building import at
+    return at(home())
+
+
+def cmd_list(h: Any) -> int:
+    policies, pollers = h.policies(), h.pollers()
+    default = h.default_policy()
+    print(f"home: {h.root}")
+    print("\npolicies:")
+    for spec in policies.values():
+        mark = "  (default)" if spec.name == default else ""
+        print(f"  {spec.name:18s} {spec.origin:34s}{mark}")
+        if spec.options:
+            print(f"  {'':18s} options: {spec.options}")
+    print(f"\ncontext sources:  (a new group's, [groups] context_sources: {', '.join(h.default_pollers()) or '-'})")
+    for spec in pollers.values():
+        print(f"  {spec.name}")
+    problems = h.problems()
+    print("\nproblems:" if problems else "\nno problems")
+    for line in problems:
+        print(f"  {line}")
+    return 1 if problems else 0
+
+
+def log_stats(root: str) -> Dict[str, Any]:
+    """What the home's log holds, read without writing to it: its events, when the last was stored, and how many
+    distinct values each property has (e.g. its channels); {} with no log yet."""
+    from galaxia.core import home as homes
+    from galaxia.core.log import schema as log_schema
+    db = homes.log_db(root)
+    if not os.path.exists(db):
+        return {}
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=8)
+    try:
+        events, last = conn.execute("SELECT count(*), max(inserted_at) FROM events").fetchone()
+        values = {name: conn.execute(f"SELECT count(DISTINCT {log_schema.column(name)}) FROM events").fetchone()[0]
+                  for name in log_schema.property_names(conn)}
+        return {"events": events, "last": last, "properties": values}
+    except sqlite3.Error as exc:
+        return {"error": str(exc)}
+    finally:
+        conn.close()
+
+
+def cmd_groups(h: Any) -> int:
+    """Every group of the home, its policy and its context sources; then what the home's log holds (every group's)."""
+    from galaxia.agents.context.settings import context as group_settings
+    from galaxia.core import home as homes
+    root = os.path.join(h.root, "groups")
+    names = sorted(n[:-len(".toml")] for n in os.listdir(root) if n.endswith(".toml")
+                   and group_settings.group_is_file(os.path.join(root, n[:-len(".toml")]))) \
+        if os.path.isdir(root) else []
+    if not names:
+        print(f"no groups in {root}")
+        return 0
+    print(f"groups in {root}:")
+    width = max(len(n) for n in names)
+    for name in names:
+        try:
+            cfg = h.group(name, create=False)
+            policy, sources = cfg.policy, ", ".join(cfg.pollers) or "-"
+        except ConfigError as exc:
+            policy, sources = "?", str(exc)
+        print(f"  {name:{width}s}  {policy:14s} context sources: {sources}")
+    stats, db = log_stats(h.root), homes.log_db(h.root)
+    if "error" in stats:
+        print(f"the log ({db}): unreadable: {stats['error']}")
+    elif not stats:
+        print(f"the log ({db}): none yet")
+    else:
+        seen = ", ".join(f"{n} {c}" for n, c in stats["properties"].items() if c) or "-"
+        last = (stats["last"] or "")[:16].replace("T", " ")
+        print(f"the log ({db}): {stats['events']} events, last {last or '-'} UTC; distinct {seen}")
+    return 0
+
+
+def cmd_show(h: Any, group: str) -> int:
+    from galaxia.core import home as homes
+    cfg = h.group(group, create=False)
+    print(f"group:    {group}\nconfig:  {cfg.path}\ndatabase: {homes.log_db(h.root)}"
+          f"{'' if os.path.exists(homes.context_db(h.root)) else '  (not yet)'}")
+    locked = h.locked_policy(group)
+    print(f"policy:  {cfg.policy}" + (f"  (read with {locked})" if locked else ""))
+    if cfg.options:
+        print(f"options: {cfg.options}")
+    known = h.pollers()
+    print("context sources:")
+    for name in cfg.pollers:
+        spec = known.get(name)
+        print(f"  {name:18s} " + (f"{spec.origin}  args: {spec.args}" if spec else "NOT KNOWN"))
+    return 0
+
+
+def cmd_new(h: Any, group: str, policy: Optional[str], sources: List[str], force: bool, none: bool = False) -> int:
+    try:
+        print(h.new_group(group, policy, sources, force, none))
+    except ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_model(h: Any, model: Optional[str], api_base: Optional[str], key_env: Optional[str]) -> int:
+    """[context.model]: set what is given (a flag left out stays; "" removes it), then show it, and what overrides it
+    from the environment."""
+    if model is not None and not model.strip():
+        print("the model cannot be empty: name one, e.g. gemini/gemini-3.8-flash", file=sys.stderr)
+        return 1
+    if (model, api_base, key_env) != (None, None, None):
+        h.set_llm(model, api_base, key_env)
+    for line in h.model_said():
+        print(line)
+    return 0
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    """`galaxia config <command>` (module doc), in this process, on the home GALAXIA_HOME names."""
+    ap = argparse.ArgumentParser(prog="galaxia config")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("path")
+    sub.add_parser("list")
+    sub.add_parser("groups", aliases=["gatherers"])
+    show = sub.add_parser("show")
+    show.add_argument("group")
+    new = sub.add_parser("new")
+    new.add_argument("group")
+    new.add_argument("--policy")
+    new.add_argument("--poller", action="append", default=[])          # (a context source's name: the word of before)
+    new.add_argument("--no-pollers", action="store_true")
+    new.add_argument("--force", action="store_true")
+    mod = sub.add_parser("model")
+    mod.add_argument("model", nargs="?")
+    mod.add_argument("--api-base", help='send every call to this server ("": the provider\'s own API)')
+    mod.add_argument("--key-env", help='read the key from this variable ("": the provider\'s own)')
+    a = ap.parse_args(argv)
+    with context_at() as h:
+        try:
+            if a.cmd == "path":
+                h.ensure()
+                print(h.root)
+                return 0
+            if a.cmd == "list":
+                return cmd_list(h)
+            if a.cmd in ("groups", "gatherers"):
+                return cmd_groups(h)
+            if a.cmd == "show":
+                return cmd_show(h, a.group)
+            if a.cmd == "model":
+                return cmd_model(h, a.model, a.api_base, a.key_env)
+            return cmd_new(h, a.group, a.policy, a.poller, a.force, a.no_pollers)
+        except ConfigError as exc:
+            print(exc, file=sys.stderr)
+            return 1

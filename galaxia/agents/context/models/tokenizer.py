@@ -1,4 +1,4 @@
-"""The default tokenizer: tiktoken's o200k_base."""
+"""The token counter: tiktoken's o200k_base."""
 
 from galaxia.agents.context.interface import Tokenizer
 

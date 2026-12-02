@@ -1,11 +1,11 @@
-// context 1.0's client and types: GENERATED from galaxia/agents/protocols/context.json by
+// context 1.1's client and types: GENERATED from galaxia/agents/protocols/context.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../utils/rpc/client.ts";
 
 export const INTERFACE = "context";
-export const VERSION = "1.0";
+export const VERSION = "1.1";
 
 /** properties by name: what the group's event types declare (the harness's `channel`, its `cwd`, ...); a request's are
  * on every event it inserts, and its read is made with them
@@ -205,6 +205,16 @@ export interface Built {
 /** the read a cut-off call is logged as */
 export interface Gap {
 	read_id?: number | null;
+	error?: string;
+	error_kind?: string;
+}
+
+/** the context model's answer to one prompt: its text ("" for none), the model it ran on, and why it gave none ("": it
+ * answered)
+ */
+export interface Completed {
+	text?: string;
+	model?: string;
 	error?: string;
 	error_kind?: string;
 }
@@ -502,6 +512,21 @@ export interface GapArgs {
 	lost?: unknown | null;
 }
 
+/** complete's arguments. */
+export interface CompleteArgs {
+	group: string;
+	prompt: string;
+	system?: string;
+	/** the call's name in the call log */
+	purpose?: string;
+	/** reasoning effort (low, medium, high, ...): the model's own when "" */
+	effort?: string;
+	/** how long the model has to answer */
+	seconds?: number;
+	properties?: Properties | null;
+	job?: string | null;
+}
+
 /** hung_up's arguments. */
 export interface HungUpArgs {
 	group: string;
@@ -679,6 +704,17 @@ export class ContextClient {
 	 */
 	gap(args: GapArgs, options: CallOptions = {}): Promise<Gap> {
 		return this.rpc.call("gap", args, { key: args.group ?? undefined, ...options }) as Promise<Gap>;
+	}
+
+	/** The context model ([context.model]) asked once, as a policy asks it -- the agent service's history jobs: a summary,
+	 * a skill, a memory -- as a job of the service's own, through the supervisor (its output in the home's
+	 * logs/jobs/context-complete.log), and waited for: its answer. `properties` (an agent's `channel`) and `job` (the
+	 * caller's name for it) are what the call is put to, named on its record in the call log. Stopped, the job with it,
+	 * when its client hangs up or cancels, or once its `seconds` and a minute more are over (`error` "stopped"). Beside
+	 * the lanes: a call of minutes holds up no read.
+	 */
+	complete(args: CompleteArgs, options: CallOptions = {}): Promise<Completed> {
+		return this.rpc.call("complete", args, { key: args.group ?? undefined, ...options }) as Promise<Completed>;
 	}
 
 	/** The harness hung up on the call its session's read is for (its user stopped it: Esc): that read, if one runs in the

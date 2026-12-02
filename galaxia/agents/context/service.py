@@ -6,7 +6,8 @@ die -- and the policies' background jobs, through the supervisor too.
     declared(workers, home)      the declaration: Service("context", socket run/context.sock, needs the log service,
                                  restarted always, a Pool keyed by the group), its front the context's own
                                  (legacy.py: it takes the JSON lines of the clients of before too, for one release)
-    JOBS, job(name)              the policies' jobs: build, check (and any other a policy starts, by its name)
+    JOBS, job(name)              its jobs (jobs.py): the policies' -- build, check, and any other a policy starts, by
+                                 its name -- and the context model asked once (complete: the `complete` op's)
     ensure(home, client)         the service started through the supervisor unless it runs (a process of its name
                                  not started from this declaration -- the router of before -- replaced), waited for
                                  until it answers; its socket then named in this process's environment
@@ -66,14 +67,15 @@ def configured_workers(home: Optional[str] = None) -> int:
     """`[context] workers` of the home's settings; 4 where it says none, or cannot be read."""
     from galaxia.agents.context.settings.context import DEFAULT_WORKERS
     try:
-        from galaxia.agents.context import home as context_home
-        return (context_home.Home(home) if home else context_home.home()).workers()
+        from galaxia.agents.context import building
+        return (building.Home(home) if home else building.home()).workers()
     except Exception:  # noqa: BLE001 - a settings file that does not parse: said where it is read for the policies
         return DEFAULT_WORKERS
 
-#: The policies' jobs (jobs.py), each its log in the home's logs/jobs/.
+#: Its jobs (jobs.py), each its log in the home's logs/jobs/: the policies' and the context model's.
 JOBS: Dict[str, Job] = {"build": Job("context-build", "galaxia.agents.context.jobs"),
-                        "check": Job("context-check", "galaxia.agents.context.jobs")}
+                        "check": Job("context-check", "galaxia.agents.context.jobs"),
+                        "complete": Job("context-complete", "galaxia.agents.context.jobs")}
 
 
 def job(name: str) -> Job:
@@ -133,7 +135,7 @@ def make(started: Any, factory: Optional[Callable[[str], Any]] = None, own: bool
     worker's own process -- its home made and what will not work said -- and (`environment`, by default as `own`) its
     events written through the home's log service alone, none of its own clients this service's (else a test's, in its
     own process, or the forwarder of before's, its environment its router's: left as it is)."""
-    from galaxia.agents.context import home as context_home
+    from galaxia.agents.context import building
     from galaxia.agents.context.ops import Ops, log_line
     from galaxia.agents.context.sources import asking
     from galaxia.agents.context.store import paths
@@ -142,7 +144,7 @@ def make(started: Any, factory: Optional[Callable[[str], Any]] = None, own: bool
         os.environ[log_client.ENV] = homes.log_socket(started.home)   # events written through the log service alone
         os.environ.pop(ENV, None)                                     # (its own clients: none of this service's)
     if own:
-        h = context_home.home()
+        h = building.home()
         h.ensure()
         for line in h.problems():                      # say what will not work, before a call does
             print(f"context worker: warning: {line}", file=sys.stderr, flush=True)
@@ -150,9 +152,9 @@ def make(started: Any, factory: Optional[Callable[[str], Any]] = None, own: bool
               flush=True)
 
     def describe(group: str) -> Dict[str, Any]:
-        cfg = context_home.home().group(group)
+        cfg = building.home().group(group)
         return {"policy": cfg.policy, "pollers": cfg.pollers, "config": cfg.path, "database": paths.db_path(group)}
-    made = factory or context_home.manager
+    made = factory or building.manager
     sources = asking.Asker(started.home, log_line) if own or os.environ.get("GALAXIA_HOME") else None
     return Ops(made, log=log_line, describe=describe, sources=sources)
 
@@ -173,7 +175,7 @@ def _factory(argv: List[str]) -> Tuple[Optional[Callable[[str], Any]], List[str]
 
 def main(argv: Optional[List[str]] = None) -> int:
     from galaxia.agents.context.ops import ContextLanes
-    from galaxia.agents.context.store import schema
+    from galaxia.agents.context.store import connection
     from galaxia.core.services.process import main as serve
     from galaxia.utils.logstamp import stamped
     stamped(stdout=True)
@@ -191,7 +193,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     def served(started: Any, server: rpc.Server) -> None:
         held["ops"].served(server, held["lanes"])
     return serve(interface(), handlers, argv, lanes=lanes, served=served, name=NAME, stop_wait=STOP_WAIT,
-                 thread_end=schema.release)
+                 thread_end=connection.release)
 
 
 if __name__ == "__main__":

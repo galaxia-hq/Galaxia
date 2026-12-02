@@ -294,7 +294,7 @@ def new_group(name: str) -> Dict[str, str]:
         raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
     if os.path.exists(home.group_file(name)):
         raise SessionError(f"there is a gatherer {name} already")
-    from galaxia.agents.context.home import ConfigError, home as ag_home
+    from galaxia.agents.context.building import ConfigError, home as ag_home
     from galaxia.agents.context.store import paths
     try:
         with paths.at(home.HOME):

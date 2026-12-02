@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from galaxia.agents.context.store import paths, schema  # noqa: E402
+from galaxia.agents.context.store import connection, paths, schema  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.interface import Ref  # noqa: E402
 
@@ -42,7 +42,7 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
         paths.TRACE_DIR = os.path.join(self.tmp.name, "groups")
-        self.conn = schema.connect("g")
+        self.conn = connection.connect("g")
         schema.add_properties(self.conn, ["channel", "cwd"])
 
     def tearDown(self):
@@ -93,7 +93,7 @@ class MoveTest(Base):
         for channel in ("a", "b"):                        # the platform's sums before the move ...
             self.assertEqual(view_reads.sent_by_read(self.conn, channel, agent_log.tables(self.conn)), sums[channel])
         self.conn.close()
-        self.conn = schema.connect("g")                   # ... and once the context side has opened it
+        self.conn = connection.connect("g")                   # ... and once the context side has opened it
         self.assertEqual(self.conn.execute("SELECT type FROM sqlite_master WHERE name = '_read_items'").fetchone(),
                          ("view",))
         for channel in ("a", "b"):

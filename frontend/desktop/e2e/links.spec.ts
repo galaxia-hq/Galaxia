@@ -100,7 +100,7 @@ test.beforeAll(async () => {
   mkdirSync(root);
   execFileSync(PYTHON, ["-c", [
     "import os",
-    "from galaxia.agents.context.home import home",
+    "from galaxia.agents.context.building import home",
     "h = home(); h.ensure()",
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[platform]\\nchat = \"headless\"\\n')",

@@ -48,10 +48,10 @@ FAKE_AG = textwrap.dedent("""
     log.write(json.dumps({"argv": argv, "cwd": os.getcwd()}) + "\\n"); log.flush()
     channel = argv[argv.index("--channel") + 1] if "--channel" in argv else thread
     sys.path.insert(0, %(root)r)
-    from galaxia.agents.context.store import operations, paths, schema
+    from galaxia.agents.context.store import connection, operations, paths
     from galaxia.agents.context.interface import Event, EventType, Property
     with paths.at(os.environ["GALAXIA_HOME"]):
-        conn = schema.connect(gatherer)
+        conn = connection.connect(gatherer)
     call = {"kind": "turn", "harness": "codex", "run": str(os.getpid()), **({"session": thread} if thread != channel else {})}
     made = operations.register_type(conn, EventType("model_call", (Property("channel"), Property("cwd"))))
     operations.insert(conn, Event(made, call, tokens=1, properties={"channel": channel}), None)

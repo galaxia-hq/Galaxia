@@ -14,7 +14,6 @@ from galaxia.agents.harnesses.launching import LaunchError, Run
 from . import __doc__ as USAGE
 from . import config, usage
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the directory that holds ag/
 GROUP_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 #: `--gatherer .` (or `[start] group = "."`): no shared group, one per harness session, named as the harness names it.
 PER_SESSION = "."
@@ -61,39 +60,22 @@ def parse(argv: List[str]):
     return opts, "help", []
 
 
-def python_env() -> Dict[str, str]:
-    return {"GALAXIA_HOME": config.home(),
-            "PYTHONPATH": os.pathsep.join(p for p in (REPO, os.environ.get("PYTHONPATH")) if p)}
-
-
-def home_cli(args: List[str], capture: bool = False):
-    argv = [os.environ.get("GALAXIA_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", *args]
-    return subprocess.run(argv, cwd=REPO, env={**os.environ, **python_env()},   # this clone's, wherever ag runs
-                          capture_output=capture, text=True)
-
-
-def poller_args(pollers: List[str], none: bool = False) -> List[str]:
-    return ["--no-pollers"] if none else [x for p in pollers for x in ("--poller", p)]
-
-
 def prepare_group(group: str, policy: Optional[str], pollers: List[str], none: bool = False,
-                     quiet: bool = False) -> None:
-    """Make the named group with this policy and pollers (`none`: no pollers),
-    or check the one there is (`quiet`: without saying it was made)."""
-    shown = home_cli(["show", group], capture=True)
-    if shown.returncode != 0:
-        made = home_cli(["new", group, *(["--policy", policy] if policy else []), *poller_args(pollers, none)],
-                        capture=True)
-        if made.returncode != 0:
-            raise AgError((made.stderr or made.stdout).strip())
-        if not quiet:
-            say(f"made group {group}: {made.stdout.strip()}")
-        return
-    lines = shown.stdout.splitlines()
-    has = next((l.split()[1] for l in lines if l.startswith("policy:")), None)
-    config_path = next((l.split(None, 1)[1] for l in lines if l.startswith("config:")), f"groups/{group}.toml")
-    at = next((n for n, l in enumerate(lines) if l.startswith("context sources:")), len(lines))
-    has_pollers = [l.split()[0] for l in lines[at + 1:] if l.startswith("  ")]
+                  quiet: bool = False) -> None:
+    """Make the named group with this policy and context sources (`pollers`; `none`: none), or check the one there is
+    (`quiet`: without saying it was made)."""
+    with config.context_at() as h:
+        try:
+            cfg = h.group(group, create=False)
+        except config.ConfigError:
+            try:
+                made = h.new_group(group, policy, pollers, False, none)
+            except config.ConfigError as exc:
+                raise AgError(str(exc).strip()) from None
+            if not quiet:
+                say(f"made group {group}: {made}")
+            return
+    has, config_path, has_pollers = cfg.policy, cfg.path, [str(p) for p in cfg.pollers]
     if policy and policy != has:
         raise AgError(f"group {group} exists with policy {has}; name a new group for {policy}")
     if (pollers or none) and sorted([] if none else pollers) != sorted(has_pollers):
@@ -248,9 +230,9 @@ def run_here(argv: Optional[List[str]] = None) -> int:
             print(usage.help_text(USAGE))
             return 0
         if cmd == "home":
-            return home_cli(rest).returncode
+            return config.main(rest)
         if cmd in config.HOME_SHORTCUTS:
-            return home_cli([cmd, *rest]).returncode                    # `ag gatherers` is `ag home gatherers`
+            return config.main([cmd, *rest])                            # `gatherers` is `config gatherers`
         settings = config.load()
         if cmd in settings["harnesses"]:
             return launch(cmd, rest, opts, settings)
@@ -337,8 +319,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if cmd == "config":
             if not args:
                 return run_here(["config"])
-            sub = {"groups": "gatherers"}.get(args[0], args[0])
-            return home_cli([sub, *args[1:]]).returncode
+            return config.main(args)
         if cmd == "attach":
             from . import attach
             return attach.main(args)

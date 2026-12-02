@@ -223,12 +223,12 @@ class Harnesses(WithPlugins):
                 fh.write(text.replace(f"[harnesses.{name}]", "[harnesses.renamed_" + name + "]"))
 
     def test_the_home_s_gatherer_commands_at_the_top(self):
-        # the home runs as its own process, on the terminal: what it made and its exit codes show it ran
+        # `galaxia config`'s commands, in this process: what they made, said and their exit codes
         self.assertEqual(self.run_ag("new", "made", "--no-pollers")[0], 0)      # galaxia config new
         self.assertTrue(os.path.exists(os.path.join(self.home, "groups", "made" + ".toml")))
         self.assertEqual(self.run_ag("new", "made")[0], 1)                       # exists, as galaxia config new says
         self.assertEqual((self.run_ag("gatherers")[0], self.run_ag("show", "made")[0]), (0, 0))
-        self.assertIn("made", main.home_cli(["gatherers"], capture=True).stdout)
+        self.assertIn("made", self.run_ag("gatherers")[1])
 
     def test_a_harness_of_one_s_own_is_its_class(self):
         self.add_harness("noclass", "")                                     # not a built-in one, and no class named
@@ -401,7 +401,7 @@ class Gatherers(Home):
     def test_a_named_gatherer_made_with_its_policy_then_checked(self):
         add_narrow(self.home)
         main.prepare_group("mine", "narrow", [], none=True)
-        shown = main.home_cli(["show", "mine"], capture=True).stdout
+        shown = self.run_ag("show", "mine")[1]
         self.assertIn("policy:  narrow", shown)
         main.prepare_group("mine", "narrow", [], none=True)                               # the same: fine
         with self.assertRaisesRegex(main.AgError, "exists with policy narrow"):
@@ -624,8 +624,8 @@ class Reference(unittest.TestCase):
         self.assertEqual(read - listed, set())
 
     def test_every_llm_setting_is_listed(self):
-        from galaxia.agents.context.home import LLM_KEYS, LLM_SETTINGS
-        from galaxia.agents.context.llm.cli_client import CLIClient
+        from galaxia.agents.context.building import LLM_KEYS, LLM_SETTINGS
+        from galaxia.agents.context.models.cli_client import CLIClient
         import inspect
         listed = {k for k, *_ in LLM_SETTINGS}
         commands = {p for p in inspect.signature(CLIClient).parameters if p.endswith("_command")}

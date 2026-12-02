@@ -269,7 +269,8 @@ class AskingTest(Hosted):
 
     def test_the_poller_s_mark_is_where_its_first_ask_starts(self):
         conn = self.m._conn("g")
-        store.mark_polled(conn, 'file_changes:/w {"channel": "c"}', 1234.5)
+        with conn:                                                     # a poller's mark, as the pollers left them
+            conn.execute("INSERT INTO _polls (name, polled_at) VALUES (?, ?)", ('file_changes:/w {"channel": "c"}', 1234.5))
         r1 = self.note(1, "first")
         self.m.read("g", r1, properties={"channel": "c"})
         self.assertEqual(self.told()[0]["since"], 1234.5)

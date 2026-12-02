@@ -100,7 +100,7 @@ class TypesTest(OutsideBase):
         self.assertIsNone(self.post("hi", 1))
 
     def test_registered_and_ROLES(self):
-        from galaxia.agents.context.home import TEMPLATE                                  # the catalog names it
+        from galaxia.agents.context.building import TEMPLATE                                  # the catalog names it
         self.assertIn('class = "galaxia.agents.context.policies.proactive_context_manager:ProactiveContextManager"', TEMPLATE)
         from galaxia.agents.context.policies.proactive_context_manager.events import CONTEXT_STREAM, ENVIRONMENT_UPDATE             # the policy's own
         self.assertEqual((ENVIRONMENT_UPDATE, CONTEXT_STREAM), ("environment_update", "context_stream"))

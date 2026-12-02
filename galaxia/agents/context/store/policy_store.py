@@ -1,11 +1,12 @@
-"""The harness's side of `galaxia.agents.context.interface.GathererStore`: one group's open
-database, as a policy is given it -- the shared tables' operations
-(operations.py), bound to the group, and the sqlite3 connection's own
-methods for the tables the policy keeps itself.
+"""The context side's half of `galaxia.agents.context.interface.GroupStore` (GathererStore, the contract's name): one
+group's open database, as a policy is given it -- the shared tables' operations (events.py, properties.py, reads.py),
+bound to the group, and the sqlite3 connection's own methods for the tables the policy keeps itself.
 
     Store(conn, group, path)         over an open connection (the manager's)
-    Store(..., quiet=True)              over a database read only (overlay.py): its writes are told to no one
-    StoreGroups().open(group)         a new connection, for a background job; closed after
+    Store(..., quiet=True)           over a database read only (overlay.py): its writes are told to no one
+    StoreGroups().open(group)        a new connection, for a background job; closed after
+
+The store keeps the contract's names: `gatherer`, the group it is of.
 """
 
 import sqlite3
@@ -14,9 +15,10 @@ from typing import Any, Dict, Iterable, List, Optional
 from galaxia.agents.context.interface import EventType, Tokenizer
 from galaxia.agents.context.interface.store import Row, Gatherers, GathererStore
 
-from . import operations, schema
+from . import connection, events, reads
+from . import properties as types_store
 from ..feed import changed as notify
-from .paths import db_path, log_db
+from .paths import log_db
 
 
 class Store(GathererStore):
@@ -28,26 +30,26 @@ class Store(GathererStore):
 
     # the shared tables
     def event_types(self) -> List[EventType]:
-        return operations.event_types(self.conn)
+        return types_store.event_types(self.conn)
 
     def rows(self, after_row: int = 0, type_ids: Optional[Iterable[int]] = None, *,
              match: Optional[Dict[str, Any]] = None, differ: Optional[Dict[str, Any]] = None,
              unset_matches: bool = True) -> List[Row]:
-        return operations.rows(self.conn, after_row, type_ids, match=match, differ=differ,
+        return events.rows(self.conn, after_row, type_ids, match=match, differ=differ,
                                unset_matches=unset_matches)
 
     def make_item(self, item: Any, tokenizer: Tokenizer, *, properties: Optional[Dict[str, Any]] = None,
                   name: Optional[str] = None, source: Optional[str] = None) -> int:
-        return operations.make_item(self.conn, item, tokenizer, properties=properties, name=name, source=source)
+        return reads.make_item(self.conn, item, tokenizer, properties=properties, name=name, source=source)
 
     def made_items(self, made_ids) -> dict:
-        return operations.made_items(self.conn, made_ids)
+        return reads.made_items(self.conn, made_ids)
 
     def last_read(self, properties: Optional[Dict[str, Any]] = None) -> Optional[dict]:
-        return operations.last_read(self.conn, properties)
+        return reads.last_read(self.conn, properties)
 
     def high_water(self) -> int:
-        return operations.high_water(self.conn)
+        return events.high_water(self.conn)
 
     def changed(self, what: str, properties: Optional[Dict[str, Any]] = None, row: Optional[int] = None) -> None:
         if not self.quiet:
@@ -71,4 +73,4 @@ class Store(GathererStore):
 
 class StoreGroups(Gatherers):
     def open(self, gatherer_id: str) -> Store:
-        return Store(schema.connect(gatherer_id), gatherer_id, owned=True)
+        return Store(connection.connect(gatherer_id), gatherer_id, owned=True)

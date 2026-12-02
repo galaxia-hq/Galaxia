@@ -259,8 +259,7 @@ def contract(home: str, group: Optional[str], policy: Optional[str] = None, poll
     """What a run takes, as the home says (ag's `contract`, in this process): the policy, its event types, the outputs
     of each poller and the properties each sets, where the pollers come from, the model. LaunchError for a policy or
     poller the home does not know."""
-    from galaxia.agents.context.home import ConfigError, home as ag_home
-    from galaxia.agents.context.home.__main__ import contract as asked
+    from galaxia.agents.context.building import ConfigError, contract as asked, home as ag_home
     from galaxia.agents.context.store import paths
     with paths.at(home):
         try:

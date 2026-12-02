@@ -1,7 +1,7 @@
 """Where this process's event writes go (DESIGN.md, "Steps 16-21", 3.2): to the home's log service, its only writer of
 events, wherever the environment names one (GALAXIA_LOG_SOCKET: a process of a Galaxia home that runs one -- the
-context server's workers, the agent service, the context code's commands it runs); else, ag on its own, written here
-on the caller's connection, by the same code (galaxia/core/log/store.py), as before.
+context service's workers, the agent service, the context code's commands it runs); else (a test's process, a home
+with no log service) written here on the caller's connection, by the same code (galaxia/core/log/store.py).
 
     service()              the log service's client, or None (written here)
     call(op, **args)       a request to it: its answer; what it refused raised as the error it was there (LookupError,
@@ -9,7 +9,6 @@ on the caller's connection, by the same code (galaxia/core/log/store.py), as bef
     file_of(conn)          the log's file, as a connection reads it
 """
 
-import os
 import sqlite3
 from typing import Optional
 

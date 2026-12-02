@@ -18,7 +18,7 @@ from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, CONTEXT,
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
-from galaxia.agents.context.tokenizers import Tiktoken  # noqa: E402
+from galaxia.agents.context.models import Tiktoken  # noqa: E402
 from galaxia.agents.context.policies.toolkit import render  # noqa: E402
 from galaxia.agents.context.policies.toolkit.history import Entry, Task, Turn  # noqa: E402
 from galaxia.agents.context.policies.toolkit import ranking as rank  # noqa: E402
@@ -290,7 +290,7 @@ class StrictMaxTest(Base):
         rows = store.rows(conn, match=ch("c1"))
         from galaxia.agents.context.policies.toolkit import history
         from galaxia.agents.context.interface.policy import TypeIds
-        from galaxia.agents.context.store.gatherer import Store
+        from galaxia.agents.context.store.policy_store import Store
         types = TypeIds.load(Store(conn, "s"))
         _, turns = history.split([r for r in rows], types, self.policy.type_groups, tok)
         tasks = [Task(f"t{i}", "d", turns[i].first_row, turns[i].last_row, i + 1, i + 1, channel_id="c1")

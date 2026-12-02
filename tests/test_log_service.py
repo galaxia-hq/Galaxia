@@ -47,11 +47,11 @@ class AgThroughTheServiceTest(ServiceBase):
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
-        from galaxia.agents.context.store import schema
-        self.addCleanup(schema.release)
+        from galaxia.agents.context.store import connection
+        self.addCleanup(connection.release)
 
     def manager(self):
-        from galaxia.agents.context.home import home as ag_home
+        from galaxia.agents.context.building import home as ag_home
         m = ag_home(self.home).manager("g")
         m.init("g")
         return m

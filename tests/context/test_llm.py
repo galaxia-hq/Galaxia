@@ -1,4 +1,4 @@
-"""The LLM the policies call (`galaxia.agents.context.llm.LiteLLMClient`), and how the
+"""The LLM the policies call (`galaxia.agents.context.models.LiteLLMClient`), and how the
 home builds it from [context.model]. litellm is replaced by a fake: no call
 leaves the machine."""
 
@@ -16,9 +16,9 @@ import contextlib  # noqa: E402
 import io  # noqa: E402
 import tomllib  # noqa: E402
 
-from galaxia.agents.context.home import ConfigError, Home, set_keys  # noqa: E402
-from galaxia.agents.context.home.__main__ import main as home_cli  # noqa: E402
-from galaxia.agents.context.llm import CLIClient, LiteLLMClient  # noqa: E402
+from galaxia.agents.context.building import ConfigError, Home, set_keys  # noqa: E402
+from galaxia.cli.config import main as home_cli  # noqa: E402
+from galaxia.agents.context.models import CLIClient, LiteLLMClient  # noqa: E402
 
 ENV = ("GALAXIA_LLM_URL", "GALAXIA_LLM_KEY", "GALAXIA_LLM_MODEL", "LITELLM_KEY", "MY_KEY")
 
@@ -173,7 +173,7 @@ class ModelCommandTest(unittest.TestCase):
     def run_cli(self, *args) -> str:
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.root}), contextlib.redirect_stdout(out):
-            with mock.patch("galaxia.agents.context.home.__main__.home", lambda: Home(self.root)):
+            with mock.patch("galaxia.cli.config.context_home", lambda: Home(self.root)):
                 self.assertEqual(home_cli(["model", *args]), 0)
         return out.getvalue()
 
@@ -389,10 +389,10 @@ class CLIClientTest(unittest.TestCase):
 
     def test_policies_llm_may_name_any_implementation(self):
         with open(os.path.join(self.tmp.name, "config.toml"), "w") as fh:
-            fh.write('[context.model]\nmodel = "m"\nclass = "galaxia.agents.context.llm:CLIClient"\n')
+            fh.write('[context.model]\nmodel = "m"\nclass = "galaxia.agents.context.models:CLIClient"\n')
         self.assertIsInstance(Home(self.tmp.name).llm(), CLIClient)
         with open(os.path.join(self.tmp.name, "config.toml"), "w") as fh:
-            fh.write('[context.model]\nmodel = "m"\nclass = "galaxia.agents.context.llm:NoSuchClient"\n')
+            fh.write('[context.model]\nmodel = "m"\nclass = "galaxia.agents.context.models:NoSuchClient"\n')
         with self.assertRaises(ConfigError):
             Home(self.tmp.name).llm()
 

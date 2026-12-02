@@ -55,7 +55,7 @@ class LongSession(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import long_session
-        from galaxia.agents.context import home as ag_home
+        from galaxia.agents.context import building as ag_home
         from galaxia.agents.context.store import paths
         from galaxia.agents.service import where
         cls.tmp = tempfile.mkdtemp(prefix="agent-events-")

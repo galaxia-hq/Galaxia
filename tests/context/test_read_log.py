@@ -1,4 +1,4 @@
-"""The read log as stays, and made items kept once (galaxia/agents/context/store/schema.py, operations.py): every read's
+"""The read log as stays, and made items kept once (galaxia/agents/context/store/schema.py, reads.py): every read's
 items come back exactly as they were logged, while a read that extends the one before adds rows only for what it adds;
 a new file keeps its read log as stays from the start, and a file from before stays, one row per item of every read, is
 moved to them as it is opened, each read's items as they were."""
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from galaxia.agents.context.store import paths, schema  # noqa: E402
+from galaxia.agents.context.store import connection, paths, schema  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.interface import Ref  # noqa: E402
 from galaxia.core.log import store as events_store  # noqa: E402
@@ -51,7 +51,7 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = paths.TRACE_DIR
         paths.TRACE_DIR = os.path.join(self.tmp.name, "groups")
-        self.conn = schema.connect("g")
+        self.conn = connection.connect("g")
         schema.add_properties(self.conn, ["channel", "cwd"])
 
     def tearDown(self):
@@ -183,7 +183,7 @@ class FreshTest(Base):
     def test_opening_it_again_changes_nothing(self):
         schema_version = self.conn.execute("PRAGMA schema_version").fetchone()[0]
         self.log(A, [("r", 1)])
-        again = schema.connect("g")
+        again = connection.connect("g")
         self.addCleanup(again.close)
         self.assertEqual(again.execute("PRAGMA schema_version").fetchone()[0], schema_version)
 
@@ -227,7 +227,7 @@ class OldFileTest(Base):
         return read_id
 
     def open(self):
-        self.conn = schema.connect("g")
+        self.conn = connection.connect("g")
         return self.conn
 
     def test_moved_to_stays_as_it_is_opened_every_read_s_items_as_they_were(self):
@@ -246,7 +246,7 @@ class OldFileTest(Base):
         reads = self.conn.execute("SELECT read_id, manager, p_channel, p_cwd FROM _reads ORDER BY read_id").fetchall()
         self.conn.close()
         paths.TRACE_DIR = os.path.join(self.tmp.name, "logged", "groups")
-        self.conn = schema.connect("g")
+        self.conn = connection.connect("g")
         schema.add_properties(self.conn, ["channel", "cwd"])
         for read_id, manager, channel, cwd in reads:
             props = {"channel": channel, "cwd": cwd}
@@ -269,7 +269,7 @@ class OldFileTest(Base):
         self.open()
         schema_version = self.conn.execute("PRAGMA schema_version").fetchone()[0]
         stays = self.stays()
-        again = schema.connect("g")
+        again = connection.connect("g")
         self.addCleanup(again.close)
         self.assertEqual(again.execute("PRAGMA schema_version").fetchone()[0], schema_version)
         self.assertEqual(self.stays(), stays)

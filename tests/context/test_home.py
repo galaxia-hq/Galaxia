@@ -1,5 +1,5 @@
-"""The context manager's home (`galaxia.agents.context.home`): the registry of
-policies and pollers in config.toml, plugins, and each gatherer's config.
+"""Making a group's manager (`galaxia.agents.context.building`): the policies config.toml names, plugins, each
+group's settings -- and `galaxia config`'s commands on them (galaxia/cli/config.py).
 
 Every test runs in a home of its own in a temporary directory; the real
 ~/.galaxia is never touched."""
@@ -16,10 +16,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from galaxia.agents.context.interface import FORMAT  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
-from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context import building as ag_home  # noqa: E402
 import codex_items as codex  # noqa: E402
-from galaxia.agents.context.home import ConfigError, Home, group_toml  # noqa: E402
-from galaxia.agents.context.home.__main__ import main as cli  # noqa: E402
+from galaxia.agents.context.building import ConfigError, Home, group_toml  # noqa: E402
+from galaxia.cli.config import main as cli_main  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 
 MINE = '''
@@ -99,7 +99,7 @@ class RegistryTest(HomeBase):
         self.assertEqual(pollers, {})                                            # none since step 21
         small = self.h.build_policy(policies["pcm_small"], {})
         self.assertEqual((small.name, small.config.min_context_tokens), ("proactive_context_manager", 5))
-        self.assertEqual((small.jobs.factory, small.jobs.paths[-1]), ("galaxia.agents.context.home:manager", self.h.plugins))
+        self.assertEqual((small.jobs.factory, small.jobs.paths[-1]), ("galaxia.agents.context.building:manager", self.h.plugins))
         self.assertIsNotNone(small.tokenizer)                                        # given by the home
         mine = self.h.build_policy(policies["mine"], {"depth": 3})
         self.assertEqual((mine.name, mine.options), ("everything", {"depth": 3}))   # the gatherer's options win
@@ -186,6 +186,12 @@ class GathererTest(HomeBase):
     def test_the_module_functions(self):
         self.assertIsInstance(ag_home.manager("s1"), Manager)
         self.assertFalse(hasattr(ag_home, "pollers"))                         # nothing builds pollers (step 20)
+
+
+def cli(argv):
+    """`galaxia config ...` in this process, on the test's home (GALAXIA_HOME, as the command reads it)."""
+    with mock.patch.dict(os.environ, {"GALAXIA_HOME": paths.HOME}):
+        return cli_main(argv)
 
 
 class CliTest(HomeBase):

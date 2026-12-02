@@ -1,4 +1,4 @@
-"""context 1.0's clients and types: GENERATED from galaxia/agents/protocols/context.json by `python -m
+"""context 1.1's clients and types: GENERATED from galaxia/agents/protocols/context.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "context"
-VERSION = "1.0"
+VERSION = "1.1"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -216,6 +216,15 @@ class Built(TypedDict):
 class Gap(TypedDict):
     """the read a cut-off call is logged as"""
     read_id: NotRequired[Optional[int]]
+    error: NotRequired[str]
+    error_kind: NotRequired[str]
+
+
+class Completed(TypedDict):
+    """the context model's answer to one prompt: its text ("" for none), the model it ran on, and why it gave none ("":
+    it answered)"""
+    text: NotRequired[str]
+    model: NotRequired[str]
     error: NotRequired[str]
     error_kind: NotRequired[str]
 
@@ -460,6 +469,16 @@ class Handlers(Protocol):
         messages sent -- logged in the read log, as its client says once it can."""
         ...
 
+    def complete(self, group: str, prompt: str, system: str = "", purpose: str = "complete", effort: str = "",
+                 seconds: float = 900, properties: Optional[Properties] = None, job: Optional[str] = None) -> Completed:
+        """The context model ([context.model]) asked once, as a policy asks it -- the agent service's history jobs: a
+        summary, a skill, a memory -- as a job of the service's own, through the supervisor (its output in the home's
+        logs/jobs/context-complete.log), and waited for: its answer. `properties` (an agent's `channel`) and `job` (the
+        caller's name for it) are what the call is put to, named on its record in the call log. Stopped, the job with
+        it, when its client hangs up or cancels, or once its `seconds` and a minute more are over (`error` "stopped").
+        Beside the lanes: a call of minutes holds up no read."""
+        ...
+
     def hung_up(self, group: str, properties: Optional[Properties] = None) -> Stopped:
         """The harness hung up on the call its session's read is for (its user stopped it: Esc): that read, if one runs
         in the session's lane now, stops waiting for work of its own in the background and answers with what it has --
@@ -643,6 +662,18 @@ class Client:
         messages sent -- logged in the read log, as its client says once it can."""
         return cast(Gap, self.rpc.call("gap", {"group": group, "properties": properties, "at": at, "process": process, "run": run, "lost": lost},
                                               key=group, timeout=timeout))
+
+    def complete(self, group: str, prompt: str, system: str = "", purpose: str = "complete", effort: str = "",
+                 seconds: float = 900, properties: Optional[Properties] = None, job: Optional[str] = None, *,
+                 timeout: Optional[float] = None) -> Completed:
+        """The context model ([context.model]) asked once, as a policy asks it -- the agent service's history jobs: a
+        summary, a skill, a memory -- as a job of the service's own, through the supervisor (its output in the home's
+        logs/jobs/context-complete.log), and waited for: its answer. `properties` (an agent's `channel`) and `job` (the
+        caller's name for it) are what the call is put to, named on its record in the call log. Stopped, the job with
+        it, when its client hangs up or cancels, or once its `seconds` and a minute more are over (`error` "stopped").
+        Beside the lanes: a call of minutes holds up no read."""
+        return cast(Completed, self.rpc.call("complete", {"group": group, "prompt": prompt, "system": system, "purpose": purpose, "effort": effort, "seconds": seconds, "properties": properties, "job": job},
+                                                         key=group, timeout=timeout))
 
     def hung_up(self, group: str, properties: Optional[Properties] = None, *, timeout: Optional[float] = None
                 ) -> Stopped:
@@ -835,6 +866,18 @@ class AsyncClient:
         messages sent -- logged in the read log, as its client says once it can."""
         return cast(Gap, await self.rpc.call("gap", {"group": group, "properties": properties, "at": at, "process": process, "run": run, "lost": lost},
                                                     key=group, timeout=timeout))
+
+    async def complete(self, group: str, prompt: str, system: str = "", purpose: str = "complete", effort: str = "",
+                       seconds: float = 900, properties: Optional[Properties] = None, job: Optional[str] = None, *,
+                       timeout: Optional[float] = None) -> Completed:
+        """The context model ([context.model]) asked once, as a policy asks it -- the agent service's history jobs: a
+        summary, a skill, a memory -- as a job of the service's own, through the supervisor (its output in the home's
+        logs/jobs/context-complete.log), and waited for: its answer. `properties` (an agent's `channel`) and `job` (the
+        caller's name for it) are what the call is put to, named on its record in the call log. Stopped, the job with
+        it, when its client hangs up or cancels, or once its `seconds` and a minute more are over (`error` "stopped").
+        Beside the lanes: a call of minutes holds up no read."""
+        return cast(Completed, await self.rpc.call("complete", {"group": group, "prompt": prompt, "system": system, "purpose": purpose, "effort": effort, "seconds": seconds, "properties": properties, "job": job},
+                                                               key=group, timeout=timeout))
 
     async def hung_up(self, group: str, properties: Optional[Properties] = None, *, timeout: Optional[float] = None
                       ) -> Stopped:

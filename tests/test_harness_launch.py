@@ -117,7 +117,7 @@ class Home(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop(stub.VARIABLE, None)
-        from galaxia.agents.context.home import TEMPLATE
+        from galaxia.agents.context.building import TEMPLATE
         with open(os.path.join(platform_home.HOME, "config.toml"), "w") as fh:
             fh.write(TEMPLATE + '\n[agents]\nchat = "terminal"\n')
         self.s = sessions.Sessions()

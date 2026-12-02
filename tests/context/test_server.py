@@ -17,7 +17,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO)
 
-from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import serve  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
@@ -277,7 +277,7 @@ class ManagerFunctionsTest(HomeBase):
         self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c"}, "events": events(user("q", 1))})
         with open(paths.server_log("s")) as fh:
             log = fh.read()
-        self.assertIn("gatherer s created", log)
+        self.assertIn("group s created", log)
         self.assertIn("[c] 1 events in (event 2)", log)                  # (row 1: the channel's `group` record)
 
 

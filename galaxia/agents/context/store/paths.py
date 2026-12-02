@@ -56,16 +56,16 @@ def home() -> str:
     return os.path.dirname(TRACE_DIR)
 
 
-def group_key(gatherer_id: str) -> str:
-    """The name of `gatherer_id`'s settings file: characters unsafe in a file name become `_`; an empty id maps to
+def group_key(group: str) -> str:
+    """The name of `group`'s settings file: characters unsafe in a file name become `_`; an empty id maps to
     `unknown`."""
-    key = _UNSAFE.sub("_", (gatherer_id or "").strip())
+    key = _UNSAFE.sub("_", (group or "").strip())
     return "unknown" if key in ("", ".", "..") else key
 
 
-def group_dir(gatherer_id: str) -> str:
-    """`gatherer_id`'s settings file, but its `.toml` (the settings package's group_file adds it)."""
-    return os.path.join(TRACE_DIR, group_key(gatherer_id))
+def group_dir(group: str) -> str:
+    """`group`'s settings file, but its `.toml` (the settings package's group_file adds it)."""
+    return os.path.join(TRACE_DIR, group_key(group))
 
 
 def log_db() -> str:
@@ -88,8 +88,8 @@ def merged() -> bool:
     return True
 
 
-def db_path(gatherer_id: str) -> str:
-    """The database the context side opens for `gatherer_id`: its own, every group's (the log attached to it)."""
+def db_path(group: str) -> str:
+    """The database the context side opens for `group`: its own, every group's (the log attached to it)."""
     return context_db()
 
 
@@ -99,11 +99,11 @@ def log_dir() -> str:
     return os.path.join(home(), "agents", "logs")
 
 
-def group_log_dir(gatherer_id: str) -> str:
-    """`gatherer_id`'s logs: server.log (what each request came to; its jobs' output is in the home's logs/jobs/)."""
-    return os.path.join(log_dir(), "groups", group_key(gatherer_id))
+def group_log_dir(group: str) -> str:
+    """`group`'s logs: server.log (what each request came to; its jobs' output is in the home's logs/jobs/)."""
+    return os.path.join(log_dir(), "groups", group_key(group))
 
 
-def server_log(gatherer_id: str) -> str:
-    return os.path.join(group_log_dir(gatherer_id), "server.log")
+def server_log(group: str) -> str:
+    return os.path.join(group_log_dir(group), "server.log")
 

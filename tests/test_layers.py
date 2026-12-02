@@ -75,9 +75,9 @@ APPLICATION_STILL_IMPORTS = {
     # context side's insert in the test's process (insert_here)
     ("application_layer/testing/apps.py", "galaxia.agents.context.home.__main__"),
     ("application_layer/testing/apps.py", "galaxia.agents.context.store.paths"),
-    ("application_layer/testing/home.py", "galaxia.agents.context.home"),
+    ("application_layer/testing/home.py", "galaxia.agents.context.building"),
     ("application_layer/testing/home.py", "galaxia.agents.context.store.paths"),
-    ("application_layer/testing/home.py", "galaxia.agents.context.store.schema"),
+    ("application_layer/testing/home.py", "galaxia.agents.context.store.connection"),
     ("application_layer/testing/home.py", "galaxia.agents.context.service"),
 }
 # What the application layer still imports of ag and galaxia, (the importing file, the package it imports): the
@@ -445,14 +445,13 @@ PARTS_STILL_IMPORT = {
     # 22.5/22.6: what launching and the runtime still do with the context code itself -- a session's claim (claims to
     # execution, 22.6), a new group's context (asked of the context service), its change feed, its sources' settings
     ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.feed"),
-    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.home"),
-    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.home.__main__"),
+    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.building"),
     ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.operations"),
     ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.paths"),
     ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.schema"),
     ("galaxia/agents/runtime/config.py", "galaxia.agents.context.sources.found"),
     ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.feed"),
-    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.home"),
+    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.building"),
     ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.operations"),
     ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.paths"),
     ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.schema"),
@@ -493,16 +492,16 @@ PARTS_MADE = {"Sessions", "Coordination", "RingsHub", "Kept", "CallLog", "Follow
 MADE_ELSEWHERE = {
     # AgentAPI over no platform's parts (handlers' `alone`): its `state` and `changes` read by a follower of its own
     (os.path.join(AGENTS, "service", "handlers", "feeds.py"), "Follower"),
-    # the context model's clients' log of their own calls (context/llm/calllog.py's CallLog: of the policies' model
+    # the context model's clients' log of their own calls (context/models/calllog.py's CallLog: of the policies' model
     # calls, no part of the agent side -- knowledge's CallLog, a part, is another class of the same name)
-    (os.path.join(AGENTS, "context", "llm", "cli_client.py"), "CallLog"),
-    (os.path.join(AGENTS, "context", "llm", "litellm_client.py"), "CallLog"),
+    (os.path.join(AGENTS, "context", "models", "cli_client.py"), "CallLog"),
+    (os.path.join(AGENTS, "context", "models", "litellm_client.py"), "CallLog"),
 }
 #: A module of the agent layer that sets another module's attribute: none but the service's process -- the one place
 #: the process's switches are flipped -- and these, each said why (the list only shrinks).
 SETS_ELSEWHERE = {
     # a library's own switch: LiteLLM's debug lines off, as its client is made (the context model's)
-    (os.path.join(AGENTS, "context", "llm", "litellm_client.py"), "litellm.suppress_debug_info"),
+    (os.path.join(AGENTS, "context", "models", "litellm_client.py"), "litellm.suppress_debug_info"),
     # the context's background worker, its own process: its stdout the protocol's, any print sent to its log
     (os.path.join(AGENTS, "context", "worker", "__main__.py"), "sys.stdout"),
 }

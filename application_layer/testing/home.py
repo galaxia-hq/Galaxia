@@ -70,7 +70,7 @@ def _answered(history: list) -> list:
 def point_at(home: str) -> None:
     """The agent layer's paths and the application's at Galaxia's home `home` (made if new): what every read and write
     of a home in this process uses."""
-    from galaxia.agents.context import home as ag_home
+    from galaxia.agents.context import building as ag_home
     from galaxia.agents.context.store import paths
     from galaxia.agents.api import where
     where.point_at(home)
@@ -89,7 +89,7 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
     _store(group, actors, cwd)
     # A model set, as `ag model` sets it (else the page opens its settings by itself, to ask for one) -- its CLIs never
     # found (NO_MODEL_CLI), so no test reaches a real model; written by the agent layer's settings, through ag's home.
-    from galaxia.agents.context import home as ag_home
+    from galaxia.agents.context import building as ag_home
     ag_home.set_table_keys(ag_home.Home(paths.HOME).config_path, "context.model", {
         "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})
     _avatars()
@@ -111,7 +111,7 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     from galaxia.agents.harnesses import records
     from galaxia.core.services.process import Started
 
-    from galaxia.agents.context import home as ag_home
+    from galaxia.agents.context import building as ag_home
     os.makedirs(paths.TRACE_DIR, exist_ok=True)
     ag_home.write_whole(ag_home.group_file(os.path.join(paths.TRACE_DIR, group)), 'policy = "proactive_context_manager"\n')
     ops = service.make(Started(paths.HOME, "", None), own=False)     # the context service's ops, in this process
@@ -129,11 +129,11 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     def now() -> float:                                 # a quarter second on for each time asked, from AT
         return AT + next(clock) * 0.25
 
-    def stamp() -> str:                                 # the store's own clock (operations._now)
+    def stamp() -> str:                                 # the store's own clock (store/clock.py's `now`)
         return datetime.datetime.fromtimestamp(now(), datetime.timezone.utc).isoformat()
 
     with unittest.mock.patch("time.time", now), \
-            unittest.mock.patch("galaxia.agents.context.store.operations._now", stamp):
+            unittest.mock.patch("galaxia.agents.context.store.clock.now", stamp):
         for channel, harness, version, name, recap in actors:
             with open(os.path.join(FIXTURES, harness, version, "conversation.json"), encoding="utf-8") as fh:
                 history = _answered(json.load(fh)["history"])
@@ -159,8 +159,8 @@ def _avatars() -> None:
 def conn(group: str) -> sqlite3.Connection:
     """The context side's database of the home pointed at, the log attached (every group's), open: for a test to read
     the events (`events`, `event_types`) and the read log."""
-    from galaxia.agents.context.store import schema
-    return schema.connection(group)
+    from galaxia.agents.context.store import connection
+    return connection.connection(group)
 
 
 class HomeBase(unittest.TestCase):

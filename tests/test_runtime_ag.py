@@ -111,9 +111,10 @@ class OwnAgTest(OwnAgBase):
         before it either."""
         command = launch.home_command()
         self.assertEqual(command, [sys.executable, "-P", "-m", "galaxia.agents.context.home"])
-        done = subprocess.run([*command, "path"], capture_output=True, text=True, timeout=60,
+        done = subprocess.run([*command, "model"], capture_output=True, text=True, timeout=60,
                               cwd=self.decoy["checkout"], env=launch.agent_env())
-        self.assertEqual((done.returncode, done.stdout.strip()), (0, home.HOME), done.stderr)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(f"config:    {os.path.join(home.HOME, 'config.toml')}", done.stdout.splitlines())
         self.assertEqual(self.decoy_ran(), "")
         s = {"session_id": "s1", "harness": "claude", "gatherer": "g", "permission_mode": "auto", "cwd": self.tmp.name}
         with unittest.mock.patch.object(launch, "launch_group", return_value="g"):

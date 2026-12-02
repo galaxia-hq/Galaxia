@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
 from context_lines import Server, Typed  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
-from galaxia.agents.context.store import paths, schema  # noqa: E402
+from galaxia.agents.context.store import connection, paths  # noqa: E402
 from galaxia.utils.processes.recorded import identity  # noqa: E402
 from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
@@ -222,7 +222,7 @@ class AdoptTest(SessionsBase):
         saved = paths.TRACE_DIR
         paths.TRACE_DIR = os.path.join(sessions.home.HOME, "groups")
         self.addCleanup(setattr, paths, "TRACE_DIR", saved)
-        conn = schema.connect("g")
+        conn = connection.connect("g")
         conn.execute("ALTER TABLE _reads ADD COLUMN p_channel")
         conn.execute("ALTER TABLE _reads ADD COLUMN p_cwd")
         conn.execute("INSERT INTO _reads (read_at, p_channel, p_cwd, pid, pid_started) VALUES ('t', ?, ?, ?, ?)",

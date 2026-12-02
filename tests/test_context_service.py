@@ -257,6 +257,84 @@ class ContextServiceTest(ServiceBase):
         self.assertEqual(got, {"stopped": False})                    # none runs there
 
 
+#: A context model of the test's own ([context.model] `class`, a plugin): its answer made of what it was asked, each
+#: call logged as the policies' are; "fail" answers nothing, "sleep" takes a minute.
+ECHO = '''
+import time
+from galaxia.agents.context.interface import LLM
+from galaxia.agents.context.models.calllog import CallLog
+
+
+class Echo(LLM):
+    def __init__(self, log_dir=None, home=None):
+        self.log = CallLog(log_dir, home=home)
+
+    def complete(self, prompt, *, system=None, model, effort, timeout, purpose):
+        if prompt.startswith("sleep"):
+            time.sleep(60)
+        text = "" if prompt == "fail" else f"{model}|{system}|{effort}|{timeout:g}|{purpose}|{prompt[::-1]}"
+        self.log.write(purpose, model, effort, None, 0.0, None if text else "it failed", text, system, prompt)
+        return text
+'''
+
+
+class CompleteTest(ServiceBase):
+    """The context model asked once (`complete`): a job of the service's own through the supervisor, waited for."""
+    WORKERS = 1
+
+    def setUp(self):
+        super().setUp()
+        from galaxia.agents.context import building
+        os.makedirs(os.path.join(self.home, "plugins"), exist_ok=True)
+        with open(os.path.join(self.home, "plugins", "echo_model.py"), "w") as fh:
+            fh.write(ECHO)
+        building.set_table_keys(os.path.join(self.home, "config.toml"), "context.model",
+                                {"model": "test/echo", "file": "echo_model.py", "class": "Echo"})
+        self.ask = context_client.connect(self.path, timeout=90.0)
+        self.addCleanup(self.ask.rpc.close)
+
+    def jobs(self):
+        return [p for p in self.client.list() if (p.get("labels") or {}).get("job") == "context-complete"]
+
+    def test_answered_by_a_job_its_output_logged_its_call_put_to_the_agent(self):
+        got = self.ask.complete(group="g", prompt="hello", system="be brief", purpose="summarize", effort="low",
+                                seconds=30, properties={"channel": "c1"}, job="j1")
+        self.assertEqual(got, {"text": "test/echo|be brief|low|30|summarize|olleh", "model": "test/echo", "error": ""})
+        with open(os.path.join(homes.logs(self.home), "jobs", "context-complete.log")) as fh:
+            self.assertIn("complete (summarize) for g: answered", fh.read())
+        folder = os.path.join(self.home, "agents", "logs", "llm")
+        calls = [n for n in os.listdir(folder) if n.endswith("-summarize.json")]
+        with open(os.path.join(folder, calls[-1])) as fh:
+            self.assertEqual(json.load(fh)["job"], {"gatherer": "g", "job": "summarize", "id": "j1",
+                                                    "properties": {"channel": "c1"}})
+        self.assertEqual(until(lambda: not self.jobs()), True)                 # its exit collected
+
+    def test_no_answer_said_as_its_error(self):
+        got = self.ask.complete(group="g", prompt="fail", purpose="memory")
+        self.assertEqual(got, {"text": "", "model": "test/echo", "error": "it failed"})
+        got = self.ask.complete(group="g", prompt="  ")
+        self.assertEqual(got["error"], "no prompt: give it on stdin")
+
+    def test_a_caller_that_hangs_up_stops_the_job(self):
+        import threading
+        said = []
+
+        def ask():
+            try:
+                self.ask.complete(group="g", prompt="sleep", timeout=5.0)        # the call cancelled on the way
+            except rpc.TimedOut as exc:
+                said.append(exc)
+        begun = time.monotonic()
+        asking = threading.Thread(target=ask)
+        asking.start()
+        running = until(lambda: self.jobs(), 10.0)                             # the supervisor's, while it waits
+        self.assertEqual([p["labels"]["process"] for p in running], ["job"])
+        asking.join(30)
+        self.assertEqual(len(said), 1)
+        self.assertTrue(until(lambda: not self.jobs(), 20.0))                  # the job stopped, not its minute out
+        self.assertLess(time.monotonic() - begun, 30.0)
+
+
 class BeforeTest(ServiceBase):
     """The clients of before (module doc), on the same socket."""
 

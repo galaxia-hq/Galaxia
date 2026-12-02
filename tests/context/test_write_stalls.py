@@ -19,12 +19,12 @@ import warnings
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO)
 
-from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context import building as ag_home  # noqa: E402
 from galaxia.agents.context import ops as server_module  # noqa: E402
 from context_lines import Server, serve  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
-from galaxia.agents.context.store import paths, schema  # noqa: E402
+from galaxia.agents.context.store import connection, paths  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
 
@@ -41,7 +41,7 @@ class Home(unittest.TestCase):
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        schema.release()
+        connection.release()
         paths.TRACE_DIR, paths.HOME, home = self.saved
         if home is None:
             os.environ.pop("GALAXIA_HOME", None)
@@ -61,18 +61,18 @@ class WritesFindTheirRowsTest(Home):
 
     def statements(self, *requests):
         """The SQL the server's connections ran for `requests` (after the gatherer is made)."""
-        ran, connect = [], schema.connect
+        ran, connect = [], connection.connect
 
         def traced(gatherer_id):
             conn = connect(gatherer_id)
             conn.set_trace_callback(ran.append)
             return conn
-        schema.release()
-        schema.connect = traced
+        connection.release()
+        connection.connect = traced
         try:
             self.ask(*requests)
         finally:
-            schema.connect = connect
+            connection.connect = connect
         return ran
 
     def plans(self, statements):
@@ -141,7 +141,7 @@ class Slow:
         return [{"type": "x", "id": str(row), "payload": {}}], row, {}
 
     def record_real_tokens(self, gatherer, read_id, tokens):
-        conn = schema.connection(gatherer)
+        conn = connection.connection(gatherer)
         conn.execute("CREATE TABLE IF NOT EXISTS t (n)")
         conn.execute("INSERT INTO t VALUES (1)")             # begun, never committed
         return True

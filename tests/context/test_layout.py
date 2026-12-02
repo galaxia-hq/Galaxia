@@ -72,13 +72,14 @@ CTX = os.path.join("galaxia", "agents", "context")
 AG_PACKAGES = {
     "ag_interface": (os.path.join(CTX, "interface"),),
     "ag_policies": (os.path.join(CTX, "policies"),),
-    "ag_tools": (os.path.join(CTX, "llm"), os.path.join(CTX, "tokenizers"), os.path.join(CTX, "jobs.py"),
-                 os.path.join(CTX, "diagnostics.py"), os.path.join(CTX, "feed.py")),
+    "ag_tools": (os.path.join(CTX, "models"), os.path.join(CTX, "jobs.py"), os.path.join(CTX, "diagnostics.py"),
+                 os.path.join(CTX, "feed.py")),
     "ag_harness": (os.path.join(CTX, "manager.py"), os.path.join(CTX, "worker"), os.path.join(CTX, "store"),
                    os.path.join(CTX, "home"), os.path.join(CTX, "ops.py"), os.path.join(CTX, "legacy.py"),
                    os.path.join(CTX, "server.py")),
     # (service.py, the context service's declaration -- what a hook relay with none named ensures, calls/reach.py --
-    # and history.py, its read log read back by agent, are of none of these)
+    # history.py, its read log read back by agent, and building.py, a group's manager made from the home's settings --
+    # what `galaxia config` shows, in its own process -- are of none of these)
     "integrations": (os.path.join(CTX, "calls"), os.path.join(CTX, "client"), os.path.join(CTX, "hook_server")),
     "cli": (os.path.join("galaxia", "cli"),),
 }
@@ -213,7 +214,7 @@ class ContextManagerTest(unittest.TestCase):
         """Step 21 (3.11): a built-in policy is named, never a class path -- the catalog ([context.policies]) is the
         user's own policies' -- and a new group's context sources are names; no pollers."""
         import tomllib
-        from galaxia.agents.context.home import TEMPLATE
+        from galaxia.agents.context.building import TEMPLATE
         from galaxia.agents.context.settings.context import BUILT_IN
         cfg = tomllib.loads(TEMPLATE)
         self.assertEqual(set(cfg) & {"policies", "pollers", "cli", "platform"}, set())
@@ -259,7 +260,7 @@ class SidesTest(unittest.TestCase):
         for path in (p for top in AG_SIDE for p in files(top, ".py")):
             source = open(path, encoding="utf-8").read()
             for harness in ("codex", "opencode"):
-                # openai_codex is OpenAI's SDK, an LLM backend (galaxia/agents/context/llm/cli_client.py), not the harness side
+                # openai_codex is OpenAI's SDK, an LLM backend (galaxia/agents/context/models/cli_client.py), not the harness side
                 self.assertNotRegex(source, rf"\bimport\s+{harness}\b|from\s+(?!openai_codex\b)\S*{harness}\S*\s+import",
                                     rel(path))
 
@@ -486,7 +487,10 @@ class LaunchTest(unittest.TestCase):
                                                                       "galaxia.agents.model.settings",     # and
                                                                       "galaxia.core")):    # the home's paths: core's
                     self.assertIn(module, ("galaxia.agents", "galaxia.agents.harnesses",            # read by the settings
-                                           "galaxia.agents.harnesses.launching"), rel(path))     # alone: step 20c)
+                                           "galaxia.agents.harnesses.launching",                 # alone: step 20c)
+                                           # `galaxia config`'s commands, in its own process (step 22.6): the
+                                           # context side's settings as building.py resolves them
+                                           "galaxia.agents.context.building"), rel(path))
             self.assertNotRegex(open(path, encoding="utf-8").read(), r"integrations[./]harnesses", rel(path))
 
     def test_every_harness_is_in_ag_s_default_config_by_its_name_alone(self):

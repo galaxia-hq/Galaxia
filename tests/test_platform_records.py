@@ -11,7 +11,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import serve  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402

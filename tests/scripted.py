@@ -10,7 +10,7 @@ import re
 import tempfile
 import unittest
 
-from galaxia.agents.context import home as ag_home
+from galaxia.agents.context import building as ag_home
 from context_lines import serve
 from context_lines import server_for
 from galaxia.agents.context.store import paths

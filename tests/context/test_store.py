@@ -150,36 +150,6 @@ class InitTest(StoreTest):
         with self.assertRaises(schema.OutdatedDatabase):
             self.m.init("old")
 
-    def test_cli(self):
-        import io
-        from contextlib import redirect_stdout
-        from galaxia.agents.context.store.__main__ import main
-        out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(main(["init", "cli", "--type", "user.message", "--type", "notice"]), 0)
-        self.assertEqual(out.getvalue().strip(), galaxia.agents.context.store.paths.db_path("cli"))
-        out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(main(["add-type", "cli", "agent.tool_call:thread!,user"]), 0)
-            self.assertEqual(main(["add-type", "cli", "notice"]), 0)          # again: same id
-        conn = sqlite3.connect(galaxia.agents.context.store.paths.db_path("cli"))     # (the log's types: every group's)
-        conn.execute("ATTACH DATABASE ? AS log", (os.path.join(os.path.dirname(os.path.dirname(conn.execute(
-            "PRAGMA database_list").fetchone()[2])), "log.db"),))
-        ids = dict(conn.execute("SELECT name, event_type_id FROM event_types"))
-        conn.close()
-        self.assertEqual(out.getvalue().split(), [str(ids["agent.tool_call"]), str(ids["notice"])])
-        out = io.StringIO()
-        with redirect_stdout(out):
-            self.assertEqual(main(["event-types", "cli"]), 0)
-        self.assertEqual(out.getvalue().splitlines()[-3:],                    # after the log's own types
-                         [f"{ids['user.message']}\tuser.message\t-", f"{ids['notice']}\tnotice\t-",
-                          f"{ids['agent.tool_call']}\tagent.tool_call\tthread!,user"])
-
-
-class EventTypeTest(StoreTest):
-    """Types are the gatherer's: defined at init, added later, referenced by
-    id from every event."""
-
     def test_adding_a_type_returns_its_id(self):
         self.assertEqual(self.m.add_event_type("s", EventType("notice")), 9)
         self.assertEqual(self.m.add_event_type("s", EventType("another")), 10)

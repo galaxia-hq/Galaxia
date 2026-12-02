@@ -1,17 +1,26 @@
-"""The context manager's home, from the command line.
+"""The context code's command line, for what still runs it as a process of its own -- the runtime's (galaxia/agents/
+runtime/launch.py's `home_command`): a build asked, the context model asked once (until the agent service asks the
+context service's `complete` job), the model set -- and the test harness's (insert, claim, hold). The `galaxia config`
+commands are galaxia/cli/config.py's, run in the `galaxia` command's own process; what this package was is
+galaxia/agents/context/building.py.
 
-    python -m galaxia.agents.context.home path                 where it is (GALAXIA_HOME, or ~/.galaxia)
-    python -m galaxia.agents.context.home list                 every policy and poller, and any problem
-    python -m galaxia.agents.context.home gatherers                every group: its policy, pollers, events, last activity
-    python -m galaxia.agents.context.home show <group>          a group's config, as it resolves
-    python -m galaxia.agents.context.home new <group> [--policy P] [--poller X ... | --no-pollers] [--force]
-                                                        make a group's config ahead of use
+    python -m galaxia.agents.context.home build <group> --properties JSON [--min-messages N]
+                                                        a build of the history these properties name (a
+                                                        channel's, e.g.) started in the background -- an
+                                                        ordinary one, adopted at its next user message --
+                                                        once it has N user messages since the last; what
+                                                        came of it, as JSON (`Manager.requested`)
+    python -m galaxia.agents.context.home complete [--purpose P] [--system TEXT] [--effort E] [--timeout S] [--json]
+                                                        the context model asked once, as a policy asks
+                                                        it: the prompt on stdin, its answer on stdout
+                                                        (--json: {"text", "model", "error"}); exit 1 when
+                                                        the call failed
     python -m galaxia.agents.context.home model [NAME] [--api-base URL] [--key-env VAR]
                                                         the LLM the policies call: shown, or set in
                                                         config.toml ([context.model]) for every group
-    python -m galaxia.agents.context.home contract [--gatherer S] [--policy P] [--poller X ... | --no-pollers]
-                                                        what a run would take, as JSON: the policy,
-                                                        its event types, each poller's outputs
+    python -m galaxia.agents.context.home insert <group> --properties JSON --events JSON [--types JSON]
+                                                        events put into the group, as the context service's
+                                                        `insert` takes a harness's; each one's row, as JSON
     python -m galaxia.agents.context.home claim <group> <session> --pid N [--by WHAT]
                                                         process N opens the session (as JSON: claimed,
                                                         or the process that has it); exit 3 when held
@@ -19,207 +28,43 @@
                                                         process N, which has the session open, gives way
                                                         to another's claim (idle) or not; exit 3 when it
                                                         no longer has it
-    python -m galaxia.agents.context.home complete [--purpose P] [--system TEXT] [--effort E] [--timeout S] [--json]
-                                                        the context model asked once, as a policy asks
-                                                        it: the prompt on stdin, its answer on stdout
-                                                        (--json: {"text", "model", "error"}); exit 1 when
-                                                        the call failed
-    python -m galaxia.agents.context.home insert <group> --properties JSON --events JSON
-                                                        events put into the group: a reader's record
-                                                        of what it did (the platform's: a name it gave an
-                                                        actor), as the server's `insert` takes a harness's;
-                                                        each one's row, as JSON
-    python -m galaxia.agents.context.home build <group> --properties JSON [--min-messages N]
-                                                        a build of the history these properties name (a
-                                                        channel's, e.g.) started in the background -- an
-                                                        ordinary one, adopted at its next user message --
-                                                        once it has N user messages since the last; what
-                                                        came of it, as JSON (`Manager.requested`)
-
-`ag home ...` runs the same.
 """
 
 import argparse
-import importlib.util
 import json
 import os
-import shutil
-import sqlite3
 import sys
 
-from galaxia.agents.context.interface import EventType, Property, property_column
-from ..store import paths, schema
-from galaxia.agents.context.settings import context as group_settings
-from . import CLI_MODELS, ConfigError, home
+from galaxia.agents.context.building import ConfigError, contract, home  # noqa: F401 - (contract: a launch of before)
+from galaxia.agents.context.interface import EventType, Property
+from galaxia.agents.context.store import paths
 
 
-def cmd_list(h) -> int:
-    policies, pollers = h.policies(), h.pollers()
-    default = h.default_policy()
-    print(f"home: {h.root}")
-    print("\npolicies:")
-    for spec in policies.values():
-        mark = "  (default)" if spec.name == default else ""
-        print(f"  {spec.name:18s} {spec.origin:34s}{mark}")
-        if spec.options:
-            print(f"  {'':18s} options: {spec.options}")
-    print(f"\ncontext sources:  (a new group's, [groups] context_sources: {', '.join(h.default_pollers()) or '-'})")
-    for spec in pollers.values():
-        print(f"  {spec.name}")
-    problems = h.problems()
-    print("\nproblems:" if problems else "\nno problems")
-    for line in problems:
-        print(f"  {line}")
-    return 1 if problems else 0
-
-
-def log_stats() -> dict:
-    """What the home's log holds, read without writing to it: its events, when the last was stored, and how many
-    distinct values each property has (e.g. its channels); {} with no log yet."""
-    path = paths.log_db()
-    if not os.path.exists(path):
-        return {}
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=8)
-    try:
-        events, last = conn.execute("SELECT count(*), max(inserted_at) FROM events").fetchone()
-        values = {name: conn.execute(f"SELECT count(DISTINCT {property_column(name)}) FROM events").fetchone()[0]
-                  for name in schema.property_names(conn)}
-        return {"events": events, "last": last, "properties": values}
-    except sqlite3.Error as exc:
-        return {"error": str(exc)}
-    finally:
-        conn.close()
-
-
-def cmd_groups(h) -> int:
-    """Every group of the home, its policy and its pollers; then what the home's log holds (every group's)."""
-    root = paths.TRACE_DIR
-    names = sorted(n[:-len(".toml")] for n in os.listdir(root) if n.endswith(".toml")
-                   and group_settings.group_is_file(os.path.join(root, n[:-len(".toml")]))) if os.path.isdir(root) else []
-    if not names:
-        print(f"no groups in {root}")
-        return 0
-    print(f"groups in {root}:")
-    width = max(len(n) for n in names)
-    for name in names:
-        try:
-            cfg = h.group(name, create=False)
-            policy, pollers = cfg.policy, ", ".join(cfg.pollers) or "-"
-        except ConfigError as exc:
-            policy, pollers = "?", str(exc)
-        print(f"  {name:{width}s}  {policy:14s} context sources: {pollers}")
-    stats = log_stats()
-    if "error" in stats:
-        print(f"the log ({paths.log_db()}): unreadable: {stats['error']}")
-    elif not stats:
-        print(f"the log ({paths.log_db()}): none yet")
-    else:
-        seen = ", ".join(f"{n} {c}" for n, c in stats["properties"].items() if c) or "-"
-        last = (stats["last"] or "")[:16].replace("T", " ")
-        print(f"the log ({paths.log_db()}): {stats['events']} events, last {last or '-'} UTC; distinct {seen}")
-    return 0
-
-
-def cmd_show(h, group: str) -> int:
-    cfg = h.group(group, create=False)
-    print(f"group:    {group}\nconfig:  {cfg.path}\ndatabase: {paths.log_db()}"
-          f"{'' if os.path.exists(paths.db_path(group)) else '  (not yet)'}")
-    print(f"policy:  {cfg.policy}" + (f"  (read with {h.locked_policy(group)})" if h.locked_policy(group) else ""))
-    if cfg.options:
-        print(f"options: {cfg.options}")
-    known = h.pollers()
-    print("context sources:")
-    for name in cfg.pollers:
-        spec = known.get(name)
-        print(f"  {name:18s} " + (f"{spec.origin}  args: {spec.args}" if spec else "NOT KNOWN"))
-    return 0
-
-
-def cmd_new(h, group: str, policy, pollers, force: bool, none: bool = False) -> int:
-    try:
-        print(h.new_group(group, policy, pollers, force, none))
-    except ConfigError as exc:
-        print(exc, file=sys.stderr)
-        return 1
-    return 0
-
-
-def contract(h, group, policy, pollers, none: bool = False) -> dict:
-    """What a run takes: the policy -- the group's, if it exists, else
-    `policy` or the default -- its event types (with their properties), and
-    its pollers' names (`pollers`, else the group's, else [groups] context_sources): nothing is built of them since
-    step 20 (a context source's events are checked against its own manifest), so none outputs anything here."""
-    cfg = h.group(group, create=False) if group and os.path.exists(h.group_path(group)) else None
-    policy = policy or (cfg.policy if cfg else h.default_policy())
-    spec = h.policies().get(policy)
-    if spec is None:
-        raise ConfigError(f"no policy {policy!r}; `list` shows them")
-    names: list = []                                  # no poller since step 21: a context source's events are
-    source = "given" if (none or pollers) else ("gatherer" if cfg else "default")   # its manifest's
-    return {"policy": policy,
-            "event_types": [{"name": t.name, "properties": [{"name": p.name, "required": p.required,
-                                                             "identifies": p.identifies}
-                                                            for p in t.properties]}
-                            for t in h.policy_class(spec).event_types],
-            "pollers": {name: [] for name in names},
-            "poller_properties": {name: [] for name in names},
-            "pollers_from": source,                                   # given, the group's, or [groups] context_sources
-            "model": h.model(),                                       # the LLM's; "": none set
-            "llm_problem": h.llm_problem()}                           # why it cannot run here; "": none
 def cmd_model(h, model, api_base, key_env) -> int:
-    """[context.model]: set what is given (a flag left out stays; "" removes it), then
-    show it, and what overrides it from the environment."""
+    """[context.model]: set what is given (a flag left out stays; "" removes it), then show it, and what overrides it
+    from the environment (`Home.model_said`: `galaxia config model`'s words)."""
     if model is not None and not model.strip():
         print("the model cannot be empty: name one, e.g. gemini/gemini-3.8-flash", file=sys.stderr)
         return 1
     if (model, api_base, key_env) != (None, None, None):
         h.set_llm(model, api_base, key_env)
-    cfg = h._llm_config()
-    base = h.api_base_of(cfg.get("api_base") or cfg.get("url"))
-    key_env = str(cfg.get("key_env") or ("LITELLM_KEY" if cfg.get("url") else ""))
-    print(f"model:     {cfg.get('model') or '(none set: every call fails until one is)'}")
-    cli = str(cfg.get("model") or "").partition("/")[0]
-    if cli in CLI_MODELS and not cfg.get("class"):
-        command = str(cfg.get(f"{cli.replace('-code', '')}_command") or ("claude" if cli == "claude-code" else "codex"))
-        found = shutil.which(command)
-        if cli == "codex":
-            sdk = importlib.util.find_spec("openai_codex") is not None
-            print(f"runs:      {command} ({found or 'NOT FOUND on PATH'}), kept running, through the Codex SDK "
-                  f"({'installed' if sdk else 'NOT INSTALLED: pip install openai-codex'})")
-        else:
-            print(f"runs:      {command} ({found or 'NOT FOUND on PATH'}), headless, once per call")
-        print(f"login:     {command}'s own -- a subscription's calls count against its limits")
-        if base or key_env:
-            print("note:      api_base and key_env are not used by this model")
-    else:
-        print("api_base:  " + (base or "(the provider's own API)"))
-        print("key:       " + (f"${key_env} ({'set' if os.environ.get(key_env) else 'NOT SET'})" if key_env
-                               else "the provider's own variable (e.g. GEMINI_API_KEY)"))
-    if cfg.get("class"):
-        print(f"class:     {cfg['class']}")
-    print(f"config:    {h.config_path}")
-    for var, what in (("GALAXIA_LLM_MODEL", "model"), ("GALAXIA_LLM_URL", "api_base"), ("GALAXIA_LLM_KEY", "key")):
-        if os.environ.get(var):
-            print(f"note:      {var} is set and overrides the {what} here")
-    model = cfg.get("model") or ""
-    if model and "/" not in model and not base:
-        print(f"note:      {model!r} names no provider; expected provider/model, e.g. gemini/{model} "
-              f"(LiteLLM), or claude-code/{model} or codex/{model} (a CLI, on its login)")
+    for line in h.model_said():
+        print(line)
     return 0
 
 
 def cmd_claim(group: str, session: str, pid: int, by: str) -> int:
-    """Process `pid` opens `session` in `gatherer`'s database -- made if there is none yet -- unless
+    """Process `pid` opens `session` in `group`'s database -- made if there is none yet -- unless
     another running process has it: {"claimed": true}, or {"claimed": false, "holder": {...}} (exit 3);
     {"claimed": null} when the process cannot be told (no /proc): nothing is recorded."""
-    from ..store import operations
     from ..feed import changed as notify
+    from ..store import claims, connection
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None:
         print(json.dumps({"claimed": None}))
         return 0
-    got = operations.claim(schema.connect(group), session, process, by)
+    got = claims.claim(connection.connect(group), session, process, by)
     if got["claimed"]:
         notify(group, "open")
     print(json.dumps(got))
@@ -227,42 +72,30 @@ def cmd_claim(group: str, session: str, pid: int, by: str) -> int:
 
 
 def cmd_hold(group: str, session: str, pid: int, yields: bool) -> int:
-    """Process `pid`, which has `session` open, yields to another's claim or not (`operations.hold`):
+    """Process `pid`, which has `session` open, yields to another's claim or not (`claims.hold`):
     exit 0 while it has the session, 3 once another took it (or it never had it)."""
-    from ..store import operations
     from ..feed import changed as notify
+    from ..store import claims, connection
     from galaxia.utils.processes.recorded import identity
     process = identity(pid)
     if process is None or not os.path.exists(paths.db_path(group)):
         return 3
-    kept = operations.hold(schema.connect(group), session, process, yields)
+    kept = claims.hold(connection.connect(group), session, process, yields)
     if kept:
         notify(group, "open")
     return 0 if kept else 3
 
 
 def cmd_complete(h, purpose: str, system: str, effort: str, timeout: float, as_json: bool) -> int:
-    """The context model, [context.model]'s, asked once with the prompt on stdin, the call logged
-    with the policies' own (and put to the job GALAXIA_JOB names). A client never raises: a failed call
-    answers "", and its error is read back from the call's own record in the log."""
-    prompt = sys.stdin.read()
-    model, error, text = h.model(), "", ""
-    if not prompt.strip():
-        error = "no prompt: give it on stdin"
-    else:
-        error = h.llm_problem()
-    if not error:
-        text = h.llm().complete(prompt, system=system or None, model=model, effort=effort, timeout=timeout,
-                                purpose=purpose)
-        if not text.strip():
-            error = logged_error(h.root, purpose) or "the model answered nothing"
+    """The context model asked once with the prompt on stdin (`Home.complete`): its answer on stdout."""
+    got = h.complete(sys.stdin.read(), system, purpose, effort, timeout)
     if as_json:
-        print(json.dumps({"text": text, "model": model, "error": error}))
-    elif text:
-        print(text)
-    if error and not as_json:
-        print(error, file=sys.stderr)
-    return 1 if error else 0
+        print(json.dumps(got))
+    elif got["text"]:
+        print(got["text"])
+    if got["error"] and not as_json:
+        print(got["error"], file=sys.stderr)
+    return 1 if got["error"] else 0
 
 
 def cmd_build(h, group: str, properties: str, min_messages: int) -> int:
@@ -336,64 +169,33 @@ def _event_type(t) -> EventType:
                                                identifies=bool(p.get("identifies"))) for p in props))
 
 
-def logged_error(root: str, purpose: str) -> str:
-    """The error this process's last call for `purpose` logged (CallLog names each record after the
-    process and the purpose), or "" when it logged none."""
-    folder = os.path.join(root, "agents", "logs", "llm")
-    mine = sorted(n for n in os.listdir(folder) if f"-{os.getpid()}-" in n and n.endswith(f"-{purpose}.json")) \
-        if os.path.isdir(folder) else []
-    if not mine:
-        return ""
-    try:
-        with open(os.path.join(folder, mine[-1]), encoding="utf-8") as fh:
-            return str(json.load(fh).get("error") or "")
-    except (OSError, ValueError):
-        return ""
-
-
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="galaxia config")
+    ap = argparse.ArgumentParser(prog="python -m galaxia.agents.context.home")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("path")
-    sub.add_parser("list")
-    sub.add_parser("gatherers")
-    show = sub.add_parser("show")
-    show.add_argument("gatherer", metavar="group")
-    new = sub.add_parser("new")
-    new.add_argument("gatherer", metavar="group")
-    new.add_argument("--policy")
-    new.add_argument("--poller", action="append", default=[])
-    new.add_argument("--no-pollers", action="store_true")
-    new.add_argument("--force", action="store_true")
     mod = sub.add_parser("model")
     mod.add_argument("model", nargs="?")
     mod.add_argument("--api-base", help='send every call to this server ("": the provider\'s own API)')
     mod.add_argument("--key-env", help='read the key from this variable ("": the provider\'s own)')
-    con = sub.add_parser("contract")
-    con.add_argument("--group", dest="gatherer")
-    con.add_argument("--policy")
-    con.add_argument("--poller", action="append", default=[])
-    con.add_argument("--no-pollers", action="store_true")
     cl = sub.add_parser("claim")
-    cl.add_argument("gatherer")
+    cl.add_argument("group")
     cl.add_argument("session")
     cl.add_argument("--pid", type=int, required=True)
     cl.add_argument("--by", default="launcher")
     ho = sub.add_parser("hold")
-    ho.add_argument("gatherer")
+    ho.add_argument("group")
     ho.add_argument("session")
     ho.add_argument("--pid", type=int, required=True)
     yields = ho.add_mutually_exclusive_group(required=True)
     yields.add_argument("--yields", action="store_true")
     yields.add_argument("--keeps", action="store_true")
     ins = sub.add_parser("insert")
-    ins.add_argument("gatherer")
+    ins.add_argument("group")
     ins.add_argument("--properties", default="{}", help="the events' properties, as a JSON object")
     ins.add_argument("--events", required=True, help='the events, as a JSON list of {"type", "payload", ...}')
     ins.add_argument("--types", default="[]", help='event types to declare first, as a JSON list of {"name", '
                      '"properties": [{"name", "required", "identifies"}]}')
     bu = sub.add_parser("build")
-    bu.add_argument("gatherer")
+    bu.add_argument("group")
     bu.add_argument("--properties", default="{}", help="the events' properties, as a JSON object")
     bu.add_argument("--min-messages", type=int, default=0, help="only with this many user messages since the last build")
     co = sub.add_parser("complete")
@@ -405,32 +207,17 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     h = home()
     try:
-        if a.cmd == "path":
-            h.ensure()
-            print(h.root)
-            return 0
-        if a.cmd == "list":
-            return cmd_list(h)
-        if a.cmd == "gatherers":
-            return cmd_groups(h)
-        if a.cmd == "contract":
-            print(json.dumps(contract(h, a.gatherer, a.policy, a.poller, a.no_pollers)))
-            return 0
         if a.cmd == "hold":
-            return cmd_hold(a.gatherer, a.session, a.pid, a.yields)
+            return cmd_hold(a.group, a.session, a.pid, a.yields)
         if a.cmd == "claim":
-            return cmd_claim(a.gatherer, a.session, a.pid, a.by)
-        if a.cmd == "show":
-            return cmd_show(h, a.gatherer)
+            return cmd_claim(a.group, a.session, a.pid, a.by)
         if a.cmd == "model":
             return cmd_model(h, a.model, a.api_base, a.key_env)
         if a.cmd == "insert":
-            return cmd_insert(h, a.gatherer, a.properties, a.events, a.types)
+            return cmd_insert(h, a.group, a.properties, a.events, a.types)
         if a.cmd == "build":
-            return cmd_build(h, a.gatherer, a.properties, a.min_messages)
-        if a.cmd == "complete":
-            return cmd_complete(h, a.purpose, a.system, a.effort, a.timeout, a.json)
-        return cmd_new(h, a.gatherer, a.policy, a.poller, a.force, a.no_pollers)
+            return cmd_build(h, a.group, a.properties, a.min_messages)
+        return cmd_complete(h, a.purpose, a.system, a.effort, a.timeout, a.json)
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 1

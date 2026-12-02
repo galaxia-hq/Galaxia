@@ -20,7 +20,7 @@ beside its session's. A request that names none runs in its group's lane for non
 its sender has not waited for itself. A group with no identifying property, or none known yet (no database), has one
 lane; when its identifying properties change -- a new group's, once its database has its types -- the group's
 requests after the change are held until those placed before it are answered (rpc's hold: its `basis`). The ops not
-ordered (`hung_up`, `follow`, `changed`, the reads of the read log) run at once, in no lane.
+ordered (`hung_up`, `complete`, `follow`, `changed`, the reads of the read log) run at once, in no lane.
 
 STOPPING A READ. A read (READS) waits for its build at most the policy's `sync_seconds`, and less once its harness has
 given up on it: `hung_up` -- the hook's word that the harness hung up (Esc) -- stops the read running in the session's
@@ -49,7 +49,7 @@ from galaxia.utils.rpc.server import UNKNOWN
 
 from . import feed as change_feed
 from . import history
-from .store import paths, schema
+from .store import connection, paths, schema
 
 #: An insert's `lane` naming events no read depends on: run beside its session's lane (`ContextLanes`).
 RECORDS_LANE = "records"
@@ -247,7 +247,7 @@ class Ops:
         manager = self.factory(group)
         manager.init(group)
         if created:
-            self.log(group, f"gatherer {group} created ({manager.name})")
+            self.log(group, f"group {group} created ({manager.name})")
         return manager
 
     def identifying(self, group: Optional[str]) -> Optional[Tuple[str, ...]]:
@@ -256,7 +256,7 @@ class Ops:
         no database yet. sqlite3.Error: the file cannot be read."""
         if not group:
             return None
-        conn = schema.opened(group)
+        conn = connection.opened(group)
         if conn is not None:
             return tuple(schema.identifying_names(conn))
         path = paths.log_db()
@@ -326,12 +326,10 @@ class Ops:
         return [manager.insert_kept(group, e, kept) for e in events], kept
 
     def grouped(self, manager: Manager, group: str, properties: Dict[str, Any]) -> None:
-        """In the home's one database (`paths.merged`), before a conversation's first event: a `group` record in it --
-        {group: the group its request names, the one it was started under} -- so that every conversation there is
-        in a group, none by default. Never over a record it has (the platform's, moving it); once per process for
-        each conversation (its values of the group's identifying properties)."""
-        if not paths.merged():
-            return
+        """Before a conversation's first event: a `group` record in the log -- {group: the group its request names, the
+        one it was started under} -- so that every conversation there is in a group, none by default. Never over a
+        record it has (the platform's, moving it); once per process for each conversation (its values of the group's
+        identifying properties)."""
         names = self.identifying(group) or ()
         values = tuple(properties.get(n) for n in names)
         if not names or any(v is None for v in values) or (group, values) in self.grouped_seen:
@@ -384,8 +382,8 @@ class Ops:
         except Exception as exc:  # noqa: BLE001 - never block the model call
             note = f"insert failed: {exc!r}; messages unchanged"
             self.log(group, prefix + note)
-            from .store import log as events_log
-            if isinstance(exc, events_log.LogDown):          # the log service down: nothing built, said as an error
+            from .store import log_writes
+            if isinstance(exc, log_writes.LogDown):          # the log service down: nothing built, said as an error
                 return {"error": f"the log service is down: {exc}", "context": None, "note": note}
             return {"context": None, "note": note}
         if last is None:
@@ -564,6 +562,19 @@ class Ops:
                         f"read {read_id}")
         return {"read_id": read_id}
 
+    def complete(self, group: str, prompt: str, system: str = "", purpose: str = "complete", effort: str = "",
+                 seconds: float = 900, properties: Optional[Dict[str, Any]] = None,
+                 job: Optional[str] = None) -> Dict[str, Any]:
+        """The context model asked once, as a job of the service's own (jobs.py's `complete`), waited for -- stopped
+        when its client hangs up or cancels: its answer."""
+        from . import jobs
+        props = properties_of(properties)
+        got = jobs.complete(group, prompt, system=system, purpose=purpose, effort=effort, timeout=seconds,
+                            properties=props, job=job, stopped=_stopped())
+        self.log(group, f"{tag(props)}complete ({purpose}): " + (f"failed: {got['error']}"[:300] if got["error"] else
+                                                                 f"answered, {len(got['text'])} characters"))
+        return dict(got)
+
     def hung_up(self, group: str, properties: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """The read running in the session's lane told that its harness hung up on its call: whether one runs there.
         One queued behind it is not: the harness says it again while it waits."""
@@ -611,7 +622,7 @@ class Ops:
         request = rpc.current()
         waited = begun - request.read if request is not None else 0.0
         ran = time.monotonic() - begun
-        left = schema.left_open()
+        left = connection.left_open()
         for conn in left:
             try:
                 conn.commit()
@@ -645,7 +656,7 @@ class ContextLanes:
     def __init__(self, ops: Ops, interface: Optional[rpc.Interface] = None):
         self.ops = ops
         self.unordered: Set[str] = {n for n, op in interface.ops.items() if not op.ordered} if interface else \
-            {"hung_up", "follow", "changed", "tasks", "reads", "read_items"}
+            {"hung_up", "complete", "follow", "changed", "tasks", "reads", "read_items"}
 
     def basis(self, key: Optional[str]) -> Hashable:
         """The group's identifying properties' names; UNKNOWN while it has no database (asked again at its next

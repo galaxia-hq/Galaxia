@@ -18,9 +18,10 @@ instructions are the system prompt -- replacing Codex's own, which are
 thousands of tokens -- in a read-only sandbox with every approval denied, in
 an empty directory. Codex's config.toml and login apply, as when you run it.
 
-Either CLI gets this process's environment without ag's: no AG_* variable, and
-no base URL pointing at one of ag's hook servers, so the context model's own calls
-never come back through ag. Every call counts against the subscription's limits.
+Either CLI gets this process's environment without Galaxia's own: no GALAXIA_*
+variable, and no base URL pointing at one of Galaxia's hook servers, so the context
+model's own calls never come back through Galaxia. Every call counts against the
+subscription's limits.
 """
 
 import atexit
@@ -152,10 +153,10 @@ class CLIClient(LLM):
 
     def _codex_session(self, path: str):
         """The long-running Codex (the SDK's app-server), started once, in an
-        empty directory, with ag's environment kept out."""
+        empty directory, with Galaxia's environment kept out."""
         if self._codex_client is None:
             from openai_codex import Codex, CodexConfig
-            self._codex_dir = tempfile.mkdtemp(prefix="ag-codex-")
+            self._codex_dir = tempfile.mkdtemp(prefix="galaxia-codex-")
             self._codex_client = Codex(CodexConfig(codex_bin=path, cwd=self._codex_dir, env=self.environment()))
             atexit.register(self._codex_close)
         return self._codex_client
@@ -174,7 +175,7 @@ class CLIClient(LLM):
     def _run(self, argv, stdin: str, timeout: float, cwd: Optional[str] = None) -> str:
         """The command's stdout. Raises on a non-zero exit (with its stderr's
         end) or a timeout (subprocess.TimeoutExpired)."""
-        with tempfile.TemporaryDirectory(prefix="ag-cli-") as empty:
+        with tempfile.TemporaryDirectory(prefix="galaxia-cli-") as empty:
             done = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout,
                                   cwd=cwd or empty, env=self.environment())
         if done.returncode != 0:

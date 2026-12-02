@@ -17,10 +17,10 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO)
 
-from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import Server, serve  # noqa: E402
 from context_lines import server_for  # noqa: E402
-from galaxia.agents.context.store import paths, schema  # noqa: E402
+from galaxia.agents.context.store import connection, paths  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
 WAIT = 10        # seconds: how long a test waits for what should come at once
@@ -297,7 +297,7 @@ class GathererTest(unittest.TestCase):
         ag_home._HOMES.clear()
 
     def tearDown(self):
-        schema.release()
+        connection.release()
         paths.TRACE_DIR, paths.HOME, home = self.saved
         if home is None:
             os.environ.pop("GALAXIA_HOME", None)
@@ -360,7 +360,7 @@ class GathererTest(unittest.TestCase):
             conn.close()
 
     def test_threads_insert_and_read_at_once(self):
-        """Each thread its own connection (`schema.connection`), each waiting for the others' writes."""
+        """Each thread its own connection (`connection.connection`), each waiting for the others' writes."""
         from galaxia.agents.context.interface import Event
         ag_home.manager("g").init("g")
         errors = []
@@ -380,7 +380,7 @@ class GathererTest(unittest.TestCase):
             except Exception as exc:  # noqa: BLE001
                 errors.append(repr(exc))
             finally:
-                schema.release()
+                connection.release()
         threads = [threading.Thread(target=work, args=(f"t{i}",)) for i in range(4)]
         for t in threads:
             t.start()
@@ -395,17 +395,17 @@ class GathererTest(unittest.TestCase):
             conn.close()
 
     def test_a_connection_is_a_thread_s_own(self):
-        here = schema.connection("g")
-        self.assertIs(schema.connection("g"), here)
+        here = connection.connection("g")
+        self.assertIs(connection.connection("g"), here)
         there = []
-        t = threading.Thread(target=lambda: (there.append(schema.connection("g")), schema.release()))
+        t = threading.Thread(target=lambda: (there.append(connection.connection("g")), connection.release()))
         t.start()
         t.join()
         self.assertIsNot(there[0], here)
         with self.assertRaises(sqlite3.ProgrammingError):
             there[0].execute("SELECT 1")                                # closed as its thread ended
-        schema.release()
-        self.assertIsNone(schema.opened("g"))
+        connection.release()
+        self.assertIsNone(connection.opened("g"))
 
 
 if __name__ == "__main__":

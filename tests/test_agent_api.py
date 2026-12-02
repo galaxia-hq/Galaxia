@@ -478,7 +478,7 @@ class AnswersTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        from galaxia.agents.context import home as ag_home
+        from galaxia.agents.context import building as ag_home
         from galaxia.agents.context.store import paths as ag_paths
         from galaxia.core import home as paths
         ag_paths.TRACE_DIR, ag_paths.HOME = cls.saved[:2]

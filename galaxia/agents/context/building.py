@@ -1,11 +1,20 @@
-"""The context manager's home: Galaxia's (GALAXIA_HOME, else ~/.galaxia) -- every policy it knows, and each group's
-choice of one.
+"""Making a group's manager (galaxia/agents/context/manager.py): its policy, as the group's settings name it, built
+with the context model the policies call and the token counter -- from the home's settings (GALAXIA_HOME, else
+~/.galaxia), read and written by the settings alone (galaxia/agents/context/settings/).
+
+    home(root)               the home's Home, one per process; `manager(group)` its manager for a group: the context
+                             service's factory, and its jobs' (`PolicyJobs`)
+    Home.manager(group)      a new manager: the group's policy (`build_policy`), with its options -- refused if the
+                             group was read with another policy (`locked_policy`)
+    Home.llm(), model(), api_base(), llm_problem()   the context model: its client, as [context.model] names it
+                             (models/: LiteLLMClient, CLIClient, or a class of one's own), and what it runs on
+    Home.tokenizer()         the token counter (models/' Tiktoken)
+    Home.group(group)        a group's settings, its file made from the defaults the first time it is seen
+    contract(h, group, ...)  what a run takes: the policy, its event types, the model (a harness's launch checks it)
 
     <home>/config.toml              the home's settings: [context] (the policy a new group gets, the context model the
                                     policies call, the user's own policies), [groups] (a new group's context sources),
-                                    and the agent layer's own ([start], [harnesses], [agents]) -- this file and each
-                                    group's read, parsed and written by the settings alone
-                                    (galaxia/agents/context/settings/)
+                                    and the agent layer's own ([start], [harnesses], [agents])
     <home>/plugins/                 your Python files, with your policies
     <home>/groups/<name>.toml       a group's settings: its policy, that policy's options, its context sources
     <home>/log.db, agents/context.db  the log (every group's events) and the context side's own tables
@@ -38,19 +47,22 @@ Its context sources may be changed at any time (the file is re-read when it chan
 the group has been read with another: a different policy is a different contract and different tables, so that is
 refused -- start a new group.
 """
+import contextlib
 import importlib
 import importlib.util
 import inspect
+import json
 import os
+import shutil
 import sys
 import threading
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from galaxia.agents.context import settings
 from galaxia.agents.context.settings import context as group_settings
 from galaxia.agents.context.settings import files as settings_files
 
-from ..store import paths
+from .store import paths
 
 TEMPLATE = '''# This home's settings, by who reads them (Galaxia's agent layer, galaxia/agents/context/settings/):
 #   [context]               the context manager: the policy a new group gets, the context model the
@@ -104,15 +116,14 @@ context_sources = ["file_activity"]     # the context sources a new group has on
 '''
 
 
-#: The settings' error (galaxia/agents/context/settings/errors.py: one for ag's home, ag's command and the agent layer):
-#: a policy or poller that cannot be resolved or built, or a group config that asks for something not allowed.
+#: The settings' error (galaxia/agents/context/settings/errors.py: one for the context side, the command and the agent
+#: layer): a policy or a context source that cannot be resolved or built, or a group's settings that ask for something
+#: not allowed.
 ConfigError = settings.ConfigError
-#: A policy, a poller and a group's config as the settings read them (galaxia/agents/context/settings/context.py).
+#: A policy and a group's settings as the settings read them (galaxia/agents/context/settings/context.py).
 PolicySpec = settings.PolicyEntry
-PollerSpec = settings.PollerEntry
 GroupConfig = settings.GroupSettings
 #: Writing TOML (the little we need), and a group's file: the settings' (text.py, context.py).
-_value = group_settings.toml_value
 group_toml = group_settings.group_toml
 set_keys = settings.set_keys
 set_table_keys = group_settings.set_table_keys
@@ -121,7 +132,7 @@ write_whole = settings_files.write_whole
 
 # ---------------------------------------------------------------- the home
 
-#: Models of a coding agent's CLI, run on its login: CLIClient's (galaxia/agents/context/llm/cli_client.py).
+#: Models of a coding agent's CLI, run on its login: CLIClient's (galaxia/agents/context/models/cli_client.py).
 CLI_MODELS = settings.CLI_MODELS
 #: [context.model]'s own keys; any other is offered to the LLM's constructor.
 LLM_KEYS = settings.LLM_KEYS
@@ -129,36 +140,22 @@ LLM_KEYS = settings.LLM_KEYS
 #: does, the environment variable that overrides it).
 LLM_SETTINGS = (
     ("model", "all", "none", "The model: claude-code/<model> or codex/<model> for a coding agent on its "
-                             "own login, any other \"provider/model\" through LiteLLM. Without one, `ag` warns "
-                             "at launch and every Gatherer call fails.", "GALAXIA_LLM_MODEL"),
+                             "own login, any other \"provider/model\" through LiteLLM. Without one, Galaxia "
+                             "warns at launch and every call of the context model fails.", "GALAXIA_LLM_MODEL"),
     ("api_base", "LiteLLM", "the provider's", "Send every call to this server instead.", "GALAXIA_LLM_URL"),
     ("key_env", "LiteLLM", "the provider's variable", "The environment variable that holds the API key.",
      "GALAXIA_LLM_KEY (the key itself)"),
     ("claude_command", "claude-code", "\"claude\"", "The Claude Code executable, found on `PATH`.", ""),
     ("codex_command", "codex", "\"codex\"", "The Codex executable, found on `PATH`.", ""),
-    ("log_prompts", "all", "false", "Keep each call's system text and prompt, whole, in `~/.galaxia/logs/llm/`. "
+    ("log_prompts", "all", "false", "Keep each call's system text and prompt, whole, in `~/.galaxia/agents/logs/llm/`. "
                                     "Usage, timing and the answer are always logged.", ""),
     ("class", "your own", "none", "An LLM implementation of your own, named like a policy's `class` (with "
                                   "`file` or `module` if needed), instead of the two above.", ""),
 )
-#: What the home holds, as the docs show it.
-LAYOUT = """\
-~/.galaxia/
-├── config.toml                     every setting: policies, pollers, the LLM, harnesses
-├── plugins/                        your own policies and pollers (Python files)
-├── gatherers/<name>/               one directory per gatherer:
-│   ├── gatherer.toml               its policy, its options and its pollers
-│   └── context.db                  its database (SQLite): every event, and every context it sent
-├── hook_server/<port>.json         the proxies ag started (Claude Code, Codex)
-└── logs/
-    ├── gatherers/<name>/server.log what each model call came to
-    ├── context.log, context-<n>.log  the context service: its pool's front and each of its workers
-    ├── jobs/context-<job>.log      the policies' background jobs (builds, boundary checks)
-    ├── hook_servers/<port>.log     each proxy's output
-    └── llm/                        one JSON file per LLM call the policies make"""
+
 
 class Home:
-    """The registry and the gatherers under one home directory."""
+    """The policies the home knows, its groups' settings, and what a group's manager is built of, under one home."""
 
     def __init__(self, root: Optional[str] = None):
         self.root = os.path.abspath(os.path.expanduser(root or paths.HOME))
@@ -172,8 +169,7 @@ class Home:
     # ---- the registry
 
     def ensure(self) -> None:
-        """The home, its plugins directory, and a config.toml listing every
-        policy and poller this clone ships, if there is none."""
+        """The home, its plugins directory, and a config.toml (TEMPLATE), if there is none."""
         os.makedirs(self.plugins, exist_ok=True)
         group_settings.make_config(self.config_path, TEMPLATE)
 
@@ -183,13 +179,6 @@ class Home:
         return self._loaded.read()
 
     # ---- the file's sections: the settings' reads of them (context.py), typed
-
-    def _section(self, kind: str) -> dict:
-        return group_settings.section(self.config(), kind)
-
-    def _available(self, kind: str) -> dict:
-        """[<kind>.available]: the catalog."""
-        return group_settings.available(self.config(), kind)
 
     def model_settings(self) -> settings.ModelSettings:
         """[context.model]: the context model's settings -- made again when config.toml was read again (`config`'s parse
@@ -212,13 +201,13 @@ class Home:
         is known -- the harness knows no policy of its own."""
         return group_settings.policies(self.config())
 
-    def pollers(self) -> Dict[str, PollerSpec]:
-        """Every poller the catalog names ([pollers.available]): names alone since step 20 (module doc) -- what a
-        group's `pollers` may list; nothing of them is loaded or built."""
+    def pollers(self) -> Dict[str, Any]:
+        """The settings' catalog of pollers: none since step 21 -- the context sources took their place (a group's
+        `context_sources`, `default_pollers`)."""
         return group_settings.pollers(self.config())
 
     def default_pollers(self) -> List[str]:
-        """[groups] context_sources: the pollers a new gatherer gets, whatever its policy."""
+        """[groups] context_sources: the context sources a new group gets, whatever its policy."""
         return group_settings.default_pollers(self.config())
 
     def default_policy(self) -> str:
@@ -240,7 +229,7 @@ class Home:
             path = os.path.expanduser(path)
             if not os.path.exists(path):
                 raise ConfigError(f"{what}: {path} does not exist")
-            key = f"ag_plugins.{os.path.splitext(os.path.basename(path))[0]}"
+            key = f"galaxia_plugins.{os.path.splitext(os.path.basename(path))[0]}"
             with self._lock:                                 # loaded once, whole, before any lane uses it
                 mod = self._modules.get(path)
                 if mod is None:
@@ -274,7 +263,7 @@ class Home:
         "module:Class", or `file`/`module` with "Class"); without one,
         CLIClient for a coding agent's CLI (claude-code/..., codex/...), else
         LiteLLMClient."""
-        from galaxia.agents.context.llm import CLIClient, LiteLLMClient
+        from galaxia.agents.context.models import CLIClient, LiteLLMClient
         cfg = self.model_settings()
         if cfg.own_class:
             return self._load(*self._where(cfg.table, "[context.model]"), "[context.model]")
@@ -353,6 +342,60 @@ class Home:
         self._loaded.forget()
         return dict(self._llm_config())
 
+    def model_said(self) -> List[str]:
+        """[context.model] as `galaxia config model` shows it, line by line: the model, where it runs (a CLI's
+        executable and login, or LiteLLM's server and key), its class, the file -- and what overrides it from the
+        environment, and a model that names no provider."""
+        cfg = self._llm_config()
+        base = self.api_base_of(cfg.get("api_base") or cfg.get("url"))
+        key_env = str(cfg.get("key_env") or ("LITELLM_KEY" if cfg.get("url") else ""))
+        out = [f"model:     {cfg.get('model') or '(none set: every call fails until one is)'}"]
+        cli = str(cfg.get("model") or "").partition("/")[0]
+        if cli in CLI_MODELS and not cfg.get("class"):
+            command = str(cfg.get(f"{cli.replace('-code', '')}_command") or ("claude" if cli == "claude-code" else "codex"))
+            found = shutil.which(command)
+            if cli == "codex":
+                sdk = importlib.util.find_spec("openai_codex") is not None
+                out.append(f"runs:      {command} ({found or 'NOT FOUND on PATH'}), kept running, through the Codex SDK "
+                           f"({'installed' if sdk else 'NOT INSTALLED: pip install openai-codex'})")
+            else:
+                out.append(f"runs:      {command} ({found or 'NOT FOUND on PATH'}), headless, once per call")
+            out.append(f"login:     {command}'s own -- a subscription's calls count against its limits")
+            if base or key_env:
+                out.append("note:      api_base and key_env are not used by this model")
+        else:
+            out.append("api_base:  " + (base or "(the provider's own API)"))
+            out.append("key:       " + (f"${key_env} ({'set' if os.environ.get(key_env) else 'NOT SET'})" if key_env
+                                        else "the provider's own variable (e.g. GEMINI_API_KEY)"))
+        if cfg.get("class"):
+            out.append(f"class:     {cfg['class']}")
+        out.append(f"config:    {self.config_path}")
+        for var, what in (("GALAXIA_LLM_MODEL", "model"), ("GALAXIA_LLM_URL", "api_base"), ("GALAXIA_LLM_KEY", "key")):
+            if os.environ.get(var):
+                out.append(f"note:      {var} is set and overrides the {what} here")
+        model = cfg.get("model") or ""
+        if model and "/" not in model and not base:
+            out.append(f"note:      {model!r} names no provider; expected provider/model, e.g. gemini/{model} "
+                       f"(LiteLLM), or claude-code/{model} or codex/{model} (a CLI, on its login)")
+        return out
+
+    def complete(self, prompt: str, system: str = "", purpose: str = "ask", effort: str = "",
+                 timeout: float = 900) -> Dict[str, str]:
+        """The context model, [context.model]'s, asked once with `prompt`, as a policy asks it, the call logged with the
+        policies' own (and put to the job GALAXIA_JOB names): {"text", "model", "error"} -- "" for none. A client never
+        raises: a failed call answers "", and its error is read back from the call's own record in the log."""
+        model, error, text = self.model(), "", ""
+        if not prompt.strip():
+            error = "no prompt: give it on stdin"
+        else:
+            error = self.llm_problem()
+        if not error:
+            text = self.llm().complete(prompt, system=system or None, model=model, effort=effort, timeout=timeout,
+                                       purpose=purpose)
+            if not text.strip():
+                error = logged_error(self.root, purpose) or "the model answered nothing"
+        return {"text": text, "model": model, "error": error}
+
     @staticmethod
     def api_base_of(url) -> Optional[str]:
         """A base URL as LiteLLM takes it: without a trailing / or /responses."""
@@ -360,7 +403,7 @@ class Home:
         return base[:-len("/responses")] if base.endswith("/responses") else (base or None)
 
     def tokenizer(self):
-        from galaxia.agents.context.tokenizers import Tiktoken
+        from galaxia.agents.context.models import Tiktoken
         return Tiktoken()
 
     def build_policy(self, spec: PolicySpec, options: Dict[str, Any]):
@@ -374,7 +417,7 @@ class Home:
         options = {**spec.options, **options}
         cls = self.policy_class(spec)
         offered = {"format": format, "llm": self.llm(), "options": options, "tokenizer": self.tokenizer(),
-                   "jobs": PolicyJobs("galaxia.agents.context.home:manager", [self.plugins])}
+                   "jobs": PolicyJobs(FACTORY, [self.plugins])}
         try:
             params = inspect.signature(cls).parameters
         except (TypeError, ValueError) as exc:
@@ -387,14 +430,13 @@ class Home:
         except Exception as exc:  # noqa: BLE001
             raise ConfigError(f"policy {spec.name}: could not be built: {exc!r}") from exc
 
-    # ---- gatherers
+    # ---- groups
 
     def group_path(self, group: str) -> str:
         return settings.group_file(paths.group_dir(group))
 
     def group(self, group: str, create: bool = True) -> GroupConfig:
-        """The group's config: gatherer.toml, made from the defaults the
-        first time."""
+        """The group's settings: groups/<group>.toml, made from the defaults the first time."""
         path = self.group_path(group)
         if not settings_files.exists(path):
             if not create:
@@ -411,9 +453,9 @@ class Home:
 
     def new_group(self, group: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
                      force: bool = False, none: bool = False) -> str:
-        """A group's config made ahead of use (`galaxia config new`): with `policy`, else the default, and `pollers`, else
-        [groups] context_sources (`none`: no pollers) -> its path. ConfigError: it exists (unless `force`), or names a policy
-        or a poller the home does not know."""
+        """A group's settings made ahead of use (`galaxia config new`): with `policy`, else the default, and `pollers`
+        (its context sources), else [groups] context_sources (`none`: none) -> its path. ConfigError: it exists (unless
+        `force`), or names a policy the home does not know."""
         path = self.group_path(group)
         if settings_files.exists(path) and not force:
             raise ConfigError(f"{path} exists (--force to replace it)")
@@ -428,7 +470,7 @@ class Home:
         """The policy the group's reads were made by, if any. A gap in the read log (store's `record_gap`: a call whose
         read was cut off) was made by no policy, so it is passed over: else one gap would refuse every later request."""
         import sqlite3
-        from ..store.operations import GAP
+        from .store.reads import GAP
         db = paths.db_path(group)
         if not os.path.exists(db):
             return None
@@ -445,7 +487,7 @@ class Home:
     def manager(self, group: str):
         """A new manager for the group: its policy, with its options.
         Refused if the group was read with another policy."""
-        from ..manager import Manager
+        from .manager import Manager
         cfg = self.group(group)
         spec = self.policies().get(cfg.policy)
         if spec is None:
@@ -458,10 +500,10 @@ class Home:
         return Manager(policy)
 
     def problems(self) -> List[str]:
-        """What in the registry cannot be resolved, or does not fit."""
+        """What in the home's settings cannot be resolved, or does not fit."""
         out = []
         try:
-            policies, pollers = self.policies(), self.pollers()
+            policies = self.policies()
         except ConfigError as exc:
             return [str(exc)]
         for spec in policies.values():
@@ -478,7 +520,7 @@ class Home:
         return out
 
 
-# ---------------------------------------------------------------- what the server and the worker call
+# ---------------------------------------------------------------- what the context service and its jobs call
 
 _HOMES: Dict[str, Home] = {}
 _HOMES_LOCK = threading.Lock()
@@ -494,7 +536,57 @@ def home(root: Optional[str] = None) -> Home:
 
 
 def manager(group: str):
-    """A new manager for `gatherer`, as its config says: the server's
-    factory, and the background worker's."""
+    """A new manager for `group`, as its settings say: the context service's factory, and its jobs' (FACTORY)."""
     return home().manager(group)
+
+
+@contextlib.contextmanager
+def at(root: str) -> Iterator[Home]:
+    """The Home at `root`, and the context side's paths at it while the block runs (store/paths.py's `at`): what a
+    command run in a process of another home's -- `galaxia config`, a test's -- works on."""
+    with paths.at(root):
+        yield home(root)
+
+
+#: How a policy's job gets the same policy the context service runs (jobs.py's PolicyJobs: "module:attr").
+FACTORY = "galaxia.agents.context.building:manager"
+
+
+def logged_error(root: str, purpose: str) -> str:
+    """The error this process's last call for `purpose` logged (CallLog names each record after the process and the
+    purpose, in the home's agents/logs/llm/), or "" when it logged none."""
+    folder = os.path.join(root, "agents", "logs", "llm")
+    mine = sorted(n for n in os.listdir(folder) if f"-{os.getpid()}-" in n and n.endswith(f"-{purpose}.json")) \
+        if os.path.isdir(folder) else []
+    if not mine:
+        return ""
+    try:
+        with open(os.path.join(folder, mine[-1]), encoding="utf-8") as fh:
+            return str(json.load(fh).get("error") or "")
+    except (OSError, ValueError):
+        return ""
+
+
+def contract(h: Home, group: Optional[str], policy: Optional[str], pollers: List[str], none: bool = False) -> dict:
+    """What a run takes (a harness's launch checks it: galaxia/agents/harnesses/launching.py): the policy -- the group's,
+    if it exists, else `policy` or the default -- its event types (with their properties), and the model; its pollers'
+    fields, none since step 21 (a context source's events are checked against its own manifest), said empty as before.
+    ConfigError: the policy is not one the home knows."""
+    cfg = h.group(group, create=False) if group and os.path.exists(h.group_path(group)) else None
+    policy = policy or (cfg.policy if cfg else h.default_policy())
+    spec = h.policies().get(policy)
+    if spec is None:
+        raise ConfigError(f"no policy {policy!r}; `list` shows them")
+    names: List[str] = []
+    source = "given" if (none or pollers) else ("gatherer" if cfg else "default")
+    return {"policy": policy,
+            "event_types": [{"name": t.name, "properties": [{"name": p.name, "required": p.required,
+                                                             "identifies": p.identifies}
+                                                            for p in t.properties]}
+                            for t in h.policy_class(spec).event_types],
+            "pollers": {name: [] for name in names},
+            "poller_properties": {name: [] for name in names},
+            "pollers_from": source,                                   # given, the group's, or [groups] context_sources
+            "model": h.model(),                                       # the LLM's; "": none set
+            "llm_problem": h.llm_problem()}                           # why it cannot run here; "": none
 

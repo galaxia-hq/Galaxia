@@ -193,7 +193,7 @@ class CompleteTest(unittest.TestCase):
     """`ag home complete`: the Gatherer's model asked once, the prompt on stdin."""
 
     def setUp(self):
-        from galaxia.agents.context.home import Home
+        from galaxia.agents.context.building import Home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.h = Home(self.tmp.name)

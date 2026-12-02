@@ -160,7 +160,7 @@ class ContractTest(unittest.TestCase):
 
     def test_tokenizer_is_abstract_and_pluggable(self):
         from galaxia.agents.context.interface import Tokenizer
-        from galaxia.agents.context.tokenizers import Tiktoken
+        from galaxia.agents.context.models import Tiktoken
         with self.assertRaises(TypeError):
             Tokenizer()
         self.assertGreater(Tiktoken().count("hello world"), 0)
@@ -171,17 +171,6 @@ class ContractTest(unittest.TestCase):
                 return 7
 
         self.assertEqual(Manager(ProactiveContextManager(codex.FORMAT, None, tokenizer=Fixed())).tokenizer.count("anything"), 7)
-
-    def test_litellm_tokenizer_if_installed(self):
-        from galaxia.agents.context.tokenizers import LiteLLM, Tiktoken
-        try:
-            import litellm  # noqa: F401
-        except ImportError:
-            self.skipTest("litellm not installed")
-        text = "Could you calculate the average of the total runs scored by all strikers?"
-        lite = LiteLLM("gemini/gemini-3.8-flash")
-        self.assertEqual(lite.count(""), 0)
-        self.assertEqual(lite.count(text), Tiktoken().count(text))   # o200k_base for Gemini
 
 
 class NoLLM(LLM):

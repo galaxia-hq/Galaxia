@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.context.manager import Manager  # noqa: E402
-from galaxia.agents.context.home import TEMPLATE  # noqa: E402
+from galaxia.agents.context.building import TEMPLATE  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from galaxia.cli import actors as cli  # noqa: E402

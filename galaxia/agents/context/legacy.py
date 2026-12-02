@@ -328,13 +328,13 @@ def server(factory: Optional[Callable[[str], Any]] = None, home: Optional[str] =
     `serve_alone` hand their requests to). `own`: as service.py's `make`'s (False: a test's process)."""
     from galaxia.agents.context import service
     from galaxia.agents.context.ops import ContextLanes
-    from galaxia.agents.context.store import schema
+    from galaxia.agents.context.store import connection
     from galaxia.core import home as homes
     from galaxia.core.services.process import Started
     handlers: Any = ops if ops is not None else \
         service.make(Started(home or homes.galaxia_home(), "", None), factory, own=own, environment=environment)
     lanes = ContextLanes(handlers, service.interface())
-    made = rpc.Server("", service.interface(), handlers, lanes=lanes, name="context", thread_end=schema.release)
+    made = rpc.Server("", service.interface(), handlers, lanes=lanes, name="context", thread_end=connection.release)
     handlers.served(made, lanes)
     return made
 

@@ -228,13 +228,13 @@ class InsertTest(HomeBase):
 
     def test_nothing_of_ag_s_database_is_held_between_inserts(self):
         from galaxia.core.log import writer
-        from galaxia.agents.context.store import schema
+        from galaxia.agents.context.store import connection
         insert("g", [{"type": "x.y", "payload": {}}])
         opened = []
         done = threading.Event()
 
         def look():
-            opened.append(schema.opened("g"))
+            opened.append(connection.opened("g"))
             done.set()
         with unittest.mock.patch.object(writer, "_write", lambda asked: look() or []):
             insert("g", [{"type": "x.y", "payload": {}}])

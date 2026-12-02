@@ -1,69 +1,57 @@
-"""The trace database: the tables every policy shares, and how a group's
-file is opened.
+"""The context side's tables -- what every policy shares -- made in its database (agents/context.db: every group's,
+the log attached to it; connection.py opens it), and kept as the log's properties grow.
 
-One SQLite file per group (paths.py):
+    event_types, event_type_properties, events, _withdrawn
+                         the log's (galaxia/core/log/schema.py), read here attached: every event type, the properties
+                         each declares, every event stored, the events the harness took back
+    _made_items          items a policy MADE (e.g. condensation messages), exactly as sent, each once; never read back
+                         as history
+    _reads, _contexts, _stays, _read_items
+                         the read log: each read (what responded to which event, its sizes, its preamble, its process),
+                         the contexts reads share (`_contexts`: the reads with the same properties), and what each read
+                         returned, in order, kept as STAYS: `_stays` keeps each item's run through its context's reads,
+                         so a read that extends the one before adds rows only for what it adds; `_read_items` is a view
+                         of them, a read's items in order. (A file from before kept `_read_items` a table, one row per
+                         item of every read: it is moved to stays once, as it is opened -- `to_stays`)
+    _preambles           what harnesses sent besides their messages (system prompts, tool definitions), each text once;
+                         a read names its own
+    _polls               a context source's marks, one per source and conversation (galaxia/agents/context/sources/
+                         marks.py, which adds its columns), named for the pollers that came before the sources
+    _open                which process has each session open (claims.py)
+    _migrated            which one-time copies were made in the file: none is made any more (an older file keeps its)
 
-    event_types          every event type the group has: defined at init or added
-                         later; its name
-    event_type_properties  the properties each type declares, required or not,
-                         identifying or not
-    events               every event stored, in the order first seen, each of
-                         one event type, with the tokenizer's count of each
-    _made_items          items a policy MADE (e.g. condensation messages),
-                         exactly as sent, each once; never read back as history (internal)
-    _reads, _read_items  the read log: what each read returned, in order, and in
-                         response to which event (internal), kept as STAYS: `_stays`
-                         keeps each item's run through its context's reads (`_contexts`:
-                         the reads with the same properties), so a read that extends the
-                         one before adds rows only for what it adds; `_read_items` is a
-                         view of them, a read's items in order. (A file from before kept
-                         `_read_items` a table, one row per item of every read: it is
-                         moved to stays once, as it is opened -- `to_stays`)
-    _preambles           what harnesses sent besides their messages (system prompts, tool
-                         definitions), each text once; a read names its own (internal)
-    _polls               when each poller (a source of events from outside the
-                         conversation) was last asked (internal)
-    _withdrawn           the events the harness took back (internal)
-    _open                which process has each session open (internal)
-    _migrated            which one-time copies were made in the file (internal): "records", an older
-                         group's `_pending`, `_recaps`, `_names`, `_touches` and `_reads.error` copied
-                         into events (galaxia/agents/context/calls/migrate.py); those tables
-                         are no longer made, and stay in an older file as they were
+    create(conn)         every table that is absent made, and the read log's index, trigger and view as the file's
+                         properties have them -- the events side's by the log service where this process writes through
+                         one (log_writes.py)
+    follow(conn)         the properties declared in the log since, followed in the context side's own tables
+    writing(conn)        a transaction holding the write lock from its start
+    add_properties(conn, names)   properties declared without a type (the identity's index and the read log's again)
 
-A leading underscore marks a table internal to the manager (`_made_items`,
-`_reads`, `_read_items`, `_contexts`, `_stays`, `_polls`, `_withdrawn`, `_open`, `_migrated`), which the agent has no reason to know about; the
-others (`event_types`, `events`) it may be pointed at. Operations on these
-tables are in operations.py.
+A leading underscore marks a table internal to the manager, which the agent has no reason to know about; the others
+(`event_types`, `events`) it may be pointed at. What is done with these tables is events.py's (the log's events, as the
+context side reads and writes them), properties.py's (event types and properties), reads.py's (the read log, made
+items, preambles, sizes) and claims.py's (the sessions' claims).
 
-A policy that keeps state of its own creates its own tables in its `init`, which the manager
-calls after `create`; none of them are here.
+A policy that keeps state of its own creates its own tables in its `init`, which the manager calls after `create`; none
+of them are here.
 
-Event types are not enumerated here or anywhere else in the package: they are
-the rows a caller puts in `event_types`, at init or later, and every event
-points at one of them. Nor are their PROPERTIES: `events`, `_made_items` and `_reads`
-get a column for each property a registered type declares
-(`add_properties`, `p_<name>`, NULL = unset), and the unique index on events
-covers the identifying ones (`identifying_names`: those a type declares
-`identifies`), so an event id is one event per combination of them; the other
-properties only describe it, and keep the values it was first stored with.
+Event types are not enumerated here or anywhere else in the package: they are the rows a caller puts in `event_types`,
+at init or later, and every event points at one of them. Nor are their PROPERTIES: `events`, `_made_items` and `_reads`
+get a column for each property a registered type declares (`p_<name>`, NULL = unset), and the unique index on events
+covers the identifying ones (`identifying_names`: those a type declares `identifies`), so an event id is one event per
+combination of them; the other properties only describe it, and keep the values it was first stored with.
 """
 
-import os
 import sqlite3
-import threading
-from urllib.parse import quote
 from contextlib import contextmanager
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from galaxia.agents.context.interface import property_column
 from galaxia.core.log import schema as events_schema
 from galaxia.core.log import store as events_store
 from galaxia.core.log.schema import OutdatedDatabase  # noqa: F401 - the store's, raised here too
 
-from . import log
-from .paths import db_path, log_db
-
-PREFIX = property_column("")
+from . import log_writes
 
 SCHEMA = """
 -- Items the manager MADE rather than received: a condensation of earlier
@@ -186,7 +174,7 @@ CONTEXT_PROPERTY_TABLES = PROPERTY_TABLES[1:]
 
 def create(conn: sqlite3.Connection) -> None:
     """Create every table that is absent. Idempotent. The events side's (event_types, events, event_type_properties,
-    _withdrawn: galaxia/core/log/schema.py) by the log service where this process writes through one (store/log.py),
+    _withdrawn: galaxia/core/log/schema.py) by the log service where this process writes through one (log_writes.py),
     else here; the context side's here.
 
     Raises:
@@ -194,10 +182,10 @@ def create(conn: sqlite3.Connection) -> None:
     """
     w = events_schema.where(conn)
     names = {n for (n,) in conn.execute(f"SELECT name FROM {w}.sqlite_master WHERE type = 'table'")}
-    if log.service() is None:
+    if log_writes.service() is None:
         events_schema.create(conn)
     elif not events_side_made(conn, names):                     # (asked once a file: no write lock taken for nothing)
-        log.call("open", db=log.file_of(conn), create=True)
+        log_writes.call("open", db=log_writes.file_of(conn), create=True)
     conn.executescript(SCHEMA)
     for table in ("_made_items", "_preambles"):                      # a file from before counts were set
         if "counted" not in {c[1] for c in conn.execute(f"PRAGMA table_info({table})")}:
@@ -370,7 +358,7 @@ def to_stays(conn: sqlite3.Connection) -> None:
     (`writing`): nothing, if another process moved it first."""
     if kept_as_stays(conn):
         return
-    from .operations import GAP
+    from .reads import GAP
     key = context_key(property_names(conn))
     conn.execute(f"INSERT OR IGNORE INTO _contexts (key) SELECT DISTINCT {key} FROM _reads WHERE context_id IS NULL")
     conn.execute(f"UPDATE _reads SET context_id = (SELECT c.context_id FROM _contexts c WHERE c.key = {key}) "
@@ -403,14 +391,14 @@ def to_stays(conn: sqlite3.Connection) -> None:
 
 def add_properties(conn: sqlite3.Connection, names) -> None:
     """A column in each of PROPERTY_TABLES for every one of `names` the group has none for yet, and the indexes over
-    them all: in one transaction, by the log service where this process writes through one (store/log.py: then the read
+    them all: in one transaction, by the log service where this process writes through one (log_writes.py: then the read
     log's index and triggers here, after), else here -- its own, which looks at the columns again once it holds the
     write lock (`writing`): another connection may have just added them."""
     names, have = list(dict.fromkeys(names)), property_names(conn)
     if all(n in have for n in names):
         return
-    if log.service() is not None:
-        log.call("declare", db=log.file_of(conn), types=[], add=names, also=list(CONTEXT_PROPERTY_TABLES))
+    if log_writes.service() is not None:
+        log_writes.call("declare", db=log_writes.file_of(conn), types=[], add=names, also=list(CONTEXT_PROPERTY_TABLES))
         follow(conn)
         return
     with writing(conn):
@@ -441,78 +429,13 @@ def follow(conn: sqlite3.Connection) -> None:
             read_log(conn)
 
 
-def _uri(path: str, read_only: bool = False) -> str:
-    return f"file:{quote(path)}" + ("?mode=ro" if read_only else "")
+#: What connection.py opens, named here too: the store opened through `schema` (the session claims' callers, which
+#: execution takes in step 22.6, open it so) is connection.py's.
+_OPENED = ("connect", "connection", "opened", "left_open", "release", "attach_log")
 
 
-def attach_log(conn: sqlite3.Connection, read_only: bool) -> None:
-    """The log (log.db) attached to `conn` as the log's schema (events_schema.ATTACHED): its tables found by their
-    names, as they were when the two were one file -- read only where the log service writes it (no lock of it taken
-    by this connection's transactions), else read and written here."""
-    conn.execute("ATTACH DATABASE ? AS " + events_schema.ATTACHED, (_uri(log_db(), read_only),))
-
-
-def connect(gatherer_id: str) -> sqlite3.Connection:
-    """Open the context side's database (agents/context.db: every group's), the log attached to it, creating the files,
-    their folders and their schema if absent. Where the log service writes the log, it makes the log's file first."""
-    path = db_path(gatherer_id)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    served = log.service() is not None
-    if served and not os.path.exists(log_db()):
-        log.call("open", db=log_db(), create=True)
-    conn = sqlite3.connect(_uri(path), uri=True, timeout=8)
-    conn.execute("PRAGMA busy_timeout=8000")
-    # WAL with synchronous=NORMAL: a commit does not wait for the disk (with
-    # the rollback journal every insert, even a duplicate, paid for fsyncs).
-    # A power loss can drop the last few commits, never corrupt the file. WAL
-    # also lets readers run while a writer writes. The journal mode is stored
-    # in the file, so it holds for every connection.
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    # Per connection: every event's type must exist.
-    conn.execute("PRAGMA foreign_keys=ON")
-    attach_log(conn, read_only=served)
-    if not served:
-        conn.execute(f"PRAGMA {events_schema.ATTACHED}.journal_mode=WAL")
-        conn.execute(f"PRAGMA {events_schema.ATTACHED}.synchronous=NORMAL")
-    create(conn)
-    return conn
-
-
-# One open connection per database for each thread, kept until the thread ends
-# (`release`). `insert` is called once per event, and the server inserts every
-# event of a request on every model call, so opening a connection (and re-running
-# the schema) each time would dominate its cost. Per thread, as a connection is
-# used by one thread at a time: the server answers each channel's requests on a
-# thread of its own, side by side (galaxia/agents/context/ops.py's lanes).
-_LOCAL = threading.local()
-
-
-def connection(gatherer_id: str) -> sqlite3.Connection:
-    """This thread's connection to the gatherer's database, opened on first use."""
-    path = db_path(gatherer_id)
-    connections = getattr(_LOCAL, "connections", None)
-    if connections is None:
-        connections = _LOCAL.connections = {}
-    conn = connections.get(path)
-    if conn is None:
-        conn = connections[path] = connect(gatherer_id)
-    return conn
-
-
-def opened(gatherer_id: str) -> Optional[sqlite3.Connection]:
-    """This thread's connection to the gatherer's database, if `connection` has opened one."""
-    return (getattr(_LOCAL, "connections", None) or {}).get(db_path(gatherer_id))
-
-
-def left_open() -> List[sqlite3.Connection]:
-    """This thread's connections (`connection`) still in a transaction: a write begun and never committed holds the
-    database's write lock until it is -- every other writer waits on it, then fails (`busy_timeout`)."""
-    return [c for c in (getattr(_LOCAL, "connections", None) or {}).values() if c.in_transaction]
-
-
-def release() -> None:
-    """Close this thread's connections (`connection`): what a thread that ends does."""
-    connections, _LOCAL.connections = getattr(_LOCAL, "connections", None) or {}, {}
-    for conn in connections.values():
-        conn.close()
+def __getattr__(name: str) -> Any:
+    if name in _OPENED:
+        from . import connection
+        return getattr(connection, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

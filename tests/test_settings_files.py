@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from galaxia.agents.context import home as ag_home  # noqa: E402
+from galaxia.agents.context import building as ag_home  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.cli import config as cli_config  # noqa: E402
 from galaxia.agents.context.settings import agents as agent_settings  # noqa: E402
@@ -494,7 +494,7 @@ def _norm(value: Any, home: str) -> Any:
 #: The sections' names, old -> new (the home move's), longest first.
 SECTION_NAMES = (("cli.harnesses", "harnesses"), ("policies.available", "context.policies"),
                  ("policies.llm", "context.model"), ("policies", "context"), ("cli", "start"), ("platform", "agents"))
-MODULE_NAMES = (("ag.ag_policies", "galaxia.agents.context.policies"), ("ag.ag_tools.llm", "galaxia.agents.context.llm"))
+MODULE_NAMES = (("ag.ag_policies", "galaxia.agents.context.policies"), ("ag.ag_tools.llm", "galaxia.agents.context.models"))
 BUILT_IN = group_settings.BUILT_IN
 
 
@@ -949,7 +949,7 @@ class OneErrorTest(unittest.TestCase):
 
     def test_one_not_written(self):
         """And the log's NotWritten one class: core's writer's and ag's store's are writes.py's (three before)."""
-        from galaxia.agents.context.store import log as ag_log
+        from galaxia.agents.context.store import log_writes as ag_log
         from galaxia.core.log import writer, writes
         self.assertIs(writer.NotWritten, writes.NotWritten)
         self.assertIs(ag_log.NotWritten, writes.NotWritten)

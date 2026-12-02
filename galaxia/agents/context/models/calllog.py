@@ -4,7 +4,8 @@ build can be priced and checked -- and, with `prompts`, the system text and the
 prompt, whole. A call made by a worker's job carries the job (`job`: its group,
 job, id and properties, from JOB_ENV), so its cost can be put to the group and
 channel it was for. With `home`, each record written is told to the home's context server as `llm`
-(galaxia/agents/context/feed.py), for the job's group and properties."""
+(galaxia/agents/context/feed.py), for the job's group and properties. The job's record keeps its
+words as JOB_ENV gives them (`gatherer`: the group)."""
 
 import json
 import os
