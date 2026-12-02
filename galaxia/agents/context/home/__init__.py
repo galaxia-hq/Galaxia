@@ -421,15 +421,17 @@ class Home:
         return path
 
     def locked_policy(self, group: str) -> Optional[str]:
-        """The policy the gatherer's reads were made by, if any."""
+        """The policy the group's reads were made by, if any. A gap in the read log (store's `record_gap`: a call whose
+        read was cut off) was made by no policy, so it is passed over: else one gap would refuse every later request."""
         import sqlite3
+        from ..store.operations import GAP
         db = paths.db_path(group)
         if not os.path.exists(db):
             return None
         conn = sqlite3.connect(db)
         try:
-            row = conn.execute("SELECT manager FROM _reads WHERE manager IS NOT NULL ORDER BY read_id DESC LIMIT 1") \
-                .fetchone()
+            row = conn.execute("SELECT manager FROM _reads WHERE manager IS NOT NULL AND manager != ? "
+                               "ORDER BY read_id DESC LIMIT 1", (GAP,)).fetchone()
         except sqlite3.Error:
             row = None
         finally:
