@@ -6144,6 +6144,92 @@ operations' old-layout branches, the view's `_read_items_old`, `test_stays_suite
 new code wrote nothing as it opened it, and its read log answered the same for 57 channels; the 201 contexts last read
 before the move of 2026-11-01 (every stay ended at their last read) keep their next read's items as new stays, once.
 
+##### As built (22.1)
+
+`galaxia/utils/rpc/` and `galaxia/core/services/`, nothing using them yet (22.2 and 22.3 move the services onto them).
+
+- **`utils/rpc`** (the standard library alone; tests/test_layers.py: nothing of Galaxia but itself). `frames.py`: a
+  header line of JSON, then its `bytes` raw bytes; a request `{"id", "op", "key"?, "lane"?, "tell"?, "bytes"?}` + its
+  arguments (a JSON object); an answer `{"id", "bytes"?}` + its value -- *values always in the body*, so whatever
+  routes never parses one; an error all in the header, `{"id", "error": kind, "message", "details"?}`; a feed `{"id",
+  "feed": true}`, items `{"id", "item": true}` + each, then `{"id", "end": true}` or an error; `{"cancel": id}`. Every
+  request but a tell is answered by exactly one last message (an answer, an error, a feed's end or error), whatever came
+  of it -- a pool's front counts on it. Both sides ask (a handler calls its client back: `current().ask`), each
+  numbering its own. *The hello is a connection's first request*, required: `{"protocol": 1, "interface"?, "version"?,
+  "caller"?}`, answered with the server's or refused (Mismatch, both sides told the same words, the connection closed):
+  another protocol, another interface, or a version not served -- versions are "major.minor", a server serving its
+  major at its minor or older. `ping` (and at a pool's front `pool`) are answered by the server itself.
+  `server.py`: `serve(socket, interface, handlers, lanes=...)` -> a started Server; `stop(wait)` gracefully (no new
+  connection, what was read answered, later requests Unavailable). *Threads, not asyncio*, by measurement: a small
+  request there and back 17 µs on threads against 43 µs through an asyncio loop handing work to a thread, large bodies
+  the same either way; a thread per connection reads frames, requests run on a pool of threads (kept 60 s idle,
+  `thread_end` told as one ends: a database's connections let go of). And *each socket's kernel buffers 1 MiB*: macOS
+  gives a Unix socket 8 KiB, and a 1.6 MB body there and back took 2.7-3.3 ms where it takes 0.9-1.0. *Lanes*: a
+  policy (`LanePolicy.lane(request, basis)`) places each request; the default (HeaderLanes) the header's (key, lane),
+  none for a request with neither or of an op declared `"ordered": false` (run at once, beside every lane). The
+  context worker's group-wide hold is the policy's `basis(key)` (its identifying properties): asked when a key is first
+  seen and after each answer, and when it changes the key's later requests wait until those placed by the old basis
+  are answered; a policy that reads arguments says `needs_args` (parsed before the lanes' lock). *Hanging up*:
+  `current().stopped()` turns true when the connection closes or the request is cancelled (a client's timeout cancels
+  it), and `Server.running(lane)` gives the request running in a lane, to stop from outside (what `hung_up` does today).
+  *Callers*: the hello's `caller`, one of the interface's, checked per op; a hello that says none may make only the ops
+  open to every caller -- taken as said, its check left to 22.4 (`caller=` is the hook). Clients: `client.py` (threads:
+  calls from any thread side by side, feeds, tells, timeouts that cancel, connected again on the next call once lost,
+  and handlers for calls back), `aio.py` (asyncio, for the hooks: the same, no calls back), `client.ts` (Node and Bun,
+  no dependencies, imported by path as ag_client.ts is: calls, feeds and their cancel, timeouts, errors by kind).
+  `interface.py`: an interface as JSON -- agent_api.json's format generalised, its type expressions as they are (the
+  checker is rpc's own copy: a utility imports nothing of the agent layer; definition.py can use it in 22.3), and per
+  op `key`/`lane` (the parameters the headers are made of), `feed`, `tell`, `ordered`, `errors`, `callers`; its own
+  faults each said at load (a required parameter after one with a default, a key that is not text, ...). `generate.py`
+  (`python -m galaxia.utils.rpc.generate <interface.json> [--check]`, its outputs where the interface's "generated"
+  says): Python -- TypedDicts for records (JSON objects as they come: no conversion), Literals for enums, a Handlers
+  Protocol, the error classes, a typed Client and AsyncClient -- and TypeScript (types, each op's arguments, a client
+  class over client.ts); tests/test_rpc.py runs `--check` on every interface of the tree.
+- **`core/services`** (of Galaxia only core and the utilities). `declared.py`: `Service(name, run, socket, needs,
+  restart, stop_wait, log, labels, pool, args, env, start_wait, stop_order, client)` -- `socket` a file name in run/,
+  placed by core's rule for paths too long (`socket_path`, the same as home.py's private `_socket`: one function in
+  22.3) -- `Pool(workers, key, idle)` (`key`: the header's field routed by, "key"), `Job(name, run, log)`.
+  `running.py`: `spec` made once (the environment less the supervisor's own variables, this checkout first on
+  PYTHONPATH, GALAXIA_HOME, `python -P -m <run> --home H --socket S`, the home as its folder, its log in logs/, labels
+  `process: service|worker|job` beside the service's own `kind`); `ensure` (started unless it runs, waited for until
+  a ping answers; one that ends before it answers said so, with its log); `start_all` in the order of `needs` (one
+  whose need does not answer not started; a need undeclared or a circle refused); `stop` (a pool's front, then its
+  workers); `status` (services, a pool's workers with the keys each holds and its requests in flight, as its front
+  says, jobs; a declared service not running "absent"); `run_job` / `job_done` (logs/jobs/<name>.log, its exit status
+  collected). `process.py`: a service's own process, `main(interface, handlers, ...)` -- `--home --socket [--worker
+  n]`, stopped gracefully on SIGTERM/SIGINT/SIGHUP, its socket gone, or its supervisor gone. `front.py`: *the pool's
+  front*, started by `ensure` with a supervisor token of its own; it starts its workers through the supervisor as its
+  own processes (`<name>.<n>`, on `<socket>-<n>.sock`, restart "never": the front restarts them), takes back those
+  already running (a front started again keeps its workers), connects to each as a relay (`relays=True` on a worker:
+  each request's caller is the one its front's client said), and only then listens. It reads headers alone and passes
+  bodies on unread under ids of its own; a key goes to the worker holding it, else to the least busy -- fewest requests
+  in flight, then fewest keys -- and is held there while it has a request in flight and `idle` seconds after; a cancel,
+  and a client's hang-up, go on to the worker. A worker whose connection ends has its requests in flight answered
+  "lost" at once, its keys let go of, and is collected and started again (restarted where it runs but does not answer;
+  after three starts in a minute, a pause doubling to 30 s). A front stopped leaves its workers for the next.
+- **Measured** (tests/rpc_echo's echo service, ensured by `ensure` under a supervisor on a scratch home: a direct
+  service against a pool of 4 behind its front, interleaved rounds, medians of three runs, the machine at load 12-13
+  from other runs): the pool's cost per request is 0.07-0.12 ms for a small one (0.16-0.20 ms direct, 0.24-0.32
+  through the pool), 0.17-0.33 ms for a 160 KB body there and back (1.2-1.6 ms direct), 2.2-4.0 ms for 1.6 MB (12-13
+  ms direct, nearly all of it JSON) -- 0.7-1.3 ms a MB through the front; a ping 0.06-0.13 ms direct and through the
+  front alike. Today's context router measured the same way beside it (galaxia/agents/context/server.py, a stand-in
+  worker over stdio echoing the line): 0.21-0.27 ms small, 1.25-1.96 ms at 160 KB, 12.6-18.4 ms at 1.6 MB (4-6 ms a MB,
+  as step 18 found), its ping 0.06-0.13 ms -- so the pool is two to six times cheaper than the router it replaces, and
+  end to end a 1.6 MB call through the pool took 14-17 ms against the router's 27-36.
+- **Tests**: tests/test_rpc.py (frames with bodies to 20 MB and a body too long dropped, the hello's refusals, checked
+  calls and their errors' kinds, callers, 16 MB bodies, threads at once, lanes in order and side by side, the hold,
+  a lane's request stopped from outside, hang-up and cancel, feeds, a graceful stop, the asyncio client, the
+  interface's faults, the generated clients up to date), tests/test_rpc_ts.py (tests/rpc_echo/client.test.ts in Node
+  against a Python server), tests/test_services.py (a service ensured, needs in order, jobs; a pool: keys sticky and
+  spread, 450 requests over 10 keys, 3 lanes and 3 connections each lane in order and each key on one worker, the least
+  busy, callers and versions through the front, a hang-up cancelled at the worker, a worker killed mid-request answered
+  "lost" at once and started again, a front killed taking its workers back, idle keys let go of, a pool
+  stopped), tests/test_layers.py (the two packages' rules); pyright strict on both packages.
+- **Left** for the phases after: the context's lane policy (its identifying properties as `basis`) and the front
+  taking today's lines (22.2); definition.py on rpc's interface module, `socket_path` and home.py's one, the five
+  `ensure`s, `galaxia start`/`status` from the declared list (22.3); a caller's identity checked (22.4); calls back
+  through a pool's front (none needs them: the agent service is not pooled).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

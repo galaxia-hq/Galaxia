@@ -30,6 +30,9 @@ import inside a function counts as much as one at the top.
                           galaxia.agents -- which both reach it the same way; and the supervisor, galaxia/core/supervisor,
                           run as a script by its path (never imported), imports nothing of Galaxia but its two
                           standard-library utilities, not even core: galaxia/core/__init__.py imports nothing
+    rpc, services         galaxia/utils/rpc (step 22.1), the one request protocol: the standard library alone, nothing of
+                          Galaxia but itself; galaxia/core/services, the declared services, pools and jobs: of Galaxia
+                          only core and the utilities
     the top level         holds no Python package of Galaxia's but ag, galaxia, application_layer, tests and tests/context
                           (ag's), and agent_layer's one script: what is added goes into one of them (Galaxia comes
                           with no app: each is a repository of its own)
@@ -450,6 +453,9 @@ UTILS = os.path.join("galaxia", "utils")
 SUPERVISOR_UTILS = ("galaxia.utils.terminal", "galaxia.utils.processes")
 #: Where the supervisor is: core's (step 21 moved it from galaxia/supervisor), run as a script by its path
 SUPERVISOR = os.path.join("galaxia", "core", "supervisor")
+#: The one request protocol (step 22.1), and core's declared services, pools and jobs over it
+RPC = os.path.join("galaxia", "utils", "rpc")
+SERVICES = os.path.join("galaxia", "core", "services")
 #: A module left at a utility's old place, for the processes started before it moved, which import it lazily (a module
 #: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
 #: each is deleted once the live platform has restarted what imports it (the entry's note).
@@ -666,6 +672,25 @@ class UtilsTest(unittest.TestCase):
                 if _top(module) in GALAXIA + AG and not (module == "galaxia.utils" or module.startswith("galaxia.utils.")):
                     found.add((os.path.relpath(path, ROOT), module))
         self.assertEqual(found, set())
+
+    def test_the_request_protocol_imports_the_standard_library_alone(self):
+        """galaxia/utils/rpc (step 22.1): every service of every layer speaks it, and a plugin's process may load it
+        -- nothing of Galaxia but itself, of the rest the standard library."""
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        own = "galaxia.utils.rpc"
+        found = {(os.path.relpath(path, ROOT), module) for path in _files(RPC) for module in _imported_relative_too(path)
+                 if _top(module) not in stdlib and module != own and not module.startswith(own + ".")}
+        self.assertEqual(found, set())
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, RPC, "__init__.py")))
+
+    def test_core_s_services_import_of_galaxia_only_core_and_the_utilities(self):
+        """galaxia/core/services (step 22.1): what runs every layer's processes knows none of them."""
+        found = {(os.path.relpath(path, ROOT), module) for path in _files(SERVICES) for module in _imported(path)
+                 if _top(module) in GALAXIA + AG and not any(module == p or module.startswith(p + ".")
+                                                            for p in ("galaxia.core", "galaxia.utils"))}
+        self.assertEqual(found, set())
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, SERVICES, "__init__.py")))
 
     def test_the_supervisor_s_utilities_are_the_standard_library_s_alone(self):
         import sys
