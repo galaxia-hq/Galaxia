@@ -1,25 +1,23 @@
-"""The event types the toolkit knows, and how a policy groups them.
+"""How a policy groups the event types it knows (`TypeGroups`).
 
-The type names are the agent layer's (its catalog, as the policy interface
-re-exports it: galaxia.agents.context.interface.event_types): each policy's events.py declares
-them as its types. The tools take a `Groups` and never a policy's constants:
-a policy that groups the types differently passes its own. The defaults are
-grouped as the policies use them. A type in no group is not the
-toolkit's business: never loaded, counted or returned.
+The type names are the agent layer's (its catalog, as the policy interface re-exports it:
+galaxia.agents.context.interface.event_types); a policy registers the standard ones (event_types.EVENT_TYPES) or its
+own. The tools take a `TypeGroups` and never a policy's constants: a policy that groups the types differently passes
+its own. The defaults are grouped as the built-in policy uses them. A type in no group is not the toolkit's business:
+never loaded, counted or returned.
+
+("Type groups", not "groups": a group is also the agents that share context, which a policy's other parts speak of.)
 """
 
 from dataclasses import dataclass
 from typing import Tuple
 
-from galaxia.agents.context.interface.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT, CONVERSATION, TOOL_CALL,  # noqa: F401
-                                         TOOL_OUTPUT, USER_MESSAGE)
-
-#: The types the toolkit knows: the conversation's (each type's meaning is the catalog's).
-TYPES = CONVERSATION
+from galaxia.agents.context.interface.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT, TOOL_CALL,
+                                                          TOOL_OUTPUT, USER_MESSAGE)
 
 
 @dataclass(frozen=True)
-class Groups:
+class TypeGroups:
     """The groups of event types the tools distinguish, by type name.
 
     Attributes:

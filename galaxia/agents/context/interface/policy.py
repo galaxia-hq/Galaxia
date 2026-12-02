@@ -1,20 +1,22 @@
-"""The contract between the context manager's harness and a policy.
+"""The contract between the context manager and a policy.
 
-The harness (ag/ag_harness/) owns the gatherer's database: it creates it,
-records events and their types, polls, and logs every read. A POLICY decides
-what the context is. It imports this package and nothing of the harness:
-everything it works with is given to it --
+The manager (galaxia/agents/context/manager.py) owns the group's database: it creates
+it, records events and their types, asks the group's context sources, and logs every
+read. A POLICY decides what the context is. It imports this package and nothing of the
+manager: everything it works with is given to it --
 
-    at construction      format, llm, options (and, from the harness's home,
-                         tokenizer, gatherers, jobs, log): whichever it takes
-    on each call         the gatherer's store (`GathererStore`, store.py): the
+    at construction      whichever of format, llm, options, tokenizer and jobs
+                         its constructor names (the home offers those five)
+    on each call         the group's store (`GathererStore`, store.py): the
                          shared tables' operations, and a sqlite3 connection's
                          methods for the policy's own tables
-    set by the manager   `tokenizer` and `gatherers`, when not given
+    set by the manager   `tokenizer`, when not given, and `gatherers`, which opens
+                         a group's store outside a read
 
 A policy learns about events from their TYPES, by id. It defines the types
-it expects (`Policy.event_types`, its contract with the harness), groups the
-names it works from, and resolves them to the gatherer's type ids with
+it expects (`Policy.event_types`, its contract with the adaptors and context
+sources: the standard ones are event_types.py's EVENT_TYPES), groups the
+names it works from, and resolves them to the group's type ids with
 `TypeIds`; it loads rows by those ids (`store.rows(type_ids=...)`)
 and reads an event's text with `event_text` (the caller's text, else the
 payload as JSON). It never
@@ -28,7 +30,6 @@ from typing import Any, Callable, Dict, FrozenSet, List, Optional, Tuple
 
 import sys
 from .event import EventType
-from .store import Row, event_text
 
 
 #: Why a build is asked for (`Policy.request_build`): the harness compacted its own history; or a reader, from
@@ -38,11 +39,11 @@ COMPACTION, READER = "compaction", "reader"
 
 @dataclass(frozen=True)
 class Read:
-    """One read call: which gatherer, the read's properties, and the event it
+    """One read call: which group, the read's properties, and the event it
     responds to.
 
     Attributes:
-        gatherer_id: the gatherer, as the caller named it.
+        gatherer_id: the group, as the caller named it (the name kept: the contract's).
         properties: the read's properties, by name (event.py): which events
             it is for, in the policy's own terms (e.g. its `channel`). A
             property it does not give is unset.
@@ -93,9 +94,9 @@ class Context:
 
 
 class TypeIds:
-    """A gatherer's event types, resolved for a policy: which id each name has.
+    """A group's event types, resolved for a policy: which id each name has.
     Loaded from the store's `event_types` (`TypeIds.load(store)`); one small
-    query, done at each entry point, so a type added while the gatherer runs
+    query, done at each entry point, so a type added while the group runs
     is seen by the next read or build."""
 
     def __init__(self, types: List[EventType]):
@@ -108,7 +109,7 @@ class TypeIds:
         return cls(store.event_types())
 
     def of(self, *names: str) -> FrozenSet[int]:
-        """The ids of the types named; a name the gatherer does not have has
+        """The ids of the types named; a name the group does not have has
         none."""
         return frozenset(self.by_name[n] for n in names if n in self.by_name)
 
@@ -116,16 +117,12 @@ class TypeIds:
         t = self.by_id.get(type_id)
         return t.name if t else None
 
-    @staticmethod
-    def text(row: Row) -> str:
-        """An event's readable text (`event_text`)."""
-        return event_text(row)
-
 
 class Policy(ABC):
-    r"""One way of building an agent's context from the gatherer's database.
+    r"""One way of building an agent's context from the group's database.
 
-    A policy imports nothing of the rest of `ag`: everything it works with is handed to it.
+    A policy imports nothing of the rest of Galaxia but this interface (and, if it likes, the
+    policies' toolkit): everything it works with is handed to it.
 
     **Construction.** The constructor takes whichever of these keyword arguments it names
     (or all of them, with `**kwargs`):
@@ -134,31 +131,31 @@ class Policy(ABC):
     |---|---|
     | `format` | Makes the policy's own messages: `format.make_section(text, name)` returns an `ag` message, `{"type": "ag", "name", "text"}`, which each harness shows its own way. |
     | `llm` | The LLM client set in `[context.model]`; its model is `llm.model`. |
-    | `options` | A dict: the catalog entry's `options`, then the gatherer's `[options]`. |
+    | `options` | A dict: the catalog entry's `options`, then the group's `[options]`. |
     | `tokenizer` | Counts tokens: `tokenizer.count(text)`. Also set as `self.tokenizer` when not taken. |
-    | `jobs` | Starts background work: `jobs.start(gatherer, properties, "build", job_id)` calls `policy.build(gatherer, properties, job_id)` in a worker process, with the same policy built from the home. The job opens the gatherer with `self.gatherers.open(gatherer)`. A job that raises is logged; whatever its failure should leave behind (a claim released, a result recorded), the job records itself before raising. |
+    | `jobs` | Starts background work: `jobs.start(group, properties, "build", job_id)` calls `policy.build(group, properties, job_id)` in a worker process, with the same policy built from the home. The job opens the group's store with `self.gatherers.open(group)` (the manager sets `gatherers`). A job that raises is logged; whatever its failure should leave behind (a claim released, a result recorded), the job records itself before raising. |
 
     **Reading.** `read(store, read)` is called before every model call. `read.properties` holds
     the call's `channel` and `cwd`, and `read.row_id` the event it responds to (normally the
     last one the harness sent). It returns a `Context`: the items to send, in order (stored
     payloads, and `ag` messages), with a `Ref` for each saying where it came from, for the read
-    log. The `store` is the gatherer's database (`GathererStore`, in store.py), and answers the
+    log. The `store` is the group's database (`GathererStore`, in store.py), and answers the
     SQLite connection's own methods (`execute`, `commit`) for tables the policy creates in `init`.
 
     **A sketch.** A policy that sends the channel's whole conversation and, before the latest
-    request, the user's latest requests to other agents in the same gatherer:
+    request, the user's latest requests to other agents in the same group:
 
     ```python
     # ~/.galaxia/plugins/other_requests.py
     from galaxia.agents.context.interface import Context, Policy, Ref, TypeIds, event_text
-    from galaxia.agents.context.policies.proactive_context_manager.events import EVENT_TYPES
+    from galaxia.agents.context.interface.event_types import EVENT_TYPES
 
     CONVERSATION = ("user_message", "agent_message", "tool_call", "tool_output", "context", "agent_reasoning")
 
 
     class OtherRequests(Policy):
         name = "other_requests"
-        event_types = EVENT_TYPES            # the same types the shipped adaptors and pollers use
+        event_types = EVENT_TYPES            # the standard types: what the adaptors and context sources emit
 
         def __init__(self, format, options=None):
             self.format = format
@@ -183,7 +180,7 @@ class Policy(ABC):
             return Context(items, refs)
     ```
 
-    Registered in config.toml, and used by a gatherer:
+    Registered in config.toml, and used by a group:
 
     ```toml
     [context.policies.other_requests]
@@ -193,7 +190,7 @@ class Policy(ABC):
     ```
 
     ```sh
-    ag --gatherer team --policy other_requests codex
+    galaxia --group team --policy other_requests codex
     ```
 
     **Keep in mind.**
@@ -202,12 +199,12 @@ class Policy(ABC):
       messages. Keep a tool call with its output, since most model APIs reject one without the
       other.
     - A policy accepts only the event types it declares. To take a new kind of event (say, test
-      results), add its type to `event_types` and have a poller output it; no other policy is
-      affected.
+      results), add its type to `event_types` and have a context source output it; no other policy
+      is affected.
     - `read` runs before every model call, so keep it fast. Put LLM calls and other slow work in
       a background job (`jobs.start`), and use its result on a later read. A policy that builds in
       the background this way can also be asked to build now (`request_build`).
-    - The policies' building blocks are in `galaxia/agents/context/policies/tools/`: grouping events into turns
+    - The policies' building blocks are in `galaxia/agents/context/policies/toolkit/`: grouping events into turns
       and tasks, segmentation, summarization, the new-task check, ranking, and rendering to a
       token budget. A new policy can compose them.
 
@@ -217,9 +214,10 @@ class Policy(ABC):
     #: What the registry and the read log call it.
     name: str = ""
 
-    #: The event types this policy expects the harness to insert: its side of
-    #: the contract. Name and properties. Registered, in this order, when a gatherer
-    #: is created, before any the caller adds.
+    #: The event types this policy expects to be inserted: its side of the
+    #: contract. Name and properties. Registered, in this order, when a group's
+    #: database is first opened, before any the caller adds (the standard ones:
+    #: event_types.py's EVENT_TYPES).
     event_types: Tuple[EventType, ...] = ()
 
     #: The records of the agent layer's this policy reads besides (by their names in its catalog,
@@ -227,39 +225,34 @@ class Policy(ABC):
     #: declaration only -- none is registered for it. Default: none.
     reads: Tuple[str, ...] = ()
 
-    #: What the harness gives it, when its constructor was not given them:
+    #: What the manager gives it, when its constructor was not given them:
     #: the tokenizer events are counted with, and `Gatherers` (store.py), which
-    #: opens a gatherer's store for work outside a read. Set by the manager.
+    #: opens a group's store for work outside a read. Set by the manager.
     tokenizer = None
     gatherers = None
     #: `Jobs` (store.py), which starts background work; None = none is started.
     jobs = None
 
     def log(self, line: str) -> None:
-        """A line for whoever runs it (a background worker's log). The
-        harness may give another (`log=`)."""
+        """A line for whoever runs it (the context server's log, a background
+        worker's): stderr."""
         print(f"[policy {self.name}] {line}", file=sys.stderr, flush=True)
 
     def init(self, store) -> None:
-        """Create whatever the policy keeps in the gatherer's database beyond
+        """Create whatever the policy keeps in the group's database beyond
         the shared tables. Idempotent; the manager calls it whenever it
-        creates or first opens a gatherer. Default: nothing."""
-
-    def append(self, conn, db: str, offset: int) -> None:
-        """Another gatherer's database appended to this one (`ag home merge`): attached to `conn` (sqlite3) as `db`,
-        its events already copied with their row ids moved by `offset` -- what the policy keeps in its own tables of
-        them copied too, their row ids moved the same way, in `conn`'s transaction. Default: nothing."""
+        first opens a group's database in a process. Default: nothing."""
 
     @abstractmethod
     def read(self, store, read: Read) -> Context:
-        """The context to send in response to `read`, from the gatherer's
+        """The context to send in response to `read`, from the group's
         database. May write made items and the policy's own tables, and may
         start or wait for background work. Never records the read: the
         manager does that with what is returned.
 
         Args:
-            store: the gatherer's `GathererStore` (store.py).
-            read: the read call: gatherer, properties, and the event responded to.
+            store: the group's `GathererStore` (store.py).
+            read: the read call: group, properties, and the event responded to.
         """
 
     def request_build(self, store, read: Read, why: str, *, wait: bool = False, min_messages: int = 0) -> dict:
@@ -267,7 +260,7 @@ class Policy(ABC):
         brought up to date. `why` says which:
 
         - COMPACTION: the harness compacted its own history; what it sends next starts from a summary.
-        - READER: someone reading the gatherer from outside any call (the platform's History view) wants the
+        - READER: someone reading the group from outside any call (the platform's History view) wants the
           policy's analysis brought up to date, once `read.properties` names at least `min_messages` user
           messages it has not analysed.
 

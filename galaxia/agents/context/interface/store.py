@@ -1,18 +1,22 @@
-"""What a policy is given to work on a gatherer's database -- by the context
-manager's harness, which owns it (galaxia/agents/context/store/). A policy imports these
-definitions and nothing of the harness.
+"""What a policy is given to work on a group's database -- by the context
+manager, which owns it (galaxia/agents/context/store/). A policy imports these
+definitions and nothing of the manager.
 
-    GathererStore  one gatherer's open database: the shared tables' operations
+    GathererStore  one group's open database: the shared tables' operations
                    a policy needs (reading the history, storing what it makes),
                    and -- for the tables the policy keeps itself -- the sqlite3
                    connection's own methods (execute, commit, `with store:`),
                    and `changed`, to say it wrote them
-    Gatherers      opens a gatherer's store, for work outside a read (a
+    Gatherers      opens a group's store, for work outside a read (a
                    background job): `gatherers.open(gatherer_id)`, closed after
     Jobs           starts a policy's background job in another process:
                    `jobs.start(gatherer_id, properties, "build", build_id)`; the
-                   harness then calls the policy's method of that name there
+                   worker then calls the policy's method of that name there
     Row, Ref       a stored event, and where a context item came from
+
+GathererStore and Gatherers keep their names (and `gatherer_id`, the group's name, its
+parameter): the contract's, which policies are written against. GroupStore and GroupStores
+are the same classes by the words the rest of Galaxia uses.
 
 Events, made items and reads carry PROPERTIES (event.py): the values the
 event types declare, by name. A filter on them is a dict, name -> value:
@@ -69,17 +73,17 @@ def event_text(row: Row) -> str:
 
 
 class GathererStore(ABC):
-    """One gatherer's open database. Beyond the operations below, it answers
+    """One group's open database. Beyond the operations below, it answers
     the sqlite3 connection's own methods (`execute`, `executemany`, `commit`,
     `with store:` ...), for the tables a policy creates and keeps itself."""
 
-    #: The gatherer, and the database's file (for what a report shows).
+    #: The group, and the database's file (for what a report shows).
     gatherer: str
     path: str
 
     @abstractmethod
     def event_types(self) -> List[EventType]:
-        """The gatherer's event types, with their ids."""
+        """The group's event types, with their ids."""
 
     @abstractmethod
     def rows(self, after_row: int = 0, type_ids: Optional[Iterable[int]] = None, *,
@@ -112,21 +116,21 @@ class GathererStore(ABC):
         """The highest row id stored."""
 
     def changed(self, what: str, properties: Optional[Dict[str, Any]] = None, row: Optional[int] = None) -> None:
-        """Tell whoever watches the gatherer (the platform) that the policy wrote `what` of its own
+        """Tell whoever watches the group (the platform) that the policy wrote `what` of its own
         tables -- e.g. "build", "tasks" -- for `properties` (e.g. {"channel": ...}; None: unknown), with
         `row` the id of what it wrote, if any. Call it after the write commits. The shared tables'
-        writes are told by the harness itself. Never raises; the default tells no one."""
+        writes are told by the manager itself. Never raises; the default tells no one."""
 
     def close(self) -> None:
         """Close it (a store `Gatherers.open` gave)."""
 
 
 class Gatherers(ABC):
-    """Opens a gatherer's store, for work outside a read."""
+    """Opens a group's store, for work outside a read."""
 
     @abstractmethod
     def open(self, gatherer_id: str) -> GathererStore:
-        """The gatherer's store, open; the caller closes it."""
+        """The group's store, open; the caller closes it."""
 
 
 class Jobs(ABC):
@@ -136,3 +140,8 @@ class Jobs(ABC):
     def start(self, gatherer_id: str, properties: Optional[Dict[str, Any]], job: str, job_id: int) -> None:
         """Start `policy.<job>(gatherer_id, properties, job_id)` elsewhere, and
         return at once. Raises OSError if it cannot be started."""
+
+
+#: The same classes, by the words the rest of Galaxia uses (a group's store; what opens one).
+GroupStore = GathererStore
+GroupStores = Gatherers

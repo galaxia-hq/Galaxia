@@ -14,17 +14,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 import galaxia.agents.context.manager  # noqa: E402
 import codex_items as codex  # noqa: E402
 from galaxia.agents.context.interface import LLM  # noqa: E402
-from galaxia.agents.context.policies.tools.groups import AGENT_MESSAGE, CONTEXT, TOOL_CALL, USER_MESSAGE  # noqa: E402
+from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, CONTEXT, TOOL_CALL, USER_MESSAGE  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
 from galaxia.agents.context.tokenizers import Tiktoken  # noqa: E402
-from galaxia.agents.context.policies.tools import render  # noqa: E402
-from galaxia.agents.context.policies.tools.history import Entry, Task, Turn  # noqa: E402
-from galaxia.agents.context.policies.tools import ranking as rank  # noqa: E402
+from galaxia.agents.context.policies.toolkit import render  # noqa: E402
+from galaxia.agents.context.policies.toolkit.history import Entry, Task, Turn  # noqa: E402
+from galaxia.agents.context.policies.toolkit import ranking as rank  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
-from galaxia.agents.context.policies.proactive_context_manager.core import sections  # noqa: E402
-from galaxia.agents.context.policies.proactive_context_manager.db import tables  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager.read import sections  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from galaxia.agents.context.worker import jobs as worker  # noqa: E402
 from galaxia.agents.context.interface import Jobs  # noqa: E402
 
@@ -37,8 +37,8 @@ class Recording(Jobs):
 
     def start(self, gatherer_id, properties, job, job_id):
         self.record(gatherer_id, properties.get(CHANNEL), job, job_id)
-from galaxia.agents.context.policies.tools import segmentation as segment  # noqa: E402
-from galaxia.agents.context.policies.tools import summarize  # noqa: E402
+from galaxia.agents.context.policies.toolkit import segmentation as segment  # noqa: E402
+from galaxia.agents.context.policies.toolkit import summarize  # noqa: E402
 from channels import CHANNEL, ch, on  # noqa: E402
 
 
@@ -283,16 +283,16 @@ class StrictMaxTest(Base):
         self.assertFalse(any(i.get("type") in ("function_call", "function_call_output") for i in context))
 
     def test_every_section_is_within_its_budget(self):
-        from galaxia.agents.context.policies.tools.history import Task
+        from galaxia.agents.context.policies.toolkit.history import Task
         cfg, tok = self.cfg, self.policy.tokenizer
         self.put(PREAMBLE + conversation(12, prefix="long " * 40))
         conn = self.m._conn("s")
         rows = store.rows(conn, match=ch("c1"))
-        from galaxia.agents.context.policies.tools import history
+        from galaxia.agents.context.policies.toolkit import history
         from galaxia.agents.context.interface.policy import TypeIds
         from galaxia.agents.context.store.gatherer import Store
         types = TypeIds.load(Store(conn, "s"))
-        _, turns = history.split([r for r in rows], types, self.policy.groups, tok)
+        _, turns = history.split([r for r in rows], types, self.policy.type_groups, tok)
         tasks = [Task(f"t{i}", "d", turns[i].first_row, turns[i].last_row, i + 1, i + 1, channel_id="c1")
                  for i in range(len(turns))]
         built = sections.build_sections(turns, tasks, tasks[:-2], sections.earlier_messages(tasks[:-2], turns, cfg, tok),
@@ -409,7 +409,7 @@ class ParsingTest(unittest.TestCase):
         self.assertEqual([(t["start_turn"], t["end_turn"]) for t in out], [(1, 3), (4, 7)])
 
     def test_json_after_prose_with_braces(self):
-        from galaxia.agents.context.policies.tools.answers import find_object
+        from galaxia.agents.context.policies.toolkit.answers import find_object
         text = 'My plan: group {a, b} first.\n```json\n{"tasks": [{"title": "x", ' \
                '"summary": "y", "start_turn": 1, "end_turn": 2}]}\n```'
         self.assertEqual(find_object(text, "tasks")["tasks"][0]["title"], "x")
@@ -494,10 +494,10 @@ class TokenizerTest(Base):
         # budgets use it too: a 40-character budget in characters keeps far less
         long = agent("a" * 200, 1)
         wrapped.insert("s", long, channel_id="c1")
-        from galaxia.agents.context.policies.tools import render
-        from galaxia.agents.context.policies.tools.history import turns as load
+        from galaxia.agents.context.policies.toolkit import render
+        from galaxia.agents.context.policies.toolkit.history import turns as load
         from galaxia.agents.context.interface.policy import TypeIds
-        _, turns = load(conn, TypeIds.load(conn), m.policy.groups, m.tokenizer, "c1")
+        _, turns = load(conn, TypeIds.load(conn), m.policy.type_groups, m.tokenizer, "c1")
         self.assertEqual(turns[0].entries[1].tokens, len("a" * 200))   # its text's, not its JSON's
         self.assertIn("omitted", render.fit("## t", turns[0].entries, 40, m.tokenizer))
 
@@ -765,7 +765,7 @@ class PoolTest(Base):
         self.assertEqual(texts[-1], "more")
 
     def test_describe_and_reads(self):
-        from galaxia.agents.context.policies.proactive_context_manager.db import report
+        import policy_report as report
         wrapped = codex.CodexItems(self.m)
         wrapped.bulk_load("s", PREAMBLE + conversation(8), channel_id=None)
         d = report.describe(self.m.store("s"), None)
@@ -1234,7 +1234,7 @@ class BoundaryTest(Base):
         return None if v is None else (v["new_task"], v["why"])
 
     def test_parse_verdict(self):
-        from galaxia.agents.context.policies.tools.boundary import parse_verdict
+        from galaxia.agents.context.policies.toolkit.boundary import parse_verdict
         self.assertIs(parse_verdict('{"new_task": true, "why": "x"}'), True)
         self.assertIs(parse_verdict('Sure.\n{"new_task": "false"}'), False)
         self.assertIsNone(parse_verdict("no json here"))
@@ -1360,9 +1360,9 @@ class BoundaryTest(Base):
         self.put(PREAMBLE + conversation(8) + [user("q", 50)])
         # the tool reports that it has no verdict ...
         from galaxia.agents.context.interface.policy import TypeIds
-        from galaxia.agents.context.policies.tools import boundary, history
+        from galaxia.agents.context.policies.toolkit import boundary, history
         conn = self.m.store("s")
-        _, turns = history.turns(conn, TypeIds.load(conn), self.policy.groups, self.policy.tokenizer, "c1")
+        _, turns = history.turns(conn, TypeIds.load(conn), self.policy.type_groups, self.policy.tokenizer, "c1")
         verdict, why = boundary.is_new_task(turns, [], turns, self.llm, self.cfg.boundary)
         self.assertIsNone(verdict)
         self.assertIn("no usable verdict", why)

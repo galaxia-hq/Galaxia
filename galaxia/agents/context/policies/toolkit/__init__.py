@@ -1,27 +1,23 @@
 """The context-management toolkit: what a policy composes a context from.
 
-Part of galaxia.agents.context.policies because only policies use it; the harness knows nothing
-of it, and it imports nothing of the harness (galaxia.agents.context.interface alone).
+Part of galaxia.agents.context.policies because only policies use it; the manager knows nothing of it, and it imports
+nothing of the manager (galaxia.agents.context.interface alone). A policy of one's own may use it as the built-in does.
 
-A tool computes something and returns or stores it; it decides nothing about
-what goes into a context or what runs next. Those decisions are a policy's
-(galaxia/agents/context/policies/<policy>/), which composes the tools in its own `read`, `build` and
-`check`. Nothing here imports a policy.
+A tool computes something and returns or stores it; it decides nothing about what goes into a context or what runs
+next. Those decisions are a policy's (galaxia/agents/context/policies/<policy>/), which composes the tools in its own
+`read`, `build` and `check`. Nothing here imports a policy.
 
-    groups.py        Groups: how a policy groups the event types it knows; the tools take one
-    channel.py       CHANNEL: the event property a line of work is; channel_of, of
-    poller.py        POLLER: the event property a poller's id is
-    cwd.py           CWD: the event property a working directory is; same_place
-    history.py       Entry, Turn, Task; rows, turns, split, arrange, merge,
-                     opens_turn, other_requests -- a channel's history, by type
-    tasks.py, turns.py   helpers over tasks and turns
+    history.py       Entry, Turn, Task: a channel's history, by type -- loading its rows (rows, split, turns,
+                     arrange, other_requests, opens_turn), what came in with a request (batch_start, batch_at), and
+                     helpers over turns and tasks (messages, by_turn, task_turns, full_entries, message_entries,
+                     task_tokens, locate)
+    type_groups.py   TypeGroups: how a policy groups the event types it knows; the tools take one
+    properties.py    the standard properties read off a read, a row or properties: channel_of, channel_filter,
+                     cwd_of, same_place (the Property declarations are the interface's event_types)
     answers.py       reading JSON out of a model's answer (the object with a key; (a, b) pairs)
-    sequences.py     ends_inward(): first, last, second, second-to-last, ...
-    options.py       config_from(): a policy's config from its options, models defaulting to the LLM's
-    log.py           warn(): a line to stderr
 
     segmentation.py  turns -> named tasks                     (model calls)
-    summarize.py     what each task established               (model calls)
+    summarize.py     what each task established               (model calls; RETENTION, what is kept of it)
     boundary.py      does the new message start a new task?   (a model call)
     ranking.py       earlier tasks by relevance to the work now (a model call)
                      Each declares what it is told as its own `Params` (model, effort,
@@ -29,10 +25,13 @@ what goes into a context or what runs next. Those decisions are a policy's
 
     render.py        entries and tasks as text; fitting a task into a budget   (pure)
 
-Background work is not here: a policy starts it through the `jobs` it is
-given (galaxia.agents.context.interface.Jobs), which the harness runs in a worker of its own.
+Background work is not here: a policy starts it through the `jobs` it is given (galaxia.agents.context.interface.Jobs),
+which the context side runs in a worker of its own.
 
-What a policy makes of the tools' results -- which sections, in what words;
-which tables, what is kept -- is the policy's (e.g. galaxia/agents/context/policies/proactive_context_manager/
-core/sections.py and db/tables.py). The tools return tasks, a ranking, a verdict, text.
+What a policy makes of the tools' results -- which sections, in what words; which tables, what is kept -- is the
+policy's (e.g. galaxia/agents/context/policies/proactive_context_manager/read/sections.py and tables.py). The tools
+return tasks, a ranking, a verdict, text.
+
+(galaxia.agents.context.policies.tools, the toolkit's name until step 22, still imports, for one release:
+its modules are this package's, by their old names.)
 """

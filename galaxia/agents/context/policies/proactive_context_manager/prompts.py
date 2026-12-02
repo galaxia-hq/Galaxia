@@ -2,7 +2,11 @@
 opens every context, the messages it adds during a task (messages from a stream, file-change notices, requests made in
 parallel, notes of a change of groups, left-out notes), and the history sections' own words (their overview, headings
 and notes, and where the full history is). The config's text fields (config.py) take their defaults from here, so a
-group's options can still change them; the rest is used as it is (sections.py, assembly.py)."""
+group's options can still change them; the rest is used as it is (read/sections.py, read/left_out.py).
+
+What these texts say is what every model call reads: a change to one changes running agents' contexts (and their
+prompt caches) once. Some still say "gatherer", the group's name before step 21; they are reworded on their own, not
+with a change of the code around them."""
 
 
 # ---------------------------------------------------------------- the group guide (config.gatherer_guide)
@@ -11,7 +15,7 @@ group's options can still change them; the rest is used as it is (sections.py, a
 # every read -- with or without a build -- so the agent knows from its first call what the
 # group adds to its context and where the rest is. `{db_path}` is the context database. With
 # db_hint, the database's layout follows it (sections.DB_HINT). "" = no guide.
-GATHERER_GUIDE = ("About this context, from the gatherer.\n\n"
+GROUP_GUIDE = ("About this context, from the gatherer.\n\n"
     "This session runs inside a gatherer: it puts your context together on every call, and "
     "other sessions of your group may be working with you, in parallel or before you, for the same "
     "user. Besides the conversation itself, your context may hold these messages from the "
@@ -112,7 +116,7 @@ NOTICE_COUNTED = ("{count} files in your working directory were changed on disk 
 # `{channel_column}` where its work can be read. With no build, those made
 # before the channel began are messages only while they fit within
 # all_task_tokens + parallel_index_tokens; past that, one block of the
-# newest that fit (parallel_sessions.py's `make_earlier_requests_block`).
+# newest that fit (read/parallel.py's `make_earlier_requests_block`).
 PARALLEL_MESSAGE = ("The user sent this to another session working in parallel with you:\n{text}\n\n"
     "This is how the gatherer shows you what the user asks your group's other sessions, where it arrived in "
     "your conversation. It is not addressed to you: do not answer it or take it up, and carry on with "
@@ -121,7 +125,7 @@ PARALLEL_MESSAGE = ("The user sent this to another session working in parallel w
     "{channel_column} = '{channel}'.")
 
 # The developer message shown, at its place in the history, for a change of groups that changes what this
-# session is shown (a `group` record in the verbatim part, parallel_sessions.py's `make_group_change_notes`): its own move
+# session is shown (a `group` record in the verbatim part, read/parallel.py's `make_group_change_notes`): its own move
 # (`group_moved`), or a run of other sessions' moves into (`group_joined`) or out of (`group_left`) its group.
 # `{group}` and `{was}` name the groups (the record's `name` and `was_name`, else its ids; the group's own
 # group is `group_own`); `{channels}` the sessions moved, by id. Its own move to a group of one -- an actor on its
@@ -149,14 +153,14 @@ READS_ADDED = "From now on you are also shown the work of the sessions of these 
 READS_REMOVED = ("You are no longer shown the work of the sessions of these groups, and what you were shown of "
                       "it before is no longer part of yours: {groups}.")
 
-# A left-out note (assembly.py's `stub_old_steps`): the agent steps it stands for, and where to read them.
+# A left-out note (read/left_out.py's `stub_old_steps`): the agent steps it stands for, and where to read them.
 LEFT_OUT_NOTE = ("[Agent steps were left out here to keep the context within max_context_tokens: {count} events, "
                  "{tokens} tokens{calls}. Read event rows {first}-{last} from the context database, {db_path}, if you "
                  "need them.]")
 LEFT_OUT_CALLS = "; their calls: {calls}"
 
 
-# ---------------------------------------------------------------- the history sections (sections.py)
+# ---------------------------------------------------------------- the history sections (read/sections.py)
 
 OVERVIEW_HEADER = "# How this history is organised"
 
@@ -254,7 +258,7 @@ here is worth looking for there before concluding it did not happen:
 
     sqlite3 {db_path} "SELECT e.row_id, t.name, coalesce(e.text, e.payload_json) FROM events e JOIN event_types t USING (event_type_id) WHERE e.row_id BETWEEN A AND B ORDER BY e.row_id;\""""
 
-# A database every group's sessions share (the home's one, `ag home merge`'s): how to keep to one's own. A query, not a
+# A database every group's sessions share (the home's one): how to keep to one's own. A query, not a
 # view: a view naming a column the events table does not have yet breaks a later ALTER TABLE ... RENAME.
 DB_GROUP_HINT = """
 

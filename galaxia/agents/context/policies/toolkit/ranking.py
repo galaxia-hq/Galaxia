@@ -9,8 +9,9 @@ from typing import List, Optional
 
 from galaxia.agents.context.interface import LLM
 from .answers import find_object
-from .history import Task, Turn
-from .turns import messages
+from .history import Task, Turn, messages
+from .summarize import RETENTION
+
 
 @dataclass
 class Params:
@@ -99,9 +100,9 @@ def _top_n(candidates: List[Task], cfg: Params) -> int:
 
 
 def carries(task: Task) -> str:
+    """What the task established, by what each thing applies to (summarize.RETENTION): the `[carries: ...]` note."""
     keys = []
-    for field, key in (("object_handling", "applies_to"), ("terminology", "applies_to"),
-                       ("metadata", "object"), ("carry_forward", "applies_to")):
+    for field, _, key, _ in RETENTION:
         keys += [x[key] for x in task.retention.get(field) or []]
     return f" [carries: {'; '.join(keys)}]" if keys else ""
 

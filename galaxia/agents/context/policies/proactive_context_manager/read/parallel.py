@@ -1,24 +1,13 @@
-"""Other sessions: which ones share work with this one, the requests the user made to them, their tasks, and how a
-session is told when its group changes.
+"""The group's other sessions in a session's context: the requests the user made to them, their tasks, and how a
+session is told when its group changes. Which of them it is shown is read/visibility.py's.
 
-Not every channel is shown to the others. A channel shares only with those of its GROUP: the latest `group` record
-in it (GROUP: the platform's, from the folder the actor is in) names it, and a channel with none is in the group's
-own group, "" -- so in a group where no channel has one, every channel shares with every other, as before groups.
-One in another group is seen neither by its requests, as parallel messages or in the index, nor by its tasks, ranked
-into the sections, nor counts for a join (`get_hidden_sessions`). One whose latest `role` record (ROLE: the platform's, for a
-coordinator agent) says `private` is seen by no other channel, though it sees theirs -- and one whose record lists
-groups it `reads` (a coordinator agent over several groups, in a group of its own) sees theirs too, as its own. Nor is a message the
-actors send one another (`galaxia actors`, typed into the receiver's conversation as its user's), known by its opening
-(`unshared_openings`): it is the receiver's to act on, not a request of the user's (`is_user_request`).
-
-When a channel's group changes -- a `group` record moves it, or another channel into or out of its group, since its
-last read (`has_group_changed`) -- what it is shown follows at once: the parallel requests are worked out at every read, and
-the block of requests made before it began is made again. Its sections, made from the build it uses, are built again
-at that read, which waits for it as for a join (`rebuild_for_new_group`): a `regrouped` build, for a channel with a build of its
-own, adopted mid-turn and whatever its size; a `join` again, for one whose context came from a join or that has
-none. Its parallel mark moves up with it, so a joined channel's past requests come in the index, not one by one.
-A short message says what changed, at the record's place (`make_group_change_notes`). A record with no channel -- a stream
-message, an app's -- that names a group (its payload's `group`) is shown only to that group's channels (`get_visible_events`).
+When a channel's group changes (visibility.py's `has_group_changed`), what it is shown follows at once: the parallel
+requests are worked out at every read, and the block of requests made before it began is made again. Its sections,
+made from the build it uses, are built again at that read, which waits for it as for a join (build/builds.py's
+`rebuild_for_new_group`): a `regrouped` build, for a channel with a build of its own, adopted mid-turn and whatever its
+size; a `join` again, for one whose context came from a join or that has none. Its parallel mark moves up with it, so
+a joined channel's past requests come in the index, not one by one. A short message says what changed, at the
+record's place (`make_group_change_notes`).
 
 Each request the user made to another channel since the build in
 use (since the start, before one) is a developer message (`parallel_message`)
@@ -37,117 +26,19 @@ after a build's mark."""
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.context.interface import Row, event_text, property_column
-from galaxia.agents.context.interface.event_types import ALONE, GROUP, ROLE
+from galaxia.agents.context.interface import event_text, property_column
+from galaxia.agents.context.interface.event_types import ALONE, CHANNEL, GROUP, ROLE
 from galaxia.agents.context.interface.policy import TypeIds
-from galaxia.agents.context.policies.tools import channel, history
-from galaxia.agents.context.policies.tools import tasks as tasks_tool
-from galaxia.agents.context.policies.tools.channel import CHANNEL, channel_of
-from ..db import tables
-from ..db.tables import GROUP_CHANGE, PARALLEL_BEFORE, PARALLEL_REQUEST
+from galaxia.agents.context.policies.toolkit import history
+from galaxia.agents.context.policies.toolkit.properties import channel_filter, channel_of
+from .. import tables
 from . import sections
-
-# ROLE: a channel's role, as the agent layer records it: {role, private} (`get_hidden_sessions`); GROUP: a channel's
-# group, as it records it: {group, ...} (`get_hidden_sessions`), each record an id of its own, naming its channel: a
-# read returns an id once, where it was first stored, whatever its channel (the catalog's; the policy's `reads`)
-OPENING_CHARS = 600             # how far into a message its opening is looked for, past a harness's wrapper (`is_user_request`)
+from .messages import GROUP_CHANGE, PARALLEL_BEFORE, PARALLEL_REQUEST, make_message
+from .visibility import Visibility, get_groups_read
 
 
-def get_groups_read(payload: dict) -> frozenset:
-    """The groups a `role` record says its channel reads (`reads`: a coordinator agent's over several groups)."""
-    listed = payload.get("reads") if isinstance(payload, dict) else None
-    return frozenset(str(group) for group in listed if group) if isinstance(listed, list) else frozenset()
-
-
-class HiddenSessions:
-    """The channels one channel is not shown (`in`): the private ones (`private`, a set), and those of another group
-    than its own (`own`) and those it `reads` (a set of groups, its role record's): a channel's group is `groups'` for
-    it, "" (its gatherer's own) when it has none."""
-
-    def __init__(self, private: set, groups: Dict[str, str], own: str, reads: frozenset = frozenset()):
-        self.private, self.groups, self.own, self.reads = private, groups, own, frozenset(reads)
-
-    def is_shown_group(self, group) -> bool:
-        """Whether the channels of `group` are shown: its own group, or one it reads."""
-        return group == self.own or group in self.reads
-
-    def is_in_shown_group(self, channel_id) -> bool:
-        """Whether `channel_id` is in a group shown, private or not."""
-        return self.is_shown_group(self.groups.get(channel_id, ""))
-
-    def __contains__(self, channel_id) -> bool:
-        return channel_id in self.private or not self.is_in_shown_group(channel_id)
-
-
-class ParallelSessions:
-
-    def get_hidden_sessions(self, conn, types: TypeIds, channel_id) -> HiddenSessions:
-        """The channels `channel_id` is not shown (`in`): those whose latest ROLE record says `private`, and those of
-        another group than its own -- a channel's group the latest GROUP record in it names, "" without one."""
-        private: Dict[str, bool] = {}
-        reads: Dict[str, frozenset] = {}
-        group: Dict[str, str] = {}
-        role_ids = types.of(ROLE)
-        for row in conn.rows(0, types.of(ROLE, GROUP)):
-            row_channel = channel_of(row)
-            if row_channel is None or not isinstance(row.payload, dict):
-                continue
-            if row.type.id in role_ids:
-                private[row_channel] = bool(row.payload.get("private"))
-                reads[row_channel] = get_groups_read(row.payload)
-            else:
-                group[row_channel] = str(row.payload.get("group") or "")
-        return HiddenSessions({session for session, is_private in private.items() if is_private}, group, group.get(channel_id, ""),
-                      reads.get(channel_id, frozenset()))
-
-    def has_group_changed(self, conn, types: TypeIds, channel_id, since_row: int) -> bool:
-        """Whether what the channel is shown changed groups after `since_row`: a GROUP record stored since moved a
-        channel from one group to another (its `was` given, and not its `group`) -- this one, or another into or out
-        of this one's group. A first record (no `was`: an actor starting) changes nothing of the others': its
-        requests come to them as any new session's do."""
-        group_moves, role_ids = [], types.of(ROLE)
-        for row in conn.rows(since_row, types.of(GROUP, ROLE)):
-            payload = row.payload if isinstance(row.payload, dict) else {}
-            if row.type.id in role_ids:
-                if channel_of(row) == channel_id and "reads" in payload:
-                    return True                       # the groups it reads changed (the platform writes them so)
-            elif "was" in payload and str(payload.get("group") or "") != str(payload.get("was") or ""):
-                group_moves.append((channel_of(row), str(payload.get("group") or ""), str(payload.get("was") or "")))
-        if not group_moves:
-            return False
-        hidden = self.get_hidden_sessions(conn, types, channel_id)
-        return any(moved == channel_id or hidden.is_shown_group(group) or hidden.is_shown_group(was) for moved, group, was in group_moves)
-
-    def get_groups_read_before(self, conn, types: TypeIds, channel_id, row_id: int) -> frozenset:
-        """The groups the channel read before the row `row_id`: its latest `role` record before it's."""
-        groups_read = frozenset()
-        for row in conn.rows(0, types.of(ROLE)):
-            if row.row_id >= row_id:
-                break
-            if channel_of(row) == channel_id and isinstance(row.payload, dict):
-                groups_read = get_groups_read(row.payload)
-        return groups_read
-
-    def is_user_request(self, row: Row) -> bool:
-        """Whether another channel's user message is shown to this one as its user's request: not a message the actors
-        sent each other, which opens a line with one of `unshared_openings` -- at its start, or past the wrapper its
-        harness put round it (a mid-turn note, a paste's tags)."""
-        openings = self.config.unshared_openings
-        if not openings:
-            return True
-        head = (event_text(row) or "")[:OPENING_CHARS]
-        return not any(line.lstrip().startswith(openings) for line in head.split("\n"))
-
-    def get_visible_events(self, conn, types: TypeIds, channel_id, verbatim_start: int, name: str) -> list:
-        """The events of type `name` the channel can see from `verbatim_start` on -- the
-        verbatim part of the context; those a build has condensed past are
-        not looked at -- in row order."""
-        rows = conn.rows(after_row=max(verbatim_start - 1, 0), match=channel.of(channel_id), type_ids=types.of(name))
-        if not any(channel_of(row) is None and isinstance(row.payload, dict) and "group" in row.payload for row in rows):
-            return rows
-        hidden = self.get_hidden_sessions(conn, types, channel_id)        # a record with no channel, for one group: its channels'
-        return [row for row in rows if channel_of(row) is not None or not isinstance(row.payload, dict)
-                or hidden.is_shown_group(str(row.payload.get("group", hidden.own) or ""))]
+class ParallelSessions(Visibility):
+    """A part of ProactiveContextManager (policy.py): the other sessions' work, shown."""
 
     def make_group_change_notes(self, conn, types: TypeIds, channel_id, verbatim_start: int) -> List[tuple]:
         """("made", row_id, item, (made_id, tokens)) for each change of groups in the verbatim part that changed what
@@ -204,7 +95,7 @@ class ParallelSessions:
         for row_id, kind, what in notes:
             text = what if kind == "moved" else (config.group_joined if kind == "joined" else config.group_left).format(
                 channels=", ".join(what))
-            made_id, item, tokens = tables.make_message(conn, self.format, self.tokenizer, channel_id, text, GROUP_CHANGE, f"group {row_id}")
+            made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, text, GROUP_CHANGE, f"group {row_id}")
             out.append(("made", row_id, item, (made_id, tokens)))
         return out
 
@@ -219,10 +110,10 @@ class ParallelSessions:
                 break
             if other == channel_id or other is None or other in hidden:
                 continue
-            _, turns = history.split(history.rows(conn, types, self.groups, other), types, self.groups, self.tokenizer)
+            _, turns = history.split(history.rows(conn, types, self.type_groups, other), types, self.type_groups, self.tokenizer)
             tables.apply_cleaned_texts(conn, [turn.entries[0] for turn in turns])
             turns_by_channel[other] = turns
-            tasks_found += tasks_tool.locate(tables.get_own_tasks(conn, other), turns)
+            tasks_found += history.locate(tables.get_own_tasks(conn, other), turns)
         return tasks_found, turns_by_channel
 
     # ---- the user's requests to the other sessions
@@ -236,11 +127,11 @@ class ParallelSessions:
         """(made_id, item, tokens, its row id) for each user message stored in
         another channel after `after_row`, oldest first."""
         out, hidden = [], self.get_hidden_sessions(conn, types, channel_id)
-        for row in conn.rows(after_row, types.of(*self.groups.user), differ=channel.of(channel_id)):
+        for row in conn.rows(after_row, types.of(*self.type_groups.user), differ=channel_filter(channel_id)):
             other = channel_of(row)
             if other is None or other == channel_id or other in hidden or not self.is_user_request(row):
                 continue
-            made_id, item, tokens = tables.make_message(conn, self.format, self.tokenizer, channel_id, self.get_parallel_request_text(conn, other, event_text(row) or ""),
+            made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, self.get_parallel_request_text(conn, other, event_text(row) or ""),
                                               PARALLEL_REQUEST, f"request {row.row_id}")
             out.append((made_id, item, tokens, row.row_id))
         return out
@@ -256,9 +147,9 @@ class ParallelSessions:
         thinking block counts, and the model reads it, only after the history it was written in, so
         a request put before them would leave out all the turn's thinking so far."""
         own_rows = [row for row in rows if channel_of(row) == channel_id]
-        user_message_rows = [row.row_id for row in own_rows if history.opens_turn(row, types, self.groups)]
+        user_message_rows = [row.row_id for row in own_rows if history.opens_turn(row, types, self.type_groups)]
         latest_request_row = user_message_rows[-1] if user_message_rows else None
-        steps = types.of(*self.groups.messages, *self.groups.tools, *self.groups.verbatim)
+        steps = types.of(*self.type_groups.messages, *self.type_groups.tools, *self.type_groups.verbatim)
         if latest_request_row is not None and any(row.row_id > latest_request_row and row.type.id in steps for row in own_rows):
             latest_request_row = None                                # mid-turn: a new one goes at the end
         came_before, came_after = self.get_last_read_positions(conn, channel_id)
@@ -280,7 +171,7 @@ class ParallelSessions:
         the second for one shown last, with no row after it (shown mid-turn, at the end). Every request
         since the build's mark is shown on every read, so the last read has each one shown before, in
         its place."""
-        last_read = conn.last_read(channel.of(channel_id))
+        last_read = conn.last_read(channel_filter(channel_id))
         refs = last_read["refs"] if last_read else []
         made_ids = [ref.made_id for ref in refs if ref.made_id is not None]
         if not made_ids:
@@ -310,7 +201,7 @@ class ParallelSessions:
         start = next((row.row_id for row in rows if channel_of(row) == channel_id), None)
         if start is None:
             return [], 0
-        last_read = conn.last_read(channel.of(channel_id))
+        last_read = conn.last_read(channel_filter(channel_id))
         if last_read and tables.get_basis(last_read) is None:
             made_ids = [ref.made_id for ref in last_read["refs"] if ref.made_id is not None]
             kept = [(made_id, item, tokens) for made_id, (name, item, tokens) in conn.made_items(made_ids).items()
@@ -318,7 +209,7 @@ class ParallelSessions:
             if kept and not self.has_group_changed(conn, types, channel_id, last_read.get("row_id") or 0):
                 return kept[:1], start
         hidden = self.get_hidden_sessions(conn, types, channel_id)
-        earlier_requests = [(other_channel, entry) for other_channel, entry in history.other_requests(conn, types, self.groups, self.tokenizer, channel_id,
+        earlier_requests = [(other_channel, entry) for other_channel, entry in history.other_requests(conn, types, self.type_groups, self.tokenizer, channel_id,
                                                             keep=lambda row: channel_of(row) not in hidden and self.is_user_request(row))
                   if entry.row_id < start]
         budget, used = config.all_task_tokens + config.parallel_index_tokens, 0
@@ -329,6 +220,6 @@ class ParallelSessions:
         else:
             return [], 0                                  # they fit: each a message, as always
         tables.apply_cleaned_texts(conn, [entry for _, entry in earlier_requests])
-        made_id, item, tokens = tables.make_message(conn, self.format, self.tokenizer, channel_id, sections.requests_before(earlier_requests, budget, self.tokenizer),
+        made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, sections.requests_before(earlier_requests, budget, self.tokenizer),
                                           PARALLEL_BEFORE, f"requests before {start}")
         return [(made_id, item, tokens)], start

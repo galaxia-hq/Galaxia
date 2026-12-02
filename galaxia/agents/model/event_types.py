@@ -3,8 +3,8 @@ type of event the agent layer writes to the log or reads from it, and of the pro
 adaptors, the hooks, the runtime, the reducer, the view and the built-in policy name them from here; the policy
 interface re-exports it (galaxia.agents.context.interface.event_types), and pi's and opencode's TypeScript adaptors import a copy
 generated from it (`python -m galaxia.agents.model.event_types --ts`: harnesses/event_types.gen.ts, which
-tests/test_event_types.py holds to this). Names only -- what a type's events hold is said beside each, and its
-declaration (`EventType`, with the properties a policy keys on) is the policy's, as ag stores it. Standard library only.
+tests/test_event_types.py holds to this). Names only -- what a type's events hold is said beside each; the standard
+types' declarations (`EventType`, with the properties a policy keys on) are standard_types.py's. Standard library only.
 
     CONVERSATION      what an agent and its model say: what a policy builds a context from, and Chat shows as it
     TOLD              what an agent is told from outside its conversation (a context source's), kept in its channel

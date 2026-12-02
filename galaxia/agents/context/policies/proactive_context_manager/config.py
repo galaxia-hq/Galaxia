@@ -2,24 +2,28 @@
 the budgets of its sections, the models the tools call, and how a stream
 message, a request made in another channel and an environment update are shown
 (`message`, `parallel_message`, `notice`), and the guide that opens every
-context (`gatherer_guide`). The models default to the LLM's own
-(`llm.model`, see tools/options.py).
+context (`gatherer_guide`). A policy's config is made from its options (the
+catalog's, then the group's: `from_options`), the models defaulting to the
+LLM's own (`llm.model`).
 
 The tools declare what they are told as their own `Params`
-(`tools/segmentation.Params`, ...); the properties at the end build those
+(`toolkit/segmentation.Params`, ...); the properties at the end build those
 from the flat fields here, so one config states everything and the tools
 know nothing of it.
 """
 
-from dataclasses import dataclass, field, replace
-from typing import Tuple
+from dataclasses import dataclass, field, fields, replace
+from typing import Optional, Tuple
 
-from ..tools import boundary as boundary_tool
-from ..tools import ranking as ranking_tool
-from ..tools import segmentation as segmentation_tool
-from ..tools import summarize as summarize_tool
-from ..tools.groups import Groups
-from .core import prompts
+from ..toolkit import boundary as boundary_tool
+from ..toolkit import ranking as ranking_tool
+from ..toolkit import segmentation as segmentation_tool
+from ..toolkit import summarize as summarize_tool
+from ..toolkit.type_groups import TypeGroups
+from . import prompts
+
+#: The per-task models, which default to the LLM's own (`from_options`).
+MODELS = ("segment_model", "rank_model", "boundary_model")
 
 
 @dataclass
@@ -28,13 +32,13 @@ class ProactiveContextManagerConfig:
     # (its verbatim events since the cut, with the notices, stream messages and other
     # channels' requests among them), the history's preamble, the sections' overview, and
     # what the harness sends besides the context (its system prompt and tools) -- is at most
-    # max_context_tokens, as the provider counts it (utils/tokens.py's `get_provider_count`: ag's counts, which the
+    # max_context_tokens, as the provider counts it (limits.py's `get_provider_count`: our counts, which the
     # hooks replace by the provider's, scaled by how far the provider's count of the channel's last call
     # ran over them): above it, on any read, a build is started, waited for, and cuts
     # the running task so the context is below it again. At a user message, X being that size:
     #     X <  min_context_tokens   no build
     #     min <= X                  ask the model whether this message starts a new
-    #                               task (tools/boundary.py); build if so
+    #                               task (toolkit/boundary.py); build if so
     # A build whose context would still be over the limit cuts the running task after its
     # last event: all of it so far becomes "This task so far" (keep_so_far_tokens), and
     # only what comes after is verbatim. What the budgets (below) leave under the limit
@@ -46,7 +50,7 @@ class ProactiveContextManagerConfig:
     # call's channel to harness_limit_fraction of it, unless the group's options set
     # max_context_tokens; below the default, the budgets and min_context_tokens shrink with
     # it in proportion (`within_limit`). The fraction leaves room for one step's growth: the
-    # harness checks its limit right after an answer, before ag's next read can act.
+    # harness checks its limit right after an answer, before the next read can act.
     min_context_tokens: int = 15000
     max_context_tokens: int = 200000
     harness_limit_fraction: float = 0.9
@@ -102,14 +106,15 @@ class ProactiveContextManagerConfig:
     boundary_effort: str = "low"
     boundary_timeout: int = 60
 
-    # Events: how the policy groups the event types it works from (tools/groups.py).
-    groups: Groups = field(default_factory=Groups)
+    # Events: how the policy groups the event types it works from (toolkit/type_groups.py).
+    type_groups: TypeGroups = field(default_factory=TypeGroups)
 
     # Tell the agent where its full history is (in the group guide, below).
     db_hint: bool = True
 
-    # The text of each, and what it says, is in core/prompts.py.
-    gatherer_guide: str = prompts.GATHERER_GUIDE
+    # The text of each, and what it says, is in prompts.py. (`gatherer_guide`: the field's name, which a group's
+    # options may set, kept.)
+    gatherer_guide: str = prompts.GROUP_GUIDE
 
     message: str = prompts.STREAM_MESSAGE
 
@@ -131,9 +136,9 @@ class ProactiveContextManagerConfig:
     reads_removed: str = prompts.READS_REMOVED
 
     # A user message of another channel that opens a line, in its first characters, with one of these is not
-    # shown to this one (core/parallel_sessions.py's `is_user_request`): a message the actors of the group sent each other through the
-    # platform (`galaxia actors`, the envelopes the platform wraps them in), the receiver's to act on, not a request of the
-    # user's. () = every one shown.
+    # shown to this one (read/visibility.py's `is_user_request`): a message the actors of the group sent each other
+    # through the platform (`galaxia actors`, the envelopes the platform wraps them in), the receiver's to act on, not a
+    # request of the user's. () = every one shown. (The words of before step 21 are kept: old conversations have them.)
     unshared_openings: Tuple[str, ...] = ("Message from the coordinator agent", "Message from the gatherer agent", "Message from actor ",
                                           "Update (you asked with `galaxia actors when`",
                                           "Update (you asked with `ag actors when`")   # (an update from before step 21)
@@ -150,6 +155,24 @@ class ProactiveContextManagerConfig:
                 f"min_context_tokens={self.min_context_tokens} is not under max_context_tokens="
                 f"{self.max_context_tokens}: the context never reaches it, so the policy would never check "
                 f"whether a user message starts a new task")
+
+    @classmethod
+    def from_options(cls, options: Optional[dict], llm=None) -> "ProactiveContextManagerConfig":
+        """The config `options` make (the catalog's, then the group's), the per-task models (MODELS) defaulting to
+        `llm.model`. Raises ValueError on an option it has no field for."""
+        options = dict(options or {})
+        names = {f.name for f in fields(cls)}
+        unknown = sorted(set(options) - names)
+        if unknown:
+            raise ValueError(f"{cls.__name__} has no {', '.join(unknown)}")
+        model = getattr(llm, "model", None)
+        base = {m: model for m in MODELS if m in names} if model else {}
+        return cls(**{**base, **options})
+
+    @property
+    def groups(self) -> TypeGroups:
+        """`type_groups`, by its name before step 22 (kept for one release)."""
+        return self.type_groups
 
     @property
     def section_budgets(self) -> int:

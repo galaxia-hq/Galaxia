@@ -21,7 +21,7 @@ from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
-from galaxia.agents.context.policies.proactive_context_manager.db import tables  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from application_layer.server import livedocs, saved, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.coordination import actors as coordination

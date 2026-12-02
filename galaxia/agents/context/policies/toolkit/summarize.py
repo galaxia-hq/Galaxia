@@ -5,6 +5,10 @@ instructions the user set there -- most tasks establish nothing -- and each of
 the task's user messages, verbatim but with its boilerplate removed (the wrapper
 a harness or template puts around every request), for showing the requests
 without the repeated scaffolding.
+
+What a task established is kept as RETENTION says, one table that every reader of it goes by: how the model's
+answer is read (`parse_retention`), the lines a task's header shows (render.task_header) and what ranking says it
+carries (ranking.carries).
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -12,9 +16,10 @@ from dataclasses import dataclass
 from typing import List
 
 from galaxia.agents.context.interface import LLM
-from .groups import AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT
+from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT
 from .answers import find_object, pairs
 from .history import Task, Turn
+
 
 @dataclass
 class Params:
@@ -25,7 +30,13 @@ class Params:
     timeout: int = 900
 
 
-FIELDS = ("object_handling", "terminology", "metadata", "carry_forward")
+#: What a task ESTABLISHED, one row a kind, in the order kept: (its field in a task's `retention`, the label a task's
+#: header shows it by, the key naming what it applies to, the key holding what it says).
+RETENTION = (("object_handling", "handling", "applies_to", "spec"),
+             ("terminology", "term", "applies_to", "spec"),
+             ("metadata", "about", "object", "value"),
+             ("carry_forward", "standing", "applies_to", "spec"))
+FIELDS = tuple(field for field, _, _, _ in RETENTION)
 CLEANED = "cleaned_user_messages"        # [{"turn": <turn index>, "text": <the message, cleaned>}]
 
 SUMMARIZE_PROMPT = """\
@@ -170,10 +181,7 @@ def parse_retention(text: str) -> dict:
     data = next((d for d in (find_object(text, f) for f in (*FIELDS, CLEANED)) if d is not None), None)
     if data is None:
         return empty
-    return {"object_handling": pairs(data.get("object_handling"), "applies_to", "spec"),
-            "terminology": pairs(data.get("terminology"), "applies_to", "spec"),
-            "metadata": pairs(data.get("metadata"), "object", "value"),
-            "carry_forward": pairs(data.get("carry_forward"), "applies_to", "spec"),
+    return {**{field: pairs(data.get(field), key, value) for field, _, key, value in RETENTION},
             CLEANED: cleaned_messages(data.get(CLEANED))}
 
 

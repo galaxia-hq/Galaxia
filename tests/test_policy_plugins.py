@@ -23,16 +23,16 @@ from galaxia.core import home as homes  # noqa: E402
 
 PY = sys.executable
 
-#: A policy of the user's own: the interface alone, nothing else of Galaxia's (the event types by the catalog's names).
+#: A policy of the user's own: the interface alone, nothing else of Galaxia's (the standard event types, the interface's).
 POLICY = textwrap.dedent('''
-    from galaxia.agents.context.interface import Context, EventType, Policy, Property, Ref
-    from galaxia.agents.context.interface import event_types as catalog
+    from galaxia.agents.context.interface import Context, Policy, Ref
+    from galaxia.agents.context.interface.event_types import EVENT_TYPES
 
 
     class NewestFirst(Policy):
         """The conversation newest first: an order no built-in policy reads it in."""
         name = "newest_first"
-        event_types = [EventType(n, (Property(catalog.CHANNEL, False, True),)) for n in catalog.CONVERSATION]
+        event_types = EVENT_TYPES               # what the adaptors and context sources emit
 
         def __init__(self, format=None, options=None):
             self.format, self.options = format, dict(options or {})

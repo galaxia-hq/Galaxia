@@ -2,7 +2,7 @@
 loaded. Pure: no model calls, no database. The headings, the overview the
 model reads, the database hint and the order of the sections are this
 policy's; the rendering of entries and tasks it uses is the toolkit's
-(`ag_policies/tools/render.py`).
+(`toolkit/render.py`).
 
 With tasks T1..Tn, the last one, Tn, is still running and stays in the
 context verbatim -- unless a build cut it, when its steps before the cut are
@@ -25,11 +25,11 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from galaxia.agents.context.interface import Tokenizer, property_column
-from galaxia.agents.context.policies.tools.channel import CHANNEL
+from galaxia.agents.context.interface.event_types import CHANNEL
+from galaxia.agents.context.policies.toolkit.history import Entry, Task, Turn
+from galaxia.agents.context.policies.toolkit.render import fit, fit_task, label, render_messages
 from ..config import ProactiveContextManagerConfig
-from galaxia.agents.context.policies.tools.history import Entry, Task, Turn
-from galaxia.agents.context.policies.tools.render import fit, fit_task, label, render_messages
-from .prompts import (BEFORE_HEADER, BEFORE_NOTE, BEFORE_OMITTED, CLIPPED, DB_GROUPS_HINT, DB_GROUP_HINT, DB_HINT,
+from ..prompts import (BEFORE_HEADER, BEFORE_NOTE, BEFORE_OMITTED, CLIPPED, DB_GROUPS_HINT, DB_GROUP_HINT, DB_HINT,
                       EARLIER_HEADER, FROM_PARALLEL, INDEX_HEADER, JOINED_OPENING, OPENING, OVERVIEW, OVERVIEW_HEADER,
                       PREVIOUS_HEADER, RELATED_HEADER, REQUESTS_HEADER, REQUESTS_INTRO, REQUESTS_OMITTED, SO_FAR_HEADER,
                       SO_FAR_NOTE)
@@ -175,9 +175,9 @@ def clip(text: str, budget: int, tokenizer: Tokenizer) -> str:
 # definition, a convention, a correction -- binds here too, so each context
 # carries the other channels' requests: in the index, up to the build
 # (`index_block`); those that arrived since are shown in place, before the
-# channel's latest request, or mid-turn after its latest step (parallel_sessions.py's
+# channel's latest request, or mid-turn after its latest step (parallel.py's
 # `make_parallel_requests`, `get_request_positions`). The requests
-# themselves come from `tools/history.other_requests`.
+# themselves come from `toolkit/history.other_requests`.
 
 
 def _line(entry: Entry) -> str:

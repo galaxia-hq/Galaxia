@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.context.interface import FORMAT, Event, EventType  # noqa: E402,F401 - FORMAT for the tests
 from galaxia.agents.harnesses.codex import adaptor as codex_format  # noqa: E402
-from galaxia.agents.context.policies.tools.channel import CHANNEL_PROPERTY  # noqa: E402
+from galaxia.agents.context.interface.event_types import CHANNEL_PROPERTY  # noqa: E402
 from channels import ch, on  # noqa: E402
 
 item_id = codex_format.item_id

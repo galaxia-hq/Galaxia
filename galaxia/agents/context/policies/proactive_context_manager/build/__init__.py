@@ -1,6 +1,8 @@
-"""What the context management runs on, and nothing of what it decides.
+"""What the policy builds in the background, and when.
 
-    tokens.py   counting tokens as the provider does, and the harness's own limit
-    jobs.py     running builds and checks in the background: claiming one, starting the worker, waiting for it,
-                and what a failed one leaves behind
+    builds.py   what gets built, and when: what a read starts (`start_due_work`, `rebuild_for_new_group`), and the
+                worker's two jobs -- `build` (tasks, their summaries, a ranking of earlier ones) and `check` (does a
+                user message start a new task?)
+    jobs.py     running them: claiming a build (a session has one at a time), starting the worker, waiting for it, a
+                build asked for from outside a read, and what a failed job leaves behind
 """

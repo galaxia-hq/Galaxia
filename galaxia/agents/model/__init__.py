@@ -14,6 +14,9 @@ data), which the view and api/local map these to and from. A module per concept:
     records        what an agent's records say beside the reducer, as the store reads them (Reply, HungUp, TakenBack,
                    NewestRead, Typed)
     event_types    every event type and property the agent layer writes or reads
+    type_declaration  how an event type is declared: its Propertys and the EventType (the policy interface's)
+    standard_types the standard event types, declared: the eight a policy registers to take what the adaptors and
+                   the context sources emit (EVENT_TYPES), and the channel, cwd and source properties they carry
     state          an agent's state: StatusCode, Ask, Failing, BackgroundTask, ContextSize, and the reducer's AgentState
                    with its Memory; what a state says (SAYS) and a change of it (StateChanged)
     status         the home's words for a status (the page's)

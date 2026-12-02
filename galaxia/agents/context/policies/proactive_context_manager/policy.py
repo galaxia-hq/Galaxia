@@ -2,109 +2,116 @@
 background, aware of what happens outside the conversation and of the
 requests the user makes to the session's other channels.
 
-Every context opens, after the harness's own set-up, with the GATHERER GUIDE
-(`gatherer_guide`, `sections.guide`): what ag adds to the context -- the sections, the
-parallel requests, notices, stream messages, left-out notes -- and where the full history
-is. On every read, with or without a build; one made item, the same while its text is.
+Every context opens, after the harness's own set-up, with the GROUP GUIDE (prompts.py's GROUP_GUIDE, the config's
+`gatherer_guide`, `read/sections.guide`): what the policy adds to the context -- the sections, the parallel requests,
+notices, stream messages, left-out notes -- and where the full history is. On every read, with or without a build;
+one made item, the same while its text is.
 
-The package, in three folders beside this file:
+Its entry points, each a method of the class below, and who calls each when:
 
-    core/    the context management itself: assembly.py (one read), summaries.py (what gets summarized, and
-             when), sections.py, parallel_sessions.py, external_events.py and prompts.py
-    utils/   what it runs on: tokens.py (counting as the provider does), jobs.py (background work)
-    db/      what it keeps: tables.py, report.py
+| entry point | called by | when | done by |
+|---|---|---|---|
+| `init(store)` | the manager | it first opens a group's database in a process | tables.py's `create` |
+| `read(store, read)` | the manager: every model call's read (and, read only, a side call's: `context_only`, its `jobs` None) | before every model call | read/assembly.py's `read_context` |
+| `request_build(store, read, why, ...)` | the manager: `compacted` (COMPACTION, waited for), `requested` (READER: the History view) | the harness compacted its own history; a reader wants the analysis brought up to date | build/jobs.py's `start_requested_build` |
+| `bulk_loaded(store, gatherer_id, properties)` | `Manager.bulk_load` | a whole recorded history stored at once | a build of it, now (build/builds.py's `build_job`) |
+| `build(gatherer_id, properties, build_id)` | the background worker, by its name (`jobs.start(..., "build", ...)`) | a build a read, a check or a request claimed | build/builds.py's `build_job` |
+| `check(gatherer_id, properties, row_id)` | the background worker, by its name (`jobs.start(..., "check", ...)`) | a user message a read asks about: does it start a new task? | build/builds.py's `check_job` |
 
-and config.py (what can be tuned) and events.py (the event types it expects).
+The parts are classes this one is made of (mixins), each a module of the package; their methods run on the policy and
+share what it holds, which nothing else touches:
+
+| attribute | what it is | set by |
+|---|---|---|
+| `config` | the ProactiveContextManagerConfig in force: the group's, or for one read or build the one a harness's limit makes (`use_limit`, limits.py) | the constructor; `use_limit` while a read or a build runs |
+| `max_given` | the group set max_context_tokens: no harness's limit wins | the constructor |
+| `drift` | how far the provider counted over the policy on the channel's last call (limits.py) | each read and each build |
+| `format`, `llm`, `tokenizer`, `jobs` | what the home gives it (`jobs` None: no background work) | the constructor (the manager sets `tokenizer` when not given) |
+| `gatherers` | opens a group's store outside a read (the interface's `Gatherers`) | the manager |
+| `type_groups` | how it groups the event types (the config's) | -- |
+| `last_tokens` | the last read's own size, as its Context's `tokens` | each read |
+
+A policy object is made for each request the server answers, and for each job the worker runs: no other thread
+reads its config meanwhile.
+
+The package:
+
+    policy.py       this: the entry points
+    config.py       ProactiveContextManagerConfig: what can be tuned, and the config from options
+    prompts.py      every text the agent reads
+    tables.py       its tables (tasks, cleaned_messages, _builds, _boundaries) and their operations
+    limits.py       counting tokens as the provider does, and the harness's own limit
+    events.py       the event types it registers: the standard ones (the interface's), and the outside types' builders
+    read/           one read: assembly.py, adoption.py, left_out.py, sections.py, visibility.py, parallel.py,
+                    external_events.py, messages.py
+    build/          what it builds in the background: builds.py (what, and when), jobs.py (running them)
 """
 
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from galaxia.agents.context.interface import LLM, Format, Tokenizer
-from galaxia.agents.context.interface.event_types import GROUP, ROLE
-from galaxia.agents.context.interface.policy import Context, Policy, Read, TypeIds
-from galaxia.agents.context.policies.tools import channel, history
-from galaxia.agents.context.policies.tools.channel import channel_of
-from galaxia.agents.context.policies.tools.options import config_from
+from galaxia.agents.context.interface.event_types import EVENT_TYPES, GROUP, ROLE
+from galaxia.agents.context.interface.policy import Context, Policy, Read
+from galaxia.agents.context.policies.toolkit.properties import channel_of
+from galaxia.agents.context.policies.toolkit.type_groups import TypeGroups
+from . import tables
 from .config import ProactiveContextManagerConfig
-from .core.assembly import Assembly, Draft
-from .db import tables
-from .events import EVENT_TYPES
+from .read.assembly import Assembly
 
 
 class ProactiveContextManager(Assembly, Policy):
-    """The policy: its parts' methods (core/assembly.py's `Assembly` takes in every other part), then `Policy`'s
-    defaults for whatever no part defines (hence `Policy` last)."""
+    """The policy: its parts' methods (read/assembly.py's `Assembly` takes in every other part), then `Policy`'s
+    defaults for whatever no part defines (hence `Policy` last). Its entry points are listed here, each handing over
+    to the part that does it (the module's table)."""
 
     name = "proactive_context_manager"
-    event_types = EVENT_TYPES           # events.py
-    reads = (GROUP, ROLE)               # the agent layer's records of each agent's group and role (parallel_sessions.py)
+    event_types = EVENT_TYPES           # the standard types (the interface's event_types), their order their ids
+    reads = (GROUP, ROLE)               # the agent layer's records of each agent's group and role (read/visibility.py)
 
     def __init__(self, format: Format, llm: LLM, config: Optional[ProactiveContextManagerConfig] = None,
-                 tokenizer: Optional[Tokenizer] = None, gatherers=None, jobs=None, log=None,
-                 options: Optional[dict] = None):
+                 tokenizer: Optional[Tokenizer] = None, jobs=None, options: Optional[dict] = None):
         self.tokenizer = tokenizer                  # None: the manager's
-        self.gatherers, self.jobs = gatherers, jobs         # Gatherers, Jobs (galaxia.agents.context.interface.store); jobs None: no background work
-        if log is not None:
-            self.log = log
+        self.jobs = jobs                            # Jobs (galaxia.agents.context.interface.store); None: no background work
         self.format = format
         self.llm = llm
-        self.config = config or config_from(ProactiveContextManagerConfig, options, llm)
+        self.config = config or ProactiveContextManagerConfig.from_options(options, llm)
         # a max_context_tokens of the group's own (or a whole config) wins over a harness's limit
         self.max_given = config is not None or "max_context_tokens" in (options or {})
         self._limited: Dict[int, ProactiveContextManagerConfig] = {}
         self.drift = 1.0                            # get_provider_count's, set for each read and each build
 
     @property
-    def groups(self):
-        return self.config.groups
+    def type_groups(self) -> TypeGroups:
+        return self.config.type_groups
+
+    @property
+    def groups(self) -> TypeGroups:
+        """`type_groups`, by its name before step 22 (kept for one release)."""
+        return self.type_groups
+
+    # ---- the entry points (the module's table)
 
     def init(self, conn) -> None:
-        """`tasks`, `_builds` and `_boundaries` (tables.py), if absent."""
+        """`tasks`, `cleaned_messages`, `_builds` and `_boundaries` (tables.py), if absent."""
         tables.create(conn)
 
-    def append(self, conn, db: str, offset: int) -> None:
-        """Another gatherer's tables appended (Policy.append; tables.append)."""
-        tables.append(conn, db, offset)
-
     def read(self, conn, read: Read) -> Context:
-        """The context for the channel's next model call: the sectioned
-        context, with the stream messages of the verbatim part shown where
-        they arrived, and a notice for every environment update the
-        verbatim part refers to. Within the harness's own limit, when the
-        call states one (`use_limit`)."""
-        with self.use_limit(read.limit):
-            config, channel_id = self.config, channel_of(read)
-            types = TypeIds.load(conn)
-            rows = history.rows(conn, types, self.groups, channel_id)
-            if not rows:
-                return Context()
-            is_new_user_message = history.opens_turn(rows[-1], types, self.groups)
-            latest_build = tables.get_latest_build(conn, channel_id)
-            last_read = conn.last_read(channel.of(channel_id))
-            self.drift = self.get_provider_drift(last_read)
-            may_switch_build = is_new_user_message or self.is_build_for_this_turn(latest_build, rows, types)
-            draft = self.draft_context(conn, types, rows, latest_build, last_read, may_switch_build, read)
-            if last_read and self.has_group_changed(conn, types, channel_id, last_read.get("row_id") or 0) \
-                    and self.rebuild_for_new_group(conn, types, read, rows, latest_build, draft.build):
-                latest_build = tables.get_latest_build(conn, channel_id)
-                draft = self.draft_context(conn, types, rows, latest_build, last_read, True, read)
-            over_limit = self.is_over_limit(draft.total_tokens, last_read, draft.build, channel_id)
-            if over_limit and not is_new_user_message and tables.is_waiting(latest_build, last_read):        # a ready build: taken now, not at the user
-                draft = self.draft_context(conn, types, rows, latest_build, last_read, True, read)
-                over_limit = self.is_over_limit(draft.total_tokens, last_read, draft.build, channel_id)
-            if is_new_user_message or over_limit:
-                latest_build = tables.get_latest_build(conn, channel_id)
-                started_work = self.start_due_work(conn, types, read, rows, latest_build, draft.build, draft.total_tokens, over_limit)
-                # over the limit, or joining, the read waits for its build however long it takes (up to build_timeout)
-                wait_seconds = config.build_timeout if (over_limit and started_work == "build") or started_work == "join" else config.sync_seconds
-                if started_work and wait_seconds > 0 and self.wait_for_build(conn, channel_id, rows[-1].row_id, started_work, wait_seconds, read.stopped):
-                    latest_build = tables.get_latest_build(conn, channel_id)
-                    draft = self.draft_context(conn, types, rows, latest_build, last_read, True, read)
-            if self.get_provider_count(draft.total_tokens) > config.max_context_tokens:   # still over: the steps that do not fit, left out
-                draft = Draft(draft.build, draft.section_ids, *self.assemble_context(conn, rows, draft.build, draft.section_ids, types, read, stub=True))
-            if self.get_provider_count(draft.total_tokens) > config.max_context_tokens:
-                self.log(f"[{channel_id}] context {draft.total_tokens} tokens ({self.get_provider_count(draft.total_tokens)} as the provider counts), "
-                         f"over max_context_tokens={config.max_context_tokens}")
-            self.last_tokens = draft.policy_tokens                    # the part of it the policy arranges
-            return Context(draft.items, draft.refs, str(draft.build["build_id"]) if draft.build else None, tokens=draft.policy_tokens,
-                           budget=config.max_context_tokens)
+        """The context for the channel's next model call (read/assembly.py's `read_context`)."""
+        return self.read_context(conn, read)
+
+    def request_build(self, conn, read: Read, why: str, *, wait: bool = False, min_messages: int = 0) -> dict:
+        """A build asked for from outside a read: COMPACTION or READER (build/jobs.py's `start_requested_build`)."""
+        return self.start_requested_build(conn, read, why, wait=wait, min_messages=min_messages)
+
+    def bulk_loaded(self, conn, gatherer_id: str, properties) -> Any:
+        """A whole recorded history, stored at once: built now, in this process (`build_job`, on a new build)."""
+        return self.build_job(gatherer_id, properties, tables.create_build(conn, channel_of(properties)))
+
+    def build(self, gatherer_id: str, properties, build_id: int) -> Optional[dict]:
+        """The worker's job `build`: the claimed build `build_id` (build/builds.py's `build_job`)."""
+        return self.build_job(gatherer_id, properties, build_id)
+
+    def check(self, gatherer_id: str, properties, row_id: int) -> bool:
+        """The worker's job `check`: does the user message `row_id` start a new task (build/builds.py's
+        `check_job`)?"""
+        return self.check_job(gatherer_id, properties, row_id)

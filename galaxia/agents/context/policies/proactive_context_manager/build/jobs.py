@@ -1,21 +1,22 @@
 """Running builds and checks in the background: claiming one (a session has one at a time), starting the worker
-(`start_worker`), waiting for it (`wait_for_build`), a build asked for from outside a read (`request_build`), and what
-a job that raises leaves behind (`record_failure`). What a build and a check compute, and when one is started, is
-core/summaries.py's."""
+(`start_worker`), waiting for it (`wait_for_build`), a build asked for from outside a read (`start_requested_build`,
+policy.py's `request_build`), and what a job that raises leaves behind (`record_failure`). What a build and a check
+compute, and when one is started, is builds.py's."""
 
 import time
 from typing import Callable, Optional
 
 from galaxia.agents.context.interface.policy import COMPACTION, READER, Read, TypeIds
-from galaxia.agents.context.policies.tools import channel, history
-from galaxia.agents.context.policies.tools.channel import channel_of
-from ..db import tables
-from .tokens import Tokens
+from galaxia.agents.context.policies.toolkit import history
+from galaxia.agents.context.policies.toolkit.properties import channel_filter, channel_of
+from .. import tables
+from ..limits import Limits
 
 
-class BackgroundJobs(Tokens):
+class BackgroundJobs(Limits):
+    """A part of ProactiveContextManager (policy.py): its background work, started and waited for."""
 
-    def request_build(self, conn, read: Read, why: str, *, wait: bool = False, min_messages: int = 0) -> dict:
+    def start_requested_build(self, conn, read: Read, why: str, *, wait: bool = False, min_messages: int = 0) -> dict:
         """Build now, asked from outside a read (`Policy.request_build`), within the harness's own limit when the
         call states one (`use_limit`):
 
@@ -71,10 +72,9 @@ class BackgroundJobs(Tokens):
         if latest_build and latest_build["status"] == "running" and time.time() - latest_build["started_at"] < config.build_timeout:
             return {"running": latest_build["build_id"]}
         types = TypeIds.load(conn)
-        built_through = conn.execute("SELECT max(through_row) FROM _builds WHERE channel_key = ? AND coalesce(reason, '') != ?",
-                             (tables.get_channel_key(channel_id), tables.JOIN)).fetchone()[0] or 0
-        new_messages = sum(1 for row in history.rows(conn, types, self.groups, channel_id)
-                if row.row_id > built_through and history.opens_turn(row, types, self.groups))
+        built_through = tables.get_built_through(conn, channel_id)
+        new_messages = sum(1 for row in history.rows(conn, types, self.type_groups, channel_id)
+                if row.row_id > built_through and history.opens_turn(row, types, self.type_groups))
         if new_messages < min_messages:
             return {"few": new_messages}
         build_id = tables.claim_build(conn, channel_id, config.build_timeout, tables.ASKED)
@@ -98,7 +98,7 @@ class BackgroundJobs(Tokens):
         """The claimed build `build_id` started in the worker: None, or why it could not be (the build is then
         settled `failed`)."""
         try:
-            self.jobs.start(read.gatherer_id, channel.of(channel_of(read)), "build", build_id)
+            self.jobs.start(read.gatherer_id, channel_filter(channel_of(read)), "build", build_id)
         except OSError as exc:
             tables.fail_build(conn, build_id, f"could not start the worker: {exc}")
             return str(exc)
@@ -136,12 +136,12 @@ class BackgroundJobs(Tokens):
                 return False
             time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
 
-    def record_failure(self, gatherer_id: str, properties, job: str, job_id: int, exc: Exception) -> None:
+    def record_failure(self, group: str, properties, job: str, job_id: int, exc: Exception) -> None:
         """What a job leaves behind when it raises, so no claim stays held: a build is settled `failed`, a
         check's verdict is "no". Never raises itself: the job's own error is the one that goes on."""
         error = f"{type(exc).__name__}: {exc}"
         try:
-            conn = self.gatherers.open(gatherer_id)
+            conn = self.gatherers.open(group)
             try:
                 if job == "build":
                     tables.fail_build(conn, job_id, error)

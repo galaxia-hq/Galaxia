@@ -107,7 +107,7 @@ class EditActionTest(unittest.TestCase):
     """A harness's editing tool, told by its `action` property (the adaptors'), not by its name."""
 
     def test_a_call_marked_edit_writes_the_file_its_path_names(self):
-        from galaxia.agents.context.policies.proactive_context_manager.core.external_events import is_file_written
+        from galaxia.agents.context.policies.proactive_context_manager.read.external_events import is_file_written
         for text in ('Edit({"file_path": "a.csv", "old_string": "x"})', 'write_file({"Path": "a.csv"})',
                      'edit({"path": "a.csv"})', 'write({"filePath": "a.csv"})', 'NotebookEdit({"notebook_path": "a.csv"})'):
             self.assertTrue(is_file_written(text, "a.csv", None, event_types.ACTION_EDIT), text)

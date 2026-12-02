@@ -24,7 +24,7 @@ from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
-from galaxia.agents.context.policies.proactive_context_manager.db import tables  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager.config import within_limit  # noqa: E402
 from galaxia.agents.harnesses.claude import launcher as claude  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex_events  # noqa: E402

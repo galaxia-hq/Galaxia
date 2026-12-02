@@ -19,7 +19,7 @@ from galaxia.agents.context.interface import Event, EventType  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 import codex_items as codex  # noqa: E402
 from galaxia.agents.context.interface import LLM, Context, Policy, Property, Ref  # noqa: E402
-from galaxia.agents.context.policies.tools.groups import CONTEXT, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE  # noqa: E402
+from galaxia.agents.context.interface.event_types import CONTEXT, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig, events  # noqa: E402
 
 NO_GUIDE = ProactiveContextManagerConfig(gatherer_guide="")     # the store's reads, without the policy's guide

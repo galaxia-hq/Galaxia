@@ -1,23 +1,25 @@
-"""Looking at a group from outside: what a bulk load built, what a read
-adopted, what each read returned. Read-only; for drivers and measurements,
-not for a policy."""
+"""Looking at a group from outside, as the built-in policy keeps it: what a bulk load built, what a read
+adopted, what each read returned. Read-only; for the tests (its only users: the built-in's db/report.py until
+step 22), not for a policy -- it reads the read log's tables by SQL."""
 
 from typing import Optional
 
 from galaxia.agents.context.interface import property_column
+from galaxia.agents.context.interface.event_types import CHANNEL
 from galaxia.agents.context.interface.policy import TypeIds
-from . import tables
-from galaxia.agents.context.policies.tools import channel, history
-from galaxia.agents.context.policies.tools.groups import Groups
+from galaxia.agents.context.policies.proactive_context_manager import tables
+from galaxia.agents.context.policies.toolkit import history
+from galaxia.agents.context.policies.toolkit.properties import channel_filter
+from galaxia.agents.context.policies.toolkit.type_groups import TypeGroups
 
 
-def describe(conn, channel_id: Optional[str], groups: Optional[Groups] = None) -> dict:
+def describe(conn, channel_id: Optional[str], groups: Optional[TypeGroups] = None) -> dict:
     """The channel's history and latest build, in numbers: events and their
     tokens (of the given groups; default the standard ones), tasks, the
     build's status and timing, the sections the channel's last read adopted
     (name, tokens), and the size of the context a read gets from them.
     `conn` is the group's store (galaxia.agents.context.interface.GathererStore), opened by the caller."""
-    groups = groups or Groups()
+    groups = groups or TypeGroups()
     types = TypeIds.load(conn)
     rows = history.rows(conn, types, groups, channel_id)
     tasks = tables.get_tasks(conn, channel_id)
@@ -26,7 +28,7 @@ def describe(conn, channel_id: Optional[str], groups: Optional[Groups] = None) -
            "events": len(rows), "trace_tokens": sum(row.tokens for row in rows),
            "tasks": len(tasks), "build": None}
     if build:
-        last_read = conn.last_read(channel.of(channel_id))
+        last_read = conn.last_read(channel_filter(channel_id))
         made_ids = [ref.made_id for ref in (last_read["refs"] if last_read else []) if ref.made_id is not None]
         items_by_id = conn.made_items(made_ids)
         sections = [{"name": items_by_id[made_id][0], "tokens": items_by_id[made_id][2]} for made_id in made_ids]
@@ -53,7 +55,7 @@ def reads(conn, channel_id: Optional[str]) -> list:
     returned, and how many of those were made. `conn`: the group's store."""
     out = []
     for read_id, read_at, row_id, basis in conn.execute(
-            f"SELECT read_id, read_at, row_id, basis FROM _reads WHERE ifnull({property_column(channel.CHANNEL)}, '') = ? "
+            f"SELECT read_id, read_at, row_id, basis FROM _reads WHERE ifnull({property_column(CHANNEL)}, '') = ? "
             "ORDER BY read_id", (channel_id or "",)):
         items = conn.execute("""
             SELECT ri.row_id, ri.made_id, i.tokens, m.tokens FROM _read_items ri

@@ -13,7 +13,7 @@ from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.interface import LLM, ContextManager, Event, EventType, Property  # noqa: E402
-from galaxia.agents.context.policies.tools.groups import USER_MESSAGE  # noqa: E402
+from galaxia.agents.context.interface.event_types import USER_MESSAGE  # noqa: E402
 from galaxia.agents.context.interface import Context, Policy  # noqa: E402
 from channels import CHANNEL, ch, on  # noqa: E402
 
@@ -140,10 +140,13 @@ class ContractTest(unittest.TestCase):
         self.assertIsNone(Minimal().init("s", [EventType("x")]))
 
     def test_the_interface_imports_nothing_from_the_package(self):
+        """Nothing of the context side; event.py its declarations' classes from the agent layer's model alone, beside the
+        standard types they declare (step 22: the model imports the standard library alone, tests/test_layers.py)."""
         import ast
         import galaxia.agents.context.interface.context_manager as mod
         import galaxia.agents.context.interface.event as ev
-        for module, allowed in ((mod, {"abc", "typing", "event"}), (ev, {"dataclasses", "re", "typing"})):
+        for module, allowed in ((mod, {"abc", "typing", "event"}),
+                                (ev, {"dataclasses", "typing", "galaxia.agents.model.type_declaration"})):
             tree = ast.parse(open(module.__file__).read())
             imported = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
             imported |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
@@ -230,6 +233,65 @@ class ManagerTest(unittest.TestCase):
         e, = rec.seen[("s", "c")]
         self.assertEqual((e.type_id, e.payload, e.id, e.tokens),
                          (rec.types["s"]["tool_call"].id, item, "fc_1", None))
+
+
+class StandardTypesTest(unittest.TestCase):
+    """Step 22: the standard event types are the agent layer's catalog's (galaxia/agents/model/standard_types.py), and a
+    policy takes them from the interface -- the built-in policy's own the same objects, in the order that gives every
+    database its type ids."""
+
+    def test_the_interface_gives_them_and_the_built_in_registers_them(self):
+        from galaxia.agents.context.interface import event_types as catalog
+        from galaxia.agents.context.policies.proactive_context_manager import events
+        from galaxia.agents.model import standard_types
+        self.assertIs(catalog.EVENT_TYPES, standard_types.EVENT_TYPES)
+        self.assertIs(events.EVENT_TYPES, catalog.EVENT_TYPES)
+        self.assertIs(ProactiveContextManager.event_types, catalog.EVENT_TYPES)
+        self.assertEqual([t.name for t in catalog.EVENT_TYPES],
+                         ["user_message", "agent_message", "tool_call", "tool_output", "context", "environment_update",
+                          "context_stream", "agent_reasoning"])          # ids 1-8 in every database: never reordered
+        self.assertEqual(catalog.CHANNEL_PROPERTY, Property("channel", False, True))    # identifying
+        self.assertEqual((catalog.CWD_PROPERTY, catalog.SOURCE_PROPERTY), (Property("cwd"), Property("poller")))
+        for t in catalog.EVENT_TYPES:
+            outside = t.name in (catalog.ENVIRONMENT_UPDATE, catalog.CONTEXT_STREAM)
+            self.assertEqual(t.properties[0], catalog.CHANNEL_PROPERTY, t.name)
+            self.assertEqual(catalog.SOURCE_PROPERTY in t.properties, outside, t.name)
+        from galaxia.agents.context.interface import EventType as InterfaceEventType
+        self.assertIs(InterfaceEventType, standard_types.EventType)
+
+
+class ToolkitAliasTest(unittest.TestCase):
+    """`galaxia.agents.context.policies.tools`, the toolkit's name before step 22, still imports for one release, its
+    modules with the names they had (a plugin's imports): the toolkit's own objects."""
+
+    def test_the_old_modules_import_with_their_names(self):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            from galaxia.agents.context.policies.tools import channel, cwd, groups, history, options, poller, render, \
+                sequences, segmentation, tasks, turns
+            from galaxia.agents.context.policies.tools.channel import of
+        from galaxia.agents.context.interface import event_types as catalog
+        from galaxia.agents.context.policies import toolkit
+        from galaxia.agents.context.policies.toolkit import history as new_history, properties, type_groups
+        self.assertIs(history, new_history)
+        self.assertIs(segmentation, toolkit.segmentation)
+        self.assertIs(of, properties.channel_filter)
+        self.assertEqual(of("c1"), {"channel": "c1"})
+        self.assertIs(channel.CHANNEL_PROPERTY, catalog.CHANNEL_PROPERTY)
+        self.assertIs(cwd.same_place, properties.same_place)
+        self.assertIs(poller.POLLER_PROPERTY, catalog.SOURCE_PROPERTY)
+        self.assertIs(groups.Groups, type_groups.TypeGroups)
+        self.assertIs(tasks.locate, new_history.locate)
+        self.assertIs(turns.by_turn, new_history.by_turn)
+        self.assertIs(sequences.ends_inward, toolkit.render.ends_inward)
+        self.assertIs(render.fit_task, toolkit.render.fit_task)
+        self.assertEqual(render.RETENTION_LABELS, toolkit.summarize.RETENTION)
+        llm = NoLLM()
+        llm.model = "m"
+        config = options.config_from(ProactiveContextManagerConfig, {"rank_turns": 2}, llm)
+        self.assertEqual((config.rank_turns, config.segment_model, config.summarize_model), (2, "m", ""))
+        self.assertEqual(config, ProactiveContextManagerConfig.from_options({"rank_turns": 2}, llm))
 
 
 if __name__ == "__main__":

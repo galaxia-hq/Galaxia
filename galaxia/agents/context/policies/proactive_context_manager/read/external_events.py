@@ -1,12 +1,12 @@
-"""File-change notices and messages from a stream: the two event types pollers bring in from outside the
-conversation (events.py), and when the agent hears of them. Both are shown only in the VERBATIM part of the context
+"""File-change notices and messages from a stream: the two event types context sources bring in from outside the
+conversation (the standard types' ENVIRONMENT_UPDATE and CONTEXT_STREAM), and when the agent hears of them. Both are shown only in the VERBATIM part of the context
 (from the running task on; the whole history before a build), each at its row's place:
 
   * `context_stream` events are shown as a developer message (`message`) at
-    their row's place. Pollers run at read time, so a message's row is where
+    their row's place. Context sources are asked at read time, so a message's row is where
     the model first saw it, and each read's context extends the last one.
     Never between a tool call and its output, though: one whose row falls
-    there (the output stored again later) goes right after it (`interleave_messages`).
+    there (the output stored again later) goes right after it (assembly.py's `interleave_messages`).
   * `environment_update` events whose SUBJECT one of the agent's own tool
     calls in the verbatim part opened before them (by that path: `is_file_mentioned`)
     get a developer message (`notice`) at their row's place; what the model
@@ -25,14 +25,12 @@ from datetime import datetime, timezone
 from typing import Dict, List, Tuple
 
 from galaxia.agents.context.interface import event_text
-from galaxia.agents.context.interface.event_types import ACTION, ACTION_EDIT
+from galaxia.agents.context.interface.event_types import ACTION, ACTION_EDIT, CONTEXT_STREAM, ENVIRONMENT_UPDATE, TOOL_CALL
 from galaxia.agents.context.interface.policy import TypeIds
-from galaxia.agents.context.policies.tools import history
-from galaxia.agents.context.policies.tools.cwd import cwd_of, same_place
-from ..db import tables
-from ..events import CONTEXT_STREAM, ENVIRONMENT_UPDATE
-from galaxia.agents.context.policies.tools.groups import TOOL_CALL
-from .parallel_sessions import ParallelSessions
+from galaxia.agents.context.policies.toolkit import history
+from galaxia.agents.context.policies.toolkit.properties import cwd_of, same_place
+from .messages import make_message
+from .visibility import Visibility
 
 # A tool call that could have WRITTEN a file it names. Reading one (cat, head, grep, wc, awk, a script
 # that only opens it for reading) does not make a change to it the agent's own: in parallel work the
@@ -116,7 +114,8 @@ def format_time(timestamp) -> str:
     return str(timestamp)
 
 
-class ExternalEvents(ParallelSessions):
+class ExternalEvents(Visibility):
+    """A part of ProactiveContextManager (policy.py): what happens outside the conversation, told."""
 
     def make_stream_messages(self, conn, types: TypeIds, channel_id, verbatim_start: int) -> List[tuple]:
         """("made", row_id, item, (made_id, tokens)) for each stream message
@@ -128,7 +127,7 @@ class ExternalEvents(ParallelSessions):
             payload = row.payload if isinstance(row.payload, dict) else {}
             text = self.config.message.format(stream=payload.get("stream", ""), author=payload.get("author", ""),
                                               text=payload.get("text", ""), timestamp=format_time(payload.get("timestamp")))
-            made_id, item, tokens = tables.make_message(conn, self.format, self.tokenizer, channel_id, text, CONTEXT_STREAM, f"message {row.row_id}")
+            made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, text, CONTEXT_STREAM, f"message {row.row_id}")
             out.append(("made", row.row_id, item, (made_id, tokens)))
         return out
 
@@ -152,7 +151,7 @@ class ExternalEvents(ParallelSessions):
             model call, while the change happened) names the subject and
             could have written it (`is_own_change`) -- nor one that came in with
             the first request after the change's own time (`history.batch_at`),
-            for a change reported late: a poller for a directory the agent
+            for a change reported late: a context source for a directory the agent
             comes back to reports what changed there since it last looked.
 
         It names them (up to `notice_names`), or counts them. Keyed by the
@@ -204,7 +203,7 @@ class ExternalEvents(ParallelSessions):
             else:
                 text = config.notice_counted.format(count=len(subject_updates))
             rows = [update[0] for update in subject_updates]
-            made_id, item, tokens = tables.make_message(conn, self.format, self.tokenizer, channel_id, text, ENVIRONMENT_UPDATE,
+            made_id, item, tokens = make_message(conn, self.format, self.tokenizer, channel_id, text, ENVIRONMENT_UPDATE,
                                               "update " + ",".join(map(str, rows)))
             out.append(("made", rows[0], item, (made_id, tokens)))
         return out

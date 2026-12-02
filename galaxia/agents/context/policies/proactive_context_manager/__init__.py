@@ -1,32 +1,33 @@
-"""The proactive context manager: earlier history as sections built in the
-background, aware of what happens outside the conversation (file changes,
-stream messages), with the user's requests to the session's OTHER channels
-shown during a task.
+"""The proactive context manager: earlier history as sections built in the background, aware of what happens outside
+the conversation (file changes, stream messages), with the user's requests to the session's OTHER channels shown
+during a task. The built-in policy, known to the settings by its name, `proactive_context_manager` (settings/context.py's
+BUILT_IN: this package, its class ProactiveContextManager).
 
-    policy.py     ProactiveContextManager(Policy): the entry points, and one read from start to finish
-    config.py     ProactiveContextManagerConfig: what can be tuned -- when it builds, the budgets of its
-                  sections, the models the tools call
-    events.py     the event types it expects: the five standard ones, environment_update, context_stream
-                  and agent_reasoning
+    policy.py     ProactiveContextManager(Policy): its entry points, and who calls each when
+    config.py     ProactiveContextManagerConfig: what can be tuned -- when it builds, the budgets of its sections, the
+                  models the tools call -- and the config from options
+    prompts.py    every text the agent reads
+    tables.py     its tables and their operations
+    limits.py     counting tokens as the provider does, and the harness's own limit
+    events.py     the event types it registers (the standard ones) and the outside types' builders
 
-    core/         the context management itself
-      assembly.py           one read: which build it uses, the items in order, the group's messages at
-                            their rows, and over the limit, the word-for-word part's start and left-out notes
-      summaries.py          what gets summarized, and when: a build (tasks, their summaries, a ranking of
-                            earlier ones) and the new-task check, and what starts each
+    read/         one read
+      assembly.py           the read itself: the items in order, the group's messages at their rows, what it starts
+                            and waits for
+      adoption.py           the build it uses: a newer ready one laid out as sections; where the word-for-word part
+                            starts
+      left_out.py           over the limit: which steps become left-out notes
       sections.py           a build's history sections, as text
-      parallel_sessions.py  the session's other sessions: which share its work, the user's requests to them,
-                            their tasks, and the note when its group changes
+      visibility.py         which of the group's other sessions a session is shown
+      parallel.py           their requests shown in place, their tasks, the note when a group changes
       external_events.py    file-change notices and messages from a stream
-      prompts.py            every text the agent reads
-    utils/        what it runs on
-      tokens.py             counting tokens as the provider does, and the harness's own limit
-      jobs.py               running builds and checks in the background
-    db/           what it keeps
-      tables.py             its tables and their operations, and making a group message
-      report.py             a group from outside, read-only: what a build went through, what reads adopted
+      messages.py           the group's messages as made items: their names, and making one
+    build/        what it builds in the background
+      builds.py             what gets built, and when: a build (tasks, their summaries, a ranking of earlier ones)
+                            and the new-task check
+      jobs.py               running them: claiming, starting the worker, waiting, what a failed one leaves behind
 
-Composed from the policies' toolkit (ag_policies/tools), for any poller.
+Composed from the policies' toolkit (galaxia/agents/context/policies/toolkit/), for any context source.
 """
 
 from .config import ProactiveContextManagerConfig

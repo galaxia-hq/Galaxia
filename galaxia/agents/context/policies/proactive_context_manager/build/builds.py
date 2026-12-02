@@ -1,8 +1,8 @@
 """What gets summarized, and when. A build splits a session's history into tasks, summarizes each one newly
 finished, and ranks every earlier task -- its own, and its group's other sessions' -- against the work now; the
-history sections are laid out from that (sections.py). The new-task check asks the model whether a user message
-starts a new task. Both run in the worker (utils/jobs.py); what starts each is here (`start_due_work`,
-`rebuild_for_new_group`).
+history sections are laid out from that (read/sections.py). The new-task check asks the model whether a user message
+starts a new task. Both run in the worker (the jobs `build` and `check`: `build_job`, `check_job`; jobs.py starts and
+waits for them); what starts each is here (`start_due_work`, `rebuild_for_new_group`).
 
 A channel with no build of its own, in a group where another channel has a ready one
 (`tables.joinable`), JOINS at its first user message: a `join` build ranks the other
@@ -13,20 +13,19 @@ did, and their requests before the mark are an index within its budget, not a me
 
 A user message the boundary check finds starts a new task gets its build: the read waits
 for it up to build_wait_seconds. One that takes longer is taken up at the turn's next call
-(`for_this_turn`), not left for the next user message: the turn itself stays verbatim, so
+(read/adoption.py's `is_build_for_this_turn`), not left for the next user message: the turn itself stays verbatim, so
 the switch replaces only the history before it."""
 
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from galaxia.agents.context.interface.policy import Read, TypeIds
-from galaxia.agents.context.policies.tools import boundary, channel, history, ranking, segmentation, summarize
-from galaxia.agents.context.policies.tools import tasks as tasks_tool
-from galaxia.agents.context.policies.tools.channel import channel_of
-from ..db import tables
-from ..utils.jobs import BackgroundJobs
-from .parallel_sessions import ParallelSessions
+from galaxia.agents.context.policies.toolkit import boundary, history, ranking, segmentation, summarize
+from galaxia.agents.context.policies.toolkit.properties import channel_filter, channel_of
+from .. import tables
+from ..read.parallel import ParallelSessions
+from .jobs import BackgroundJobs
 
 CURRENT_REQUEST = "Current request"   # the running task a `limit` build starts at the last user message
 
@@ -45,7 +44,8 @@ def get_cleaned_requests(tasks, turns) -> dict:
     return out
 
 
-class Summaries(BackgroundJobs, ParallelSessions):
+class Builds(BackgroundJobs, ParallelSessions):
+    """A part of ProactiveContextManager (policy.py): what is built, and when."""
 
     def start_due_work(self, conn, types: TypeIds, read: Read, rows, latest_build, in_use, size: int, over_limit: bool = False) -> str:
         """Start what is due in the background: "build", "check", "join" or "" (the build thresholds) --
@@ -74,7 +74,7 @@ class Summaries(BackgroundJobs, ParallelSessions):
             since_row = latest_build["through_row"] or 0
         else:
             since_row = 0
-        into_task = sum(1 for row in rows if row.row_id > since_row and history.opens_turn(row, types, self.groups))
+        into_task = sum(1 for row in rows if row.row_id > since_row and history.opens_turn(row, types, self.type_groups))
         # a build a reader asked for, made mid-task, may have moved the running task's start (and so the
         # cooldown's count): the first user message after it is asked about all the same, so a change of
         # topic gets a build of its own -- its ranking made for the new request, not for the old one
@@ -86,7 +86,7 @@ class Summaries(BackgroundJobs, ParallelSessions):
         if not tables.claim_boundary(conn, row_id, channel_id):
             return ""
         try:
-            self.jobs.start(read.gatherer_id, channel.of(channel_id), "check", row_id)
+            self.jobs.start(read.gatherer_id, channel_filter(channel_id), "check", row_id)
         except OSError as exc:
             tables.record_boundary(conn, row_id, False, f"could not start the worker: {exc}", channel_id)
             return ""
@@ -112,9 +112,9 @@ class Summaries(BackgroundJobs, ParallelSessions):
         self.log(f"[{channel_id}] its group changed: a {reason} build ({build_id})")
         return self.wait_for_build(conn, channel_id, rows[-1].row_id, "build", config.build_timeout, read.stopped)
 
-    # ---- the worker's jobs
+    # ---- the worker's jobs (policy.py's `build` and `check`)
 
-    def build(self, gatherer_id: str, properties, build_id: int) -> Optional[dict]:
+    def build_job(self, group: str, properties, build_id: int) -> Optional[dict]:
         """The build: segmentation, the summaries of the newly finished
         tasks, a ranking of every earlier task. Kept in `tasks` and on the
         build (tables.py). A build started because the context was over
@@ -124,22 +124,22 @@ class Summaries(BackgroundJobs, ParallelSessions):
         limit the channel's harness stated last (`use_limit`). One that raises
         is settled `failed` first (`record_failure`)."""
         try:
-            conn = self.gatherers.open(gatherer_id)
+            conn = self.gatherers.open(group)
             try:
-                last_read = conn.last_read(channel.of(channel_of(properties)))
+                last_read = conn.last_read(channel_filter(channel_of(properties)))
             finally:
                 conn.close()
             self.drift = self.get_provider_drift(last_read)
             with self.use_limit((last_read or {}).get("limit_tokens")):
-                return self.run_build(gatherer_id, properties, build_id)
+                return self.run_build(group, properties, build_id)
         except Exception as exc:
-            self.record_failure(gatherer_id, properties, "build", build_id, exc)
+            self.record_failure(group, properties, "build", build_id, exc)
             raise
 
-    def run_build(self, gatherer_id: str, properties, build_id: int) -> Optional[dict]:
+    def run_build(self, group: str, properties, build_id: int) -> Optional[dict]:
         channel_id = channel_of(properties)
-        config, tokenizer, groups = self.config, self.tokenizer, self.groups
-        conn = self.gatherers.open(gatherer_id)
+        config, tokenizer, groups = self.config, self.tokenizer, self.type_groups
+        conn = self.gatherers.open(group)
         try:
             types = TypeIds.load(conn)
             rows = history.rows(conn, types, groups, channel_id)
@@ -157,12 +157,12 @@ class Summaries(BackgroundJobs, ParallelSessions):
             else:
                 # one turn, or one task, is built only when it is over the limit: a cut inside it is then due --
                 # all the model gets, with what the harness sends besides it (as its last call stated)
-                fixed_tokens = (conn.last_read(channel.of(channel_id)) or {}).get("fixed_tokens") or 0
+                fixed_tokens = (conn.last_read(channel_filter(channel_id)) or {}).get("fixed_tokens") or 0
                 oversized = self.get_provider_count(sum(row.tokens for row in rows) + fixed_tokens) > config.max_context_tokens
                 if len(turns) < 2 and not oversized:
                     return self.settle_empty(conn, build_id, through_row, "fewer than two turns")
                 tasks, failed, fresh = segmentation.update(turns, tables.get_tasks(conn, channel_id), self.llm,
-                                                           config.segmentation, tokenizer)
+                                                           config.segmentation, tokenizer, log=self.log)
             if failed:
                 tables.fail_build(conn, build_id, "segmentation: no model call answered", through_row=through_row)
                 return None
@@ -214,13 +214,13 @@ class Summaries(BackgroundJobs, ParallelSessions):
         last_turn = turns[-1]
         current = history.Task(CURRENT_REQUEST, last_turn.user_text.strip()[:200], last_turn.first_row, last_turn.last_row,
                                last_turn.index, last_turn.index)
-        stored = tasks_tool.locate(tables.get_tasks(conn, channel_id), turns)
+        stored = history.locate(tables.get_tasks(conn, channel_id), turns)
         if len(turns) == 1:
             return [current], False, []
         if stored and stored[-1].first_row == last_turn.first_row:      # an earlier limit build in this turn
             return stored[:-1] + [current], False, []
         tasks, failed, fresh = segmentation.update(turns[:-1], tables.get_tasks(conn, channel_id), self.llm,
-                                                   self.config.segmentation, self.tokenizer)
+                                                   self.config.segmentation, self.tokenizer, log=self.log)
         if failed:
             return tasks, True, fresh
         if tasks and all(task is not tasks[-1] for task in fresh):
@@ -232,26 +232,26 @@ class Summaries(BackgroundJobs, ParallelSessions):
         self.log(f"no build: {why}")
         return None
 
-    def check(self, gatherer_id: str, properties, row_id: int) -> bool:
+    def check_job(self, group: str, properties, row_id: int) -> bool:
         """The boundary tool's verdict on the user message `row_id`, recorded;
         on a yes, a build is claimed and run; no usable answer counts as a
         no. Returns what was decided. One that raises has its verdict recorded
         as "no" first (`record_failure`)."""
         try:
-            return self.run_check(gatherer_id, properties, row_id)
+            return self.run_check(group, properties, row_id)
         except Exception as exc:
-            self.record_failure(gatherer_id, properties, "check", row_id, exc)
+            self.record_failure(group, properties, "check", row_id, exc)
             raise
 
-    def run_check(self, gatherer_id: str, properties, row_id: int) -> bool:
+    def run_check(self, group: str, properties, row_id: int) -> bool:
         channel_id = channel_of(properties)
-        config, tokenizer, groups = self.config, self.tokenizer, self.groups
-        conn = self.gatherers.open(gatherer_id)
+        config, tokenizer, groups = self.config, self.tokenizer, self.type_groups
+        conn = self.gatherers.open(group)
         try:
             types = TypeIds.load(conn)
             rows = history.rows(conn, types, groups, channel_id)
             _, turns = history.split(rows, types, groups, tokenizer)
-            stored = tasks_tool.locate(tables.get_tasks(conn, channel_id), turns)
+            stored = history.locate(tables.get_tasks(conn, channel_id), turns)
             open_from = stored[-1].first_row if stored else (turns[0].first_row if turns else 0)
             open_turns = [turn for turn in turns if turn.first_row >= open_from]
             if len(open_turns) > 1:
@@ -267,8 +267,5 @@ class Summaries(BackgroundJobs, ParallelSessions):
         finally:
             conn.close()
         if build_id is not None:
-            self.build(gatherer_id, channel.of(channel_id), build_id)
+            self.build_job(group, channel_filter(channel_id), build_id)
         return True
-
-    def bulk_loaded(self, conn, gatherer_id: str, properties) -> Any:
-        return self.build(gatherer_id, properties, tables.create_build(conn, channel_of(properties)))

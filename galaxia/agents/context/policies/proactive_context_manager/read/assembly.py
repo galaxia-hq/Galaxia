@@ -1,14 +1,15 @@
-"""One read: the context the agent's next model call gets (`assemble_context`), in this order -- the harness's own
-set-up, the group guide, the history sections of the build in use (`choose_build`; a ready one is laid out as
-sections at its adoption, `adopt_build`) or, with none, the requests made before the session began, the pinned rows,
-and the running task word for word, with the group's messages among it.
+"""One read: the context the agent's next model call gets (`read_context`, Policy.read's), laid out
+(`assemble_context`) in this order -- the harness's own set-up, the group guide, the history sections of the build in
+use (adoption.py's `choose_build`; a ready one is laid out as sections at its adoption, `adopt_build`) or, with none,
+the requests made before the session began, the pinned rows, and the running task word for word, with the group's
+messages among it.
 
-The group's messages: what ag adds to an agent's context besides the conversation's own rows -- the group
+The group's messages: what the policy adds to an agent's context besides the conversation's own rows -- the group
 guide, the history sections, the requests made in parallel, file-change notices, messages from a stream, notes of a
-change of groups and left-out notes. Each is a made item, named by its kind (the names below) and stored so the read
-log shows what was sent (`tables.make_message`); its words come from prompts.py. A read makes every one again but the history
-sections, which are laid out once per build and reused (`REMADE_EVERY_READ`), and places each at its own row among the
-conversation's (`interleave_messages`).
+change of groups and left-out notes. Each is a made item, named by its kind (messages.py) and stored so the read log
+shows what was sent (messages.py's `make_message`); its words come from prompts.py. A read makes every one again but the
+history sections, which are laid out once per build and reused (adoption.py's `REMADE_EVERY_READ`), and places each at
+its own row among the conversation's (`interleave_messages`).
 
 All the model gets with a call -- the sections, the pinned rows, the running
 task with the group's messages among it, the history's preamble, the sections'
@@ -17,39 +18,28 @@ and tools, `Read.fixed_tokens`) -- is kept at or under max_context_tokens,
 and is what min_context_tokens is checked against. Above it, on any read
 (not only at a user message), a build is started -- or the running one
 awaited -- and the read waits for it; adopted, it cuts the running task
-after its last event when the context would not otherwise fit (`cut_for`):
+after its last event when the context would not otherwise fit (adoption.py's `get_verbatim_start`):
 the running task, condensed, is "This task so far", and only what comes
 after it is verbatim. The budgets add up under the limit (the config
 refuses them otherwise), every section keeps to its own, and the pinned rows
 to keep_pinned_tokens, the newest kept. What still does not fit -- a step
 larger than the room the build leaves -- is left out with a note naming its
-rows (`stubbed`)."""
+rows (left_out.py's `stub_old_steps`)."""
 
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
-from galaxia.agents.context.interface import Ref, event_text, property_column
-from galaxia.agents.context.interface.policy import Read, TypeIds
-from galaxia.agents.context.policies.tools import channel, history
-from galaxia.agents.context.policies.tools import tasks as tasks_tool
-from galaxia.agents.context.policies.tools.channel import CHANNEL, channel_of
-from galaxia.agents.context.policies.tools.groups import TOOL_CALL, TOOL_OUTPUT
-from ..db import tables
-from ..db.tables import GUIDE, GROUP_CHANGE, LEFT_OUT, PARALLEL_BEFORE, PARALLEL_REQUEST
-from ..events import CALL_ID, CONTEXT_STREAM, ENVIRONMENT_UPDATE
+from galaxia.agents.context.interface import Ref, property_column
+from galaxia.agents.context.interface.event_types import CALL_ID, CHANNEL, GROUP, TOOL_CALL, TOOL_OUTPUT
+from galaxia.agents.context.interface.policy import Context, Read, TypeIds
+from galaxia.agents.context.policies.toolkit import history
+from galaxia.agents.context.policies.toolkit.properties import channel_filter, channel_of
+from .. import tables
+from ..build.builds import Builds
 from . import sections
+from .adoption import Adoption
 from .external_events import ExternalEvents
-from .prompts import LEFT_OUT_CALLS, LEFT_OUT_NOTE
-from .parallel_sessions import GROUP
-from .summaries import CURRENT_REQUEST, Summaries
-
-# The made items a read makes again every time -- the messages, notices, parallel requests, notes and the guide: of
-# the last read's made items, only the sections are reused (`choose_build`).
-REMADE_EVERY_READ = (CONTEXT_STREAM, ENVIRONMENT_UPDATE, PARALLEL_REQUEST, PARALLEL_BEFORE, LEFT_OUT, GUIDE, GROUP_CHANGE)
-                                # over o200k_base); a provider's count further over ag's is something ag does not see,
-                                # not its own items counted short, and is left to `is_provider_over_limit`
-                                # over o200k_base); a provider's count further over ag's is something ag does not see,
-                                # not its own items counted short, and is left to `is_provider_over_limit`
-AGENT_STEP = ("agent_message", "tool_call", "agent_reasoning")   # what an agent step may start with
+from .left_out import LeftOut
+from .messages import GUIDE
 
 
 class Draft(NamedTuple):
@@ -64,8 +54,51 @@ class Draft(NamedTuple):
     policy_tokens: int
 
 
-class Assembly(Summaries, ExternalEvents):
+class Assembly(Builds, ExternalEvents, Adoption, LeftOut):
     """The read's part, which takes in every other part of the policy."""
+
+    def read_context(self, conn, read: Read) -> Context:
+        """The context for the channel's next model call: the sectioned
+        context, with the stream messages of the verbatim part shown where
+        they arrived, and a notice for every environment update the
+        verbatim part refers to. Within the harness's own limit, when the
+        call states one (`use_limit`). Policy.read's (policy.py)."""
+        with self.use_limit(read.limit):
+            config, channel_id = self.config, channel_of(read)
+            types = TypeIds.load(conn)
+            rows = history.rows(conn, types, self.type_groups, channel_id)
+            if not rows:
+                return Context()
+            is_new_user_message = history.opens_turn(rows[-1], types, self.type_groups)
+            latest_build = tables.get_latest_build(conn, channel_id)
+            last_read = conn.last_read(channel_filter(channel_id))
+            self.drift = self.get_provider_drift(last_read)
+            may_switch_build = is_new_user_message or self.is_build_for_this_turn(latest_build, rows, types)
+            draft = self.draft_context(conn, types, rows, latest_build, last_read, may_switch_build, read)
+            if last_read and self.has_group_changed(conn, types, channel_id, last_read.get("row_id") or 0) \
+                    and self.rebuild_for_new_group(conn, types, read, rows, latest_build, draft.build):
+                latest_build = tables.get_latest_build(conn, channel_id)
+                draft = self.draft_context(conn, types, rows, latest_build, last_read, True, read)
+            over_limit = self.is_over_limit(draft.total_tokens, last_read, draft.build, channel_id)
+            if over_limit and not is_new_user_message and tables.is_waiting(latest_build, last_read):        # a ready build: taken now, not at the user
+                draft = self.draft_context(conn, types, rows, latest_build, last_read, True, read)
+                over_limit = self.is_over_limit(draft.total_tokens, last_read, draft.build, channel_id)
+            if is_new_user_message or over_limit:
+                latest_build = tables.get_latest_build(conn, channel_id)
+                started_work = self.start_due_work(conn, types, read, rows, latest_build, draft.build, draft.total_tokens, over_limit)
+                # over the limit, or joining, the read waits for its build however long it takes (up to build_timeout)
+                wait_seconds = config.build_timeout if (over_limit and started_work == "build") or started_work == "join" else config.sync_seconds
+                if started_work and wait_seconds > 0 and self.wait_for_build(conn, channel_id, rows[-1].row_id, started_work, wait_seconds, read.stopped):
+                    latest_build = tables.get_latest_build(conn, channel_id)
+                    draft = self.draft_context(conn, types, rows, latest_build, last_read, True, read)
+            if self.get_provider_count(draft.total_tokens) > config.max_context_tokens:   # still over: the steps that do not fit, left out
+                draft = Draft(draft.build, draft.section_ids, *self.assemble_context(conn, rows, draft.build, draft.section_ids, types, read, stub=True))
+            if self.get_provider_count(draft.total_tokens) > config.max_context_tokens:
+                self.log(f"[{channel_id}] context {draft.total_tokens} tokens ({self.get_provider_count(draft.total_tokens)} as the provider counts), "
+                         f"over max_context_tokens={config.max_context_tokens}")
+            self.last_tokens = draft.policy_tokens                    # the part of it the policy arranges
+            return Context(draft.items, draft.refs, str(draft.build["build_id"]) if draft.build else None, tokens=draft.policy_tokens,
+                           budget=config.max_context_tokens)
 
     def draft_context(self, conn, types: TypeIds, rows, latest_build, last_read, may_switch_build: bool, read: Read) -> Draft:
         """The context laid out from the build `choose_build` picks -- switching to `latest_build`, a newer ready
@@ -97,14 +130,14 @@ class Assembly(Summaries, ExternalEvents):
         the verbatim part are replaced by notes naming their rows (`stub_old_steps`):
         the read's last resort, once it has built what it could."""
         config = self.config
-        preamble, body = history.arrange(rows, types, self.groups)
+        preamble, body = history.arrange(rows, types, self.type_groups)
         if build is None:
             verbatim_start = 0
             pinned, verbatim_rows = [], body
             made_items = {}
         else:
             verbatim_start = build["open_from_row"]
-            pinned_type_ids = types.of(*self.groups.pinned)
+            pinned_type_ids = types.of(*self.type_groups.pinned)
             pinned = self.get_newest_rows([row for row in body if row.row_id < verbatim_start and row.type.id in pinned_type_ids],
                                         config.keep_pinned_tokens)
             verbatim_rows = [row for row in body if row.row_id >= verbatim_start]
@@ -157,121 +190,15 @@ class Assembly(Summaries, ExternalEvents):
                              f"ORDER BY made_id DESC LIMIT 1", (GUIDE, tables.get_channel_key(channel_id))).fetchone()
         made_id = last_guide[0] if last_guide else None
         if made_id is None or conn.made_items([made_id])[made_id][1] != item:
-            made_id = conn.make_item(item, self.tokenizer, properties=channel.of(channel_id), name=GUIDE)
+            made_id = conn.make_item(item, self.tokenizer, properties=channel_filter(channel_id), name=GUIDE)
         return [(made_id, item, conn.made_items([made_id])[made_id][2])]
-
-    # ---- the build a read uses
-
-    def choose_build(self, conn, types: TypeIds, rows, latest_build, last_read, may_switch_build: bool,
-               read: Read) -> Tuple[Optional[dict], List[int]]:
-        """(the build in use, its section items' made_ids in order), or
-        (None, []). A ready build newer than the last read's is switched to
-        when `may_switch_build` -- at a user message, when the context is over
-        max_context_tokens, or at a later call of the turn a new task's build was
-        made for (`is_build_for_this_turn`) -- and laid out then (`adopt_build`)."""
-        if may_switch_build and tables.is_waiting(latest_build, last_read):
-            made_ids = self.adopt_build(conn, types, rows, latest_build, read)
-            if made_ids is not None:
-                return tables.get_build(conn, latest_build["build_id"]), made_ids          # its cut as adoption set it
-        used = tables.get_basis(last_read)
-        if used is None:
-            return None, []
-        made_ids = [ref.made_id for ref in last_read["refs"] if ref.made_id is not None]
-        names = conn.made_items(made_ids)
-        return tables.get_build(conn, used), [made_id for made_id in made_ids if names[made_id][0] not in REMADE_EVERY_READ]
-
-    def is_build_for_this_turn(self, build: Optional[dict], rows, types: TypeIds) -> bool:
-        """Whether `build` is a new task's build made at this turn's own user message: its check found
-        the new task there, and the read at it went on without it (the build took longer than the read
-        waited). It is taken up at the turn's next call, not at the next user message: the sections
-        replace only what came before the turn, and the turn itself stays verbatim, as it was."""
-        if not build or build.get("reason") != tables.BOUNDARY or build["status"] != "ready":
-            return False
-        opening = next((row.row_id for row in reversed(rows) if history.opens_turn(row, types, self.groups)), None)
-        return opening is not None and build["through_row"] == opening
-
-    def adopt_build(self, conn, types: TypeIds, rows, build: dict, read: Read) -> Optional[List[int]]:
-        """Lay `build` out as sections and store them as made
-        items; None (and the build settled `nothing`) if they would not be
-        smaller than the history they replace."""
-        config, tokenizer, groups, channel_id = self.config, self.tokenizer, self.groups, channel_of(read)
-        _, turns = history.split(rows, types, groups, tokenizer)
-        tables.apply_cleaned_texts(conn, [turn.entries[0] for turn in turns])
-        joining = tables.is_join(build)
-        if joining:                                  # its own history, all of it, is the running task
-            tasks = [self.get_join_task(turns, channel_id)] if turns else []
-        else:
-            tasks = tasks_tool.locate(tables.get_tasks(conn, channel_id), turns)
-        if not tasks:
-            tables.settle_build(conn, build["build_id"], "nothing", error="no tasks at adoption")
-            return None
-        foreign, turns_by_channel = self.get_other_sessions_tasks(conn, types, channel_id, read.stopped)
-        if read.stopped():                           # the harness hung up meanwhile (Esc): laid out at the next read
-            return None
-        turns_by_channel[channel_id] = turns
-        earlier_tasks = tasks[:-2]
-        earlier = sections.earlier_messages(earlier_tasks, turns, config, tokenizer)
-        in_earlier_messages = {id(earlier_tasks[i]) for i in earlier[1]}
-        by_key = {(tables.get_channel_key(task.channel_id), task.task_index): task for task in earlier_tasks + foreign}
-        ranked = [by_key[tuple(ranking_key)] for ranking_key in build["ranking"] if tuple(ranking_key) in by_key]
-        ranked = [task for task in ranked if id(task) not in in_earlier_messages]
-        parallel_mark = build["parallel_mark"]
-        hidden = self.get_hidden_sessions(conn, types, channel_id)
-        others = [(other_channel, entry) for other_channel, entry in history.other_requests(conn, types, groups, tokenizer, channel_id,
-                                                            keep=lambda row: channel_of(row) not in hidden and self.is_user_request(row))
-                  if entry.row_id <= parallel_mark]
-        tables.apply_cleaned_texts(conn, [entry for _, entry in others])
-        laid_out = sections.build_sections(turns, tasks, ranked, earlier, others, turns_by_channel, channel_id, config, tokenizer,
-                                         conn.path, build["through_row"], parallel_mark, joined=joining)
-        verbatim_start = self.get_verbatim_start(rows, types, tasks[-1], laid_out, conn.path, read.fixed_tokens, joining)
-        if verbatim_start != laid_out.open_from_row:
-            laid_out = sections.build_sections(turns, tasks, ranked, earlier, others, turns_by_channel, channel_id, config, tokenizer,
-                                             conn.path, build["through_row"], parallel_mark, cut_row=verbatim_start, joined=joining)
-        if not joining and len(tasks) < 2 and laid_out.open_from_row == tasks[-1].first_row:
-            tables.settle_build(conn, build["build_id"], "nothing", error="fewer than two tasks, and no cut inside the one")
-            return None
-        if laid_out.open_from_row != build["open_from_row"]:
-            tables.set_cut(conn, build["build_id"], laid_out.open_from_row)
-        # compacted: not sent whole again; joined: the sections replace nothing of its own, they add the others' work;
-        # regrouped: they replace sections made from another group's work
-        if config.require_smaller and build.get("reason") not in (tables.COMPACTION, tables.JOIN, tables.REGROUPED):
-            why = self.get_not_smaller_reason(laid_out, rows, turns, types)
-            if why:
-                tables.settle_build(conn, build["build_id"], "nothing", error=why)
-                self.log(f"build {build['build_id']} not adopted: {why}")
-                return None
-        source = f"build {build['build_id']}"
-        section_ids = [conn.make_item(self.format.make_section(text, name), tokenizer, properties=channel.of(channel_id), name=name,
-                               source=source)
-                for name, text in laid_out.sections]
-        return section_ids
-
-    @staticmethod
-    def get_join_task(turns, channel_id) -> history.Task:
-        """The one task of a channel that joined: all its turns, running."""
-        first, last_turn = turns[0], turns[-1]
-        task = history.Task(CURRENT_REQUEST, first.user_text.strip()[:200], first.first_row, last_turn.last_row,
-                            first.index, last_turn.index)
-        task.channel_id = channel_id
-        return task
-
-    def get_not_smaller_reason(self, laid_out, rows, turns, types: TypeIds) -> Optional[str]:
-        """Why the sections `laid_out` are not worth adopting -- they are no smaller than the history they replace
-        (require_smaller) -- or None."""
-        pinned_type_ids = types.of(*self.groups.pinned)
-        replaced = sum(row.tokens for row in rows
-                       if turns[0].first_row <= row.row_id < laid_out.open_from_row and row.type.id not in pinned_type_ids)
-        size = sum(self.tokenizer.count(text) for _, text in laid_out.sections)
-        if size >= replaced:
-            return f"sections ({size} tokens) not smaller than the history they replace ({replaced})"
-        return None
 
     # ---- the group's messages at their rows
 
     def interleave_messages(self, verbatim_rows, group_messages: List[tuple], types: TypeIds) -> List[tuple]:
         """The tail's rows, as ("row", row_id, payload, tokens), and the
         messages and notices made for outside events, together in row
-        order: each where its event was stored, which -- the pollers being
+        order: each where its event was stored, which -- the context sources being
         asked at read time -- is where the model first saw it. But never
         between a tool call and its output (`get_call_output_pairs`): one stored there
         goes right after the output. A call and its output come in with one
@@ -313,107 +240,3 @@ class Assembly(Summaries, ExternalEvents):
             elif row.type.id in outputs_ids and call in calls:
                 spans.append((calls[call], row.row_id))
         return spans
-
-    # ---- over the limit: where the word-for-word part starts, and which steps become left-out notes
-
-    def get_verbatim_start(self, rows, types: TypeIds, running, laid_out, db_path, fixed_tokens: int = 0,
-                joining: bool = False) -> int:
-        """Where the verbatim part should start: the running task's start -- or, when the sections, the
-        pinned rows and the running task from there, with what the model gets besides them (the
-        history's preamble, the harness's `fixed_tokens`), would be over max_context_tokens as the provider
-        counts them (`get_provider_count`), after the last event: the running task is then all in "This task so
-        far", and only what comes after it is verbatim."""
-        config, tokenizer = self.config, self.tokenizer
-        preamble, body = history.arrange(rows, types, self.groups)
-        task_rows = [row for row in body if row.row_id >= running.first_row]
-        if not task_rows:
-            return running.first_row
-        overview = tokenizer.count(sections.overview(config, joining))
-        held = sum(tokenizer.count(text) for _, text in laid_out.sections) - overview
-        pinned_type_ids = types.of(*self.groups.pinned)
-        pinned = self.get_newest_rows([row for row in body if row.row_id < running.first_row and row.type.id in pinned_type_ids],
-                                    config.keep_pinned_tokens)
-        whole = held + sum(row.tokens for row in pinned) + sum(row.tokens for row in task_rows) \
-            + sum(row.tokens for row in preamble) + overview + tokenizer.count(sections.guide(config, db_path)) + fixed_tokens
-        return running.first_row if self.get_provider_count(whole) <= config.max_context_tokens else task_rows[-1].row_id + 1
-
-    @staticmethod
-    def get_newest_rows(rows: list, budget: int) -> list:
-        """The newest of `rows` whose tokens add up to at most `budget`, in order."""
-        kept, used = [], 0
-        for row in reversed(rows):
-            if used + row.tokens > budget:
-                break
-            kept.append(row)
-            used += row.tokens
-        return kept[::-1]
-
-    def get_step_starts(self, rows) -> List[int]:
-        """The rows an agent step starts at: an agent event right after a tool output (the context
-        events between them aside) -- where a cut keeps every tool call with its output and every
-        model reply whole."""
-        out, previous = [], None
-        for row in rows:
-            name = row.type.name
-            if name == "context":
-                continue
-            if name in AGENT_STEP and previous == "tool_output":
-                out.append(row.row_id)
-            previous = name
-        return out
-
-    def stub_old_steps(self, conn, verbatim_entries: list, tokens: int, types: TypeIds, read: Read) -> Tuple[list, int]:
-        """`verbatim_entries` brought within max_context_tokens, as far as replacing agent steps of the verbatim
-        part by notes naming their rows gets there: first each step far larger than its note, largest
-        first (a huge tool output); then, if still over, the oldest steps together, by one note,
-        until it fits -- the newest step is kept. A step's tool calls go with their outputs, so what
-        remains is still a valid conversation; user messages are never replaced."""
-        config = self.config
-        by_row = {row.row_id: row for row in history.rows(conn, types, self.groups, channel_of(read))}
-        row_indices = [(i, row_id) for i, (kind, row_id, _, _) in enumerate(verbatim_entries) if kind == "row" and row_id in by_row]
-        starts = set(self.get_step_starts([by_row[row_id] for _, row_id in row_indices]))
-        steps, current = [], None
-        for i, row_id in row_indices:
-            if history.opens_turn(by_row[row_id], types, self.groups):
-                current = None
-                continue
-            if row_id in starts or current is None:
-                current = []
-                steps.append(current)
-            current.append(i)
-        cost = lambda i: verbatim_entries[i][3][1] if verbatim_entries[i][0] == "made" else verbatim_entries[i][3]
-        replaced: Dict[int, Optional[tuple]] = {}
-
-        def stub(indices: List[int]) -> int:
-            """Replace the entries at `indices` (consecutive steps) by one note; the tokens it saves."""
-            first, last_row = verbatim_entries[indices[0]][1], verbatim_entries[indices[-1]][1]
-            size = sum(cost(i) for i in indices)
-            calls = [str(event_text(by_row[verbatim_entries[i][1]]) or "")[:60] for i in indices
-                     if verbatim_entries[i][0] == "row" and by_row[verbatim_entries[i][1]].type.name == "tool_call"]
-            listed = "; ".join(calls[:3]) + (" ..." if len(calls) > 3 else "")
-            text = LEFT_OUT_NOTE.format(count=len(indices), tokens=size,
-                                        calls=LEFT_OUT_CALLS.format(calls=listed) if calls else "",
-                                        first=first, last=last_row, db_path=conn.path)
-            made_id, item, note = tables.make_message(conn, self.format, self.tokenizer, channel_of(read), text, LEFT_OUT, f"rows {first}-{last_row}")
-            replaced[indices[0]] = ("made", first, item, (made_id, note))
-            for i in indices[1:]:
-                replaced[i] = None
-            return size - note
-
-        note_size = 4 * self.tokenizer.count(f"[Agent steps were left out here ... {conn.path} ...]")
-        for step in sorted(steps, key=lambda candidate: -sum(cost(i) for i in candidate)):
-            if self.get_provider_count(tokens) <= config.max_context_tokens or sum(cost(i) for i in step) < 5 * note_size:
-                break                                    # a note per step only for a step far larger than it
-            tokens -= stub(step)
-        steps_left = [step for step in steps if step[0] not in replaced]
-        if self.get_provider_count(tokens) > config.max_context_tokens and len(steps_left) > 1:
-            oldest_steps, saved = [], 0
-            for step_to_drop in steps_left[:-1]:                 # the oldest first; the newest step stays
-                oldest_steps.append(step_to_drop)
-                saved = sum(cost(i) for oldest_step in oldest_steps for i in oldest_step) - note_size // 4
-                if self.get_provider_count(tokens - saved) <= config.max_context_tokens:
-                    break
-            oldest_indices = [i for oldest_step in oldest_steps for i in oldest_step]
-            if all(next_index == index + 1 or replaced.get(index + 1, 0) is None for index, next_index in zip(oldest_indices, oldest_indices[1:])):
-                tokens -= stub(oldest_indices)
-        return [replaced.get(i, entry) for i, entry in enumerate(verbatim_entries) if replaced.get(i, entry) is not None], tokens

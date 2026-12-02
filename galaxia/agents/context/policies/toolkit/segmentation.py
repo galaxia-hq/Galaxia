@@ -4,19 +4,21 @@ One model call per window of
 turns, each shown the tasks found so far so a continuing task keeps its name;
 a task over `task_chunk_tokens` is subdivided by another call, recursively.
 
-Tasks are `history.Task`s, kept by row range (see there).
+Tasks are `history.Task`s, kept by row range (see there). What it has to say -- a task over the limit kept whole --
+goes to the `log` its caller gives (a line's callable: the policy's own log), and nowhere without one.
 """
 
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from galaxia.agents.context.interface import LLM, Tokenizer
-from .groups import AGENT_MESSAGE, TOOL_CALL
+from galaxia.agents.context.interface.event_types import AGENT_MESSAGE, TOOL_CALL
 from .answers import find_objects
-from .log import warn
-from .history import Task, Turn
-from .tasks import locate, task_tokens
-from .turns import by_turn
+from .history import Task, Turn, by_turn, locate, task_tokens
+
+#: Where a line goes: a caller's log (`Policy.log`), or nowhere.
+Log = Optional[Callable[[str], None]]
+
 
 @dataclass
 class Params:
@@ -209,13 +211,14 @@ def _contiguous(found: List[dict], first: int, last: int) -> List[dict]:
 
 
 def subdivide(task: Task, turns: List[Turn], llm: LLM, cfg: Params,
-              depth: int = 0) -> List[Task]:
+              depth: int = 0, log: Log = None) -> List[Task]:
     """`task`, or its sub-tasks if it is over `task_chunk_tokens`."""
     size = task_tokens(task, turns)
     if size <= cfg.task_chunk_tokens:
         return [task]
     if task.start_turn == task.end_turn or depth >= cfg.max_subdivide_depth:
-        warn(f"task '{task.name}' is {size} tokens (limit {cfg.task_chunk_tokens}); kept whole")
+        if log is not None:
+            log(f"task '{task.name}' is {size} tokens (limit {cfg.task_chunk_tokens}); kept whole")
         return [task]
     index = by_turn(turns)
     span = [index[i] for i in range(task.start_turn, task.end_turn + 1) if i in index]
@@ -233,7 +236,7 @@ def subdivide(task: Task, turns: List[Turn], llm: LLM, cfg: Params,
     parts = []
     for t in found:
         sub = make_task(t["name"], t["description"], t["start_turn"], t["end_turn"], index)
-        parts.extend(subdivide(sub, turns, llm, cfg, depth + 1))
+        parts.extend(subdivide(sub, turns, llm, cfg, depth + 1, log))
     return parts
 
 
@@ -253,7 +256,7 @@ def merge_continuations(tasks: List[Task]) -> List[Task]:
 
 
 def segment(turns: List[Turn], llm: LLM, cfg: Params, tok: Tokenizer,
-            prior: Optional[List[Task]] = None) -> tuple:
+            prior: Optional[List[Task]] = None, log: Log = None) -> tuple:
     """Tasks covering `turns`, in order, and whether every call failed.
 
     `prior` are tasks already found before these turns; they are shown to each
@@ -285,7 +288,7 @@ def segment(turns: List[Turn], llm: LLM, cfg: Params, tok: Tokenizer,
             parsed = parsed[:-1]          # reconsider its turns with the next window
         for t in _contiguous(parsed, first, last):
             task = make_task(t["name"], t["description"], t["start_turn"], t["end_turn"], index)
-            found.extend(subdivide(task, turns, llm, cfg))
+            found.extend(subdivide(task, turns, llm, cfg, log=log))
         found = merge_continuations(found)
         done = found[-1].end_turn if found else first
         next_turn = max(done + 1, first + 1)
@@ -293,12 +296,12 @@ def segment(turns: List[Turn], llm: LLM, cfg: Params, tok: Tokenizer,
     # A merge can take a task back over the limit.
     tasks = []
     for task in merge_continuations(found):
-        tasks.extend(subdivide(task, turns, llm, cfg))
+        tasks.extend(subdivide(task, turns, llm, cfg, log=log))
     return tasks, not answered
 
 
 def update(turns: List[Turn], stored: List[Task], llm: LLM, cfg: Params,
-           tok: Tokenizer) -> Tuple[List[Task], bool, List[Task]]:
+           tok: Tokenizer, log: Log = None) -> Tuple[List[Task], bool, List[Task]]:
     """(the channel's tasks covering `turns`, whether segmentation failed, the
     tasks still to summarize).
 
@@ -312,7 +315,7 @@ def update(turns: List[Turn], stored: List[Task], llm: LLM, cfg: Params,
     kept = locate(stored, turns)[:-1]
     start = kept[-1].end_turn + 1 if kept else 1
     new_turns = [t for t in turns if t.index >= start]
-    new, failed = segment(new_turns, llm, cfg, tok, prior=kept) if new_turns else ([], False)
+    new, failed = segment(new_turns, llm, cfg, tok, prior=kept, log=log) if new_turns else ([], False)
     if failed:
         return kept, True, []
     return kept + new, False, new[:-1] if cfg.summarize else []

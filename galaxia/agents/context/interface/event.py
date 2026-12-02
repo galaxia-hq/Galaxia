@@ -1,14 +1,15 @@
 r"""What a context manager is given: events, each of a registered type.
 
-Everything the Gatherer stores is an **event**: a user message, the model's answer, a tool
+Everything a group stores is an **event**: a user message, the model's answer, a tool
 call, a tool's output, a file change. An event carries an opaque JSON *payload*, which the
-Gatherer stores and returns exactly as given, and has an *event type*. It may also carry an
+store keeps and returns exactly as given, and has an *event type*. It may also carry an
 *id* (so a re-sent event is stored once), a *text* (what the policy reads of it, without the
 harness's metadata), and a token cost.
 
-Event types are the contract between the three extension points. A policy declares the
-types it accepts (`Policy.event_types`); an adaptor and a poller each declare the types
-they output. `ag` refuses to run when an output is not among the policy's types.
+Event types are the contract between the parts that make events and the policy that reads
+them. A policy declares the types it accepts (`Policy.event_types`); a harness's adaptor and a
+context source each declare the types they output, and a launch checks those against the
+policy's, refusing to run otherwise (galaxia/agents/harnesses/launching.py).
 
 An event type also declares **properties**: named values its events carry beside the
 payload, each required or not, and identifying or not. The store keeps one column per
@@ -17,60 +18,26 @@ declare, and filters by them when a policy asks. An event is known by its id tog
 with its *identifying* properties: one with the same id and the same identifying
 properties as a stored one is that event, re-sent, and is not stored again -- whatever its
 other properties say (the stored event keeps the values it came with). A property is
-identifying in a gatherer when any of its types declares it so. Three are in use:
+identifying in a group when any of its types declares it so. The standard ones
+(galaxia.agents.context.interface.event_types: CHANNEL_PROPERTY, CWD_PROPERTY, SOURCE_PROPERTY):
 
 - `channel` (identifying): the session an event belongs to. The harness side sets it on
-  every event and on every read. An event without a channel (such as a poller's) is visible
-  from every channel. The same id in two channels is two events.
-- `cwd`: the agent's working directory, set from the request, and by the file poller to the
+  every event and on every read. An event without a channel (such as a context source's) is
+  visible from every channel. The same id in two channels is two events.
+- `cwd`: the agent's working directory, set from the request, and by a context source to the
   directory it watched. It describes where an event happened: a session whose directory
   changes re-sends its history under the new one, and that history is not stored again.
-- `poller`: which of the gatherer's pollers an event came from (its name in the catalog).
+- `poller`: which of the group's context sources an event came from (its name).
 
-Adaptors and pollers declare which properties they set, and `ag` also checks those against
-the policy's event types.
+Adaptors and context sources declare which properties they set, and the launch also checks
+those against the policy's event types. `Property` and `EventType` are the agent layer's
+(galaxia/agents/model/type_declaration.py, beside the standard types), re-exported here.
 """
 
-import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
-#: What a property's name may be: it names a column (`p_<name>`).
-PROPERTY_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-
-
-@dataclass(frozen=True)
-class Property:
-    """A named value events of a type may carry.
-
-    Attributes:
-        name: letters, digits and `_`, not starting with a digit.
-        required: an event of the type must carry it (a value, not None).
-        identifies: part of what makes an event the same event, with its id (see the
-            module's docstring); a property that only describes an event does not.
-    """
-    name: str
-    required: bool = False
-    identifies: bool = False
-
-
-@dataclass(frozen=True)
-class EventType:
-    """A kind of event, known by its name; once registered, by its id too.
-
-    Attributes:
-        name: what identifies the type within a gatherer: registering a name
-            twice is the same type. Any non-empty string; the harness side
-            normally derives it from the agent's item.
-        properties: the `Property`s its events may carry; none by default.
-        id: the gatherer's id for the type, set on the types `event_types`
-            returns and by `add_event_type`; None on a definition not yet
-            registered. Not part of equality: a definition equals the
-            registered type it became.
-    """
-    name: str
-    properties: Tuple[Property, ...] = ()
-    id: Optional[int] = field(default=None, compare=False)
+from galaxia.agents.model.type_declaration import PROPERTY_NAME, EventType, Property  # noqa: F401 - the contract's
 
 
 @dataclass
@@ -78,7 +45,7 @@ class Event:
     """One thing that happened, as the agent saw it.
 
     Attributes:
-        type_id: the id of its event type in the gatherer (`EventType.id`).
+        type_id: the id of its event type in the group (`EventType.id`).
         payload: the item itself, opaque and JSON-serializable. Stored and
             returned by `read` exactly as given.
         id: the caller's stable id for the event, if it has one. Two events

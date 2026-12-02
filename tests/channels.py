@@ -4,7 +4,8 @@ in it (None: no channel)."""
 
 from dataclasses import replace
 
-from galaxia.agents.context.policies.tools.channel import CHANNEL, of as ch  # noqa: F401
+from galaxia.agents.context.interface.event_types import CHANNEL  # noqa: F401
+from galaxia.agents.context.policies.toolkit.properties import channel_filter as ch  # noqa: F401
 
 
 def on(event, channel):

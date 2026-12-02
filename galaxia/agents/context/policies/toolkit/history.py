@@ -1,6 +1,7 @@
 """A channel's history, by type: entries, turns and tasks.
 
-An ENTRY is one stored event with its readable text (`event_text`) and its type's place in the policy's `Groups`. A TURN is an event whose
+An ENTRY is one stored event with its readable text (`event_text`) and its type's place in the policy's
+`TypeGroups`. A TURN is an event whose
 type opens one (a real user message) and everything up to the next.
 Entries before the first such event are the PREAMBLE: the agent's own set-up,
 kept verbatim and never summarised. A TASK is a run of consecutive turns
@@ -9,28 +10,32 @@ serving one objective, as segmentation found it.
 A task is kept by ROW range (`first_row`..`last_row`), not turn number, so it
 stays put if rows are added before it later (e.g. a history loaded into the
 no-channel pool of a group already running). Turn numbers are derived from
-the rows whenever a history is loaded (`tasks.locate`).
+the rows whenever a history is loaded (`locate`).
 
-Every load here is by the ids of the types a policy's groups name: nothing
+Every load here is by the ids of the types a policy's type groups name: nothing
 of another type is ever seen.
+
+    loading         opens_turn, entry, rows, split, turns, arrange, other_requests
+    a request's     batch_start, batch_at: the rows that came in with the same request as an event
+    turns           messages, by_turn
+    tasks           task_turns, full_entries, message_entries, task_tokens, locate
 """
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-from galaxia.agents.context.interface import Tokenizer
-from galaxia.agents.context.interface import Row, event_text, property_column
+from galaxia.agents.context.interface import Row, Tokenizer, event_text, property_column
+from galaxia.agents.context.interface.event_types import CHANNEL
 from galaxia.agents.context.interface.policy import TypeIds
-from . import channel
-from .channel import channel_of
-from .groups import Groups
+from .properties import channel_filter, channel_of
+from .type_groups import TypeGroups
 
 
 @dataclass
 class Entry:
     """One stored event with its readable text, and where its type sits in
-    the policy's groups (set when it is loaded)."""
+    the policy's type groups (set when it is loaded)."""
     row_id: int
     type: Optional[str]             # its type's name
     text: str
@@ -81,13 +86,13 @@ class Task:
 
 # ---------------------------------------------------------------- loading
 
-def opens_turn(row: Row, types: TypeIds, groups: Groups) -> bool:
+def opens_turn(row: Row, types: TypeIds, groups: TypeGroups) -> bool:
     """Whether the event is a user message: its type is one of those that
     open a turn."""
     return row.type.id in types.of(*groups.user)
 
 
-def entry(row: Row, types: TypeIds, groups: Groups, tok: Tokenizer) -> Entry:
+def entry(row: Row, types: TypeIds, groups: TypeGroups, tok: Tokenizer) -> Entry:
     text = event_text(row)
     tid = row.type.id
     # Its size is what it costs the model: the tokens stored with the event (the caller's count,
@@ -98,18 +103,18 @@ def entry(row: Row, types: TypeIds, groups: Groups, tok: Tokenizer) -> Entry:
                  type_id=tid)
 
 
-def rows(conn, types: TypeIds, groups: Groups, channel_id: Optional[str], after_row: int = 0) -> List[Row]:
-    """The rows `channel_id` can see of the groups a policy works from, in order."""
-    return conn.rows(after_row, types.of(*groups.history), match=channel.of(channel_id))
+def rows(conn, types: TypeIds, groups: TypeGroups, channel_id: Optional[str], after_row: int = 0) -> List[Row]:
+    """The rows `channel_id` can see of the type groups a policy works from, in order."""
+    return conn.rows(after_row, types.of(*groups.history), match=channel_filter(channel_id))
 
 
 def batch_start(conn, channel_id: Optional[str], row_id: int) -> int:
     """The row the channel's last read before event `row_id` was stored
     responded to (0: none). The channel's rows after it, up to `row_id`,
-    came in with the same request: for an event a poller stored, what the
+    came in with the same request: for an event a context source stored, what the
     agent did since its previous model call -- the tool calls it made and
     their outputs."""
-    col = property_column(channel.CHANNEL)
+    col = property_column(CHANNEL)
     found = conn.execute(f"SELECT row_id FROM _reads WHERE ifnull({col}, '') = ? AND read_at < "
                          f"(SELECT inserted_at FROM events WHERE row_id = ?) ORDER BY read_id DESC LIMIT 1",
                          (channel_id or "", row_id)).fetchone()
@@ -121,7 +126,7 @@ def batch_at(conn, channel_id: Optional[str], timestamp: float, row_id: int) -> 
     `timestamp` (seconds since the epoch) -- the channel's rows after `after` up to `through`.
     What the agent ran while something happened then: its tool calls since the model call before
     `timestamp`, which came in with the next. `through` is `row_id` when no read came after it yet."""
-    col = property_column(channel.CHANNEL)
+    col = property_column(CHANNEL)
     at = datetime.fromtimestamp(timestamp, timezone.utc).isoformat(timespec="microseconds")
     before = conn.execute(f"SELECT row_id FROM _reads WHERE ifnull({col}, '') = ? AND read_at < ? "
                           f"ORDER BY read_id DESC LIMIT 1", (channel_id or "", at)).fetchone()
@@ -130,7 +135,7 @@ def batch_at(conn, channel_id: Optional[str], timestamp: float, row_id: int) -> 
     return (before[0] or 0) if before else 0, (after[0] or row_id) if after else row_id
 
 
-def split(rows: List[Row], types: TypeIds, groups: Groups, tok: Tokenizer) -> Tuple[List[Entry], List[Turn]]:
+def split(rows: List[Row], types: TypeIds, groups: TypeGroups, tok: Tokenizer) -> Tuple[List[Entry], List[Turn]]:
     """(preamble, turns) from a channel's rows, in order."""
     preamble, turns = [], []
     for row in rows:
@@ -144,12 +149,12 @@ def split(rows: List[Row], types: TypeIds, groups: Groups, tok: Tokenizer) -> Tu
     return preamble, turns
 
 
-def turns(conn, types: TypeIds, groups: Groups, tok: Tokenizer, channel_id: Optional[str]) -> Tuple[List[Entry], List[Turn]]:
+def turns(conn, types: TypeIds, groups: TypeGroups, tok: Tokenizer, channel_id: Optional[str]) -> Tuple[List[Entry], List[Turn]]:
     """(preamble, turns) of everything `channel_id` can see."""
     return split(rows(conn, types, groups, channel_id), types, groups, tok)
 
 
-def arrange(rows: List[Row], types: TypeIds, groups: Groups) -> Tuple[list, list]:
+def arrange(rows: List[Row], types: TypeIds, groups: TypeGroups) -> Tuple[list, list]:
     """(preamble, body): the rows before the first turn, and the rest.
 
     A channel's rows and the no-channel pool's are one stream, but each began
@@ -172,16 +177,60 @@ def arrange(rows: List[Row], types: TypeIds, groups: Groups) -> Tuple[list, list
     return preamble, [r for r in rows if r.row_id not in skip]
 
 
-def merge(*row_lists) -> list:
-    """Several row lists as one stream, by row id."""
-    out = [r for rows_ in row_lists for r in rows_]
-    return sorted(out, key=lambda r: r.row_id)
-
-
-def other_requests(conn, types: TypeIds, groups: Groups, tok: Tokenizer, channel_id: Optional[str],
+def other_requests(conn, types: TypeIds, groups: TypeGroups, tok: Tokenizer, channel_id: Optional[str],
                    after_row: int = 0, keep=None) -> List[Tuple[Optional[str], Entry]]:
     """(channel, entry) for every user message stored in another channel
     after `after_row`, oldest first -- those `keep(row)` keeps, given one."""
     return [(channel_of(r), entry(r, types, groups, tok))
-            for r in conn.rows(after_row, types.of(*groups.user), differ=channel.of(channel_id))
+            for r in conn.rows(after_row, types.of(*groups.user), differ=channel_filter(channel_id))
             if keep is None or keep(r)]
+
+
+# ---------------------------------------------------------------- turns
+
+def messages(turn: Turn) -> List[Entry]:
+    """The user and agent messages of a turn, nothing else."""
+    return [e for e in turn.entries if e.is_message]
+
+
+def by_turn(turns: List[Turn]) -> Dict[int, Turn]:
+    """Turns by their index."""
+    return {t.index: t for t in turns}
+
+
+# ---------------------------------------------------------------- tasks: their turns and entries, their size, and
+# where they sit in a loaded history
+
+def task_turns(task: Task, turns: List[Turn]) -> List[Turn]:
+    """The turns a task spans."""
+    return [t for t in turns if task.start_turn <= t.index <= task.end_turn]
+
+
+def full_entries(task: Task, turns: List[Turn]) -> List[Entry]:
+    """Its non-empty messages and tool items (no pinned or verbatim ones)."""
+    return [e for t in task_turns(task, turns) for e in t.entries
+            if e.text.strip() and (e.is_message or e.is_tool)]
+
+
+def message_entries(task: Task, turns: List[Turn]) -> List[Entry]:
+    """Its non-empty user and agent messages."""
+    return [e for t in task_turns(task, turns) for e in t.entries if e.is_message and e.text.strip()]
+
+
+def task_tokens(task: Task, turns: List[Turn]) -> int:
+    """Its size: user and agent message tokens only."""
+    return sum(t.message_tokens for t in turns if task.start_turn <= t.index <= task.end_turn)
+
+
+def locate(tasks: List[Task], turns: List[Turn]) -> List[Task]:
+    """Re-derive turn numbers (and size) from each task's rows. A task whose
+    rows no longer open any turn is dropped."""
+    located = []
+    for task in tasks:
+        span = [t for t in turns if task.first_row <= t.first_row <= task.last_row]
+        if not span:
+            continue
+        task.start_turn, task.end_turn = span[0].index, span[-1].index
+        task.tokens = sum(t.message_tokens for t in span)
+        located.append(task)
+    return located

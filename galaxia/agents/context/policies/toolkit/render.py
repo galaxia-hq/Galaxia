@@ -8,16 +8,11 @@ anything a section leaves out.
 from typing import List
 
 from galaxia.agents.context.interface import Tokenizer
-from .groups import AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE
-from .history import Entry, Task, Turn
-from .sequences import ends_inward
-from .tasks import full_entries, message_entries
+from galaxia.agents.context.interface.event_types import TOOL_CALL, TOOL_OUTPUT
+from .history import Entry, Task, Turn, full_entries, message_entries
+from .summarize import RETENTION
 
 TOOL_CHARS = 2000
-RETENTION_LABELS = (("object_handling", "handling", "applies_to", "spec"),
-                    ("terminology", "term", "applies_to", "spec"),
-                    ("metadata", "about", "object", "value"),
-                    ("carry_forward", "standing", "applies_to", "spec"))
 
 
 def label(e: Entry) -> str:
@@ -42,17 +37,15 @@ def render_entry(e: Entry) -> str:
 
 
 def task_header(task: Task, note: str = "") -> str:
+    """Its name, its turns, its description, and a line for each thing it established (summarize.RETENTION's
+    labels)."""
     lines = [f"## {task.name} (turns {task.start_turn}-{task.end_turn}){note}"]
     if task.description:
         lines.append(task.description)
-    for field, name, key, value in RETENTION_LABELS:
+    for field, word, key, value in RETENTION:
         for x in task.retention.get(field) or []:
-            lines.append(f"   {name}: {x[key]} — {x[value]}")
+            lines.append(f"   {word}: {x[key]} — {x[value]}")
     return "\n".join(lines)
-
-
-def render_full(task: Task, turns: List[Turn], note: str = "") -> str:
-    return "\n\n".join([task_header(task, note)] + [render_entry(e) for e in full_entries(task, turns)])
 
 
 def render_messages(task: Task, turns: List[Turn], note: str = "") -> str:
@@ -60,6 +53,17 @@ def render_messages(task: Task, turns: List[Turn], note: str = "") -> str:
 
 
 # ---------------------------------------------------------------- fit_task
+
+def ends_inward(indices: List[int]) -> List[int]:
+    """First, last, second, second-to-last, ... ."""
+    out, lo, hi = [], 0, len(indices) - 1
+    while lo <= hi:
+        out.append(indices[lo])
+        if hi != lo:
+            out.append(indices[hi])
+        lo, hi = lo + 1, hi - 1
+    return out
+
 
 def _kind(e: Entry) -> str:
     if e.is_tool:

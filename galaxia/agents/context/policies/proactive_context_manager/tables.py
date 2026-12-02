@@ -1,5 +1,5 @@
 """The proactive context manager's tables, the operations on them, and the
-lifecycle primitives around its background builds. The tools return tasks,
+lifecycle primitives around its background builds. The toolkit returns tasks,
 a ranking, a verdict; how they are kept is decided here, by the policy.
 
 Created by the policy's `init` (`create`), beside the shared tables in the
@@ -21,20 +21,21 @@ cannot be a key.
     tasks       save_tasks, get_own_tasks, get_tasks, get_channels_with_tasks
     cleaned     save_cleaned, get_cleaned_texts, apply_cleaned_texts
     builds      claim_build, create_build, settle_build, set_cut, fail_build, get_own_latest_build, get_latest_build,
-                get_build; get_basis, is_waiting, is_join
+                get_build, get_built_through, is_joinable; get_basis, is_waiting, is_join
     boundaries  claim_boundary, record_boundary, get_boundary_verdict, has_checked_since
+
+The platform's views read these tables by SQL (History's tasks and builds: galaxia/agents/view/), so their names and
+columns are kept as they are until the views ask through a declared contract (DESIGN.md, "Step 22").
 """
 
 import json
 import sqlite3
 import time
 
-from typing import Any, List, Optional, Tuple
+from typing import List, Optional
 
-from galaxia.agents.context.policies.tools import channel
-from galaxia.agents.context.policies.tools.channel import CHANNEL
-
-from galaxia.agents.context.policies.tools.history import Task
+from galaxia.agents.context.interface.event_types import CHANNEL
+from galaxia.agents.context.policies.toolkit.history import Task
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -117,26 +118,6 @@ def _notify_build_changed(conn, build_id: int) -> None:
     notify_changed(conn, "build", row[0] if row else None, build_id)
 
 
-# ---------------------------------------------------------------- the group's messages
-
-#: The names the policy's own messages (made items) are stored under, by kind. A message from a stream and a
-#: file-change notice are named by the event types they show (events.py).
-GUIDE = "gatherer_guide"                # the guide every context opens with
-PARALLEL_REQUEST = "parallel_request"   # a request the user made to another session
-PARALLEL_BEFORE = "parallel_before"     # with no build: the other sessions' requests before this one began, as one block
-LEFT_OUT = "left_out"                   # agent steps stubbed to keep the context within max_context_tokens
-GROUP_CHANGE = "group_change"           # the message saying a change of groups changed what a session is shown
-
-
-def make_message(conn, fmt, tokenizer, channel_id, text: str, name: str, source: str) -> Tuple[int, Any, int]:
-    """(made_id, item, tokens) of `text` shown to the channel as a developer message named `name` -- `fmt`'s section
-    (the policy's `format`) -- stored as a made item, so the read log shows what was sent; `source` says what it was
-    made from."""
-    item = fmt.make_section(text, name)
-    made_id = conn.make_item(item, tokenizer, properties=channel.of(channel_id), name=name, source=source)
-    return made_id, item, conn.made_items([made_id])[made_id][2]
-
-
 # ---------------------------------------------------------------- tasks
 
 def save_tasks(conn, channel_id, tasks: list) -> None:
@@ -184,7 +165,7 @@ def apply_cleaned_texts(conn, entries) -> None:
 
 
 def get_own_tasks(conn, channel_id) -> list:
-    """The channel's stored tasks, in order, as `tools.history.Task`s."""
+    """The channel's stored tasks, in order, as `toolkit.history.Task`s."""
     rows = conn.execute(
         "SELECT task_index, name, description, first_row, last_row, tokens, retention_json "
         "FROM tasks WHERE channel_key = ? ORDER BY task_index", (get_channel_key(channel_id),))
@@ -292,7 +273,7 @@ def settle_build(conn, build_id: int, status: str, **fields) -> None:
 
 def set_cut(conn, build_id: int, open_from_row: int) -> None:
     """Move a ready build's verbatim part to start at `open_from_row`: a cut inside the running task,
-    decided when the build is adopted (core/assembly.py's `get_verbatim_start`)."""
+    decided when the build is adopted (read/adoption.py's `get_verbatim_start`)."""
     with conn:
         conn.execute("UPDATE _builds SET open_from_row = ? WHERE build_id = ?", (open_from_row, build_id))
     _notify_build_changed(conn, build_id)
@@ -318,6 +299,13 @@ def get_latest_build(conn, channel_id) -> Optional[dict]:
     if own or channel_id is None:
         return own
     return get_own_latest_build(conn, None)
+
+
+def get_built_through(conn, channel_id) -> int:
+    """The last row the channel's own builds went through, a join's aside (it splits nothing of the channel's own
+    history); 0 before any."""
+    return conn.execute("SELECT max(through_row) FROM _builds WHERE channel_key = ? AND coalesce(reason, '') != ?",
+                        (get_channel_key(channel_id), JOIN)).fetchone()[0] or 0
 
 
 def is_joinable(conn, channel_id, keep=None) -> bool:
@@ -348,7 +336,7 @@ def is_waiting(build, last_read) -> bool:
 
 
 def is_join(build: Optional[dict]) -> bool:
-    """Whether `build` is a channel's join: its start from the gatherer's other channels."""
+    """Whether `build` is a channel's join: its start from the group's other channels."""
     return bool(build) and build.get("reason") == JOIN
 
 
@@ -395,40 +383,3 @@ def get_boundary_verdict(conn, row_id: int) -> Optional[dict]:
     return {"new_task": None if row[0] is None else bool(row[0]), "why": row[1],
             "asked_at": row[2], "decided_at": row[3]}
 
-
-# ---------------------------------------------------------------- another group's, appended (`ag home merge`)
-
-#: The tables a channel goes on from, each with its columns that name rows. `_builds` apart: its ids are new where it is
-#: appended, and `cleaned_messages` names them.
-APPENDED = {"tasks": ("first_row", "last_row"), "_boundaries": ("row_id",), "cleaned_messages": ("row_id",)}
-BUILD_ROWS = ("through_row", "open_from_row", "parallel_mark")
-
-
-def append(conn, db: str, offset: int) -> None:
-    """Another group's tables, attached as `db`, copied into `conn`'s (Policy.append): every channel's tasks, builds
-    (new ids), cleaned messages and boundary checks, their row ids moved by `offset` -- not the no-channel pool's, whose
-    every channel would take it up."""
-    def tables(schema):
-        return {row[0] for row in conn.execute(f"SELECT name FROM {schema}.sqlite_master WHERE type = 'table'")}
-
-    def columns(table, schema):
-        return [row[1] for row in conn.execute(f"PRAGMA {schema}.table_info({table})")]
-
-    here, there = tables("main"), tables(db)
-    conn.execute("CREATE TEMP TABLE IF NOT EXISTS build_map (old INTEGER PRIMARY KEY, new INTEGER)")
-    conn.execute("DELETE FROM build_map")
-    if "_builds" in here and "_builds" in there:
-        shared_columns = [column for column in columns("_builds", db) if column in columns("_builds", "main") and column != "build_id"]
-        for row in conn.execute(f"SELECT build_id, {', '.join(shared_columns)} FROM {db}._builds WHERE channel_key != '' "
-                                "ORDER BY build_id").fetchall():
-            values = [value + offset if column in BUILD_ROWS and isinstance(value, int) else value for column, value in zip(shared_columns, row[1:])]
-            cursor = conn.execute(f"INSERT INTO _builds ({', '.join(shared_columns)}) VALUES ({', '.join('?' * len(shared_columns))})", values)
-            conn.execute("INSERT INTO build_map VALUES (?, ?)", (row[0], cursor.lastrowid))
-    for table, rows in APPENDED.items():
-        if table not in here or table not in there:
-            continue
-        shared_columns = [column for column in columns(table, db) if column in columns(table, "main")]
-        values = [f"{column} + {int(offset)}" if column in rows else
-                  ("(SELECT new FROM temp.build_map WHERE old = s.build_id)" if column == "build_id" else column) for column in shared_columns]
-        pool = " WHERE s.channel_key != ''" if "channel_key" in shared_columns else ""
-        conn.execute(f"INSERT OR IGNORE INTO {table} ({', '.join(shared_columns)}) SELECT {', '.join(values)} FROM {db}.{table} s{pool}")

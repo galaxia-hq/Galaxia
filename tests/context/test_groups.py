@@ -10,10 +10,10 @@ from galaxia.agents.context.interface import Event, EventType  # noqa: E402
 import codex_items as codex  # noqa: E402
 from galaxia.agents.context.interface.policy import TypeIds     # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import events  # noqa: E402
-from galaxia.agents.context.policies.proactive_context_manager.core import sections  # noqa: E402
-from galaxia.agents.context.policies.proactive_context_manager.db import tables  # noqa: E402
-from galaxia.agents.context.policies.tools import history  # noqa: E402
-from galaxia.agents.context.policies.tools.groups import Groups  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager.read import sections  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
+from galaxia.agents.context.policies.toolkit import history  # noqa: E402
+from galaxia.agents.context.policies.toolkit.type_groups import TypeGroups  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from test_core import PREAMBLE, Base, agent, call, conversation, output, user  # noqa: E402
 from channels import CHANNEL, ch, on  # noqa: E402
@@ -55,7 +55,7 @@ class GroupsBase(Base):
 
 class DeclarationTest(unittest.TestCase):
     def test_the_groups_the_policy_works_from(self):
-        groups = Groups()
+        groups = TypeGroups()
         self.assertEqual(groups.history, ("user_message", "agent_message", "tool_call", "tool_output", "context",
                                           "agent_reasoning"))
         self.assertEqual(groups.user, ("user_message",))
@@ -75,7 +75,7 @@ class TypeIdsTest(GroupsBase):
         self.assertEqual(types.of("agent_message"), {by_name["agent_message"]})
         self.assertEqual(types.of("file_changed"), {self.change_id})
         self.assertEqual(types.of("nothing"), frozenset())
-        self.assertEqual(types.of(*Groups().history), set(by_name.values()) - {self.change_id} - types.of(*OUTSIDE))
+        self.assertEqual(types.of(*TypeGroups().history), set(by_name.values()) - {self.change_id} - types.of(*OUTSIDE))
         self.assertEqual(types.name(self.change_id), "file_changed")
         self.assertIsNone(types.name(999))
 
@@ -105,11 +105,11 @@ class ReasoningTest(GroupsBase):
         self.put(PREAMBLE + with_reasoning(2))
         conn = self.m.store("s")
         types = TypeIds.load(conn)
-        rows = history.rows(conn, types, self.policy.groups, "c1")
+        rows = history.rows(conn, types, self.policy.type_groups, "c1")
         blobs = [r for r in rows if r.type.name == "agent_reasoning"]
         self.assertEqual(len(blobs), 4)
         self.assertEqual({r.tokens for r in blobs}, {0})
-        _, turns = history.split(rows, types, self.policy.groups, self.policy.tokenizer)
+        _, turns = history.split(rows, types, self.policy.type_groups, self.policy.tokenizer)
         reasoning = [e for t in turns for e in t.entries if e.type == "agent_reasoning"]
         self.assertTrue(reasoning and not any(e.is_message or e.is_tool or e.is_user for e in reasoning))
         self.assertEqual({e.tokens for e in reasoning}, {0})
@@ -157,7 +157,7 @@ class UngroupedTypeTest(GroupsBase):
         self.assertEqual(codex.text(context[-1]), "q")
 
     def test_not_counted(self):
-        from galaxia.agents.context.policies.proactive_context_manager.db import report
+        import policy_report as report
         self.put(PREAMBLE + conversation(2))
         before = report.describe(self.m.store("s"), "c1")
         self.change("a.py", 1)
@@ -201,7 +201,7 @@ class PinnedContextTest(GroupsBase):
         self.put(conversation(4, start=5))
         conn = self.m.store("s")
         types = TypeIds.load(conn)
-        groups = self.policy.groups
+        groups = self.policy.type_groups
         rows = history.rows(conn, types, groups, "c1")
         _, turns = history.split(rows, types, groups, self.policy.tokenizer)
         cut = turns[-1].first_row
@@ -218,7 +218,7 @@ class PinnedContextTest(GroupsBase):
         self.put([agents_md("Use tabs.", 1)])
         self.put([agent("ok", 99)])
         conn = self.m.store("s")
-        _, turns = history.turns(conn, TypeIds.load(conn), self.policy.groups, self.policy.tokenizer, "c1")
+        _, turns = history.turns(conn, TypeIds.load(conn), self.policy.type_groups, self.policy.tokenizer, "c1")
         self.assertEqual(len(turns), 2)                           # not three
         self.assertEqual([e.type for e in turns[-1].entries][-2:], ["context", "agent_message"])
 

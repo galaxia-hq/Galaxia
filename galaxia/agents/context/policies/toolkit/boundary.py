@@ -17,6 +17,7 @@ from galaxia.agents.context.interface import LLM
 from .answers import find_object
 from .history import Task, Turn
 
+
 @dataclass
 class Params:
     """What the boundary check is told: what to show, and which model to ask."""

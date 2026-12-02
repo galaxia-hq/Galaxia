@@ -16,8 +16,8 @@ from joined import joined  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.interface import Jobs  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
-from galaxia.agents.context.policies.proactive_context_manager.core import sections  # noqa: E402
-from galaxia.agents.context.policies.proactive_context_manager.db import tables  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager.read import sections  # noqa: E402
+from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 import codex_items as codex  # noqa: E402
 from test_core import PREAMBLE, Base, ScriptedLLM, agent, conversation, user  # noqa: E402
 from channels import ch  # noqa: E402
