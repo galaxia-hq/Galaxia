@@ -57,11 +57,11 @@ pythonVersion = "3.11"
 include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
            "galaxia/agents/runtime", "galaxia/agents/context/server.py", "galaxia/agents/context/client/__init__.py",
            "galaxia/agents/context/sources", "galaxia/agents/context/settings", "galaxia/agents/api/local",
-           "galaxia/agents/service.py", "galaxia/agents/view"]
+           "galaxia/agents/service.py", "galaxia/agents/view", "galaxia/utils/rpc"]
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
           "galaxia/agents/context/settings", "galaxia/agents/runtime", "galaxia/agents/context/server.py",
           "galaxia/agents/context/client/__init__.py", "galaxia/agents/context/sources", "galaxia/agents/view",
-          "galaxia/agents/service.py", "galaxia/agents/api/local"]
+          "galaxia/agents/service.py", "galaxia/agents/api/local", "galaxia/utils/rpc"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.galaxia.types.standard]
@@ -100,6 +100,8 @@ galaxia_interface = ["data/*.json", "vectors/*.json"]
 "galaxia.agents.api" = ["data/*.json"]
 # what file tracking leaves out or marks: the one list (galaxia/utils/files/rules.json)
 "galaxia.utils.files" = ["rules.json"]
+# the request protocol's TypeScript client, which a plugin imports by its path (galaxia/utils/rpc/client.ts)
+"galaxia.utils.rpc" = ["*.ts"]
 # Galaxia's index of apps
 "application_layer.installer" = ["index.toml"]
 # the harness apps test themselves with (application_layer/testing/README.md): its Playwright helpers, its panel lint,

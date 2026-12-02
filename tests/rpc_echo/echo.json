@@ -1,0 +1,72 @@
+{
+ "interface": "echo",
+ "version": "1.2",
+ "doc": "A test interface of the request protocol (galaxia/utils/rpc/): its tests' server, served alone (tests/test_rpc.py), as a service and as a pool's workers (tests/test_services.py), and asked from TypeScript (tests/test_rpc_ts.py).",
+ "callers": {
+  "test": "a test",
+  "other": "another kind of caller, refused what is the test's alone"
+ },
+ "errors": {
+  "busy": {"doc": "an error of the interface's own"}
+ },
+ "types": {
+  "Name": {"doc": "a name", "alias": "string"},
+  "Color": {"doc": "a colour", "enum": [{"value": "red", "doc": "red"}, {"value": "green", "doc": "green"}]},
+  "Circle": {"doc": "a circle", "tag": "circle", "fields": [
+   {"name": "r", "type": "number", "doc": "its radius"},
+   {"name": "color", "type": {"optional": "Color"}, "optional": true, "doc": "its colour, if it has one"}]},
+  "Square": {"doc": "a square", "tag": "square", "fields": [{"name": "side", "type": "number"}]},
+  "Shape": {"doc": "a circle or a square", "union": ["Circle", "Square"]},
+  "Seen": {"doc": "a request as its server saw it", "fields": [
+   {"name": "pid", "type": "integer", "doc": "the process that answered it"},
+   {"name": "worker", "type": {"optional": "integer"}, "doc": "its pool's worker, if it is one"},
+   {"name": "key", "type": {"optional": "string"}},
+   {"name": "lane", "type": {"optional": "string"}},
+   {"name": "n", "type": "integer", "doc": "the asker's number of it"},
+   {"name": "started", "type": "number", "doc": "when it began (time.time())"},
+   {"name": "ended", "type": "number", "doc": "when it ended"}]},
+  "Stopped": {"doc": "how a wait ended", "fields": [
+   {"name": "stopped", "type": "boolean", "doc": "whether its client hung up on it, or cancelled it"},
+   {"name": "why", "type": "string"},
+   {"name": "pid", "type": "integer"},
+   {"name": "worker", "type": {"optional": "integer"}}]}
+ },
+ "ops": {
+  "add": {"doc": "a + b", "params": [{"name": "a", "type": "integer"}, {"name": "b", "type": "integer", "default": 0}],
+          "returns": "integer"},
+  "echo": {"doc": "what it is given, back", "params": [
+            {"name": "data", "type": "any"},
+            {"name": "key", "type": {"optional": "string"}, "default": null},
+            {"name": "lane", "type": {"optional": "string"}, "default": null}],
+           "returns": "any", "key": "key", "lane": "lane"},
+  "record": {"doc": "the request recorded in the order it ran, after `hold` seconds", "params": [
+              {"name": "key", "type": "string"},
+              {"name": "n", "type": "integer"},
+              {"name": "lane", "type": {"optional": "string"}, "default": null},
+              {"name": "hold", "type": "number", "default": 0}],
+             "returns": "Seen", "key": "key", "lane": "lane"},
+  "seen": {"doc": "what `record` recorded, in the order each ran", "params": [], "returns": {"list": "Seen"},
+           "ordered": false},
+  "count": {"doc": "0 .. n-1, one every `every` seconds", "params": [
+             {"name": "n", "type": "integer"}, {"name": "every", "type": "number", "default": 0}],
+            "returns": "integer", "feed": true},
+  "wait": {"doc": "until its client hangs up on it or cancels it, or `seconds` have passed", "params": [
+            {"name": "seconds", "type": "number"},
+            {"name": "key", "type": {"optional": "string"}, "default": null}],
+           "returns": "Stopped", "key": "key"},
+  "waits": {"doc": "how each wait ended, in the order each did", "params": [], "returns": {"list": "Stopped"},
+            "ordered": false},
+  "note": {"doc": "a note kept, answered by nothing", "params": [{"name": "text", "type": "string"}], "tell": true},
+  "notes": {"doc": "the notes kept", "params": [], "returns": {"list": "string"}},
+  "fail": {"doc": "raises: its own error (busy), or another", "params": [{"name": "kind", "type": "string"}],
+           "returns": "null", "errors": ["busy", "not_found"]},
+  "shape": {"doc": "the shape, back, its colour named", "params": [{"name": "shape", "type": "Shape"},
+             {"name": "name", "type": "Name", "default": "it"}], "returns": {"tuple": ["Name", "Shape"]}},
+  "secret": {"doc": "the test's alone", "params": [], "returns": "string", "callers": ["test"]},
+  "whoami": {"doc": "which process answers this key", "params": [{"name": "key", "type": {"optional": "string"},
+              "default": null}], "returns": "Seen", "key": "key"},
+  "ask_back": {"doc": "the client asked back: its `double` of x", "params": [{"name": "x", "type": "integer"}],
+               "returns": "integer"}
+ },
+ "generated": {"python": "echo_client.py", "typescript": "echo_client.ts"}
+}
