@@ -231,7 +231,8 @@ class Manager(ContextManager):
         if ctx.items:
             read_id = reads.record_read(conn, properties, ctx.refs, manager=self.policy.name, basis=ctx.basis,
                                         row_id=row_id, est_tokens=ctx.tokens, limit_tokens=limit, preamble_ids=ids,
-                                        sent_tokens=self.sent_tokens(conn, ctx, preamble), process=process, run=run)
+                                        sent_tokens=self.sent_tokens(conn, ctx, preamble), process=process, run=run,
+                                        group=group)
             notify(group, "read", properties, read_id)
         return ctx, read_id
 

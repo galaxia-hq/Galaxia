@@ -4,7 +4,7 @@ events: the items a policy made (`_made_items`, each once), the preamble a harne
 
     made items   made_sha, make_item, made_items
     read log     record_read (its items kept as stays: log_items), GAP, record_gap, read_items, last_read, latest_read,
-                 basis_opened, record_real_tokens
+                 basis_opened, record_real_tokens; group_policy: the policy a group's reads are made by
     preambles    record_preamble, preamble_tokens
     counts       record_counts: the provider's sizes of events, made items and preamble parts, after the fact
     raw part     own_properties, own_raw_texts, raw_sent: what one conversation's newest read sent verbatim, and what
@@ -72,14 +72,16 @@ def record_read(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], 
                 manager: str, basis: Optional[str] = None, row_id: Optional[int] = None,
                 est_tokens: Optional[int] = None, limit_tokens: Optional[int] = None,
                 preamble_ids: Optional[List[int]] = None, sent_tokens: Optional[int] = None,
-                process: Optional[Dict[str, Any]] = None, run: Optional[str] = None) -> int:
+                process: Optional[Dict[str, Any]] = None, run: Optional[str] = None,
+                group: Optional[str] = None) -> int:
     """Log one read: a `_reads` row (with its properties, `row_id`, the
     event it responded to, `est_tokens`, the context's size by the
     manager's count, `limit_tokens`, the harness's own limit the call
     stated, `preamble_ids`, the _preambles it sent besides its messages, and
     `sent_tokens`, all of it as counted now, `process`, {"pid", "started"}, the harness's process
     that made the call, and `run`, the harness's run that made it, as its launcher named it), and the
-    items it returned, in order, as stays of its context (`log_items`). Returns the read_id."""
+    items it returned, in order, as stays of its context (`log_items`) -- and, the group's first, its policy,
+    `manager`, as the group's (`group_policy`; `group`, the group the request named). Returns the read_id."""
     names, values = row_values(conn, properties, "a read")
     preamble = json.dumps(list(preamble_ids)) if preamble_ids else None
     pid, started = (process.get("pid"), process.get("started")) if isinstance(process, dict) else (None, None)
@@ -92,7 +94,18 @@ def record_read(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], 
         read_id = cur.lastrowid
         context = conn.execute("SELECT context_id FROM _reads WHERE read_id = ?", (read_id,)).fetchone()[0]
         log_items(conn, context, read_id, [(r.row_id, r.made_id) for r in refs])
+        if group is not None:
+            conn.execute("INSERT OR IGNORE INTO _group_policies (group_name, policy, read_id) VALUES (?, ?, ?)",
+                         (group, manager, read_id))
     return read_id
+
+
+def group_policy(conn: sqlite3.Connection, group: str) -> Optional[str]:
+    """The policy `group`'s reads are made by -- its first read's (`record_read`), or, in a file from before groups kept
+    theirs, its latest then (schema.py's `group_policies`) -- None before its first. A home's groups share the file:
+    each its own. sqlite3.OperationalError: the file has no such table yet (schema.py's `create` makes it)."""
+    row = conn.execute("SELECT policy FROM _group_policies WHERE group_name = ?", (group,)).fetchone()
+    return row[0] if row else None
 
 
 GAP = "gap"                     # a `_reads` row's manager where a call's read was cut off (`record_gap`)

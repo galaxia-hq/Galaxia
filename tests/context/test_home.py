@@ -20,7 +20,8 @@ from galaxia.agents.context import building as ag_home  # noqa: E402
 import codex_items as codex  # noqa: E402
 from galaxia.agents.context.building import ConfigError, Home, group_toml  # noqa: E402
 from galaxia.cli.config import main as cli_main  # noqa: E402
-from galaxia.agents.context.store import paths  # noqa: E402
+from galaxia.agents.context.ops import Ops  # noqa: E402
+from galaxia.agents.context.store import connection, paths  # noqa: E402
 
 MINE = '''
 from galaxia.agents.context.interface.policy import Context, Policy
@@ -186,6 +187,98 @@ class GathererTest(HomeBase):
     def test_the_module_functions(self):
         self.assertIsInstance(ag_home.manager("s1"), Manager)
         self.assertFalse(hasattr(ag_home, "pollers"))                         # nothing builds pollers (step 20)
+
+
+class GroupPolicyTest(HomeBase):
+    """Each group keeps its own policy, whatever the others' -- a home's groups share one database (step 21) -- as the
+    context service answers a model call (its ops, each request's manager made by the home: `Home.manager`)."""
+
+    def setUp(self):
+        super().setUp()
+        self.plugin("mine.py", MINE)
+        self.config('''
+            [context.policies.other]
+            file = "mine.py"
+            class = "Everything"
+        ''')
+        self.set_policy("a", "proactive_context_manager")
+        self.set_policy("b", "other")
+        self.ops = Ops(self.h.manager)
+        self.asked = 0
+        self.addCleanup(connection.release)               # this thread's connections to the test's home
+
+    def set_policy(self, group: str, policy: str) -> None:
+        cfg = self.h.group(group)
+        cfg.policy = policy
+        self.h.write_group(cfg)
+
+    def call(self, group: str, channel: str) -> dict:
+        """A model call of `channel` in `group`, its new user message in, as a hook sends it."""
+        self.asked += 1
+        return self.ops.rewrite(group=group, properties={"channel": channel},
+                                events=[{"type": "user_message", "id": f"u{self.asked}",
+                                         "payload": {"role": "user", "content": f"question {self.asked}"}}])
+
+    def locked(self) -> tuple:
+        return self.h.locked_policy("a"), self.h.locked_policy("b")
+
+    def assertAnswered(self, got: dict) -> None:
+        self.assertIsNotNone(got.get("context"), got.get("note"))
+        self.assertIsInstance(got.get("read_id"), int, got)
+
+    def assertRefused(self, got: dict) -> None:
+        self.assertIsNone(got.get("context"))                                   # its messages sent unchanged
+        self.assertIn("keeps its policy", got.get("note") or "")
+
+    def test_groups_of_two_policies_read_in_turn_in_one_home(self):
+        for _ in range(3):
+            self.assertAnswered(self.call("a", "ca"))
+            self.assertAnswered(self.call("b", "cb"))
+        self.assertEqual(self.locked(), ("proactive_context_manager", "everything"))
+        self.assertIsNone(self.h.locked_policy("c"))                            # never read: none yet
+
+    def test_a_group_whose_own_policy_changed_is_refused(self):
+        self.assertAnswered(self.call("a", "ca"))
+        self.assertAnswered(self.call("b", "cb"))
+        self.set_policy("b", "proactive_context_manager")                        # b's, not a's
+        with self.assertRaisesRegex(ConfigError, "group b was read with policy 'everything'.*keeps its policy"):
+            self.h.manager("b")
+        self.assertRefused(self.call("b", "cb"))
+        self.assertRefused(self.call("b", "new"))                               # any of its channels
+        self.assertAnswered(self.call("a", "ca"))                               # the other group goes on
+        self.set_policy("b", "other")                                           # back: fine
+        self.assertAnswered(self.call("b", "cb"))
+
+    def test_a_moved_actor_s_reads_stay_with_the_group_it_runs_in(self):
+        """An actor moved to another group by its `group` record, its process not started again, makes its calls in
+        the group it ran in, under that one's policy: its reads that group's, not its new one's."""
+        self.assertAnswered(self.call("a", "ca"))
+        self.ops.insert(group="a", properties={"channel": "ca"},
+                        events=[{"type": "group", "id": "group:ca:moved", "payload": {"group": "b", "was": "a"}}])
+        self.assertAnswered(self.call("a", "ca"))
+        self.assertAnswered(self.call("b", "cb"))                               # b's own policy, its first read
+        self.assertAnswered(self.call("a", "ca"))
+        self.assertEqual(self.locked(), ("proactive_context_manager", "everything"))
+
+    def test_a_file_from_before_keeps_each_group_s_own_latest_read(self):
+        """A database from before groups kept their policies: each group's, once, the policy of its own latest read --
+        of its channels, by their `group` records; a gap passed over."""
+        self.assertAnswered(self.call("a", "ca"))
+        self.assertAnswered(self.call("b", "cb"))
+        self.assertAnswered(self.call("a", "ca2"))
+        self.ops.gap(group="b", properties={"channel": "cb"})                   # b's latest: a gap, made by no policy
+        connection.release()
+        with sqlite3.connect(paths.context_db()) as conn:
+            conn.execute("DROP TABLE _group_policies")
+        conn.close()
+        self.assertEqual(self.locked(), ("proactive_context_manager", "everything"))
+        with sqlite3.connect(paths.context_db()) as conn:
+            kept = conn.execute("SELECT group_name, policy FROM _group_policies ORDER BY group_name").fetchall()
+        conn.close()
+        self.assertEqual(kept, [("a", "proactive_context_manager"), ("b", "everything")])
+        self.assertAnswered(self.call("b", "cb"))
+        self.set_policy("a", "other")
+        self.assertRefused(self.call("a", "ca"))
 
 
 def cli(argv):

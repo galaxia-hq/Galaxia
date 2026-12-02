@@ -167,6 +167,7 @@ class PluggedPolicyTest(unittest.TestCase):
         finally:
             client.rpc.close()
         self.assertNotIn("error", got, got)
+        self.assertIsNotNone(got["context"], got.get("note"))      # (refused: the call's own messages, unmanaged)
         return got["context"]
 
     def test_a_policy_of_the_user_s_own_builds_the_context_from_plugins_or_a_package(self):
@@ -186,14 +187,17 @@ class PluggedPolicyTest(unittest.TestCase):
                 self.assertEqual(sum(1 for e in context if e.get("text") == ACTOR_GUIDE), 1)
 
     def test_the_interface_s_own_sketch_gives_it_too(self):
-        """Policy's sketch, copied into plugins/ as a reader would: the guide first, then the conversation in order.
-        (Its group read alone in this home: a home's groups share one database, and a policy is checked against the
-        latest read there, any group's -- building.py's `locked_policy` -- so two policies read in turn refuse each
-        other.)"""
-        context = self.rewrite("r", "c-r")
-        self.assertEqual(guide_of(context[0]), {"type": "ag", "name": GUIDE, "text": ACTOR_GUIDE})
-        said = [e.get("payload", {}).get("content") for e in context if e.get("type") == "user_message"]
-        self.assertEqual(said, ["question 1", "question 2", "question 3"])
+        """Policy's sketch, copied into plugins/ as a reader would: the guide first, then the conversation in order --
+        its group read in turn with another group's under a policy of another name, in the one home: each group keeps
+        its own policy (building.py's `locked_policy`), whatever the other's reads."""
+        for _ in range(2):
+            context = self.rewrite("r", "c-r")
+            self.assertEqual(guide_of(context[0]), {"type": "ag", "name": GUIDE, "text": ACTOR_GUIDE})
+            said = [e.get("payload", {}).get("content") for e in context if e.get("type") == "user_message"]
+            self.assertEqual(said, ["question 1", "question 2", "question 3"])
+            said = [e.get("payload", {}).get("content") for e in self.rewrite("p", "c-p")
+                    if e.get("type") == "user_message"]
+            self.assertEqual(said, ["question 3", "question 2", "question 1"])          # newest_first's
 
     def test_a_coordinator_agent_is_told_its_own_text_whatever_the_policy(self):
         """A coordinator agent in a group under a policy of one's own: what it is told as a coordinator agent

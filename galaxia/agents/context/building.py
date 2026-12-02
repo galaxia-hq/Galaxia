@@ -465,22 +465,33 @@ class Home:
         return path
 
     def locked_policy(self, group: str) -> Optional[str]:
-        """The policy the group's reads were made by, if any. A gap in the read log (store's `record_gap`: a call whose
-        read was cut off) was made by no policy, so it is passed over: else one gap would refuse every later request."""
+        """The policy the group's reads were made by, if any: the group's own, whatever another group's are -- a home's
+        groups share one database -- kept as its first read was logged (the store's `group_policy`; a file from before
+        that, its own latest read then: the store's `create` fills it, once). A group is the one its requests name,
+        whose settings make its manager: an actor on its own, or one moved whose process has not started again, still
+        reads under the group it ran in. A gap in the read log (store's `record_gap`: a call whose read was cut off) was
+        made by no policy, so it is passed over: else one gap would refuse every later request."""
         import sqlite3
-        from .store.reads import GAP
+        from .store import connection, reads
         db = paths.db_path(group)
         if not os.path.exists(db):
             return None
         conn = sqlite3.connect(db)
         try:
-            row = conn.execute("SELECT manager FROM _reads WHERE manager IS NOT NULL AND manager != ? "
-                               "ORDER BY read_id DESC LIMIT 1", (GAP,)).fetchone()
+            try:
+                return reads.group_policy(conn, group)
+            except sqlite3.OperationalError as exc:
+                if "no such table" not in str(exc):
+                    raise
+            made = connection.connect(group)            # a file from before groups kept their policies: made now
+            try:
+                return reads.group_policy(made, group)
+            finally:
+                made.close()
         except sqlite3.Error:
-            row = None
+            return None
         finally:
             conn.close()
-        return row[0] if row else None
 
     def manager(self, group: str):
         """A new manager for the group: its policy, with its options.

@@ -18,6 +18,9 @@ the log attached to it; connection.py opens it), and kept as the log's propertie
     _polls               a context source's marks, one per source and conversation (galaxia/agents/context/sources/
                          marks.py, which adds its columns), named for the pollers that came before the sources
     _open                which process has each session open (claims.py)
+    _group_policies      each group's policy -- the one its first read was made by (reads.py's `record_read`) -- which
+                         the group keeps (building.py's `locked_policy`); made once, filled in a file from before it
+                         from each group's own latest read (`group_policies`)
     _migrated            which one-time copies were made in the file: none is made any more (an older file keeps its)
 
     create(conn)         every table that is absent made, and the read log's index, trigger and view as the file's
@@ -42,11 +45,13 @@ covers the identifying ones (`identifying_names`: those a type declares `identif
 combination of them; the other properties only describe it, and keep the values it was first stored with.
 """
 
+import json
 import sqlite3
 from contextlib import contextmanager
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 from galaxia.agents.context.interface import property_column
+from galaxia.agents.context.interface.event_types import GROUP
 from galaxia.core.log import schema as events_schema
 from galaxia.core.log import store as events_store
 from galaxia.core.log.schema import OutdatedDatabase  # noqa: F401 - the store's, raised here too
@@ -166,6 +171,16 @@ CREATE TABLE IF NOT EXISTS _migrated (
 );
 """
 
+#: Each group's policy, one row a group: made apart from SCHEMA, so that a file from before it is told by its absence
+#: and filled as it is made (`group_policies`).
+GROUP_POLICIES = """
+CREATE TABLE _group_policies (
+    group_name  TEXT    PRIMARY KEY,   -- the group, as its requests name it (the context service's `group`)
+    policy      TEXT    NOT NULL,      -- the policy its reads are made by (`_reads.manager`)
+    read_id     INTEGER                -- the read it was kept from: the group's first (in a file from before the
+                                       -- table, its latest then)
+)"""
+
 
 #: The tables that carry the properties: events (the log's, galaxia/core/log/), and the context side's.
 PROPERTY_TABLES = ("events", "_made_items", "_reads")
@@ -220,6 +235,9 @@ def create(conn: sqlite3.Connection) -> None:
     if not read_log_current(conn):
         with writing(conn):
             read_log(conn)
+    if not has_group_policies(conn):                 # a file from before groups kept their policies: made once
+        with writing(conn):
+            group_policies(conn)
 
 
 def events_side_made(conn: sqlite3.Connection, tables: set) -> bool:
@@ -387,6 +405,49 @@ def to_stays(conn: sqlite3.Connection) -> None:
                      "VALUES (?, ?, ?, ?, ?, ?)", stays)
     conn.execute("DROP TABLE _read_items")                    # and its index
     read_log(conn)
+
+
+def has_group_policies(conn: sqlite3.Connection) -> bool:
+    """Whether the file keeps each group's policy (`_group_policies`: `group_policies` made it)."""
+    return conn.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = '_group_policies'"
+                        ).fetchone() is not None
+
+
+def group_policies(conn: sqlite3.Connection) -> None:
+    """The table of each group's policy (GROUP_POLICIES), made once, and in a file from before it filled from each
+    group's own latest read: the latest of its conversations' -- a conversation (its values of the identifying
+    properties) in the group its latest `group` record names, as a policy reads it (a read keeps no group; a gap, made
+    by no policy, passed over; a conversation with no record, or whose record names none, is no group's). Within a
+    transaction holding the write lock (`writing`): nothing, if another process made it first."""
+    if has_group_policies(conn):
+        return
+    from .reads import GAP
+    conn.execute(GROUP_POLICIES)
+    columns = [property_column(n) for n in identifying_names(conn)]   # what a `group` record names its conversation by
+    read_columns = {c[1] for c in conn.execute("PRAGMA main.table_info(_reads)")}
+    if not columns or any(c not in read_columns for c in columns):
+        return                                       # no conversation read yet: nothing to keep
+    w = events_schema.where(conn)
+    groups: Dict[Tuple[str, ...], str] = {}          # a conversation -> its group, by its latest `group` record
+    for *values, raw in conn.execute(f"SELECT {', '.join(f'e.{c}' for c in columns)}, e.payload_json FROM {w}.events e "
+                                     f"JOIN {w}.event_types t ON t.event_type_id = e.event_type_id WHERE t.name = ? "
+                                     "ORDER BY e.row_id", (GROUP,)):
+        try:
+            payload: Any = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(payload, dict) and any(v is not None for v in values):    # (none: an app's, of no conversation)
+            conversation = tuple("" if v is None else str(v) for v in values)
+            groups[conversation] = str(cast(Dict[str, Any], payload).get("group") or "")
+    keys = ", ".join(f"ifnull({c}, '')" for c in columns)
+    latest: Dict[str, int] = {}                      # a group -> its latest read
+    for *values, read_id in conn.execute(f"SELECT {keys}, max(read_id) FROM _reads WHERE manager IS NOT NULL AND "
+                                         f"manager != ? GROUP BY {keys}", (GAP,)):
+        group = groups.get(tuple(str(v) for v in values))    # (ifnull: unset is "", as for the records)
+        if group and read_id > latest.get(group, 0):
+            latest[group] = read_id
+    conn.executemany("INSERT INTO _group_policies (group_name, policy, read_id) "
+                     "SELECT ?, manager, read_id FROM _reads WHERE read_id = ?", sorted(latest.items()))
 
 
 def add_properties(conn: sqlite3.Connection, names) -> None:

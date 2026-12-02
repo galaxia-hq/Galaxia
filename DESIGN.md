@@ -7181,6 +7181,9 @@ the same, byte for byte. And the policies' copy of the `module:attr` loader is u
   built-in alone, so it never fires there; tests/test_policy_plugins.py reads its third policy's group alone in its home
   for it. To fix: the latest read of the group's own channels (the log's `group` records), or the policy kept per
   group.
+- **Fixed** (2026-12-02, live with `--context`): the policy kept per group, context.db's `_group_policies` (written
+  with the group's first read; an older file's filled once from each group's own latest read), the one row
+  `locked_policy` reads; test_policy_plugins reads its groups in turn in one home.
 - **Live**: `update-platform.sh --context` (the context service's workers, which load the policies), or at the next
   update -- no context changes meanwhile: the old workers' guide is the same text, and a policy's job a worker of before
   starts runs this tree, its guide the same. Nothing in the agent service reads the guide; the plugins' loader is the
