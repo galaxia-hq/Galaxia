@@ -1,7 +1,7 @@
 """The context code's command line, for what still runs it as a process of its own -- the runtime's (galaxia/agents/
-runtime/launch.py's `home_command`): a build asked, the context model asked once (until the agent service asks the
-context service's `complete` job), the model set -- and the test harness's (insert, claim, hold). The `galaxia config`
-commands are galaxia/cli/config.py's, run in the `galaxia` command's own process; what this package was is
+runtime/launch.py's `home_command`): a build asked, the model set -- and the test harness's (insert, claim, hold). The
+`galaxia config` commands are galaxia/cli/config.py's, run in the `galaxia` command's own process; the context model
+asked once is the context service's `complete` job (galaxia/agents/context/jobs.py); what this package was is
 galaxia/agents/context/building.py.
 
     python -m galaxia.agents.context.home build <group> --properties JSON [--min-messages N]
@@ -10,11 +10,6 @@ galaxia/agents/context/building.py.
                                                         ordinary one, adopted at its next user message --
                                                         once it has N user messages since the last; what
                                                         came of it, as JSON (`Manager.requested`)
-    python -m galaxia.agents.context.home complete [--purpose P] [--system TEXT] [--effort E] [--timeout S] [--json]
-                                                        the context model asked once, as a policy asks
-                                                        it: the prompt on stdin, its answer on stdout
-                                                        (--json: {"text", "model", "error"}); exit 1 when
-                                                        the call failed
     python -m galaxia.agents.context.home model [NAME] [--api-base URL] [--key-env VAR]
                                                         the LLM the policies call: shown, or set in
                                                         config.toml ([context.model]) for every group
@@ -84,18 +79,6 @@ def cmd_hold(group: str, session: str, pid: int, yields: bool) -> int:
     if kept:
         notify(group, "open")
     return 0 if kept else 3
-
-
-def cmd_complete(h, purpose: str, system: str, effort: str, timeout: float, as_json: bool) -> int:
-    """The context model asked once with the prompt on stdin (`Home.complete`): its answer on stdout."""
-    got = h.complete(sys.stdin.read(), system, purpose, effort, timeout)
-    if as_json:
-        print(json.dumps(got))
-    elif got["text"]:
-        print(got["text"])
-    if got["error"] and not as_json:
-        print(got["error"], file=sys.stderr)
-    return 1 if got["error"] else 0
 
 
 def cmd_build(h, group: str, properties: str, min_messages: int) -> int:
@@ -198,12 +181,6 @@ def main(argv=None) -> int:
     bu.add_argument("group")
     bu.add_argument("--properties", default="{}", help="the events' properties, as a JSON object")
     bu.add_argument("--min-messages", type=int, default=0, help="only with this many user messages since the last build")
-    co = sub.add_parser("complete")
-    co.add_argument("--purpose", default="ask", help="the call's name in the call log")
-    co.add_argument("--system", default="", help="the system message")
-    co.add_argument("--effort", default="", help="reasoning effort (low, medium, high, ...): the model's own when not given")
-    co.add_argument("--timeout", type=float, default=900)
-    co.add_argument("--json", action="store_true", help='print {"text", "model", "error"}')
     a = ap.parse_args(argv)
     h = home()
     try:
@@ -215,9 +192,7 @@ def main(argv=None) -> int:
             return cmd_model(h, a.model, a.api_base, a.key_env)
         if a.cmd == "insert":
             return cmd_insert(h, a.group, a.properties, a.events, a.types)
-        if a.cmd == "build":
-            return cmd_build(h, a.group, a.properties, a.min_messages)
-        return cmd_complete(h, a.purpose, a.system, a.effort, a.timeout, a.json)
+        return cmd_build(h, a.group, a.properties, a.min_messages)
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 1

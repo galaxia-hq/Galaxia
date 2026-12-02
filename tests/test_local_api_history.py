@@ -135,64 +135,76 @@ class GroupHistoryTest(HistoryBase):
                 self.agents.build("c1", group="g")
         self.assertEqual(str(refused.exception), "could not run ag: no ag")
 
+    def asking(self, answers):
+        """The context service's `complete`, as a job asks it -- a client of its own -- stood in by `answers(**args)`;
+        what each was asked, and each client's close, kept."""
+        from galaxia.agents.protocols import context_client
+        from galaxia.utils import rpc
+        seen = {"asked": [], "closed": threading.Event(), "connected": []}
+
+        class Link:
+            def close(self):
+                seen["closed"].set()
+
+        class Asks:
+            rpc = Link()
+
+            def complete(self, **args):
+                seen["asked"].append(args)
+                return answers(**args)
+
+        def connect(path, **options):
+            seen["connected"].append((path, options))
+            return Asks()
+        seen["rpc"] = rpc
+        return seen, (unittest.mock.patch.object(context_client, "connect", connect),
+                      unittest.mock.patch.object(jobs, "_socket", return_value="/run/context.sock"))
+
     def test_the_model_asked_of_a_prompt_is_a_job_with_its_answer_in_it(self):
-        seen = {}
-
-        class Answers:
-            returncode = 0
-
-            def __init__(self, argv, **kw):
-                seen["argv"], seen["job"] = argv, json.loads(kw["env"]["GALAXIA_JOB"])
-
-            def communicate(self, prompt, timeout=None):
-                seen["prompt"] = prompt
-                return json.dumps({"text": "It deployed.", "model": "m/x", "error": ""}), ""
-
+        seen, patches = self.asking(lambda **args: {"text": "It deployed.", "model": "m/x", "error": ""})
         prompt = "Summarize it.\n\n# The history\n\n# Session c1 ✓"
-        with unittest.mock.patch.object(jobs.subprocess, "Popen", Answers), \
-                unittest.mock.patch.object(jobs.sessions, "home_command", return_value=["home"]):
+        with patches[0], patches[1]:
             job_id = self.agents.complete("g", prompt, "Sum it up.", purpose="platform-summary", agent="c1")
             done = self.agents.job(job_id, wait=10)
         self.assertEqual({k: done[k] for k in ("id", "group", "purpose", "agent", "running", "model", "output", "error")},
                          {"id": job_id, "group": "g", "purpose": "platform-summary", "agent": "c1", "running": False,
                           "model": "m/x", "output": "It deployed.", "error": ""})
         self.assertIsNotNone(done["finished"])
-        self.assertEqual(seen["argv"][seen["argv"].index("--system") + 1], "Sum it up.")
-        self.assertEqual(seen["argv"][seen["argv"].index("--purpose") + 1], "platform-summary")
-        self.assertEqual(seen["prompt"], prompt)
+        self.assertEqual(seen["asked"], [{"group": "g", "prompt": prompt, "system": "Sum it up.",
+                                          "purpose": "platform-summary", "seconds": jobs.TIMEOUT,
+                                          "properties": {"channel": "c1"}, "job": job_id}])   # put to the agent named
+        self.assertEqual([p for p, _ in seen["connected"]], ["/run/context.sock"])          # a connection of its own
+        self.assertTrue(seen["closed"].is_set())
         self.assertEqual(done["prompt_tokens"], len(prompt) // 4)
-        self.assertEqual(seen["job"], {"gatherer": "g", "job": "platform-summary", "id": job_id,
-                                       "properties": {"channel": "c1"}})               # put to the agent named
         with self.assertRaises(NotFound):
             self.agents.job("0123456789ab")
         self.agents.stop_job("0123456789ab")                                            # none: nothing to stop
 
+    def test_no_answer_or_no_service_says_why(self):
+        seen, patches = self.asking(lambda **args: {"text": "", "model": "m/x", "error": "rate limited"})
+        with patches[0], patches[1]:
+            done = self.agents.job(self.agents.complete("g", "# The history", "Sum it up."), wait=10)
+        self.assertEqual((done["model"], done["output"], done["error"], done["agent"]), ("m/x", "", "rate limited", None))
+        self.assertEqual(seen["asked"][0]["properties"], {})                            # no agent named: the group's
+        with unittest.mock.patch.object(jobs, "_socket", return_value=None):
+            done = self.agents.job(self.agents.complete("g", "# The history", "Sum it up."), wait=10)
+        self.assertEqual(done["error"], "could not ask the context service: no context service named (the agent "
+                                        "service ensures it)")
+
     def test_a_job_stopped_says_so(self):
-        started, stopped = threading.Event(), threading.Event()
+        started = threading.Event()
 
-        class Waits:                                       # no pid: stopped by its own kill, not its process group's
-            returncode = None
-
-            def __init__(self, argv, **kw):
-                started.set()
-
-            def communicate(self, prompt, timeout=None):
-                stopped.wait(10)
-                return "", ""
-
-            def kill(self):
-                self.returncode = -15
-                stopped.set()
-
-        with unittest.mock.patch.object(jobs.subprocess, "Popen", Waits), \
-                unittest.mock.patch.object(jobs.sessions, "home_command", return_value=["home"]):
+        def waits(**args):                             # until hung up on: the service then stops its job
+            started.set()
+            if not seen["closed"].wait(10):
+                return {"text": "too late", "model": "m/x", "error": ""}
+            raise seen["rpc"].Lost("the connection ended")
+        seen, patches = self.asking(waits)
+        with patches[0], patches[1]:
             job_id = self.agents.complete("g", "# The history", "Sum it up.")
             self.assertTrue(started.wait(10))
             self.assertTrue(self.agents.job(job_id)["running"])
-            for _ in range(100):                           # its process known once Popen returns
-                self.agents.stop_job(job_id)
-                if stopped.wait(0.05):
-                    break
+            self.agents.stop_job(job_id)
             done = self.agents.job(job_id, wait=10)
         self.assertEqual((done["running"], done["error"], done["agent"]), (False, "stopped", None))
 

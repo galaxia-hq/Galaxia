@@ -381,12 +381,13 @@ class Home:
 
     def complete(self, prompt: str, system: str = "", purpose: str = "ask", effort: str = "",
                  timeout: float = 900) -> Dict[str, str]:
-        """The context model, [context.model]'s, asked once with `prompt`, as a policy asks it, the call logged with the
-        policies' own (and put to the job GALAXIA_JOB names): {"text", "model", "error"} -- "" for none. A client never
+        """The context model, [context.model]'s, asked once with `prompt`, as a policy asks it (the context service's
+        `complete` job's), the call logged with the policies' own (and put to the job GALAXIA_JOB names): {"text",
+        "model", "error"} -- "" for none. A client never
         raises: a failed call answers "", and its error is read back from the call's own record in the log."""
         model, error, text = self.model(), "", ""
         if not prompt.strip():
-            error = "no prompt: give it on stdin"
+            error = "no prompt"
         else:
             error = self.llm_problem()
         if not error:

@@ -1,37 +1,40 @@
 """The group's model asked, in the background, as a job (AgentAPI's `complete`, `job`, `stop_job`): the prompt the
-caller made given to the model ag's policies name ([context.model]), through ag's command (`ag home complete`) as the
-runtime runs ag for everything else, never imported -- the call logged with the group's others, and put to the group,
-and to one of its agents where the caller names one. What becomes of its answer is the caller's.
+caller made given to the model the policies call ([context.model]), as the context service's `complete` -- a job of
+its own, through the supervisor (galaxia/agents/context/jobs.py), its output in the home's logs/jobs/ -- the call logged
+with the group's others, and put to the group, and to one of its agents where the caller names one. What becomes of
+its answer is the caller's.
 
     complete(group, prompt, system, purpose, agent)   the job (the model's Job), as it is given: its id, group,
                                          purpose, agent, prompt_tokens (its prompt's characters / 4), running, model,
                                          output, error, finished; its answer in it once it is over
     job(job_id, wait)                    the job as it is once it is over, or `wait` seconds have passed; None: no such
                                          job, or one over so long ago it was let go (JOBS_KEPT)
-    stop_job(job_id)                     its process stopped, if it runs: its answer then says so ("stopped")
+    stop_job(job_id)                     its call to the context service hung up on, if it runs -- which stops the
+                                         service's job, and the model's CLI with it: its answer then says so ("stopped")
+
+Each job asks over a connection of its own (the home's context service, which the agent service ensured: its socket
+in this process's environment), so that hanging it up stops that job alone.
 """
 
 import dataclasses
-import json
 import os
-import signal
-import subprocess
 import threading
 import time
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Set
 
 from galaxia.agents.model.job import Job
 from galaxia.agents.model.agent import GroupId
-
-from . import sessions
+from galaxia.core import home
 
 TIMEOUT = 900               # seconds the model has to answer
+WAIT = TIMEOUT + 120        # how long a job's call waits for the service's answer (its job stopped at TIMEOUT + 60)
 JOBS_KEPT = 100             # the most jobs over that `job` still answers for (the oldest let go first)
 _lock = threading.Lock()
 _jobs: Dict[str, Job] = {}                     # each job by its id: what its model is given; once over, its answer
 _over: Dict[str, threading.Event] = {}         # each running job's: set as it ends
-_procs: Dict[str, "subprocess.Popen[str]"] = {}   # each running job's `ag home complete`
+_asking: Dict[str, Any] = {}                   # each running job's client of the context service (its connection)
+_stopped: Set[str] = set()                        # the running jobs `stop_job` hung up on
 
 
 def complete(group: GroupId, prompt: str, system: str, purpose: str = "complete", agent: Optional[str] = None) -> Job:
@@ -42,41 +45,46 @@ def complete(group: GroupId, prompt: str, system: str, purpose: str = "complete"
     return dataclasses.replace(job)
 
 
+def _socket() -> Optional[str]:
+    """The home's context service's socket, as the agent service named it (this home's: a test's own home never
+    another's); None where none is named."""
+    path = os.environ.get(home.CONTEXT_ENV)
+    return path if path and path == home.context_socket(home.GALAXIA) else None
+
+
 def _run(job: Job, system: str, prompt: str) -> None:
-    """The job: `ag home complete` with the prompt on its input, its answer put in the job."""
-    ag_job = {"gatherer": job.group, "job": job.purpose, "id": job.id,
-              "properties": {"channel": job.agent} if job.agent else {}}
-    out, err = "", ""
+    """The job: the context service's `complete` asked, its answer put in the job."""
+    from galaxia.agents.protocols import context_client
+    from galaxia.utils import rpc
     try:
-        argv = [*sessions.home_command(), "complete", "--purpose", job.purpose,
-                "--system", system, "--timeout", str(TIMEOUT), "--json"]
-        proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                env={**sessions.agent_env(), "GALAXIA_JOB": json.dumps(ag_job)}, start_new_session=True)
+        path = _socket()
+        if path is None:
+            raise rpc.Unavailable("no context service named (the agent service ensures it)")
+        client: Any = context_client.connect(path, timeout=WAIT, connect_wait=2.0, reconnect=False)
         with _lock:
-            _procs[job.id] = proc
+            _asking[job.id] = client
+            stopped = job.id in _stopped
         try:
-            out, err = proc.communicate(prompt, timeout=TIMEOUT + 60)
-        except subprocess.TimeoutExpired:
-            _kill(proc)
-            out, err = proc.communicate()
-            err = f"no answer within {TIMEOUT}s"
-        try:
-            answer: Dict[str, Any] = json.loads(out.strip().splitlines()[-1]) if out.strip() else {}
-        except ValueError:
-            answer = {}
-        job.model = answer.get("model") or ""
-        job.output = answer.get("text") or ""
-        job.error = answer.get("error") or ("" if job.output else (err.strip()[-600:] or
-                                                                    f"ag exited {proc.returncode}"))
-        if proc.returncode and proc.returncode < 0:
-            job.error = "stopped"
-    except (OSError, sessions.SessionError) as exc:
-        job.error = f"could not run ag: {exc}"
-    finally:
+            if stopped:
+                raise rpc.Lost("stopped before it was asked")
+            answer: Dict[str, Any] = dict(client.complete(
+                group=job.group, prompt=prompt, system=system, purpose=job.purpose, seconds=TIMEOUT,
+                properties={"channel": job.agent} if job.agent else {}, job=job.id))
+        finally:
+            client.rpc.close()
+        job.model = str(answer.get("model") or "")
+        job.output = str(answer.get("text") or "")
+        job.error = str(answer.get("error") or ("" if job.output else "the model answered nothing"))
+    except rpc.Error as exc:
         with _lock:
-            _procs.pop(job.id, None)
+            stopped = job.id in _stopped
+        job.error = "stopped" if stopped else f"could not ask the context service: {exc.message or exc.kind}"
+    except Exception as exc:  # noqa: BLE001 - whatever it was, the job ends, said so
+        job.error = f"could not ask the context service: {exc!r}"
     job.running, job.finished = False, time.time()
     with _lock:
+        _asking.pop(job.id, None)
+        _stopped.discard(job.id)
         _jobs[job.id] = job
         over = _over.pop(job.id, None)
         ended = [i for i, j in _jobs.items() if not j.running]
@@ -98,17 +106,9 @@ def job(job_id: str, wait: float = 0) -> Optional[Job]:
 
 def stop_job(job_id: str) -> None:
     with _lock:
-        proc = _procs.get(job_id)
-    if proc is not None:
-        _kill(proc)
-
-
-def _kill(proc: "subprocess.Popen[str]") -> None:
-    """The job's process and every one it started (the model's CLI): its own session's group."""
-    try:
-        os.killpg(proc.pid, signal.SIGTERM)
-    except (OSError, AttributeError):
-        try:
-            proc.kill()
-        except OSError:
-            pass
+        if job_id not in _over:
+            return
+        _stopped.add(job_id)
+        client = _asking.get(job_id)
+    if client is not None:
+        client.rpc.close()                  # hung up: the service stops its job (rpc's `stopped()`)

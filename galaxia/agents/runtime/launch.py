@@ -132,7 +132,7 @@ def _own_ag() -> Optional[Dict[str, str]]:
 def home_command() -> List[str]:
     """The context code's own command line, on this Python (HOME): what the runtime runs as a process of its own until
     step 18 gives the context server its socket -- a build of a history, with its LLM calls and the policy's code
-    (`home build`), the context model asked (`home complete`), its model set (`home model`)."""
+    (`home build`), its model set (`home model`)."""
     return [sys.executable, *HOME]
 
 

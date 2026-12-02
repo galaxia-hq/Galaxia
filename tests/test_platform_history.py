@@ -2,10 +2,9 @@
 transcript -- what the model is given, what is exported -- as Chat's backend lays them out (apps/chat/backend/src/
 history/, run in Node: tests/chat_history.py) of the agent layer's general reads
 (galaxia/agents/knowledge/history/group.py, tasks.py, parts.py) through the system tier, as the platform answers it; ag
-asked to build an actor's history (galaxia/agents/runtime/builds.py); and `ag home complete`, how AgentAPI's `complete`
-asks the Gatherer's model, as a policy does. (What the model made, the History view's records, are Chat's backend's too,
-tested with it: tests/test_app_chat.py.)"""
-import io
+asked to build an actor's history (galaxia/agents/runtime/builds.py); and the context model asked once (`Home.complete`,
+what the context service's `complete` job runs for AgentAPI's `complete`), as a policy asks it. (What the model made,
+the History view's records, are Chat's backend's too, tested with it: tests/test_app_chat.py.)"""
 import json
 import os
 import shutil
@@ -190,7 +189,7 @@ class ViewTest(HistoryBase):
 
 
 class CompleteTest(unittest.TestCase):
-    """`ag home complete`: the Gatherer's model asked once, the prompt on stdin."""
+    """The context model asked once (building.py's `Home.complete`: what the context service's `complete` job runs)."""
 
     def setUp(self):
         from galaxia.agents.context.building import Home
@@ -198,35 +197,28 @@ class CompleteTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.h = Home(self.tmp.name)
 
-    def run_it(self, stdin, *args, llm=None):
-        from galaxia.agents.context.home import __main__ as cli
-        out, err = io.StringIO(), io.StringIO()
-        with unittest.mock.patch.object(sys, "stdin", io.StringIO(stdin)), unittest.mock.patch.object(sys, "stdout", out), \
-                unittest.mock.patch.object(sys, "stderr", err), unittest.mock.patch.object(self.h, "llm", return_value=llm), \
+    def ask(self, prompt, *args, llm=None):
+        with unittest.mock.patch.object(self.h, "llm", return_value=llm), \
                 unittest.mock.patch.object(self.h, "model", return_value="m/x"):
-            code = cli.cmd_complete(self.h, *args)
-        return code, out.getvalue(), err.getvalue()
+            return self.h.complete(prompt, *args)
 
     def test_the_answer_or_why_there_is_none(self):
         class Echo:
             def complete(self, prompt, *, system, model, effort, timeout, purpose):
-                self.asked = (prompt, system, model, effort, purpose)
+                self.asked = (prompt, system, model, effort, timeout, purpose)
                 return "answer to " + prompt
 
         llm = Echo()
-        code, out, _ = self.run_it("the prompt", "ask", "be brief", "", 30, True, llm=llm)
-        self.assertEqual((code, json.loads(out)), (0, {"text": "answer to the prompt", "model": "m/x", "error": ""}))
-        self.assertEqual(llm.asked, ("the prompt", "be brief", "m/x", "", "ask"))
-        code, out, err = self.run_it("  ", "ask", "", "", 30, False, llm=llm)
-        self.assertEqual((code, out), (1, ""))
-        self.assertIn("no prompt", err)
+        self.assertEqual(self.ask("the prompt", "be brief", "ask", "", 30, llm=llm),
+                         {"text": "answer to the prompt", "model": "m/x", "error": ""})
+        self.assertEqual(llm.asked, ("the prompt", "be brief", "m/x", "", 30, "ask"))
+        self.assertEqual(self.ask("  ", "", "ask", "", 30, llm=llm), {"text": "", "model": "m/x", "error": "no prompt"})
 
         class Silent:
             def complete(self, prompt, **kw):
                 return ""
 
-        code, out, _ = self.run_it("x", "ask", "", "", 30, True, llm=Silent())
-        self.assertEqual((code, json.loads(out)["error"]), (1, "the model answered nothing"))
+        self.assertEqual(self.ask("x", "", "ask", "", 30, llm=Silent())["error"], "the model answered nothing")
 
 
 if __name__ == "__main__":

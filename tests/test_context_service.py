@@ -313,7 +313,7 @@ class CompleteTest(ServiceBase):
         got = self.ask.complete(group="g", prompt="fail", purpose="memory")
         self.assertEqual(got, {"text": "", "model": "test/echo", "error": "it failed"})
         got = self.ask.complete(group="g", prompt="  ")
-        self.assertEqual(got["error"], "no prompt: give it on stdin")
+        self.assertEqual(got["error"], "no prompt")
 
     def test_a_caller_that_hangs_up_stops_the_job(self):
         import threading

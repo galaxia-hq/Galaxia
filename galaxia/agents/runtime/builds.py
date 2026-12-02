@@ -17,7 +17,7 @@ from galaxia.agents.runtime import sessions
 from galaxia.agents.model.agent import GroupId
 from galaxia.core import home
 
-# (In the runtime, beside jobs.py's `ag home complete`, since step 20c's phase 6: the context part imports none of the
+# (In the runtime since step 20c's phase 6, as jobs.py's context model asked once: the context part imports none of the
 # runtime -- step 21's rule -- which reads its settings of the context's settings package.)
 
 #: The user messages an agent needs since its last build before one is made: fewer, and they and their answers stay
