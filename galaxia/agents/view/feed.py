@@ -18,9 +18,7 @@
 A message only says that something changed; the stream reads what from the database. So a
 lost message delays an update and never makes one wrong. Standard library and galaxia.core only."""
 
-import json
 import os
-import socket
 import threading
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, cast
@@ -167,27 +165,28 @@ class LogFollower:
 
 
 class ContextFollower:
-    """The context side's feed (galaxia/agents/context/feed.py), followed on the home's context server: each change
-    told rung on `hub`, from a thread of its own until `close()` -- {"group", "what", "properties": {"channel"},
-    "row"}: a read logged, its counts, a session claimed ("open"), the policy's builds, tasks and boundary checks, a
-    context source's events, the context model's calls ("llm"). While no context server answers (it restarts; none on a
-    test's home) it tries again every RETRY seconds; what is written meanwhile is read at the next change, or the
-    fallback's check."""
+    """The context side's feed (galaxia/agents/context/feed.py), followed on the home's context service (its `follow`,
+    galaxia/agents/protocols/context.json): each change told rung on `hub`, from a thread of its own until `close()` --
+    {"group", "what", "properties": {"channel"}, "row"}: a read logged, its counts, a session claimed ("open"), the
+    policy's builds, tasks and boundary checks, a context source's events, the context model's calls ("llm"). While
+    the service does not answer (it restarts; none on a test's home) it tries again every RETRY seconds; what is written
+    meanwhile is read at the next change, or the fallback's check."""
 
     RETRY = 1.0
 
     def __init__(self, hub: Hub):
         self.hub = hub
         self.closed = False
-        self.sock: Optional[socket.socket] = None
+        self.client: Optional[Any] = None
         self.path = home.context_socket(home.galaxia())
         threading.Thread(target=self._run, name="context-follower", daemon=True).start()
 
     def _run(self) -> None:
+        from galaxia.utils import rpc
         while not self.closed:
             try:
                 self._follow()
-            except OSError:
+            except (OSError, rpc.Error):
                 pass
             if not self.closed:
                 time.sleep(self.RETRY)
@@ -195,22 +194,15 @@ class ContextFollower:
     def _follow(self) -> None:
         if not os.path.exists(self.path):
             return
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock = sock
+        from galaxia.agents.protocols import context_client
+        client = context_client.connect(self.path, connect_wait=2.0, reconnect=False, name="context-follower")
+        self.client = client
         try:
-            sock.settimeout(2.0)
-            sock.connect(self.path)
-            sock.sendall(json.dumps({"id": 1, "op": "follow"}).encode() + b"\n")
-            sock.settimeout(None)
-            reader = sock.makefile("rb")
-            for raw in reader:
+            if self.closed:
+                return
+            for said in client.follow():
                 if self.closed:
                     return
-                try:
-                    msg = json.loads(raw)
-                except ValueError:
-                    continue
-                said = msg.get("changed") if is_object(msg) else None
                 if not is_object(said):
                     continue
                 props = _obj(said.get("properties"))
@@ -218,20 +210,14 @@ class ContextFollower:
                               props.get("channel") if isinstance(props.get("channel"), str) else None,
                               str(said.get("what") or ""), said.get("row") if isinstance(said.get("row"), int) else None)
         finally:
-            self.sock = None
-            try:
-                sock.close()
-            except OSError:
-                pass
+            self.client = None
+            client.rpc.close()
 
     def close(self) -> None:
         self.closed = True
-        sock = self.sock
-        if sock is not None:
-            try:
-                sock.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
+        client = self.client
+        if client is not None:
+            client.rpc.close()
 
 
 def _stat(path: str):

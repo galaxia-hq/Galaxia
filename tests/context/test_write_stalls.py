@@ -20,9 +20,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, REPO)
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context import worker as server_module  # noqa: E402
-from galaxia.agents.context.worker import Server, serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from galaxia.agents.context import ops as server_module  # noqa: E402
+from context_lines import Server, serve  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths, schema  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402

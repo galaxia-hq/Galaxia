@@ -73,21 +73,24 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 
 class JobsTest(unittest.TestCase):
-    """A policy's background job (galaxia/agents/context/worker/jobs.py) runs this checkout's galaxia from its root, with
+    """A policy's background job (galaxia/agents/context/jobs.py) runs this checkout's galaxia from its root, with
     `-P`, whatever its caller's PYTHONPATH and folder -- none of galaxia/agents/'s folders importable as names of their
-    own."""
+    own. Started by a process the supervisor did not start with a token (this test's), a process of its own, its output
+    in the home's logs/jobs/."""
 
     def test_a_job_started_with_no_pythonpath_runs_this_checkout_from_its_root(self):
-        from galaxia.agents.context.worker import jobs
+        from galaxia.agents.context import jobs
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         with open(os.path.join(tmp.name, "factory_probe.py"), "w") as fh:
             fh.write(FACTORY)
-        out, log = os.path.join(tmp.name, "probe.json"), os.path.join(tmp.name, "job.log")
+        out = os.path.join(tmp.name, "probe.json")
+        log = jobs.log_of("probe", tmp.name)
         self.assertIn("-P", jobs.command("g", None, "probe", 1, factory="factory_probe:make"))
-        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "GALAXIA_SUPERVISOR",
+                                                                "GALAXIA_SUPERVISOR_TOKEN")}
         with unittest.mock.patch.dict(os.environ, env, clear=True):
-            jobs.spawn("g", {"out": out}, "probe", 1, factory="factory_probe:make", paths=[tmp.name], log=log)
+            jobs.start("g", {"out": out}, "probe", 1, factory="factory_probe:make", paths=[tmp.name], home=tmp.name)
         until = time.time() + 60
         while time.time() < until and not os.path.exists(out):
             time.sleep(0.1)

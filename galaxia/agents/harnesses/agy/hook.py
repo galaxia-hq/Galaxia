@@ -20,8 +20,8 @@ What it decides, by Antigravity's rules (galaxia/agents/harnesses/agy/):
                    started in, as its launch kept it (launcher.py's `keep`), else the `cwd` option
 
 Then one model call through routing (galaxia/agents/context/calls/call_ag.py) with Antigravity's adaptor
-(adaptor/adaptor.py, or the one named by the `adaptor` option), each group with a context manager server of its
-own (ag_orchestrator/ag_clients.py). None when the context manager could not answer, or its context is agy's contents as they
+(adaptor/adaptor.py, or the one named by the `adaptor` option), to the home's context service (calls/reach.py: one
+connection for every group). None when the context manager could not answer, or its context is agy's contents as they
 were. Options (the hook server's --option): `adaptor`, `cwd`, and `files` ("on" or "off"), as codex's hook takes
 them.
 
@@ -86,9 +86,8 @@ from typing import Callable, Dict, Optional, Set, Tuple, Union
 from ..base import CallKind, Fact, Facts, Kind
 from galaxia.agents.harnesses.agy.transcript import answer_start, with_instructions
 from galaxia.agents.harnesses import registry
-from galaxia.agents.context.calls.ag_clients import AgClients
 from galaxia.agents.context.calls.adaptor import load_adaptor
-from galaxia.agents.context.client.ag_client import AgClient
+from galaxia.agents.context.calls.reach import Context
 from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor
 from galaxia.agents.context.calls.call_ag import call_ag, preamble_of
 from galaxia.agents.context.calls.proxy_hook import ProxyHook
@@ -257,27 +256,22 @@ class AntigravityHook(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        ag_clients: the server client per group (`AgClients` of `ag_client.AgClient` by default).
+        context: the context service (calls/reach.py's Context, of the home's: one for every group).
         adaptor: the adaptor, or its class as "module:Class"; Antigravity's own by default.
         files: "on" (what each tool call did to files, found on disk) or "off".
         count: "on" (Gemini's counts of what each call holds, its Counter), "check" (only the count before
             sending, near the budget) or "off".
         log: (group, line) -> None, for what each model call came to.
-        factory, path: handed to each group's server (`--factory`, `--path`), as the hook server's options say.
     """
     harness = registry.harness("antigravity")   # the registry's, one a process (DESIGN.md, "Step 20c")
     ANSWERED, FILES = ANSWERED, FILES
 
-    def __init__(self, cwd: Optional[str] = None, ag_clients: Optional[AgClients] = None,
+    def __init__(self, cwd: Optional[str] = None, context: Optional[Context] = None,
                  log: Callable[[str, str], None] = _print, adaptor: Union[Adaptor, str, None] = None, files: str = "on",
-                 home: Optional[str] = None, count: str = "on", factory: Optional[str] = None,
-                 path: Optional[str] = None):
-        args = (["--factory", factory] if factory else []) + \
-            [x for p in (path.split(os.pathsep) if path else []) for x in ("--path", p)]
-        ag_clients = ag_clients or AgClients(lambda group: AgClient("antigravity", args=args))
+                 home: Optional[str] = None, count: str = "on"):
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
-        super().__init__(ag_clients, log)
+        super().__init__(context if context is not None else Context(), log)
         self.cwd = cwd
         self.adaptor = load_adaptor(adaptor) if isinstance(adaptor, str) else (adaptor or AntigravityAdaptor())
         if count not in ("on", "check", "off"):
@@ -361,7 +355,7 @@ class AntigravityHook(ProxyHook):
         """A compaction call's body, as codex's: the group built in agy's place (the server's `compaction`), its
         context read only, agy's request for a summary after it -- the summary agy goes on from, which ag does not
         store, holding the history itself (adaptor.py's `to_events`); agy's own call where there is none."""
-        new, note = await call_ag(self.ag_clients.client(group), group, {CHANNEL: channel}, cwd,
+        new, note = await call_ag(self.context, group, {CHANNEL: channel}, cwd,
                                   self.harness.items(history), self.adaptor, limit=getattr(request, "limit", None),
                                   op="compaction", process=getattr(request, "process", None),
                                   run=getattr(request, "run", None),

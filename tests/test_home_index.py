@@ -72,8 +72,8 @@ class BigHomeTest(unittest.TestCase):
     def write(self, rnd, n):
         """`n` events stored as ag's hooks store them, each of a random actor of the big group: a message, an answer, a
         user's message, a recap or a name, now and then a model call."""
-        from galaxia.agents.context.worker import serve
-        from galaxia.agents.context.worker.__main__ import server_for
+        from context_lines import serve
+        from context_lines import server_for
         from galaxia.agents.harnesses import records
         server, asks = server_for(), []
         for i in range(n):

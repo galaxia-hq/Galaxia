@@ -64,16 +64,16 @@ class SessionFiles:
     """The hook's: `follow` on each call of a session.
 
     Args:
-        ag_clients: the server client per group (the hook's own).
+        context: the context service (the hook's own: reach.py's Context).
         log: (group, line) -> None.
         poll, quiet, find: POLL_SECONDS, QUIET_SECONDS and FIND_SECONDS, for a test.
         outbox: where its events are sent (the hook's, shared: one order per channel); None: its own.
     """
 
-    def __init__(self, ag_clients, log: Callable[[str, str], None], poll: float = POLL_SECONDS,
+    def __init__(self, context, log: Callable[[str, str], None], poll: float = POLL_SECONDS,
                  quiet: float = QUIET_SECONDS, find: float = FIND_SECONDS, outbox: Optional[Outbox] = None):
-        self.ag_clients, self.log, self.poll, self.quiet, self.find = ag_clients, log, poll, quiet, find
-        self.outbox = outbox if outbox is not None else Outbox(ag_clients, log)
+        self.context, self.log, self.poll, self.quiet, self.find = context, log, poll, quiet, find
+        self.outbox = outbox if outbox is not None else Outbox(context, log)
         self.own_outbox = outbox is None
         self.followed: Dict[Tuple[str, str], _Followed] = {}
 

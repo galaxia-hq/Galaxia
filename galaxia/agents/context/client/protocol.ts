@@ -1,5 +1,5 @@
 /**
- * The protocol's shapes (galaxia/agents/context/worker/__init__.py's), for the
+ * The protocol's shapes (galaxia/agents/protocols/context.json's), for the
  * harness side written in TypeScript: what routing sends the server, and
  * what it gets back.
  *

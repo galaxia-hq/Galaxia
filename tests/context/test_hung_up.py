@@ -9,11 +9,11 @@ from types import SimpleNamespace
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO)
 
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests, Typed  # noqa: E402
 from galaxia.agents.context.calls.proxy_hook import ProxyHook  # noqa: E402
 
 
-class Client:
+class Client(Typed):
     def __init__(self, gatherer, asked, answer):
         self.gatherer, self.asked, self.answer = gatherer, asked, answer
 
@@ -25,7 +25,7 @@ class Client:
 class HungUpTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.asked, self.logged = [], []
-        self.hook = ProxyHook(AgClients(lambda g: Client(g, self.asked, {"stopped": True})),
+        self.hook = ProxyHook(Requests(lambda g: Client(g, self.asked, {"stopped": True})),
                               lambda g, line: self.logged.append((g, line)), sessions=None)
 
     async def test_nothing_is_asked_for_a_call_of_no_session_known(self):

@@ -8,11 +8,10 @@
     raw part    raw_texts (the group's), own_properties, own_raw_texts (one conversation's)
     counts      counted_rows, uncounted, record_counts
     polls       polled_at, mark_polled
-    old tables  old_tables, mark_migrated
 
 What the harness's hooks recorded besides the conversation before they recorded it as events (`_pending`,
-`_recaps`, `_names`, `_touches`, `_reads.error`) is no longer kept: an older group's is copied into records once
-(`old_tables`, `mark_migrated`; the harness side's galaxia/agents/context/calls/migrate.py).
+`_recaps`, `_names`, `_touches`, `_reads.error`) is no longer kept (its one-time copy into records, and the server's
+`old_tables` and `migrated` it was made with, gone with step 22.2: no file of before is left to copy).
 
 The events side's writes -- types declared, events inserted, revived, withdrawn and counted -- are the log's
 (galaxia/core/log/store.py): made by the log service where this process writes through one (store/log.py), else here,
@@ -882,83 +881,6 @@ def last_inserted_at(conn: sqlite3.Connection) -> Optional[str]:
     format, whatever its properties), or None when it has none."""
     row = conn.execute("SELECT max(inserted_at) FROM events").fetchone()
     return row[0] if row else None
-
-
-# ---------------------------------------------------------------- the old tables, copied once
-
-OLD_TABLES = ("_pending", "_recaps", "_names", "_touches")
-
-
-def old_tables(conn: sqlite3.Connection, by: Optional[str] = None, types: Iterable[str] = (), first: int = 0) -> dict:
-    """What an older file's tables kept that are no longer kept -- for the harness side to copy into events once
-    (`migrated`): {"migrated": whether that was done ("records"), "recaps": [{recap_id, session, made_at, text}],
-    "names": [{session, by, named_at, text}], "touches": [{session, call_id, at, path, how, checked, named, detail}],
-    "pending": [{pending_id, received_at, answer, stop, type, payload, text, properties}], "failed": [{read_id,
-    read_at, properties, status, error}] (`_reads.error`), and with `by` (a property: the harness's session, e.g.) each
-    value its events have, "groups": [{value, first (its first event's time), types (those of `types`
-    it has events of), payloads (its first `first` events' payloads, of other types)}], and its newest answer kept on
-    a read, "answered": [{read_id, answered_at, properties}] (`_reads.answered_at`) -- [] for a table the file does
-    not have."""
-    tables = {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    names = property_names(conn)
-    out = {"migrated": "_migrated" in tables and conn.execute(
-        "SELECT 1 FROM _migrated WHERE name = 'records'").fetchone() is not None,
-        "recaps": [], "names": [], "touches": [], "pending": [], "failed": [], "groups": [], "answered": []}
-    if "_recaps" in tables:
-        out["recaps"] = [{"recap_id": r[0], "session": r[1], "made_at": r[2], "text": r[3]} for r in conn.execute(
-            "SELECT recap_id, session, made_at, text FROM _recaps ORDER BY recap_id")]
-    if "_names" in tables:
-        out["names"] = [{"session": r[0], "by": r[1], "named_at": r[2], "text": r[3]} for r in conn.execute(
-            "SELECT session, by, named_at, text FROM _names ORDER BY named_at")]
-    if "_touches" in tables:
-        out["touches"] = [{"session": r[0], "call_id": r[1], "at": r[2], "path": r[3], "how": r[4], "checked": r[5],
-                           "named": r[6], "detail": json.loads(r[7]) if r[7] else None} for r in conn.execute(
-            "SELECT session, call_id, at, path, how, checked, named, detail_json FROM _touches ORDER BY touch_id")]
-    if "_pending" in tables:
-        have = {c[1] for c in conn.execute("PRAGMA table_info(_pending)")}
-        own = [n for n in names if property_column(n) in have]
-        stop = "stop" if "stop" in have else "NULL"
-        for r in conn.execute(f"SELECT pending_id, received_at, answer, {stop}, type, payload_json, text{_columns(own)} "
-                              "FROM _pending ORDER BY pending_id"):
-            out["pending"].append({"pending_id": r[0], "received_at": r[1], "answer": r[2], "stop": r[3], "type": r[4],
-                                   "payload": json.loads(r[5]), "text": r[6],
-                                   "properties": {n: v for n, v in zip(own, r[7:]) if v is not None}})
-    read_columns = {c[1] for c in conn.execute("PRAGMA table_info(_reads)")}
-    if "error" in read_columns:
-        own = [n for n in names if property_column(n) in read_columns]
-        for r in conn.execute(f"SELECT read_id, read_at, error_status, error{_columns(own)} FROM _reads "
-                              "WHERE error IS NOT NULL ORDER BY read_id"):
-            out["failed"].append({"read_id": r[0], "read_at": r[1], "status": r[2], "error": r[3],
-                                  "properties": {n: v for n, v in zip(own, r[4:]) if v is not None}})
-    column = property_column(by) if by else None
-    if column and {"answered_at", column} <= read_columns:
-        own = [n for n in names if property_column(n) in read_columns]
-        for r in conn.execute(f"SELECT read_id, answered_at{_columns(own)} FROM _reads WHERE read_id IN (SELECT "
-                              f"max(read_id) FROM _reads WHERE answered_at IS NOT NULL GROUP BY {column})"):
-            out["answered"].append({"read_id": r[0], "answered_at": r[1],
-                                    "properties": {n: v for n, v in zip(own, r[2:]) if v is not None}})
-    if column and column in {c[1] for c in conn.execute("PRAGMA table_info(events)")}:
-        types = list(dict.fromkeys(types))
-        marks = ", ".join("?" * len(types)) or "NULL"
-        has: Dict[str, List[str]] = {}
-        for value, t in conn.execute(f"SELECT DISTINCT e.{column}, t.name FROM events e JOIN event_types t "
-                                  f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({marks}) "
-                                  f"AND e.{column} IS NOT NULL", types):
-            has.setdefault(value, []).append(t)
-        for value, at in conn.execute(f"SELECT {column}, min(inserted_at) FROM events WHERE {column} IS NOT NULL "
-                                      f"GROUP BY {column}"):
-            payloads = [json.loads(p) for (p,) in conn.execute(
-                f"SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
-                f"WHERE ifnull(e.{column}, '') = ? AND t.name NOT IN ({marks}) ORDER BY e.row_id LIMIT ?",
-                (value, *types, first))] if first else []
-            out["groups"].append({"value": value, "first": at, "types": sorted(has.get(value, [])), "payloads": payloads})
-    return out
-
-
-def mark_migrated(conn: sqlite3.Connection, name: str) -> None:
-    """That the one-time copy `name` was made in the file (`_migrated`)."""
-    with conn:
-        conn.execute("INSERT OR REPLACE INTO _migrated (name, at) VALUES (?, ?)", (name, _now()))
 
 
 # ---------------------------------------------------------------- which process has a session open

@@ -13,11 +13,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from galaxia.agents.harnesses import records  # noqa: E402
 from galaxia.agents.harnesses.records import Outbox  # noqa: E402
+from context_lines import Typed  # noqa: E402
 
 LOCKED = "OperationalError: database is locked"
 
 
-class Server:
+class Server(Typed):
     """The gatherer's server: each event stored once by its id, in the order inserts come; `errors`, the answers of
     the next inserts that fail (each taken once), as long as it has some."""
 
@@ -31,7 +32,8 @@ class Server:
         self.tries += 1
         await asyncio.sleep(0)
         if self.errors:
-            return {"error": self.errors.pop(0)}
+            said = self.errors.pop(0)
+            return said if isinstance(said, dict) else {"error": said}
         for e in body["events"]:
             if e["id"] not in self.ids:
                 self.ids.add(e["id"])
@@ -95,7 +97,10 @@ class OutboxTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any("not recorded: no events" in line for line in self.logged), self.logged)
 
     async def test_the_server_gone_a_while_its_events_come_once_it_is_back(self):
-        self.server.errors = ["server gone: [Errno 32] Broken pipe", "server exited (1); see x.log", "no answer in 300 s"]
+        self.server.errors = [{"error": "nothing answers at /h/run/context.sock: [Errno 2]", "error_kind": "lost"},
+                              {"error": "the worker 1 of context ended while answering it", "error_kind": "lost"},
+                              {"error": "insert: no answer in 300 s", "error_kind": "timeout"},
+                              {"error": "the pool context is stopping", "error_kind": "unavailable"}]
         await self.outbox.record("g", "c", [ev(1)])
         await self.until(lambda: self.server.ids_of() == ["e1"])
 
@@ -122,7 +127,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
     """Claude Code's hook: a turn's answer recorded as the database is locked -- its parts and its end, what tells a
     reader the turn is over -- stored once it is free, and before the next call."""
 
-    class Server:
+    class Server(Typed):
         """The context manager's server: reads answered, inserts kept in order -- the next `locked` failing."""
 
         def __init__(self):
@@ -149,12 +154,12 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_turn_s_end_recorded_as_the_database_is_locked_is_stored_before_the_next_call(self):
         from galaxia.agents.harnesses.claude import hook as claude_ag
-        from galaxia.agents.context.calls.ag_clients import AgClients
+        from context_lines import Requests
         from galaxia.agents.context.hook_server.trace import response_of
         from test_pending import sse
 
         server = self.Server()
-        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None,
+        hook = claude_ag.ClaudeHook(context=Requests(lambda g: server), log=lambda g, l: None,
                                               count="off", files="off")
         hook.sessions = None
 

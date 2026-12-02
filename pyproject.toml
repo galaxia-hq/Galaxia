@@ -55,13 +55,19 @@ galaxia = "galaxia.cli.main:main"   # Galaxia's one command: the platform (start
 # rest: pyright's standard checks). A part's exceptions are said in its files (`# pyright: ...`).
 pythonVersion = "3.11"
 include = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
-           "galaxia/agents/runtime", "galaxia/agents/context/server.py", "galaxia/agents/context/client/__init__.py",
-           "galaxia/agents/context/sources", "galaxia/agents/context/settings", "galaxia/agents/api/local",
-           "galaxia/agents/service.py", "galaxia/agents/view", "galaxia/utils/rpc", "galaxia/core/services"]
+           "galaxia/agents/runtime", "galaxia/agents/context/service.py", "galaxia/agents/context/ops.py",
+           "galaxia/agents/context/legacy.py", "galaxia/agents/context/feed.py", "galaxia/agents/context/history.py",
+           "galaxia/agents/context/jobs.py", "galaxia/agents/context/server.py", "galaxia/agents/context/calls/reach.py",
+           "galaxia/agents/context/sources", "galaxia/agents/context/settings", "galaxia/agents/protocols",
+           "galaxia/agents/api/local", "galaxia/agents/service.py", "galaxia/agents/view", "galaxia/utils/rpc",
+           "galaxia/core/services"]
 strict = ["galaxia/agents/model", "galaxia/agents/store", "galaxia/agents/coordination", "galaxia/agents/state",
-          "galaxia/agents/context/settings", "galaxia/agents/runtime", "galaxia/agents/context/server.py",
-          "galaxia/agents/context/client/__init__.py", "galaxia/agents/context/sources", "galaxia/agents/view",
-          "galaxia/agents/service.py", "galaxia/agents/api/local", "galaxia/utils/rpc", "galaxia/core/services"]
+          "galaxia/agents/context/settings", "galaxia/agents/runtime", "galaxia/agents/context/service.py",
+          "galaxia/agents/context/ops.py", "galaxia/agents/context/legacy.py", "galaxia/agents/context/feed.py",
+          "galaxia/agents/context/history.py", "galaxia/agents/context/jobs.py", "galaxia/agents/context/server.py",
+          "galaxia/agents/context/calls/reach.py", "galaxia/agents/context/sources", "galaxia/agents/protocols",
+          "galaxia/agents/view", "galaxia/agents/service.py", "galaxia/agents/api/local", "galaxia/utils/rpc",
+          "galaxia/core/services"]
 extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.galaxia.types.standard]
@@ -91,6 +97,7 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 # what runs from the installed package besides Python: ag's command and the harness-side code the TypeScript plugins
 # import; each harness's mark, and Pi's and OpenCode's TypeScript plugins, and the event types' copy they import
 "galaxia.agents.context" = ["client/*.ts", "calls/*.ts"]
+"galaxia.agents.protocols" = ["*.json", "*.ts"]
 "galaxia.agents.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/coordination/coordinator.md), and AgentAPI as data
 # (galaxia/agents/api/data/: what calls.py is generated from, read by the checks); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app

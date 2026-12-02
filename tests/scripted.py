@@ -11,8 +11,8 @@ import tempfile
 import unittest
 
 from galaxia.agents.context import home as ag_home
-from galaxia.agents.context.worker import serve
-from galaxia.agents.context.worker.__main__ import server_for
+from context_lines import serve
+from context_lines import server_for
 from galaxia.agents.context.store import paths
 from galaxia.agents.context.interface import LLM
 from galaxia.agents.harnesses.codex import adaptor as codex

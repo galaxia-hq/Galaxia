@@ -17,14 +17,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve, Typed  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 from joined import joined  # noqa: E402
 from channels import ch  # noqa: E402
@@ -116,7 +116,7 @@ class ServerTest(unittest.TestCase):
         self.assertIn("read only", side["note"])
 
 
-class Server:
+class Server(Typed):
     """The context manager's server, as the hook sees it: answers what it is asked, recording it."""
 
     def __init__(self):
@@ -153,7 +153,7 @@ class HookTest(unittest.TestCase):
         return asyncio.run(hook(req))
 
     def hook(self, server):
-        return claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+        return claude_ag.ClaudeHook(context=Requests(lambda g: server), log=lambda g, l: None)
 
     def test_a_suggestion_gets_the_context_read_only_and_its_message_after_it(self):
         server = Server()

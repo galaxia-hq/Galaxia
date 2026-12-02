@@ -16,6 +16,7 @@ from galaxia.agents.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E40
 from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
 from galaxia.agents.harnesses.agy.launcher import instructions_of, session_args  # noqa: E402
 from galaxia.agents.context.hook_server.trace import response_of, streamed_of  # noqa: E402
+from context_lines import Typed  # noqa: E402
 
 AGY = harnesses.get("antigravity")
 CONVERSATION = "73dbf702-17a8-4782-a076-b522c70d64ff"
@@ -478,7 +479,7 @@ class InstructionsTest(unittest.TestCase):
         self.assertEqual((label, run, actor, limit, path), ("g", "77", "c1", 256_000, "/v1beta/models/m:generateContent"))
 
 
-class FakeClient:
+class FakeClient(Typed):
     """A gatherer's server client: each request kept; a rewrite answered with its events, an `ag` note first."""
 
     def __init__(self, gatherer):
@@ -499,25 +500,28 @@ class FakeClient:
 
 class SetupOptionsTest(unittest.TestCase):
     def test_the_options_setup_offers_build_the_hook(self):
-        # the hook server's `--option factory=... --option path=...`, as it builds the class's hook with them
+        # the hook server's `--option KEY=VALUE`s, as it builds the class's hook with them; its context the home's
+        # context service, one connection for every group (calls/reach.py)
         from galaxia.agents import harnesses
+        from galaxia.agents.context.calls.reach import Context
         from galaxia.agents.context.hook_server.hook_server import load_hook
-        hook = load_hook(harnesses.get("antigravity").hook, {"factory": "my.module:make", "path": os.pathsep.join(["/a", "/b"]), "files": "off"})
-        self.assertEqual(hook.ag_clients.make("g").args, ["--factory", "my.module:make", "--path", "/a", "--path", "/b"])
+        hook = load_hook(harnesses.get("antigravity").hook, {"cwd": "/w", "files": "off"})
+        self.assertEqual(hook.cwd, "/w")
+        self.assertIsInstance(hook.context, Context)
 
 
 class HookTest(unittest.TestCase):
     def setUp(self):
         import tempfile
         from galaxia.agents.harnesses.agy import hook as agy_ag
-        from galaxia.agents.context.calls.ag_clients import AgClients
+        from context_lines import Requests
         self.home = tempfile.mkdtemp()
         self.clients = {}
 
         def made(gatherer):
             self.clients[gatherer] = FakeClient(gatherer)
             return self.clients[gatherer]
-        self.hook = agy_ag.AntigravityHook(ag_clients=AgClients(made), log=lambda g, l: None, files="off",
+        self.hook = agy_ag.AntigravityHook(context=Requests(made), log=lambda g, l: None, files="off",
                                                      home=self.home)
         self.hook.sessions = None                         # no record to follow here
 

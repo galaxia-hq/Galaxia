@@ -382,7 +382,7 @@ class Counter:
                 if exact is not None and not exact.done():
                     exact.set_result(None)
             if counts and any(counts.values()):
-                await client.request("counted", {"gatherer": group, "properties": properties, **counts})
+                await client.counted(group=group, properties=properties, **counts)
                 self.log(group, f"counted {len(counts['counts'])} events, {len(counts['made'])} of ag's items, "
                                    f"{len(counts['preamble_counts'])} preamble parts")
 
@@ -548,9 +548,8 @@ class Counter:
             if sent is not None:
                 ch.last = (sent, tokens)
             if counts.get("counts") or counts.get("made") or counts.get("preamble_counts"):
-                await client.request("counted", {"gatherer": group, "properties": {CHANNEL: channel},
-                                                 "counts": counts.get("counts", {}), "made": counts.get("made", {}),
-                                                 "preamble_counts": counts.get("preamble_counts", [])})
+                await client.counted(group=group, properties={CHANNEL: channel}, counts=counts.get("counts", {}),
+                                     made=counts.get("made", {}), preamble_counts=counts.get("preamble_counts", []))
                 self.log(group, f"[{channel}] counted {len(counts.get('counts', {}))} events, "
                                    f"{len(counts.get('made', {}))} of ag's items by the call's own count")
 

@@ -1,7 +1,7 @@
 """`galaxia start` / `stop` / `restart` / `status` on a home the supervisor runs (galaxia/cli/supervised.py;
 DESIGN.md, "Steps 16-21", 3.3), end to end on a scratch home, the stub in every harness's place: the supervisor runs the
-agent service and the web server, the agent service the context server; an agent's terminal is the supervisor's, so the
-agent service restarts without ending it -- its terminal taken back, its screen drawn whole again before anything is
+agent service and the web server, the agent service the context service (a pool); an agent's terminal is the
+supervisor's, so the agent service restarts without ending it -- its terminal taken back, its screen drawn whole again before anything is
 typed into it -- as the web server does; `galaxia stop` leaves the agents running, `galaxia stop --all` ends everything,
 no process left. The test's supervisor is started with its standard input this process's pipe, so it ends with the
 test even where the test is killed; its process group is killed at the end all the same."""
@@ -158,7 +158,8 @@ class SupervisedTest(unittest.TestCase):
         self.start()
         procs = self.held()
         self.assertEqual({n for n in procs if not n.startswith("p")},
-                         {"log", "agents", "web", "context", "source-file_activity"})   # (File activity's: step 20)
+                         {"log", "agents", "web", "context", "source-file_activity"} |   # (File activity's: step 20)
+                         {f"context.{n}" for n in range(1, 5)})                      # (the context pool's: 22.2)
         self.assertTrue(all(procs[n]["state"] == "running" for n in ("log", "agents", "web", "context")))
         self.assertTrue(os.path.exists(homes.context_socket(self.home)))
         self.assertTrue(os.path.exists(homes.log_socket(self.home)))          # the home's one writer of events
@@ -258,16 +259,22 @@ class SupervisedTest(unittest.TestCase):
         self.assertTrue(until(lambda: turns()["turns"] >= 2 and turns()["status"] == "idle"), turns())
         self.assertEqual(self.agent_pid(sid), pid)                      # the same process: its next turn its own
 
-    def test_the_context_server_restarts_alone(self):
+    def test_the_context_service_restarts_alone(self):
+        """`galaxia restart --context`: its pool's front and workers started again on the code on disk, the rest left
+        running."""
         self.start()
         sid, _ = self.terminal()
-        pid, context = self.agent_pid(sid), self.held()["context"]["pid"]
-        self.assertIn("restarted context", self.galaxia("restart", "--context").stderr)
-        self.assertTrue(until(lambda: self.held()["context"]["pid"] != context and self.held()["context"]["state"]
-                              == "running"))
-        from galaxia.agents.context import server as context_server
-        self.assertTrue(until(lambda: context_server.ping(homes.context_socket(self.home))))
+        held = self.held()
+        pid = self.agent_pid(sid)
+        before = {n: held[n]["pid"] for n in held if n == "context" or n.startswith("context.")}
+        self.assertEqual(len(before), 5)
+        self.assertIn("the context service runs again", self.galaxia("restart", "--context").stderr)
+        now = self.held()
+        self.assertTrue(all(now[n]["pid"] != before[n] and now[n]["state"] == "running" for n in before), now)
+        from galaxia.utils import rpc
+        self.assertTrue(until(lambda: rpc.ping(homes.context_socket(self.home))))
         self.assertEqual(self.agent_pid(sid), pid)
+        self.assertEqual(self.held()["agents"]["pid"], held["agents"]["pid"])
 
     def test_start_refuses_beside_an_agent_daemon_outside_a_supervisor(self):
         self.galaxia("stop", "--all")

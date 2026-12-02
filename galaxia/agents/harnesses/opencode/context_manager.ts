@@ -6,19 +6,17 @@
  *   const ag = new OpencodeContextManager({ named });
  *   const messages = await ag.transform(output.messages, directory);   // null: send opencode's own
  *
- * The gatherer is opencode's session id -- on every message, since opencode's
- * hook is given no other input -- and so is the channel; a `named` gatherer
+ * The group is opencode's session id -- on every message, since opencode's
+ * hook is given no other input -- and so is the channel; a `named` group
  * (setup.ts takes it from the plugin's `gatherer` option or GALAXIA_GROUP)
- * is the gatherer instead, each opencode session a channel in it.
+ * is the group instead, each opencode session a channel in it.
  *
  * One model call goes through routing (galaxia/agents/context/calls/call_ag.ts) with
- * opencode's adaptor (adaptor/adaptor.ts, or the one given), to the context
- * manager's server, one per opencode process (galaxia/agents/context/client/ag_client.ts),
- * configured by the context manager's home (~/.galaxia, or GALAXIA_HOME). Its stderr goes
- * to <home>/logs/opencode_server.log.
+ * opencode's adaptor (adaptor/adaptor.ts, or the one given), to the home's context service
+ * (galaxia/agents/context/calls/reach.ts: GALAXIA_CONTEXT_SOCKET, one connection per opencode process).
  */
 
-import { AgClient } from "../../context/client/ag_client.ts";
+import { Context } from "../../context/calls/reach.ts";
 import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../context/calls/call_ag.ts";
 import type { Message } from "./to_events.ts";
 import { type Adaptor, CHANNEL } from "../../context/calls/adaptor.ts";
@@ -58,14 +56,14 @@ export class OpencodeContextManager {
 
 	constructor(options: { named?: string; timeoutMs?: number; server?: Client; adaptor?: Adaptor<Message> } = {}) {
 		this.named = options.named || undefined;
-		this.server = options.server ?? new AgClient("opencode", options.timeoutMs);
+		this.server = options.server ?? new Context(options.timeoutMs);
 		this.adaptor = options.adaptor ?? new OpencodeAdaptor();
 	}
 
-	/** Where these messages belong: the gatherer (their session's, or the named one), and the channel (their session's id); null if none says. */
-	where(messages: Message[]): { gatherer: string; properties: { [CHANNEL]: string } } | null {
+	/** Where these messages belong: the group (their session's, or the named one), and the channel (their session's id); null if none says. */
+	where(messages: Message[]): { group: string; properties: { [CHANNEL]: string } } | null {
 		const id = messages.findLast((m) => m.info?.sessionID)?.info.sessionID;
-		return id ? { gatherer: this.named || id, properties: { [CHANNEL]: id } } : null;
+		return id ? { group: this.named || id, properties: { [CHANNEL]: id } } : null;
 	}
 
 	/** The messages the model gets for this call, or null to send opencode's own. */
@@ -131,7 +129,7 @@ export class OpencodeContextManager {
 		return answered_ag(this.server, where, [{ info, parts } as Message], this.adaptor, info.id);
 	}
 
-	/** Stop the server: it finishes what it is answering and exits. */
+	/** Its connection to the context service closed. */
 	stop(): void {
 		this.server.stop();
 	}

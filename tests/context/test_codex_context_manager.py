@@ -29,7 +29,7 @@ except ImportError:                                   # the proxy's one dependen
 from galaxia.agents.harnesses.codex import adaptor as codex_format  # noqa: E402
 
 from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests, Service  # noqa: E402
 from channels import ch, on  # noqa: E402
 
 if web is not None:
@@ -139,10 +139,10 @@ class HookTest(unittest.TestCase):
 
     def hook(self, answer=None):
         FakeClient.made = []
-        hook = codex_ag.CodexHook(ag_clients=AgClients(FakeClient), log=lambda s, l: None)
+        hook = codex_ag.CodexHook(context=Requests(FakeClient), log=lambda s, l: None)
         if answer is not None:
-            hook.ag_clients.client("t1").answer = answer
-            hook.ag_clients.client("demo").answer = answer
+            hook.context.client("t1").answer = answer
+            hook.context.client("demo").answer = answer
         return hook
 
     def call(self, hook, request):
@@ -153,7 +153,7 @@ class HookTest(unittest.TestCase):
         """Its `model_call`, with the run it came from (the URL's /r/: the process a terminal started), stored before
         the read begins: what a platform finds a new terminal's thread by, while ag still reads."""
         hook = self.hook()
-        client = hook.ag_clients.client("t1")
+        client = hook.context.client("t1")
         order = []
         request = client.request
 
@@ -179,13 +179,13 @@ class HookTest(unittest.TestCase):
                                                                                       "thread-id": thread})
             turn.run, turn.actor, turn.state = "4242", "dash-1", {}
             self.call(hook, turn)
-        calls = [(e["channel"], e["payload"].get("session")) for e in hook.ag_clients.client("demo").records
+        calls = [(e["channel"], e["payload"].get("session")) for e in hook.context.client("demo").records
                  if e["type"] == "model_call"]
         self.assertEqual(calls, [("dash-1", "t1"), ("dash-1", "t1"), ("t2", None)])
         plain = self.request({"input": [DEV, user("q", 1)]}, label="demo", headers=meta(thread_source="user"))
         plain.run, plain.state = "5151", {}                              # no /a/: its thread's own id, as before
         self.call(hook, plain)
-        self.assertEqual([e["channel"] for e in hook.ag_clients.client("demo").records if e["type"] == "model_call"][-1], "t1")
+        self.assertEqual([e["channel"] for e in hook.context.client("demo").records if e["type"] == "model_call"][-1], "t1")
 
     def test_a_side_call_before_the_first_turn_never_takes_the_run_s_channel(self):
         """A side call (a title, a subagent's call) is in a thread of its own: come before the run's first turn, it does
@@ -196,7 +196,7 @@ class HookTest(unittest.TestCase):
                                 headers={**meta(thread_source=source), "thread-id": thread})
             call.run, call.actor, call.state = "4242", "dash-1", {}
             self.call(hook, call)
-        calls = [(e["channel"], e["payload"].get("session")) for e in hook.ag_clients.client("demo").records
+        calls = [(e["channel"], e["payload"].get("session")) for e in hook.context.client("demo").records
                  if e["type"] == "model_call"]
         self.assertEqual(calls, [("dash-1", "t1")])
 
@@ -279,7 +279,7 @@ class SideCallTest(HookTest):
             side.run, side.state = "4242", {}
             self.assertIsNone(self.call(hook, side))                      # as it is
             asyncio.run(hook.answered(side, 200, said(text)))
-        client = hook.ag_clients.client("demo")
+        client = hook.context.client("demo")
         kept = [(e["type"], e["channel"], e["payload"]) for e in client.records if e["type"] in ("name", "recap")]
         self.assertEqual(kept, [("name", "t1", {"text": "Add 2 and 3", "by": "codex"}),
                                 ("recap", "t1", {"text": "2 + 3 is 5.\n\nNext: Multiply it."})])
@@ -291,7 +291,7 @@ class SideCallTest(HookTest):
         import asyncio
         hook = self.hook()
         reads = iter(range(1, 10))
-        hook.ag_clients.client("t1").answer = lambda body: {"context": body["events"], "note": "ok", "read_id": next(reads)}
+        hook.context.client("t1").answer = lambda body: {"context": body["events"], "note": "ok", "read_id": next(reads)}
         first, second = (self.request({"input": [DEV, user("q", 1)]}, headers=meta(thread_source="user")) for _ in range(2))
         for r in (first, second):
             r.state = {}
@@ -301,7 +301,7 @@ class SideCallTest(HookTest):
         asyncio.run(hook.streamed(first, said))
         asyncio.run(hook.answered(first, 200, said))       # read 2 is under way: read 1's answer is in it
         asyncio.run(hook.answered(second, 200, dict(said, response_id="resp_2")))
-        kept = {e["properties"]["answer_id"] for e in hook.ag_clients.client("t1").records if e["type"] == "reply_part"}
+        kept = {e["properties"]["answer_id"] for e in hook.context.client("t1").records if e["type"] == "reply_part"}
         self.assertEqual(kept, {"resp_2"})
 
     def test_a_turn_s_run_is_sent_with_it(self):
@@ -310,7 +310,7 @@ class SideCallTest(HookTest):
             turn = self.request({"input": [DEV, user("q", 1)]}, headers=meta(thread_source="user"))
             turn.run, turn.state = run, {}
             self.call(hook, turn)
-        (_, first), (_, second) = [r for r in hook.ag_clients.client("t1").requests if r[0] == "rewrite"]
+        (_, first), (_, second) = [r for r in hook.context.client("t1").requests if r[0] == "rewrite"]
         self.assertEqual((first.get("run"), "run" in second), ("4242", False))
 
     def test_a_side_call_from_no_run_another_run_or_before_a_turn_is_not_kept(self):
@@ -442,7 +442,7 @@ class FakeServerTest(ProxyBase):
         await super().asyncSetUp()
         FakeClient.made = []
         self.dir = os.path.join(self.tmp.name, "log")
-        await self.start(codex_ag.CodexHook(ag_clients=AgClients(FakeClient), log=self.log), self.dir)
+        await self.start(codex_ag.CodexHook(context=Requests(FakeClient), log=self.log), self.dir)
 
     async def test_the_input_is_the_server_s_and_the_stream_comes_back_unchanged(self):
         items = [DEV, env("/w"), user("q", 1)]
@@ -506,7 +506,7 @@ class FakeServerTest(ProxyBase):
             status, body = await self.call(items, thread="f")
             self.assertEqual((status, body), (200, SSE))
             self.assertEqual(self.received[-1][2]["input"], items)
-            self.hook.ag_clients.by_group.clear()
+            self.hook.context.by_group.clear()
 
 
 @unittest.skipIf(web is None, "the hook server needs aiohttp")
@@ -521,12 +521,15 @@ class RealServerTest(ProxyBase):
         from files_source import FilesChanged                  # a file's change told: the app's source (step 20)
         self.saved_home = os.environ.get("GALAXIA_HOME")      # (one home since step 21: the servers' and the
         self.source = FilesChanged(self.home)                  # source's record in it, the context side's own)
+        self.service = Service(self.home).start()              # the context service the hook reaches
+        self.addCleanup(self.service.stop)
         await self.start(codex_ag.CodexHook(log=self.log))
 
     async def asyncTearDown(self):
         try:
             await super().asyncTearDown()
         finally:
+            self.service.stop()
             self.source.stop()
             if self.saved_home is None:
                 os.environ.pop("GALAXIA_HOME", None)

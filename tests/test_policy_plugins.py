@@ -2,8 +2,9 @@
 plan": "Proved by a test"): a policy that is not in the `galaxia` package -- once a file in the home's plugins/, once a
 package installed apart (pip, into a folder of its own) -- chosen only through the settings (config.toml's
 [context.policies.<name>], a group's `policy`), builds a model call's context end to end: the home's log service and
-context server running, a model call's request sent over run/context.sock as a hook sends it, its context the
-policy's (newest first: no built-in policy reads so)."""
+context service running (a worker of it, galaxia/agents/context/service.py), a model call's request sent over
+run/context.sock as a hook sends it (its interface's generated client), its context the policy's (newest first: no
+built-in policy reads so)."""
 
 import os
 import shutil
@@ -17,9 +18,10 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from galaxia.agents.context import client as context  # noqa: E402
-from galaxia.agents.context import server as context_server  # noqa: E402
+from galaxia.agents.context import service as context_service  # noqa: E402
+from galaxia.agents.protocols import context_client  # noqa: E402
 from galaxia.core import home as homes  # noqa: E402
+from galaxia.utils import rpc  # noqa: E402
 
 PY = sys.executable
 
@@ -90,21 +92,21 @@ class PluggedPolicyTest(unittest.TestCase):
         for group, policy in (("p", "from_plugins"), ("q", "from_a_package")):
             with open(os.path.join(self.home, "groups", f"{group}.toml"), "w") as fh:
                 fh.write(f'policy = "{policy}"\ncontext_sources = []\n')
-        self.saved = {k: os.environ.get(k) for k in ("GALAXIA_HOME", context_server.ENV)}
+        self.saved = {k: os.environ.get(k) for k in ("GALAXIA_HOME", context_service.ENV)}
         self.addCleanup(self.restore)
         env = dict(os.environ, GALAXIA_HOME=self.home, PYTHONPATH=os.pathsep.join([ROOT, self.site]))
-        env.pop(context_server.ENV, None)
+        env.pop(context_service.ENV, None)
         self.procs = []
         from galaxia.core.clients import log as log_client
         self.spawn([PY, "-P", "-m", "galaxia.core.log.service", "--home", self.home], env, "log")
         self.assertTrue(log_client.wait_for(homes.log_socket(self.home), 20), "the log service did not answer")
-        self.spawn([PY, "-P", "-m", "galaxia.agents.context.server", "--home", self.home], env, "context")
         self.path = homes.context_socket(self.home)
+        self.spawn([PY, "-P", "-m", context_service.RUN, "--home", self.home, "--socket", self.path], env, "context")
         end = time.time() + 20
-        while not context_server.ping(self.path):
-            self.assertLess(time.time(), end, "the context server did not answer")
+        while rpc.ping(self.path, 0.5) is None:
+            self.assertLess(time.time(), end, "the context service did not answer")
             time.sleep(0.05)
-        os.environ[context_server.ENV] = self.path
+        os.environ[context_service.ENV] = self.path
 
     def spawn(self, argv, env, name):
         out = open(os.path.join(self.tmp, f"{name}.log"), "ab")
@@ -132,14 +134,17 @@ class PluggedPolicyTest(unittest.TestCase):
     def test_a_policy_of_the_user_s_own_builds_the_context_from_plugins_or_a_package(self):
         for group in ("p", "q"):
             with self.subTest(group=group):
-                got = context.ask({"op": "rewrite", "gatherer": group, "properties": {"channel": f"c-{group}"},
-                                   "events": asked(3)}, self.home)
-                self.assertNotIn("error", got or {}, got)
+                client = context_client.connect(self.path)
+                try:
+                    got = client.rewrite(group=group, events=asked(3), properties={"channel": f"c-{group}"})
+                finally:
+                    client.rpc.close()
+                self.assertNotIn("error", got, got)
                 said = [e.get("payload", {}).get("content") for e in got["context"] if e.get("type") == "user_message"]
                 self.assertEqual(said, ["question 3", "question 2", "question 1"])     # the plugged policy's order
 
     def test_galaxia_s_context_code_names_no_policy(self):
-        """Nothing in the context side (the manager, the worker, the router) imports a policy by name: it loads the one
+        """Nothing in the context side (the manager, the service and its ops) imports a policy by name: it loads the one
         the settings name (tests/test_layers.py holds the built-in policy to the interface)."""
         import ast
         top = os.path.join(ROOT, "galaxia", "agents", "context")

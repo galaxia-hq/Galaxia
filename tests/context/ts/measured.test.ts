@@ -2,6 +2,7 @@
 // an earlier call's count with the next rewrite; Measurements finds that count on the harness's next assistant
 // message; and pi's and opencode's usage read as input tokens, the cache's included. Run: npm test.
 
+import { typed } from "./typed.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CHANNEL, AG, CWD } from "../../../galaxia/agents/context/calls/adaptor.ts";
@@ -22,17 +23,17 @@ class Stand {
 		return context.map((e) => e.payload);
 	}
 }
-const where = { gatherer: "s", properties: { [CHANNEL]: "c" } };
+const where = { group: "s", properties: { [CHANNEL]: "c" } };
 
 test("a rewrite's read comes back, and an earlier count goes with the next one", async () => {
 	const bodies: any[] = [];
-	const s = { request: async (_op: string, body?: any) => (bodies.push(body), { context: body.events, note: "", read_id: 7 }) };
+	const s = typed({ request: async (_op: string, body?: any) => (bodies.push(body), { context: body.events, note: "", read_id: 7 }) });
 	const routed = await call_ag(s, where, ["a"], new Stand());
 	assert.equal(routed.readId, 7);
 	assert.equal("measured" in bodies[0], false);                       // nothing to send yet
 	await call_ag(s, where, ["a", "b"], new Stand(), { read_id: 7, tokens: 900 });
 	assert.deepEqual(bodies[1].measured, { read_id: 7, tokens: 900 });
-	const none = { request: async (_op: string, body?: any) => ({ context: null, note: "x", read_id: 8 }) };
+	const none = typed({ request: async (_op: string, body?: any) => ({ context: null, note: "x", read_id: 8 }) });
 	assert.equal((await call_ag(none, where, ["a"], new Stand())).readId, undefined);   // the harness's own went
 });
 

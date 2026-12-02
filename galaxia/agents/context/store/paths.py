@@ -6,7 +6,7 @@
                                     (db_path: one file for every group; a group is the group of its channels -- those
                                     whose latest `group` record names it)
     <home>/groups/<group>.toml      a group's settings (group_dir: its path but the `.toml`, the settings package's)
-    <home>/agents/logs/             the context side's logs: groups/<group>/server.log and worker.log (group_log_dir),
+    <home>/agents/logs/             the context side's logs: groups/<group>/server.log (group_log_dir),
                                     the hook servers', the context model's calls (llm/)
 
 HOME is Galaxia's home: GALAXIA_HOME, else ~/.galaxia -- read once, at import, so a background worker (which inherits
@@ -100,13 +100,10 @@ def log_dir() -> str:
 
 
 def group_log_dir(gatherer_id: str) -> str:
-    """`gatherer_id`'s logs: server.log (what each request came to) and worker.log (its background builds)."""
+    """`gatherer_id`'s logs: server.log (what each request came to; its jobs' output is in the home's logs/jobs/)."""
     return os.path.join(log_dir(), "groups", group_key(gatherer_id))
 
 
 def server_log(gatherer_id: str) -> str:
     return os.path.join(group_log_dir(gatherer_id), "server.log")
 
-
-def worker_log(gatherer_id: str) -> str:
-    return os.path.join(group_log_dir(gatherer_id), "worker.log")

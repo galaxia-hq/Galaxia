@@ -9,11 +9,11 @@ command (or among start's, stop's, restart's, status's and home's own options) -
                         answers (galaxia/cli/supervised.py)
     galaxia stop [--all]
                         the platform stopped; its agents go on running in the supervisor -- with --all, everything
-                        stopped: the web server, the agent service, the context and hook servers, every agent
+                        stopped: the web server, the agent service, the context service, the hook servers, every agent
     galaxia restart [--host H] [--port N] [--open] [--log] [--agents] [--context] [--hooks] [--web]
                         started again on the code now on disk, the rest left running, in this order: the log service
                         (--log: writes wait for it, a model call meanwhile goes out unmanaged), the agent service
-                        (--agents: its agents go on, taken back as it starts), the context server (--context), the
+                        (--agents: its agents go on, taken back as it starts), the context service (--context), the
                         hook servers (--hooks: a model call under way through one is cut), the web server (the
                         default, --web); the log service started first wherever it does not run
     galaxia status      what runs: the supervisor and each of its processes, where the platform listens (exit 1:
@@ -119,7 +119,8 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     for name, what in (("web", "the web server, the platform (the default)"),
                        ("log", "the log service: writes wait for it, a model call meanwhile goes out unmanaged"),
                        ("agents", "the agent service: its agents go on running, taken back as it starts"),
-                       ("context", "the context server"), ("hooks", "the hook servers: a model call under way is cut")):
+                       ("context", "the context service: its pool's front and workers"),
+                       ("hooks", "the hook servers: a model call under way is cut")):
         ap.add_argument(f"--{name}", action="store_true", help=what)
     args = ap.parse_args(rest)
     _point(args.home or home)
@@ -183,8 +184,13 @@ def status() -> int:
         kind = (p.get("labels") or {}).get("kind") or "other"
         if kind in ("terminal", "headless"):
             continue
-        what = {"agent_service": "agent service", "web": "web server", "context_server": "context server",
+        process = (p.get("labels") or {}).get("process")
+        what = {"agent_service": "agent service", "web": "web server", "context_server": "context service",
                 "hook_server": "hook server"}.get(kind, kind)
+        if process == "worker":
+            what = "  worker"                       # (its pool's: under its service)
+        elif process == "job":
+            what = f"job {(p.get('labels') or {}).get('job') or ''}".strip()
         print(f"  {what + ':':<16}{p['name']}  pid {p['pid']}  {p['state']}"
               + (f" (exit {p['code']})" if p["state"] == "exited" else "")
               + (f"  restarted {p['restarts']}x" if p.get("restarts") else ""))

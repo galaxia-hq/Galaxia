@@ -16,7 +16,8 @@ Named as step 21's home move will name them, read from today's keys here (KEYS):
                      sources (ag's GroupConfig)
 
     section(cfg, kind), available(cfg, kind)        a section of config.toml / its catalog, ConfigError where not a table
-    policies(cfg), pollers(cfg), default_policy(cfg), default_pollers(cfg), model(cfg), class_of(entry, what)
+    policies(cfg), pollers(cfg), default_policy(cfg), default_pollers(cfg), model(cfg), class_of(entry, what),
+    workers(cfg)
     group(path, name, default_policy)   a group's settings read: ConfigError where not TOML
     group_read(folder)                  a group's settings as the context sources read them: None for none yet; empty
                                         where it cannot be read
@@ -209,6 +210,20 @@ DEFAULT_SOURCES = ("file_activity",)
 def default_policy(cfg: Dict[str, Any]) -> str:
     """[context] policy: the policy a new group gets."""
     return str(section(cfg, "context").get("policy") or DEFAULT_POLICY)
+
+
+#: How many workers the context service's pool has where [context] says none (DESIGN.md, step 22: not one per group,
+#: not one for every group -- four groups' calls in one interpreter took 117-130 ms a call against 12-18 ms in their own).
+DEFAULT_WORKERS = 4
+
+
+def workers(cfg: Dict[str, Any]) -> int:
+    """[context] workers: the context service's pool's workers (galaxia/agents/context/service.py), at least one.
+    ConfigError where it is not a whole number."""
+    given: Any = section(cfg, "context").get("workers", DEFAULT_WORKERS)
+    if not isinstance(given, int) or isinstance(given, bool):
+        raise ConfigError(f"[context] workers is a whole number of processes, not {given!r}")
+    return max(1, given)
 
 
 def model(cfg: Dict[str, Any]) -> ModelSettings:

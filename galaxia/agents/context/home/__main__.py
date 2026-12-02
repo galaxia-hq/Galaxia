@@ -288,14 +288,14 @@ def cmd_build(h, group: str, properties: str, min_messages: int) -> int:
 
 def cmd_insert(h, group: str, properties: str, events: str, types: str = "[]") -> int:
     """Events put into the group -- a reader's record of what it did (the platform's: a name it gave an actor),
-    as the server's `insert` takes a harness's: each {"type", "payload", "id"?, "text"?, "properties"?}, with
+    as the context service's `insert` takes a harness's: each {"type", "payload", "id"?, "text"?, "properties"?}, with
     `properties` (a JSON object, in the policy's own names); a type the group does not have is added, its
     properties optional -- unless `types` declares it first: a JSON list of {"name", "properties": [{"name",
     "required"?, "identifies"?}]}, each an EventType registered as the manager registers any (an app's, declared in
     its manifest). Each event's row on stdout, as JSON: {"rows": [row id, or null when it was stored already]}. Exit 1
     when there is no such group (its settings file: one log is every group's), or an argument does not read, or an
     event or a type is not one."""
-    from ..worker import BadEvent, Server
+    from ..ops import BadEvent, Ops
     try:
         props, given, declared = json.loads(properties or "{}"), json.loads(events or "[]"), json.loads(types or "[]")
     except ValueError:
@@ -317,7 +317,7 @@ def cmd_insert(h, group: str, properties: str, events: str, types: str = "[]") -
     try:
         for t in declared:
             manager.add_event_type(group, t)
-        rows = [manager.insert(group, e) for e in Server.events_of(manager, group, given, props)]
+        rows = [manager.insert(group, e) for e in Ops.events_of(manager, group, given, props)]
     except (BadEvent, TypeError, LookupError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}))
         return 1

@@ -16,12 +16,12 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve, Typed  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests  # noqa: E402
 from galaxia.agents.context.hook_server.trace import response_of  # noqa: E402
 from test_pending import sse  # noqa: E402
 
@@ -37,7 +37,7 @@ def conversation_so_far():
             {"role": "assistant", "content": [{"type": "text", "text": "There are 42 rows."}]}]
 
 
-class Server:
+class Server(Typed):
     """The context manager's server, as the hook sees it: answers what it is asked, recording it."""
 
     def __init__(self):
@@ -65,7 +65,7 @@ class Server:
 class HookTest(unittest.TestCase):
     def setUp(self):
         self.server = Server()
-        self.hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: self.server), log=lambda g, l: None,
+        self.hook = claude_ag.ClaudeHook(context=Requests(lambda g: self.server), log=lambda g, l: None,
                                                    count="off")
 
     def call(self, messages, answer=None, status=200, headers=None):

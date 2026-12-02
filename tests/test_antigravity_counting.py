@@ -26,7 +26,7 @@ from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
 from galaxia.agents.harnesses.agy import hook as agy_ag  # noqa: E402
 from galaxia.agents.harnesses.agy import hook as counting  # noqa: E402
 from galaxia.agents.harnesses.agy.hook import Counter, signature_chars  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests, Typed  # noqa: E402
 
 MODEL = "gemini-4-argon"
 PATH = f"/v1beta/models/{MODEL}:streamGenerateContent"
@@ -105,7 +105,7 @@ def body_of(contents):
             "generationConfig": {"thinkingConfig": {"includeThoughts": True}}}
 
 
-class Client:
+class Client(Typed):
     def __init__(self):
         self.asked = []
 
@@ -305,13 +305,13 @@ class HookTest(Base):
     """The hook: counted before sending once near the budget, read again when over; counted after."""
 
     def hook(self, server, **options):
-        hook = agy_ag.AntigravityHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None,
+        hook = agy_ag.AntigravityHook(context=Requests(lambda g: server), log=lambda g, l: None,
                                                 files="off", **options)
         hook.sessions = None                              # no record to follow here
         return hook
 
     def server(self, tokens, budget=100000):
-        class Server:
+        class Server(Typed):
             def __init__(self):
                 self.asked = []
 

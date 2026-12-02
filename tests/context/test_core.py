@@ -25,7 +25,7 @@ from galaxia.agents.context.policies.toolkit import ranking as rank  # noqa: E40
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager.read import sections  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
-from galaxia.agents.context.worker import jobs as worker  # noqa: E402
+from galaxia.agents.context import jobs as worker  # noqa: E402
 from galaxia.agents.context.interface import Jobs  # noqa: E402
 
 
@@ -1117,7 +1117,7 @@ def make():
                         ProactiveContextManagerConfig(min_context_tokens=0, build_every_request=True, require_smaller=False,
                                                       gatherer_guide="")))
 """)
-        self.policy.jobs = worker.WorkerJobs("factory_mod:make", [self.tmp.name], log=paths.worker_log)
+        self.policy.jobs = worker.PolicyJobs("factory_mod:make", [self.tmp.name])
         self.put(PREAMBLE + conversation(8) + [user("q", 50)])
         self.read()
         conn = self.m._conn("s")
@@ -1395,7 +1395,7 @@ def make():
                         ProactiveContextManagerConfig(min_context_tokens=0, build_every_request=True, require_smaller=False,
                                                       gatherer_guide="")))
 """)
-        self.policy.jobs = worker.WorkerJobs("factory_mod:make", [self.tmp.name], log=paths.worker_log)
+        self.policy.jobs = worker.PolicyJobs("factory_mod:make", [self.tmp.name])
 
     def test_a_read_waits_for_a_new_task_build_and_switches_at_once(self):
         self.factory(new_task=True)
@@ -1474,7 +1474,7 @@ def make():
                         ProactiveContextManagerConfig(min_context_tokens=0, build_every_request=True, require_smaller=False,
                                                       gatherer_guide="")))
 """)
-        self.policy.jobs = worker.WorkerJobs("factory_mod:make", [self.tmp.name], log=paths.worker_log)
+        self.policy.jobs = worker.PolicyJobs("factory_mod:make", [self.tmp.name])
         self.put(PREAMBLE + conversation(8) + [user("q", 50)])
         self.read()
         conn = self.m._conn("s")

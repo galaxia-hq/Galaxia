@@ -7,17 +7,17 @@
  *   const where = ag.where(sessionId, named);           // the gatherer, and the channel as a property
  *   const messages = await ag.context(event.messages, where, cwd);   // null: send pi's own
  *
- * The gatherer is pi's session id, and so is the channel; a `named` gatherer
- * (setup.ts takes it from --ag-gatherer or GALAXIA_GROUP) is the gatherer
+ * The group is pi's session id, and so is the channel; a `named` group
+ * (setup.ts takes it from --ag-gatherer or GALAXIA_GROUP) is the group
  * instead, each pi session a channel in it.
  *
  * One model call goes through routing (galaxia/agents/context/calls/call_ag.ts) with pi's
- * adaptor (adaptor/adaptor.ts, or the one given), to the context manager's server,
- * one per pi process (galaxia/agents/context/client/ag_client.ts), configured by the context
- * manager's home (~/.galaxia, or GALAXIA_HOME). Its stderr goes to <home>/logs/pi_server.log.
+ * adaptor (adaptor/adaptor.ts, or the one given), to the home's context service
+ * (galaxia/agents/context/calls/reach.ts: GALAXIA_CONTEXT_SOCKET, one connection per pi process).
  */
 
-import { type Answer, AgClient } from "../../context/client/ag_client.ts";
+import type { Opened } from "../../protocols/context_client.ts";
+import { Context } from "../../context/calls/reach.ts";
 import { type Preamble, type Requester, answered_ag, call_ag, called } from "../../context/calls/call_ag.ts";
 import { type Adaptor, CHANNEL } from "../../context/calls/adaptor.ts";
 import { Measurements, n } from "../../context/calls/measured.ts";
@@ -39,7 +39,7 @@ export function piInputTokens(m: any): number | null {
 	return n(u.input) + n(u.cacheRead) + n(u.cacheWrite) || null;
 }
 
-export type Where = { gatherer: string; properties: { [CHANNEL]: string } };
+export type Where = { group: string; properties: { [CHANNEL]: string } };
 type Client = Requester & { stop(): void };
 
 export class PiContextManager {
@@ -52,18 +52,18 @@ export class PiContextManager {
 	readonly measurements = new Measurements<any>((m) => m?.role === "assistant", piInputTokens);
 
 	constructor(options: { timeoutMs?: number; server?: Client; adaptor?: Adaptor<any> } = {}) {
-		this.server = options.server ?? new AgClient("pi", options.timeoutMs);
+		this.server = options.server ?? new Context(options.timeoutMs);
 		this.adaptor = options.adaptor ?? new PiAdaptor();
 	}
 
-	/** The gatherer -- a named base gatherer with a channel per pi session, or the pi session alone -- and the channel. */
+	/** The group -- a named base group with a channel per pi session, or the pi session alone -- and the channel. */
 	where(sessionId: string, named?: string): Where {
-		return { gatherer: named || sessionId, properties: { [CHANNEL]: sessionId } };
+		return { group: named || sessionId, properties: { [CHANNEL]: sessionId } };
 	}
 
-	/** Set the gatherer up ahead of a call; the answer says its policy, pollers and paths, or the error. */
-	async open(where: Where): Promise<Answer> {
-		const answer = await this.server.request("open", where, 60_000);
+	/** Set the group up ahead of a call; the answer says its policy, pollers and paths, or the error. */
+	async open(where: Where): Promise<Opened> {
+		const answer: Opened = await this.server.open(where, { timeoutMs: 60_000 }).catch((err: Error) => ({ error: err.message }));
 		if (answer.error) this.answering = false;
 		return answer;
 	}
@@ -93,7 +93,7 @@ export class PiContextManager {
 		return answered_ag(this.server, where, [message], this.adaptor, message.responseId);
 	}
 
-	/** Stop the server: it finishes what it is answering and exits. */
+	/** Its connection to the context service closed. */
 	stop(): void {
 		this.server.stop();
 	}

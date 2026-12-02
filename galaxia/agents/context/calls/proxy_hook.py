@@ -81,10 +81,10 @@ class ProxyHook:
     #: How long the hook waits for ag to take a hang-up (`hung_up`): it answers at once, beside the reads.
     HUNG_UP_SECONDS = 5.0
 
-    def __init__(self, ag_clients, log: Callable[[str, str], None], sessions: Optional[SessionFiles] = ...):
-        self.ag_clients, self.log = ag_clients, log
-        self.outbox = Outbox(ag_clients, log)        # every event it records: in order per channel, none lost to a lock
-        self.sessions = SessionFiles(ag_clients, log, outbox=self.outbox) if sessions is ... else sessions
+    def __init__(self, context, log: Callable[[str, str], None], sessions: Optional[SessionFiles] = ...):
+        self.context, self.log = context, log        # the context service (reach.py's Context: one for every group)
+        self.outbox = Outbox(context, log)           # every event it records: in order per channel, none lost to a lock
+        self.sessions = SessionFiles(context, log, outbox=self.outbox) if sessions is ... else sessions
         self.adaptor = getattr(self, "adaptor", None)
         self.under_way: Set[asyncio.Future] = set()
         #: (group, channel) -> {an open permission's key: the subagent that asked, None the session itself}
@@ -250,7 +250,7 @@ class ProxyHook:
         if isinstance(getattr(request, "state", None), dict):
             request.state[self.ANSWERED] = (group, channel, cwd)
         self.arrived(group, channel, items)
-        client = self.ag_clients.client(group)
+        client = self.context
 
         async def read():
             out = {}
@@ -270,7 +270,7 @@ class ProxyHook:
             if counted is not None and counted > budget:
                 self.log(group, f"[{channel}] counted {counted} tokens before sending (ag's count {size}), "
                                    f"over the budget {budget}: read again")
-                await client.request("measured", {"gatherer": group, "read_id": out["read_id"], "tokens": counted})
+                await client.measured(group=group, read_id=out["read_id"], tokens=counted)
                 again, out_again = await read()
                 stored += out_again.get("inserted") or []
                 if "read_id" in out_again:
@@ -315,8 +315,8 @@ class ProxyHook:
             return
         group, channel = kept[0], kept[1]
         try:
-            got = await asyncio.wait_for(self.ag_clients.client(group).request(
-                "hung_up", {"gatherer": group, "properties": {CHANNEL: channel}}), self.HUNG_UP_SECONDS)
+            got = await asyncio.wait_for(self.context.hung_up(group=group, properties={CHANNEL: channel}),
+                                         self.HUNG_UP_SECONDS)
         except asyncio.TimeoutError:
             return
         if isinstance(got, dict) and got.get("stopped") and not state.get("ag_stopped"):
@@ -392,7 +392,7 @@ class ProxyHook:
         """The hook server's report, once the answer is back: the call's input tokens, to the read -- and to the
         counter, which counts by them what the count endpoint cannot (the shared counter's `reported`, counting.py)."""
         begun = time.monotonic()
-        error = await report_measured(self.ag_clients, request, tokens)
+        error = await report_measured(self.context, request, tokens)
         reported = getattr(getattr(self, "counter", None), "reported", None)   # Claude Code's own counter has none
         state = getattr(request, "state", None) or {}
         read, answered = state.get(READ), state.get(self.ANSWERED)
@@ -401,7 +401,7 @@ class ProxyHook:
                               f"{time.monotonic() - begun:.1f} s: {error}")
         if reported and getattr(self, "count_events", False) and read and answered and isinstance(tokens, int):
             group, read_id = read
-            reported(request, self.ag_clients.client(group), group, answered[1], read_id, tokens,
+            reported(request, self.context, group, answered[1], read_id, tokens,
                      request.body if isinstance(request.body, dict) else {})
 
     async def failed(self, request, status: Optional[int], error: str, withdrawn: Optional[bool] = None) -> None:
@@ -432,7 +432,7 @@ class ProxyHook:
         return bool(await asyncio.to_thread(process_ended, pid))
 
     async def close(self) -> None:
-        """Let what is under way finish -- records, counts -- then stop every gatherer's server."""
+        """Let what is under way finish -- records, counts -- then close the context service's connection."""
         if self.under_way:
             await asyncio.gather(*list(self.under_way), return_exceptions=True)
         counter = getattr(self, "counter", None)
@@ -441,4 +441,4 @@ class ProxyHook:
         if self.sessions is not None:
             await self.sessions.close()
         await self.outbox.close()
-        await self.ag_clients.close()
+        await self.context.close()

@@ -1,13 +1,15 @@
 """An agent's history built again, asked (AgentAPI's `build`): the context code's `build` -- the group's policy run, its
-LLM calls and plugins, the agent named as its channel property -- of the home's context server, where the agent service
-runs one (server.py: under the supervisor), else as `ag home build` in a process of its own: an ordinary build, in ag's
-background worker, adopted at the agent's next user message -- once it has BUILD_MESSAGES user messages since its last.
+LLM calls and plugins, the agent named as its channel property -- of the home's context service, where the agent service
+ensured one (galaxia/agents/context/service.py: under the supervisor; its socket named in this process's environment),
+else as `ag home build` in a process of its own: an ordinary build, in the policy's background job, adopted at the
+agent's next user message -- once it has BUILD_MESSAGES user messages since its last.
 
     build(group, agent)   what ag says came of it: {started}, {running}, {few}, {failed} or {}; BuildError: no agent
                           named, ag not reached
 """
 
 import json
+import os
 import subprocess
 from typing import Any, Dict
 
@@ -30,16 +32,20 @@ class BuildError(ValueError):
 def build(group: GroupId, agent: str) -> Dict[str, Any]:
     if not agent:
         raise BuildError("which actor's history to build")
-    from galaxia.agents.context import client as context
-    try:
-        answer = context.ask({"op": "build", "gatherer": group, "properties": {"channel": agent},
-                              "min_messages": BUILD_MESSAGES}, home.GALAXIA)
-    except context.ContextUnreachable as exc:
-        raise BuildError(f"could not ask the context server: {exc}") from None
-    if answer is not None:
-        if answer.get("error"):
-            raise BuildError(str(answer["error"]))
-        return answer
+    path = os.environ.get(home.CONTEXT_ENV)
+    if path and path == home.context_socket(home.GALAXIA):     # (this home's: a test's own home never another's)
+        from galaxia.agents.protocols import context_client
+        from galaxia.utils import rpc
+        try:
+            client = context_client.connect(path, timeout=60.0, connect_wait=2.0, reconnect=False)
+            try:
+                return dict(client.build(group=group, properties={"channel": agent}, min_messages=BUILD_MESSAGES))
+            finally:
+                client.rpc.close()
+        except (rpc.Lost, rpc.Mismatch, rpc.Unavailable) as exc:
+            raise BuildError(f"could not ask the context service: {exc.message or exc.kind}") from None
+        except rpc.Error as exc:                    # (its own answer: no database for the group, ...)
+            raise BuildError(exc.message or exc.kind) from None
     try:
         done = subprocess.run([*sessions.home_command(), "build", group, "--properties",
                                json.dumps({"channel": agent}), "--min-messages", str(BUILD_MESSAGES)],

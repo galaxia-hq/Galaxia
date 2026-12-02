@@ -13,7 +13,7 @@ from typing import Optional
 
 from galaxia.agents.context.feed import changed
 
-JOB_ENV = "GALAXIA_JOB"      # the job the process runs, as JSON (galaxia.agents.context.worker.jobs sets it)
+JOB_ENV = "GALAXIA_JOB"      # the job the process runs, as JSON (galaxia.agents.context.jobs sets it)
 
 
 class CallLog:

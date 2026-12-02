@@ -4,9 +4,10 @@ with as many of the given arguments as it takes."""
 import importlib
 import inspect
 import sys
+from typing import Any, Callable, Sequence
 
 
-def load_factory(spec: str, paths: list):
+def load_factory(spec: str, paths: Sequence[str]) -> Any:
     """The attribute `attr` of module `module`, with each of `paths` put on
     sys.path first (in order)."""
     for path in reversed(paths):
@@ -16,18 +17,7 @@ def load_factory(spec: str, paths: list):
     return getattr(importlib.import_module(module), attr)
 
 
-def arity(fn) -> int:
-    """How many positional arguments `fn` takes (a large number for *args)."""
-    try:
-        params = list(inspect.signature(fn).parameters.values())
-    except (TypeError, ValueError):
-        return 99
-    if any(p.kind is p.VAR_POSITIONAL for p in params):
-        return 99
-    return len([p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)])
-
-
-def call(fn, *args):
+def call(fn: Callable[..., Any], *args: Any) -> Any:
     """`fn` called with the first of `args` it takes positionally: all of
     them if it takes *args, none if it takes none. So a factory can take
     the group or not."""

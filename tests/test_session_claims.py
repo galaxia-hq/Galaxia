@@ -15,14 +15,14 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
-from galaxia.agents.context.worker import Server  # noqa: E402
+from context_lines import Server, Typed  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths, schema  # noqa: E402
 from galaxia.utils.processes.recorded import identity  # noqa: E402
 from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude.launcher import session_args  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests  # noqa: E402
 from galaxia.agents.context.hook_server.hook_server import Answer  # noqa: E402
 from galaxia.agents.view import home as view_home
 from galaxia.agents.view import status as view_status
@@ -156,7 +156,7 @@ class SessionArgsTest(unittest.TestCase):
 
 
 class HookRefusalTest(unittest.TestCase):
-    class Client:
+    class Client(Typed):
         def __init__(self, claimed):
             self.claimed, self.asked = claimed, []
 
@@ -174,7 +174,7 @@ class HookRefusalTest(unittest.TestCase):
             pass
 
     def call(self, client, process):
-        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: client), log=lambda g, l: None)
+        hook = claude_ag.ClaudeHook(context=Requests(lambda gatherer: client), log=lambda g, l: None)
         req = SimpleNamespace(method="POST", path="/v1/messages", label="g", headers={"X-Claude-Code-Session-Id": "sess"},
                               body={"model": "m", "tools": [{"name": "Bash"}],
                                     "messages": [{"role": "user", "content": [{"type": "text", "text": "hi"}]}]},

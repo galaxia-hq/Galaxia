@@ -13,7 +13,7 @@
  *   session_shutdown        the server stops when pi quits
  *   /ag                     this gatherer's policy, pollers, config and database
  *
- * Environment: GALAXIA_PYTHON (default python3), GALAXIA_HOME, GALAXIA_GROUP,
+ * Environment: GALAXIA_CONTEXT_SOCKET (the home's context service), GALAXIA_HOME, GALAXIA_GROUP,
  * GALAXIA_PI_TIMEOUT_MS (how long a call waits for the manager, default 300000),
  * GALAXIA_PI_COMPACTION=allow (let pi compact anyway). What each call came to goes to
  * the gatherer's server.log.
@@ -98,8 +98,8 @@ export default async function (pi: ExtensionAPI) {
 			if (answer.error) return;
 			ctx.ui.notify(
 				[
-					`gatherer     ${answer.gatherer}` +
-						(answer.properties?.channel !== answer.gatherer ? ` (channel ${answer.properties?.channel})` : ""),
+					`gatherer     ${answer.group}` +
+						(answer.properties?.channel !== answer.group ? ` (channel ${answer.properties?.channel})` : ""),
 					`policy   ${answer.policy}`,
 					`pollers  ${(answer.pollers || []).join(", ") || "-"}`,
 					`config   ${answer.config}`,

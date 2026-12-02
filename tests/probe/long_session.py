@@ -198,8 +198,8 @@ def build(home: str, events: int = 100_000, per_turn: int = 150, seed: int = 0, 
     ag = home                                         # the context side's home: Galaxia's own (step 21)
     homes.build(home, GROUP, homes.TEST_ACTORS, CWD)
     import io
-    from galaxia.agents.context.worker import serve
-    from galaxia.agents.context.worker.__main__ import server_for
+    from context_lines import serve
+    from context_lines import server_for
     from galaxia.agents.harnesses import records
     said = records.reply_parts("seed-answer", [{"type": "agent_message", "payload": {"text": "Done."}, "text": "Done."}])
     said += [records.reply_end("seed-answer", "end_turn"),           # an answer's records and a file touched: their

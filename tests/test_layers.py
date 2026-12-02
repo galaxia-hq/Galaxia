@@ -64,15 +64,14 @@ AG_STILL_IMPORTS = set()
 # What the application layer still imports of galaxia's agents besides AgentAPI, (the importing file, the module).
 APPLICATION_STILL_IMPORTS = {
     # the test harness builds a test's home with the context code itself (step 21: ag's code is the agent layer's) --
-    # its paths, its schema, its home's settings, its background worker -- and does the context side's insert in the
-    # test's process (insert_here)
+    # its paths, its schema, its home's settings, the context service's ops (in the test's process) -- and does the
+    # context side's insert in the test's process (insert_here)
     ("application_layer/testing/apps.py", "galaxia.agents.context.home.__main__"),
     ("application_layer/testing/apps.py", "galaxia.agents.context.store.paths"),
     ("application_layer/testing/home.py", "galaxia.agents.context.home"),
     ("application_layer/testing/home.py", "galaxia.agents.context.store.paths"),
     ("application_layer/testing/home.py", "galaxia.agents.context.store.schema"),
-    ("application_layer/testing/home.py", "galaxia.agents.context.worker"),
-    ("application_layer/testing/home.py", "galaxia.agents.context.worker.__main__"),
+    ("application_layer/testing/home.py", "galaxia.agents.context.service"),
 }
 # What the application layer still imports of ag and galaxia, (the importing file, the package it imports): the
 # test harness alone, which stays so. The server knows harnesses through AgentAPI (`harnesses`, `start` with none named,
@@ -392,7 +391,7 @@ class LayersTest(unittest.TestCase):
 AGENTS = os.path.join("galaxia", "agents")
 #: The agent layer's parts (DESIGN.md, "Step 19b": the structure after): each a package of galaxia/agents/, and the
 #: agent service, service.py, which builds them and wires them.
-PARTS = ("model", "store", "harnesses", "runtime", "state", "coordination", "context", "view", "api")
+PARTS = ("model", "store", "harnesses", "runtime", "state", "coordination", "context", "view", "api", "protocols")
 #: The doing side: every part but the view and AgentAPI. None of them imports the view (nor AgentAPI): what they read of
 #: agents from the view -- coordination's records of a group's agents -- they are given, where the service wires them.
 DOING = ("model", "store", "harnesses", "runtime", "state", "coordination", "context")

@@ -1,5 +1,7 @@
-"""The context manager's server (`galaxia.agents.context.worker`): the manager
-functions over stdio, on generic events, the same for every harness."""
+"""The context service's operations (galaxia/agents/context/ops.py): the manager functions on generic events, the
+same for every harness -- asked as the clients of before ask (legacy.py's lines, in the test's process), and over stdio
+as the context server of before ran its workers (`python -m galaxia.agents.context.worker`, a forwarder for one
+release)."""
 
 import io
 import json
@@ -16,8 +18,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, REPO)
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
@@ -300,16 +302,16 @@ class ProcessTest(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(tmp, "agents", "logs", "groups", "s", "server.log")))
 
     def test_answers_on_stdout_alone(self):
-        stray = ("import galaxia.agents.context.worker as s\n"                    # a print while a request is handled
-                 "handle = s.Server.handle\n"
-                 "def loud(self, r):\n    print('a stray print'); return handle(self, r)\n"
-                 "s.Server.handle = loud\n"
+        stray = ("import galaxia.agents.context.ops as s\n"                      # a print while a request is handled
+                 "types = s.Ops.event_types\n"
+                 "def loud(self, **args):\n    print('a stray print'); return types(self, **args)\n"
+                 "s.Ops.event_types = loud\n"
                  "from galaxia.agents.context.worker.__main__ import main\nmain([])\n")
         with tempfile.TemporaryDirectory() as tmp:
-            done = self.run_server(tmp, [{"id": 1, "op": "ping"}], code=stray)
+            done = self.run_server(tmp, [{"id": 1, "op": "event_types", "gatherer": "s"}], code=stray)
             self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertEqual([json.loads(line) for line in done.stdout.decode().splitlines()],
-                             [{"pong": True, "id": 1}])
+            answers = [json.loads(line) for line in done.stdout.decode().splitlines()]
+            self.assertEqual([(a["id"], sorted(a)) for a in answers], [(1, ["event_types", "id"])])
             self.assertIn(b"a stray print", done.stderr)
 
     def test_text_is_utf_8_whatever_the_locale(self):

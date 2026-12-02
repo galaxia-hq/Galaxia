@@ -6,7 +6,7 @@ specific half of the codex harness, with `to_messages` (the way back, below).
 
     events = to_events(items)            # what the hook's routing sends in a `rewrite`
 
-An event is `{"type", "id", "payload", "tokens"?, "text"?}` (galaxia/agents/context/worker):
+An event is `{"type", "id", "payload", "tokens"?, "text"?}` (galaxia/agents/protocols/context.json):
 the item is the payload, as it is; what it is, codex's rules say (galaxia/agents/harnesses/codex/:
 a Part of a Kind), and the event type each Kind becomes, the adaptor
 (`HarnessAdaptor.event_types`: the standard five, and `agent_reasoning`); its id
@@ -34,7 +34,7 @@ specific half of the codex harness, with `to_events` (the way in, above).
 
 The context is the events the policy kept, as they were sent, and the
 context manager's own messages, `{"type": "ag", "name", "text"}`
-(galaxia/agents/context/worker). An event comes back as its payload, as it was
+(galaxia/agents/protocols/context.json). An event comes back as its payload, as it was
 sent; an `ag` message as a developer message (or, with GALAXIA_CODEX_ROLE=user,
 a user message marked <contextual_information>). Nothing of the context manager
 is imported here.

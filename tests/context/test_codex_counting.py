@@ -24,7 +24,7 @@ except ImportError:
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
 from galaxia.agents.harnesses.codex import hook as counting  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests, Typed  # noqa: E402
 from galaxia.agents.harnesses.codex.hook import Counter  # noqa: E402
 from galaxia.agents.harnesses.codex.adaptor import CodexAdaptor  # noqa: E402
 from galaxia.agents.harnesses.codex.adaptor import ag_message  # noqa: E402
@@ -86,7 +86,7 @@ def body_of(items, model="gpt-6-luna"):
             "store": False, "include": ["reasoning.encrypted_content"], "prompt_cache_key": "t"}
 
 
-class Client:
+class Client(Typed):
     def __init__(self):
         self.asked = []
 
@@ -357,11 +357,11 @@ class HookTest(Base):
     """The hook: counted before sending once near the budget, read again when over; counted after."""
 
     def hook(self, server, **options):
-        return codex_ag.CodexHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None, files="off",
+        return codex_ag.CodexHook(context=Requests(lambda g: server), log=lambda g, l: None, files="off",
                                             **options)
 
     def server(self, tokens, budget=100000):
-        class Server:
+        class Server(Typed):
             def __init__(self):
                 self.asked = []
 

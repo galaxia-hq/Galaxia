@@ -18,8 +18,8 @@
  *   "plugin": ["file:///path/to/clone/galaxia/agents/harnesses/opencode/setup.ts"]
  *   "plugin": [["file:///…/setup.ts", { "gatherer": "demo" }]]      a named gatherer (or GALAXIA_GROUP)
  *
- * Environment: GALAXIA_PYTHON, GALAXIA_HOME, GALAXIA_GROUP, GALAXIA_OPENCODE_TIMEOUT_MS (how long
- * a call waits for the manager, default 300000), GALAXIA_OPENCODE_COMPACTION. What
+ * Environment: GALAXIA_CONTEXT_SOCKET (the home's context service), GALAXIA_HOME, GALAXIA_GROUP,
+ * GALAXIA_OPENCODE_TIMEOUT_MS (how long a call waits for the manager, default 300000), GALAXIA_OPENCODE_COMPACTION. What
  * each call came to goes to the gatherer's server.log.
  */
 

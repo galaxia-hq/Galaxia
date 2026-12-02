@@ -2,6 +2,7 @@
 // answer's `reply_end`, inserted by the server in its lane for records (call_ag.ts's `answered_ag`, as records.py
 // records them) -- and each model call's `model_call`: what reaches the server, and what is not recorded. Run: npm test.
 
+import { typed } from "./typed.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { OpencodeContextManager } from "../../../galaxia/agents/harnesses/opencode/context_manager.ts";
@@ -9,14 +10,14 @@ import { PiContextManager } from "../../../galaxia/agents/harnesses/pi/context_m
 
 const server = (answer?: (op: string, body: any) => any) => {
 	const requests: { op: string; body: any }[] = [];
-	return {
+	return typed({
 		requests,
 		async request(op: string, body?: Record<string, unknown>) {
 			requests.push({ op, body });
 			return answer?.(op, body) ?? { rows: (body?.events as unknown[] | undefined)?.map(() => 1) ?? [] };
 		},
 		stop() {},
-	};
+	});
 };
 
 const reply = (stopReason = "stop") => ({
@@ -36,7 +37,7 @@ test("pi: an assistant message that ended is recorded as its answer's parts, in 
 
 test("pi and opencode: each model call recorded, with its harness", async () => {
 	const s = server(() => ({ context: [], note: "ok", read_id: 7 }));
-	await new PiContextManager({ server: s }).context([{ role: "user", content: "hi", timestamp: 1 }], { gatherer: "g", properties: { channel: "p1" } }, "/w");
+	await new PiContextManager({ server: s }).context([{ role: "user", content: "hi", timestamp: 1 }], { group: "g", properties: { channel: "p1" } }, "/w");
 	await new Promise((r) => setTimeout(r, 0));
 	const call = s.requests.find((r) => r.op === "insert")!;
 	assert.deepEqual([call.body.properties, call.body.lane], [{ channel: "p1" }, "records"]);

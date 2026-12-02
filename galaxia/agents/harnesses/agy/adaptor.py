@@ -6,7 +6,7 @@ harness, with `to_messages` (the way back, below).
 
     events = to_events(contents)            # what the hook's routing sends in a `rewrite`
 
-An event is `{"type", "id", "payload", "tokens"?, "text"?}` (galaxia/agents/context/worker): one per part, its payload the
+An event is `{"type", "id", "payload", "tokens"?, "text"?}` (galaxia/agents/protocols/context.json): one per part, its payload the
 part as a content of its own (`{"role", "parts": [part]}`, as agy sends them back); what it is, Antigravity's rules
 say (galaxia/agents/harnesses/agy/: a Part of a Kind), and the event type each Kind becomes, the adaptor
 (`HarnessAdaptor.event_types`); its id is the function call's own (a response's: `<id>:result`), else a hash of its
@@ -20,7 +20,7 @@ The context manager's answer as Antigravity's contents -- the policy-specific ha
     contents = to_messages(answer["context"])     # what agy's model gets as `contents`
 
 The context is the events the policy kept, as they were sent, and the context manager's own messages, `{"type":
-"ag", "name", "text"}` (galaxia/agents/context/worker). An event comes back as its payload, a content of one part; an `ag`
+"ag", "name", "text"}` (galaxia/agents/protocols/context.json). An event comes back as its payload, a content of one part; an `ag`
 message as a content in the user's role, in the wrapper agy puts its own system messages in -- the Gemini API has no
 system message but the one at the top, and a note moved there would lose its place. Nothing of the context manager is
 imported here.

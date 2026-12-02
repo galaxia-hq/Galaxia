@@ -48,8 +48,8 @@ What it decides, Claude Code's own:
                    else the `cwd` option
 
 The `system` prompt, `tools`, `thinking` and the rest of the request go through as Claude Code sent
-them: only `messages` is the context manager's. Options: `adaptor` (module:Class), `cwd`, `factory`,
-`path`, as the codex hook takes them; `system_messages`: how the adaptor sends system messages back
+them: only `messages` is the context manager's. Options: `adaptor` (module:Class), `cwd`, as the codex hook
+takes them; `system_messages`: how the adaptor sends system messages back
 (ClaudeAdaptor), "keep" or "user" for every request, or "auto" (the default): "user" for a Gemini
 model (whose gateway moves system messages into its system instruction), else "keep"; `count`:
 "on" (the default), "check" or "off" -- see Counting; `files`: kept for the hook
@@ -146,9 +146,8 @@ from galaxia.agents.harnesses.claude.transcript import (AGENT_HEADER, COMPACTION
                                                         is_subagent, is_web_search, recap_at, request_class, session_of,
                                                         suggestion_at)
 from galaxia.agents.harnesses import registry
-from galaxia.agents.context.calls.ag_clients import AgClients
 from galaxia.agents.context.calls.adaptor import load_adaptor
-from galaxia.agents.context.client.ag_client import AgClient
+from galaxia.agents.context.calls.reach import Context
 from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor
 from galaxia.agents.context.hook_server.hook_server import Answer
 from galaxia.agents.context.calls.call_ag import (HUNG_UP, call_ag, keep_stored, preamble_of,
@@ -367,7 +366,7 @@ class Counter:
                 print(f"[{group}] counting failed: {exc!r}", file=sys.stderr, flush=True)
                 return
             if any(counts.values()):
-                await client.request("counted", {"gatherer": group, "properties": properties, **counts})
+                await client.counted(group=group, properties=properties, **counts)
                 self.log(group, f"counted {len(counts['counts'])} events, {len(counts['made'])} of ag's items, "
                                    f"{len(counts['preamble_counts'])} preamble parts")
 
@@ -577,8 +576,7 @@ class ClaudeHook(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        factory, path: handed to each group's server (`--factory`, `--path`).
-        ag_clients: the server client per group (`AgClients` of `ag_client.AgClient` by default).
+        context: the context service (calls/reach.py's Context, of the home's: one for every group).
         adaptor: the adaptor, or its class as "module:Class"; Claude Code's own by default.
         system_messages: "auto" (by the request's model: Gemini "user", any other "keep"), "keep" or
             "user" -- the adaptor's setting for a request (see ClaudeAdaptor).
@@ -590,16 +588,13 @@ class ClaudeHook(ProxyHook):
     harness = registry.harness("claude")   # the registry's, one a process (DESIGN.md, "Step 20c")
     ANSWERED, FILES = ANSWERED, FILES
 
-    def __init__(self, cwd: Optional[str] = None, factory: Optional[str] = None, path: Optional[str] = None,
-                 ag_clients: Optional[AgClients] = None, log: Callable[[str, str], None] = _print,
+    def __init__(self, cwd: Optional[str] = None, context: Optional[Context] = None,
+                 log: Callable[[str, str], None] = _print,
                  adaptor: Union[Adaptor, str, None] = None, system_messages: str = "auto", count: str = "on",
                  files: str = "on"):
-        args = (["--factory", factory] if factory else []) + \
-            [x for p in (path.split(os.pathsep) if path else []) for x in ("--path", p)]
-        ag_clients = ag_clients or AgClients(lambda group: AgClient("claude", args=args))
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
-        super().__init__(ag_clients, log)
+        super().__init__(context if context is not None else Context(), log)
         self.cwd = cwd
         self.adaptor = load_adaptor(adaptor) if isinstance(adaptor, str) else (adaptor or ClaudeAdaptor())
         if system_messages not in ("auto", "keep", "user"):
@@ -637,7 +632,7 @@ class ClaudeHook(ProxyHook):
             print("a model call with no session id; request unchanged", file=sys.stderr, flush=True)
             return None
         group, channel = self.where(request, session)
-        client = self.ag_clients.client(group)
+        client = self.context
         refused = await self.refused(client, group, channel, getattr(request, "process", None))
         if refused is not None:
             return refused
@@ -706,9 +701,9 @@ class ClaudeHook(ProxyHook):
         group on every call -- nothing of it is kept here, so a hook server started again carries on as
         this one would. The group not answering: none, and the ids are chained from the request's start."""
         try:
-            answer = await client.request("latest", {"gatherer": group, "properties": {CHANNEL: channel}, "n": TAIL,
-                                                     "types": list(self.adaptor.outputs),
-                                                     "counted": [t for t in self.adaptor.outputs if t in COUNTED]})
+            answer = await client.latest(group=group, n=TAIL, properties={CHANNEL: channel},
+                                         types=list(self.adaptor.outputs),
+                                         counted=[t for t in self.adaptor.outputs if t in COUNTED])
         except Exception as exc:  # noqa: BLE001 - never block the model call
             answer = {"error": repr(exc)}
         events = answer.get("events") if isinstance(answer, dict) else None
@@ -726,7 +721,7 @@ class ClaudeHook(ProxyHook):
             return None
         begun = time.monotonic()
         try:
-            answer = await client.request("claim", {"gatherer": group, "session": channel, "process": process})
+            answer = await client.claim(group=group, session=channel, process=process)
         except Exception as exc:  # noqa: BLE001 - a claim that cannot be made never blocks the call
             self.log(group, f"[{channel}] could not claim the session: {exc!r}")
             return None
@@ -777,7 +772,7 @@ class ClaudeHook(ProxyHook):
                 if kept is not None:
                     self.log(kept[0], f"[{kept[1]}] hung up as its process ended: what the call stored kept")
             else:
-                withdrawn = await report_withdrawn(self.ag_clients, request)
+                withdrawn = await report_withdrawn(self.context, request)
         await super().failed(request, status, error, withdrawn)
 
     async def side_answered(self, request, status: int, answer) -> bool:

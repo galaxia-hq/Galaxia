@@ -242,7 +242,7 @@ class AgentsTest(HomeBase):
 
 class ServerTest(HomeBase):
     def test_the_server_keeps_a_rewrite_s_process_and_refuses_a_bad_one(self):
-        from galaxia.agents.context.worker import Server
+        from context_lines import Server
         srv = Server(lambda gatherer: self.m)
         for given, kept in (({"pid": 77, "started": "b:1"}, (77, "b:1")), ({"pid": "x"}, (None, None)), (None, (None, None))):
             body = {"op": "rewrite", "gatherer": "g", "properties": ch("c1"), "cwd": None,
@@ -257,7 +257,7 @@ class ServerTest(HomeBase):
 
 
     def test_the_server_keeps_a_rewrite_s_run_and_refuses_a_bad_one(self):
-        from galaxia.agents.context.worker import Server
+        from context_lines import Server
         srv = Server(lambda gatherer: self.m)
         for given, kept in (("4242", "4242"), ("bad run", None), (17, None), (None, None)):
             body = {"op": "rewrite", "gatherer": "g", "properties": ch("c1"), "cwd": None,

@@ -12,9 +12,10 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from galaxia.agents.context.calls.adaptor import CHANNEL, AG, CWD, Adaptor  # noqa: E402
 from galaxia.agents.context.calls.call_ag import call_ag  # noqa: E402
+from context_lines import Typed  # noqa: E402
 
 
-class Client:
+class Client(Typed):
     """Stands in for the server's client: records requests, gives `answer`."""
 
     def __init__(self, answer):

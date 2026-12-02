@@ -19,8 +19,8 @@ except ImportError:
     web = None
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.view import reads as view_reads
 from galaxia.core import home as platform_home  # noqa: E402

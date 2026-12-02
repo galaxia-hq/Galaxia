@@ -48,8 +48,8 @@ def seed(home: str) -> None:
     its actors (ag's own inserts: the types and properties they declare)."""
     from application_layer.testing import home as homes
     homes.build(home, GROUP, homes.ACTORS, f"/w/{GROUP}")       # (the home's one log: every home's, step 21)
-    from galaxia.agents.context.worker import serve
-    from galaxia.agents.context.worker.__main__ import server_for
+    from context_lines import serve
+    from context_lines import server_for
     from galaxia.agents.harnesses import records
     import io
     server = server_for()

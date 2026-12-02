@@ -2,6 +2,7 @@
 // reserve) and opencode's (its model's window less the output it reserves, as `chat.params` names the model), sent
 // with each rewrite by call_ag. Run: npm test.
 
+import { typed } from "./typed.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CHANNEL, AG, CWD } from "../../../galaxia/agents/context/calls/adaptor.ts";
@@ -32,7 +33,7 @@ test("opencode's limit: its model's window less its output", () => {
 	assert.equal(opencodeLimit({ limit: { context: 200000, output: 32000 } }), 168000);
 	assert.equal(opencodeLimit({ limit: { context: 200000, output: 0 } }), 200000);
 	assert.equal(opencodeLimit({}), null);
-	const ag = new OpencodeContextManager({ server: { request: async () => ({}), stop() {} } as any });
+	const ag = new OpencodeContextManager({ server: typed({ request: async () => ({}), stop() {} }) as any });
 	ag.params("ses_1", { limit: { context: 400000, output: 64000 } });
 	ag.params(undefined, { limit: { context: 1, output: 0 } });              // no session: nothing kept
 	assert.deepEqual([...ag.limits], [["ses_1", 336000]]);
@@ -40,8 +41,8 @@ test("opencode's limit: its model's window less its output", () => {
 
 test("call_ag sends the limit with the rewrite", async () => {
 	const bodies: any[] = [];
-	const s = { request: async (_op: string, body?: any) => (bodies.push(body), { context: body.events, note: "" }) };
-	const where = { gatherer: "s", properties: { [CHANNEL]: "c" } };
+	const s = typed({ request: async (_op: string, body?: any) => (bodies.push(body), { context: body.events, note: "" }) });
+	const where = { group: "s", properties: { [CHANNEL]: "c" } };
 	await call_ag(s, where, ["a"], new Stand(), null, 111616.7);
 	await call_ag(s, where, ["a"], new Stand());
 	assert.equal(bodies[0].limit, 111616);

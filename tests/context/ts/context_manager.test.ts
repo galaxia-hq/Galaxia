@@ -3,6 +3,7 @@
 // whatever fails leaves the harness's own messages. How the harness calls it (setup.ts) is not involved.
 // Run: npm test.
 
+import { typed } from "./typed.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { OpencodeContextManager } from "../../../galaxia/agents/harnesses/opencode/context_manager.ts";
@@ -10,7 +11,7 @@ import { PiContextManager } from "../../../galaxia/agents/harnesses/pi/context_m
 
 const server = (answer: (op: string, body: any) => any) => {
 	const requests: { op: string; body: any }[] = [];
-	return {
+	return typed({
 		requests,
 		stopped: false,
 		async request(op: string, body?: Record<string, unknown>) {
@@ -20,7 +21,7 @@ const server = (answer: (op: string, body: any) => any) => {
 		stop() {
 			this.stopped = true;
 		},
-	};
+	});
 };
 const withNote = (op: string, body: any) =>
 	op === "open" ? { policy: "aware" } : {
@@ -31,8 +32,8 @@ const withNote = (op: string, body: any) =>
 test("pi: the gatherer, what reaches the server, and what comes back", async () => {
 	const s = server(withNote);
 	const ag = new PiContextManager({ server: s });
-	assert.deepEqual(ag.where("p1"), { gatherer: "p1", properties: { channel: "p1" } });
-	assert.deepEqual(ag.where("p1", "demo"), { gatherer: "demo", properties: { channel: "p1" } });      // named: each pi session a channel
+	assert.deepEqual(ag.where("p1"), { group: "p1", properties: { channel: "p1" } });
+	assert.deepEqual(ag.where("p1", "demo"), { group: "demo", properties: { channel: "p1" } });      // named: each pi session a channel
 	const messages = [{ role: "user", content: "hi", timestamp: 1 }];
 	const out = await ag.context(messages, ag.where("p1", "demo"), "/w");
 	assert.deepEqual(out?.map((m) => m.role), ["custom", "user"]);
@@ -56,8 +57,8 @@ const oc = (id: string, sid = "ses_1") => ({ info: { id, sessionID: sid, role: "
 test("opencode: the gatherer from the messages, and what comes back", async () => {
 	const s = server(withNote);
 	const ag = new OpencodeContextManager({ server: s });
-	assert.deepEqual(ag.where([oc("m1")]), { gatherer: "ses_1", properties: { channel: "ses_1" } });
-	assert.deepEqual(new OpencodeContextManager({ server: s, named: "demo" }).where([oc("m1")]), { gatherer: "demo", properties: { channel: "ses_1" } });
+	assert.deepEqual(ag.where([oc("m1")]), { group: "ses_1", properties: { channel: "ses_1" } });
+	assert.deepEqual(new OpencodeContextManager({ server: s, named: "demo" }).where([oc("m1")]), { group: "demo", properties: { channel: "ses_1" } });
 	const out = await ag.transform([oc("m1")], "/w");
 	assert.deepEqual(out?.map((m) => m.info.role), ["user", "user"]);                  // the ag message, then opencode's
 	assert.deepEqual(out?.[1], oc("m1"));

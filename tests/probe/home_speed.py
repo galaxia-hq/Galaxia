@@ -107,8 +107,8 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
 
 def _insert(group: str, channel: str, text: str) -> None:
     import io
-    from galaxia.agents.context.worker import serve
-    from galaxia.agents.context.worker.__main__ import server_for
+    from context_lines import serve
+    from context_lines import server_for
     serve(server_for(), [json.dumps({"op": "insert", "id": 1, "gatherer": group, "properties": {"channel": channel},
                                      "events": [{"type": "agent_message", "id": f"probe-{time.time()}",
                                                  "payload": {"text": text}, "text": text}]})], io.StringIO())
@@ -207,8 +207,8 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
                     return round(found - mark, 3)
                 time.sleep(0.005)
             return None
-        from galaxia.agents.context.worker import serve
-        from galaxia.agents.context.worker.__main__ import server_for
+        from context_lines import serve
+        from context_lines import server_for
         import io
         ag = server_for()
         for i in range(3):

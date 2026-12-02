@@ -19,7 +19,7 @@ from galaxia.agents.harnesses.launching import Run  # noqa: E402
 from galaxia.agents.harnesses.claude import adaptor as back  # noqa: E402
 from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests, Typed  # noqa: E402
 
 USER_MESSAGE, AGENT_MESSAGE, TOOL_CALL, TOOL_OUTPUT, CONTEXT, AGENT_REASONING = claude.OUTPUTS
 
@@ -499,7 +499,7 @@ class HookDecisionsTest(unittest.TestCase):
         self.assertIsNone(claude_ag.cwd_of([{"role": "user", "content": "q"}]))
 
 
-class FakeClient:
+class FakeClient(Typed):
     """Answers a `rewrite` with an ag message in front of the events it was sent."""
 
     def __init__(self):
@@ -520,7 +520,7 @@ class FakeClient:
 
 class HookTest(unittest.TestCase):
     def run_hook(self, request, client):
-        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: client), log=lambda h, l: None)
+        hook = claude_ag.ClaudeHook(context=Requests(lambda gatherer: client), log=lambda h, l: None)
         return asyncio.run(hook(request))
 
     def test_messages_are_replaced_and_the_rest_kept(self):
@@ -653,7 +653,7 @@ class ToolReferencesTest(unittest.TestCase):
                              ["tool_reference" if kept else "text"], tools)
 
 
-class StoreClient:
+class StoreClient(Typed):
     """A stand-in for the context manager's server: stores each event once by its id, in order, answers a
     rewrite with everything stored -- as a read before any build does -- and `latest` with the newest stored."""
 
@@ -712,7 +712,7 @@ class RepeatsTest(unittest.TestCase):
         self.hook = self.new_hook()
 
     def new_hook(self):
-        return claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: self.client),
+        return claude_ag.ClaudeHook(context=Requests(lambda gatherer: self.client),
                                               log=lambda h, line: self.lines.append(line))
 
     def call(self, messages, hook=None):
@@ -1057,7 +1057,7 @@ class GatewayTest(unittest.TestCase):
 
         def roles(model, **opts):
             client = FakeClient()
-            hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: client), log=lambda h, l: None, **opts)
+            hook = claude_ag.ClaudeHook(context=Requests(lambda gatherer: client), log=lambda h, l: None, **opts)
             body = {"model": model, "tools": [{"name": "Bash"}], "messages": sent}
             req = SimpleNamespace(method="POST", path="/v1/messages", label="h",
                                   headers={"X-Claude-Code-Session-Id": "s"}, body=body)
@@ -1069,7 +1069,7 @@ class GatewayTest(unittest.TestCase):
         self.assertIn("system", roles("gemini-3.1-pro-preview", system_messages="keep"))   # forced
         self.assertNotIn("system", roles("claude-opus-5-5", system_messages="user"))
         with self.assertRaises(ValueError):
-            claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: FakeClient()), system_messages="x")
+            claude_ag.ClaudeHook(context=Requests(lambda gatherer: FakeClient()), system_messages="x")
 
     def test_the_launcher_passes_the_setting_only_when_set(self):
         from galaxia.agents.harnesses.claude import launcher as launch

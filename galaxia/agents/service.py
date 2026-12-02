@@ -3,8 +3,8 @@ own process (DESIGN.md, "The daemon"; "Steps 16-21", 3.3), so that restarting th
 and, under the supervisor, so that restarting it leaves them running too.
 
 SUPERVISED (`galaxia start`: the supervisor started it, with "client": its GALAXIA_SUPERVISOR and token): its agents'
-terminals and headless processes are the supervisor's (galaxia/agents/runtime/drivers/held.py), as are the context server
-(galaxia/agents/context/server.py: started here, through the supervisor, unless it runs) and the hook servers its
+terminals and headless processes are the supervisor's (galaxia/agents/runtime/drivers/held.py), as are the context service
+(galaxia/agents/context/service.py: ensured here, through the supervisor, unless it runs) and the hook servers its
 launches start. On SIGTERM it lets go of its agents -- none ended, no end recorded -- and ends; the supervisor starts it
 again, and it takes back what the supervisor held meanwhile (the registry's `reattach`: each terminal read from its
 ring, drawn whole again before anything is typed into it). It ends too once the supervisor is gone (its lifeline,
@@ -142,7 +142,7 @@ class Daemon:
 
     def _supervised(self) -> None:
         """Under the supervisor that started it (module doc): its client, used by every driver and launch of this
-        process; the context server started through it unless it runs; its lifeline watched; a copied home's stub."""
+        process; the context service ensured through it (core/services); its lifeline watched; a copied home's stub."""
         from galaxia.core import home as homes, lifeline
         from galaxia.core.clients import supervisor as sv
         if homes.is_copy(self.home) and os.environ.get("GALAXIA_STUB_HARNESS", "").strip() in ("", "0"):
@@ -155,8 +155,11 @@ class Daemon:
         sv.use(self.supervisor)
         lifeline.watch()
         self._log_service()
-        from galaxia.agents.context import server as context_server
-        said = context_server.ensure(self.home)
+        from galaxia.agents.context import service as context_service
+        try:
+            said = context_service.ensure(self.home, self.supervisor)
+        except Exception as exc:  # noqa: BLE001 - never in the way of the agents: its clients answer {"error"}
+            said = f"the context service was not started: {exc!r}"
         if said:
             say(said)
         say(f"supervised (supervisor pid {self.supervisor.hello.get('pid')}): its agents held there")

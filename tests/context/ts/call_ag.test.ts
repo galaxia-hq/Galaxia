@@ -2,6 +2,7 @@
 // can fail leaving the harness's own messages, and the adaptor held to what it declares. The adaptor and the server are
 // stand-ins. Run: npm test.
 
+import { typed } from "./typed.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CHANNEL, AG, CWD } from "../../../galaxia/agents/context/calls/adaptor.ts";
@@ -10,7 +11,7 @@ import { call_ag } from "../../../galaxia/agents/context/calls/call_ag.ts";
 type Req = { op: string; body?: Record<string, unknown> };
 const server = (answer: (body: any) => any) => {
 	const requests: Req[] = [];
-	return { requests, request: async (op: string, body?: Record<string, unknown>) => (requests.push({ op, body }), answer(body)) };
+	return typed({ requests, request: async (op: string, body?: Record<string, unknown>) => (requests.push({ op, body }), answer(body)) });
 };
 class Stand {
 	static readonly adaptorName = "stand";
@@ -26,13 +27,13 @@ class Stand {
 }
 const broken = () => { throw new Error("no"); };
 const adaptor = (overrides: Record<string, unknown> = {}) => Object.assign(new Stand(), overrides);
-const where = { gatherer: "s", properties: { [CHANNEL]: "c" }, cwd: "/w" };
+const where = { group: "s", properties: { [CHANNEL]: "c" }, cwd: "/w" };
 
 test("messages to events, to the server, and back", async () => {
 	const s = server((body) => ({ context: [{ type: "ag", text: "note" }, ...body.events], note: "ok" }));
 	assert.deepEqual(await call_ag(s, where, ["a", "b"], adaptor()), { messages: ["<note>", "a", "b"], note: "ok" });
-	const sent = { ...where, properties: { ...where.properties, [CWD]: "/w" } };   // the working directory, as a property too
-	assert.deepEqual(s.requests, [{ op: "rewrite", body: { ...sent, events: new Stand().toEvents(["a", "b"]) } }]);
+	const { group, ...sent } = { ...where, properties: { ...where.properties, [CWD]: "/w" } };   // the working directory, as a property too
+	assert.deepEqual(s.requests, [{ op: "rewrite", body: { gatherer: group, ...sent, events: new Stand().toEvents(["a", "b"]) } }]);
 });
 
 test("a call that makes no events asks for the conversation's newest", async () => {

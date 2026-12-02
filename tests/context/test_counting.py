@@ -23,8 +23,8 @@ except ImportError:
     web = None
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve, Typed  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store import operations as store_ops  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
@@ -33,7 +33,7 @@ from galaxia.agents.context.interface.store import Ref  # noqa: E402
 from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude.hook import Counter, fresh_thinking  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
 SYSTEM, TOOLS = "You are Claude Code." * 4, [{"name": "Bash", "input_schema": {"type": "object"}}]
@@ -78,7 +78,7 @@ def turn():
             {"role": "user", "content": [{"type": "text", "text": "And the columns?", "cache_control": {"type": "ephemeral"}}]}]
 
 
-class Client:
+class Client(Typed):
     def __init__(self):
         self.asked = []
 
@@ -294,7 +294,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
         await self.upstream.close()
 
     async def test_the_call_is_sent_then_counted(self):
-        class Server:
+        class Server(Typed):
             def __init__(self):
                 self.asked = []
 
@@ -318,7 +318,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
                 pass
 
         server = Server()
-        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+        hook = claude_ag.ClaudeHook(context=Requests(lambda g: server), log=lambda g, l: None)
         req = SimpleNamespace(method="POST", path="/v1/messages", label="g", upstream=str(self.upstream.make_url("")).rstrip("/"),
                               headers={"X-Claude-Code-Session-Id": "s"}, limit=None, state={},
                               body={"model": "m", "system": SYSTEM, "tools": TOOLS, "messages": turn()})
@@ -335,7 +335,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_a_hook_started_again_keeps_the_thinking_from_after_the_switch(self):
-        class Server:
+        class Server(Typed):
             def __init__(self):
                 self.asked = []
 
@@ -361,7 +361,7 @@ class HookTest(unittest.IsolatedAsyncioTestCase):
                           {"role": "user", "content": "Thanks."}]
         for _ in range(2):                                     # a hook, then one started again
             server = Server()
-            hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+            hook = claude_ag.ClaudeHook(context=Requests(lambda g: server), log=lambda g, l: None)
             req = SimpleNamespace(method="POST", path="/v1/messages", label="g",
                                   upstream=str(self.upstream.make_url("")).rstrip("/"),
                                   headers={"X-Claude-Code-Session-Id": "s"}, limit=None, state={},

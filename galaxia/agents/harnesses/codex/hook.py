@@ -52,13 +52,12 @@ What it decides, codex's own:
                    it has none) its first workspace root
 
 Then one model call through routing (galaxia/agents/context/calls/call_ag.py) with codex's
-adaptor (adaptor/adaptor.py, or the one named by the `adaptor` option), each
-group with a context manager server of its own (ag_orchestrator/ag_clients.py). None when
+adaptor (adaptor/adaptor.py, or the one named by the `adaptor` option), to the home's context
+service (calls/reach.py: one connection for every group). None when
 the context manager could not answer, or its context is codex's input as it
 was. Options (given by the hook server's --option): `adaptor`, the adaptor
 class as `module:Class`; `cwd`, the working directory when a request states
-none; `factory` and `path` (paths joined by the OS's path separator), handed
-to each group's server; `files`, "on" or "off", taken and not used: what each of the
+none; `files`, "on" or "off", taken and not used: what each of the
 thread's tool calls did to files is the file activity app's (apps/file_activity/). From each of the thread's own turns on,
 codex's rollout of it is followed, and what it says recorded as events of the thread (galaxia.agents.harnesses.codex.facts's Rollout;
 session_files.py) -- as the Claude Code hook does its record.
@@ -139,11 +138,10 @@ from typing import Callable, Optional, Tuple, Union
 from galaxia.agents.harnesses.codex.transcript import (METADATA, TRIGGER, TURN, compaction_split, cwd_of,  # noqa: F401
                                                        is_model_call, metadata_of, side_call, texts_of, thread_of)
 from galaxia.agents.harnesses import registry
-from galaxia.agents.context.client.ag_client import AgClient
+from galaxia.agents.context.calls.reach import Context
 from galaxia.agents.context.calls.adaptor import CHANNEL, Adaptor, load_adaptor
 from galaxia.agents.context.calls.call_ag import call_ag, preamble_of, read_of
 from galaxia.agents.context.calls.proxy_hook import ProxyHook
-from galaxia.agents.context.calls.ag_clients import AgClients
 from .adaptor import CodexAdaptor
 
 
@@ -251,8 +249,7 @@ class CodexHook(ProxyHook):
 
     Args:
         cwd: the working directory when a request does not state one.
-        factory, path: handed to each group's server (`--factory`, `--path`).
-        ag_clients: the server client per group (`AgClients` of `ag_client.AgClient`
+        context: the context service (calls/reach.py's Context, of the home's: one for every group).
             by default).
         adaptor: the adaptor, or its class as "module:Class"; codex's own by default.
         files: "on" (what each tool call did to files, found on disk) or "off".
@@ -261,15 +258,12 @@ class CodexHook(ProxyHook):
     harness = registry.harness("codex")   # the registry's, one a process (DESIGN.md, "Step 20c")
     ANSWERED, FILES = ANSWERED, FILES
 
-    def __init__(self, cwd: Optional[str] = None, factory: Optional[str] = None, path: Optional[str] = None,
-                 ag_clients: Optional[AgClients] = None, log: Callable[[str, str], None] = _print,
+    def __init__(self, cwd: Optional[str] = None, context: Optional[Context] = None,
+                 log: Callable[[str, str], None] = _print,
                  adaptor: Union[Adaptor, str, None] = None, count: str = "on", files: str = "on"):
-        args = (["--factory", factory] if factory else []) + \
-            [x for p in (path.split(os.pathsep) if path else []) for x in ("--path", p)]
-        ag_clients = ag_clients or AgClients(lambda group: AgClient("codex", args=args))
         if files not in ("on", "off"):
             raise ValueError(f"files: {files!r}, not on or off")
-        super().__init__(ag_clients, log)
+        super().__init__(context if context is not None else Context(), log)
         self.cwd = cwd
         self.adaptor = load_adaptor(adaptor) if isinstance(adaptor, str) else (adaptor or CodexAdaptor())
         if count not in ("on", "check", "off"):
@@ -328,7 +322,7 @@ class CodexHook(ProxyHook):
         """A compaction call's body: the group built in codex's place (the server's `compaction`), its
         context read only, with codex's trigger after it (codex requires it last); None (codex's own)
         when there is none."""
-        new, note = await call_ag(self.ag_clients.client(group), group, {CHANNEL: channel}, cwd, history,
+        new, note = await call_ag(self.context, group, {CHANNEL: channel}, cwd, history,
                                   self.adaptor, limit=getattr(request, "limit", None), op="compaction",
                                   preamble=preamble_of({"instructions": body.get("instructions"), "tools": body.get("tools")}))
         self.log(group, f"[{channel}] compaction: {note}")

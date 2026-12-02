@@ -15,13 +15,13 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve, Typed  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.store import schema  # noqa: E402
 from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests  # noqa: E402
 from galaxia.agents.context.hook_server.trace import response_of, streamed_of  # noqa: E402
 
 C1 = {"channel": "c1", "cwd": "/w"}
@@ -33,7 +33,7 @@ def ask(text):
     return {"role": "user", "content": text}
 
 
-class Server:
+class Server(Typed):
     """The context manager's server, as the hook sees it: answers what it is asked, recording it."""
 
     def __init__(self):
@@ -94,7 +94,7 @@ TEXT = {"type": "text", "text": "There are 42 rows."}
 class HookTest(unittest.TestCase):
     def setUp(self):
         self.server = Server()
-        self.hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: self.server), log=lambda g, l: None,
+        self.hook = claude_ag.ClaudeHook(context=Requests(lambda g: self.server), log=lambda g, l: None,
                                                    count="off")
 
     def call(self, messages, answer, status=200, headers=None, answer_id="msg_1"):
@@ -161,7 +161,7 @@ class DerivedTest(unittest.TestCase):
 
     def test_an_ask_its_result_and_a_task_started(self):
         server = Server()
-        hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None, count="off")
+        hook = claude_ag.ClaudeHook(context=Requests(lambda g: server), log=lambda g, l: None, count="off")
         asks = {"type": "tool_use", "id": "toolu_q", "name": "AskUserQuestion",
                 "input": {"questions": [{"question": "Which?", "options": [{"label": "A"}, {"label": "B"}]}]}}
 
@@ -201,7 +201,7 @@ class CodexHookTest(unittest.TestCase):
     def test_codex_s_answer_is_kept_with_the_thread_s_properties(self):
         from galaxia.agents.harnesses.codex import hook as codex_ag
         server = Server()
-        hook = codex_ag.CodexHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+        hook = codex_ag.CodexHook(context=Requests(lambda g: server), log=lambda g, l: None)
         user = {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "count the rows"}]}
         req = SimpleNamespace(method="POST", path="/v1/responses", label="g", limit=None, state={}, upstream=None,
                               headers={"thread-id": "t1"}, body={"model": "m", "input": [user]})
@@ -219,7 +219,7 @@ class CodexHookTest(unittest.TestCase):
     def test_codex_s_output_items_are_kept_as_each_is_done(self):
         from galaxia.agents.harnesses.codex import hook as codex_ag
         server = Server()
-        hook = codex_ag.CodexHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+        hook = codex_ag.CodexHook(context=Requests(lambda g: server), log=lambda g, l: None)
         user = {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "count the rows"}]}
         req = SimpleNamespace(method="POST", path="/v1/responses", label="g", limit=None, state={}, upstream=None,
                               headers={"thread-id": "t1"}, body={"model": "m", "input": [user]})

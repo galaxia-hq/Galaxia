@@ -1822,8 +1822,8 @@ class EndpointTest(SessionsBase):
         import io
         from galaxia.agents.context import home as ag_home
         from galaxia.agents.context.home.__main__ import cmd_insert
-        from galaxia.agents.context.worker import serve
-        from galaxia.agents.context.worker.__main__ import server_for
+        from context_lines import serve
+        from context_lines import server_for
         from galaxia.agents.context.store import paths
         from galaxia_interface.events import context_stream
         was = paths.TRACE_DIR, paths.HOME

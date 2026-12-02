@@ -279,7 +279,8 @@ message, `harness_ended`). From each call of a session on, it follows the sessio
 
 ## The old tables (step 6)
 
-What ag kept before its hooks recorded it as events is copied into records once per group, so the platform
+(Gone with step 22.2: the copy made, its server's `old_tables`, `migrated` and `insert`'s `at` were dropped from the
+context service's interface. As it was:) What ag kept before its hooks recorded it as events is copied into records once per group, so the platform
 reads records alone. The core keeps its tables and knows no harness: its server serves what they kept (`old_tables`:
 the rows of `_recaps`, `_names`, `_touches`, `_pending`, `_reads.error` and each channel's newest `_reads.answered_at`,
 and for a property given, `by`, each of its values with the record types it has and its first pieces), takes events

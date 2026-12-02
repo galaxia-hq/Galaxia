@@ -1,0 +1,395 @@
+"""The context service (galaxia/agents/context/service.py, step 22.2): a pool's front on run/context.sock and its
+workers, all a scratch supervisor's, ensured as the agent service ensures it (core/services) -- each group's requests
+answered by one worker, the groups spread over them; the protocol's typed clients (calls/reach.py's Context, never
+raising; the threads' client, as the agent layer asks a build); a read cut off logged as a gap in the read log; a
+service gone answering {"error"} at once, and found again once it is back; a worker killed mid-call answered "lost", a
+gap recorded, the next call served by a worker started again; the home's log service down, a call answered with an
+error too; and the clients of before step 22.2 (tests/context_before/: the context server's ag_client.py and
+ag_client.ts, its feed's writer, verbatim) answered on the same socket in their own lines, as the processes that run
+them are for one release (legacy.py) -- requests, a gap, a change told to a follower of before and of now. Each test's
+supervisor ends with it, and everything it ran."""
+
+import asyncio
+import importlib.util
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(TESTS)
+sys.path.insert(0, ROOT)
+
+from joined import joined  # noqa: E402
+from application_layer.testing.home import add_group, build  # noqa: E402
+from galaxia.agents.context import service  # noqa: E402
+from galaxia.agents.protocols import context_client  # noqa: E402
+from galaxia.core import home as homes  # noqa: E402
+from galaxia.core import services  # noqa: E402
+from galaxia.core.clients import supervisor as sv  # noqa: E402
+from galaxia.utils import rpc  # noqa: E402
+
+BEFORE = os.path.join(TESTS, "context_before")
+
+
+def events(n: int, prefix: str) -> list:
+    from galaxia.agents.harnesses.codex import adaptor as codex
+    items = []
+    for k in range(1, n + 1):
+        items += [{"type": "message", "role": "user", "id": f"{prefix}u{k}",
+                   "content": [{"type": "input_text", "text": f"question {k}"}]},
+                  {"type": "message", "role": "assistant", "id": f"{prefix}a{k}",
+                   "content": [{"type": "output_text", "text": f"answer {k}"}]}]
+    return codex.to_events(items)
+
+
+def before(name: str):
+    """A module of tests/context_before/, loaded by its path (as a process of before has it loaded)."""
+    spec = importlib.util.spec_from_file_location(f"context_before_{name}", os.path.join(BEFORE, f"{name}.py"))
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def until(test, wait=15.0):
+    end = time.time() + wait
+    while time.time() < end:
+        got = test()
+        if got:
+            return got
+        time.sleep(0.05)
+    return test()
+
+
+class ServiceBase(unittest.TestCase):
+    WORKERS = 2
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gx-ctx-")
+        self.home = os.path.join(self.tmp, "h")
+        self.saved = {k: os.environ.get(k) for k in ("GALAXIA_HOME", service.ENV, "GALAXIA_LOG_SOCKET")}
+        build(self.home, "g", cwd=self.tmp)
+        add_group("g2", (), cwd=self.tmp)
+        os.environ["GALAXIA_HOME"] = self.home
+        os.environ.pop("GALAXIA_LOG_SOCKET", None)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GALAXIA_") or k == "GALAXIA_HOME"}
+        self.proc = sv.start(self.home, watch_stdin=True, env=env)
+        self.client = sv.connect(self.home)
+        from galaxia.core.log import service as log_service
+        said = log_service.ensure(self.client, self.home, services.environment(self.home, env), self.home)
+        self.assertNotIn("did not", said or "")
+        self.path = homes.context_socket(self.home)
+        self.start()
+
+    def start(self):
+        said = service.ensure(self.home, self.client, workers=self.WORKERS)
+        self.assertTrue(rpc.ping(self.path, 2.0), said)
+        self.assertEqual(os.environ[service.ENV], self.path)
+
+    def tearDown(self):
+        try:
+            self.client.close()
+        except Exception:  # noqa: BLE001
+            pass
+        if self.proc.poll() is None:
+            try:
+                self.proc.stdin.close()                             # it ends everything, then itself
+                self.proc.wait(30)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        if self.proc.poll() is None:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+            self.proc.wait()
+        for k, v in self.saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_with(self, make):
+        """`make(context)` -> a coroutine, run with a hook's Context of the home's service."""
+        from galaxia.agents.context.calls.reach import Context
+
+        async def go():
+            c = Context()
+            try:
+                return await make(c)
+            finally:
+                await c.close()
+        return asyncio.run(go())
+
+    def pool(self) -> dict:
+        c = rpc.Client(self.path, timeout=5.0, reconnect=False)
+        try:
+            return c.call("pool")
+        finally:
+            c.close()
+
+    def worker_of(self, group: str) -> dict:
+        found = self.pool()
+        n = found["keys"][group]
+        return next(w for w in found["workers"] if w["n"] == n)
+
+    def reads(self, channel: str) -> list:
+        from galaxia.agents.context.store import paths
+        conn = joined(paths.db_path("g"))
+        try:
+            return conn.execute("SELECT read_id, manager, run FROM _reads WHERE p_channel = ? ORDER BY read_id",
+                                (channel,)).fetchall()
+        finally:
+            conn.close()
+
+
+class ContextServiceTest(ServiceBase):
+    def test_each_group_is_answered_by_one_worker_the_groups_spread_over_them(self):
+        async def two(c):
+            return await asyncio.gather(c.rewrite(group="g", events=events(2, "a"), properties={"channel": "c1"}),
+                                        c.rewrite(group="g2", events=events(3, "b"), properties={"channel": "c2"}))
+        a, b = self.run_with(two)
+        self.assertFalse(a.get("error") or b.get("error"), (a, b))
+        self.assertTrue(a["context"] and b["context"])
+        self.assertIn("4 events in", a["note"])
+        found = self.pool()
+        self.assertLessEqual({"g", "g2"}, set(found["keys"]))                 # ("home": the change feed's)
+        self.assertNotEqual(found["keys"]["g"], found["keys"]["g2"])            # each to the least busy
+        self.assertEqual([w["up"] for w in found["workers"]], [True] * self.WORKERS)
+        status = services.status(self.client, [service.declared(self.WORKERS)])
+        self.assertEqual(sorted(r.process for r in status if r.service == "context"), ["service", "worker", "worker"])
+
+    def test_with_the_log_service_down_a_call_is_an_error_built_from_nothing_until_it_is_back(self):
+        """Its workers write events through the log service alone; while it is down a model call's insert fails at
+        once, and the call is answered with an error and no context -- the harness's own messages go out."""
+        from galaxia.core.log import service as log_service
+        self.client.stop(log_service.NAME)
+        self.client.wait(log_service.NAME, 15)
+        began = time.monotonic()
+        got = self.run_with(lambda c: c.rewrite(group="g", events=events(2, "d"), properties={"channel": "c1"}))
+        self.assertLess(time.monotonic() - began, 3.0)
+        self.assertIsNone(got["context"])
+        self.assertIn("log service is down", got["error"])
+        self.client.collect(log_service.NAME)
+        log_service.ensure(self.client, self.home, services.environment(self.home), self.home)
+        got = self.run_with(lambda c: c.rewrite(group="g", events=events(2, "d"), properties={"channel": "c1"}))
+        self.assertFalse(got.get("error"), got)
+        self.assertTrue(got["context"])
+
+    def test_the_agent_layer_asks_it_for_a_build(self):
+        from galaxia.agents.runtime import builds
+        self.run_with(lambda c: c.rewrite(group="g", events=events(2, "a"), properties={"channel": "c1"}))
+        saved = homes.GALAXIA
+        homes.GALAXIA = self.home
+        try:
+            got = builds.build("g", "c1")
+        finally:
+            homes.GALAXIA = saved
+        self.assertIsInstance(got, dict)
+        self.assertNotIn("error", got)
+        client = context_client.connect(self.path)
+        try:
+            self.assertIsInstance(client.build(group="none-such", properties={}), dict)      # one log: no error
+        finally:
+            client.rpc.close()
+
+    def test_a_gap_is_logged_in_the_read_log(self):
+        self.run_with(lambda c: c.rewrite(group="g", events=events(2, "a"), properties={"channel": "c1"}))
+        got = self.run_with(lambda c: c.gap(group="g", properties={"channel": "c1"}, at="2026-11-29T10:00:00+00:00",
+                                            run="r9", lost="rewrite"))
+        self.assertIsInstance(got.get("read_id"), int, got)
+        from galaxia.agents.context.store import paths
+        conn = joined(paths.db_path("g"))
+        try:
+            row = conn.execute("SELECT manager, run, read_at, p_channel FROM _reads WHERE read_id = ?",
+                               (got["read_id"],)).fetchone()
+            stays = conn.execute("SELECT count(*) FROM _stays WHERE from_read = ?", (got["read_id"],)).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(row, ("gap", "r9", "2026-11-29T10:00:00+00:00", "c1"))
+        self.assertEqual(stays, 0)                                  # what the read before made goes on
+        for group, channel in (("g", "c1"), ("h", "c2")):           # the calls after it read as before
+            got = self.run_with(lambda c: c.rewrite(group=group, events=events(2, "b"), properties={"channel": channel}))
+            self.assertFalse(got.get("error"), got)
+            self.assertTrue(got.get("context"), got)
+
+    def test_a_service_gone_answers_an_error_at_once_and_is_found_again(self):
+        self.run_with(lambda c: c.event_types(group="g"))
+        services.stop(service.declared(self.WORKERS), self.client)
+        t0 = time.time()
+        got = self.run_with(lambda c: c.rewrite(group="g", events=events(1, "x"), properties={"channel": "c"}))
+        self.assertEqual(got.get("error_kind"), "lost", got)
+        self.assertLess(time.time() - t0, 3)
+        self.start()
+        got = self.run_with(lambda c: c.rewrite(group="g", events=events(1, "x"), properties={"channel": "c"}))
+        self.assertTrue(got.get("context"), got)
+        self.assertNotIn("gap", [r[1] for r in self.reads("c")])     # (none was cut off: nothing in flight)
+
+    def test_a_worker_killed_mid_call_answers_lost_a_gap_is_recorded_and_the_next_call_served(self):
+        async def cut(c):
+            await c.rewrite(group="g", events=events(1, "w"), properties={"channel": "cw"}, run="r1")
+            worker = self.worker_of("g")
+            os.kill(worker["pid"], signal.SIGSTOP)                    # held: the next call is in flight there
+            call = asyncio.ensure_future(c.rewrite(group="g", events=events(2, "w"), properties={"channel": "cw"},
+                                                   run="r2"))
+            await asyncio.sleep(0.3)
+            self.assertFalse(call.done())
+            os.kill(worker["pid"], signal.SIGKILL)
+            os.kill(worker["pid"], signal.SIGCONT)
+            got = await asyncio.wait_for(call, 10)
+            await asyncio.sleep(0.5)                                  # (the gap told, in the background)
+            return worker, got
+        worker, got = self.run_with(cut)
+        self.assertEqual(got.get("error_kind"), "lost", got)
+        self.assertIsNone(got.get("context"))
+        self.assertTrue(until(lambda: any(r[1] == "gap" and r[2] == "r2" for r in self.reads("cw"))), self.reads("cw"))
+        got = self.run_with(lambda c: c.rewrite(group="g", events=events(3, "w"), properties={"channel": "cw"}))
+        self.assertTrue(got.get("context"), got)                     # served: by the other, or the one started again
+        self.assertTrue(until(lambda: all(w["up"] for w in self.pool()["workers"])))
+        self.assertNotEqual(next(w["pid"] for w in self.pool()["workers"] if w["n"] == worker["n"]), worker["pid"])
+
+    def test_a_read_hung_up_on_stops_waiting_and_answers(self):
+        got = self.run_with(lambda c: c.hung_up(group="g", properties={"channel": "c1"}))
+        self.assertEqual(got, {"stopped": False})                    # none runs there
+
+
+class BeforeTest(ServiceBase):
+    """The clients of before (module doc), on the same socket."""
+
+    def test_the_python_client_of_before(self):
+        ag_client = before("ag_client")
+
+        async def go():
+            c = ag_client.AgClient("t")
+            self.assertEqual(c.socket_path, self.path)
+            try:
+                a, b, pong = await asyncio.gather(
+                    c.request("rewrite", {"gatherer": "g", "properties": {"channel": "c1"}, "events": events(2, "o")}),
+                    c.request("insert", {"gatherer": "g2", "properties": {"channel": "c2"}, "events": events(1, "p"),
+                                         "lane": "records"}),
+                    c.request("ping"))
+                latest = await c.request("latest", {"gatherer": "g", "properties": {"channel": "c1"}, "n": 2})
+                bad = await c.request("withdraw", {"gatherer": "g", "rows": "x"})
+                none = await c.request("open", {})
+                return a, b, pong, latest, bad, none
+            finally:
+                await c.stop()
+        a, b, pong, latest, bad, none = asyncio.run(go())
+        self.assertFalse(a.get("error"), a)
+        self.assertTrue(a["context"] and isinstance(a["read_id"], int) and isinstance(a["id"], int))
+        self.assertEqual(len([r for r in b["rows"] if r]), 2)
+        self.assertTrue(pong["pong"])
+        self.assertEqual([e["id"] for e in latest["events"]], ["ou2", "oa2"])
+        self.assertIn("rows", bad["error"])
+        self.assertEqual(none["error"], "no gatherer")
+
+    def test_a_read_of_before_cut_off_is_told_as_a_gap_once_connected_again(self):
+        ag_client = before("ag_client")
+
+        async def go():
+            c = ag_client.AgClient("t")
+            try:
+                await c.request("rewrite", {"gatherer": "g", "properties": {"channel": "cb"}, "events": events(1, "q")})
+                worker = self.worker_of("g")
+                os.kill(worker["pid"], signal.SIGSTOP)
+                call = asyncio.ensure_future(c.request("rewrite", {"gatherer": "g", "properties": {"channel": "cb"},
+                                                                   "events": events(2, "q"), "run": "rb"}))
+                await asyncio.sleep(0.3)
+                os.kill(worker["pid"], signal.SIGKILL)
+                os.kill(worker["pid"], signal.SIGCONT)
+                got = await asyncio.wait_for(call, 10)
+                return got
+            finally:
+                await c.stop()
+        got = asyncio.run(go())
+        self.assertIn("error", got)                       # (the connection stays: the client of before tells no gap --
+        #                                                   a pool's worker gone is no connection ended -- the harness's
+        #                                                   own messages sent, as when its server's worker exited)
+
+    def test_a_change_of_before_reaches_a_follower_of_before_and_of_now(self):
+        feed_before = before("feed")
+        from galaxia.agents.context import feed
+        got_now, got_before = [], []
+        client = context_client.connect(self.path, name="follower")
+        following = client.follow()
+        import socket as sockets
+        sock = sockets.socket(sockets.AF_UNIX, sockets.SOCK_STREAM)
+        sock.settimeout(10)
+        sock.connect(self.path)
+        sock.sendall(json.dumps({"id": 1, "op": "follow"}).encode() + b"\n")
+        reader = sock.makefile("rb")
+        self.assertEqual(json.loads(reader.readline()), {"id": 1, "following": True})
+        self.assertTrue(feed_before.changed("g", "read", {"channel": "c1"}, 7, home=self.home))
+        self.assertTrue(feed.changed("g", "counts", {"channel": "c1"}, None, home=self.home))
+        got_before = [json.loads(reader.readline()), json.loads(reader.readline())]
+        got_now = [next(following), next(following)]
+        following.close()
+        client.rpc.close()
+        sock.close()
+        for said in (got_now, [g["changed"] for g in got_before]):
+            self.assertEqual([(c["group"], c["what"], c["properties"], c.get("row")) for c in said],
+                             [("g", "read", {"channel": "c1"}, 7), ("g", "counts", {"channel": "c1"}, None)])
+
+    def test_the_typescript_client_of_before_and_of_now(self):
+        from test_rpc_ts import node
+        found = node()
+        if not found:
+            self.skipTest("no Node 22 on PATH")
+        script = os.path.join(self.tmp, "clients.test.ts")
+        with open(script, "w") as fh:
+            fh.write(TS.replace("BEFORE", os.path.join(BEFORE, "ag_client.ts"))
+                     .replace("NOW", os.path.join(ROOT, "galaxia", "agents", "context", "calls", "reach.ts")))
+        run = subprocess.run([found, "--test", "--experimental-strip-types", "--no-warnings", script], cwd=ROOT,
+                             env=dict(os.environ, EVENTS=json.dumps(events(2, "t"))), capture_output=True, text=True,
+                             timeout=120)
+        self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
+        self.assertIn("# pass 2", run.stdout)
+
+
+TS = """
+import assert from "node:assert/strict";
+import { test } from "node:test";
+const { AgClient } = await import("BEFORE");
+const { Context } = await import("NOW");
+const events = JSON.parse(process.env.EVENTS || "[]");
+
+test("the plugin's client of before, answered in its lines", async () => {
+	const c = new AgClient("t");
+	try {
+		const [a, pong] = await Promise.all([
+			c.request("rewrite", { gatherer: "g", properties: { channel: "ts1" }, events }),
+			c.request("ping"),
+		]);
+		assert.equal(a.error, undefined, JSON.stringify(a));
+		assert.ok(Array.isArray(a.context) && typeof a.read_id === "number");
+		assert.equal(pong.pong, true);
+		const kept = await c.request("insert", { gatherer: "g", properties: { channel: "ts1" }, events: [], lane: "records" });
+		assert.deepEqual(kept.rows, []);
+	} finally {
+		c.stop();
+	}
+});
+
+test("the plugin's client of now, typed", async () => {
+	const c = new Context();
+	try {
+		const a = await c.rewrite({ group: "g", properties: { channel: "ts2" }, events });
+		assert.equal(a.error, undefined, JSON.stringify(a));
+		assert.ok(Array.isArray(a.context) && typeof a.read_id === "number");
+		const opened = await c.open({ group: "g" });
+		assert.equal(opened.group, "g");
+		const none = await new Context(5000, "").rewrite({ group: "g", events });
+		assert.equal(none.error_kind, "unavailable");
+	} finally {
+		c.stop();
+	}
+});
+"""
+
+
+if __name__ == "__main__":
+    unittest.main()

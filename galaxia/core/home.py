@@ -17,7 +17,9 @@ what the platform keeps in the home is its own (application_layer/server/galaxia
     supervisor_socket(home) the supervisor's socket: run/supervisor.sock, or a temporary file where that is too long
     supervisor_token(home)  the owner's token, run/supervisor.token (the `galaxia` command's)
     supervisor_pid(home)    run/supervisor.pid
-    context_socket(home)    the context server's socket: run/context.sock, or a temporary file where too long
+    context_socket(home)    the context service's socket: run/context.sock, or a temporary file where too long
+    context_socket_named()  the context service's socket GALAXIA_CONTEXT_SOCKET names (CONTEXT_ENV), where it is the one
+                            of GALAXIA_HOME's home
     log_socket(home)        the log service's socket: run/log.sock, or a temporary file where too long
     agents_socket(home)     AgentAPI's, the agent service's: run/galaxia.sock, or a temporary file where too long
     agents_lock(home), agents_pid(home)   run/agents.lock, run/agents.pid: the agent service's, one a home
@@ -84,6 +86,21 @@ def supervisor_pid(home: str) -> str:
 
 def context_socket(home: str) -> str:
     return _socket(home, CONTEXT_SOCKET, "context")
+
+
+#: Where a process finds the home's context service (galaxia/agents/context/service.py): what the agent service sets,
+#: and what the processes it starts -- the hook relays, the harnesses and their plugins -- inherit.
+CONTEXT_ENV = "GALAXIA_CONTEXT_SOCKET"
+
+
+def context_socket_named(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """The context service's socket, where CONTEXT_ENV names it and it is the one of the home GALAXIA_HOME is in -- never
+    another's: a test run in an agent's shell, on a home of its own, never reaches the agent's; else None."""
+    env = os.environ if env is None else env
+    given, named = env.get(CONTEXT_ENV), env.get("GALAXIA_HOME")
+    if not given or not named:
+        return None
+    return given if given == context_socket(os.path.abspath(os.path.expanduser(named))) else None
 
 
 def log_socket(home: str) -> str:

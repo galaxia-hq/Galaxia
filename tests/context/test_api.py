@@ -52,7 +52,6 @@ class ApiTest(unittest.TestCase):
         saved = paths.TRACE_DIR
         try:
             paths.TRACE_DIR = os.path.join("/elsewhere", "groups")                # as the store's tests do
-            self.assertEqual(paths.worker_log("s"), "/elsewhere/agents/logs/groups/s/worker.log")
             self.assertEqual(paths.server_log("a/b"), "/elsewhere/agents/logs/groups/a_b/server.log")
         finally:
             paths.TRACE_DIR = saved

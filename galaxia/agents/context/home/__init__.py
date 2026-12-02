@@ -10,7 +10,9 @@ choice of one.
     <home>/groups/<name>.toml       a group's settings: its policy, that policy's options, its context sources
     <home>/log.db, agents/context.db  the log (every group's events) and the context side's own tables
     <home>/agents/logs/             the context side's logs: groups/<name>/server.log (what each request came to),
-                                    worker.log, the hook servers', llm/ (the context model's calls)
+                                    the hook servers', llm/ (the context model's calls); the context service's own,
+                                    its workers' and its jobs' are in <home>/logs/ (context.log, context-<n>.log,
+                                    jobs/context-<job>.log)
 
 The POLICIES: the built-in ones by name (proactive_context_manager), and the user's own the settings name:
 
@@ -150,8 +152,8 @@ LAYOUT = """\
 ├── hook_server/<port>.json         the proxies ag started (Claude Code, Codex)
 └── logs/
     ├── gatherers/<name>/server.log what each model call came to
-    ├── gatherers/<name>/worker.log the gatherer's background builds
-    ├── <harness>_server.log        each Gatherer server's own output
+    ├── context.log, context-<n>.log  the context service: its pool's front and each of its workers
+    ├── jobs/context-<job>.log      the policies' background jobs (builds, boundary checks)
     ├── hook_servers/<port>.log     each proxy's output
     └── llm/                        one JSON file per LLM call the policies make"""
 
@@ -221,6 +223,10 @@ class Home:
 
     def default_policy(self) -> str:
         return group_settings.default_policy(self.config())
+
+    def workers(self) -> int:
+        """[context] workers: the context service's pool (galaxia/agents/context/service.py)."""
+        return group_settings.workers(self.config())
 
     # ---- loading classes
 
@@ -364,11 +370,11 @@ class Home:
         tokenizer, and Jobs, to start background work (a worker that gets the
         same policy from this home). It imports nothing of the harness."""
         from galaxia.agents.context.interface import FORMAT as format
-        from galaxia.agents.context.worker.jobs import WorkerJobs
+        from galaxia.agents.context.jobs import PolicyJobs
         options = {**spec.options, **options}
         cls = self.policy_class(spec)
         offered = {"format": format, "llm": self.llm(), "options": options, "tokenizer": self.tokenizer(),
-                   "jobs": WorkerJobs("galaxia.agents.context.home:manager", [self.plugins], log=paths.worker_log)}
+                   "jobs": PolicyJobs("galaxia.agents.context.home:manager", [self.plugins])}
         try:
             params = inspect.signature(cls).parameters
         except (TypeError, ValueError) as exc:

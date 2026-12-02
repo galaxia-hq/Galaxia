@@ -10,8 +10,8 @@ platform -- each started again if it dies.
     stop(home, all)      the web server stopped -- its agents go on running in the supervisor -- or, with `all`,
                          everything: every agent ends
     restart(home, ...)   what is named started again on the code now on disk, the rest left running: the log service,
-                         the agent service (its agents go on, taken back as it starts), the context server, the hook
-                         servers, the web server (the default; `galaxia restart`, as update-platform.sh does) -- the
+                         the agent service (its agents go on, taken back as it starts), the context service (its
+                         pool's front and workers), the hook servers, the web server (the default; `galaxia restart`, as update-platform.sh does) -- the
                          log service started first wherever it does not run (an update from before it)
     status(home)         what runs
 
@@ -324,15 +324,36 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
                     code = 1
                     continue
                 say(f"the agent service runs again (pid {wire.running(home)}): its agents went on, taken back")
-            elif name in ("context", "hooks"):
-                names = [p["name"] for p in client.list() if _runs(p) and (
-                    p["name"] == "context" if name == "context" else (p.get("labels") or {}).get("kind") == "hook_server")]
+            elif name == "context":
+                if not context_service(client, home):
+                    code = 1
+            elif name == "hooks":
+                names = [p["name"] for p in client.list() if _runs(p) and
+                         (p.get("labels") or {}).get("kind") == "hook_server"]
                 for n in names:
                     client.restart(n)
                 say(f"restarted {', '.join(names) or 'nothing (none runs)'}")
     finally:
         client.close()
     return code
+
+
+def context_service(client, home: str) -> bool:
+    """The context service started again on the code now on disk (galaxia/agents/context/service.py): its pool's front
+    and workers stopped -- what they have read answered first; a call cut off goes out unmanaged, logged as a gap --
+    and the declared service started in their place (or in place of the context server of before step 22.2, whatever
+    its spec); waited for until it answers. Whether it does."""
+    from galaxia.agents.context import service as context
+    from galaxia.core.services import ensure, stop
+    declared = context.declared(home=home)
+    stop(declared, client)
+    got = ensure(declared, home, client)
+    if got.answers:
+        say(f"the context service runs again ({declared.pool.workers if declared.pool else 1} workers): "
+            f"{got.said or 'it answers'}")
+    else:
+        say(got.said)
+    return got.answers
 
 
 def status(home: str) -> Optional[Dict[str, object]]:

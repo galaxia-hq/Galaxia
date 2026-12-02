@@ -23,8 +23,8 @@ except ImportError:
     web = None
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve, Typed, Service, Requests  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths, schema  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager, ProactiveContextManagerConfig  # noqa: E402
@@ -223,6 +223,8 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = os.environ.get("GALAXIA_HOME")
         os.environ["GALAXIA_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
+        self.service = Service(self.home).start()                 # the context service the hook reaches
+        self.addCleanup(self.service.stop)
         self.tokens = [5000]
 
         async def upstream(request):
@@ -245,6 +247,7 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.client.close()
         await self.upstream.close()
+        self.service.stop()
         if self.saved is None:
             os.environ.pop("GALAXIA_HOME", None)
         else:
@@ -276,7 +279,7 @@ class HelpersTest(unittest.TestCase):
     def test_a_read_kept_on_the_request_is_reported_once_the_answer_is_back(self):
         sent = []
 
-        class Client:
+        class Client(Typed):
             async def request(self, op, body):
                 sent.append((op, body))
                 return {}
@@ -290,8 +293,8 @@ class HelpersTest(unittest.TestCase):
 
         req = Req()
         keep_read(req, "g", {"read_id": 3})
-        asyncio.run(report_measured(Clients(), req, 1234))
-        asyncio.run(report_measured(Clients(), req, None))            # no count: nothing sent
+        asyncio.run(report_measured(Requests(Clients()), req, 1234))
+        asyncio.run(report_measured(Requests(Clients()), req, None))            # no count: nothing sent
         self.assertEqual(sent, [("measured", {"gatherer": "g", "read_id": 3, "tokens": 1234})])
 
 

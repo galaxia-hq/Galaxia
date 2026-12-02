@@ -20,11 +20,11 @@ except ImportError:
     web = None
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve, Typed  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
 TOOLS = [{"name": "Bash", "input_schema": {"type": "object"}},
@@ -32,7 +32,7 @@ TOOLS = [{"name": "Bash", "input_schema": {"type": "object"}},
          {"name": "mcp__x__y", "defer_loading": True, "input_schema": {"type": "object"}}]
 
 
-class Client:
+class Client(Typed):
     """The server's stand-in: each rewrite a new read of the events, of `tokens` and `budget`."""
 
     def __init__(self, tokens, budget=1000):
@@ -83,7 +83,7 @@ class CountTest(unittest.IsolatedAsyncioTestCase):
 
     def hook(self, client, **options):
         options.setdefault("count", "check")                # the check alone: no counting after the call
-        return claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: client), log=lambda g, l: None,
+        return claude_ag.ClaudeHook(context=Requests(lambda gatherer: client), log=lambda g, l: None,
                                               **options)
 
     async def test_far_under_the_budget_nothing_is_counted(self):

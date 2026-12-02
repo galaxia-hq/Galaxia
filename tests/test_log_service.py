@@ -58,7 +58,7 @@ class AgThroughTheServiceTest(ServiceBase):
 
     def test_a_request_s_events_in_one_request_and_no_doorbell_for_them(self):
         from galaxia.agents.context import manager as ag_manager
-        from galaxia.agents.context.worker import Server
+        from context_lines import Server
         m = self.manager()
         rung, asked = [], []
         real = log_client.Client.call
@@ -85,7 +85,7 @@ class AgThroughTheServiceTest(ServiceBase):
             self.assertIn("p_channel", query.columns(conn, "_reads"))               # declared on each table
 
     def test_its_rewrite_while_the_service_is_down_is_an_error_built_from_nothing(self):
-        from galaxia.agents.context.worker import Server
+        from context_lines import Server
         m = self.manager()
         server = Server(lambda g: m)
         self._stop()

@@ -1,5 +1,6 @@
-"""The server's lanes (`galaxia.agents.context.worker.serve`): a session's requests answered one at a time, in
-the order they came; different sessions' side by side, so a read that waits holds up only its own."""
+"""The context service's lanes (galaxia/agents/context/ops.py's ContextLanes, in rpc's server): a session's requests
+answered one at a time, in the order they came; different sessions' side by side, so a read that waits holds up only
+its own -- asked as the clients of before ask (legacy.py's lines, in the test's process: context_lines.serve)."""
 
 import io
 import json
@@ -17,8 +18,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, REPO)
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import Server, serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import Server, serve  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths, schema  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 
@@ -115,7 +116,7 @@ class LanesTest(unittest.TestCase):
         release = threading.Event()
 
         class Records(StubServer):
-            def insert(self, gatherer, properties, events, manager=None):
+            def stored(self, gatherer, properties, events, manager=None):
                 self.handled.append((properties.get("channel"), "insert", [e["id"] for e in events]))
                 return {"rows": [], "last": None, "kept": []}
 
@@ -171,7 +172,7 @@ class LanesTest(unittest.TestCase):
         serve(server, [json.dumps(dict(read(c, n), id=n)) for n, c in enumerate("aabbc", 1)], out)   # linger: 60 s
         self.assertEqual(sorted(a["id"] for a in out.seen), [1, 2, 3, 4, 5])
         self.assertLess(time.monotonic() - began, WAIT)                    # lanes left idle do not linger on
-        self.assertEqual([t.name for t in threading.enumerate() if t.name.startswith("ag lane")], [])
+        self.assertEqual([t.name for t in threading.enumerate() if t.name.startswith("context-worker")], [])
 
     def test_requests_wait_while_the_gatherer_s_sessions_are_not_told_apart(self):
         """A new gatherer's requests run in one lane until its database says what tells its sessions
@@ -322,11 +323,11 @@ class GathererTest(unittest.TestCase):
     def test_sessions_write_and_read_one_gatherer_at_once(self):
         self.ask([{"op": "rewrite", "gatherer": "g", "properties": {"channel": "c0"},
                    "events": codex.to_events([self.user("start", 0)])}])            # the gatherer, made
-        lanes, answer = set(), Server.answer
+        lanes, stored = set(), Server.stored
 
-        def seen(server, request, *more):
-            lanes.add(threading.current_thread().name)
-            return answer(server, request, *more)
+        def seen(server, *args, **more):
+            lanes.add(threading.get_ident())
+            return stored(server, *args, **more)
         requests = []
         for turn in range(1, 6):
             for c in ("c1", "c2", "c3"):
@@ -339,11 +340,11 @@ class GathererTest(unittest.TestCase):
                          "properties": {"answer_id": f"{c}-{turn}"}}]},
                     {"op": "insert", **session, "events": [{"type": f"note_{c}", "id": f"n{turn}", "payload": turn}]},
                     {"op": "latest", **session, "n": 2}]
-        Server.answer = seen
+        Server.stored = seen
         try:
             answers = self.ask(requests)
         finally:
-            Server.answer = answer
+            Server.stored = stored
         self.assertEqual([a["id"] for a in answers], list(range(1, len(requests) + 1)))
         failed = [a for a in answers if a.get("error") or ("context" in a and a["context"] is None)]
         self.assertEqual(failed, [])                                             # no "database is locked"

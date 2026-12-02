@@ -20,8 +20,8 @@ except ImportError:
     web = None
 
 from galaxia.agents.context import home as ag_home  # noqa: E402
-from galaxia.agents.context.worker import serve  # noqa: E402
-from galaxia.agents.context.worker.__main__ import server_for  # noqa: E402
+from context_lines import serve, Service  # noqa: E402
+from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
 from galaxia.agents.context.calls.call_ag import preamble_of  # noqa: E402
@@ -95,6 +95,8 @@ class CodexProxyTest(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = os.environ.get("GALAXIA_HOME")
         os.environ["GALAXIA_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
+        self.service = Service(self.home).start()                 # the context service the hook reaches
+        self.addCleanup(self.service.stop)
 
         async def upstream(request):
             await request.read()
@@ -115,6 +117,7 @@ class CodexProxyTest(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.client.close()
         await self.upstream.close()
+        self.service.stop()
         if self.saved is None:
             os.environ.pop("GALAXIA_HOME", None)
         else:

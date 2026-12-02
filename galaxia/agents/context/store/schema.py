@@ -484,7 +484,7 @@ def connect(gatherer_id: str) -> sqlite3.Connection:
 # event of a request on every model call, so opening a connection (and re-running
 # the schema) each time would dominate its cost. Per thread, as a connection is
 # used by one thread at a time: the server answers each channel's requests on a
-# thread of its own, side by side (galaxia/agents/context/worker/).
+# thread of its own, side by side (galaxia/agents/context/ops.py's lanes).
 _LOCAL = threading.local()
 
 

@@ -23,6 +23,7 @@ from galaxia.agents.harnesses.hook_servers import config_part  # noqa: E402
 from galaxia.agents.harnesses.codex.launcher import Plan  # noqa: E402
 from galaxia.agents.harnesses import records, session_files  # noqa: E402
 from galaxia.agents.harnesses.session_files import SessionFiles  # noqa: E402
+from context_lines import Typed  # noqa: E402
 
 SESSION = "0e1d2c3b-0000-4000-8000-000000000009"
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d9"
@@ -32,7 +33,7 @@ def stamp(at=None):
     return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() if at is None else at))
 
 
-class Server:
+class Server(Typed):
     """The gatherer's server, as the hook sees it: each `insert` kept, each event once by its id -- the next `locked`
     inserts failing as a locked database fails them."""
 

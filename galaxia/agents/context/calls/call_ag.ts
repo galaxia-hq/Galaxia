@@ -1,15 +1,15 @@
 /**
  * One model call, for a harness whose plugin runs in Node or Bun:
- * the harness's messages through its adaptor and the context manager's
- * server, and back. Routing only -- it never looks inside a message: turning
+ * the harness's messages through its adaptor and the context service
+ * (reach.ts's Context), and back. Routing only -- it never looks inside a message: turning
  * messages into events and the context back into messages is the harness's
- * adaptor's (adaptor.ts); where the call belongs (gatherer, the properties of its
+ * adaptor's (adaptor.ts); where the call belongs (group, the properties of its
  * events -- e.g. { [CHANNEL]: session } -- working directory) is its plugin's.
  *
- *   const routed = await call_ag(server, { gatherer, properties: { [CHANNEL]: id }, cwd }, messages, adaptor);
+ *   const routed = await call_ag(context, { group, properties: { [CHANNEL]: id }, cwd }, messages, adaptor);
  *   routed.messages ?? messages      // null: send the harness's own
  *   routed.readId                    // the read; its count goes with the next call:
- *   await call_ag(server, where, next, adaptor, { read_id: routed.readId, tokens });
+ *   await call_ag(context, where, next, adaptor, { read_id: routed.readId, tokens });
  *
  * It holds the adaptor to what it declares: an event of a type not in its
  * `outputs`, or a property not in its `properties`, sends nothing (null), and
@@ -23,13 +23,14 @@
  * call_ag.py is the same in Python.
  */
 
-import type { Answer } from "../client/ag_client.ts";
 import type { ContextEntry, Event } from "../client/protocol.ts";
 import { randomUUID } from "node:crypto";
+import type { ContextClient, Inserted, Read } from "../../protocols/context_client.ts";
 import { type Adaptor, CHANNEL, CWD, declarations } from "./adaptor.ts";
 
-export type Where = { gatherer: string; properties: Record<string, string | number | null>; cwd?: string | null };
-export type Requester = { request(op: string, body?: Record<string, unknown>): Promise<Answer> };
+export type Where = { group: string; properties: Record<string, string | number | null>; cwd?: string | null };
+/** What a plugin asks of the context service (reach.ts's Context, or a test's): its answers never reject. */
+export type Requester = Pick<ContextClient, "rewrite" | "insert" | "open">;
 /** The provider's count of an earlier call's context: the read it came from, and the call's input tokens. */
 export type Measured = { read_id: number; tokens: number };
 /** What a harness sends besides its messages: its system prompt, its tool definitions, by name. */
@@ -62,13 +63,13 @@ export async function call_ag<M>(server: Requester, where: Where, messages: M[],
 	if (undeclared.length) {
 		return { messages: null, note: `adaptor ${declared.name} made events of types it does not declare (${undeclared.join(", ")})` };
 	}
-	const body: Record<string, unknown> = { ...where, events };
+	const body: Parameters<Requester["rewrite"]>[0] = { ...where, events };
 	if (!events.length) body.latest_types = [...declared.outputs];   // nothing new: answered from the newest stored event
 	if (measured) body.measured = measured;
 	if (limit && limit > 0) body.limit = Math.floor(limit);
 	const parts = (preamble || []).filter((p) => p && p.name && typeof p.text === "string" && p.text.trim());
 	if (parts.length) body.preamble = parts;
-	const answer = await server.request("rewrite", body);
+	const answer: Read = await server.rewrite(body).catch((err: Error) => ({ error: err.message }));
 	if (answer.error) return { messages: null, note: `server: ${answer.error}` };
 	const readId = typeof answer.read_id === "number" ? answer.read_id : undefined;
 	if (!Array.isArray(answer.context)) return { messages: null, note: String(answer.note ?? "no context") };
@@ -86,13 +87,13 @@ export async function call_ag<M>(server: Requester, where: Where, messages: M[],
 
 /**
  * Records of a session besides its conversation, as call_ag.py's ProxyHook records them (records.py): `events`, each
- * {type, id, payload, properties?}, inserted by the server (its `insert`) into the session's channel, in its lane for
+ * {type, id, payload, properties?}, inserted by the service (its `insert`) into the session's channel, in its lane for
  * records -- no read depends on them, so none waits behind a read. A note; it never throws.
  */
 export async function record(server: Requester, where: Where, events: Record<string, unknown>[]): Promise<string> {
 	if (!events.length) return "nothing recorded";
-	const body = { gatherer: where.gatherer, properties: { [CHANNEL]: where.properties[CHANNEL] ?? null }, events, lane: "records" };
-	const kept = await server.request("insert", body).catch((err: Error) => ({ error: err.message }) as Answer);
+	const body = { group: where.group, properties: { [CHANNEL]: where.properties[CHANNEL] ?? null }, events, lane: "records" };
+	const kept: Inserted = await server.insert(body).catch((err: Error) => ({ error: err.message }));
 	if (kept.error) return `server: ${kept.error}; nothing recorded`;
 	return `${events.length} recorded`;
 }

@@ -25,7 +25,7 @@ from galaxia.agents.context.policies.proactive_context_manager import ProactiveC
 from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests, Typed  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import PREAMBLE, Recording, ScriptedLLM, conversation, user  # noqa: E402
 import codex_items  # noqa: E402
@@ -129,7 +129,7 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual((verdict["new_task"], verdict["why"]), (False, "check failed: RuntimeError: the model is down"))
 
 
-class Server:
+class Server(Typed):
     def __init__(self):
         self.asked = []
 
@@ -165,7 +165,7 @@ class HookTest(unittest.TestCase):
         return asyncio.run(hook(req))
 
     def hook(self, server):
-        return claude_ag.ClaudeHook(ag_clients=AgClients(lambda g: server), log=lambda g, l: None)
+        return claude_ag.ClaudeHook(context=Requests(lambda g: server), log=lambda g, l: None)
 
     def test_the_compaction_call_asks_the_gatherer_to_build(self):
         server = Server()

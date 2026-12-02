@@ -60,7 +60,7 @@ HARNESSES_HEADER = """
 #: harness's own are its launcher's `environment`. The docs' tables are made from both.
 ENVIRONMENT = (
     ("GALAXIA_HOME", "", "~/.galaxia", "The home directory: settings, groups, logs."),
-    ("GALAXIA_PYTHON", "", "python3", "The Python that runs the context server. The Claude Code and Codex "
+    ("GALAXIA_PYTHON", "", "python3", "The Python that runs the context code's commands. The Claude Code and Codex "
                                  "proxies default to the Python they run in."),
     ("GALAXIA_LLM_MODEL", "", "[context.model] model", "The context model: the LLM the policies call."),
     ("GALAXIA_LLM_URL", "", "[context.model] api_base", "Where the context model's LiteLLM calls go."),
@@ -84,7 +84,7 @@ ENVIRONMENT = (
                                   "written."),
     ("GALAXIA_FIRST_PARTY_APPS", "", "", "A folder whose apps count as first party (tests)."),
     ("GALAXIA_LOG_SOCKET", "", "set by the supervisor", "The home's log service, which writes the log."),
-    ("GALAXIA_CONTEXT_SOCKET", "", "set by the supervisor", "The home's context server."),
+    ("GALAXIA_CONTEXT_SOCKET", "", "set by the agent service", "The home's context service."),
     ("GALAXIA_HOME_INDEX_CHECK", "", "", "1: every answer of the home's index compared with the database's (tests)."),
     ("GALAXIA_STUB_HARNESS", "", "", "Set: the stub stands in for every harness (tests, test homes); nothing real "
                                      "runs."),

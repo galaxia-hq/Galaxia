@@ -17,6 +17,7 @@ except ImportError:
     web = None
 
 from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from context_lines import Service  # noqa: E402
 from joined import joined  # noqa: E402
 
 if web is not None:
@@ -38,6 +39,8 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = os.environ.get("GALAXIA_HOME")
         os.environ["GALAXIA_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
+        self.service = Service(self.home).start()                 # the context service the hook reaches
+        self.addCleanup(self.service.stop)
 
         async def upstream(request):
             await request.read()
@@ -61,6 +64,7 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
         for client in self.hooks:
             await client.close()
         await self.upstream.close()
+        self.service.stop()
         if self.saved is None:
             os.environ.pop("GALAXIA_HOME", None)
         else:

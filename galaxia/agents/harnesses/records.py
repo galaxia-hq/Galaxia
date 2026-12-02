@@ -134,14 +134,18 @@ async def record(client, group: str, channel: str, events: List[dict],
 
 async def _insert(client, group: str, channel: str, events: List[dict], beside: bool) -> Tuple[Optional[dict],
                                                                                                Optional[str]]:
-    """(the server's answer, None) -- or (None, why it failed); never raises."""
-    request = {"gatherer": group, "properties": {CHANNEL: channel}, "events": events}
+    """(the service's answer, None) -- or (None, why it failed: an rpc error's kind after its words, in brackets);
+    never raises."""
     try:
-        got = await client.request("insert", {**request, "lane": RECORDS_LANE} if beside else request)
+        got = await client.insert(group=group, events=events, properties={CHANNEL: channel},
+                                  lane=RECORDS_LANE if beside else None)
     except Exception as exc:  # noqa: BLE001 - a lost record never holds up a call
         got = {"error": repr(exc)}
     if not isinstance(got, dict) or got.get("error"):
-        return None, str(got.get("error") if isinstance(got, dict) else got)
+        if not isinstance(got, dict):
+            return None, str(got)
+        kind = got.get("error_kind")
+        return None, str(got.get("error")) + (f" ({kind})" if kind else "")
     return got, None
 
 
@@ -149,11 +153,10 @@ def _types(events: List[dict]) -> str:
     return ", ".join(sorted({str(e.get("type")) for e in events}))
 
 
-#: What an insert's error says when it may pass if tried again: the database locked past the server's wait (another
-#: writer held it), or the server gone, not answering, or starting again (ag_client.py's). A request the server
-#: refuses (no events, no group) fails the same each time.
-PASSING = ("database is locked", "database is busy", "server gone", "no answer in", "server exited",
-           "server failed to start")
+#: What an insert's error says when it may pass if tried again: the database locked past the service's wait (another
+#: writer held it), or the service gone, not answering, or starting again (reach.py's rpc errors of these kinds). A
+#: request the service refuses (no events, no group) fails the same each time.
+PASSING = ("database is locked", "database is busy", "(lost)", "(timeout)", "(unavailable)", "no answer in")
 RETRY_SECONDS = 1.0         # an insert failed: tried again no sooner
 SLOW_SECONDS = 2.0          # an insert that took this long (its lane busy, the database's write lock held): logged
 GIVE_UP_SECONDS = 600.0     # failing this long: what waits dropped, said in the log
@@ -185,14 +188,14 @@ class Outbox:
     Each event is stored once however often it is sent: by its id.
 
     Args:
-        ag_clients: the server client per group.
+        context: the context service (reach.py's Context: one for every group).
         log: (group, line) -> None.
     """
 
     BATCH = 200
 
-    def __init__(self, ag_clients, log: Optional[Callable[[str, str], None]] = None):
-        self.ag_clients, self.log = ag_clients, log
+    def __init__(self, context, log: Optional[Callable[[str, str], None]] = None):
+        self.context, self.log = context, log
         self.lines: Dict[Tuple[str, str, bool], _Line] = {}
 
     async def record(self, group: str, channel: str, events: List[dict], beside: bool = False) -> Optional[dict]:
@@ -210,7 +213,7 @@ class Outbox:
                 line.waiting += events
                 return None
             begun = time.monotonic()
-            got, error = await _insert(self.ag_clients.client(group), group, channel, events, beside)
+            got, error = await _insert(self.context, group, channel, events, beside)
             done = time.monotonic()
             if error is None and done - asked >= SLOW_SECONDS:     # what held it up shows: the channel's inserts
                 self._log(group, f"[{channel}] {_types(events)} stored after {done - asked:.1f} s "   # before it,
@@ -239,7 +242,7 @@ class Outbox:
             while line.waiting:
                 batch = line.waiting[:self.BATCH]
                 async with line.lock:
-                    _, error = await _insert(self.ag_clients.client(group), group, channel, batch, beside)
+                    _, error = await _insert(self.context, group, channel, batch, beside)
                 if error is not None and passing(error):
                     line.error = error
                     break                          # tried again later

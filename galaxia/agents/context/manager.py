@@ -431,26 +431,6 @@ class Manager(ContextManager):
             return []
         return store.uncounted(self._conn(gatherer_id), properties, event_ids)
 
-    def insert_at(self, gatherer_id: str, events: List[Event], times: List[Optional[str]]) -> None:
-        """Not part of the interface: `events` stored in one transaction, each at its time (`times`, UTC, ISO; None:
-        now) -- what happened before they were recorded as events, copied in once (`store.insert_many`: one stored
-        already skipped). The context sources are not asked."""
-        if events:
-            store.insert_many(self._conn(gatherer_id), events, self.tokenizer, times, tag={"gatherer": gatherer_id})
-            if not self.remote:
-                notify(gatherer_id, "events", None)
-
-    def old_tables(self, gatherer_id: str, by: Optional[str] = None, types=(), first: int = 0) -> dict:
-        """Not part of the interface: what an older file's tables kept that are no longer kept (`store.old_tables`),
-        for the harness side to copy into events once; {} with no database."""
-        if not os.path.exists(db_path(gatherer_id)):
-            return {}
-        return store.old_tables(self._conn(gatherer_id), by, types, first)
-
-    def mark_migrated(self, gatherer_id: str, name: str) -> None:
-        """Not part of the interface: that the one-time copy `name` was made (`store.mark_migrated`)."""
-        store.mark_migrated(self._conn(gatherer_id), name)
-
     def bulk_load(self, gatherer_id: str, events, *, properties: Optional[dict] = None):
         """Not part of the interface: store a whole recorded history in one
         transaction (`store.insert_many`: duplicates skipped, nothing stored

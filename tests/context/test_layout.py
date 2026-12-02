@@ -1,8 +1,9 @@
 """The parts stay apart.
 
   * The harness side -- each harness's folder, `galaxia/agents/harnesses/<folder>/`, and `ag/integrations/tools/`,
-    what every harness uses -- reaches the context manager only through its server, over stdio, and the context
-    manager (`ag_harness/`) knows nothing of any harness but what the harnesses' classes say of themselves.
+    what every harness uses -- reaches the context manager only through its service (galaxia/agents/protocols/
+    context.json's generated clients), and the context manager (`ag_harness/`) knows nothing of any harness but what
+    the harnesses' classes say of themselves.
   * `galaxia/agents/harnesses/` holds one folder per harness, the stub's, and what they share; each harness's folder
     its class (__init__.py), its plugin's parts (info.py, files.py, launcher.py, calls.py, and for one whose rules
     are here transcript.py, record.py, terminal.py: step 20c), its mark, and the
@@ -59,6 +60,10 @@ EXT = {"codex": ".py", "pi": ".ts", "opencode": ".ts", "claude": ".py", "antigra
 TOOLS_CONNECTION = os.path.join(REPO, T_DIR, "client") + os.sep
 TOOLS_ORCHESTRATOR = os.path.join(REPO, T_DIR, "calls") + os.sep
 CATALOG_COPY = os.path.join(REPO, H_DIR, "event_types.gen.ts")    # the agent layer's event types, generated
+#: The context service's interface and its generated clients (step 22.2), and the request protocol's TypeScript client
+#: they are over: what the harness side's TypeScript may import beside its own.
+CONTRACT = os.path.join(REPO, "galaxia", "agents", "protocols") + os.sep
+RPC = os.path.join(REPO, "galaxia", "utils", "rpc") + os.sep
 
 
 #: ag's packages, by the names these rules have for them, and where each is since step 21: the context side's parts
@@ -67,14 +72,17 @@ CTX = os.path.join("galaxia", "agents", "context")
 AG_PACKAGES = {
     "ag_interface": (os.path.join(CTX, "interface"),),
     "ag_policies": (os.path.join(CTX, "policies"),),
-    "ag_tools": (os.path.join(CTX, "llm"), os.path.join(CTX, "tokenizers"), os.path.join(CTX, "worker", "jobs.py"),
+    "ag_tools": (os.path.join(CTX, "llm"), os.path.join(CTX, "tokenizers"), os.path.join(CTX, "jobs.py"),
                  os.path.join(CTX, "imports.py"), os.path.join(CTX, "diagnostics.py"), os.path.join(CTX, "feed.py")),
     "ag_harness": (os.path.join(CTX, "manager.py"), os.path.join(CTX, "worker"), os.path.join(CTX, "store"),
-                   os.path.join(CTX, "home")),
+                   os.path.join(CTX, "home"), os.path.join(CTX, "ops.py"), os.path.join(CTX, "legacy.py"),
+                   os.path.join(CTX, "server.py")),
+    # (service.py, the context service's declaration -- what a hook relay with none named ensures, calls/reach.py --
+    # and history.py, its read log read back by agent, are of none of these)
     "integrations": (os.path.join(CTX, "calls"), os.path.join(CTX, "client"), os.path.join(CTX, "hook_server")),
     "cli": (os.path.join("galaxia", "cli"),),
 }
-#: Modules, by the same names (longest first: worker/jobs.py is ag_tools', worker/ ag_harness's).
+#: Modules, by the same names (longest first).
 MODULES = sorted(((p[:-3] if p.endswith(".py") else p).replace(os.sep, "."), name)
                  for name, places in AG_PACKAGES.items() for p in places)
 MODULES.sort(key=lambda x: len(x[0]), reverse=True)
@@ -226,7 +234,7 @@ class SidesTest(unittest.TestCase):
             self.assertEqual(set(python_imports(path)) & set(AG_SIDE), set(), rel(path))
 
     def test_the_harness_side_s_typescript_stays_on_the_harness_side(self):
-        inside = (os.path.join(REPO, T_DIR) + os.sep, os.path.join(REPO, H_DIR) + os.sep)
+        inside = (os.path.join(REPO, T_DIR) + os.sep, os.path.join(REPO, H_DIR) + os.sep, CONTRACT, RPC)
         for path in self.harness_side(".ts"):
             for _names, target in ts_relative(path):
                 self.assertTrue(target.startswith(inside), f"{rel(path)} imports {target}")
@@ -255,10 +263,18 @@ class SidesTest(unittest.TestCase):
                 self.assertNotRegex(source, rf"\bimport\s+{harness}\b|from\s+(?!openai_codex\b)\S*{harness}\S*\s+import",
                                     rel(path))
 
-    def test_every_harness_speaks_to_the_same_server(self):
-        server = "galaxia.agents.context.worker"
-        for client in ("ag_client.ts", "ag_client.py"):
-            self.assertIn(f'"-m", "{server}"', open(os.path.join(REPO, T_DIR, "client", client)).read())
+    def test_every_harness_speaks_to_the_same_service(self):
+        """The home's context service (step 22.2), through the generated clients of its interface
+        (galaxia/agents/protocols/context.json): the hooks' calls/reach.py, the plugins' calls/reach.ts."""
+        for reach, generated in (("reach.py", "from galaxia.agents.protocols import context_client"),
+                                 ("reach.ts", '"../../protocols/context_client.ts"')):
+            self.assertIn(generated, open(os.path.join(REPO, T_DIR, "calls", reach), encoding="utf-8").read())
+        for harness in HARNESSES:
+            if EXT[harness] == ".py":
+                self.assertIn("Context()", open(part(harness, "hook.py"), encoding="utf-8").read(), harness)
+            else:
+                self.assertIn("new Context(", open(part(harness, "context_manager.ts"), encoding="utf-8").read(),
+                              harness)
 
 
 class FoldersTest(unittest.TestCase):
@@ -291,7 +307,7 @@ class FoldersTest(unittest.TestCase):
             self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level > 1], rel(path))
         for path in files("integrations", ".ts"):
             for _names, target in ts_relative(path):
-                self.assertTrue(target.startswith(os.path.join(REPO, T_DIR) + os.sep),
+                self.assertTrue(target.startswith((os.path.join(REPO, T_DIR) + os.sep, CONTRACT, RPC)),
                                 f"{rel(path)} imports {target}")
 
 

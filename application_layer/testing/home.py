@@ -106,24 +106,23 @@ def add_group(group: str, actors: Sequence[Actor], cwd: str) -> None:
 def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     """Group `group` made in the home pointed at, and its actors stored through the calls ag's hooks make, the clock
     held at AT."""
-    from galaxia.agents.context.worker import serve
-    from galaxia.agents.context.worker.__main__ import server_for
+    from galaxia.agents.context import service
     from galaxia.agents.context.store import paths
     from galaxia.agents.harnesses import records
+    from galaxia.core.services.process import Started
 
     from galaxia.agents.context import home as ag_home
     os.makedirs(paths.TRACE_DIR, exist_ok=True)
     ag_home.write_whole(ag_home.group_file(os.path.join(paths.TRACE_DIR, group)), 'policy = "proactive_context_manager"\n')
-    server = server_for()
-    ids = itertools.count(1)
+    ops = service.make(Started(paths.HOME, "", None), own=False)     # the context service's ops, in this process
 
     def ask(request):
-        out = io.StringIO()
-        serve(server, [json.dumps(dict(request, id=next(ids)))], out)
-        got = [json.loads(line) for line in out.getvalue().splitlines()]
-        if not got or "error" in got[0]:
-            raise RuntimeError(f"{request.get('op')}: {got}")
-        return got[0]
+        args = dict(request)
+        op, args["group"] = args.pop("op"), args.pop("gatherer")
+        got = getattr(ops, op)(**args)
+        if "error" in got:
+            raise RuntimeError(f"{op}: {got}")
+        return got
 
     clock = itertools.count()
 

@@ -30,7 +30,7 @@ from galaxia.utils.terminal.screen import Screen  # noqa: E402
 from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
 from galaxia.agents.harnesses.claude import launcher as launch  # noqa: E402
 from galaxia.agents.harnesses.hook_servers import HookServers  # noqa: E402
-from galaxia.agents.context.calls.ag_clients import AgClients  # noqa: E402
+from context_lines import Requests, Typed  # noqa: E402
 from galaxia.agents.context.hook_server.hook_server import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
@@ -218,7 +218,7 @@ class LauncherTest(unittest.TestCase):
         self.assertNotIn("--settings", self.launched(permission_hook=False).argv)
 
 
-class FakeClient:
+class FakeClient(Typed):
     def __init__(self):
         self.records = []
 
@@ -244,7 +244,7 @@ class HookTest(unittest.TestCase):
 
     def setUp(self):
         self.client = FakeClient()
-        self.hook = claude_ag.ClaudeHook(ag_clients=AgClients(lambda gatherer: self.client), log=lambda g, l: None)
+        self.hook = claude_ag.ClaudeHook(context=Requests(lambda gatherer: self.client), log=lambda g, l: None)
 
     def run_all(self, *requests):
         async def go():

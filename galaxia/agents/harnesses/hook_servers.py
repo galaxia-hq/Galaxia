@@ -12,7 +12,7 @@ neither found nor stopped here.
 Where this process holds its processes through the supervisor (the agent service: galaxia/core/clients/supervisor.py's
 `current`), a hook server is the supervisor's (its record's `supervised`, its name there): started again if it dies --
 writing its own pid into its record as it starts (GALAXIA_HOOK_RECORD) -- found while its port answers, and stopped
-through the supervisor alone. Its clients reach the home's context server (GALAXIA_CONTEXT_SOCKET, in what it runs in).
+through the supervisor alone. Its hooks reach the home's context service (GALAXIA_CONTEXT_SOCKET, in what it runs in).
 """
 
 import base64
