@@ -20,7 +20,7 @@ import asyncio
 import json
 import re
 import socket
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 PROTOCOL = 1                    # the frames' and the built-in ops' version: the hello's "protocol", the same both sides
 HEADER_LIMIT = 1 << 16          # the longest header line
@@ -68,12 +68,13 @@ def loads(body: bytes) -> Any:
 
 _PLAIN = re.compile(r"[A-Za-z0-9_.:/@+-]*")      # text a JSON string holds as it is (no quote, backslash, control)
 _ENCODER = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"))
+_type_of = cast(Callable[[Any], Any], type)       # (a value's exact type, any)
 _DECODER = json.JSONDecoder()
 
 
 def _value(value: Any) -> Optional[str]:
     """A header's value as JSON, where it is one written without the encoder (most are): None for any other."""
-    kind = type(value)
+    kind = _type_of(value)
     if kind is int:
         return str(value)
     if kind is str and _PLAIN.fullmatch(value):
