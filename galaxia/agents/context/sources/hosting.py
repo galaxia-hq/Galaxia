@@ -26,7 +26,6 @@ import json
 import os
 import secrets
 import socket
-import sys
 import threading
 import time
 from collections import deque

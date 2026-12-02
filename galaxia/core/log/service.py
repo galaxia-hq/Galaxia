@@ -525,31 +525,42 @@ def _words(exc: BaseException) -> str:
 
 
 class Handlers:
-    """log.json's ops, answered by the service (rpc's handlers: each a method, its arguments by name). A refusal, or
-    a write that failed, is the error kind `refused`, its words the service's."""
-
-    WAIT = 600.0                    # how long a write waits for its commit (its writer's own wait is shorter)
+    """log.json's ops, answered by the service (rpc's handlers: each a method, its arguments by name). A write is
+    "inline" (log.json): queued on its database as its connection's reading thread reads it, and answered later, by
+    the thread that commits it -- no thread waiting between. A refusal, or a write that failed, is the error kind
+    `refused`, its words the service's."""
 
     def __init__(self, service: Service):
         self.service = service
 
     def _write(self, op: str, req: Dict[str, Any]) -> Any:
+        request = rpc.current()
+        if request is None:                             # (called in this process: waited for)
+            return self._waited(op, req)
+
+        def reply(result: dict) -> None:
+            if "error" in result:
+                request.fail(rpc.Refused(str(result["error"])))
+            else:
+                request.answer(result)
+        try:
+            self.service.submit(op, req, reply)
+        except Exception as exc:  # noqa: BLE001 - said as the service of before said it
+            raise rpc.Refused(_words(exc)) from None
+        return request.later()
+
+    def _waited(self, op: str, req: Dict[str, Any]) -> Any:
         done = threading.Event()
         answer: List[dict] = []
 
         def reply(result: dict) -> None:
             answer.append(result)
             done.set()
-        try:
-            self.service.submit(op, req, reply)
-        except Exception as exc:  # noqa: BLE001 - said as the service of before said it
-            raise rpc.Refused(_words(exc)) from None
-        if not done.wait(self.WAIT):
-            raise rpc.Unavailable(f"{op} not committed in {self.WAIT:g} s")
-        got = answer[0]
-        if "error" in got:
-            raise rpc.Refused(str(got["error"]))
-        return got
+        self.service.submit(op, req, reply)
+        done.wait()
+        if "error" in answer[0]:
+            raise rpc.Refused(str(answer[0]["error"]))
+        return answer[0]
 
     def open(self, db: str, create: bool = False) -> Any:
         return self._write("open", {"db": db, "create": create})

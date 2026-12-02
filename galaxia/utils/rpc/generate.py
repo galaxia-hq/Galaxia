@@ -222,6 +222,8 @@ def _field_default(f: Mapping[str, Any], types: Mapping[str, Any], frozen: bool)
             return f" = field(default_factory={kind})"
         if value:
             raise ValueError(f"a map's default is empty ({f['name']})")
+        if record is not None and "fields" in record:                # (a record of JSON as it comes, empty)
+            return f" = field(default_factory=lambda: cast({kind}, {{}}))"
         return " = field(default_factory=new_dict)"
     if isinstance(value, str) and isinstance(kind, str) and "enum" in types.get(kind, {}) \
             and types[kind].get("class"):

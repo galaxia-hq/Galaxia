@@ -11,7 +11,7 @@ galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail
 
 import enum
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, Type, Union
+from typing import Any, ClassVar, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, Type, Union, cast
 
 try:
     from typing_extensions import NotRequired, TypedDict
@@ -503,7 +503,7 @@ class Event(Base):
     call, result or note, ...}; none for a record, or where not read (`app_events`)"""
     cut: List[Cut] = field(default_factory=new_list)
     """where `events` cut its bodies to a preview: fetched whole by `event_body`"""
-    reading: Reading = field(default_factory=new_dict)
+    reading: Reading = field(default_factory=lambda: cast(Reading, {}))
     """what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags,
     changed, trees} (readings.py's touch_reading); {} for none"""
 
@@ -1542,7 +1542,7 @@ class AppEvent(Base):
     call, result or note, ...}; none for a record, or where not read (`app_events`)"""
     cut: List[Cut] = field(default_factory=new_list)
     """where `events` cut its bodies to a preview: fetched whole by `event_body`"""
-    reading: Reading = field(default_factory=new_dict)
+    reading: Reading = field(default_factory=lambda: cast(Reading, {}))
     """what the agent layer reads of a record beside its payload, asked for with `events`' `cwd`: a file touch's {ags,
     changed, trees} (readings.py's touch_reading); {} for none"""
 

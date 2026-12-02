@@ -36,6 +36,8 @@ whose type expressions it takes as they are. Standard library only.
           "callers"?: ["<kind>"],       who may make it (none: every caller)
           "served"?: false              declared, not served yet: answered Invalid by the server itself (no handler),
                                         left out of the generated clients
+          "inline"?: true               answered on its connection's reading thread, as it is read: a handler that
+                                        never waits (server.py, "Inline and later")
       }},
       "callbacks"?: {"<service>": {"doc", "ops": {"<name>": {...}}}}
                                         what the server asks of its client (calls back, over the client's connection:
@@ -104,6 +106,7 @@ class Op:
     callers: Optional[Tuple[str, ...]] = None
     served: bool = True
     group: str = ""
+    inline: bool = False
 
     def param(self, name: str) -> Optional[Param]:
         return next((p for p in self.params if p.name == name), None)
@@ -151,8 +154,10 @@ class Interface:
         self.callers = dict(self.data.get("callers") or {})
         self.errors = dict(self.data.get("errors") or {})
         self.ops = {name: _op(name, spec) for name, spec in self.data["ops"].items()}
-        self.callbacks = {service: {name: _op(name, spec) for name, spec in (given.get("ops") or {}).items()}
-                          for service, given in (self.data.get("callbacks") or {}).items()}
+        given_callbacks = cast(Dict[str, Dict[str, Any]], self.data.get("callbacks") or {})
+        self.callbacks = {service: {name: _op(name, spec)
+                                    for name, spec in cast(Dict[str, Any], given.get("ops") or {}).items()}
+                          for service, given in given_callbacks.items()}
 
     @classmethod
     def load(cls, path: str) -> "Interface":
@@ -202,7 +207,7 @@ def _op(name: str, spec: Mapping[str, Any]) -> Op:
     return Op(name, str(spec.get("doc") or ""), params, spec.get("returns", "null"), bool(spec.get("feed")),
               bool(spec.get("tell")), spec.get("ordered", True) is not False, spec.get("key"), spec.get("lane"),
               tuple(spec.get("errors") or ()), tuple(callers) if callers is not None else None,
-              spec.get("served", True) is not False, str(spec.get("group") or ""))
+              spec.get("served", True) is not False, str(spec.get("group") or ""), bool(spec.get("inline")))
 
 
 # -------------------------------------------------------------------------------------------- the data's own check
@@ -280,6 +285,8 @@ def _op_faults(where: str, name: str, spec: Any, types: Dict[str, Any], callers:
     out += [f"{where} returns: {f}" for f in _expr_faults(spec.get("returns", "null"), types)]
     if spec.get("feed") and spec.get("tell"):
         out.append(f"{where}: a feed or a tell, not both")
+    if spec.get("inline") and spec.get("feed"):
+        out.append(f"{where}: inline, a feed: a feed's items wait")
     for header in ("key", "lane"):
         if header in spec and spec[header] not in seen:
             out.append(f"{where}: its {header} names no parameter of its")

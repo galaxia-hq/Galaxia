@@ -40,6 +40,11 @@ hello saying {"relay": true}: a server made with `relays=True` takes each reques
 what the front's own client said in its hello), as its `caller` makes it of a hello saying so; a server made without
 takes a relay's caller from its hello, as any connection's.
 
+INLINE AND LATER. An op declared `"inline": true` runs on its connection's reading thread, as it is read, in no lane:
+for a handler that never waits -- it hands its work on, and returns `current().later()`; whoever does the work answers
+the request (`Request.answer`, `Request.fail`) from its own thread. A log service's write: queued for the commit that
+takes it, answered by the thread that commits, no thread between (one handed a request and waiting on another).
+
 HANGING UP. A request is told when its client is no longer there for its answer -- the connection closed, or the
 request cancelled ({"cancel": id}) -- by `stopped()` turning true; it runs on regardless (a write still made), its
 answer dropped. A feed ends at its next item once stopped. Every request but a tell is answered by exactly one last
@@ -74,6 +79,14 @@ Caller = Callable[[Dict[str, Any], Link], Optional[str]]
 _local = threading.local()
 
 
+class _Later:
+    def __repr__(self) -> str:
+        return "LATER"
+
+
+LATER: Any = _Later()           # what a handler returns whose request is answered later (Request.later)
+
+
 def current() -> Optional["Request"]:
     """The request being answered on this thread, if one is."""
     return getattr(_local, "request", None)
@@ -91,7 +104,7 @@ class Request:
     """One request read: its header, its body, and what the server knows of it (module doc)."""
 
     __slots__ = ("id", "op", "key", "lane", "header", "body", "link", "caller", "tell", "read", "_args", "_stop",
-                 "why")
+                 "why", "_answerer", "_later")
 
     def __init__(self, link: Link, header: Header, body: bytes, caller: Optional[str] = None):
         self.id: Any = header.get("id")
@@ -104,7 +117,27 @@ class Request:
         self._args: Any = None
         self._stop = threading.Event()
         self.why = ""
+        self._answerer: Optional["Answerer"] = None
+        self._later = False
 
+    def later(self) -> Any:
+        """This request answered later, by `answer` or `fail` -- from any thread: its handler returns what this
+        returns (LATER), and its thread goes on to other work. For a handler that hands its work on (a log service's
+        write, queued for the commit that takes it) rather than waiting for it."""
+        self._later = True
+        return LATER
+
+    def answer(self, value: Any) -> None:
+        """Its answer, `value`, sent now (a request answered `later`)."""
+        answerer = self._answerer
+        if answerer is not None:
+            answerer.answered(self, value)
+
+    def fail(self, exc: BaseException) -> None:
+        """Its error sent now (a request answered `later`)."""
+        answerer = self._answerer
+        if answerer is not None:
+            answerer.failed(self, exc)
     @property
     def args(self) -> Any:
         """Its body's value (an object, for an op's arguments), parsed once. Invalid: not JSON."""
@@ -404,9 +437,28 @@ class Answerer:
         if self.done is not None:
             self.done(request)
 
+    def answered(self, request: Request, value: Any) -> None:
+        """A request answered `later` (Request.answer): its value sent, it done."""
+        try:
+            self.send(request, {"id": request.id}, frames.dumps(value) if value is not None else b"")
+        except Exception as exc:  # noqa: BLE001 - not JSON: its error instead
+            self.send(request, {"id": request.id, **failure(exc)})
+        finally:
+            if self.done is not None:
+                self.done(request)
+
+    def failed(self, request: Request, exc: BaseException) -> None:
+        """A request answered `later` failed (Request.fail): its error sent, it done."""
+        try:
+            self.send(request, {"id": request.id, **failure(exc)})
+        finally:
+            if self.done is not None:
+                self.done(request)
+
     def run(self, request: Request) -> None:
-        """`request` answered (never raises)."""
+        """`request` answered (never raises) -- or, its handler having said so (`Request.later`), left to be."""
         _local.request = request
+        request._answerer = self  # pyright: ignore[reportPrivateUsage] - (its own: what answers it later)
         try:
             op = self.op(request.op)
             fn = self.handlers.get(request.op)
@@ -421,6 +473,8 @@ class Answerer:
             elif not isinstance(args, dict):
                 raise Invalid(f"{request.op}: its arguments are an object")
             value = fn(**cast(Dict[str, Any], args))
+            if value is LATER and request._later:  # pyright: ignore[reportPrivateUsage]
+                return
             feed = op.feed if op is not None else isinstance(value, collections.abc.Iterator)
             if request.tell:
                 if feed:
@@ -440,7 +494,7 @@ class Answerer:
             self.send(request, {"id": request.id, **failure(exc)})
         finally:
             _local.request = None
-            if self.done is not None:
+            if self.done is not None and not request._later:  # pyright: ignore[reportPrivateUsage]
                 self.done(request)
 
     def _feed(self, request: Request, items: Any, op: Optional[Op]) -> None:
@@ -497,6 +551,9 @@ class Server:
                  name: str = "rpc"):
         self.path, self.interface, self.name, self.relays = path, interface, name, relays
         self.answerer = Answerer(interface, handlers, check_answers, done=self._done, check_args=check_args)
+        #: the ops answered on their connection's reading thread, in the order read (the interface's "inline": a
+        #: handler that never waits -- it hands its work on, its request answered `later`)
+        self.inline: Set[str] = {n for n, o in interface.ops.items() if o.inline} if interface is not None else set()
         self.caller = caller or default_caller(interface)
         self.extra = dict(hello or {})
         self.body_limit, self.max_connections = body_limit, max_connections
@@ -655,6 +712,9 @@ class Server:
         self.stats["requests"] += 1
         if link.closed.is_set():
             request.stop("hung up")
+        if op in self.inline:
+            self.answerer.run(request)              # (on this connection's reading thread: its handler never waits)
+            return
         self.lanes.submit(request)
 
     def _hello(self, link: Link, rid: Any, body: bytes) -> None:

@@ -20,9 +20,12 @@ own. Standard library, galaxia.core and galaxia.utils alone.
 import os
 import threading
 import time
-from typing import Any, Callable, Dict, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from galaxia.utils import rpc
+from galaxia.utils.rpc import frames
+from galaxia.utils.rpc.client import open_socket
+from galaxia.utils.rpc.link import Link
 
 ENV = "GALAXIA_LOG_SOCKET"
 CONNECT_WAIT = 0.5          # how long a connect may take: a service down is told at once, never waited for
@@ -88,13 +91,14 @@ def shared(path: str) -> Client:
 
 
 class Feed:
-    """`follow`'s: a thread on a connection of its own, each change told as it comes (module doc)."""
+    """`follow`'s: a connection of its own, each change told as it comes -- on the connection's own reading thread, as
+    the frame is read, no thread between (module doc)."""
 
     def __init__(self, path: str, on_change: Callable[[Dict[str, Any]], None], on_lost: Callable[[str], None],
                  again: float = 0.5):
         self.path, self.on_change, self.on_lost, self.again = path, on_change, on_lost, again
         self.closed = threading.Event()
-        self.client: Optional[rpc.Client] = None
+        self.link: Optional[Link] = None
         self.following = threading.Event()             # set while it follows
         self.thread = threading.Thread(target=self._run, name="log-follow", daemon=True)
         self.thread.start()
@@ -103,28 +107,51 @@ class Feed:
         if not os.path.exists(self.path):
             return f"the log service does not answer at {self.path}: no socket"
         try:
-            client = rpc.Client(self.path, interface=INTERFACE, version=VERSION, timeout=None,
-                                connect_wait=CONNECT_WAIT, reconnect=False, name="log-follow")
+            sock = open_socket(self.path, CONNECT_WAIT)
         except rpc.Error as exc:
             return f"the log service does not answer at {self.path}: {exc.message}"
-        self.client = client
-        try:
-            if self.closed.is_set():
-                return "closed"
-            feed = client.feed("follow")
-            self.following.set()
-            for change in feed:
+        ended = threading.Event()
+        why: List[str] = []
+        state = {"hello": 0, "follow": 0}
+
+        def answered(link: Link, header: Dict[str, Any], body: bytes) -> None:
+            rid = header.get("id")
+            if rid == state["hello"]:
+                if "error" in header:
+                    why.append(str(header.get("message") or header["error"]))
+                    link.close("refused")
+                    return
+                state["follow"] = link.ask("follow", b"").id
+                return
+            if rid != state["follow"]:
+                return
+            if header.get("item"):
                 try:
-                    self.on_change(change)
+                    self.on_change(frames.loads(body))
                 except Exception:  # noqa: BLE001 - one change's trouble never ends the feed
                     pass
-            return "the log service ended the feed"
+            elif header.get("feed"):
+                self.following.set()
+            else:                                       # its end, or an error
+                why.append(str(header.get("message") or "the log service ended the feed"))
+                link.close("ended")
+
+        link = Link(sock, answers=answered, closed=lambda _: ended.set(), name="log-follow")
+        self.link = link
+        try:
+            link.start()
+            state["hello"] = link.ask("hello", frames.dumps({"protocol": frames.PROTOCOL, "interface": INTERFACE,
+                                                             "version": VERSION})).id
+            if self.closed.is_set():
+                return "closed"
+            ended.wait()
+            return why[0] if why else link.why or "the log service ended the feed"
         except rpc.Error as exc:
             return exc.message or exc.kind
         finally:
             self.following.clear()
-            self.client = None
-            client.close()
+            self.link = None
+            link.close("done")
 
     def _run(self) -> None:
         while not self.closed.is_set():
@@ -139,9 +166,9 @@ class Feed:
 
     def close(self) -> None:
         self.closed.set()
-        client = self.client
-        if client is not None:
-            client.close()
+        link = self.link
+        if link is not None:
+            link.close("closed by its follower")
 
 
 def follow(path: str, on_change: Callable[[Dict[str, Any]], None],

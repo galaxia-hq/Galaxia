@@ -168,6 +168,51 @@ class ProtocolTest(ServiceBase):
         self.assertLess(time.monotonic() - began, 1.0)
 
 
+class BeforeTest(ServiceBase):
+    """The log service's clients of before (JSON lines, log 1: tests/log_before/log_client.py, verbatim): answered on
+    the same socket, in their own lines, by the same service (galaxia/core/log/legacy.py) -- as an agent service, a
+    context worker or a platform not started again yet speaks to it, beside the clients of now."""
+
+    def before(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "log_before"))
+        try:
+            import log_client as before
+        finally:
+            sys.path.pop(0)
+        return before
+
+    def test_a_client_of_before_writes_reads_and_follows_beside_one_of_now(self):
+        before = self.before()
+        old = before.Client(self.path)
+        self.addCleanup(old.close)
+        self.assertEqual(old.call("ping")["protocol"], 1)
+        tid = self.declare_message()
+        seen, seen_now = [], []
+        feed = before.follow(self.path, seen.append)
+        self.addCleanup(feed.close)
+        self.assertTrue(feed.following.wait(5))
+        feed_now = log_client.follow(self.path, seen_now.append)
+        self.addCleanup(feed_now.close)
+        self.assertTrue(feed_now.following.wait(5))
+        one = {"type_id": tid, "id": "a", "payload": {"x": 1}, "properties": {"channel": "c1"}}
+        self.assertEqual(old.call("insert", db=self.db, events=[one], tag={"gatherer": "g"})["rows"], [1])
+        self.assertEqual(self.call("insert", db=self.db, events=[dict(one, id="b")])["rows"], [2])
+        self.assertEqual(old.call("insert", db=self.db, events=[one])["rows"], [None])           # stored already
+        self.assertEqual(json.loads(old.call("body", db=self.db, row=2)["payload_json"]), {"x": 1})
+        self.assertEqual([r["row"] for r in old.call("query", db=self.db)["rows"]], [1, 2])
+        with self.assertRaisesRegex(before.LogRefused, "no event type"):                       # its words, as before
+            old.call("insert", db=self.db, events=[{"type": "not_declared", "payload": {}}])
+        with self.assertRaisesRegex(before.LogRefused, "no op 'nope'"):
+            old.call("nope")
+        end = time.time() + 5
+        while (len(seen) < 2 or len(seen_now) < 2) and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual([(c["kind"], c["row"], c["tag"]) for c in seen], [("rows", 1, {"gatherer": "g"}),
+                                                                          ("rows", 2, {})])
+        self.assertEqual(seen, seen_now)                                                       # the same changes
+        self.assertGreaterEqual(self.call("stats")["follows"], 2)
+
+
 class ReadSchemaTest(unittest.TestCase):
     def test_the_schema_as_declared_is_what_a_file_has(self):
         conn = sqlite3.connect(":memory:")

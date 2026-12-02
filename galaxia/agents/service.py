@@ -388,8 +388,9 @@ class Daemon:
     def _version_op(self) -> int:
         return self._api()._version()  # pyright: ignore[reportPrivateUsage] - the agent side's own count
 
-    def _listed_op(self, url: str, at: float) -> None:
-        """One of the application's tool servers listed its tools (callbacks.py: `listed` answered from it)."""
+    def _listed_op(self, url: Any, at: Any) -> None:
+        """One of the application's tool servers listed its tools (callbacks.py: `listed` answered from it). (Its
+        arguments as they came: the agent service checks no argument's type.)"""
         if isinstance(url, str) and isinstance(at, (int, float)) and not isinstance(at, bool):
             self.listed[url] = float(at)
 

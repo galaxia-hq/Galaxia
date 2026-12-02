@@ -39,8 +39,8 @@ from .errors import (KINDS, Error, Invalid, Lost, Mismatch, NotFound, Refused, T
 from .frames import PROTOCOL
 from .interface import Interface, Op, Param, compatible
 from .link import Link
-from .server import HeaderLanes, LanePolicy, Request, Server, current, serve
+from .server import LATER, HeaderLanes, LanePolicy, Request, Server, current, serve
 
 __all__ = ["Client", "Feed", "connect", "ping", "KINDS", "Error", "Invalid", "Lost", "Mismatch", "NotFound", "Refused",
            "TimedOut", "Unavailable", "failure", "raised", "PROTOCOL", "Interface", "Op", "Param", "compatible",
-           "Link", "HeaderLanes", "LanePolicy", "Request", "Server", "current", "serve"]
+           "Link", "LATER", "HeaderLanes", "LanePolicy", "Request", "Server", "current", "serve"]

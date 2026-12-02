@@ -18,8 +18,9 @@ alone; the body is read whole as bytes and parsed, if at all, by whoever answers
 
 import asyncio
 import json
+import re
 import socket
-from typing import Any, Dict, Optional, Tuple, cast
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 PROTOCOL = 1                    # the frames' and the built-in ops' version: the hello's "protocol", the same both sides
 HEADER_LIMIT = 1 << 16          # the longest header line
@@ -51,23 +52,58 @@ def tune(sock: socket.socket) -> None:
             pass                                        # (the system's cap: what it gives is what it is)
 
 
+_BODIES = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+_READ = json.JSONDecoder()
+
+
 def dumps(value: Any) -> bytes:
     """`value` as a body: compact JSON, UTF-8, no NaN. TypeError/ValueError for what JSON does not hold."""
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return _BODIES.encode(value).encode("utf-8")
 
 
 def loads(body: bytes) -> Any:
-    """A body's value: None for none."""
-    return json.loads(body) if body else None
+    """A body's value: None for none. ValueError: not JSON (UnicodeDecodeError among them: not UTF-8)."""
+    return _READ.decode(body.decode("utf-8")) if body else None
+
+
+_PLAIN = re.compile(r"[A-Za-z0-9_.:/@+-]*")      # text a JSON string holds as it is (no quote, backslash, control)
+_ENCODER = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"))
+_DECODER = json.JSONDecoder()
+
+
+def _value(value: Any) -> Optional[str]:
+    """A header's value as JSON, where it is one written without the encoder (most are): None for any other."""
+    kind = type(value)
+    if kind is int:
+        return str(value)
+    if kind is str and _PLAIN.fullmatch(value):
+        return f'"{value}"'
+    if kind is bool:
+        return "true" if value else "false"
+    return None
 
 
 def head(header: Header, body: bytes) -> bytes:
-    """A frame's header line, `bytes` said where there is a body."""
+    """A frame's header line, `bytes` said where there is a body. Its plain values (an id, an op's name, a size, a
+    flag, a plain key) written as they are; any other header by the JSON encoder -- the same line either way."""
+    parts: List[str] = []
+    for key, value in header.items():
+        if key == "bytes":
+            continue
+        made = _value(value) if _PLAIN.fullmatch(key) else None
+        if made is None:
+            parts = []
+            break
+        parts.append(f'"{key}":{made}')
+    else:
+        if body:
+            parts.append(f'"bytes":{len(body)}')
+        return ("{" + ",".join(parts) + "}\n").encode("utf-8")
     if body:
         header = dict(header, bytes=len(body))
     elif "bytes" in header:
         header = {k: v for k, v in header.items() if k != "bytes"}
-    return json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n"
+    return _ENCODER.encode(header).encode("utf-8") + b"\n"
 
 
 def send(sock: socket.socket, header: Header, body: bytes = b"") -> None:
@@ -86,8 +122,8 @@ def send(sock: socket.socket, header: Header, body: bytes = b"") -> None:
 
 def _header(line: bytes) -> Header:
     try:
-        header = json.loads(line)
-    except ValueError as exc:
+        header = _DECODER.decode(line.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
         raise FrameError(f"a header that is not JSON: {exc}") from None
     if not isinstance(header, dict):
         raise FrameError("a header that is not an object")
