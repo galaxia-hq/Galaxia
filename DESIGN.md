@@ -6129,6 +6129,21 @@ one API for the platform and agents; the context pool at 4 workers, a setting; `
 `calls/`: tool calls); the parts named execution, context, organization, knowledge; context sources' protocol and the
 supervisor left on their own for now.
 
+##### As built (22.0)
+
+Landed 2026-12-02, live with `--context`. A policy's job (`context/worker/jobs.py`) runs from the checkout's root --
+`ag_client.REPO`; jobs.py's own copy was a folder short (galaxia/agents/) and the home's, which it put on the job's
+sys.path too, two (galaxia/): both gone -- that root first on its PYTHONPATH, with `-P`: a job started with no
+PYTHONPATH runs this checkout's galaxia, not whichever is installed, and no folder of galaxia/agents/ is a top-level
+name. `schema.create` makes the read log as stays from the start (`_stays`, `_contexts`, the `_read_items` view and its
+trigger; no `_read_items` table, no `_made_folded`, no insert trigger on the view); a file from before -- any home made
+since step 21 but the user's, which the home move had moved -- is moved as it is opened (`schema.to_stays`, under the
+write lock), to the stays `record_read` and `record_gap` would have logged. Gone: `store/migrate.py`, the `migrate`
+command, `cli/main.py`'s `migrations()`, the readers registry (`where.reading()`, `core/home.py`'s `readers_dir`),
+operations' old-layout branches, the view's `_read_items_old`, `test_stays_suite.py`. On a copy of the user's home the
+new code wrote nothing as it opened it, and its read log answered the same for 57 channels; the 201 contexts last read
+before the move of 2026-11-01 (every stay ended at their last read) keep their next read's items as new stays, once.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

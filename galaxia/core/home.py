@@ -24,7 +24,6 @@ what the platform keeps in the home is its own (application_layer/server/galaxia
     address_file(home)      run/address.json: where the platform serving the home listens ({url, pid, host, cwd})
     platform_running(home)  what that file says while the process it names runs; else None
     hook_records(home)      run/hook_servers/: a record of each hook server running ({pid, port, upstream})
-    readers_dir(home)       run/readers/: the processes that read the home's databases
     runs_dir(home, harness) run/runs/<harness>/: what a harness's runs keep while they run
     source_socket(home, n), source_record(home, n), source_records(home)
                             a context source's socket, and what its host says of it while it runs (step 20)
@@ -97,7 +96,7 @@ def log_lock(home: str) -> str:
 
 AGENTS_SOCKET, AGENTS_LOCK, AGENTS_PID = "galaxia.sock", "agents.lock", "agents.pid"
 ADDRESS = "address.json"
-HOOK_RECORDS, READERS, RUNS = "hook_servers", "readers", "runs"
+HOOK_RECORDS, RUNS = "hook_servers", "runs"
 
 
 def agents_socket(home: str) -> str:
@@ -145,10 +144,6 @@ def platform_running(home: str) -> Optional[dict]:
 
 def hook_records(home: str) -> str:
     return os.path.join(home, RUN, HOOK_RECORDS)
-
-
-def readers_dir(home: str) -> str:
-    return os.path.join(home, RUN, READERS)
 
 
 def runs_dir(home: str, harness: str) -> str:

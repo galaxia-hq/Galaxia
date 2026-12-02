@@ -94,9 +94,11 @@ class InitTest(StoreTest):
         self.assertEqual(self.rows(), [])
         tables = {r["name"] for r in self.query("SELECT name FROM sqlite_master WHERE type = 'table' UNION "
                                                  "SELECT name FROM log.sqlite_master WHERE type = 'table'")}
-        self.assertTrue({"event_types", "events", "tasks", "_reads", "_read_items", "_contexts", "_stays", "_made_items",
-                         "_made_folded", "_builds", "_boundaries"} <= tables)     # the read log as every ag keeps it,
-        self.assertNotIn("items", tables)                                       # till migrate.py moves it to stays
+        self.assertTrue({"event_types", "events", "tasks", "_reads", "_contexts", "_stays", "_made_items",
+                         "_builds", "_boundaries"} <= tables)                    # the read log as stays,
+        self.assertEqual([r["type"] for r in self.query("SELECT type FROM sqlite_master WHERE name = '_read_items'")],
+                         ["view"])                                              # a read's items a view of them
+        self.assertNotIn("items", tables)
 
     def test_defines_the_policys_types_in_order(self):
         self.assertEqual(self.types(), POLICY_TYPES)

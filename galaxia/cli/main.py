@@ -138,7 +138,6 @@ def launch(harness: str, args: List[str], opts, settings) -> int:
     if not program:
         raise AgError(f"no {out.argv[0]} to run; install {harness} or set [harnesses.{harness}] command "
                       f"in {config.path()}")
-    migrations(opts["quiet"])
     if os.name == "nt":
         return run_child([program, *out.argv[1:]], out.env)
     os.execvpe(out.argv[0], out.argv, out.env)
@@ -233,49 +232,6 @@ def running_under(most: int = 64) -> List[str]:
         out.append(command.strip())
         pid = int(parent)
     return out
-
-
-def migrations(quiet: bool = False) -> None:
-    """A group file an older ag wrote, moved to the current layout once (galaxia/agents/context/store/migrate.py), as ag
-    starts: `ag home migrate` in the background, for the home's gatherers that are due, so ag starts as it would; its
-    output in logs/migrate.log. Never in ag's way: a problem here is only said."""
-    try:
-        due = _migrate_module().due
-        root = config.home()
-        from galaxia.core import home as homes
-        folder = os.path.join(root, homes.GROUPS)
-        listed = sorted(n[:-len(".toml")] for n in (os.listdir(folder) if os.path.isdir(folder) else [])
-                        if n.endswith(".toml"))
-        one = homes.context_db(root)                       # the context side's one database: every group's, by any name
-        found = {(listed or ["home"])[0]: due(one)} if os.path.isfile(one) else {}
-        names = [g for g, what in found.items() if what]
-        if not names:
-            return
-        log = os.path.join(root, "logs", "migrate.log")
-        os.makedirs(os.path.dirname(log), exist_ok=True)
-        with open(log, "a") as out:
-            subprocess.Popen([os.environ.get("GALAXIA_PYTHON") or sys.executable, "-m", "galaxia.agents.context.home", "migrate", *names],
-                             cwd=REPO, env={**os.environ, **python_env()}, stdin=subprocess.DEVNULL, stdout=out,
-                             stderr=subprocess.STDOUT, start_new_session=True)
-        moving = [g for g, what in found.items() if what == "move"]
-        if moving and not quiet:
-            say(f"moving group{'s' if len(moving) > 1 else ''} {', '.join(moving)} to the current layout "
-                f"in the background (log: {log})")
-    except Exception as exc:  # noqa: BLE001
-        say(f"could not start moving groups to the current layout: {exc}")
-
-
-def _migrate_module():
-    """galaxia/agents/context/store/migrate.py alone, by its path: what is due is read without importing the store's package
-    (and the manager with it), which would slow every start."""
-    import importlib.util
-    name = "ag_store_migrate"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, os.path.join(REPO, "galaxia", "agents", "context", "store", "migrate.py"))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        sys.modules[name] = module
-    return sys.modules[name]
 
 
 def run_here(argv: Optional[List[str]] = None) -> int:

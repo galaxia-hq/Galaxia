@@ -698,10 +698,8 @@ class StopTest(HomeBase):
 
 class CommandTest(HomeBase):
     def waits_for_what_it_starts(self):
-        """Every process the test starts from here on -- `ag` starts ag's migrations of the home's
-        gatherers in the background (galaxia/cli/main.py's `migrations`: `ag home migrate`, writing its log in the home) --
-        waited for before the home goes: one still writing there as the home is removed fails its removal (Directory
-        not empty)."""
+        """Every process the test starts from here on waited for before the home goes: one still writing there as the
+        home is removed fails its removal (Directory not empty)."""
         started = []
 
         class Recorded(subprocess.Popen):

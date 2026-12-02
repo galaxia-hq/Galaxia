@@ -35,11 +35,6 @@
                                                         ordinary one, adopted at its next user message --
                                                         once it has N user messages since the last; what
                                                         came of it, as JSON (`Manager.requested`)
-    python -m galaxia.agents.context.home migrate [<group> ...] [--no-vacuum] [--now]
-                                                        a group's file an older ag wrote moved to the
-                                                        current layout (galaxia/agents/context/store/migrate.py): those
-                                                        named, else every one due; a line for each. ag runs it
-                                                        in the background as it starts (galaxia/cli/main.py)
 
 `ag home ...` runs the same.
 """
@@ -341,45 +336,6 @@ def _event_type(t) -> EventType:
                                                identifies=bool(p.get("identifies"))) for p in props))
 
 
-def _locked(fh) -> bool:
-    """`fh` locked for this process until it closes (Windows has no fcntl); False when another process holds it."""
-    try:
-        if os.name == "nt":
-            import msvcrt
-            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return False
-    return True
-
-
-def cmd_migrate(h, groups, vacuum: bool, now: bool = False) -> int:
-    """Each group's file moved to the current layout (store/migrate.py): those named, else every one due. One run
-    at a time in a home: another that finds it running leaves it to it."""
-    from ..store import migrate
-    h.ensure()
-    with open(os.path.join(h.root, "migrate.lock"), "w") as lock:
-        if not _locked(lock):
-            print("another `galaxia config migrate` is running in this home", flush=True)
-            return 0
-        # the context side's one database, every group's (step 21): moved once, under any group's name -- the first
-        # group's whose settings there are, else "home"
-        listed = sorted(n[:-len(".toml")] for n in (os.listdir(paths.TRACE_DIR) if os.path.isdir(paths.TRACE_DIR)
-                                                     else []) if n.endswith(".toml"))
-        one = (listed or ["home"])[0]
-        names = groups or ([one] if migrate.due(paths.db_path(one)) else [])
-        failed = 0
-        for g in names:
-            try:
-                print(migrate.said(migrate.migrate(g, vacuum=vacuum, now=now)), flush=True)
-            except Exception as exc:  # noqa: BLE001 - the next group's is still to do
-                print(f"{g}: failed: {exc!r}", flush=True)
-                failed += 1
-        return 1 if failed else 0
-
-
 def logged_error(root: str, purpose: str) -> str:
     """The error this process's last call for `purpose` logged (CallLog names each record after the
     process and the purpose), or "" when it logged none."""
@@ -440,10 +396,6 @@ def main(argv=None) -> int:
     bu.add_argument("gatherer")
     bu.add_argument("--properties", default="{}", help="the events' properties, as a JSON object")
     bu.add_argument("--min-messages", type=int, default=0, help="only with this many user messages since the last build")
-    mi = sub.add_parser("migrate")
-    mi.add_argument("gatherer", nargs="*")
-    mi.add_argument("--no-vacuum", action="store_true", help="keep the space freed in the file (Galaxia fills it first)")
-    mi.add_argument("--now", action="store_true", help="move the read log without waiting for an older Galaxia to stop")
     co = sub.add_parser("complete")
     co.add_argument("--purpose", default="ask", help="the call's name in the call log")
     co.add_argument("--system", default="", help="the system message")
@@ -461,8 +413,6 @@ def main(argv=None) -> int:
             return cmd_list(h)
         if a.cmd == "gatherers":
             return cmd_groups(h)
-        if a.cmd == "migrate":
-            return cmd_migrate(h, a.gatherer, not a.no_vacuum, a.now)
         if a.cmd == "contract":
             print(json.dumps(contract(h, a.gatherer, a.policy, a.poller, a.no_pollers)))
             return 0

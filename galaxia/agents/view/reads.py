@@ -41,16 +41,15 @@ _USAGE: Dict[Tuple[Any, ...], Tuple[Any, Dict[str, Any]]] = {}   # (database, ch
 
 def _channel_items(tables: Set[Any]) -> str:
     """SQL, a subquery over `:channel`, for the items every read of a channel returned: (read_id, position, row_id,
-    made_id). ag keeps them as stays (each item's run through its context's reads: those with the same properties),
-    and the stays that span a read are its items; an older file's read log is one row per item, as an older ag left
-    it (`_read_items` a table) or as ag keeps it aside until it is moved (`_read_items_old`)."""
+    made_id). The context side keeps them as stays (each item's run through its context's reads: those with the same
+    properties), and the stays that span a read are its items; a file from before stays keeps one row per item
+    (`_read_items` a table) until the context side next opens it (galaxia/agents/context/store/schema.py's
+    `to_stays`)."""
     channel = f"ifnull(r.{agent_log.CHANNEL}, '') = :channel"
-    if "_read_items" in tables:                     # a table: not moved to stays (yet)
+    if "_read_items" in tables:                     # a table: not moved to stays yet
         return f"(SELECT i.read_id, i.position, i.row_id, i.made_id FROM _read_items i JOIN _reads r ON r.read_id = i.read_id AND {channel})"
-    old = (" UNION ALL SELECT i.read_id, i.position, i.row_id, i.made_id FROM _read_items_old i "
-           f"JOIN _reads r ON r.read_id = i.read_id AND {channel}") if "_read_items_old" in tables else ""
     return ("(SELECT r.read_id, s.position, s.row_id, s.made_id FROM _reads r JOIN _stays s ON s.context_id = r.context_id "
-            f"AND s.from_read <= r.read_id AND (s.to_read IS NULL OR s.to_read >= r.read_id) WHERE {channel}{old})")
+            f"AND s.from_read <= r.read_id AND (s.to_read IS NULL OR s.to_read >= r.read_id) WHERE {channel})")
 
 
 #: Each read's sum from the stays without listing any read's items: a stay adds its item's size at the read it
@@ -70,7 +69,7 @@ SELECT r.read_id, sum(coalesce(g.t, 0)) OVER (PARTITION BY r.context_id ORDER BY
 
 def sent_by_read(conn: sqlite3.Connection, channel: str, tables: Set[Any]) -> Dict[int, int]:
     """{read_id: ag's count of all it returned} for each read of the channel, by the sizes stored now."""
-    if "_stays" in tables and not {"_read_items", "_read_items_old"} & tables:
+    if "_stays" in tables and "_read_items" not in tables:
         return dict(conn.execute(SENT_BY_STAYS, {"channel": channel}))
     return dict(conn.execute(
         f"SELECT i.read_id, coalesce(sum(e.tokens), 0) + coalesce(sum(m.tokens), 0) FROM {_channel_items(tables)} i "

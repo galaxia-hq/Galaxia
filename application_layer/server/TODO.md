@@ -630,8 +630,8 @@ running (ag has none that is always up), and each update costs no round trip. Wh
 is the contract between ag and the platform, and nothing declares which part of it is meant to be read:
 
 - **ag's internal tables.** Besides the shared ones (`events`, `event_types`, `_reads`, `_read_items`, `_made_items`),
-  it queries `_withdrawn`, `_open`, `_stays`, `_preambles`, `_migrated` and `_read_items_old`, whose leading underscore
-  marks them as internal.
+  it queries `_withdrawn`, `_open`, `_stays`, `_preambles` and `_migrated`, whose leading underscore marks them as
+  internal.
 - **One policy's private tables.** history.py and data.py read the proactive context manager's `tasks`, `_builds`,
   `_boundaries` and `cleaned_messages`: the History view's tasks, its build status and the "N messages since the last
   build" count, the list's "building" mark and task counts, the actor's builds and checks, user messages shown without

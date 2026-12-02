@@ -10,8 +10,6 @@ top of Galaxia's home (application_layer/server/galaxia_home.py: the layout), an
     point_at(home)   the agent layer of this process kept to Galaxia's home `home` from now on; the home before
     group_key(name)  a group's name as ag keys it -- its folder's, its unsafe characters `_` -- which a change the agent
                      layer rings (a Ring) names it by
-    reading()        this process told ag it reads the home's databases, as a platform does: never opening them as ag
-                     does, so that moving one to a newer layout does not wait for it (ag's migrate.reader)
     serving(url)     this process named the platform serving ag's home, at `url`, where ag finds it (ag's platform.py:
                      <ag home>/platform.json -- `galaxia actors`, agapps outside an agent, `ag home merge`'s check)
     stopped(url)     that taken back, as the platform stops
@@ -37,13 +35,3 @@ def point_at(home: str) -> str:
 
 def group_key(name: str) -> str:
     return os.path.basename(_home.group_dir(name or ""))
-
-
-def reading() -> str:
-    """This process said to ag to be a reader of the home's databases -- one that never opens them as ag does
-    (schema.connect), reading them through their views, which a database moved to a newer layout keeps -- so that
-    ag's move of one to stays does not wait for it, as it waits for an older ag that has it open. The server and the
-    agent daemon say so as each starts; it holds until the process ends. The file that says it (ag's
-    <ag home>/readers/<pid>)."""
-    from galaxia.agents.context.store import migrate
-    return migrate.reader(ag_home())

@@ -202,8 +202,9 @@ class BuildTest(ParallelBase):
         self.put([agent("ok", 50)])
         conn = self.m._conn("w")
         last = store.last_read(conn, ch("c1"))["read_id"]
-        conn.execute("UPDATE _read_items SET row_id = 3 WHERE read_id = ? AND row_id = "
-                     "(SELECT max(row_id) FROM _read_items WHERE read_id = ?)", (last, last))
+        conn.execute("UPDATE _stays SET row_id = 3 WHERE rowid = (SELECT s.rowid FROM _stays s JOIN _reads r "
+                     "ON s.context_id = r.context_id AND s.to_read IS NULL WHERE r.read_id = ? ORDER BY s.row_id DESC "
+                     "LIMIT 1)", (last,))                           # its newest item, its context's open stay
         conn.commit()                                                # as if it had come before a row condensed away
         texts = self.texts(self.read())
         last_section = max(i for i, t in enumerate(texts) if t.startswith("# "))

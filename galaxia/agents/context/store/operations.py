@@ -38,7 +38,7 @@ from galaxia.core.log import store as events
 from galaxia.core.log.store import Spec  # noqa: F401 - the log's, as an insert checks events against it
 
 from . import log
-from .schema import CONTEXT_PROPERTY_TABLES, follow, identifying_names, property_names, reads_index, read_log, stays, writing
+from .schema import CONTEXT_PROPERTY_TABLES, follow, identifying_names, property_names, reads_index, read_log, writing
 
 
 def _now() -> str:
@@ -589,8 +589,7 @@ def record_read(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], 
     stated, `preamble_ids`, the _preambles it sent besides its messages, and
     `sent_tokens`, all of it as counted now, `process`, {"pid", "started"}, the harness's process
     that made the call, and `run`, the harness's run that made it, as its launcher named it), and the
-    items it returned, in order: as stays of its context (`log_items`) once the file keeps them, else a
-    `_read_items` row each (schema.py). Returns the read_id."""
+    items it returned, in order, as stays of its context (`log_items`). Returns the read_id."""
     names, values = _given(conn, properties, "a read")
     preamble = json.dumps(list(preamble_ids)) if preamble_ids else None
     pid, started = (process.get("pid"), process.get("started")) if isinstance(process, dict) else (None, None)
@@ -601,12 +600,8 @@ def record_read(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], 
                            (_now(), row_id, manager, basis, est_tokens, limit_tokens, preamble, sent_tokens,
                             pid, started, run, *values))
         read_id = cur.lastrowid
-        if stays(conn):
-            context = conn.execute("SELECT context_id FROM _reads WHERE read_id = ?", (read_id,)).fetchone()[0]
-            log_items(conn, context, read_id, [(r.row_id, r.made_id) for r in refs])
-        else:
-            conn.executemany("INSERT INTO _read_items (read_id, position, row_id, made_id) VALUES (?, ?, ?, ?)",
-                             [(read_id, i, r.row_id, r.made_id) for i, r in enumerate(refs)])
+        context = conn.execute("SELECT context_id FROM _reads WHERE read_id = ?", (read_id,)).fetchone()[0]
+        log_items(conn, context, read_id, [(r.row_id, r.made_id) for r in refs])
     return read_id
 
 
@@ -630,27 +625,18 @@ def record_gap(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], *
 
 def log_items(conn: sqlite3.Connection, context: int, read_id: int, items: List[Tuple[Optional[int], Optional[int]]]) -> None:
     """Keep what read `read_id` of `context` returned, [(row_id, made_id)] in order, as stays (schema.py): the
-    part it shares with the context's read before it, from the start, goes on (each stay as it is); from the first
-    difference on, that read's stays end at it and this read's items start stays of their own. The read before's
-    stays are the context's open ones -- or, when none are (an older file's read log just moved, migrate.py),
-    those that end at it. A made item an older file kept copies of is named by the one kept (`_made_folded`): a
-    read made while migrate.py folded them may name a copy. Within the transaction that logged the read."""
-    if any(m is not None for _, m in items) and conn.execute("SELECT EXISTS (SELECT 1 FROM _made_folded)").fetchone()[0]:
-        made = [m for _, m in items if m is not None]
-        kept = dict(conn.execute(f"SELECT old, made_id FROM _made_folded WHERE old IN ({','.join('?' * len(made))})", made))
-        items = [(r, kept.get(m, m)) for r, m in items]
+    part it shares with the context's read before it -- its open stays -- from the start, goes on (each stay as it
+    is); from the first difference on, that read's stays end at it and this read's items start stays of their own.
+    Within the transaction that logged the read."""
     prev = conn.execute("SELECT max(read_id) FROM _reads WHERE context_id = ? AND read_id < ?",
                         (context, read_id)).fetchone()[0]
     before = [] if prev is None else conn.execute(
-        "SELECT rowid, row_id, made_id, to_read FROM _stays WHERE context_id = ? AND to_read IS NULL ORDER BY position",
-        (context,)).fetchall() or conn.execute(
-        "SELECT rowid, row_id, made_id, to_read FROM _stays WHERE context_id = ? AND to_read = ? ORDER BY position",
-        (context, prev)).fetchall()
+        "SELECT rowid, row_id, made_id FROM _stays WHERE context_id = ? AND to_read IS NULL ORDER BY position",
+        (context,)).fetchall()
     same = 0
     while same < min(len(before), len(items)) and (before[same][1], before[same][2]) == tuple(items[same]):
         same += 1
-    conn.executemany("UPDATE _stays SET to_read = ? WHERE rowid = ?", [(prev, s[0]) for s in before[same:] if s[3] is None])
-    conn.executemany("UPDATE _stays SET to_read = NULL WHERE rowid = ?", [(s[0],) for s in before[:same] if s[3] is not None])
+    conn.executemany("UPDATE _stays SET to_read = ? WHERE rowid = ?", [(prev, s[0]) for s in before[same:]])
     conn.executemany("INSERT INTO _stays (context_id, position, row_id, made_id, from_read) VALUES (?, ?, ?, ?, ?)",
                      [(context, i, r, m, read_id) for i, (r, m) in enumerate(items) if i >= same])
 
@@ -660,7 +646,7 @@ def read_items(conn: sqlite3.Connection, read_id: int) -> List[Tuple[Optional[in
     context's latest read (the usual question: `last_read`), else the stays that span it (`_read_items`)."""
     found = conn.execute("SELECT context_id, (SELECT max(p.read_id) FROM _reads p WHERE p.context_id = r.context_id) "
                          "FROM _reads r WHERE read_id = ?", (read_id,)).fetchone()
-    if found and found[0] is not None and found[1] == read_id and stays(conn):
+    if found and found[0] is not None and found[1] == read_id:
         items = conn.execute("SELECT row_id, made_id FROM _stays WHERE context_id = ? AND to_read IS NULL "
                              "ORDER BY position", (found[0],)).fetchall()
         if items:
@@ -761,9 +747,8 @@ def record_counts(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]]
     with conn:
         if counts and not remote:
             found["events"] = events.set_counts(conn, properties, counts)
-        for made_id, tokens in made.items():                         # a copy migrate.py folded: the one kept
-            cur = conn.execute("UPDATE _made_items SET tokens = ?, counted = 1 WHERE made_id = coalesce("
-                               "(SELECT made_id FROM _made_folded WHERE old = ?), ?)", (tokens, made_id, made_id))
+        for made_id, tokens in made.items():
+            cur = conn.execute("UPDATE _made_items SET tokens = ?, counted = 1 WHERE made_id = ?", (tokens, made_id))
             found["made"] += cur.rowcount
         for name, text, tokens in preamble:
             sha = hashlib.sha256(f"{name}\u0000{text}".encode("utf-8")).hexdigest()

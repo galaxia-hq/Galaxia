@@ -12,13 +12,13 @@ One SQLite file per group (paths.py):
     _made_items          items a policy MADE (e.g. condensation messages),
                          exactly as sent, each once; never read back as history (internal)
     _reads, _read_items  the read log: what each read returned, in order, and in
-                         response to which event (internal). A file starts with
-                         `_read_items` a table, one row per item of every read, as every
-                         ag has kept it; migrate.py moves it to STAYS once no older ag has
-                         the file open: `_stays` keeps each item's run through its
-                         context's reads (`_contexts`: the reads with the same
-                         properties), so a read that extends the one before adds rows
-                         only for what it adds, and `_read_items` becomes a view of them
+                         response to which event (internal), kept as STAYS: `_stays`
+                         keeps each item's run through its context's reads (`_contexts`:
+                         the reads with the same properties), so a read that extends the
+                         one before adds rows only for what it adds; `_read_items` is a
+                         view of them, a read's items in order. (A file from before kept
+                         `_read_items` a table, one row per item of every read: it is
+                         moved to stays once, as it is opened -- `to_stays`)
     _preambles           what harnesses sent besides their messages (system prompts, tool
                          definitions), each text once; a read names its own (internal)
     _polls               when each poller (a source of events from outside the
@@ -28,9 +28,7 @@ One SQLite file per group (paths.py):
     _migrated            which one-time copies were made in the file (internal): "records", an older
                          group's `_pending`, `_recaps`, `_names`, `_touches` and `_reads.error` copied
                          into events (galaxia/agents/context/calls/migrate.py); those tables
-                         are no longer made, and stay in an older file as they were. "stays", the
-                         file's read log moved into stays and an older ag's copies of one made item
-                         folded into one (migrate.py)
+                         are no longer made, and stay in an older file as they were
 
 A leading underscore marks a table internal to the manager (`_made_items`,
 `_reads`, `_read_items`, `_contexts`, `_stays`, `_polls`, `_withdrawn`, `_open`, `_migrated`), which the agent has no reason to know about; the
@@ -55,7 +53,7 @@ import sqlite3
 import threading
 from urllib.parse import quote
 from contextlib import contextmanager
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from galaxia.agents.context.interface import property_column
 from galaxia.core.log import schema as events_schema
@@ -82,7 +80,7 @@ CREATE TABLE IF NOT EXISTS _made_items (
     tokens      INTEGER,            -- its size, by the manager's tokenizer (or, `counted`, the provider's)
     counted     INTEGER,            -- 1: `tokens` is the provider's count (`record_counts`)
     sha         TEXT                -- of its name, source and text (`made_sha`): what makes it the same item;
-                                    -- NULL: made by an older ag, not yet folded (migrate.py)
+                                    -- NULL: made before items were kept once
 );
 
 -- One row per read: what the manager returned as the context, when, and in
@@ -112,7 +110,7 @@ CREATE TABLE IF NOT EXISTS _reads (
     error       TEXT,               -- file's copied there once, `_migrated`)
     answered_at TEXT,               -- no longer set: an answer is its `reply_end` event
     context_id  INTEGER             -- the reads it shares its context with: those with the same properties
-                                    -- (set as it is logged, `_reads_context`); NULL: an older file's, until moved
+                                    -- (set as it is logged, `_reads_context`)
 );
 
 -- The contexts reads share: one per combination of properties a read was made with.
@@ -132,24 +130,12 @@ CREATE TABLE IF NOT EXISTS _preambles (
     counted     INTEGER             -- 1: `tokens` is the provider's count (`record_counts`)
 );
 
--- What each read returned, in order: a stored event (row_id) or a made item
--- (made_id), exactly one of the two. One row per item of every read, as every ag
--- has kept it, until migrate.py moves it into stays: then a view of them (`read_log`),
--- which an older ag can't open (it indexes this table as it connects).
-CREATE TABLE IF NOT EXISTS _read_items (
-    read_id     INTEGER NOT NULL,
-    position    INTEGER NOT NULL,
-    row_id      INTEGER,
-    made_id     INTEGER,
-    PRIMARY KEY (read_id, position),
-    CHECK ((row_id IS NULL) != (made_id IS NULL))
-);
-
--- The read log as stays, once migrate.py moved it: an item's unbroken run at one
+-- What each read returned, in order -- a stored event (row_id) or a made item
+-- (made_id), exactly one of the two -- as stays: an item's unbroken run at one
 -- position through a context's reads, from the read it came in at to the last read
 -- it was in (NULL: it is in the context's latest read). A read's items, in order,
--- are its context's stays that span it (the `_read_items` view); a read that extends
--- the one before adds a row only for what it adds (`record_read`). Empty before.
+-- are its context's stays that span it (the `_read_items` view, `read_log`); a read
+-- that extends the one before adds a row only for what it adds (`record_read`).
 CREATE TABLE IF NOT EXISTS _stays (
     context_id  INTEGER NOT NULL,
     position    INTEGER NOT NULL,
@@ -161,15 +147,6 @@ CREATE TABLE IF NOT EXISTS _stays (
 );
 CREATE INDEX IF NOT EXISTS _stays_open ON _stays (context_id, position) WHERE to_read IS NULL;
 CREATE INDEX IF NOT EXISTS _stays_from ON _stays (context_id, from_read);
-
--- An older file's copies of one made item, folded into the one kept (migrate.py): each copy's made_id and the
--- kept one's. Kept a while after the fold, so a read made while it ran, which may still name a copy, is logged
--- naming the kept one (`log_items`, the read log's insert trigger); emptied by a later migrate.py. Empty in a
--- file an older ag never wrote.
-CREATE TABLE IF NOT EXISTS _made_folded (
-    old         INTEGER PRIMARY KEY,
-    made_id     INTEGER NOT NULL
-) WITHOUT ROWID;
 
 -- When each poller was last asked for this gatherer's events: the moment the
 -- next poll starts from. A poller that follows the conversation has one per
@@ -245,9 +222,10 @@ def create(conn: sqlite3.Connection) -> None:
             if property_column(name) not in have:
                 add_column(conn, table, property_column(name))
     conn.execute("CREATE INDEX IF NOT EXISTS _reads_context ON _reads (context_id, read_id)")
-    if not stays(conn):                              # by event, as before; a view can't be indexed
-        conn.execute("CREATE INDEX IF NOT EXISTS _read_items_row ON _read_items (row_id)")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS _made_items_sha ON _made_items (sha)")
+    if not kept_as_stays(conn):                      # a file from before stays: moved once
+        with writing(conn):
+            to_stays(conn)
     if not reads_index_current(conn):
         with writing(conn):
             reads_index(conn, property_names(conn))
@@ -317,26 +295,29 @@ def reads_index_current(conn: sqlite3.Connection) -> bool:
 
 
 def reads_index(conn: sqlite3.Connection, names: List[str]) -> None:
-    """(Re)make the read log's index over every property of `names`, where it differs, and its triggers once it is kept
-    as stays (a read's context is over every property). The context side's: what follows a property's declaration."""
+    """(Re)make the read log's index over every property of `names`, where it differs, and its triggers (a read's
+    context is over every property). The context side's: what follows a property's declaration."""
     sql = _reads_index_sql(names)
     found = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = '_reads_properties'").fetchone()
     if found is None or found[0] != sql:
         conn.execute("DROP INDEX IF EXISTS _reads_properties")
         conn.execute(sql)
-    if "_stays" in {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}:
+    if kept_as_stays(conn):                          # (a file from before stays gets them as it is moved: `to_stays`)
         read_log(conn)
 
 
 # ---------------------------------------------------------------- the read log, as stays
 
-#: The read log as it was, one row per item of every read, while migrate.py moves it into stays (`switch`).
-OLD_READ_ITEMS = "_read_items_old"
+#: The view of a read's items, in order: its context's stays that span it.
+READ_ITEMS_VIEW = ("CREATE VIEW _read_items (read_id, position, row_id, made_id) AS "
+                   "SELECT r.read_id, s.position, s.row_id, s.made_id FROM _reads r JOIN _stays s "
+                   "ON s.context_id = r.context_id AND s.from_read <= r.read_id "
+                   "AND (s.to_read IS NULL OR s.to_read >= r.read_id)")
 
 
-def stays(conn: sqlite3.Connection) -> bool:
-    """Whether the file keeps its read log as stays: migrate.py has switched it (`switch`), and `_read_items` is no
-    longer the table every file starts with (SCHEMA) -- a view, or about to be one."""
+def kept_as_stays(conn: sqlite3.Connection) -> bool:
+    """Whether the file keeps its read log as stays: `_read_items` is not the table a file from before stays kept, one
+    row per item of every read (`to_stays` moves one)."""
     found = conn.execute("SELECT type FROM sqlite_master WHERE name = '_read_items'").fetchone()
     return not found or found[0] != "table"
 
@@ -351,76 +332,72 @@ def context_key(names: List[str], row: str = "") -> str:
 
 
 def _read_log_sql(conn: sqlite3.Connection) -> dict:
-    """{name: CREATE statement} for the read log's trigger that gives each read its context, and once it is kept as
-    stays, its view and the view's insert trigger, as this file's properties and tables have them: the view also
-    shows the read log as it was while migrate.py moves it (OLD_READ_ITEMS)."""
-    names = property_names(conn)
-    key = context_key(names, "NEW")
-    out = {"_reads_context": ("CREATE TRIGGER _reads_context AFTER INSERT ON _reads WHEN NEW.context_id IS NULL BEGIN "
-                              f"INSERT OR IGNORE INTO _contexts (key) VALUES ({key}); "
-                              f"UPDATE _reads SET context_id = (SELECT context_id FROM _contexts WHERE key = {key}) "
-                              "WHERE read_id = NEW.read_id; END")}
-    if not stays(conn):
-        return out
-    old = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (OLD_READ_ITEMS,)).fetchone()
-    out["_read_items"] = (
-        "CREATE VIEW _read_items (read_id, position, row_id, made_id) AS "
-        "SELECT r.read_id, s.position, s.row_id, s.made_id FROM _reads r JOIN _stays s "
-        "ON s.context_id = r.context_id AND s.from_read <= r.read_id AND (s.to_read IS NULL OR s.to_read >= r.read_id)"
-        + (f" UNION ALL SELECT read_id, position, row_id, made_id FROM {OLD_READ_ITEMS}" if old else ""))
-    # A read's items written one by one, in order of position, as an older ag writes them (and SQL by hand): at
-    # its first, the context's open stays close at the read before it; an item the read before had at the same
-    # place, after only items that were too, carries its stay on; any other starts a stay. (ag itself writes a
-    # read's items at once: operations.record_read.)
-    ctx = "(SELECT context_id FROM _reads WHERE read_id = NEW.read_id)"
-    prev = f"(SELECT max(p.read_id) FROM _reads p WHERE p.context_id = {ctx} AND p.read_id < NEW.read_id)"
-    made = "coalesce((SELECT f.made_id FROM _made_folded f WHERE f.old = NEW.made_id), NEW.made_id)"
-    out["_read_items_insert"] = (
-        "CREATE TRIGGER _read_items_insert INSTEAD OF INSERT ON _read_items BEGIN "
-        "SELECT RAISE(ABORT, 'no read with this read_id in _reads') WHERE NOT EXISTS "
-        "(SELECT 1 FROM _reads WHERE read_id = NEW.read_id AND context_id IS NOT NULL); "
-        f"UPDATE _stays SET to_read = {prev} WHERE NEW.position = 0 AND to_read IS NULL AND context_id = {ctx}; "
-        f"UPDATE _stays SET to_read = NULL WHERE rowid = (SELECT rowid FROM _stays WHERE context_id = {ctx} "
-        f"AND position = NEW.position AND to_read = {prev} AND row_id IS NEW.row_id AND made_id IS {made}) "
-        f"AND (NEW.position = 0 OR EXISTS (SELECT 1 FROM _stays WHERE context_id = {ctx} "
-        "AND position = NEW.position - 1 AND to_read IS NULL AND from_read < NEW.read_id)); "
-        f"INSERT INTO _stays (context_id, position, row_id, made_id, from_read) SELECT {ctx}, NEW.position, "
-        f"NEW.row_id, {made}, NEW.read_id WHERE NOT EXISTS "
-        f"(SELECT 1 FROM _stays WHERE context_id = {ctx} AND position = NEW.position AND to_read IS NULL); END")
-    return out
+    """{name: CREATE statement} for the read log's trigger that gives each read its context, as this file's properties
+    have it, and its view (READ_ITEMS_VIEW)."""
+    key = context_key(property_names(conn), "NEW")
+    return {"_reads_context": ("CREATE TRIGGER _reads_context AFTER INSERT ON _reads WHEN NEW.context_id IS NULL BEGIN "
+                               f"INSERT OR IGNORE INTO _contexts (key) VALUES ({key}); "
+                               f"UPDATE _reads SET context_id = (SELECT context_id FROM _contexts WHERE key = {key}) "
+                               "WHERE read_id = NEW.read_id; END"),
+            "_read_items": READ_ITEMS_VIEW}
+
+
+def _read_log_have(conn: sqlite3.Connection) -> dict:
+    return dict(conn.execute("SELECT name, sql FROM sqlite_master WHERE (name = '_reads_context' AND type = 'trigger') "
+                             "OR (name = '_read_items' AND type = 'view')"))
 
 
 def read_log_current(conn: sqlite3.Connection) -> bool:
-    """Whether the read log's triggers (and view) are as this file needs them (`read_log` has nothing to do)."""
-    have = dict(conn.execute("SELECT name, sql FROM sqlite_master WHERE name IN "
-                             "('_reads_context', '_read_items_insert') OR (name = '_read_items' AND type = 'view')"))
-    return have == _read_log_sql(conn)
+    """Whether the read log's trigger and view are as this file needs them (`read_log` has nothing to do)."""
+    return _read_log_have(conn) == _read_log_sql(conn)
 
 
 def read_log(conn: sqlite3.Connection) -> None:
-    """(Re)make the read log's triggers, and its view once it is kept as stays (`_read_log_sql`), where they differ.
-    Within a transaction holding the write lock (`writing`)."""
-    have = dict(conn.execute("SELECT name, sql FROM sqlite_master WHERE name IN "
-                             "('_reads_context', '_read_items_insert') OR (name = '_read_items' AND type = 'view')"))
-    want = _read_log_sql(conn)
-    if "_read_items" in want and have.get("_read_items") != want["_read_items"]:
-        conn.execute("DROP VIEW IF EXISTS _read_items")             # drops its trigger too
-        have.pop("_read_items_insert", None)
-        conn.execute(want["_read_items"])
-    for name in ("_reads_context", "_read_items_insert"):
-        if name in want and have.get(name) != want[name]:
-            conn.execute(f"DROP TRIGGER IF EXISTS {name}")
+    """(Re)make the read log's trigger and view (`_read_log_sql`), where they differ. Within a transaction holding the
+    write lock (`writing`), in a file kept as stays."""
+    have, want = _read_log_have(conn), _read_log_sql(conn)
+    for name, kind in (("_read_items", "VIEW"), ("_reads_context", "TRIGGER")):
+        if have.get(name) != want[name]:
+            conn.execute(f"DROP {kind} IF EXISTS {name}")
             conn.execute(want[name])
 
 
-def switch(conn: sqlite3.Connection) -> None:
-    """Keep the read log as stays from now on: the `_read_items` table set aside as OLD_READ_ITEMS -- shown through
-    the view, written to by no one, until migrate.py moves it -- and the view made in its place. What migrate.py does
-    once no older ag has the file open: one could no longer open it. Within a transaction holding the write lock."""
-    if stays(conn):
+def to_stays(conn: sqlite3.Connection) -> None:
+    """A file from before stays -- `_read_items` a table, one row per item of every read -- moved to them once: each
+    read given its context (`_contexts`), its items kept as stays as `record_read` would have logged them, read after
+    read in each context (a gap, which logs no item, leaving the stays as they were), the table dropped and the view
+    made in its place (`read_log`). Each read's items are as they were. Within a transaction holding the write lock
+    (`writing`): nothing, if another process moved it first."""
+    if kept_as_stays(conn):
         return
-    conn.execute(f"ALTER TABLE _read_items RENAME TO {OLD_READ_ITEMS}")
-    conn.execute("DROP INDEX IF EXISTS _read_items_row")          # by event: nothing reads it
+    from .operations import GAP
+    key = context_key(property_names(conn))
+    conn.execute(f"INSERT OR IGNORE INTO _contexts (key) SELECT DISTINCT {key} FROM _reads WHERE context_id IS NULL")
+    conn.execute(f"UPDATE _reads SET context_id = (SELECT c.context_id FROM _contexts c WHERE c.key = {key}) "
+                 "WHERE context_id IS NULL")
+    items: Dict[int, List[Tuple[Optional[int], Optional[int]]]] = {}
+    for read_id, row_id, made_id in conn.execute("SELECT read_id, row_id, made_id FROM _read_items "
+                                                 "ORDER BY read_id, position"):
+        items.setdefault(read_id, []).append((row_id, made_id))
+    stays: List[list] = []                    # [context_id, position, row_id, made_id, from_read, to_read]
+    open_: Dict[int, List[int]] = {}          # a context -> its open stays (their places in `stays`), by position
+    last: Dict[int, int] = {}                 # a context -> its latest read so far, a gap's too
+    for read_id, context, manager in conn.execute("SELECT read_id, context_id, manager FROM _reads ORDER BY read_id"):
+        before, last[context] = last.get(context), read_id
+        if manager == GAP:
+            continue
+        mine, had = items.get(read_id, []), open_.get(context, [])
+        same = 0
+        while same < min(len(had), len(mine)) and tuple(stays[had[same]][2:4]) == mine[same]:
+            same += 1
+        for i in had[same:]:
+            stays[i][5] = before
+        open_[context] = had[:same] + list(range(len(stays), len(stays) + len(mine) - same))
+        stays += [[context, position, row_id, made_id, read_id, None]
+                  for position, (row_id, made_id) in enumerate(mine) if position >= same]
+    conn.executemany("INSERT INTO _stays (context_id, position, row_id, made_id, from_read, to_read) "
+                     "VALUES (?, ?, ?, ?, ?, ?)", stays)
+    conn.execute("DROP TABLE _read_items")                    # and its index
     read_log(conn)
 
 

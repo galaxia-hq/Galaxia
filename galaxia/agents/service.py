@@ -704,9 +704,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             json.dump({"pid": os.getpid(), "started": time.time(), "protocol": wire.hello()["protocol"],
                        "socket": where["socket"], "home": home}, fh)
         _log_to(where["log"])
-        from galaxia.agents.api.where import point_at, reading
+        from galaxia.agents.api.where import point_at
         point_at(home)
-        reading()                                   # ag's migrations wait for no reader of its databases (where.py)
         daemon = Daemon(home, args.live_updates)
         for name in ("SIGTERM", "SIGINT", "SIGHUP"):
             signal.signal(getattr(signal, name), lambda signum, frame: daemon.stopping.set())

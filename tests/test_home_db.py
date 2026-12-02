@@ -4,7 +4,6 @@ platform lists each gatherer's actors as those of its group."""
 import os
 import sys
 import json
-import sqlite3
 from joined import joined  # noqa: E402
 import tempfile
 import unittest
@@ -287,30 +286,6 @@ class FirstGroupTest(scripted.ServerHome):
                   "events": [{"type": "group", "id": "group:c1:alone", "payload": {"group": "self:c1", "under": "a"}}]})
         self.put("a", "c1", scripted.DEV, scripted.user("q", 1))
         self.assertEqual(self.groups(), [("c1", "self:c1")])             # never in `a`, not even before it
-
-
-class MigrationsTest(unittest.TestCase):
-    """ag's migrations of a file an older ag wrote find the context side's one database: every group's, by any one
-    name."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        os.makedirs(os.path.join(self.tmp.name, "groups"))
-        for g in ("a", "b"):
-            open(os.path.join(self.tmp.name, "groups", g + ".toml"), "w").close()
-        os.makedirs(os.path.join(self.tmp.name, "agents"))
-        conn = sqlite3.connect(os.path.join(self.tmp.name, "agents", "context.db"))   # the context side's (step 21)
-        conn.execute("CREATE TABLE _read_items (x)")                  # a read log one row per item: due to move
-        conn.commit()
-        conn.close()
-
-    def test_ag_s_start_moves_the_home_database_once(self):
-        from galaxia.cli import config as cli_config, main as cli
-        with unittest.mock.patch.object(cli_config, "home", return_value=self.tmp.name), \
-                unittest.mock.patch.object(cli.subprocess, "Popen") as popen:
-            cli.migrations(quiet=True)
-        self.assertEqual(popen.call_args.args[0][1:], ["-m", "galaxia.agents.context.home", "migrate", "a"])
 
 
 if __name__ == "__main__":

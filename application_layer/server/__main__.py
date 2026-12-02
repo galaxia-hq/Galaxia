@@ -107,7 +107,6 @@ def main(argv: Optional[List[str]] = None) -> int:
             fh.write(server.page(views_home.snapshot(loopback.chosen(agents))))
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
-    where.reading()                                # ag's migrations wait for no platform (where.py)
     if args.agents == agent_client.SUPERVISED:     # the supervisor's web server: it ends once the supervisor is gone
         from galaxia.core import lifeline
         lifeline.watch()

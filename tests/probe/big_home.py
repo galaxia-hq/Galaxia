@@ -217,12 +217,14 @@ def build(home: str, actors: int = 400, long: int = 3, long_events: int = 150_00
                 {"p_channel": a.channel})
     flush()
     items = []
+    stays = ("INSERT INTO _stays (context_id, position, row_id, from_read) "        # each its context's open stay
+             "SELECT context_id, ?, ?, read_id FROM _reads WHERE read_id = ?")
     for ch, r in last_read.items():                                             # the newest read's context
-        items.extend((r, pos, row_id) for pos, row_id in enumerate(channel_rows.get(ch, [])))
+        items.extend((pos, row_id, r) for pos, row_id in enumerate(channel_rows.get(ch, [])))
         if len(items) > 50000:
-            conn.executemany("INSERT INTO _read_items (read_id, position, row_id) VALUES (?, ?, ?)", items)
+            conn.executemany(stays, items)
             items.clear()
-    conn.executemany("INSERT INTO _read_items (read_id, position, row_id) VALUES (?, ?, ?)", items)
+    conn.executemany(stays, items)
     conn.commit()
     count = conn.execute("SELECT count(*) FROM events").fetchone()[0]
     conn.close()
