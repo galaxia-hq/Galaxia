@@ -1,7 +1,7 @@
 {
  "interface": "agent_api",
  "version": "10.0",
- "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added).",
+ "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added); `home_agents`' and `snapshot`'s app records gone -- which group each app instance sits in, and its notifications, the platform's own to read.",
  "groups": {
   "agents": "Agents",
   "actors": "What agents ask of one another",
@@ -2157,33 +2157,8 @@
     }
    ]
   },
-  "AppRecord": {
-   "doc": "A record the app host kept of one of a group's app instances (knowledge's agents.py `app_records`): its type, app, instance and payload.",
-   "fields": [
-    {
-     "name": "type",
-     "type": "string"
-    },
-    {
-     "name": "app",
-     "type": {
-      "optional": "string"
-     }
-    },
-    {
-     "name": "instance",
-     "type": {
-      "optional": "string"
-     }
-    },
-    {
-     "name": "payload",
-     "type": "Json"
-    }
-   ]
-  },
   "GroupRecord": {
-   "doc": "A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its config's time), last active, last changed; the records its app instances' host kept, where asked for.",
+   "doc": "A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its config's time), last active, last changed.",
    "fields": [
     {
      "name": "name",
@@ -2206,13 +2181,6 @@
      "type": {
       "list": "AgentRecord"
      }
-    },
-    {
-     "name": "app_records",
-     "type": {
-      "list": "AppRecord"
-     },
-     "optional": true
     },
     {
      "name": "last",
@@ -6875,16 +6843,8 @@
   "home_agents": {
    "group": "lifecycle",
    "transitional": "stage 6",
-   "doc": "Every group and its agents (knowledge's home.py `home`), as the agent layer reads them, with no change of groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its own records into, which a change of groups brings along once it has told the application. With each group read, the records of `app_record_types` the app host kept of its instances, oldest first (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now.",
-   "params": [
-    {
-     "name": "app_record_types",
-     "type": {
-      "list": "string"
-     },
-     "default": []
-    }
-   ],
+   "doc": "Every group and its agents (knowledge's home.py `home`), as the agent layer reads them, with no change of groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the application folds its own records into -- its apps, where each sits and their notifications among them -- which a change of groups brings along once it has told the application. Then a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now.",
+   "params": [],
    "returns": "HomeRead",
    "callers": [
     "platform"
@@ -6948,15 +6908,7 @@
    "group": "lifecycle",
    "transitional": "stage 6",
    "doc": "The agents' part of a page with no server (knowledge's home.py `snapshot`): `home_agents`, every agent over time, its last read's contents. The application folds in its own (application_layer/server/views/home.py).",
-   "params": [
-    {
-     "name": "app_record_types",
-     "type": {
-      "list": "string"
-     },
-     "default": []
-    }
-   ],
+   "params": [],
    "returns": {
     "optional": "Snapshot"
    },

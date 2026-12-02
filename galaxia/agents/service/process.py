@@ -714,7 +714,7 @@ def start_watching(parts: "AgentParts") -> None:
         print(f"platform: state not followed: {exc!r}", file=sys.stderr, flush=True)
     if parts.known is not None:
         given = parts.given()
-        threading.Thread(target=lambda: view_home.home([], parts.known, (), given), name="ag-home-first",
+        threading.Thread(target=lambda: view_home.home([], parts.known, given), name="ag-home-first",
                          daemon=True).start()
 
 

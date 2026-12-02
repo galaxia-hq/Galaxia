@@ -1,14 +1,19 @@
 """NOTIFICATIONS an app sends the user (galaxia_interface's manifest.NOTICE_TYPES): what one may say (`made`), and which
 are open from an instance's records (`still_open`) -- as an agent's `asked` is open until its `ask_settled` -- kept
-between reads of the home from what was written since (`Kept`). Standard library and galaxia_app only."""
+between reads of the home from what was written since (`Kept`), with where each instance sits: the platform's own
+record of it (since step 22.4c; the agent layer's placement.py read it too before). Standard library, galaxia_app
+and galaxia.core's home only."""
 
 import json
+import os
 import secrets
 import threading
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from galaxia_interface.manifest import (NOTICE_KEY_CHARS, NOTICE_TEXT_CHARS, NOTICE_TITLE_CHARS, NOTICE_TYPES,
                                         NOTICE_WHERE_BYTES, SHOWS)
+
+from galaxia.core import home as homes
 
 from .app_backend import AppError
 
@@ -84,18 +89,28 @@ def newest(notices: Sequence[dict]) -> Optional[float]:
 
 
 #: The host's records `Kept` reads: an instance's notifications and its close (views/home.py's NOTICE_RECORDS), and where
-#: it is -- the group it was opened in, and one it moved to since (as placement.py reads them for the agent layer).
+#: it is -- the group it was opened in, and one it moved to since (as the host's `_load` reads them).
 OPENED, REGROUPED, CLOSED = "app_opened", "app_regrouped", "app_closed"
 KEPT_TYPES = (*NOTICE_TYPES, CLOSED, OPENED, REGROUPED)
+
+
+def logs_read(agent_home: dict) -> List[str]:
+    """The groups of the agent layer's home `agent_home` (AgentAPI's `home_agents`) whose log it read: each not refused
+    (its `error`), of a home whose log is there -- none before its first event (core's home.py `log_db`, as the host's
+    writer asks it: galaxia/core/log/writes.py's `has_log`). The groups the page lists apps for."""
+    home = agent_home.get("home")
+    if not (isinstance(home, str) and os.path.exists(homes.log_db(home))):
+        return []
+    return [g["name"] for g in agent_home.get("gatherers") or () if "error" not in g]
 
 
 class Kept:
     """Each group's apps' open notifications, kept between reads of the home (views/home.py's `home`): the host's records
     read on from the newest row read -- AgentAPI's `app_events`, once a read of the home: of the home's one database (each
     group's own, before one) -- so a read costs what was written since, not every notification ever sent, which a read
-    of the agent layer's home carried whole (its `app_records`) and the page's list re-made on every change. Where each
-    instance is comes from its records, as the agent layer's placement reads them: the group it was opened in
-    (`app_opened`), the one it moved to since (`app_regrouped`); in a database of one group's own, that group. Each
+    of the agent layer's home carried whole (its `app_records`, before step 22.4c) and the page's list re-made on every
+    change. Where each instance is comes from its records (`where`): the group it was opened in (`app_opened`), the one
+    it moved to since (`app_regrouped`); in a database of one group's own, that group. Each
     instance's open ones go on from those before (`still_open`'s `before`). A database made again -- the newest record
     read no longer there as it was -- is read from its start; so is another home."""
 
@@ -112,7 +127,7 @@ class Kept:
         """What was written since the last read, read: of the agent layer's home `agent_home` (AgentAPI's
         `home_agents`'s answer) -- its groups, whether it is the home's one database -- by `agents` (AgentAPI)."""
         merged = bool(agent_home.get("merged"))
-        logs = [g["name"] for g in agent_home.get("gatherers") or () if "app_records" in g]   # those with a log read
+        logs = logs_read(agent_home)
         with self.lock:
             if self.home != (agent_home.get("home"), merged):
                 self._reset((agent_home.get("home"), merged))

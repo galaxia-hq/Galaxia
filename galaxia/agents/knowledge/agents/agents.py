@@ -6,10 +6,8 @@ group a write runs under are execution's and organization's: the agent service a
     sessions(started)                  every agent started here, newest first
     session(started, agent)            one of them; NotFound for one not started here
     harness_info()                     what the page shows of each harness: its label, mark, what it can do
-    app_records(conn, group, types), has_conversation(group, channel)
-                                       the app host's records of a group's instances; whether an agent has a
-                                       conversation (a model call, or an event of its conversation): the store's
-                                       home_reads.py's reads, for a group
+    has_conversation(group, channel)   whether an agent has a conversation (a model call, or an event of its
+                                       conversation): the store's home_reads.py's read, for a group
 
 Each agent of a database as the home lists it -- its events, reads, sizes, process, tasks, name, harness, last message
 -- is the store's home_reads.py `agents_of`, read by its SQL (step 20c, phase 5).
@@ -18,8 +16,7 @@ Each agent of a database as the home lists it -- its events, reads, sizes, proce
 None, where none runs (a page made with no server): no agent started here.
 """
 
-import sqlite3
-from typing import Any, Dict, List, Optional, Sequence, Set
+from typing import Any, Dict, List, Optional
 
 from galaxia.agents.model.errors import NotFound
 from galaxia.agents.model.agent import GroupId, HarnessName, Listed, NOTHING_RUNNING
@@ -27,8 +24,6 @@ from galaxia.agents.protocols.agent_api import AgentId
 from galaxia.agents.protocols.execution import Started
 from galaxia.agents import db as store
 from galaxia.agents.knowledge.agents import home_reads
-from galaxia.core import home as paths
-from galaxia.agents.knowledge.agents import placement
 from galaxia.agents.harnesses import registry
 
 
@@ -102,18 +97,3 @@ def has_conversation(group: GroupId, channel: str) -> bool:
     finally:
         conn.close()
 
-
-def app_records(conn: sqlite3.Connection, group: Optional[GroupId], types: Sequence[str]) -> List[home_reads.AppRecordRead]:
-    """The records of `types` (some of APP_RECORDS) the app host kept of the group's app instances, oldest first
-    (the store's home_reads.py `app_records`): what the application reads an instance's state from, as `_status` reads an
-    agent's from its facts -- its notifications, sent and not settled since, its instance not closed
-    (application_layer/server/views/home.py's `open_notices`). In the home's one database, `group`'s instances alone:
-    those in it now (`_instances_of`). [] for no types."""
-    mine = _instances_of(conn, group) if group is not None and paths.merged() else None
-    return home_reads.app_records(conn, types, mine)
-
-
-def _instances_of(conn: sqlite3.Connection, group: GroupId) -> Set[Any]:
-    """The app instances in `gatherer` now, by id (placement.py's `apps`): opened in it, or moved to it since -- as the
-    app host reads them, so a notification is listed in the group that lists its app."""
-    return placement.of(conn).instances(group)

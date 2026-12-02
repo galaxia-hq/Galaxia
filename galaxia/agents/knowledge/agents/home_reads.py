@@ -9,9 +9,6 @@ started here and every agent's status, and makes the wire's records of once, at 
     agents_of(conn, now, only)  each agent of the database (`only`: those channels), newest created first
     process_of(conn, channel)   the process of its newest call that named one, or that holds it open now: Process
     names_of(conn)            each channel's name: NameRead
-    app_records(conn, types, instances)
-                              the records of `types` the app host kept of its instances, oldest first (`instances`:
-                              those alone): AppRecordRead
     has_conversation(conn, channel)
                               whether the database holds a conversation of the agent (a model call, or an event of its
                               conversation)
@@ -23,7 +20,7 @@ RecapRead's, HolderRead's: a holder of the platform's own marked `platform`)."""
 
 import sqlite3
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, cast
+from typing import Any, Dict, List, Optional, Set, Tuple, cast
 
 from galaxia.agents import harnesses as kinds
 from galaxia.agents.model.agent import HarnessName
@@ -119,19 +116,6 @@ class AgentRead:
             self.pid, self.alive, self.since, self.called = p.pid, p.alive, p.since, True
         if p.holder is not None:
             self.holder, self.pid, self.alive, self.since = p.holder, p.pid, True, p.since
-
-
-@dataclass(slots=True)
-class AppRecordRead:
-    """A record the app host kept of one of a group's app instances: its type, app, instance and payload (as JSON
-    read, None where it is no object)."""
-    type: str
-    app: Optional[str]
-    instance: Optional[str]
-    payload: Any
-
-    def wire(self) -> Dict[str, Any]:
-        return {"type": self.type, "app": self.app, "instance": self.instance, "payload": self.payload}
 
 
 def running_builds(conn: sqlite3.Connection) -> Set[str]:
@@ -290,20 +274,6 @@ def session_holder(conn: sqlite3.Connection, session_id: str) -> Optional[Holder
         if _alive(pid, started):
             return HolderRead(pid=pid, by=by)
     return None
-
-
-def app_records(conn: sqlite3.Connection, types: Sequence[str], instances: Optional[Set[str]] = None) -> List[AppRecordRead]:
-    """The records of `types` (some of APP_RECORDS) the app host kept of app instances, oldest first -- of `instances`
-    alone, where given. Read by type (its index): few rows. [] for no types, or a database that keeps no app's
-    columns."""
-    if not types or agent_log.CHANNEL not in agent_log.columns(conn, "events") or not {"p_app", "p_instance"} <= agent_log.columns(conn, "events"):
-        return []
-    asked = tuple(types)
-    rows = conn.execute(f"SELECT t.name, e.p_app, e.p_instance, e.payload_json FROM events e JOIN event_types t "
-                        f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({', '.join('?' * len(asked))}) "
-                        "ORDER BY e.row_id", asked).fetchall()
-    return [AppRecordRead(type=kind, app=app, instance=instance, payload=agent_log.parsed(raw))
-            for kind, app, instance, raw in rows if instances is None or instance in instances]
 
 
 def names_of(conn: sqlite3.Connection) -> Dict[str, NameRead]:

@@ -22,6 +22,7 @@ from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents import log as agent_log
+from galaxia.agents.protocols.agent_api import AppEvent  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia_interface.manifest import HOST_RECORDS  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
@@ -174,16 +175,20 @@ class HomeTest(unittest.TestCase):
         self.assertEqual(set(snap["agents"]), {"a\u0000c1", "a\u0000c3", "b\u0000c2"})
 
     def test_the_agent_layer_s_home_has_none_of_the_reader_s_records(self):
-        got = view_home.home([], app_record_types=views_home.NOTICE_RECORDS)
+        got = view_home.home([])
         self.assertEqual(list(got), [f for f in FIELDS if f not in READERS + LIST])
         a = next(g for g in got["gatherers"] if g["name"] == "a")
-        self.assertNotIn("apps", a)
-        self.assertEqual({r["instance"] for r in a["app_records"]}, {self.a_notes.id, self.closed.id})   # not b's, in
-        #                                                                                      the same database
-        self.assertEqual({r["type"] for r in a["app_records"]}, set(views_home.NOTICE_RECORDS))
-        self.assertEqual(a["app_records"][0]["payload"]["title"], "Build failed")      # oldest first
-        self.assertEqual(set(a["app_records"][0]), {"type", "app", "instance", "payload"})
-        self.assertEqual([g["app_records"] for g in view_home.home([])["gatherers"]], [[], []])   # none asked for: none read
+        self.assertEqual(set(a) & {"apps", "app_records"}, set())       # its apps: the platform's (since step 22.4c)
+
+    def test_the_platform_reads_where_each_app_sits_and_its_notices(self):
+        """Which group each app instance sits in is the platform's to read (app_notices.py's Kept, of the host's records
+        through AgentAPI's `app_events`): b's in b though in the same database, a closed one where it was."""
+        api = LocalAgentAPI(AgentParts(sessions=None, hub=None))
+        kept = views_home.notices_of(api, api.home_agents())
+        self.assertEqual(kept.where, {self.a_notes.id: "a", self.b_notes.id: "b", self.closed.id: "a"})
+        self.assertEqual({g: {i: [n["title"] for n in x["notices"]] for i, x in kept.of(g).items()} for g in "ab"},
+                         {"a": {self.a_notes.id: ["Build failed again", "Still open"]},   # oldest first, the settled
+                          "b": {self.b_notes.id: ["For b"]}})                           # and the closed one's gone
 
     def test_assembled_puts_the_notices_in_the_records_place_and_leaves_a_group_not_read_as_it_is(self):
         unread = {"name": "x", "policy": None, "error": "database is locked", "agents": [], "last": None}
@@ -194,14 +199,27 @@ class HomeTest(unittest.TestCase):
             {"type": "app_closed", "app": "bell", "instance": "i2", "payload": None},
             {"type": "app_notified", "app": "bell", "instance": None, "payload": {"id": "n3", "title": "No one's"}},
         ]
-        read = {"name": "y", "policy": "p", "agents": [], "app_records": records, "last": None, "created": 1.0}
-        agent_home = {"home": "/h", "merged": True, "now": 2.0, "running_seconds": 120, "gatherers": [unread, read],
-                      "hook_servers": [], "folders": {}, "gatherer_folders": {}, "places": {}, "harness_info": {},
-                      "harness_default": "claude", "more": 1}
-        got = views_home.assembled(agent_home)
+        read = {"name": "y", "policy": "p", "agents": [], "last": None, "created": 1.0}
+        agent_home = {"home": self.tmp.name, "merged": True, "now": 2.0, "running_seconds": 120,
+                      "gatherers": [unread, read], "hook_servers": [], "folders": {}, "gatherer_folders": {},
+                      "places": {}, "harness_info": {}, "harness_default": "claude", "more": 1}
+
+        opened = [{"type": "app_opened", "app": "bell", "instance": i, "payload": {"instance": {"gatherer": "y"}}}
+                  for i in ("i1", "i2")]
+
+        class Events:                                   # AgentAPI's `app_events` of the host's records, as given
+            def app_events(self, group, types, after=0, **_):
+                return [AppEvent(row=n, type=r["type"], at="2026-01-01T00:00:00Z", agent=None, text=None,
+                                 payload=r["payload"], properties={"app": r["app"], **({"instance": r["instance"]}
+                                                                                       if r["instance"] else {})})
+                        for n, r in enumerate(opened + records, 1) if n > after and r["type"] in types]
+        got = views_home.assembled(agent_home, views_home.notices_of(Events(), agent_home))
         self.assertEqual(list(got), FIELDS + ["more"])          # the page's order; a field it doesn't know, after
         self.assertIs(got["gatherers"][0], unread)
         self.assertEqual(list(got["gatherers"][1]), ["name", "policy", "agents", "apps", "last", "created"])
+        no_log = views_home.assembled({**agent_home, "home": os.path.join(self.tmp.name, "none")},
+                                      views_home.notices_of(Events(), agent_home))
+        self.assertNotIn("apps", no_log["gatherers"][1])           # a home with no log yet: none read
         self.assertEqual(got["gatherers"][1]["apps"], {"i1": {"app": "bell", "last": 5.0, "notices": [
             {"id": "n1", "key": None, "title": "Hi", "text": None, "show": None, "where": None, "at": 5.0}]}})
         self.assertEqual({k: got[k] for k in READERS}, {"hiding": hiding.stored(), "titles": titles.stored(),

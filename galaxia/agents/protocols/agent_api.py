@@ -836,24 +836,14 @@ class AgentRecord(TypedDict):
     """the page may message it"""
 
 
-class AppRecord(TypedDict):
-    """A record the app host kept of one of a group's app instances (knowledge's agents.py `app_records`): its type,
-    app, instance and payload."""
-    type: str
-    app: Optional[str]
-    instance: Optional[str]
-    payload: Json
-
-
 class GroupRecord(TypedDict):
     """A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its
-    config's time), last active, last changed; the records its app instances' host kept, where asked for."""
+    config's time), last active, last changed."""
     name: str
     policy: Optional[str]
     error: NotRequired[str]
     """its database could not be read"""
     agents: List[AgentRecord]
-    app_records: NotRequired[List[AppRecord]]
     last: Optional[Number]
     alone: NotRequired[bool]
     """an agent on its own: a group of one"""
@@ -2077,14 +2067,13 @@ class Handlers(Protocol):
         `writers`)."""
         ...
 
-    def home_agents(self, app_record_types: Sequence[str] = ()) -> HomeRead:
+    def home_agents(self) -> HomeRead:
         """Every group and its agents (knowledge's home.py `home`), as the agent layer reads them, with no change of
         groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the
-        application folds its own records into, which a change of groups brings along once it has told the application.
-        With each group read, the records of `app_record_types` the app host kept of its instances, oldest first
-        (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over
-        (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read
-        now."""
+        application folds its own records into -- its apps, where each sits and their notifications among them -- which
+        a change of groups brings along once it has told the application. Then a name held for an agent's terminal is
+        typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's
+        OperationalError), the home not read now."""
         ...
 
     def listening(self) -> str:
@@ -2105,7 +2094,7 @@ class Handlers(Protocol):
         own: its connection ended, the daemon left running"""
         ...
 
-    def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Snapshot]:
+    def snapshot(self) -> Optional[Snapshot]:
         """The agents' part of a page with no server (knowledge's home.py `snapshot`): `home_agents`, every agent over
         time, its last read's contents. The application folds in its own (application_layer/server/views/home.py)."""
         ...
@@ -2710,16 +2699,14 @@ class Client:
         return typed(Dict[str, List[Writer]], self.rpc.call("writers", plain({"directories": directories, "since": since}),
                                                                        timeout=timeout))
 
-    def home_agents(self, app_record_types: Sequence[str] = (), *, timeout: Optional[float] = None) -> HomeRead:
+    def home_agents(self, *, timeout: Optional[float] = None) -> HomeRead:
         """Every group and its agents (knowledge's home.py `home`), as the agent layer reads them, with no change of
         groups half made (the store's groups.py `settled`: one being made waited for, up to SETTLE_SECONDS): what the
-        application folds its own records into, which a change of groups brings along once it has told the application.
-        With each group read, the records of `app_record_types` the app host kept of its instances, oldest first
-        (`app_records`). Then a name held for an agent's terminal is typed there, once its turn is over
-        (`_renames_due`). Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read
-        now."""
-        return typed(HomeRead, self.rpc.call("home_agents", plain({"app_record_types": app_record_types}),
-                                                            timeout=timeout))
+        application folds its own records into -- its apps, where each sits and their notifications among them -- which
+        a change of groups brings along once it has told the application. Then a name held for an agent's terminal is
+        typed there, once its turn is over (`_renames_due`). Refused: the platform's database stayed locked (sqlite's
+        OperationalError), the home not read now."""
+        return typed(HomeRead, self.rpc.call("home_agents", {}, timeout=timeout))
 
     def listening(self, *, timeout: Optional[float] = None) -> str:
         """How the home's changes are known, as the platform says when it starts"""
@@ -2739,11 +2726,10 @@ class Client:
         own: its connection ended, the daemon left running"""
         self.rpc.call("shutdown", {}, timeout=timeout)
 
-    def snapshot(self, app_record_types: Sequence[str] = (), *, timeout: Optional[float] = None) -> Optional[Snapshot]:
+    def snapshot(self, *, timeout: Optional[float] = None) -> Optional[Snapshot]:
         """The agents' part of a page with no server (knowledge's home.py `snapshot`): `home_agents`, every agent over
         time, its last read's contents. The application folds in its own (application_layer/server/views/home.py)."""
-        return typed(Optional[Snapshot], self.rpc.call("snapshot", plain({"app_record_types": app_record_types}),
-                                                                   timeout=timeout))
+        return typed(Optional[Snapshot], self.rpc.call("snapshot", {}, timeout=timeout))
 
     def start_options(self, *, timeout: Optional[float] = None) -> StartOptions:
         """What a new agent can start with: permission modes, terminals, harnesses"""

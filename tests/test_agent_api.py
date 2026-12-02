@@ -495,7 +495,7 @@ class AnswersTest(unittest.TestCase):
     def test_every_read_answers_its_declared_type(self):
         for call in ("harnesses", "start_options", "config", "group_names", "scopes", "sessions"):
             self.assertAnswers(call)
-        home = self.assertAnswers("home_agents", app_record_types=["app_opened", "app_attached"])
+        home = self.assertAnswers("home_agents")
         agents = [(g["name"], a["channel"]) for g in home["gatherers"] for a in g["agents"]]
         self.assertTrue(agents)
         for group in {g for g, _ in agents}:
@@ -522,7 +522,7 @@ class AnswersTest(unittest.TestCase):
                 self.assertAnswers("read", r["read_id"], group=group)
                 self.assertAnswers("read_by_kind", r["read_id"], group=group)
         self.assertAnswers("writers", ["/tmp"], 0.0)
-        self.assertAnswers("snapshot", app_record_types=["app_opened"])
+        self.assertAnswers("snapshot")
         self.assertAnswers("detail", "nobody", group="no-such-group")
 
 

@@ -44,8 +44,7 @@ class Knowledge(Protocol):
         model call of it, or an event of its conversation. sqlite3.Error: the database could not be read."""
         ...
 
-    def agents(self, registry: Optional[Started], known: Any, app_record_types: Sequence[str] = ...,
-               given: Any = ...) -> Dict[str, Any]:
+    def agents(self, registry: Optional[Started], known: Any, given: Any = ...) -> Dict[str, Any]:
         """Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now. (Read with
         no change of groups half made: the agent service's to wait for, organization's `settled`.)"""
         ...
@@ -75,8 +74,7 @@ class Knowledge(Protocol):
         wakes stay as they were). sqlite3.Error: the group's database could not be read."""
         ...
 
-    def snapshot(self, started: List[Listed], app_record_types: Sequence[str] = ...,
-                 given: Any = ...) -> Dict[str, Any]:
+    def snapshot(self, started: List[Listed], given: Any = ...) -> Dict[str, Any]:
         """The agents' part of a page that stands alone: the home, of the sessions `started` (the runtime's table),
         every agent over time, and the last read's contents of each."""
         ...

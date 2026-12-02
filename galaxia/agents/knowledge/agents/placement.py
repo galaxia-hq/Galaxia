@@ -1,12 +1,13 @@
-"""Where each thing of the home is now, in its one database (ag's `paths.merged`): read from ag's records once per change
-of them, and kept, so every part of the platform that asks reads the same answer.
+"""Where each agent of the home is now, in its one database (ag's `paths.merged`): read from ag's records once per change
+of them, and kept, so every part of the agent layer that asks reads the same answer.
 
     groups    {channel: its group}, as its latest `group` record names it: the store's record of a group's members
               (galaxia/agents/organization/members.py), read with the rest
-    apps      {instance: its group}: opened in it (`app_opened`), or moved to it since (`app_regrouped`), as the app
-              host reads them
     changed   {group: when what it holds last changed}: the latest `group` record naming it, as where something went
               or where it left (`was`) -- the application adds when what its list keeps of it changed (its folders)
+
+Which group each app instance sits in is the platform's (since step 22.4c): its app host's records (`app_opened`,
+`app_regrouped`), which it reads itself (application_layer/server/app_notices.py's Kept, app_host.py's `_load`).
 
 Before the home's one database (a database per group), nothing: each group's is its own, and holds all of it.
 
@@ -31,18 +32,15 @@ from galaxia.agents.model.agent import GroupId
 from galaxia.agents.model.plain import as_object, new_dict
 
 GROUP = event_types.GROUP
-OPENED, REGROUPED = event_types.APP_OPENED, event_types.APP_REGROUPED
-TYPES = (GROUP, OPENED, REGROUPED)
+TYPES = (GROUP,)
 
 
 @dataclass
 class Placement:
     groups: Dict[str, Optional[str]] = field(default_factory=new_dict)
-    apps: Dict[str, str] = field(default_factory=new_dict)
     changed: Dict[str, float] = field(default_factory=new_dict)
-    # each group's channels and app instances, worked out once from `groups` and `apps` (a home's read asks each group's)
+    # each group's channels, worked out once from `groups` (a home's read asks each group's)
     _members: Optional[Dict[Optional[str], Set[str]]] = field(default=None, repr=False, compare=False)
-    _instances: Optional[Dict[str, Set[str]]] = field(default=None, repr=False, compare=False)
 
     def members(self, group: GroupId) -> Set[str]:
         """The channels whose latest `group` record names `group` (the caller's to change)."""
@@ -56,15 +54,6 @@ class Placement:
     def alone(self) -> List[str]:
         """The groups of one of the actors on their own (`self:<channel>`), by name."""
         return sorted({g for g in self.groups.values() if isinstance(g, str) and g.startswith(ALONE)})
-
-    def instances(self, group: GroupId) -> Set[str]:
-        """The app instances in `group` now (the caller's to change)."""
-        if self._instances is None:
-            by: Dict[str, Set[str]] = {}
-            for inst, g in self.apps.items():
-                by.setdefault(g, set()).add(inst)
-            self._instances = by
-        return set(self._instances.get(group, ()))
 
 
 NONE = Placement()
@@ -134,29 +123,20 @@ def of(conn: sqlite3.Connection) -> Placement:
 
 
 def _read(conn: sqlite3.Connection) -> Placement:
-    cols = query.columns(conn)
-    inst = "e.p_instance" if "p_instance" in cols else "NULL"
-    if "p_channel" not in cols:                    # no channel's column yet: nothing placed
+    if "p_channel" not in query.columns(conn):     # no channel's column yet: nothing placed
         return NONE
     p = Placement()
     marks = ", ".join("?" * len(TYPES))
-    for kind, _ch, instance, raw, at in conn.execute(
-            f"SELECT t.name, e.p_channel, {inst}, e.payload_json, e.inserted_at FROM events e JOIN event_types t "
+    for raw, at in conn.execute(
+            f"SELECT e.payload_json, e.inserted_at FROM events e JOIN event_types t "
             f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({marks}) ORDER BY e.row_id", TYPES):
         payload = _payload(raw)
         if payload is None:
             continue
-        if kind == GROUP:
-            when = _seconds(at)
-            for name in (payload.get("group"), payload.get("was")):
-                if isinstance(name, str) and name and when:
-                    p.changed[name] = max(p.changed.get(name, 0.0), when)
-        if kind == OPENED and instance:
-            made = as_object(payload.get("instance"))
-            if made is not None and made.get("gatherer"):
-                p.apps[instance] = str(made["gatherer"])
-        elif kind == REGROUPED and instance and instance in p.apps and payload.get("group"):
-            p.apps[instance] = str(payload["group"])
+        when = _seconds(at)
+        for name in (payload.get("group"), payload.get("was")):
+            if isinstance(name, str) and name and when:
+                p.changed[name] = max(p.changed.get(name, 0.0), when)
     p.groups = dict(group_records.of(conn))
     return p
 

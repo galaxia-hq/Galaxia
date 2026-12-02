@@ -11,17 +11,14 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
     serve_at(url)            where agents' `galaxia actors` reach the platform
     listening()              how the home's changes are known, as the platform says when it starts
     shutdown()               everything of the agent side stopped, its feeds ended (service/process.py's `shutdown`)
-    home_agents(app_record_types)
-                             every group and its agents, as the home lists them (given the follower and the
+    home_agents()            every group and its agents, as the home lists them (given the follower and the
                              application's titles of groups: LocalAgentAPI's `_given`), read with no change of groups
-                             half made; the app records of those types of each group's instances; then names queued for
-                             agents' terminals typed where a turn is over
+                             half made; then names queued for agents' terminals typed where a turn is over
     start_options()          what a new agent can start with: permission modes, terminals, harnesses
-    snapshot(app_record_types)
-                             the agents' part of the home as a page shows it without a server
+    snapshot()               the agents' part of the home as a page shows it without a server
 """
 
-from typing import Any, Callable, Dict, Iterator, Optional, Sequence
+from typing import Any, Callable, Dict, Iterator, Optional
 
 from galaxia.agents.model import status as status_words
 from galaxia.agents.knowledge import feed
@@ -61,11 +58,11 @@ class LifecycleCalls:
         from galaxia.agents.service import process as service
         service.shutdown(self.parts)
 
-    def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
+    def home_agents(self) -> Dict[str, Any]:
         """Every group and its agents (knowledge's home read), read with no change of groups half made (organization's
         `settled`); then a name held for an agent's terminal typed there, once its turn is over (`_renames_due`)."""
         with self.parts.organization.settled():
-            home = self.parts.knowledge.agents(self.parts.sessions, self.parts.known, app_record_types, self._given())
+            home = self.parts.knowledge.agents(self.parts.sessions, self.parts.known, self._given())
         self._renames_due(home)
         return home
 
@@ -83,7 +80,7 @@ class LifecycleCalls:
         return {"permission_modes": list(runtime.PERMISSION_MODES), "terminals": runtime.TERMINALS,
                 "harnesses": runtime.available()}
 
-    def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
+    def snapshot(self) -> Optional[Dict[str, Any]]:
         """The agents' part of a page with no server (knowledge's home.py `snapshot`), of the agents the runtime's
         table has (execution's `stored`)."""
-        return self.parts.knowledge.snapshot(self.parts.runtime.stored(), app_record_types, self._given())
+        return self.parts.knowledge.snapshot(self.parts.runtime.stored(), self._given())

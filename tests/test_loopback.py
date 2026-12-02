@@ -115,7 +115,7 @@ class LoopbackTest(unittest.TestCase):
     def test_a_home_not_read_for_a_locked_database_is_refused(self):
         with mock.patch.object(view_home, 'home', side_effect=sqlite3.OperationalError("database is locked")):
             with self.assertRaisesRegex(Refused, "database is locked"):   # the stream keeps the page's home then
-                self.api.home_agents(["app_notified"])
+                self.api.home_agents()
 
     def test_a_dict_keyed_by_what_json_makes_text_is_refused(self):
         with mock.patch.object(LocalAgentAPI, "scopes", return_value={1: Scope(label="a")}):

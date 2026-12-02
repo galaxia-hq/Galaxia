@@ -4,8 +4,8 @@ is until its `ask_settled` -- the host's checks (the `notify` capability), its r
 process sending one, the page told as each is written, and no agent ever shown one."""
 import json
 import os
-import sqlite3
 import sys
+import tempfile
 import threading
 import unittest
 import unittest.mock
@@ -16,9 +16,7 @@ from galaxia.agents.context.store import operations as store  # noqa: E402
 from application_layer.server import app_host, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents import log as agent_log
-from galaxia.agents.knowledge.agents import agents as view_agents
-from galaxia.agents.knowledge.agents import home as view_home
-from galaxia.core import home as platform_home  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia_interface import manifest  # noqa: E402
 from application_layer.server.app_backend import AppError  # noqa: E402
 from application_layer.server import app_notices as notices  # noqa: E402
@@ -72,8 +70,11 @@ if __name__ == "__main__":
 
 
 def listed_groups():
-    """The home's groups as the page lists them, each with its apps' open notifications (`apps`: views/home.py's)."""
-    return views_home.assembled(view_home.home([], app_record_types=views_home.NOTICE_RECORDS))["gatherers"]
+    """The home's groups as the page lists them, each with its apps' open notifications (`apps`: views/home.py's, read
+    whole)."""
+    api = LocalAgentAPI(AgentParts(sessions=None, hub=None))
+    got = api.home_agents()
+    return views_home.assembled(got, views_home.notices_of(api, got))["gatherers"]
 
 
 class MadeTest(unittest.TestCase):
@@ -127,9 +128,17 @@ class StillOpenTest(unittest.TestCase):
 
 class KeptTest(unittest.TestCase):
     """The open notifications the server keeps between reads of the home (app_notices.py's `Kept`): each group's the
-    same as its records read whole (`open_notices` of the group's instances', as the agent layer places them), from what
+    same as its records read whole (`open_notices` of the group's instances', placed as their records say), from what
     was written since -- one call a read of the home's one database, from the newest row read -- and read again from
-    the start once the database was made again."""
+    the start once the database was made again. Its homes: two, each with a log (`/h`, `/another`)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.h, self.another = (os.path.join(self.tmp.name, n) for n in ("h", "another"))
+        for home in (self.h, self.another):
+            os.makedirs(home)
+            open(os.path.join(home, "log.db"), "w").close()
 
     class Agents:
         """AgentAPI's `app_events` over records in memory, each read asked counted."""
@@ -168,8 +177,16 @@ class KeptTest(unittest.TestCase):
         return views_home.open_notices(mine)
 
     def home(self, merged=True):
-        return {"home": "/h", "merged": merged, "gatherers": [{"name": "g", "app_records": []},
-                                                            {"name": "h", "app_records": []}, {"name": "new"}]}
+        """The agent layer's home: groups g and h, and `new`, whose log it could not read (its `error`)."""
+        return {"home": self.h, "merged": merged, "gatherers": [{"name": "g"}, {"name": "h"},
+                                                                {"name": "new", "error": "database is locked"}]}
+
+    def test_no_log_none_read(self):
+        """A home with no log yet (before its first event): no group's log read, nothing asked."""
+        agents, kept = self.Agents(), notices.Kept()
+        kept.read(agents, dict(self.home(), home=os.path.join(self.tmp.name, "none")))
+        self.assertEqual((agents.asked, notices.logs_read(dict(self.home(), home="/none"))), ([], []))
+        self.assertEqual(notices.logs_read(self.home()), ["g", "h"])
 
     def test_the_same_as_every_record_read_whole_from_what_was_written_since(self):
         agents, kept = self.Agents(), notices.Kept()
@@ -215,11 +232,11 @@ class KeptTest(unittest.TestCase):
         agents.add("app_notified", "i1", self.notice("a"))
         kept.read(agents, self.home())
         agents.asked.clear()
-        kept.read(agents, dict(self.home(), home="/another"))
+        kept.read(agents, dict(self.home(), home=self.another))
         self.assertEqual(agents.asked, [("g", 0)])
         self.assertEqual(list(kept.of("g")), ["i1"])
 
-        home = dict(self.home(), home="/another", now=0)
+        home = dict(self.home(), home=self.another, now=0)
 
         class Away:
             def home_agents(self):
@@ -262,13 +279,10 @@ class HostTest(HostBase):
 
     def open_now(self):
         self.host.flush()
-        conn = sqlite3.connect(f"file:{platform_home.db_path('g')}?mode=ro", uri=True)
-        conn.row_factory = sqlite3.Row
-        try:
-            return views_home.open_notices([r.wire() for r in view_agents.app_records(conn, None,
-                                                                                    views_home.NOTICE_RECORDS)])
-        finally:
-            conn.close()
+        got = LocalAgentAPI(AgentParts(sessions=None, hub=None)).app_events("g", views_home.NOTICE_RECORDS)
+        return views_home.open_notices([{"type": e.type, "app": e.properties.get("app"),
+                                         "instance": e.properties.get("instance"),
+                                         "payload": e.payload if isinstance(e.payload, dict) else None} for e in got])
 
     def test_only_an_app_asking_notify_may(self):
         notes = self.host.open("notes", "g", self.folder)

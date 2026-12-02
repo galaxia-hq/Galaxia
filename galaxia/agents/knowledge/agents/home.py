@@ -2,10 +2,9 @@
 read -- what the platform folds its own records into for the page (its folders, avatars, what the reader saw) -- and the
 same written into a page with no server.
 
-    agents(registry, known, app_record_types)   every group and its agents (`home`), read with no change of groups
-                                                half made (the store's groups.py `settled`); with each group, the
-                                                records of `app_record_types` the app host kept of its instances
-    home(started, kept, app_record_types)       the same, of the sessions `started`
+    agents(registry, known)                     every group and its agents (`home`), read with no change of groups
+                                                half made (the store's groups.py `settled`)
+    home(started, kept)                         the same, of the sessions `started`
     actors(group, channels, started), group_agents(group, started)
                                                 some agents of a group, or all of them, as the home lists them: read
                                                 for them alone
@@ -14,7 +13,7 @@ same written into a page with no server.
     entries(group, channels, started)           `actors`' read, as Entries (records.py: `now_of_entry` makes AgentNow)
     Kept                                        the home's agents kept between reads (home_index.py's index of each
                                                 database, caught up from the rows written since)
-    snapshot(started, app_record_types)         the agents' part of a page with no server
+    snapshot(started)                           the agents' part of a page with no server
 
 An agent is a channel of a group: one harness session (codex's thread, Claude Code's session, ...), some of them
 started from the page (the runtime's sessions); which harness, as its hook recorded it with each call. Its record --
@@ -82,12 +81,11 @@ class Given:
 NOTHING = Given()                       # a read given nothing: no follower, no titles, no scope's names (a test)
 
 
-def agents(registry: Optional["Started"], known: Optional["Kept"], app_record_types: Sequence[str] = (),
-           given: Given = NOTHING) -> Dict[str, Any]:
+def agents(registry: Optional["Started"], known: Optional["Kept"], given: Given = NOTHING) -> Dict[str, Any]:
     """Refused: the platform's database stayed locked (sqlite's OperationalError), the home not read now. (Read with
     no change of groups half made: the agent service's to wait for, organization's `settled`.)"""
     try:
-        return home(who.sessions(registry), known, app_record_types, given)
+        return home(who.sessions(registry), known, given)
     except sqlite3.OperationalError as exc:
         raise Refused(str(exc)) from exc
 
@@ -109,14 +107,12 @@ def _hook_servers() -> List[Dict[str, Any]]:
         return []
 
 
-def home(started: List[Listed], kept: Optional["Kept"] = None,
-         app_record_types: Sequence[str] = (), given: Given = NOTHING) -> Dict[str, Any]:
+def home(started: List[Listed], kept: Optional["Kept"] = None, given: Given = NOTHING) -> Dict[str, Any]:
     """Every group and its agents, each newest created first (`created`: its first event), and
-    the hook servers ag started, and what each harness is (`harness_info`). With each group read, the records of
-    `app_record_types` the app host kept of its app instances (`app_records`, as the function of that name reads
-    them), which the application reads their state from. What is the reader's own -- the gatherers they hid and
-    named, the actors they saved, put in tasks and last looked at, the folders they keep them in, the apps'
-    notifications, the avatars -- is the application's, which folds it in (application_layer/server/views/home.py).
+    the hook servers ag started, and what each harness is (`harness_info`). What is the reader's own -- the gatherers
+    they hid and named, the actors they saved, put in tasks and last looked at, the folders they keep them in, its
+    apps, where each sits and their notifications, the avatars -- is the application's, which folds it in
+    (application_layer/server/views/home.py).
     `started` is the sessions started from the page (the runtime's registry's `list`; its table's `stored`):
     each one's agent carries it as `session`, and one with no events yet -- its group perhaps
     not made yet -- is listed all the same. `kept`: the agents as read before, read again only as far as
@@ -148,12 +144,11 @@ def home(started: List[Listed], kept: Optional["Kept"] = None,
                     named[name] = read.names(conn)
                 if name in theirs:
                     stored[name] = read.answers(conn)
-                records = read.app_records(conn, name, app_record_types)
             except sqlite3.Error as exc:
                 groups.append({"name": name, "policy": _policy(name), "error": str(exc), "agents": [], "last": None})
                 continue
             groups.append({"name": name, "policy": _policy(name), "agents": [Entry(read=a) for a in agents],
-                           "app_records": records, "last": max((a.last or 0 for a in agents), default=0) or None,
+                           "last": max((a.last or 0 for a in agents), default=0) or None,
                            **({"alone": True} if name in lone else {})})
     finally:
         read.close()
@@ -187,10 +182,10 @@ def home(started: List[Listed], kept: Optional["Kept"] = None,
 
 class _Reading:
     """What one read of the home opens and works out once, not once a group: each database it reads, opened once (in
-    the home's one database every group's is the one file), its placement (placement.py's: each group's members, its
-    app instances, the groups of one), its agents where nothing is kept between reads (`agents`), each channel's name (`_names`, for the sessions with no message yet), its
-    sessions' stored answers (`answers_given`) and its app records (`app_records`), read once and handed each group its
-    own. In no transaction of its own: the index begins each read's under its lock (home_index.py's `agents`) -- one
+    the home's one database every group's is the one file), its placement (placement.py's: each group's members, the
+    groups of one), its agents where nothing is kept between reads (`agents`), each channel's name (`_names`, for the
+    sessions with no message yet) and its sessions' stored answers (`answers_given`), read once and handed each group
+    its own. In no transaction of its own: the index begins each read's under its lock (home_index.py's `agents`) -- one
     begun before it may be older than what another read caught the index up to, which the index's check takes for a
     database made again, and reads from its start."""
 
@@ -199,7 +194,6 @@ class _Reading:
         self.failed: Dict[str, sqlite3.Error] = {}
         self.named: Dict[str, Dict[str, NameRead]] = {}
         self.stored: Dict[str, Dict[str, Answered]] = {}
-        self.records: Dict[str, Dict[Optional[str], List[home_reads.AppRecordRead]]] = {}
         self.every: Dict[str, List[AgentRead]] = {}      # each database's agents, read once (`agents`)
 
     def conn(self, group: GroupId) -> Optional[sqlite3.Connection]:
@@ -251,26 +245,6 @@ class _Reading:
         if key not in self.stored:
             self.stored[key] = agent_records.answers_given(conn)
         return self.stored[key]
-
-    def app_records(self, conn: sqlite3.Connection, group: GroupId, types: Sequence[str]) -> List[Dict[str, Any]]:
-        """`app_records(conn, gatherer, types)`: the database's read once, each group handed its instances' (as the
-        wire says each)."""
-        if not types:
-            return []
-        key = agent_log.file_of(conn)
-        if key not in self.records:
-            merged = paths.merged()
-            apps = placement.of(conn).apps if merged else {}
-            by: Dict[Optional[str], List[home_reads.AppRecordRead]] = {}
-            for r in home_reads.app_records(conn, types):
-                if merged:
-                    in_group = apps.get(r.instance) if r.instance else None
-                    if in_group is not None:
-                        by.setdefault(in_group, []).append(r)
-                else:
-                    by.setdefault(None, []).append(r)
-            self.records[key] = by
-        return [r.wire() for r in self.records[key].get(group if paths.merged() else None, ())]
 
     def close(self) -> None:
         for conn in self.opened.values():
@@ -440,12 +414,11 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
         listed_agents.sort(key=lambda a: a.read.created or 0, reverse=True)
 
 
-def snapshot(started: List[Listed], app_record_types: Sequence[str] = (), given: Given = NOTHING) -> Dict[str, Any]:
-    """The agents' part of a page that stands alone (`galaxia --out`): the home (`home`, of the sessions `started`, with
-    the app records of `app_record_types`), every agent over time, and the last read's contents of each (by kind, and
-    item by item). The application folds in its own (application_layer/server/views/home.py's `snapshot`: the reader's
-    records, the avatars)."""
-    h = home(started, app_record_types=app_record_types, given=given)
+def snapshot(started: List[Listed], given: Given = NOTHING) -> Dict[str, Any]:
+    """The agents' part of a page that stands alone (`galaxia --out`): the home (`home`, of the sessions `started`),
+    every agent over time, and the last read's contents of each (by kind, and item by item). The application folds in
+    its own (application_layer/server/views/home.py's `snapshot`: the reader's records, its apps, the avatars)."""
+    h = home(started, given=given)
     llm = view_reads.llm_calls()
     agents, reads, contexts = {}, {}, {}
     for g in h["gatherers"]:

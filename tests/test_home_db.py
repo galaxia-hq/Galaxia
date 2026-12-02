@@ -18,6 +18,7 @@ from galaxia.agents.context.policies.proactive_context_manager import ProactiveC
 from application_layer.server import app_host  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.knowledge.history import files, group as group_view, tasks as view_tasks  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
@@ -220,7 +221,9 @@ class MergedAppsTest(MergedHomeTest):
         a = host.open("notes", "a", self.folder)
         host.notify("notes", a, "A note for a")
         host.flush()
-        home = views_home.assembled(view_home.home([], app_record_types=views_home.NOTICE_RECORDS))
+        api = LocalAgentAPI(AgentParts(sessions=None, hub=None))
+        got = api.home_agents()
+        home = views_home.assembled(got, views_home.notices_of(api, got))
         listed = {g["name"]: g["apps"] for g in home["gatherers"]}
         self.assertEqual(list(listed["a"]), [a.id])
         self.assertEqual(listed["b"], {})

@@ -727,18 +727,8 @@ export interface AgentRecord {
   chattable: boolean;
 }
 
-/** A record the app host kept of one of a group's app instances (knowledge's agents.py `app_records`): its type, app,
- * instance and payload.
- */
-export interface AppRecord {
-  type: string;
-  app: string | null;
-  instance: string | null;
-  payload: Json;
-}
-
 /** A group and its agents, as the home lists it: newest created first; when it was made (its first event, else its
- * config's time), last active, last changed; the records its app instances' host kept, where asked for.
+ * config's time), last active, last changed.
  */
 export interface GroupRecord {
   name: string;
@@ -746,7 +736,6 @@ export interface GroupRecord {
   /** its database could not be read */
   error?: string;
   agents: AgentRecord[];
-  app_records?: AppRecord[];
   last: number | null;
   /** an agent on its own: a group of one */
   alone?: boolean;

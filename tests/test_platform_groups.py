@@ -31,7 +31,6 @@ from application_layer.server.folders.errors import FolderError  # noqa: E402
 from galaxia.agents.api import AgentAPIError  # noqa: E402
 from galaxia.agents.organization import members as store_groups
 from galaxia.agents import log as agent_log
-from galaxia.agents.knowledge.agents import agents as view_agents
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.core.log import writer  # noqa: E402
 from galaxia.agents.runtime import actions, sessions
@@ -120,6 +119,12 @@ class GroupsTest(unittest.TestCase):
     def events(self, kind):
         return [e for _, events in self.recorded for e in events if e["type"] == kind]
 
+    def assembled(self, started):
+        """The home as the page has it but its avatars (views/home.py's `assembled`): the agent layer's of the sessions
+        `started`, with the application's own -- its apps' notifications read whole."""
+        got = view_home.home(started)
+        return views_home.assembled(got, views_home.notices_of(self.agents, got))
+
     def members(self, group):
         conn = store.group_db(group)
         try:
@@ -139,7 +144,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_what_is_where_is_read_once_for_every_part_that_asks_and_again_after_a_move(self):
         with unittest.mock.patch.object(placement, "_read", wraps=placement._read) as read:
-            view_home.home(sessions.stored(), app_record_types=views_home.NOTICE_RECORDS)   # the list, its groups, folders and app records
+            view_home.home(sessions.stored())                         # the list, its groups and folders
             placement.groups_now(), placement.alone_names(), placement.changed(), folders.of("a")
             self.assertEqual(read.call_count, 1)
             self.groups.move("a", "b", ["c1"])
@@ -411,7 +416,7 @@ class GroupsTest(unittest.TestCase):
         now = placement.changed()
         self.assertGreater(now["a"], since)
         self.assertGreater(now["b"], since)
-        listed = {g["name"]: g for g in views_home.assembled(view_home.home([]))["gatherers"]}
+        listed = {g["name"]: g for g in self.assembled([])["gatherers"]}
         self.assertEqual((listed["a"]["changed"], listed["b"]["changed"]), (now["a"], now["b"]))
         conn = joined(paths.home_db())
         conn.execute("UPDATE events SET inserted_at = ?", (old,))
@@ -422,7 +427,7 @@ class GroupsTest(unittest.TestCase):
         now = kept.changed()                                                  # (the list's: its folders' rows)
         self.assertNotIn("a", now)
         self.assertGreater(now["b"], since)
-        listed = {g["name"]: g for g in views_home.assembled(view_home.home([]))["gatherers"]}
+        listed = {g["name"]: g for g in self.assembled([])["gatherers"]}
         self.assertEqual((listed["a"]["changed"], listed["b"]["changed"]), (since, now["b"]))
 
     def test_an_actor_on_its_own_runs_under_the_group_it_left_and_comes_back(self):
@@ -522,7 +527,7 @@ class GroupsTest(unittest.TestCase):
         with unittest.mock.patch.object(actions, "record") as wrote:
             coordination.Coordination(self.registry, watch=False, records=view_actors.Records())._mark_roles()    # a new platform: read, not again
         wrote.assert_not_called()
-        listed = {g["name"]: g for g in views_home.assembled(view_home.home(self.registry.list()))["gatherers"]}
+        listed = {g["name"]: g for g in self.assembled(self.registry.list())["gatherers"]}
         [a] = listed["self:" + sid]["agents"]
         self.assertEqual((a["role"], a["over"], listed["self:" + sid].get("alone")), ("coordinator", "all", True))
         self.assertEqual(crews.start(self.agents, "all")["session_id"], sid)        # one a node
@@ -699,7 +704,7 @@ class GroupsTest(unittest.TestCase):
         gatherer_folders.file(["b"], shelf)
         self.assertEqual(list_groups.place(self.agents, "b", "a", work), {"group": "b", "in": "a", "folder": work})
         self.assertEqual(list_groups.places(self.agents), {"b": {"in": "a", "folder": work}})
-        self.assertEqual(views_home.assembled(view_home.home([]))["places"], {"b": {"in": "a", "folder": work}})
+        self.assertEqual(self.assembled([])["places"], {"b": {"in": "a", "folder": work}})
         self.assertEqual((self.members("a"), self.members("b")), (["c1", "c3"], ["c2"]))   # no one shares anew
         self.assertEqual(gatherer_folders.stored()["filed"], {})                            # out of its folder of groups
         self.assertEqual(folders.of("a")["filed"], {})                                      # no actor of `a`'s
@@ -1143,21 +1148,20 @@ class GroupAppsTest(GroupsTest):
         self.assertEqual(placement.alone_names(), [])
 
     def test_an_app_s_notifications_are_listed_in_the_group_it_moved_to(self):
-        """The home lists an instance's open notifications under the group the host lists it in (the agent layer's
-        `app_records`), not the one it was opened in: moved on its own with its agent, then into another group, they go
-        with it."""
+        """The home lists an instance's open notifications under the group the host lists it in (where the platform's
+        own reading of its records says it sits: app_notices.py's Kept), not the one it was opened in: moved on its own
+        with its agent, then into another group, they go with it -- read on, and read whole."""
         news = self.host.open("news", "a", self.folder)
         self.started("c1", "a", news)
         self.host._record(news, "app_notified", app_notices.made("Build finished"))
+        kept = app_notices.Kept()
 
         def listed(group):
             self.host.flush()
-            conn = store.group_db(group)
-            try:
-                return list(views_home.open_notices([r.wire() for r in view_agents.app_records(
-                    conn, group, views_home.NOTICE_RECORDS)]))
-            finally:
-                conn.close()
+            home = self.agents.home_agents()
+            on, whole = views_home.notices_of(self.agents, home, kept), views_home.notices_of(self.agents, home)
+            self.assertEqual(list(on.of(group)), list(whole.of(group)))
+            return list(on.of(group))
 
         self.assertEqual(listed("a"), [news.id])
         self.groups.alone("a", "c1")
