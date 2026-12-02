@@ -6929,8 +6929,10 @@ sources/, policies/.
   are files of a private folder, removed after (a prompt is a whole history: not for an argv). Not ordered: a call of
   minutes holds up no read. The job names itself on its call's record as `home complete` did (GALAXIA_JOB: the
   group, the purpose, the caller's job id, the agent's channel), so History's costs read it the same. Its caller, the
-  agent service's history jobs (runtime/jobs.py), still runs `python -m galaxia.agents.context.home complete`: 22.4b
-  edits the agent service now, and switches it after (then that command goes).
+  agent service's history jobs (runtime/jobs.py), asks it over a connection of its own per job, and `stop_job` hangs
+  that one up -- the service stops the job, the model's CLI with it; `home complete` is gone (a History summarize end
+  to end with a model of the test's own, old against new: the same answer, call record and agent's cost; stopped
+  mid-call, "stopped" and its model's process gone within 0.2 s).
 - **Leftover names**: `gatherer_id` is `group` inside the context side (the store, the manager's own calls, jobs,
   paths) -- the contract's kept (ContextManager's and the interface's parameters, the store's `gatherer`, a job's
   `--group`); ag in docstrings, the CLI client's temporary folders and a plugin file's module name
@@ -6940,7 +6942,7 @@ sources/, policies/.
   the History view's labels, the guide) are as they were.
 - **Forwarders**, for one release: `galaxia.agents.context.home` (a policy's job started by a context worker of before
   names `home:manager`; an agent service of before imports its names) and its command line, `python -m
-  galaxia.agents.context.home`: build, complete and model, which the runtime runs (launch.py's `home_command`), and
+  galaxia.agents.context.home`: build and model, which the runtime runs (launch.py's `home_command`), and
   the test harness's insert, claim and hold.
 - **The same contexts**, on clones of a copy of the user's home (APFS clones, one a side, the home's own path in the
   context -- the guide names its log -- taken as one): each of the 476 channels' last call at the limit it stated, as
@@ -6980,7 +6982,8 @@ sources/, policies/.
 - **Live**: `update-platform.sh --all-services` -- the context service (context.json 1.1: a client of 1.0 is served,
   a 1.1 client refused by a service of before) and the agent service with it; the supervisor and every agent's
   process go on. Until the restart, the processes of before answer from what they loaded, a policy's job they start
-  finds `galaxia.agents.context.home:manager`, and the agent service's `home build|complete|model` run as before.
+  finds `galaxia.agents.context.home:manager`, and the agent service's `home build|model` run as before (its `home
+  complete`, a History summary asked in those seconds, refused: ask it again after).
 
 ### Apps: the contract (protocol 1.3)
 
