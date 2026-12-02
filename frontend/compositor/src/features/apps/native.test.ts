@@ -214,6 +214,53 @@ describe("native pages' look", () => {
     }
   });
 
+  it("keeps a page shown while a bar beside it is dragged: what holds its frame, the pointer let by, covers nothing", async () => {
+    const { nativePanes, nativeSoon } = await import("./native");
+    const { followPress } = await import("../../core/page/press-drag");
+    // the work area holding the panel's frame, all of it showing
+    const work = document.createElement("div");
+    const iframe = document.createElement("iframe");
+    work.append(iframe);
+    document.body.append(work);
+    for (const [k, v] of Object.entries({ clientLeft: 0, clientTop: 0, clientWidth: 400, clientHeight: 300 }))
+      Object.defineProperty(iframe, k, { value: v });
+    iframe.getBoundingClientRect = () => ({ left: 0, top: 0 }) as DOMRect;
+    iframe.checkVisibility = () => true;
+    let passing = false; // the frame letting the pointer by (place.css's .work[data-resizing] iframe)
+    const computed = window.getComputedStyle;
+    vi.stubGlobal("getComputedStyle", (n: Element) =>
+      n === iframe ? ({ pointerEvents: passing ? "none" : "auto" } as CSSStyleDeclaration) : computed(n),
+    );
+    const card = document.createElement("div");
+    document.body.append(card);
+    let hit: Element = work; // what each point's look finds: the work area, under the frame
+    document.elementFromPoint = () => hit;
+    const p = pane();
+    (p as unknown as { frame: HTMLIFrameElement }).frame = iframe;
+    try {
+      nativePanes.add(p);
+      nativeSoon();
+      frame();
+      expect(covered()).toBe(true); // (no drag: the frame not found where it shows, something is over it)
+      const bar = document.createElement("div");
+      const end = followPress(bar, { pointerId: 1 } as PointerEvent, { move: () => {}, end: () => {} });
+      passing = true; // a bar dragged
+      frame();
+      expect(covered()).toBe(false);
+      hit = card; // something over the frame meanwhile
+      frame();
+      expect(covered()).toBe(true);
+      hit = work;
+      end(); // let go, the frame taking the pointer again
+      passing = false;
+      frame();
+      expect(covered()).toBe(true);
+    } finally {
+      work.remove();
+      card.remove();
+    }
+  });
+
   it("lets the list out at once outside the desktop app", async () => {
     delete (window as unknown as { agApp?: unknown }).agApp;
     const { onceUncovered } = await import("./native");

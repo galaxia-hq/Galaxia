@@ -3,6 +3,7 @@
 // -- the panel's place offset by its frame's, clipped to it -- and whether something of the platform's is over it (at
 // some point of it, the frame isn't on top: a menu, a hover card, Settings), told the desktop app, which keeps each
 // page there, or a still picture of it while it is covered (drawn by the panel: AppPane's `still`).
+import { pressDragging } from "../../core/page/press-drag";
 import type { AppPane } from "./host";
 
 /** Where a panel asks a native page kept: in its frame's coordinates, and whether the panel covers it. */
@@ -131,10 +132,15 @@ function nativeFrame(): void {
       y1 = Math.min(fy + f.clientHeight, fy + p.y + p.h);
     if (x1 - x0 < 2 || y1 - y0 < 2) continue;
     let covered = p.covered || floatsOver(x0, y0, x1, y1);
+    // A frame letting the pointer by while a bar between panels, or the list's edge, is dragged (core/page/press-drag.ts;
+    // .work[data-resizing], .panes.resizing) is never what a point's look finds, but what holds it, under it -- its pane,
+    // the work area -- which covers nothing. So its page stays over its pane as the bar goes, resized with it as a
+    // window's page is, rather than hidden under a picture of it; what is over the frame is still found (anything else).
+    const passes = pressDragging() && getComputedStyle(f).pointerEvents === "none";
     for (let i = 0; i < GRID && !covered; i++)
       for (let j = 0; j < GRID && !covered; j++) {
         const hit = document.elementFromPoint(x0 + ((x1 - x0) * (i + 0.5)) / GRID, y0 + ((y1 - y0) * (j + 0.5)) / GRID);
-        if (hit && hit !== f) covered = true;
+        if (hit && hit !== f && !(passes && hit.contains(f))) covered = true;
       }
     placed.set(p.target, { left: x0, top: y0, right: x1, bottom: y1, covered });
     if (!covered) pictured.delete(p.target); // (shown again by the app at once)

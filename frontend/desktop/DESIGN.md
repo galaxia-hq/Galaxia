@@ -165,18 +165,28 @@ A native view is drawn above the page's HTML, so anything the platform draws ove
   is covered (a tab switched to under a menu) has nothing drawn to capture, or only an old drawing: its picture is
   Chrome's own (`Page.captureScreenshot`, which draws the page for it). A page that leaves its pane drops its picture,
   so a tab switched back to under the overlay gets its own, not the other tab's.
-- **A bar between panes dragged** (2026-11-28): the panels' frames let the pointer by meanwhile, so a pane's page counts
-  as covered and is pictured. Its pane changing size under the picture, the page is pictured again at each new size
-  (`restill`, at most every 100 ms), so the pane never shows the picture's old size with nothing past it. The drag
-  must end however the button goes up: a release over a native page is that page's, which the platform's page never
-  hears, so the app tells the page of it (`onRelease`, the preload's `agApp.onReleased`), and the page ends any drag of
-  its own then -- and as the window loses the keys, the pointer's capture is lost, or the pointer moves with no button
-  held (frontend/compositor/src/core/page/press-drag.ts). A drag left going had kept the resize cursor, the frames not
+- **A bar between panes dragged** (2026-11-28; live since 2026-12-02): the page stays shown over its pane and is resized
+  with it each frame (its view's bounds and its emulated size: `place`, `emulate`), as a window's page is. The panels'
+  frames let the pointer by meanwhile, so a look at a point of a pane finds what holds its frame, not the frame: the
+  page counts that as nothing over it (frontend/compositor/src/features/apps/native.ts, while a drag of the page's own
+  goes on). Until then it counted as covered, and the page was hidden under a still picture of it: a picture at the
+  pane's new size came only some 300-400 ms after each change (`restill`), so all through a drag the pane showed an
+  older one -- cut short as the pane shrank, stretched, or with nothing past it as it grew. Shown, the page doesn't
+  take the drag: the Mac sends a drag's moves and its release to the view the button went down in, the platform's
+  page, wherever the pointer goes (checked with a real pointer, 2026-12-02: the page over the pane heard nothing). A
+  picture of a covered page whose pane changes size (`restill`) is drawn at its own size, from the screen's top left,
+  never stretched; past it, the page's colour at its bottom right corner (the Browser's panel.js, `nativeStill`). The
+  drag must end however the button goes up: a release over a native page is that page's, which the platform's page
+  never hears, so the app tells the page of it (`onRelease`, the preload's `agApp.onReleased`), and the page ends any
+  drag of its own then -- and as the window loses the keys, the pointer's capture is lost, or the pointer moves with no
+  button held (frontend/compositor/src/core/page/press-drag.ts). A drag left going had kept the resize cursor, the frames not
   clickable and the page hidden, until the page was loaded again. A panel's own drag in its frame -- Chat's pane by its
   head, a row out of the Sidebar, the line in a minimized Chat, rows picked in History -- never hears that release
   either: the page tells every panel (`released`), and the panel kit ends the presses it follows (its
   `galaxia.ui.followPress`, which ends them on the same signs in the frame's own window; ui.drag follows its press so).
-  e2e/drag.spec.ts: a bar, and Chat's pane by its head, let go over a native page.
+  e2e/drag.spec.ts: a bar, and Chat's pane by its head, let go over a native page; a bar beside a Browser dragged,
+  stacked and side by side, what the window draws in the pane looked at each step: the page as laid out at the pane's
+  size then.
 - **The agent's cues** (its outline, about to act, acting, done or not; its pointer and the ripple of a click; the key
   cap; the scroll arrow): drawn in the page itself by `CUES_JS` (browser.py), which ag adds to each page in a world of
   its own, as UI_JS is in its own Chrome, told what to draw as the Browser's state changes (`_draw_cues`). Its marks are
