@@ -73,12 +73,11 @@ AG_PACKAGES = {
     "ag_policies": (os.path.join(CTX, "policies"),),
     "ag_tools": (os.path.join(CTX, "models"), os.path.join(CTX, "jobs.py"), os.path.join(CTX, "diagnostics.py"),
                  os.path.join(CTX, "feed.py")),
-    "ag_harness": (os.path.join(CTX, "manager.py"), os.path.join(CTX, "worker"), os.path.join(CTX, "store"),
-                   os.path.join(CTX, "home"), os.path.join(CTX, "ops.py"), os.path.join(CTX, "legacy.py"),
-                   os.path.join(CTX, "server.py")),
+    "ag_harness": (os.path.join(CTX, "manager.py"), os.path.join(CTX, "store"), os.path.join(CTX, "home"),
+                   os.path.join(CTX, "ops.py")),
     # (service.py, the context service's declaration, history.py, its read log read back by agent, and building.py, a
     # group's manager made from the home's settings -- what `galaxia config` shows, in its own process -- are of none of
-    # these; hook_server/ holds the relay's old place alone, a forwarder: tests/test_layers.py's FORWARDERS)
+    # these; the relay's old place, hook_server/, a forwarder until step 22.5b's full restart, is gone)
     "integrations": (M_DIR,),
     "cli": (os.path.join("galaxia", "cli"),),
 }
@@ -281,14 +280,13 @@ class FoldersTest(unittest.TestCase):
     def test_execution_holds_what_the_harnesses_share(self):
         """The harness side's tools (ag's integrations/tools/ until step 21, the context side's calls/, client/ and
         hook_server/ until step 22.5a): a model call's path, execution's -- the relay and what starts it, the hook base,
-        a turn, a call, the adaptor contract, counting -- and none of them left in context/ but the relay's forwarder."""
+        a turn, a call, the adaptor contract, counting -- and none of them left in context/ (the relay's forwarder, the
+        last, gone with step 22.5b's full restart)."""
         for name in ("relay.py", "relays.py", "trace.py", "hook.py", "turn.py", "call.py", "call.ts", "recording.ts",
                      "adaptor.py", "adaptor.ts", "counting.py", "measured.ts", "reach.py", "reach.ts", "protocol.ts"):
             self.assertTrue(os.path.isfile(os.path.join(REPO, M_DIR, name)), name)
-        for gone in ("calls", "client"):
+        for gone in ("calls", "client", "hook_server"):
             self.assertFalse(os.path.exists(os.path.join(REPO, T_DIR, gone)), gone)
-        left = {n for n in os.listdir(os.path.join(REPO, T_DIR, "hook_server")) if n != "__pycache__"}
-        self.assertEqual(left, {"__init__.py", "hook_server.py"})
 
     def test_harnesses_holds_a_folder_per_harness_and_what_they_share(self):
         found = {n for n in os.listdir(os.path.join(REPO, H_DIR)) if n != "__pycache__"}

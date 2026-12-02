@@ -1,5 +1,5 @@
 """What differs by OS, run for real on this one: a process and what it started ended (galaxia/utils/processes/); and a
-policy's background job started as a process of its own (galaxia/agents/context/worker/jobs.py)."""
+policy's background job started as a process of its own (galaxia/agents/context/jobs.py)."""
 
 import json
 import os
@@ -43,7 +43,7 @@ class EndGroupTest(unittest.TestCase):
             end_group(parent.pid)
 
 
-#: A policy's factory, as a job imports it (worker/jobs.py): its job `probe` writes where the job's galaxia came from,
+#: A policy's factory, as a job imports it (jobs.py): its job `probe` writes where the job's galaxia came from,
 #: the folder it runs in, and which of galaxia/agents/'s folders it could import as top-level names.
 FACTORY = """
 import json, os

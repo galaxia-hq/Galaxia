@@ -511,8 +511,8 @@ class FakeServerTest(ProxyBase):
 
 @unittest.skipIf(web is None, "the hook server needs aiohttp")
 class RealServerTest(ProxyBase):
-    """The real server behind the codex hook (`python -m
-    galaxia.agents.context.worker`, one per gatherer, in a home of the test's own): a
+    """The real server behind the codex hook (the context service, context_lines.py's
+    Service, in a home of the test's own): a
     file the conversation mentions changes between two calls, and the second
     call's input ends with the notice."""
 

@@ -1,7 +1,6 @@
 """The context service's operations (galaxia/agents/context/ops.py): the manager functions on generic events, the
-same for every harness -- asked as the clients of before ask (legacy.py's lines, in the test's process), and over stdio
-as the context server of before ran its workers (`python -m galaxia.agents.context.worker`, a forwarder for one
-release)."""
+same for every harness -- asked as the clients of before ask (the tests' lines: context_lines.py, in the test's
+process). (Over stdio, as the context server of before ran its workers, until step 22.5b's full restart ended them.)"""
 
 import io
 import json
@@ -279,53 +278,6 @@ class ManagerFunctionsTest(HomeBase):
             log = fh.read()
         self.assertIn("group s created", log)
         self.assertIn("[c] 1 events in (event 2)", log)                  # (row 1: the channel's `group` record)
-
-
-class ProcessTest(unittest.TestCase):
-    """The server as the harness side runs it: a process, JSON lines on stdio."""
-
-    def run_server(self, tmp, requests, code=None):
-        env = dict(os.environ, GALAXIA_HOME=tmp, PYTHONPATH=REPO)
-        args = [sys.executable, "-c", code] if code else [sys.executable, "-m", "galaxia.agents.context.worker"]
-        return subprocess.run(args, input=("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in requests))
-                              .encode("utf-8"), capture_output=True, env=env, cwd=REPO, timeout=120)
-
-    def test_events_over_stdio(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            sent = events(DEV, user("q", 1))
-            done = self.run_server(tmp, [{"id": 1, "op": "rewrite", "gatherer": "s", "properties": {"channel": "s"}, "events": sent},
-                                         {"id": 2, "op": "ping"}])
-            self.assertEqual(done.returncode, 0, done.stderr)
-            answers = sorted((json.loads(line) for line in done.stdout.decode().splitlines()), key=lambda a: a["id"])
-            self.assertEqual([e["payload"] for e in without_guide(answers[0]["context"])], [DEV, user("q", 1)], done.stderr)
-            self.assertEqual(answers[1], {"pong": True, "id": 2})
-            self.assertTrue(os.path.exists(os.path.join(tmp, "agents", "logs", "groups", "s", "server.log")))
-
-    def test_answers_on_stdout_alone(self):
-        stray = ("import galaxia.agents.context.ops as s\n"                      # a print while a request is handled
-                 "types = s.Ops.event_types\n"
-                 "def loud(self, **args):\n    print('a stray print'); return types(self, **args)\n"
-                 "s.Ops.event_types = loud\n"
-                 "from galaxia.agents.context.worker.__main__ import main\nmain([])\n")
-        with tempfile.TemporaryDirectory() as tmp:
-            done = self.run_server(tmp, [{"id": 1, "op": "event_types", "gatherer": "s"}], code=stray)
-            self.assertEqual(done.returncode, 0, done.stderr)
-            answers = [json.loads(line) for line in done.stdout.decode().splitlines()]
-            self.assertEqual([(a["id"], sorted(a)) for a in answers], [(1, ["event_types", "id"])])
-            self.assertIn(b"a stray print", done.stderr)
-
-    def test_text_is_utf_8_whatever_the_locale(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            sent = events(user("café — naïve ✓", 1))
-            done = subprocess.run([sys.executable, "-m", "galaxia.agents.context.worker"],
-                                  input=(json.dumps({"id": 1, "op": "rewrite", "gatherer": "u", "events": sent},
-                                                    ensure_ascii=False) + "\n").encode("utf-8"),
-                                  capture_output=True, cwd=REPO, timeout=120,
-                                  env=dict(os.environ, GALAXIA_HOME=tmp, PYTHONPATH=REPO,
-                                           PYTHONIOENCODING="latin-1"))
-            self.assertEqual(done.returncode, 0, done.stderr)
-            answer = json.loads(done.stdout.decode("utf-8"))
-            self.assertEqual(without_guide(answer["context"])[0]["payload"], user("café — naïve ✓", 1))   # not "cafÃ©"
 
 
 if __name__ == "__main__":

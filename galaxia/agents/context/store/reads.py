@@ -114,7 +114,7 @@ GAP = "gap"                     # a `_reads` row's manager where a call's read w
 def record_gap(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], *, at: Optional[str] = None,
                process: Optional[Dict[str, Any]] = None, run: Optional[str] = None) -> int:
     """Log a gap in the read log: a call whose read was cut off -- the context server restarted under it, so the
-    harness sent its own messages (galaxia/agents/context/server.py's `gap`) -- as a `_reads` row of `properties`
+    harness sent its own messages (the context service's `gap`: ops.py) -- as a `_reads` row of `properties`
     whose manager is GAP, at `at` (when the call was made; now by default), made by `process` and `run`: no context,
     no item, the context's stays as they were (what the read before it made goes on). Returns the read_id."""
     names, values = row_values(conn, properties, "a gap")

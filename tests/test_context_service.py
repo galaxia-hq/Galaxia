@@ -4,13 +4,11 @@ answered by one worker, the groups spread over them; the protocol's typed client
 raising; the threads' client, as the agent layer asks a build); a read cut off logged as a gap in the read log; a
 service gone answering {"error"} at once, and found again once it is back; a worker killed mid-call answered "lost", a
 gap recorded, the next call served by a worker started again; the home's log service down, a call answered with an
-error too; and the clients of before step 22.2 (tests/context_before/: the context server's ag_client.py and
-ag_client.ts, its feed's writer, verbatim) answered on the same socket in their own lines, as the processes that run
-them are for one release (legacy.py) -- requests, a gap, a change told to a follower of before and of now. Each test's
+error too; a change told reaching a follower; pi's and opencode's plugin client in Node. (The clients of before step
+22.2, answered in their lines by legacy.py, went with step 22.5b's full restart.) Each test's
 supervisor ends with it, and everything it ran."""
 
 import asyncio
-import importlib.util
 import json
 import os
 import shutil
@@ -34,7 +32,6 @@ from galaxia.core import services  # noqa: E402
 from galaxia.core.clients import supervisor as sv  # noqa: E402
 from galaxia.utils import rpc  # noqa: E402
 
-BEFORE = os.path.join(TESTS, "context_before")
 
 
 def events(n: int, prefix: str) -> list:
@@ -46,15 +43,6 @@ def events(n: int, prefix: str) -> list:
                   {"type": "message", "role": "assistant", "id": f"{prefix}a{k}",
                    "content": [{"type": "output_text", "text": f"answer {k}"}]}]
     return codex.to_events(items)
-
-
-def before(name: str):
-    """A module of tests/context_before/, loaded by its path (as a process of before has it loaded)."""
-    spec = importlib.util.spec_from_file_location(f"context_before_{name}", os.path.join(BEFORE, f"{name}.py"))
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def until(test, wait=15.0):
@@ -353,124 +341,46 @@ class CompleteTest(ServiceBase):
         self.assertLess(time.monotonic() - begun, 30.0)
 
 
-class BeforeTest(ServiceBase):
-    """The clients of before (module doc), on the same socket."""
+class ClientsTest(ServiceBase):
+    """The clients of now beside the hooks': a change told (feed.py's, and execution's claims') reaching a follower,
+    and pi's and opencode's plugin client in Node. (The clients of before step 22.2 -- tests/context_before/, answered in
+    their lines by legacy.py -- went with step 22.5b's full restart.)"""
 
-    def test_the_python_client_of_before(self):
-        ag_client = before("ag_client")
-
-        async def go():
-            c = ag_client.AgClient("t")
-            self.assertEqual(c.socket_path, self.path)
-            try:
-                a, b, pong = await asyncio.gather(
-                    c.request("rewrite", {"gatherer": "g", "properties": {"channel": "c1"}, "events": events(2, "o")}),
-                    c.request("insert", {"gatherer": "g2", "properties": {"channel": "c2"}, "events": events(1, "p"),
-                                         "lane": "records"}),
-                    c.request("ping"))
-                latest = await c.request("latest", {"gatherer": "g", "properties": {"channel": "c1"}, "n": 2})
-                bad = await c.request("withdraw", {"gatherer": "g", "rows": "x"})
-                none = await c.request("open", {})
-                return a, b, pong, latest, bad, none
-            finally:
-                await c.stop()
-        a, b, pong, latest, bad, none = asyncio.run(go())
-        self.assertFalse(a.get("error"), a)
-        self.assertTrue(a["context"] and isinstance(a["read_id"], int) and isinstance(a["id"], int))
-        self.assertEqual(len([r for r in b["rows"] if r]), 2)
-        self.assertTrue(pong["pong"])
-        self.assertEqual([e["id"] for e in latest["events"]], ["ou2", "oa2"])
-        self.assertIn("rows", bad["error"])
-        self.assertEqual(none["error"], "no gatherer")
-
-    def test_a_read_of_before_cut_off_is_told_as_a_gap_once_connected_again(self):
-        ag_client = before("ag_client")
-
-        async def go():
-            c = ag_client.AgClient("t")
-            try:
-                await c.request("rewrite", {"gatherer": "g", "properties": {"channel": "cb"}, "events": events(1, "q")})
-                worker = self.worker_of("g")
-                os.kill(worker["pid"], signal.SIGSTOP)
-                call = asyncio.ensure_future(c.request("rewrite", {"gatherer": "g", "properties": {"channel": "cb"},
-                                                                   "events": events(2, "q"), "run": "rb"}))
-                await asyncio.sleep(0.3)
-                os.kill(worker["pid"], signal.SIGKILL)
-                os.kill(worker["pid"], signal.SIGCONT)
-                got = await asyncio.wait_for(call, 10)
-                return got
-            finally:
-                await c.stop()
-        got = asyncio.run(go())
-        self.assertIn("error", got)                       # (the connection stays: the client of before tells no gap --
-        #                                                   a pool's worker gone is no connection ended -- the harness's
-        #                                                   own messages sent, as when its server's worker exited)
-
-    def test_a_change_of_before_reaches_a_follower_of_before_and_of_now(self):
-        feed_before = before("feed")
+    def test_a_change_told_reaches_a_follower(self):
         from galaxia.agents.context import feed
-        got_now, got_before = [], []
+        from galaxia.agents.execution.runtime import claims
         client = context_client.connect(self.path, name="follower")
         following = client.follow()
-        import socket as sockets
-        sock = sockets.socket(sockets.AF_UNIX, sockets.SOCK_STREAM)
-        sock.settimeout(10)
-        sock.connect(self.path)
-        sock.sendall(json.dumps({"id": 1, "op": "follow"}).encode() + b"\n")
-        reader = sock.makefile("rb")
-        self.assertEqual(json.loads(reader.readline()), {"id": 1, "following": True})
-        self.assertTrue(feed_before.changed("g", "read", {"channel": "c1"}, 7, home=self.home))
-        self.assertTrue(feed.changed("g", "counts", {"channel": "c1"}, None, home=self.home))
-        got_before = [json.loads(reader.readline()), json.loads(reader.readline())]
-        got_now = [next(following), next(following)]
+        self.assertTrue(feed.changed("g", "read", {"channel": "c1"}, 7, home=self.home))
+        self.assertTrue(claims.told("g", self.home))
+        got = [next(following), next(following)]
         following.close()
         client.rpc.close()
-        sock.close()
-        for said in (got_now, [g["changed"] for g in got_before]):
-            self.assertEqual([(c["group"], c["what"], c["properties"], c.get("row")) for c in said],
-                             [("g", "read", {"channel": "c1"}, 7), ("g", "counts", {"channel": "c1"}, None)])
+        self.assertEqual([(c["group"], c["what"], c["properties"], c.get("row")) for c in got],
+                         [("g", "read", {"channel": "c1"}, 7), ("g", "open", {}, None)])
 
-    def test_the_typescript_client_of_before_and_of_now(self):
+    def test_the_typescript_client(self):
         from test_rpc_ts import node
         found = node()
         if not found:
             self.skipTest("no Node 22 on PATH")
         script = os.path.join(self.tmp, "clients.test.ts")
         with open(script, "w") as fh:
-            fh.write(TS.replace("BEFORE", os.path.join(BEFORE, "ag_client.ts"))
-                     .replace("NOW", os.path.join(ROOT, "galaxia", "agents", "execution", "model_calls", "reach.ts")))
+            fh.write(TS.replace("NOW", os.path.join(ROOT, "galaxia", "agents", "execution", "model_calls", "reach.ts")))
         run = subprocess.run([found, "--test", "--experimental-strip-types", "--no-warnings", script], cwd=ROOT,
                              env=dict(os.environ, EVENTS=json.dumps(events(2, "t"))), capture_output=True, text=True,
                              timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
-        self.assertIn("# pass 2", run.stdout)
+        self.assertIn("# pass 1", run.stdout)
 
 
 TS = """
 import assert from "node:assert/strict";
 import { test } from "node:test";
-const { AgClient } = await import("BEFORE");
 const { Context } = await import("NOW");
 const events = JSON.parse(process.env.EVENTS || "[]");
 
-test("the plugin's client of before, answered in its lines", async () => {
-	const c = new AgClient("t");
-	try {
-		const [a, pong] = await Promise.all([
-			c.request("rewrite", { gatherer: "g", properties: { channel: "ts1" }, events }),
-			c.request("ping"),
-		]);
-		assert.equal(a.error, undefined, JSON.stringify(a));
-		assert.ok(Array.isArray(a.context) && typeof a.read_id === "number");
-		assert.equal(pong.pong, true);
-		const kept = await c.request("insert", { gatherer: "g", properties: { channel: "ts1" }, events: [], lane: "records" });
-		assert.deepEqual(kept.rows, []);
-	} finally {
-		c.stop();
-	}
-});
-
-test("the plugin's client of now, typed", async () => {
+test("the plugin's client, typed", async () => {
 	const c = new Context();
 	try {
 		const a = await c.rewrite({ group: "g", properties: { channel: "ts2" }, events });

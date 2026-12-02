@@ -464,8 +464,6 @@ MADE_ELSEWHERE = {
 SETS_ELSEWHERE = {
     # a library's own switch: LiteLLM's debug lines off, as its client is made (the context model's)
     (os.path.join(AGENTS, "context", "models", "litellm_client.py"), "litellm.suppress_debug_info"),
-    # the context's background worker, its own process: its stdout the protocol's, any print sent to its log
-    (os.path.join(AGENTS, "context", "worker", "__main__.py"), "sys.stdout"),
 }
 #: State (step 20b): the reducer, its follower and the log's events after a row (knowledge/state/'s step.py, follow.py,
 #: tail.py) -- each imports of Galaxia only the model, the shared db.py and log.py, state itself, an agent's records
@@ -507,12 +505,8 @@ SERVICES = os.path.join("galaxia", "core", "services")
 #: A module left at a utility's old place, for the processes started before it moved, which import it lazily (a module
 #: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
 #: each is deleted once the live platform has restarted what imports it (the entry's note).
-FORWARDERS = {
-    # the relay's old place (step 22.5a), one release: a supervisor's spec of before names it (`-m`), and an agent service
-    # of before starts relays by it while an update builds the page (step 20's second part deleted
-    # galaxia/agents/context/store/processes.py, the last forwarder before it)
-    os.path.join("galaxia", "agents", "context", "hook_server", "hook_server.py"):
-        "galaxia.agents.execution.model_calls.relay",
+FORWARDERS: dict = {
+    # none since step 22.5b's full restart ended every process of before (the relay's old place, step 22.5a's, the last)
 }
 
 

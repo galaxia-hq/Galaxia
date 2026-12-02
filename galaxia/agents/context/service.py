@@ -4,8 +4,8 @@ run/context.sock and `[context] workers` workers behind it (4 by default), all t
 die -- and the policies' background jobs, through the supervisor too.
 
     declared(workers, home)      the declaration: Service("context", socket run/context.sock, needs the log service,
-                                 restarted always, a Pool keyed by the group), its front the context's own
-                                 (legacy.py: it takes the JSON lines of the clients of before too, for one release)
+                                 restarted always, a Pool keyed by the group), its front core's (core/services'
+                                 front.py; the context's own until step 22.5b took the JSON lines of before too)
     JOBS, job(name)              its jobs (jobs.py): the policies' -- build, check, and any other a policy starts, by
                                  its name -- and the context model asked once (complete: the `complete` op's)
     ensure(home, client)         the service started through the supervisor unless it runs (a process of its name
@@ -36,7 +36,6 @@ SOCKET = "context.sock"            # in the home's run/ (core's home.py's `conte
 LOG = "context.log"                # the front's, in the home's logs/ (its workers': context-<n>.log)
 ENV = homes.CONTEXT_ENV            # where a harness's client finds it (execution/model_calls/reach.py, .ts)
 RUN = "galaxia.agents.context.service"
-FRONT = "galaxia.agents.context.legacy"
 START_WAIT = 20.0                  # how long `ensure` waits for its workers to answer (each loads the context code)
 STOP_WAIT = 10.0                   # how long a stop gives it to answer what it has
 IDLE = 600.0                       # a group with nothing in flight this long is let go of by its worker
@@ -59,7 +58,7 @@ def declared(workers: Optional[int] = None, home: Optional[str] = None) -> Servi
     if workers is None:
         workers = configured_workers(home)
     return Service(NAME, RUN, SOCKET, needs=("log",), restart="always", stop_wait=STOP_WAIT, log=LOG,
-                   labels={"kind": "context_server"}, pool=Pool(workers, key="key", idle=IDLE, front=FRONT),
+                   labels={"kind": "context_server"}, pool=Pool(workers, key="key", idle=IDLE),
                    start_wait=START_WAIT, client=True)
 
 

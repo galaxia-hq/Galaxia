@@ -164,16 +164,17 @@ class HubTest(unittest.TestCase):
 
 
 def context_server(test: unittest.TestCase, home: str) -> None:
-    """The home's context server, run for `test` (stopped after it): the context side's feed reaches the platform
-    through it (galaxia/agents/context/feed.py) -- a test's writes through the context side's store are told so, as
-    ag's doorbell told of them before step 21."""
+    """The home's context service, one process of it on the home's socket, run for `test` (stopped after it): the context
+    side's feed reaches the platform through it (galaxia/agents/context/feed.py) -- a test's writes through the context
+    side's store are told so, as ag's doorbell told of them before step 21."""
     import subprocess
     repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.context.server", "--home", home],
+    path = platform_home.context_socket(home)
+    platform_home.run(home, make=True)                        # (its socket's folder: the supervisor's to make, else ours)
+    proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.context.service", "--home", home, "--socket", path],
                             cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             env={**os.environ, "PYTHONPATH": repo})
     test.addCleanup(lambda: (proc.terminate(), proc.wait(10)))
-    path = platform_home.context_socket(home)
     end = time.time() + 10
     while not os.path.exists(path) and time.time() < end:
         time.sleep(0.05)
@@ -181,16 +182,17 @@ def context_server(test: unittest.TestCase, home: str) -> None:
 
 class ContextFeedTest(HomeBase):
     def test_the_context_side_s_changes_reach_the_hub_through_the_context_server(self):
-        """The context side's feed (galaxia/agents/context/feed.py): a change told to the home's context server, which
+        """The context side's feed (galaxia/agents/context/feed.py): a change told to the home's context service, which
         tells its followers -- the agent service's ContextFollower rings the hub. In place of ag's doorbell (step 21)."""
         import subprocess
         from galaxia.agents.context import feed as context_feed
         repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.context.server", "--home", self.tmp.name],
-                                cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        path = platform_home.context_socket(self.tmp.name)
+        platform_home.run(self.tmp.name, make=True)
+        proc = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.context.service", "--home", self.tmp.name,
+                                 "--socket", path], cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 env={**os.environ, "PYTHONPATH": repo})
         self.addCleanup(lambda: (proc.terminate(), proc.wait(10)))
-        path = platform_home.context_socket(self.tmp.name)
         end = time.time() + 10
         while not os.path.exists(path) and time.time() < end:
             time.sleep(0.05)

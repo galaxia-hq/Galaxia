@@ -36,7 +36,7 @@ from galaxia.core.services import Service
 from galaxia.utils.processes import running
 
 #: What a hook server runs: the relay, given the harness's hook. (Before step 22.5a it was
-#: galaxia.agents.context.hook_server.hook_server, which forwards here for a supervisor's spec of before: one release.)
+#: galaxia.agents.context.hook_server.hook_server, a forwarder here until step 22.5b's full restart.)
 SERVER = "galaxia.agents.execution.model_calls.relay"
 KIND = "hook_server"                   # its kind, among the supervisor's labels
 #: The folder that holds galaxia/ (launching.py's REPO): a relay runs from it, this checkout first on its PYTHONPATH.

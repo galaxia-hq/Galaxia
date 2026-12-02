@@ -3,7 +3,7 @@
 The policies' tests drive a policy with codex-shaped items. The harness side
 turns them into events (`galaxia/agents/execution/harnesses/codex/adaptor.py`), and the server resolves
 each event's type name to the gatherer's id -- adding a type the gatherer does
-not have -- before `Manager.insert` (galaxia/agents/context/worker). `CodexItems`
+not have -- before `Manager.insert` (galaxia/agents/context/ops.py). `CodexItems`
 does both, so a test can insert codex items into a real Manager:
 
     m = CodexItems(Manager(ProactiveContextManager(FORMAT, llm, cfg)))
