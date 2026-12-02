@@ -20,6 +20,8 @@ from its data), which the view and api/local map these to and from. A module per
     state          an agent's state: StatusCode, Ask, Failing, BackgroundTask, ContextSize, and the reducer's AgentState
                    with its Memory; what a state says (SAYS) and a change of it (StateChanged)
     status         the home's words for a status (the page's)
+    actor_guide    what every agent is told of the other agents (ACTOR_GUIDE): the text every policy puts in its
+                   contexts, through the context interface
     ports          the platform's interfaces: its side (Application, App, AppInstance, the changes of groups) and the
                    launch contributions' provider (ContributionsProvider, Contributions, ToolServer, Hook, PollerSpec,
                    EDIT)

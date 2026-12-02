@@ -25,8 +25,10 @@ MOVED_TO = ("galaxia/agents/knowledge", "galaxia/agents/runtime", "galaxia/agent
 #: Galaxia's commands an agent runs, in ag (ag/: a dependency in steps 14-15, back in since step 16): `galaxia actors`,
 #: `galaxia apps`, and agapps.
 CLI = ("galaxia/cli/actors.py", "galaxia/cli/apps.py", "galaxia/cli/pylib/agapps.py")
-#: What agents are told by the host: the coordinator agent's instructions, and the guide every actor is given (ag's).
-TOLD = ("galaxia/agents/service/coordinator.md", "galaxia/agents/context/policies/proactive_context_manager/prompts.py")
+#: What agents are told by the host: the coordinator agent's instructions, what every agent is told of the others, and
+#: the built-in policy's own guide.
+TOLD = ("galaxia/agents/service/coordinator.md", "galaxia/agents/model/actor_guide.py",
+        "galaxia/agents/context/policies/proactive_context_manager/prompts.py")
 #: The page's code, the packages it is built on and the desktop app's (TypeScript; its tests, and what is generated,
 #: aside).
 PAGE = ("frontend/compositor/src", "frontend/packages", "frontend/desktop/src")

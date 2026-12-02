@@ -113,7 +113,7 @@ class ProactiveContextManagerConfig:
     db_hint: bool = True
 
     # The text of each, and what it says, is in prompts.py. (`gatherer_guide`: the field's name, which a group's
-    # options may set, kept.)
+    # options may set, kept; its default ends with what every agent is told of the others, the interface's ACTOR_GUIDE.)
     gatherer_guide: str = prompts.GROUP_GUIDE
 
     message: str = prompts.STREAM_MESSAGE

@@ -6,7 +6,7 @@ BUILT_IN: this package, its class ProactiveContextManager).
     policy.py     ProactiveContextManager(Policy): its entry points, and who calls each when
     config.py     ProactiveContextManagerConfig: what can be tuned -- when it builds, the budgets of its sections, the
                   models the tools call -- and the config from options
-    prompts.py    every text the agent reads
+    prompts.py    every text the agent reads (what every agent is told of the others besides: the interface's)
     tables.py     its tables and their operations
     limits.py     counting tokens as the provider does, and the harness's own limit
     events.py     the event types it registers (the standard ones) and the outside types' builders

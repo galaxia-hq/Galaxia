@@ -6,14 +6,16 @@ A **context policy** decides what context each model call gets. It is plugged in
 alone (and, if it likes, the policies' toolkit, galaxia/agents/context/policies/toolkit/): `Policy` and what a read is
 (`Read`, `Context`, `TypeIds`), the group's store (`GathererStore`, also `GroupStore`; `Gatherers`, also `GroupStores`;
 `Jobs`), what is stored (`Event`, `EventType`, `Property`, `Row`, `Ref`), how its own messages look (`Format`), the
-model it may call (`LLM`) and the token counter (`Tokenizer`); and the event types by name, with the standard ones
-declared (event_types.py: the catalog's names, EVENT_TYPES, CHANNEL_PROPERTY, ...). Harnesses are packages of their
-own (galaxia/agents/harnesses/); what comes in from the environment, an app's context source (galaxia_app's). A change
-to this interface is a versioned change, said here; names it had are kept as aliases.
+model it may call (`LLM`) and the token counter (`Tokenizer`); the event types by name, with the standard ones
+declared (event_types.py: the catalog's names, EVENT_TYPES, CHANNEL_PROPERTY, ...); and what every agent is told of
+the other agents, for its contexts (actor_guide.py: ACTOR_GUIDE, kept under the made item's name GUIDE). Harnesses are
+packages of their own (galaxia/agents/harnesses/); what comes in from the environment, an app's context source
+(galaxia_app's). A change to this interface is a versioned change, said here; names it had are kept as aliases.
 
 Changes. Step 22 (2026-12): the standard event types declared here (event_types.py, from the agent layer's catalog:
 before, only the built-in policy had them); GroupStore and GroupStores; `Policy.append` (which nothing ever called:
-ag's `home merge` is gone) and `TypeIds.text` (`event_text(row)` says the same) removed.
+ag's `home merge` is gone) and `TypeIds.text` (`event_text(row)` says the same) removed; what every agent is told of
+the others (actor_guide.py: the agent layer's actor guide, before only in the built-in policy's own guide).
 
 `ContextManager` is the manager's own API (galaxia/agents/context/manager.py implements it), which no policy implements.
 """

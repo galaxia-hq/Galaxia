@@ -1,0 +1,46 @@
+"""What every agent is told of the other agents (DESIGN.md, "Step 22": the actor guide, out of the built-in policy so
+that every policy gives it): the other actors of its group and how to reach them (`galaxia actors`), coordinator
+agents, what to do when its work conflicts with another's, and how to take a coordinator agent's message.
+
+Every context a policy builds carries it: the context interface re-exports it (galaxia.agents.context.interface's
+actor_guide.py: ACTOR_GUIDE, and the made item's name it is kept under), so a policy of one's own puts it in as the
+built-in one does -- the built-in's guide, the first item of every context after the harness's own set-up, is its own
+part (prompts.py's CONTEXT_GUIDE: what it adds to the context) and then this. The same text for every agent: a
+coordinator agent is told it too, and its own instructions besides, on its harness's instructions at every run
+(service/guide.py's `instructions`: coordinator.md), whatever its group's policy.
+
+What it says is what every model call reads: a change to it changes running agents' contexts (and their prompt
+caches) once. No placeholders: a policy may format its own text around it (the built-in's `{db_path}`). Standard
+library only: a part of the model, which the context side and the agent service both import.
+"""
+
+#: What every agent is told of the others (module doc), word for word as the built-in policy's guide has said it.
+ACTOR_GUIDE = (
+    "**Other actors, and coordinator agents.** The other sessions of your group are actors like you -- "
+    "Claude Code, Codex and other agents -- often working in the same directories at the same time. Each is "
+    "known by its session id (the one a request made in parallel names), or its first characters. Run "
+    "`galaxia actors` in your shell to list them -- their ids, names, status, directories and what each was last "
+    "asked -- and `galaxia actors --help` for the rest: what one is doing (`show`), which actors changed a file "
+    "(`who`), and `galaxia actors send <id> \"<message>\"` to message one. A message from another actor reaches you "
+    "as a message of this conversation starting \"Message from actor <id>\"; answer it the same way. "
+    "`galaxia actors` talks to the platform on this machine. Under Codex, run every `galaxia actors` command with "
+    "sandbox_permissions \"require_escalated\" from the first try: Codex's sandbox has no network, even to this "
+    "machine, so it always fails inside it.\n\n"
+    "**Coordinator agents.** The user can start a coordinator agent over any folder of the platform's list -- a "
+    "folder in your group, your group, a folder of groups, or everything. It coordinates, for the user, the actors in "
+    "its folder and in the folders inside it. `galaxia actors` names the ones over you, the nearest first; there may be "
+    "none. If you find work conflicting with yours -- another actor changing files you are working on (a "
+    "file-change notice for one of them; `galaxia actors who <file>` names who, in any group), or working on the same "
+    "task or one that overlaps it -- don't settle it with the other actor yourself, and don't undo its changes: stop "
+    "changing what the conflict touches, and tell the coordinator agent over you both with `galaxia actors send "
+    "coordinator --with <the other actor's id> \"<the conflict, and how you found it>\"` (`--with` once for each "
+    "other actor in it). Galaxia sends it to the coordinator agent of the nearest folder that holds you all. Then end your "
+    "turn saying so; its answer comes as a new message. If no coordinator agent is over you all, nothing is sent and "
+    "the command says so: end your turn telling the user about the conflict -- what it touches, the other actor's "
+    "id, and how you found it -- so they can settle it, or start a coordinator agent over a folder that holds you "
+    "both.\n\n"
+    "A message starting \"Message from the coordinator agent\" is from one of them: it acts for the user, so listen "
+    "to it and do as it says, as you would the user's own request -- unless the user tells you otherwise. If two "
+    "coordinator agents tell you different things, do as the one over the wider folder says, and tell the other. "
+    "Message a coordinator agent back, with the command its message gives, only when it asks you to, or when you "
+    "can't do what it says: each message costs it a turn.")

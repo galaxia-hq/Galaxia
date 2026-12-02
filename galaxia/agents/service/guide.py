@@ -2,7 +2,9 @@
 agent service's coordinator.md): the file coordinator.md beside this module -- or the home's own copy of it
 (<home>/agents/coordinator.md: core's home.py `coordinator_instructions_file`), read anew for each run, so a change to
 it is what the next run is told -- its scope's words filled in (organization's scopes.py `told`). The runtime is handed
-`instructions` where the agent layer is wired (process.py's `build`).
+`instructions` where the agent layer is wired (process.py's `build`), and gives them on the agent's harness's own
+instructions, whatever its group's context policy. What every agent is told of the others besides -- a coordinator
+agent too -- is the model's (model/actor_guide.py), which every policy puts in its contexts.
 
     instructions(group, channel)    the text; CoordinationError where neither file can be read
 """

@@ -4,9 +4,15 @@ package installed apart (pip, into a folder of its own) -- chosen only through t
 [context.policies.<name>], a group's `policy`), builds a model call's context end to end: the home's log service and
 context service running (a worker of it, galaxia/agents/context/service.py), a model call's request sent over
 run/context.sock as a hook sends it (its interface's generated client), its context the policy's (newest first: no
-built-in policy reads so)."""
+built-in policy reads so).
+
+And it loses nothing of what agents are told (DESIGN.md, "As built (22.6, the guide for every policy)"): what every
+agent is told of the others is the interface's (actor_guide.py), which such a policy puts in its contexts as the
+built-in one does -- the interface's own sketch of a policy too, run here as a plugin -- and a coordinator agent in its
+group is told its own text by its harness, as in any group."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,25 +20,31 @@ import tempfile
 import textwrap
 import time
 import unittest
+import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from galaxia.agents.context import service as context_service  # noqa: E402
+from galaxia.agents.context.interface import Policy  # noqa: E402
+from galaxia.agents.context.interface.actor_guide import ACTOR_GUIDE, GUIDE  # noqa: E402
 from galaxia.agents.protocols import context_client  # noqa: E402
 from galaxia.core import home as homes  # noqa: E402
 from galaxia.utils import rpc  # noqa: E402
 
 PY = sys.executable
 
-#: A policy of the user's own: the interface alone, nothing else of Galaxia's (the standard event types, the interface's).
+#: A policy of the user's own: the interface alone, nothing else of Galaxia's (the standard event types and what every
+#: agent is told of the others, the interface's).
 POLICY = textwrap.dedent('''
     from galaxia.agents.context.interface import Context, Policy, Ref
+    from galaxia.agents.context.interface.actor_guide import ACTOR_GUIDE, GUIDE
     from galaxia.agents.context.interface.event_types import EVENT_TYPES
 
 
     class NewestFirst(Policy):
-        """The conversation newest first: an order no built-in policy reads it in."""
+        """What every agent is told of the others, then the conversation newest first: an order no built-in policy
+        reads it in."""
         name = "newest_first"
         event_types = EVENT_TYPES               # what the adaptors and context sources emit
 
@@ -41,9 +53,15 @@ POLICY = textwrap.dedent('''
 
         def read(self, store, read):
             rows = [r for r in store.rows(match=read.properties) if r.row_id <= read.row_id]
-            return Context([r.payload for r in reversed(rows)], [Ref(row_id=r.row_id) for r in reversed(rows)],
-                           basis="newest-first")
+            guide = self.format.make_section(ACTOR_GUIDE, GUIDE)
+            made = store.make_item(guide, self.tokenizer, properties={"channel": read.properties.get("channel")},
+                                   name=GUIDE)
+            return Context([guide] + [r.payload for r in reversed(rows)],
+                           [Ref(made_id=made)] + [Ref(row_id=r.row_id) for r in reversed(rows)], basis="newest-first")
 ''')
+
+#: The interface's own sketch of a policy (Policy's doc: other_requests.py), as a reader would copy it into plugins/.
+SKETCH = textwrap.dedent(re.findall(r"```python\n(.*?)```", Policy.__doc__ or "", re.S)[0])
 
 
 def make_wheel(path: str, files: dict) -> None:
@@ -65,6 +83,12 @@ def make_wheel(path: str, files: dict) -> None:
         z.writestr(f"{info}/RECORD", "\n".join(record + [f"{info}/RECORD,,"]) + "\n")
 
 
+def guide_of(item: dict) -> dict:
+    """An `ag` message of the context as the policy made it: its made item's id, which the context service adds,
+    aside."""
+    return {k: v for k, v in item.items() if k != "made_id"}
+
+
 def asked(n: int) -> list:
     return [{"type": "user_message", "id": f"u{k}", "payload": {"role": "user", "content": f"question {k}"}}
             for k in range(1, n + 1)]
@@ -79,6 +103,8 @@ class PluggedPolicyTest(unittest.TestCase):
         os.makedirs(os.path.join(self.home, "groups"))
         with open(os.path.join(self.home, "plugins", "newest.py"), "w") as fh:
             fh.write(POLICY)
+        with open(os.path.join(self.home, "plugins", "other_requests.py"), "w") as fh:
+            fh.write(SKETCH)
         self.site = os.path.join(self.tmp, "site")                  # a package installed apart: pip, into its own
         wheel = os.path.join(self.tmp, "newest_policy-0.1-py3-none-any.whl")     # folder (no index: a wheel made here)
         make_wheel(wheel, {"newest_policy/__init__.py": POLICY})
@@ -88,8 +114,10 @@ class PluggedPolicyTest(unittest.TestCase):
         with open(os.path.join(self.home, "config.toml"), "w") as fh:
             fh.write('[context]\npolicy = "proactive_context_manager"\n\n[context.model]\nmodel = "claude-code/sonnet"\n\n'
                      '[context.policies.from_plugins]\nfile = "newest.py"\nclass = "NewestFirst"\n\n'
-                     '[context.policies.from_a_package]\nclass = "newest_policy:NewestFirst"\n')
-        for group, policy in (("p", "from_plugins"), ("q", "from_a_package")):
+                     '[context.policies.from_a_package]\nclass = "newest_policy:NewestFirst"\n\n'
+                     '[context.policies.other_requests]\nfile = "other_requests.py"\nclass = "OtherRequests"\n'
+                     'options = { show = 3 }\n')
+        for group, policy in (("p", "from_plugins"), ("q", "from_a_package"), ("r", "other_requests")):
             with open(os.path.join(self.home, "groups", f"{group}.toml"), "w") as fh:
                 fh.write(f'policy = "{policy}"\ncontext_sources = []\n')
         self.saved = {k: os.environ.get(k) for k in ("GALAXIA_HOME", context_service.ENV)}
@@ -131,17 +159,64 @@ class PluggedPolicyTest(unittest.TestCase):
             else:
                 os.environ[k] = v
 
+    def rewrite(self, group: str, channel: str) -> list:
+        """The context a model call of `channel` in `group` gets, asked as a hook asks it."""
+        client = context_client.connect(self.path)
+        try:
+            got = client.rewrite(group=group, events=asked(3), properties={"channel": channel})
+        finally:
+            client.rpc.close()
+        self.assertNotIn("error", got, got)
+        return got["context"]
+
     def test_a_policy_of_the_user_s_own_builds_the_context_from_plugins_or_a_package(self):
         for group in ("p", "q"):
             with self.subTest(group=group):
-                client = context_client.connect(self.path)
-                try:
-                    got = client.rewrite(group=group, events=asked(3), properties={"channel": f"c-{group}"})
-                finally:
-                    client.rpc.close()
-                self.assertNotIn("error", got, got)
-                said = [e.get("payload", {}).get("content") for e in got["context"] if e.get("type") == "user_message"]
+                context = self.rewrite(group, f"c-{group}")
+                said = [e.get("payload", {}).get("content") for e in context if e.get("type") == "user_message"]
                 self.assertEqual(said, ["question 3", "question 2", "question 1"])     # the plugged policy's order
+
+    def test_it_gives_what_every_agent_is_told_of_the_others(self):
+        """The interface's guide, from settings alone: the policy's first item, an `ag` message under the guide's
+        made-item name (kept as a made item: the context service gives its id)."""
+        for group in ("p", "q"):
+            with self.subTest(group=group):
+                context = self.rewrite(group, f"c-{group}")
+                self.assertEqual(guide_of(context[0]), {"type": "ag", "name": GUIDE, "text": ACTOR_GUIDE})
+                self.assertEqual(sum(1 for e in context if e.get("text") == ACTOR_GUIDE), 1)
+
+    def test_the_interface_s_own_sketch_gives_it_too(self):
+        """Policy's sketch, copied into plugins/ as a reader would: the guide first, then the conversation in order.
+        (Its group read alone in this home: a home's groups share one database, and a policy is checked against the
+        latest read there, any group's -- building.py's `locked_policy` -- so two policies read in turn refuse each
+        other.)"""
+        context = self.rewrite("r", "c-r")
+        self.assertEqual(guide_of(context[0]), {"type": "ag", "name": GUIDE, "text": ACTOR_GUIDE})
+        said = [e.get("payload", {}).get("content") for e in context if e.get("type") == "user_message"]
+        self.assertEqual(said, ["question 1", "question 2", "question 3"])
+
+    def test_a_coordinator_agent_is_told_its_own_text_whatever_the_policy(self):
+        """A coordinator agent in a group under a policy of one's own: what it is told as a coordinator agent
+        (coordinator.md, its scope's words filled in) comes with its harness's own instructions on every run, as the
+        agent layer launches it (the runtime handed service/guide.py's `instructions`), none of it the policy's; and its
+        context, the policy's, opens with what every agent is told of the others, as any agent's does."""
+        from galaxia.agents import harnesses
+        from galaxia.agents.model.agent import COORDINATOR, Agent
+        from galaxia.agents.runtime import launch
+        from galaxia.agents.service import guide
+        coordinator = Agent(id="c0ffee00-1", group="p", harness="claude", cwd=self.tmp, permission_mode="default",
+                            created_at="2026-12-02T00:00:00Z", role=COORDINATOR)
+        with unittest.mock.patch.multiple(homes, HOME=self.home, GALAXIA=self.home):
+            told = launch.instructions(coordinator, guide.instructions)
+        assert told is not None
+        self.assertIn('# You are a coordinator agent, over "p"', told)
+        self.assertIn("Your id is c0ffee00-1.", told)
+        self.assertNotIn(ACTOR_GUIDE, told)
+        claude = harnesses.get("claude")
+        assert claude is not None
+        self.assertEqual(claude.command(coordinator.id, instructions=told)[:2], ["--append-system-prompt", told])
+        self.assertEqual(guide_of(self.rewrite("p", coordinator.id)[0]),
+                         {"type": "ag", "name": GUIDE, "text": ACTOR_GUIDE})
 
     def test_galaxia_s_context_code_names_no_policy(self):
         """Nothing in the context side (the manager, the service and its ops) imports a policy by name: it loads the one
@@ -161,6 +236,19 @@ class PluggedPolicyTest(unittest.TestCase):
                         found += [(os.path.relpath(path, ROOT), m) for m in mods
                                   if m.startswith("galaxia.agents.context.policies")]
         self.assertEqual(found, [])
+
+
+class BuiltInGuideTest(unittest.TestCase):
+    def test_the_built_in_policy_gives_it_at_the_end_of_its_own_guide(self):
+        """The built-in's guide, the first item of its every context: its own words on what it adds, then the
+        interface's text as it is -- then, given the database, where the full history is."""
+        from galaxia.agents.context.policies.proactive_context_manager.config import ProactiveContextManagerConfig
+        from galaxia.agents.context.policies.proactive_context_manager.prompts import CONTEXT_GUIDE, DB_HINT
+        from galaxia.agents.context.policies.proactive_context_manager.read.sections import guide
+        config = ProactiveContextManagerConfig()
+        self.assertEqual(guide(config, None), CONTEXT_GUIDE + "\n\n" + ACTOR_GUIDE)
+        self.assertEqual(guide(config, "/h/log.db"), CONTEXT_GUIDE + "\n\n" + ACTOR_GUIDE
+                         + DB_HINT.format(db_path="/h/log.db", channel_column="p_channel"))
 
 
 if __name__ == "__main__":

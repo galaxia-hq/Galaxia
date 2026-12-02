@@ -142,12 +142,21 @@ class Policy(ABC):
     log. The `store` is the group's database (`GathererStore`, in store.py), and answers the
     SQLite connection's own methods (`execute`, `commit`) for tables the policy creates in `init`.
 
-    **A sketch.** A policy that sends the channel's whole conversation and, before the latest
-    request, the user's latest requests to other agents in the same group:
+    **What every agent is told.** A context carries what the agent layer tells every agent of the
+    other agents -- the other actors of its group and `galaxia actors`, coordinator agents, what to
+    do when its work conflicts with another's (actor_guide.py's `ACTOR_GUIDE`, the same text for
+    every agent). The built-in policy has it at the end of its own guide, the first item after the
+    harness's own set-up; a policy of one's own puts it where it likes, as an `ag` message kept as
+    a made item named `GUIDE` (what the History view shows as the guide). Left out, the agent
+    knows nothing of the others.
+
+    **A sketch.** A policy that sends the guide, the channel's whole conversation and, before the
+    latest request, the user's latest requests to other agents in the same group:
 
     ```python
     # ~/.galaxia/plugins/other_requests.py
     from galaxia.agents.context.interface import Context, Policy, Ref, TypeIds, event_text
+    from galaxia.agents.context.interface.actor_guide import ACTOR_GUIDE, GUIDE
     from galaxia.agents.context.interface.event_types import EVENT_TYPES
 
     CONVERSATION = ("user_message", "agent_message", "tool_call", "tool_output", "context", "agent_reasoning")
@@ -177,6 +186,10 @@ class Policy(ABC):
                 made = store.make_item(note, self.tokenizer, properties={"channel": channel}, name="other_requests")
                 items.insert(latest, note)                       # just before the latest request
                 refs.insert(latest, Ref(made_id=made))
+            guide = self.format.make_section(ACTOR_GUIDE, GUIDE)     # what every agent is told of the others
+            items.insert(0, guide)
+            made = store.make_item(guide, self.tokenizer, properties={"channel": channel}, name=GUIDE)
+            refs.insert(0, Ref(made_id=made))
             return Context(items, refs)
     ```
 

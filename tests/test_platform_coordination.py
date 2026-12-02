@@ -151,8 +151,12 @@ class InstructionsTest(unittest.TestCase):
             self.assertEqual(guide.instructions("t1"), "Coordinate t1.")       # read anew: no restart
 
     def test_every_actor_is_told_of_the_others_and_of_the_gatherer_agent(self):
+        """The agent layer's actor guide (model/actor_guide.py), which every policy puts in its contexts -- the
+        built-in's guide ends with it."""
         from galaxia.agents.context.policies.proactive_context_manager.config import ProactiveContextManagerConfig
-        guide = ProactiveContextManagerConfig().gatherer_guide
+        from galaxia.agents.context.policies.proactive_context_manager.read.sections import guide as built_in_guide
+        from galaxia.agents.model.actor_guide import ACTOR_GUIDE as guide
+        self.assertTrue(built_in_guide(ProactiveContextManagerConfig(), None).endswith("\n\n" + guide))
         self.assertIn("`galaxia actors`", guide)
         self.assertIn('galaxia actors send coordinator --with <the other actor\'s id>', guide)
         self.assertIn("nothing is sent and the command says so: end your turn telling the user about the conflict", guide)

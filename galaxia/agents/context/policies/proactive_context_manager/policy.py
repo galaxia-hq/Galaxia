@@ -4,7 +4,8 @@ requests the user makes to the session's other channels.
 
 Every context opens, after the harness's own set-up, with the GROUP GUIDE (prompts.py's GROUP_GUIDE, the config's
 `gatherer_guide`, `read/sections.guide`): what the policy adds to the context -- the sections, the parallel requests,
-notices, stream messages, left-out notes -- and where the full history is. On every read, with or without a build;
+notices, stream messages, left-out notes -- then what every agent is told of the other agents (the interface's
+ACTOR_GUIDE, which every policy gives), and where the full history is. On every read, with or without a build;
 one made item, the same while its text is.
 
 Its entry points, each a method of the class below, and who calls each when:
@@ -38,7 +39,7 @@ The package:
 
     policy.py       this: the entry points
     config.py       ProactiveContextManagerConfig: what can be tuned, and the config from options
-    prompts.py      every text the agent reads
+    prompts.py      every text the agent reads (what every agent is told of the others besides: the interface's)
     tables.py       its tables (tasks, cleaned_messages, _builds, _boundaries) and their operations
     limits.py       counting tokens as the provider does, and the harness's own limit
     events.py       the event types it registers: the standard ones (the interface's), and the outside types' builders

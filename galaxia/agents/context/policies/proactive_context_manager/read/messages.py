@@ -4,15 +4,16 @@ change of groups and left-out notes. Each is a made item, named by its kind and 
 sent (`make_message`); its words come from prompts.py.
 
 The names are stored with every made item, and the platform's views read some of them (History: the guide's, the
-parallel requests'), so they stay as they are -- the guide's "gatherer_guide" too, the group's name before step 21. A
+parallel requests'), so they stay as they are -- the guide's "gatherer_guide" too, the group's name before step 21,
+which the interface names for every policy's guide (actor_guide.py's GUIDE). A
 message from a stream and a file-change notice are named by the event types they show (CONTEXT_STREAM,
 ENVIRONMENT_UPDATE); the history sections by their own (read/sections.py)."""
 
 from typing import Any, Tuple
 
+from galaxia.agents.context.interface.actor_guide import GUIDE  # noqa: F401 - the guide every context opens with
 from galaxia.agents.context.policies.toolkit.properties import channel_filter
 
-GUIDE = "gatherer_guide"                # the guide every context opens with
 PARALLEL_REQUEST = "parallel_request"   # a request the user made to another session
 PARALLEL_BEFORE = "parallel_before"     # with no build: the other sessions' requests before this one began, as one block
 LEFT_OUT = "left_out"                   # agent steps stubbed to keep the context within max_context_tokens

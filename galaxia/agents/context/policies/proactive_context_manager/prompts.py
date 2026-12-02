@@ -1,21 +1,26 @@
 """Every text the proactive context manager writes for the agent to read, in one place: the group guide that
-opens every context, the messages it adds during a task (messages from a stream, file-change notices, requests made in
-parallel, notes of a change of groups, left-out notes), and the history sections' own words (their overview, headings
-and notes, and where the full history is). The config's text fields (config.py) take their defaults from here, so a
-group's options can still change them; the rest is used as it is (read/sections.py, read/left_out.py).
+opens every context (its own part: the last, what every agent is told of the others, is the agent layer's, through the
+interface -- actor_guide.py), the messages it adds during a task (messages from a stream, file-change notices, requests
+made in parallel, notes of a change of groups, left-out notes), and the history sections' own words (their overview,
+headings and notes, and where the full history is). The config's text fields (config.py) take their defaults from
+here, so a group's options can still change them; the rest is used as it is (read/sections.py, read/left_out.py).
 
 What these texts say is what every model call reads: a change to one changes running agents' contexts (and their
 prompt caches) once. Some still say "gatherer", the group's name before step 21; they are reworded on their own, not
 with a change of the code around them."""
+
+from galaxia.agents.context.interface.actor_guide import ACTOR_GUIDE
 
 
 # ---------------------------------------------------------------- the group guide (config.gatherer_guide)
 
 # The group guide: the first item of every context, after the harness's own set-up, on
 # every read -- with or without a build -- so the agent knows from its first call what the
-# group adds to its context and where the rest is. `{db_path}` is the context database. With
+# group adds to its context and where the rest is (CONTEXT_GUIDE, this policy's own words), then what every agent
+# is told of the other agents (ACTOR_GUIDE: the agent layer's, through the interface, which every policy gives;
+# taken as it is, its braces kept from `format`). `{db_path}` is the context database. With
 # db_hint, the database's layout follows it (sections.DB_HINT). "" = no guide.
-GROUP_GUIDE = ("About this context, from the gatherer.\n\n"
+CONTEXT_GUIDE = ("About this context, from the gatherer.\n\n"
     "This session runs inside a gatherer: it puts your context together on every call, and "
     "other sessions of your group may be working with you, in parallel or before you, for the same "
     "user. Besides the conversation itself, your context may hold these messages from the "
@@ -35,35 +40,9 @@ GROUP_GUIDE = ("About this context, from the gatherer.\n\n"
     "- **Left-out notes** (\"[Agent steps were left out here ...]\"): steps of this session "
     "dropped to keep the context within its limit; they name the rows to read them from.\n\n"
     "None of these is the user speaking to you in this session: the user's own messages are the "
-    "requests you answer.\n\n"
-    "**Other actors, and coordinator agents.** The other sessions of your group are actors like you -- "
-    "Claude Code, Codex and other agents -- often working in the same directories at the same time. Each is "
-    "known by its session id (the one a request made in parallel names), or its first characters. Run "
-    "`galaxia actors` in your shell to list them -- their ids, names, status, directories and what each was last "
-    "asked -- and `galaxia actors --help` for the rest: what one is doing (`show`), which actors changed a file "
-    "(`who`), and `galaxia actors send <id> \"<message>\"` to message one. A message from another actor reaches you "
-    "as a message of this conversation starting \"Message from actor <id>\"; answer it the same way. "
-    "`galaxia actors` talks to the platform on this machine. Under Codex, run every `galaxia actors` command with "
-    "sandbox_permissions \"require_escalated\" from the first try: Codex's sandbox has no network, even to this "
-    "machine, so it always fails inside it.\n\n"
-    "**Coordinator agents.** The user can start a coordinator agent over any folder of the platform's list -- a "
-    "folder in your group, your group, a folder of groups, or everything. It coordinates, for the user, the actors in "
-    "its folder and in the folders inside it. `galaxia actors` names the ones over you, the nearest first; there may be "
-    "none. If you find work conflicting with yours -- another actor changing files you are working on (a "
-    "file-change notice for one of them; `galaxia actors who <file>` names who, in any group), or working on the same "
-    "task or one that overlaps it -- don't settle it with the other actor yourself, and don't undo its changes: stop "
-    "changing what the conflict touches, and tell the coordinator agent over you both with `galaxia actors send "
-    "coordinator --with <the other actor's id> \"<the conflict, and how you found it>\"` (`--with` once for each "
-    "other actor in it). Galaxia sends it to the coordinator agent of the nearest folder that holds you all. Then end your "
-    "turn saying so; its answer comes as a new message. If no coordinator agent is over you all, nothing is sent and "
-    "the command says so: end your turn telling the user about the conflict -- what it touches, the other actor's "
-    "id, and how you found it -- so they can settle it, or start a coordinator agent over a folder that holds you "
-    "both.\n\n"
-    "A message starting \"Message from the coordinator agent\" is from one of them: it acts for the user, so listen "
-    "to it and do as it says, as you would the user's own request -- unless the user tells you otherwise. If two "
-    "coordinator agents tell you different things, do as the one over the wider folder says, and tell the other. "
-    "Message a coordinator agent back, with the command its message gives, only when it asks you to, or when you "
-    "can't do what it says: each message costs it a turn.")
+    "requests you answer.")
+
+GROUP_GUIDE = CONTEXT_GUIDE + "\n\n" + ACTOR_GUIDE.replace("{", "{{").replace("}", "}}")
 
 
 # ---------------------------------------------------------------- messages during a task
