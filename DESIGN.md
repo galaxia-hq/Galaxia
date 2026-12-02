@@ -6719,6 +6719,106 @@ platform) is its second part.
   first events it reads, so a move or a merge, which imports every table's owner, finds it loaded. The live home's git
   rows are read as they are: nothing to move, no first read again.
 
+##### As built (22.6, context internals)
+
+Landed 2026-12-02, live with `--all-services` (below). Context's own internals by their jobs, the context model's calls
+a job of the context service's; every model call's context the same, and no slower. Not here: settings/ (it moves with
+the full-restart batch), the sessions' claims to execution, calls/ and hook_server/ (22.5's model-call path),
+sources/, policies/.
+
+- **The store** (`context/store/`), by job -- git mv first (operations.py's history follows events.py), the content
+  after: `schema.py` the context side's tables, made and kept as the log's properties grow (`create`, `follow`, the
+  read log's index, trigger and view, a file of before moved to stays); `connection.py` context.db opened with the log
+  attached, and each thread's connection (`connect`, `connection`, `opened`, `left_open`, `release`);
+  `properties.py` event types (declared, listed) and properties (checked, and the SQL that matches them:
+  `row_values`, `columns_sql`, `same_sql`, `matching_sql`); `events.py` the log's events as the context side reads
+  and writes them (insert, withdraw, sent again, latest, locate, rows, counted); `reads.py` the read log, made items,
+  preambles (one hash: three copies before), the provider's counts and a conversation's raw part; `claims.py` the
+  sessions' claims (execution's, later in 22.6); `clock.py` the one clock a row is stamped by (what a test holds:
+  the test harness's fixed clock patches it); `policy_store.py` (gatherer.py: the interface's GroupStore, its
+  contract's `gatherer` kept); `log_writes.py` (log.py: where an event write goes -- the third module named log.py
+  in the stack). No store file over 450 lines (operations.py was 941, schema.py 518). `operations.py` stays, every
+  operation by one name, for the callers that take the store whole: the context sources, the claims' callers
+  (launching, the runtime), a policy of one's own (a plugin may import it, as the home's tests' does) and the tests;
+  `schema.connect` and `schema.connection` answer through connection.py for the claims' callers. Gone, nothing
+  calling them: the store's command line (`python -m galaxia.agents.context.store`), `read`, `raw_texts`,
+  `polled_at`/`mark_polled`, `last_inserted_at` (and the manager's, and `Manager.read_events`), `PREFIX`.
+- **`models/`** (llm/ and tokenizers/): the context model's clients (LiteLLMClient, CLIClient, CallLog) and the token
+  counter (Tiktoken, models/tokenizer.py); the LiteLLM tokenizer, which no setting or code selected, gone. The user's
+  home names no module of either (its config.toml and groups/ name no class; no plugin): no forwarder.
+- **`building.py`** (home/__init__.py): making a group's manager -- its policy, the context model, the token counter --
+  from the home's settings (Home, `home`, `manager`; FACTORY `galaxia.agents.context.building:manager`, what a
+  policy's job gets its policy from), the launch's contract (`contract`, from home's command line), the context model
+  asked once (`Home.complete`) and its settings as shown (`Home.model_said`); `at(root)`, a Home with the context
+  side's paths at it for a command of another process's home. Gone: LAYOUT, PollerSpec, `_value`, `_section`,
+  `_available`.
+- **`galaxia config`** path, list, groups (`gatherers` its other name), show, new, model: galaxia/cli/config.py, in the
+  command's own process -- `python -m galaxia.agents.context.home` was started for each; `galaxia <harness> --group G
+  --policy P` makes or checks its group in-process too (main.py's `prepare_group` read `show`'s output back before).
+  tests/context/test_layout.py lets the command import building.py alone of the context side.
+- **The context model's calls as context's `complete` job** (context.json 1.1, its clients generated): the op asks the
+  model once -- prompt, system, purpose, effort, `seconds`, and `properties` and `job`, what the call is put to -- as
+  a Job of the context service's own (service.py's JOBS: `context-complete`, `python -P -m galaxia.agents.context.jobs
+  complete --request FILE --answer FILE`), through the supervisor (`run_job`: `galaxia status` lists it; its output in
+  logs/jobs/context-complete.log, as a build's), else a process of its own; waited for, and stopped -- the
+  supervisor's stop, to its process group, the model's CLI with it -- when its caller hangs up or cancels (rpc's
+  `stopped()`) or its time and a minute more are over; its answer {text, model, error}. The request and the answer
+  are files of a private folder, removed after (a prompt is a whole history: not for an argv). Not ordered: a call of
+  minutes holds up no read. The job names itself on its call's record as `home complete` did (GALAXIA_JOB: the
+  group, the purpose, the caller's job id, the agent's channel), so History's costs read it the same. Its caller, the
+  agent service's history jobs (runtime/jobs.py), still runs `python -m galaxia.agents.context.home complete`: 22.4b
+  edits the agent service now, and switches it after (then that command goes).
+- **Leftover names**: `gatherer_id` is `group` inside the context side (the store, the manager's own calls, jobs,
+  paths) -- the contract's kept (ContextManager's and the interface's parameters, the store's `gatherer`, a job's
+  `--group`); ag in docstrings, the CLI client's temporary folders and a plugin file's module name
+  (`galaxia_plugins.<stem>` in sys.modules; building.py's `_load` is still one of 22.4c's copies to fold into
+  utils/imports.py). Stored names, the wire's `gatherer`, the
+  log's tags' and GALAXIA_JOB's `gatherer`, and the words an answer or a model reads ("no database for gatherer",
+  the History view's labels, the guide) are as they were.
+- **Forwarders**, for one release: `galaxia.agents.context.home` (a policy's job started by a context worker of before
+  names `home:manager`; an agent service of before imports its names) and its command line, `python -m
+  galaxia.agents.context.home`: build, complete and model, which the runtime runs (launch.py's `home_command`), and
+  the test harness's insert, claim and hold.
+- **The same contexts**, on clones of a copy of the user's home (APFS clones, one a side, the home's own path in the
+  context -- the guide names its log -- taken as one): each of the 476 channels' last call at the limit it stated, as
+  `Manager.context_only` reads it on an overlay -- 476 calls, 468 contexts, 846,648 items, seven over their budget
+  -- identical,
+  item for item, sizes, basis and sent tokens; the 60 channels read most lately, read and logged as
+  `Manager.read_logged` does (made items, adoptions, the read log's rows): the answers, the 60 reads logged, 30,171
+  stays, 1,639 made items, the same; a build of each kind -- an ordinary one, `limit`, `join`, and a `check` -- with a
+  model answering from its prompt alone: the 29 prompts, 126 tasks, 26 builds, 317 boundary checks, 2,870 cleaned
+  messages and the reads that took them up, the same. `galaxia config`'s every command (path, list, groups, show of
+  a group, of none, with none named; new, again, with a policy unknown, with context sources, with none, forced; model
+  shown, emptied, set to a LiteLLM model on a server, a codex/ one, back, one naming no provider; the settings alone;
+  a command of none, one missing its group; `--home`; and list, show, model and new on a config.toml that does not
+  parse) and the runtime's `home` commands: 34 of 37 answers byte for byte the same, and the settings files left the
+  same; the three that differ, as they should: `galaxia config bogus` lists only the config's commands now (no
+  contract, claim, hold, insert, build, complete), `galaxia config` alone shows the checkout's own path (each tree's),
+  `home nope` its own commands.
+- **No slower**, old and new interleaved on fresh clones at one path, the order alternated each round, six rounds (the
+  machine at load 7-13: other sessions' work): the 24 channels read most lately, read only as `context_only` reads
+  them -- best of six summed 8.66 s old, 8.67 s new; each call's median summed 10.02 / 10.04 s; per call, new over old
+  of the best, 0.995 at the median -- and the 60 read and logged as `read_logged` logs them -- best of six summed
+  21.48 / 21.62 s, medians summed 24.95 / 25.43 s, per call 0.998 (each round's total: old 30.1 / 26.8 / 24.3 / 25.3
+  / 27.0 / 31.4 s, new 29.0 / 27.2 / 23.4 / 24.8 / 29.6 / 38.1 s, the last under a burst of other work). The code a
+  call runs is the same code, moved; a function looked up in another module costs what it did in its own. `galaxia
+  config`'s 37 commands took 123 s against 159 (two thirds of it `groups`' look through the 3.5 GB log, the same in
+  each), a Python started for each command no longer.
+- **The `complete` job** end to end (tests/test_context_service.py's CompleteTest, under a scratch supervisor, a
+  context model of the test's own as a plugin): answered by a job the supervisor ran, its output in
+  logs/jobs/context-complete.log, its call's record put to the group, the purpose, the job and the agent; no answer
+  said as its error; a caller that hangs up has the job stopped (seen running in the supervisor's list, then gone).
+- **Tests**: tests/test_context_service.py's CompleteTest (above); the tests that reached the old paths reach the new
+  (the store's modules, building.py, models/, `galaxia config` in-process); the tests of what is gone, gone (the
+  store's command line, the LiteLLM tokenizer); tests/context/test_layout.py's names for the context side's parts
+  follow models/ and building.py. The Python suite as CI runs it, 3,024 tests: all pass but WatchTest (FSEvents in
+  the tool's sandbox: failing the same on main here) and test_platform's CommandTest page test once (passing alone, as
+  22.3 found); the context suite, 946 OK; the TypeScript plugins' 46; pyright strict, 0 errors.
+- **Live**: `update-platform.sh --all-services` -- the context service (context.json 1.1: a client of 1.0 is served,
+  a 1.1 client refused by a service of before) and the agent service with it; the supervisor and every agent's
+  process go on. Until the restart, the processes of before answer from what they loaded, a policy's job they start
+  finds `galaxia.agents.context.home:manager`, and the agent service's `home build|complete|model` run as before.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
