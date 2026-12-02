@@ -636,7 +636,8 @@ export class ContextClient {
 	/** The `n` events last stored with exactly these identifying properties (of `types` alone, when given: the harness's
 	 * conversation, not what its hook records besides), oldest first: where a harness that sends its whole history again,
 	 * and gives its events ids of its own making, picks it up (the claude adaptor's Continuity). With `counted`, `n`
-	 * counts those types alone, and every event of `types` since the oldest of them comes too (the harness's own notes).
+	 * counts those types alone, and every event of `types` since the oldest of them comes too (the harness's own notes); a
+	 * `counted` that names no type is refused (Invalid: it would count nothing, and read the channel's whole history).
 	 * Read only: no group set up for it.
 	 */
 	latest(args: LatestArgs, options: CallOptions = {}): Promise<Latest> {

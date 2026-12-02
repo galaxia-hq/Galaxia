@@ -252,6 +252,24 @@ class ContextServiceTest(ServiceBase):
         self.assertTrue(until(lambda: all(w["up"] for w in self.pool()["workers"])))
         self.assertNotEqual(next(w["pid"] for w in self.pool()["workers"] if w["n"] == worker["n"]), worker["pid"])
 
+    def test_a_latest_counting_no_type_is_refused(self):
+        """`latest` with a `counted` that names no event type is refused, not answered with the channel's whole history
+        (n events of no type: a hook's list of the types it counts, emptied by mistake, read every event of the channel
+        on every call)."""
+        self.run_with(lambda c: c.insert(group="g", properties={"channel": "c1"}, events=events(3, "a")))
+        client = context_client.connect(self.path, timeout=10.0, reconnect=False)
+        try:
+            with self.assertRaises(rpc.Invalid) as refused:
+                client.latest(group="g", n=2, properties={"channel": "c1"}, types=["user_message"], counted=[])
+            self.assertIn("`counted` names no event type", refused.exception.message)
+            got = client.latest(group="g", n=2, properties={"channel": "c1"}, types=["user_message", "agent_message"],
+                                counted=["user_message"])
+            self.assertEqual([e["id"] for e in got["events"]], ["au2", "aa2", "au3", "aa3"])
+        finally:
+            client.rpc.close()
+        answer = self.run_with(lambda c: c.latest(group="g", n=2, properties={"channel": "c1"}, counted=[]))
+        self.assertEqual(answer.get("error_kind"), "invalid", answer)      # a hook's: said, never raised
+
     def test_a_read_hung_up_on_stops_waiting_and_answers(self):
         got = self.run_with(lambda c: c.hung_up(group="g", properties={"channel": "c1"}))
         self.assertEqual(got, {"stopped": False})                    # none runs there

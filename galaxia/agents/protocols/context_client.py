@@ -421,7 +421,8 @@ class Handlers(Protocol):
         harness's conversation, not what its hook records besides), oldest first: where a harness that sends its whole
         history again, and gives its events ids of its own making, picks it up (the claude adaptor's Continuity). With
         `counted`, `n` counts those types alone, and every event of `types` since the oldest of them comes too (the
-        harness's own notes). Read only: no group set up for it."""
+        harness's own notes); a `counted` that names no type is refused (Invalid: it would count nothing, and read the
+        channel's whole history). Read only: no group set up for it."""
         ...
 
     def init(self, group: str, event_types: Optional[Sequence[Any]] = None) -> Types:
@@ -596,7 +597,8 @@ class Client:
         harness's conversation, not what its hook records besides), oldest first: where a harness that sends its whole
         history again, and gives its events ids of its own making, picks it up (the claude adaptor's Continuity). With
         `counted`, `n` counts those types alone, and every event of `types` since the oldest of them comes too (the
-        harness's own notes). Read only: no group set up for it."""
+        harness's own notes); a `counted` that names no type is refused (Invalid: it would count nothing, and read the
+        channel's whole history). Read only: no group set up for it."""
         return cast(Latest, self.rpc.call("latest", {"group": group, "n": n, "properties": properties, "types": types, "counted": counted},
                                                     key=group, timeout=timeout))
 
@@ -790,7 +792,8 @@ class AsyncClient:
         harness's conversation, not what its hook records besides), oldest first: where a harness that sends its whole
         history again, and gives its events ids of its own making, picks it up (the claude adaptor's Continuity). With
         `counted`, `n` counts those types alone, and every event of `types` since the oldest of them comes too (the
-        harness's own notes). Read only: no group set up for it."""
+        harness's own notes); a `counted` that names no type is refused (Invalid: it would count nothing, and read the
+        channel's whole history). Read only: no group set up for it."""
         return cast(Latest, await self.rpc.call("latest", {"group": group, "n": n, "properties": properties, "types": types, "counted": counted},
                                                           key=group, timeout=timeout))
 

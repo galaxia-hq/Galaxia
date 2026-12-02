@@ -507,6 +507,9 @@ class Ops:
             raise rpc.Invalid("no n")
         named, counting = ([t for t in cast(List[Any], v) if isinstance(t, str)] if isinstance(v, list) else None
                            for v in (types, counted))
+        if counting is not None and not counting:      # n events of no type: the channel's whole history read
+            raise rpc.Invalid("`counted` names no event type: `n` would count none, and every event since the first "
+                              "be read -- name the types `n` counts, or leave `counted` out to count every one")
         manager = self.factory(group)        # read only, and on every model call: no `init`
         return {"events": [{"id": i, "payload": p} for i, p in manager.latest(group, properties_of(properties), n,
                                                                               named, counting)]}
