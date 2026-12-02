@@ -13,9 +13,10 @@
 //
 // Each app one instance, the home's own (in no group: the server's app_host.py HOME, which a home with no group has too),
 // opened as the page starts (or the apps found change) -- those out of sight once the panels in sight have started (THE
-// PLACES OUT OF SIGHT, LATER, below) -- its panel's frame made once and kept in its place: never moved, as no panel's
-// frame is -- the new tab's put in the work area's box for a tab showing nothing as it is placed (loaded and connected
-// before the first new tab, as a rule), and kept there: hidden while another tab is shown, or Settings' page.
+// PLACES OUT OF SIGHT, LATER, below) -- its panel's frame made once in its place by the frame host (core/ui/
+// FrameHost.tsx) and kept there: never moved, as no panel's frame is -- the new tab's made in the work area's box for a
+// tab showing nothing as it is placed (loaded and connected before the first new tab, as a rule), and kept there:
+// hidden while another tab is shown, or Settings' page.
 import { firstLine } from "@galaxia/ui/format";
 import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
@@ -91,8 +92,7 @@ export function placeSlots(): Promise<void> {
     for (const [name, p] of [...placed]) {
       const now = found.find((a) => a.name === name);
       if (now && slotOf(now) === p.slot) continue;
-      p.pane.destroy();
-      p.pane.node.remove();
+      p.pane.destroy(); // (its element out of the page)
       placed.delete(name);
       if (p.slot !== "overlay" || !inSlot("overlay").length) {
         if (p.slot === "overlay") p.box.hidden = p.box.inert = true;
@@ -196,29 +196,26 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
 function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise<boolean>): Placed {
   const box = boxOf(slot);
   const framed = slot === "side" && sideFramed();
-  const pane = newPanel(app, instance, {
-    ...frameHooks(),
-    close: () => (slot === "overlay" ? closeOverlay() : undefined), // (the others are always there)
-    slotHeight: (px) => cornerHeight(px),
-    // the Sidebar's shape: "compact", the rail; its corner, the hide button's alone (its ×, minimize, menu: none)
-    ...(framed
-      ? { setMin: (on: boolean) => setListShape(on ? "folded" : "list") === "folded", corner: HIDE_CORNER }
-      : {}),
-    ...(vouched ? { vouched } : {}),
-  });
-  pane.node.classList.add("slot-pane");
-  pane.node.dataset.slot = slot;
+  // a new tab's page: in the work area's box for a tab showing nothing from now on -- its frame loaded and connected
+  // before the first new tab, hidden till one is in sight (new-tab.ts's drawNewTab shows it); the overlay's hidden and
+  // inert till it is opened; the others in their slot's box (the side's, the list's column: after its own parts)
   const blank = slot === "new_tab" ? document.querySelector<HTMLElement>(".work > .lay-empty") : null;
-  if (slot === "overlay") {
-    pane.node.hidden = pane.node.inert = true; // (shown as it is opened)
-    box.append(pane.node);
-  } else if (blank) {
-    // a new tab's page: in the work area's box for a tab showing nothing from now on -- its frame loaded and connected
-    // before the first new tab, hidden till one is in sight (new-tab.ts's drawNewTab shows it)
-    pane.node.hidden = true;
-    blank.append(pane.node);
-  } else if (framed) box.append(pane.node);
-  else box.replaceChildren(pane.node);
+  const pane = newPanel(
+    app,
+    instance,
+    {
+      ...frameHooks(),
+      close: () => (slot === "overlay" ? closeOverlay() : undefined), // (the others are always there)
+      slotHeight: (px) => cornerHeight(px),
+      // the Sidebar's shape: "compact", the rail; its corner, the hide button's alone (its ×, minimize, menu: none)
+      ...(framed
+        ? { setMin: (on: boolean) => setListShape(on ? "folded" : "list") === "folded", corner: HIDE_CORNER }
+        : {}),
+      ...(vouched ? { vouched } : {}),
+    },
+    blank || box,
+    { className: "slot-pane", slot, hidden: slot === "overlay" || !!blank, inert: slot === "overlay" },
+  );
   const p = { slot, app, pane, box };
   placed.set(app.name, p);
   if (!framed) document.documentElement.toggleAttribute(`data-slot-${slot}`, true);
@@ -235,7 +232,6 @@ function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise
 /** What is placed of app `p` taken away (its frame gone). */
 function unplace(p: Placed): void {
   p.pane.destroy();
-  p.pane.node.remove();
   if (placed.get(p.app.name) === p) placed.delete(p.app.name);
 }
 
@@ -300,15 +296,15 @@ export function placeSideAtStart(): void {
 // shape the list's (ui.set_mode: folded to the rail, ui.mode told it).
 function placeSnapshotSide(): void {
   if (!sideFramed() || placed.size) return;
-  const pane = snapshotPanel({
-    setMin: (on) => setListShape(on ? "folded" : "list") === "folded",
-    corner: HIDE_CORNER,
-  });
-  if (!pane) return;
   const box = boxOf("side");
-  pane.node.classList.add("slot-pane");
-  pane.node.dataset.slot = "side";
-  box.append(pane.node);
+  const pane = snapshotPanel(
+    {
+      setMin: (on) => setListShape(on ? "folded" : "list") === "folded",
+      corner: HIDE_CORNER,
+    },
+    box,
+  );
+  if (!pane) return;
   const app = { name: "sidebar", label: "Sidebar", slot: "side" } as unknown as AppManifest;
   placed.set(app.name, { slot: "side", app, pane: pane as unknown as AppFrame, box });
   pane.minimized(listShape() === "folded");

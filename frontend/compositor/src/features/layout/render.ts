@@ -136,7 +136,9 @@ export function renderPanes(): void {
  * from the page's own (its home followed: connect). Nothing else on the page is moved: an app's frame moved is a frame
  * loaded again. */
 function addPane(id: string, at: number): OtherPane {
-  const p = paneFrame(id, newPane(), at) as OtherPane; // (its actor, view and width: its entry's in the store)
+  // made in the panes' box, after the others, and kept there: its place among them its `order` (layout); its actor,
+  // view and width its entry's in the store
+  const p = paneFrame(id, newPane(document.getElementById("panes")!), at) as OtherPane;
   p.close.addEventListener("click", () => {
     workClosed(p.node);
     closePane(p);
@@ -144,9 +146,6 @@ function addPane(id: string, at: number): OtherPane {
   p.node.addEventListener("pointerdown", () => focusPane(p), true);
   p.top.draggable = true; // dragged by its head (moves.ts's MOVE_FROM)
   watchTop(p.head, p);
-  // after the others, and kept there: its place among them its `order` (layout) -- a pane's element moved is its Chat's
-  // frame loaded again
-  document.getElementById("panes")!.append(p.node);
   framesChanged(); // (the others' told: one beside them now)
   void paneGiven(p);
   return p;
@@ -178,7 +177,7 @@ function dropPane(p: OtherPane): void {
   } else {
     paneGone(p);
     frameGone(p); // (its Chat panel's)
-    p.node.remove();
+    p.held.release(); // (its element out of the page)
   }
   framesChanged(); // (the others' told: alone now, maybe)
   p.watch?.disconnect();
@@ -222,7 +221,7 @@ export function sweepHeldPanes(): void {
       paneGone(p);
       heldGone(p.id);
       frameGone(p);
-      p.node.remove();
+      p.held.release();
     }
 }
 /** An actor's pane closed (its ×, its task left, a tab cleared): no longer wanted. */

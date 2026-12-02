@@ -35,7 +35,8 @@ describe("the page's own parts, as its build draws them", () => {
       "lay-strips",
       "lay-cards",
       "lay-empty",
-    ]); // (the work area's own parts, which features/layout/work.ts finds)
+      "lay-bars",
+    ]); // (the work area's own parts, which features/layout/work.ts and place.ts find)
     expect(box.querySelector("#about")).toBeNull(); // (the logo's menu: the App's, once opened)
   });
 });

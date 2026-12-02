@@ -1,9 +1,10 @@
 // THE FRAME HOST'S RECORDS: each panel's parts and frame -- nodes, which the layout's store never holds (it says what each
 // shows: core/store/layout.ts) -- kept by its key: the page's own pane's (index.html's parts), each pane beside it by its
 // id, each app's panel by its instance's id; read in the store's order (the panes beside as its layout wants them, the
-// apps' panels as they were opened). A record's actor, view and width -- an app's panel's group, width, held out of
-// sight, the tab it is kept for -- are the store's, read and set through it: the record is where the page reaches them
-// from what it draws.
+// apps' panels as they were opened). The elements themselves are the frame host's (core/ui/FrameHost.tsx: made by React
+// in their place, in the order made, never moved); the records hold them as their owners made them. A record's actor,
+// view and width -- an app's panel's group, width, held out of sight, the tab it is kept for -- are the store's, read
+// and set through it: the record is where the page reaches them from what it draws.
 import * as M from "../model/layout";
 import { layout, layoutState, setLayoutState, update, type AppOpen } from "../store/layout";
 import type { AppPane, Pane, PaneParts } from "./types";

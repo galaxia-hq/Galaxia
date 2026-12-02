@@ -1,7 +1,8 @@
 // THE APPS' PANELS (DESIGN.md, "Apps: the platform"): each in the top row (where it goes, the work area's arrangement: placeWork), above
 // the actors' panes at first, each panel's width its share (`size`, for a phone's width). Its frame is made by the apps'
-// host (features/apps/host.ts's AppPane); what its panel asks goes through it to the platform's /api/apps; the actor in
-// focus (appsSelected) and the theme are told to it. The panels follow the layout's store's `apps` (core/model/layout.ts): what opens
+// host (features/apps/host.ts's AppPane), in the row, by the frame host (core/ui/FrameHost.tsx): kept where it is made;
+// what its panel asks goes through it to the platform's /api/apps; the actor in focus (appsSelected) and the theme are
+// told to it. The panels follow the layout's store's `apps` (core/model/layout.ts): what opens
 // or closes one says so to the store (showAppPanel, closeAppPane, appClosed, the plans) and renderApps makes the panels
 // match -- each wanted one shown, its instance known (the page's apps, or the one given) at once, in the frame that asked
 // for it, else once the host gives it, if it is still wanted then (a task entered meanwhile no longer wants another's);
@@ -63,21 +64,25 @@ function topLayout(): void {
 export function addAppPane(app: AppManifest, instance: Instance, size = 1, held = false, at = -1): AppPanel {
   // its record the frame host's (its panel, its node, its frame); its group, width, held, the tab it is kept for the store's
   const p = appFrame({ app, instance } as AppPanel, instance.id, { app: app.name, g: instance.gatherer, size, held });
-  p.panel = newPanel(app, instance, {
-    ...frameHooks(),
-    close: () => {
-      // its panel asking (ag.close)
-      workClosed(p.node);
-      closeAppPane(p);
+  p.panel = newPanel(
+    app,
+    instance,
+    {
+      ...frameHooks(),
+      close: () => {
+        // its panel asking (ag.close)
+        workClosed(p.node);
+        closeAppPane(p);
+      },
+      setMin: (on) => setAppMin(p, on),
+      notices: () => (gathererNamed(p.instance.gatherer)?.apps?.[p.instance.id]?.notices || []).length,
+      closed: () => void instanceClosed(p.g, p.instance.id),
     },
-    setMin: (on) => setAppMin(p, on),
-    notices: () => (gathererNamed(p.instance.gatherer)?.apps?.[p.instance.id]?.notices || []).length,
-    closed: () => void instanceClosed(p.g, p.instance.id),
-  });
+    topRowEl(), // (made at the row's end, and kept there: its place among the others, its `order`)
+    { hidden: held },
+  );
   p.node = p.panel.node;
   p.frame = p.panel.frame;
-  p.node.hidden = held;
-  topRowEl().append(p.node);
   appOpened(p, at);
   const ak = !held && state.home ? appPaneTask(p) : null;
   if (ak) store.update(model.open, ak, true);
@@ -99,7 +104,6 @@ export function swapAppPane(p: AppPanel, inst: Instance): AppPanel | null {
   q.kept = p.kept || null;
   appGone(p);
   p.panel.destroy();
-  p.node.remove();
   markSelected();
   topLayout();
   saveAppPanes();
@@ -215,8 +219,7 @@ function destroyAppPanel(p: AppPanel): void {
   if (frames.apps.indexOf(p) < 0) return;
   appGone(p);
   unselectApp(p.instance.id);
-  p.panel.destroy(); // its streams go; the instance stays open
-  p.node.remove();
+  p.panel.destroy(); // its element and its streams go; the instance stays open
 }
 
 // A SCREEN TAB'S APP PANELS KEPT READY (kept.ts). An app's panel no longer wanted in the tab shown whose task a tab not
@@ -331,7 +334,6 @@ export function appClosed(id: string): void {
   for (const p of frames.apps.filter((q) => q.instance.id === id)) {
     appGone(p);
     p.panel.destroy();
-    p.node.remove();
   }
   appsOnlyLeft();
   topLayout();
@@ -390,7 +392,6 @@ export async function appsAtWork(): Promise<void> {
       // its agents done: it goes (one kept for a tab: sweepKept's)
       appGone(p);
       p.panel.destroy();
-      p.node.remove();
     }
 }
 /** The panels' widths kept (the panels: the store's already). */

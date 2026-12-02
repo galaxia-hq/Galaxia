@@ -14,7 +14,8 @@
 // - `opened`: the actors whose turn a pane's Chat saw opened before ag stored it; `top`, the panes' heads' height;
 //   `checked`, the panes kept opened again; `list`, the list's column's shape and whether it is hidden.
 //
-// Never a node or a frame: the frame host keeps those by their item's key (core/page/frames.ts).
+// Never a node or a frame: those are the frame host's (core/ui/FrameHost.tsx), their records kept by their item's key
+// (core/page/frames.ts).
 import { create } from "zustand";
 import * as M from "../model/layout";
 import type { Instance } from "../model/types";

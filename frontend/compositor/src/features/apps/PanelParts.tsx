@@ -1,10 +1,12 @@
-// AN APP'S PANEL'S OWN PARTS OVER ITS FRAME, as React draws them (step 12, phase 6): host.ts's AppPane draws them into
-// its pane after its frame (a mount of the page's root there; none for an agent pane, which draws its own) -- its menu's
-// "⋯" (shown while apps offer something on it), its minimize button (where the layout lets it be) and its × -- and,
-// minimized, its one-line bar: for an app with no small form of its own its mark, its name and its notices' count
-// (pressed: shown whole), then the way back and its ×. What each shows is the pane's own store (PanelState); what a
+// AN APP'S PANEL'S OWN PARTS OVER ITS FRAME, as React draws them (step 12, phase 6): host.ts's AppPane draws them in
+// its pane's element after its frame (the frame host's: PanelPartsIn; none for an agent pane, which draws its own) --
+// its menu's "⋯" (shown while apps offer something on it), its minimize button (where the layout lets it be) and its
+// × -- and, minimized, its one-line bar: for an app with no small form of its own its mark, its name and its notices'
+// count (pressed: shown whole), then the way back and its ×. What each shows is the pane's own store (PanelState); what a
 // press does, the pane's (PanelActs). Drawn after the frame, never before it: the frame is never moved.
+import { useEffect, useState } from "react";
 import { Html } from "../../core/ui/PageNode";
+import { Guard } from "../../core/ui/mounts";
 import { GlyphIcon } from "@galaxia/ui/Icon";
 import type { StoreApi, UseBoundStore } from "zustand";
 
@@ -112,4 +114,18 @@ export function PanelParts({ parts, acts }: { parts: PanelStore; acts: PanelActs
       ) : null}
     </>
   );
+}
+
+/** Its parts in its pane's element, after its frame, as the frame host draws it (host.ts): drawn as it is made -- or,
+ * `later` (a side's or a corner's, whose parts their slot never shows), with the page's next draw, not before its first
+ * -- each change of its store drawn by itself (the element and its frame never drawn again); one that fails draws
+ * nothing, and is said as an uncaught error is (mounts.tsx's Guard). */
+export function PanelPartsIn({ parts, acts, later }: { parts: PanelStore; acts: PanelActs; later: boolean }) {
+  const [drawn, draw] = useState(!later);
+  useEffect(() => {
+    if (drawn) return;
+    const t = setTimeout(() => draw(true)); // (a task after the one it was made in: as a mount drawn but at once was)
+    return () => clearTimeout(t);
+  }, [drawn]);
+  return drawn ? <Guard element={<PanelParts parts={parts} acts={acts} />} /> : null;
 }

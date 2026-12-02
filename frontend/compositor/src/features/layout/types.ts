@@ -3,6 +3,7 @@
 // Declared here, not imported, as a feature's TypeScript may import only core/ and its own folder (application_layer/server/
 // DESIGN.md's Rules, before step 12's phase 7) -- the apps' and the page's modules' own now imported where they are.
 import type { AppListed, Instance } from "../../core/model/types";
+import type { Held } from "../../core/ui/FrameHost";
 import type { PageActor, PageGatherer, PageHome as Home, Pane as PagePane } from "../../core/page/types";
 
 /** An actor's place: its gatherer and channel. */
@@ -37,10 +38,12 @@ export interface PageState {
 export interface Pane extends PagePane {
   watch?: ResizeObserver;
 }
-/** A pane beside this page's own: its actor always given. */
+/** A pane beside this page's own: its actor always given; its element the frame host's (pane.ts's newPane), let go of
+ * once it is closed. */
 export interface OtherPane extends Pane {
   g: string;
   c: string;
+  held: Held;
 }
 
 /** An app as its manifest says (the app host's /api/apps), a path of `ag://<app>/...` links it opens, an open instance

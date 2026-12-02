@@ -10,7 +10,9 @@
 // a frame of the same build placed as a panel's popup is (popups.ts's placePopup), a port between the two, one at a time,
 // closed by Esc, a press away, or its panel.
 import type { SnapshotHost, SnapshotPopupEvents } from "@galaxia/kit/snapshot";
+import { createElement } from "react";
 import { SNAPSHOT } from "../../core/page/state";
+import { hold, madeNode, PAGE, type Held } from "../../core/ui/FrameHost";
 import type { AppInfo, AppPane } from "./host";
 import { pageKey, placePopup, popupAsk, type PopupAsk, type Rect } from "./popups";
 import { SHELL, SHELL_STREAMS } from "./shell-calls";
@@ -65,25 +67,37 @@ let ids = 0;
 class PopupFrame {
   readonly node: HTMLDivElement;
   readonly frame: HTMLIFrameElement;
+  private readonly held: Held; // (its element the frame host's, at the page's own level)
   open: Popup | null = null;
   readonly opened: Promise<{ name: string; port: MessagePort }>;
   told: (v: { name: string; port: MessagePort }) => void = () => {};
   constructor(html: string) {
-    this.node = document.createElement("div");
-    this.node.className = "app-popup waiting";
-    this.node.dataset.app = APP.name;
-    this.frame = document.createElement("iframe");
-    this.frame.className = "app-popup-frame";
-    this.frame.title = `${APP.label} popup`;
-    this.node.append(this.frame);
+    const got: { node?: HTMLDivElement; frame?: HTMLIFrameElement } = {};
+    this.held = hold(
+      PAGE,
+      createElement(
+        "div",
+        {
+          ref: (n: HTMLDivElement | null) => void (n && (got.node = n)),
+          className: "app-popup waiting",
+          "data-app": APP.name,
+        },
+        createElement("iframe", {
+          ref: (f: HTMLIFrameElement | null) => void (f && (got.frame = f)),
+          className: "app-popup-frame",
+          title: `${APP.label} popup`,
+        }),
+      ),
+    );
+    this.node = madeNode(got.node, "the Sidebar's popup");
+    this.frame = madeNode(got.frame, "the Sidebar's popup frame");
     this.opened = new Promise((resolve) => (this.told = resolve));
     frames.set(this.frame, this);
-    document.body.append(this.node);
     this.frame.srcdoc = html;
   }
   destroy(): void {
     frames.delete(this.frame);
-    this.node.remove();
+    this.held.release();
   }
 }
 const frames = new Map<Element, PopupFrame>();
@@ -193,9 +207,13 @@ const popupOfWindow = (w: Window): Popup | null => frameOf(w)?.open || null;
 
 // ---------------------------------------------------------------- the frame
 
-/** The Sidebar's frame in a snapshot -- what the layout's side slot holds as it holds a live panel (its node, its frame,
- * its mode told) -- or null: the snapshot carries no Sidebar. */
-export function snapshotPanel(hooks: SnapshotHooks): {
+/** The Sidebar's frame in a snapshot, made in `place` (the list's column: the frame host's, kept there) -- what the
+ * layout's side slot holds as it holds a live panel (its node, its frame, its mode told) -- or null: the snapshot
+ * carries no Sidebar. */
+export function snapshotPanel(
+  hooks: SnapshotHooks,
+  place: Element,
+): {
   node: HTMLElement;
   frame: HTMLIFrameElement;
   minimized(on: boolean): void;
@@ -204,14 +222,27 @@ export function snapshotPanel(hooks: SnapshotHooks): {
   const side = sideOf();
   if (!side) return null;
   const html = pageOf(side);
-  const node = document.createElement("section");
-  node.className = "app-pane";
-  node.dataset.app = APP.name;
-  node.setAttribute("aria-label", APP.label);
-  const frame = document.createElement("iframe");
-  frame.className = "app-frame";
-  frame.title = APP.label;
-  node.append(frame);
+  const got: { node?: HTMLElement; frame?: HTMLIFrameElement } = {};
+  const held = hold(
+    place,
+    createElement(
+      "section",
+      {
+        ref: (n: HTMLElement | null) => void (n && (got.node = n)),
+        className: "app-pane slot-pane",
+        "data-app": APP.name,
+        "data-slot": "side",
+        "aria-label": APP.label,
+      },
+      createElement("iframe", {
+        ref: (f: HTMLIFrameElement | null) => void (f && (got.frame = f)),
+        className: "app-frame",
+        title: APP.label,
+      }),
+    ),
+  );
+  const node = madeNode(got.node, "the Sidebar's panel"),
+    frame = madeNode(got.frame, "the Sidebar's frame");
   let folded = false;
   const modes = new Set<(m: unknown) => void>();
   // the theme followed by each frame (the panel's, a popup's), told it as it changes -- a frame gone, let go of
@@ -285,6 +316,7 @@ export function snapshotPanel(hooks: SnapshotHooks): {
       ready?.destroy();
       ready = null;
       modes.clear();
+      held.release();
     },
   };
 }

@@ -80,7 +80,8 @@ function closeOf(p: Pane): void {
   else closePane(p);
 }
 
-/** Pane `p`'s panel: made the first time (its frame in the pane, over its own parts), and kept with the pane. */
+/** Pane `p`'s panel: made the first time (its frame in the pane, over its own parts: the frame host's, kept there), and
+ * kept with the pane. */
 function frameOf(p: Pane): AppFrame | null {
   const had = chatFrames.get(p);
   if (had) return had;
@@ -88,52 +89,56 @@ function frameOf(p: Pane): AppFrame | null {
   if (!app) return null;
   const instance = { id: "", app: app.name, gatherer: "", folder: null, title: "", data: {}, name: "" } as Instance;
   const base = frameHooks();
-  const panel = newPanel(app, instance, {
-    ...base,
-    close: () => closeOf(p),
-    openLink: (href) => {
-      // (a href with no scheme from Chat: a file's path, relative, its folder not known there -- links.ts in its frame)
-      const path = !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(href.trim());
-      if (linkClicked(href, null, path, p)) return;
-      window.open(href, "_blank", "noopener"); // a web page no app here takes: a tab of its own
-    },
-    selection: () => appsSelection(),
-    pressed: () => {
-      focusPane(p);
-      pressedAway();
-    },
-    setMin: (on: boolean) => {
-      setChatMin(p, on);
-      return chatMin(p);
-    },
-    pane: () => paneSaid(p),
-    setOpened: (on: boolean) => {
-      const k = paneKey(p),
-        before = opened()[p.id] === k;
-      setOpened(p.id, on && k ? k : null);
-      if (before !== p.id in opened()) renderAgents(); // (the list's mark of it)
-    },
-    setView: (view: string) => {
-      p.view = view; // (the store's: the page's own pane's view, or its entry's beside)
-      if (p === frames.here) prefs.setText(CHAT_VIEW_KEY, view);
-      else savePanes();
-      chatFrames.get(p)?.paneChanged(); // (told back: its pick the page's now)
-    },
-    // moved by its head, or its files bar's grip (in its frame), as a panel's head moves one (moves.ts)
-    move: (what: string, x: number, y: number, alt: boolean) => {
-      if (what === "menu") return moveMenu(p.node, x, y);
-      return carried(p.node, what, x, y, alt);
-    },
-    appsSaid: () =>
-      (appHost.found() as AppManifest[]).map((a) => ({
-        name: a.name,
-        label: a.label,
-        mark: a.mark ? `${location.origin}/apps/mark/${encodeURIComponent(a.name)}.svg` : null,
-        asked: (a as { asked?: unknown }).asked || null,
-      })),
-  });
   p.node.classList.add("framed");
-  p.node.append(panel.node);
+  const panel = newPanel(
+    app,
+    instance,
+    {
+      ...base,
+      close: () => closeOf(p),
+      openLink: (href) => {
+        // (a href with no scheme from Chat: a file's path, relative, its folder not known there -- links.ts in its frame)
+        const path = !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(href.trim());
+        if (linkClicked(href, null, path, p)) return;
+        window.open(href, "_blank", "noopener"); // a web page no app here takes: a tab of its own
+      },
+      selection: () => appsSelection(),
+      pressed: () => {
+        focusPane(p);
+        pressedAway();
+      },
+      setMin: (on: boolean) => {
+        setChatMin(p, on);
+        return chatMin(p);
+      },
+      pane: () => paneSaid(p),
+      setOpened: (on: boolean) => {
+        const k = paneKey(p),
+          before = opened()[p.id] === k;
+        setOpened(p.id, on && k ? k : null);
+        if (before !== p.id in opened()) renderAgents(); // (the list's mark of it)
+      },
+      setView: (view: string) => {
+        p.view = view; // (the store's: the page's own pane's view, or its entry's beside)
+        if (p === frames.here) prefs.setText(CHAT_VIEW_KEY, view);
+        else savePanes();
+        chatFrames.get(p)?.paneChanged(); // (told back: its pick the page's now)
+      },
+      // moved by its head, or its files bar's grip (in its frame), as a panel's head moves one (moves.ts)
+      move: (what: string, x: number, y: number, alt: boolean) => {
+        if (what === "menu") return moveMenu(p.node, x, y);
+        return carried(p.node, what, x, y, alt);
+      },
+      appsSaid: () =>
+        (appHost.found() as AppManifest[]).map((a) => ({
+          name: a.name,
+          label: a.label,
+          mark: a.mark ? `${location.origin}/apps/mark/${encodeURIComponent(a.name)}.svg` : null,
+          asked: (a as { asked?: unknown }).asked || null,
+        })),
+    },
+    p.node,
+  );
   panel.frame.addEventListener("focus", frameFocused);
   chatFrames.set(p, panel);
   // the layout's word as it is now: a pane placed minimized before its panel was made -- the page loaded again, the
@@ -184,8 +189,7 @@ export function frameGone(p: Pane): void {
   }
   if (!panel) return;
   chatFrames.delete(p);
-  panel.destroy();
-  panel.node.remove();
+  panel.destroy(); // (its element out of the pane)
 }
 /** The panes' panels told the actors changed (every group's: whom a message between actors names). */
 export function framesActors(): void {

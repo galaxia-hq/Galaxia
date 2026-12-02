@@ -1,4 +1,4 @@
-// NO FRAME'S ELEMENT EVER MOVED (DESIGN.md, step 12: the frame host -- core/ui/frames.tsx): each panel's frame, and the
+// NO FRAME'S ELEMENT EVER MOVED (DESIGN.md, step 12: the frame host -- core/ui/FrameHost.tsx): each panel's frame, and the
 // element it is drawn in, made once in its place and kept there while its panel lives -- never taken out of the page
 // and put back, never put in another parent, never made again in a panel that lives on -- whatever the reader does on
 // the screen: screen tabs and a task's tabs switched, a pane opened beside and closed, a bar dragged, a panel moved by

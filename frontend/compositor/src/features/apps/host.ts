@@ -1,11 +1,12 @@
 // The page's side of an app's panel (DESIGN.md, "Apps: the platform"; frontend/packages/kit/src/galaxia.js is
 // the panel's side): an app's pane -- its iframe on the app's own origin (a port of its own: application_layer/server/
-// app_ports.py), with no head over it, and a small × over its top right corner that closes the panel (the list's row
-// closes the app, attaches agents by its task, names it and moves it) -- and the bridge between them for what acts on
-// the page: the panel's `galaxia.ui` calls come here by postMessage, from the app's origin only, and are answered as
-// calls.ts says. What the panel is told of the page (the theme, the agent in focus, the group's actors, a native page's
-// still picture) goes back the same way. The rest of its calls, and its handlers' calls, go over its own connection to
-// the platform (api/panel_socket.py): the page hands it a handler's call through the platform (`intent`).
+// app_ports.py), made with its box by the frame host (core/ui/FrameHost.tsx) in the place its owner gives it, and
+// kept there till it goes -- with no head over it, and a small × over its top right corner that closes the panel (the
+// list's row closes the app, attaches agents by its task, names it and moves it) -- and the bridge between them for
+// what acts on the page: the panel's `galaxia.ui` calls come here by postMessage, from the app's origin only, and are
+// answered as calls.ts says. What the panel is told of the page (the theme, the agent in focus, the group's actors, a
+// native page's still picture) goes back the same way. The rest of its calls, and its handlers' calls, go over its own
+// connection to the platform (api/panel_socket.py): the page hands it a handler's call through the platform (`intent`).
 // The layout (src/features/layout/app-panels.ts) keeps the pane among its others, as it keeps an actor's -- and
 // MINIMIZES it by the rules an actor's pane is minimized by (features/layout/mins.ts; protocol 1.3), telling it so here
 // (`minimized`): its panel told its mode (ui.mode), and drawn either in its own small form (its manifest's `[panel]
@@ -19,11 +20,11 @@ import { galaxia, type Offered } from "../../core/features";
 import { contributions } from "../contributions/provide";
 import { layout } from "../layout/provide";
 import type { AppListed, Instance } from "../../core/model/types";
-import { createElement } from "react";
+import { createElement, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { create } from "zustand";
-import { mountIn, type Mount } from "../../core/ui/mounts";
-import { PanelParts, type PanelState, type PanelStore } from "./PanelParts";
+import { hold, madeNode, type Held } from "../../core/ui/FrameHost";
+import { PanelPartsIn, type PanelState, type PanelStore } from "./PanelParts";
 import { ANSWERS, isCall, uiServed } from "./calls";
 import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
 import { groupApps } from "./found";
@@ -63,11 +64,13 @@ export {
   handlers,
 } from "./found";
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
+/** What a panel's element is as it is made, as its owner says (the frame host draws it so once: what changes after is
+ * the owner's to set) -- its place's own classes, out of sight or inert till it is shown, its slot. */
+export interface PanelLook {
+  className?: string;
+  hidden?: boolean;
+  inert?: boolean;
+  slot?: string;
 }
 
 /** What a pane is called (its label, as a head named it before panes had none): the app, then the user's name for it,
@@ -102,6 +105,8 @@ function handlerOf(kind: string, data: Record<string, unknown>): [string, Record
 export class AppPane {
   readonly node: HTMLElement;
   readonly frame: HTMLIFrameElement;
+  /** Its element, the frame host's (core/ui/FrameHost.tsx): made in its place, kept there till it goes. */
+  private readonly element: Held;
   /** Its panel's own connection to the platform (api/panel_socket.py), as the panel names it once it is open. */
   private conn = "";
   /** The instance's word followed (openBase): its stream while open; `gone`, once the pane is, never again. */
@@ -128,7 +133,6 @@ export class AppPane {
   private told = { mode: "whole", corner: CORNER.x as number };
   /** What its own parts over its frame show (PanelParts.tsx: its "⋯", its minimize button, its ×, its one-line bar). */
   private readonly parts: PanelStore = create<PanelState>()(() => ({ more: false, min: false, mini: null }));
-  private partsMount: Mount | null = null;
   /** An agent pane's (its app's manifest's [panel] slot "agent": Chat's): bound to no instance, told the pane it draws
    * (`paneChanged`); its head, its × and its small form its own -- none of the page's drawn over it. */
   readonly agentPane: boolean;
@@ -142,37 +146,25 @@ export class AppPane {
   readonly started: Promise<void>;
   private connected: () => void = () => {};
 
+  /** `app`'s panel for `instance`, made in `place` (the frame host's: kept there, never moved, till it goes), as `look`
+   * says. */
   constructor(
     readonly app: AppInfo,
     public instance: Instance,
     readonly hooks: PaneHooks,
+    place: Element,
+    look: PanelLook = {},
   ) {
     this.agentPane = app.slot === "agent";
-    this.node = el("section", "app-pane");
-    this.node.dataset.app = app.name;
-    if (this.agentPane) this.node.classList.add("agent-pane");
-    this.node.setAttribute("aria-label", paneName(app, instance));
     const q = this.agentPane
       ? new URLSearchParams({ host: location.origin }) // (bound to no instance: its pane's agent told it)
       : new URLSearchParams({ gatherer: instance.gatherer, instance: instance.id, host: location.origin });
-    this.frame = el("iframe", "app-frame");
-    this.frame.src = `${app.origin}/?${q}`;
-    this.started = Promise.all([
-      new Promise<void>((loaded) => this.frame.addEventListener("load", () => loaded(), { once: true })),
-      new Promise<void>((open) => (this.connected = open)),
-    ]).then(() => {});
-    this.frame.title = `${app.label}${instance.title ? ` · ${instance.title}` : ""}`;
-    this.frame.setAttribute(
-      "sandbox",
-      "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals",
-    );
-    // a page of its own may go full screen (pdf.js's presentation mode), as one on the platform's origin may: another
-    // origin is let only as `allow` says (WebKit says a check it fails as an error of the page's)
-    this.frame.setAttribute("allow", "fullscreen");
     // its panel closed (the app left open): a small × over its frame's top right corner, which the panel keeps clear
     // (frontend/packages/kit/src/galaxia.js's --ag-corner); minimized by its button, beside its ×, where the layout lets
     // it be (as an actor's pane's: "Minimize the chat"); its frame's menu ("⋯"), shown while apps offer something on it
-    // (1.4: the contribution point "panel") -- PanelParts.tsx, drawn after the frame
+    // (1.4: the contribution point "panel") -- PanelParts.tsx, drawn after the frame, in its element (none for an agent
+    // pane); drawn at once -- but the side's and the corner's, whose parts their slot never shows (slots.css): with the
+    // page's next draw, not before its first
     const acts = {
       label: app.label,
       moreIcon: contributions.icon?.("list", 15) || null,
@@ -184,21 +176,49 @@ export class AppPane {
       close: () => hooks.close(),
       whole: () => void this.hooks.setMin?.(false),
     };
-    this.node.style.setProperty("--compact-h", `${this.compactPx}px`);
-    if (this.agentPane) {
-      // an agent pane draws its head, its × and its minimize button itself (Chat's): none of the page's over it
-      this.told.corner = 0;
-      this.node.append(this.frame);
-    } else {
-      this.node.append(this.frame);
-      const parts = this.parts,
-        mount = (this.partsMount = mountIn(this.node)),
-        drawn = createElement(PanelParts, { parts, acts });
-      // drawn at once -- but the side's and the corner's, whose parts their slot never shows (slots.css): with the
-      // page's next draw, not before its first
-      if (app.slot === "side" || app.slot === "corner") mount.render(drawn);
-      else flushSync(() => mount.render(drawn));
-    }
+    const parts = this.agentPane
+      ? null
+      : createElement(PanelPartsIn, {
+          parts: this.parts,
+          acts,
+          later: app.slot === "side" || app.slot === "corner",
+        });
+    const got: { node?: HTMLElement; frame?: HTMLIFrameElement } = {};
+    this.element = hold(
+      place,
+      createElement(
+        "section",
+        {
+          ref: (n: HTMLElement | null) => void (n && (got.node = n)),
+          className: ["app-pane", this.agentPane ? "agent-pane" : "", look.className || ""].filter(Boolean).join(" "),
+          "data-app": app.name,
+          "data-slot": look.slot,
+          "aria-label": paneName(app, instance),
+          hidden: look.hidden,
+          inert: look.inert,
+          style: { "--compact-h": `${this.compactPx}px` } as CSSProperties,
+        },
+        createElement("iframe", {
+          ref: (f: HTMLIFrameElement | null) => void (f && (got.frame = f)),
+          className: "app-frame",
+          src: `${app.origin}/?${q}`,
+          title: `${app.label}${instance.title ? ` · ${instance.title}` : ""}`,
+          sandbox: "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals",
+          // a page of its own may go full screen (pdf.js's presentation mode), as one on the platform's origin may:
+          // another origin is let only as `allow` says (WebKit says a check it fails as an error of the page's)
+          allow: "fullscreen",
+        }),
+        parts,
+      ),
+    );
+    this.node = madeNode(got.node, `${app.label}'s panel`);
+    this.frame = madeNode(got.frame, `${app.label}'s frame`);
+    this.started = Promise.all([
+      new Promise<void>((loaded) => this.frame.addEventListener("load", () => loaded(), { once: true })),
+      new Promise<void>((open) => (this.connected = open)),
+    ]).then(() => {});
+    // an agent pane draws its head, its × and its minimize button itself (Chat's): none of the page's over it
+    if (this.agentPane) this.told.corner = 0;
     this.offChange = contributions.onChange?.(() => this.drawMore()) || (() => {});
     openPanes.add(this);
     this.drawMore(); // (what apps offer on it now)
@@ -299,9 +319,9 @@ export class AppPane {
     return got?.value === true;
   }
 
+  /** Its panel gone: its element taken out of the page, its streams stopped (the instance stays open). */
   destroy(): void {
     this.offChange();
-    this.partsMount?.unmount();
     openPanes.delete(this);
     panelGone(this); // (its popup closed)
     window.removeEventListener("message", this.onMessage);
@@ -313,6 +333,7 @@ export class AppPane {
     this.base?.close();
     for (const stop of [...this.streams.values()]) stop();
     this.streams.clear();
+    this.element.release(); // (its element out of the page)
   }
 
   /** (1.4) The mouse's button let go where no frame hears it (over a native page of the desktop app): told the panel,
@@ -513,7 +534,7 @@ export class AppPane {
   private setParts(change: Partial<PanelState>): void {
     const was = this.parts.getState();
     if ((Object.keys(change) as (keyof PanelState)[]).every((k) => was[k] === change[k])) return;
-    if (!this.partsMount) return void this.parts.setState(change);
+    if (this.agentPane) return void this.parts.setState(change); // (none drawn)
     flushSync(() => this.parts.setState(change));
   }
 

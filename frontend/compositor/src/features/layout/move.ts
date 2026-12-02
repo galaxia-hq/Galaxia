@@ -3,8 +3,11 @@
 // and, over another panel of its task, where it would go: a side of it (the two then side by side, or one over the
 // other) or all of it (the two swapped). Dropped there, it goes there. The drag is the browser's own (drag and drop), so
 // it goes on over the apps' frames; whatever starts it ends it.
+import { createElement as h, type DragEvent as ReactDragEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { zoneAt, zoneRect, type Zone } from "./arrange";
 import type { Rect } from "../../core/model/tree";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 
 export interface MoveHooks {
   /** Where each panel is, by its id (the work area's own coordinates). */
@@ -26,14 +29,73 @@ function at(e: HTMLElement, r: Rect): void {
   e.style.height = px(r.h);
 }
 
+/** What the cover does with the drag over it, and where its mark of the drop goes. */
+interface CoverActs {
+  to: (e: HTMLElement | null) => void;
+  over: (ev: DragEvent) => void;
+  leave: (ev: DragEvent) => void;
+  drop: (ev: DragEvent) => void;
+}
+/** A move's cover (React's: a mount of the page's root at the work area's end), over the work area while a panel is
+ * dragged: where the panel dragged is (`from`), and where it would go (its `to`, set as the drag goes over: Mover's). */
+function Cover({ from, acts }: { from: Rect | null; acts: CoverActs }): ReactNode {
+  const native = (fn: (ev: DragEvent) => void) => (ev: ReactDragEvent) => fn(ev.nativeEvent);
+  return h(
+    "div",
+    {
+      className: "lay-cover",
+      onDragOver: native(acts.over),
+      onDragLeave: native(acts.leave),
+      onDrop: native(acts.drop),
+    },
+    h("div", {
+      className: "lay-from",
+      style: from ? { left: px(from.x), top: px(from.y), width: px(from.w), height: px(from.h) } : undefined,
+    }),
+    h("div", { className: "lay-to", hidden: true, ref: acts.to }),
+  );
+}
+
 export class Mover {
   private id = "";
-  private cover: HTMLElement | null = null;
+  private cover = false;
+  private readonly mount: Mount;
+  private to: HTMLElement | null = null;
+  private readonly acts: CoverActs = {
+    to: (e) => void (this.to = e),
+    over: (ev) => {
+      const o = this.over(ev),
+        to = this.to;
+      if (to) to.hidden = !o;
+      if (!o) {
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "none";
+        return;
+      }
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+      if (to) {
+        at(to, o.rect);
+        to.dataset.zone = o.zone;
+      }
+    },
+    leave: (ev) => {
+      const cover = this.to?.parentElement;
+      if (this.to && !cover?.contains(ev.relatedTarget as globalThis.Node | null)) this.to.hidden = true;
+    },
+    drop: (ev) => {
+      ev.preventDefault();
+      const o = this.over(ev),
+        id = this.id;
+      this.end();
+      if (o) this.hooks.moved(id, o.target, o.zone, ev.altKey);
+    },
+  };
 
   constructor(
     private readonly work: HTMLElement,
     private readonly hooks: MoveHooks,
   ) {
+    this.mount = mountIn(work);
     // The drag over the work area before its cover is up -- the cover's timer run after other work the page had waiting,
     // a list measuring what it just drew: up now, so the drag's next events reach it. A browser sends a drag's events
     // only as it moves over a new element, or every few frames while it stays: a drag moved on before the cover came,
@@ -64,8 +126,9 @@ export class Mover {
 
   end(): void {
     this.id = "";
-    this.cover?.remove();
-    this.cover = null;
+    if (!this.cover) return;
+    this.cover = false;
+    flushSync(() => this.mount.render(null));
   }
 
   // where the drop at the pointer would go: a panel of its task, and which part of it
@@ -84,41 +147,11 @@ export class Mover {
     return null;
   }
 
+  // the cover up, at the work area's end, the panel dragged marked
   private show(): void {
     if (!this.id || this.cover) return;
-    const cover = document.createElement("div"),
-      from = document.createElement("div"),
-      to = document.createElement("div");
-    cover.className = "lay-cover";
-    from.className = "lay-from";
-    to.className = "lay-to";
-    to.hidden = true;
-    const r = this.hooks.rects().get(this.id);
-    if (r) at(from, r);
-    cover.append(from, to);
-    cover.addEventListener("dragover", (ev) => {
-      const o = this.over(ev);
-      to.hidden = !o;
-      if (!o) {
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "none";
-        return;
-      }
-      ev.preventDefault();
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
-      at(to, o.rect);
-      to.dataset.zone = o.zone;
-    });
-    cover.addEventListener("dragleave", (ev) => {
-      if (!cover.contains(ev.relatedTarget as globalThis.Node | null)) to.hidden = true;
-    });
-    cover.addEventListener("drop", (ev) => {
-      ev.preventDefault();
-      const o = this.over(ev),
-        id = this.id;
-      this.end();
-      if (o) this.hooks.moved(id, o.target, o.zone, ev.altKey);
-    });
-    this.work.append(cover);
-    this.cover = cover;
+    this.cover = true;
+    const from = this.hooks.rects().get(this.id) || null;
+    flushSync(() => this.mount.render(h(Cover, { from, acts: this.acts })));
   }
 }

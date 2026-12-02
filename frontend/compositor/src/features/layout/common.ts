@@ -3,7 +3,7 @@
 // place is an actor's -- and an app's panel made (the apps' host's AppPane), for an app the host found.
 import { frames as hostFrames } from "../../core/page/frames";
 import { MAX_PANES, SNAPSHOT, state as pageState } from "../../core/page/state";
-import { AppPane, type AppInfo, type PaneHooks } from "../apps/host";
+import { AppPane, type AppInfo, type PaneHooks, type PanelLook } from "../apps/host";
 import { statusOf as homeStatusOf } from "./home";
 import { homeDrawn } from "./home-drawn";
 import type { Actor, AppFrame, AppManifest, At, Frames, Gatherer, Instance, PageState, Status } from "./types";
@@ -12,9 +12,15 @@ import type { Actor, AppFrame, AppManifest, At, Frames, Gatherer, Instance, Page
 export const state = pageState as unknown as PageState;
 /** The panes' and panels' records, the frame host's (core/page/frames.ts), as the layout reads them. */
 export const frames = hostFrames as unknown as Frames;
-/** An app's panel made (the apps' host's AppPane), for app `app` the host found, its instance `instance`. */
-export const newPanel = (app: AppManifest, instance: Instance, hooks: PaneHooks): AppFrame =>
-  new AppPane(app as AppInfo, instance, hooks) as unknown as AppFrame;
+/** An app's panel made (the apps' host's AppPane), for app `app` the host found, its instance `instance`: its element
+ * in `place` (the frame host's, kept there till it goes: `destroy`), as `look` says it is as it is made. */
+export const newPanel = (
+  app: AppManifest,
+  instance: Instance,
+  hooks: PaneHooks,
+  place: Element,
+  look: PanelLook = {},
+): AppFrame => new AppPane(app as AppInfo, instance, hooks, place, look) as unknown as AppFrame;
 
 /** Whether the page is a snapshot (its data inside it, no server), and how many actors' panes fit side by side. */
 export const snap = (): boolean => !!SNAPSHOT;

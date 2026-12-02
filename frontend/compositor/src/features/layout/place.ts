@@ -3,7 +3,11 @@
 // actor's view drawn anew, a Browser's page with it -- only its spot changes. Placed again as the box changes size, as
 // a panel as long as what it shows does, or as the page says (place). A phone's width: none placed (the tree null), the
 // page's own stylesheet lays them out.
+import { createElement, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { followPress } from "../../core/page/press-drag";
+import { mountIn, type Mount } from "../../core/ui/mounts";
+import { workPart } from "./cards";
 import {
   drag,
   draggable,
@@ -60,8 +64,44 @@ const attr = (e: HTMLElement, name: string, v: string): void => {
 const HIT = 2; // a bar is this much wider on each side than the room it takes, to be caught
 const SLACK = 24; // a kid minimized by its bar: dragged this much longer than where it was minimized, whole again
 
+/** What a bar does, by its place among the bars: pressed (dragged), double-clicked; and where its element goes. */
+interface BarActs {
+  ref: (i: number) => (e: HTMLElement | null) => void;
+  press: (i: number, ev: PointerEvent) => void;
+  even: (i: number) => void;
+}
+/** The bars between the panels (React's: a mount of the page's root in the bars' box), `n` of them, each by its place --
+ * the same element for the same bar while their count stays, so one dragged stays under the pointer. Where each is and
+ * what it says are set on it as the work area is placed (Placer's drawBars): a bar dragged moves at each of its moves,
+ * and React draws them only as their count changes. */
+function Bars({ n, acts }: { n: number; acts: BarActs }): ReactNode {
+  return Array.from({ length: n }, (_, i) =>
+    createElement("div", {
+      key: i,
+      ref: acts.ref(i),
+      className: "lay-bar",
+      role: "separator",
+      onPointerDown: (ev: { nativeEvent: PointerEvent }) => acts.press(i, ev.nativeEvent),
+      onDoubleClick: () => acts.even(i),
+    }),
+  );
+}
+
 export class Placer {
   private readonly bars: HTMLElement;
+  private readonly barsMount: Mount;
+  /** The bars drawn, by their place (their elements, as React made them), and their count. */
+  private readonly barEls: (HTMLElement | null)[] = [];
+  private barRefs: ((e: HTMLElement | null) => void)[] = [];
+  private barsDrawn = 0;
+  private readonly barActs: BarActs = {
+    ref: (i) => (this.barRefs[i] ??= (e) => void (this.barEls[i] = e)),
+    press: (i, ev) => this.press(i, ev),
+    even: (i) => {
+      const b = this.barAt(i);
+      if (b && draggable(b.split, b.at) && evens(b.split)) this.hooks.resized(b.split.key, even(b.split), true);
+    },
+  };
   private placed = new Map<string, HTMLElement>();
   private watched = new Set<HTMLElement>();
   private laid: Laid | null = null;
@@ -71,9 +111,8 @@ export class Placer {
     private readonly work: HTMLElement,
     private readonly hooks: PlaceHooks,
   ) {
-    this.bars = document.createElement("div");
-    this.bars.className = "lay-bars";
-    work.append(this.bars);
+    this.bars = workPart(work, "lay-bars"); // (the page's build drew it: app/Chrome.tsx)
+    this.barsMount = mountIn(this.bars);
     this.sizes.observe(work);
   }
 
@@ -151,14 +190,17 @@ export class Placer {
     this.watched = now;
   }
 
-  // The bars between the kids of each split, each where it is laid out, a little wider to be caught -- the same element
-  // for the same bar while the tree keeps its shape, so one dragged stays under the pointer
+  // The bars between the kids of each split, each where it is laid out, a little wider to be caught -- drawn by React as
+  // their count changes (Bars), each set where it goes and what it says here
   private drawBars(): void {
     const all = this.laid ? this.laid.bars : [];
-    while (this.bars.children.length > all.length) this.bars.lastElementChild!.remove();
-    while (this.bars.children.length < all.length) this.bars.append(this.newBar());
+    if (all.length !== this.barsDrawn) {
+      this.barsDrawn = all.length;
+      flushSync(() => this.barsMount.render(createElement(Bars, { n: all.length, acts: this.barActs })));
+    }
     all.forEach((b, i) => {
-      const e = this.bars.children[i] as HTMLElement;
+      const e = this.barEls[i];
+      if (!e) return;
       const row = b.split.dir === "row",
         still = !this.drags(b),
         min = !draggable(b.split, b.at); // (beside a kid minimized: dragged to show it whole)
@@ -188,8 +230,7 @@ export class Placer {
     return (kid !== undefined && this.hooks.folds?.(b.split.key, kid)?.tip) || "Drag to expand chat";
   }
 
-  private barOf(e: HTMLElement) {
-    const i = Array.prototype.indexOf.call(this.bars.children, e);
+  private barAt(i: number) {
     return this.laid ? this.laid.bars[i] || null : null;
   }
 
@@ -201,70 +242,61 @@ export class Placer {
     return !b.split.still && fit.length === 1 && this.hooks.folds?.(b.split.key, fit[0]) != null;
   }
 
-  // A bar dragged: the split's sizes as the pointer has moved since it was pressed, told as it moves and once the drag
-  // is over -- the frames letting the pointer by meanwhile, so it goes on over them -- however it ends, its release
-  // heard or not (followPress: let go over a native page of the desktop app, the window losing the keys). A kid beside
-  // it that can be minimized (folds), dragged shorter than it says, minimized -- its sizes as they were before the drag
-  // kept, to show it whole again so; dragged longer again, whole, as long as the pointer says. Double-clicked: its kids
-  // even.
-  private newBar(): HTMLElement {
-    const e = document.createElement("div");
-    e.className = "lay-bar";
-    e.setAttribute("role", "separator");
-    e.addEventListener("pointerdown", (ev) => {
-      const b = this.barOf(e);
-      if (!b || ev.button !== 0 || !this.drags(b)) return;
-      ev.preventDefault();
-      const key = b.split.key,
-        at = b.at,
-        row = b.split.dir === "row",
-        from = row ? ev.clientX : ev.clientY,
-        a0 = b.lengths[at],
-        both = a0 + b.lengths[at + 1];
-      // the sizes to keep if a kid is minimized: as they were when it was last whole (here, or shown whole mid-drag)
-      let whole: Size[] | null = b.split.sizes.some((z) => z.fit) ? null : b.split.sizes.map((z) => ({ ...z })),
-        sizes: Size[] | null = null;
-      e.classList.add("on");
-      this.work.dataset.resizing = b.split.dir;
-      const move = (m: PointerEvent): void => {
-        const a = a0 + (row ? m.clientX : m.clientY) - from,
-          want = [a, both - a];
-        let now = this.barOf(e);
-        if (!now || now.split.key !== key) return;
-        for (const k of [0, 1]) {
-          const kid = at + k,
-            fit = !!now.split.sizes[kid]?.fit,
-            least = this.hooks.folds?.(key, kid)?.under ?? null;
-          if (least === null || !this.hooks.fold) continue;
-          if (!fit && want[k] < least) {
-            if (whole && sizes) this.hooks.resized(key, whole, true); // (shown whole again, as it was)
-            sizes = null;
-            this.hooks.fold(key, kid, true);
-            return;
-          }
-          if (fit && want[k] >= least + SLACK) {
-            this.hooks.fold(key, kid, false);
-            now = this.barOf(e);
-            if (!now || now.split.key !== key || now.split.sizes.some((z) => z.fit)) return;
-            whole = now.split.sizes.map((z) => ({ ...z }));
-          }
+  // A bar dragged (the `i`th): the split's sizes as the pointer has moved since it was pressed, told as it moves and
+  // once the drag is over -- the frames letting the pointer by meanwhile, so it goes on over them -- however it ends, its
+  // release heard or not (followPress: let go over a native page of the desktop app, the window losing the keys). A kid
+  // beside it that can be minimized (folds), dragged shorter than it says, minimized -- its sizes as they were before
+  // the drag kept, to show it whole again so; dragged longer again, whole, as long as the pointer says. Double-clicked
+  // (Bars): its kids even.
+  private press(i: number, ev: PointerEvent): void {
+    const b = this.barAt(i),
+      e = this.barEls[i];
+    if (!b || !e || ev.button !== 0 || !this.drags(b)) return;
+    ev.preventDefault();
+    const key = b.split.key,
+      at = b.at,
+      row = b.split.dir === "row",
+      from = row ? ev.clientX : ev.clientY,
+      a0 = b.lengths[at],
+      both = a0 + b.lengths[at + 1];
+    // the sizes to keep if a kid is minimized: as they were when it was last whole (here, or shown whole mid-drag)
+    let whole: Size[] | null = b.split.sizes.some((z) => z.fit) ? null : b.split.sizes.map((z) => ({ ...z })),
+      sizes: Size[] | null = null;
+    e.classList.add("on");
+    this.work.dataset.resizing = b.split.dir;
+    const move = (m: PointerEvent): void => {
+      const a = a0 + (row ? m.clientX : m.clientY) - from,
+        want = [a, both - a];
+      let now = this.barAt(i);
+      if (!now || now.split.key !== key) return;
+      for (const k of [0, 1]) {
+        const kid = at + k,
+          fit = !!now.split.sizes[kid]?.fit,
+          least = this.hooks.folds?.(key, kid)?.under ?? null;
+        if (least === null || !this.hooks.fold) continue;
+        if (!fit && want[k] < least) {
+          if (whole && sizes) this.hooks.resized(key, whole, true); // (shown whole again, as it was)
+          sizes = null;
+          this.hooks.fold(key, kid, true);
+          return;
         }
-        if (!draggable(now.split, at)) return;
-        sizes = drag(now.split, at, now.lengths, a - now.lengths[at]);
-        this.hooks.resized(key, sizes, false);
-      };
-      const end = (): void => {
-        e.classList.remove("on");
-        delete this.work.dataset.resizing;
-        if (sizes) this.hooks.resized(key, sizes, true);
-      };
-      followPress(e, ev, { move, end });
-    });
-    e.addEventListener("dblclick", () => {
-      const b = this.barOf(e);
-      if (b && draggable(b.split, b.at) && evens(b.split)) this.hooks.resized(b.split.key, even(b.split), true);
-    });
-    return e;
+        if (fit && want[k] >= least + SLACK) {
+          this.hooks.fold(key, kid, false);
+          now = this.barAt(i);
+          if (!now || now.split.key !== key || now.split.sizes.some((z) => z.fit)) return;
+          whole = now.split.sizes.map((z) => ({ ...z }));
+        }
+      }
+      if (!draggable(now.split, at)) return;
+      sizes = drag(now.split, at, now.lengths, a - now.lengths[at]);
+      this.hooks.resized(key, sizes, false);
+    };
+    const end = (): void => {
+      e.classList.remove("on");
+      delete this.work.dataset.resizing;
+      if (sizes) this.hooks.resized(key, sizes, true);
+    };
+    followPress(e, ev, { move, end });
   }
 }
 

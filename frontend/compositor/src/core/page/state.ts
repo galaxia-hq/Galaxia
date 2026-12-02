@@ -1,6 +1,7 @@
 // The page's state, which its modules share, read and set as `state.<field>`: the home it draws from, whether live
 // updates are paused, its follow of the home -- the home's store's (core/store/home.ts) -- and the actor of its own pane,
-// the layout's store's (core/store/layout.ts). The panes' and panels' parts and frames: the frame host's (./frames.ts).
+// the layout's store's (core/store/layout.ts). The panes' and panels' parts and frames: the frame host's (core/ui/
+// FrameHost.tsx), their records ./frames.ts's.
 import { useHome } from "../store/home";
 import { useLayout } from "../store/layout";
 import type { PageFields, PageState, Snapshot } from "./types";

@@ -110,7 +110,7 @@ export const mountsOpen = (): number => slots.length;
 
 /** A mount's element, kept from failing the page: one that throws draws nothing -- as a root of its own was emptied --
  * and is reported as an uncaught error was; drawn again once its mount draws something new. */
-class Guard extends Component<{ element: ReactNode }, { failed: boolean; element: ReactNode }> {
+export class Guard extends Component<{ element: ReactNode }, { failed: boolean; element: ReactNode }> {
   state = { failed: false, element: this.props.element };
   static getDerivedStateFromError() {
     return { failed: true };

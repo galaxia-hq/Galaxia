@@ -31,8 +31,7 @@ function paneOf(more: Partial<Parameters<typeof appListedOf>[1]> = {}, hooks: Pa
     ...hooks,
   } as PaneHooks;
   const app = appListedOf("scribe", { label: "Scribe", ...more });
-  const p = new AppPane(app, { ...inst, app: app.name }, h);
-  document.body.append(p.node);
+  const p = new AppPane(app, { ...inst, app: app.name }, h, document.body);
   return { p, h };
 }
 

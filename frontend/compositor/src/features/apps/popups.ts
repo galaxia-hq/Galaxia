@@ -13,6 +13,8 @@
 // popups, while a panel of it is open (`?popup=1`: the kit's `Galaxia.connect()` waits there to be opened); the one
 // opened, the next is loaded.
 import { MARK } from "@galaxia/protocol";
+import { createElement } from "react";
+import { hold, madeNode, PAGE, type Held } from "../../core/ui/FrameHost";
 import type { AppInfo, AppPane } from "./host";
 import { desktop, onceUncovered } from "./native";
 import { theme } from "./theme-vars";
@@ -142,6 +144,7 @@ const THROUGH_OPENER = new Set([
 class PopupFrame {
   readonly node: HTMLDivElement;
   readonly frame: HTMLIFrameElement;
+  private readonly held: Held; // (its element the frame host's, at the page's own level: core/ui/FrameHost.tsx)
   /** Its page connected (its kit's hello): ready to be opened. */
   hello = false;
   private waiting: (() => void)[] = [];
@@ -151,19 +154,27 @@ class PopupFrame {
   private readonly onTheme = () => requestAnimationFrame(() => this.hello && this.push("theme", { value: theme() }));
 
   constructor(readonly app: AppInfo) {
-    this.node = document.createElement("div");
-    this.node.className = "app-popup waiting";
-    this.node.dataset.app = app.name;
-    this.frame = document.createElement("iframe");
-    this.frame.className = "app-popup-frame";
-    this.frame.title = `${app.label} popup`;
-    this.frame.setAttribute(
-      "sandbox",
-      "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals",
+    const got: { node?: HTMLDivElement; frame?: HTMLIFrameElement } = {};
+    this.held = hold(
+      PAGE,
+      createElement(
+        "div",
+        {
+          ref: (n: HTMLDivElement | null) => void (n && (got.node = n)),
+          className: "app-popup waiting",
+          "data-app": app.name,
+        },
+        createElement("iframe", {
+          ref: (f: HTMLIFrameElement | null) => void (f && (got.frame = f)),
+          className: "app-popup-frame",
+          title: `${app.label} popup`,
+          sandbox: "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals",
+          src: `${app.origin}/?${new URLSearchParams({ popup: "1", host: location.origin })}`,
+        }),
+      ),
     );
-    this.frame.src = `${app.origin}/?${new URLSearchParams({ popup: "1", host: location.origin })}`;
-    this.node.append(this.frame);
-    document.body.append(this.node);
+    this.node = madeNode(got.node, `${app.label}'s popup`);
+    this.frame = madeNode(got.frame, `${app.label}'s popup frame`);
     window.addEventListener("message", this.onMessage);
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to its page, as to a panel
   }
@@ -238,7 +249,7 @@ class PopupFrame {
   destroy(): void {
     window.removeEventListener("message", this.onMessage);
     window.removeEventListener("ag-theme", this.onTheme);
-    this.node.remove();
+    this.held.release();
   }
 }
 

@@ -103,10 +103,12 @@ function Layout() {
             </main>
           </section>
         </div>
-        {/* each task's strip, each task's card, a tab's showing nothing (work.ts, once placed) */}
+        {/* each task's strip, each task's card, a tab's showing nothing, the bars between the panels (work.ts, place.ts:
+            once placed) */}
         <div className="lay-strips"></div>
         <div className="lay-cards"></div>
         <div className="lay-empty" hidden></div>
+        <div className="lay-bars"></div>
       </div>
     </div>
   );

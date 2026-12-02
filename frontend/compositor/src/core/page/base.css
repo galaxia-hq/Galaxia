@@ -3,7 +3,7 @@
 body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-body)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   height: 100vh; display: flex; flex-direction: column; }
 /* the page's React root's own box (index.html's #app): no box of its own -- what it draws there, by its own position over
-   the page (a drag's label: features/apps/drag.ts), laid out as the body's own */
+   the page (a popup's page, a drag's label: core/ui/FrameHost.tsx's PAGE), laid out as the body's own */
 #app { display: contents; }
 /* AN ACTOR AT WORK, wherever the page shows one (the list's, the rail's and a tab's state dot; a status
    line's .spin): three dots in the colours of the logo's robots (pink, sky, teal) going round, as the robots sit in its
