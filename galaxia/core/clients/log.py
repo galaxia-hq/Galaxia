@@ -165,7 +165,7 @@ def shared(path: str) -> Client:
 class Feed:
     """`follow`'s: a thread on a connection of its own, each change told as it comes (module doc)."""
 
-    def __init__(self, path: str, on_change: Callable[[dict], None], on_lost: Callable[[str], None],
+    def __init__(self, path: str, on_change: Callable[[Dict[str, Any]], None], on_lost: Callable[[str], None],
                  again: float = 0.5):
         self.path, self.on_change, self.on_lost, self.again = path, on_change, on_lost, again
         self.closed = threading.Event()
@@ -231,7 +231,7 @@ class Feed:
                 pass
 
 
-def follow(path: str, on_change: Callable[[dict], None], on_lost: Callable[[str], None] = lambda why: None) -> Feed:
+def follow(path: str, on_change: Callable[[Dict[str, Any]], None], on_lost: Callable[[str], None] = lambda why: None) -> Feed:
     return Feed(path, on_change, on_lost)
 
 

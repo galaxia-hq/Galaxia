@@ -29,8 +29,9 @@ import signal
 import socket
 import sys
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Set, Tuple, cast
 
+from galaxia.agents.model.plain import as_object
 from galaxia.core import home as homes
 
 NAME = "context"                   # its name in the supervisor
@@ -116,8 +117,9 @@ class Worker:
     def __init__(self, router: "Router", group: str):
         self.router, self.group = router, group
         self.proc: Optional[asyncio.subprocess.Process] = None
-        self.pending: Dict[int, tuple] = {}          # its id -> (the connection's writer, the id it asked with)
-        self.starts: list = []
+        self.pending: Dict[int, Tuple[Optional[asyncio.StreamWriter], Any]] = {}   # its id -> (the connection's writer,
+        #                                                                            the id it asked with)
+        self.starts: List[float] = []
         key = _UNSAFE.sub("_", group)[:80] or "unknown"
         self.log = os.path.join(homes.logs(router.home), "context", f"{key}.log")
 
@@ -141,7 +143,7 @@ class Worker:
         asyncio.ensure_future(self.read(self.proc))
         return None
 
-    async def send(self, writer, theirs, line: bytes, own: int) -> Optional[str]:
+    async def send(self, writer: asyncio.StreamWriter, theirs: Any, line: bytes, own: int) -> Optional[str]:
         """`line` (its id already `own`) to the worker, started if it is not running: None, or why it was not sent."""
         if self.proc is None or self.proc.returncode is not None:
             why = await self.start()
@@ -159,10 +161,11 @@ class Worker:
             return f"the worker of group {self.group} is gone: {exc}"
         return None
 
-    async def read(self, proc) -> None:
+    async def read(self, proc: asyncio.subprocess.Process) -> None:
+        out = cast(asyncio.StreamReader, proc.stdout)      # (started with a pipe for it)
         while True:
             try:
-                line = await proc.stdout.readline()
+                line = await out.readline()
             except (ValueError, asyncio.LimitOverrunError):
                 continue
             if not line:
@@ -176,18 +179,20 @@ class Worker:
                     self.router.write(writer, line[:found.start(1)] + json.dumps(theirs).encode() + line[found.end(1):])
                 continue
             try:
-                answer = json.loads(line)
+                answer = as_object(json.loads(line))
             except ValueError:
                 continue
-            said: Any = answer.get("id") if isinstance(answer, dict) else None
-            writer, theirs = self.pending.pop(said, (None, None)) if isinstance(answer, dict) else (None, None)
-            if writer is not None:
+            said: Any = answer.get("id") if answer is not None else None
+            writer, theirs = self.pending.pop(said, (None, None)) if answer is not None else (None, None)
+            if writer is not None and answer is not None:
                 self.router.write(writer, json.dumps(dict(answer, id=theirs), ensure_ascii=False).encode("utf-8"))
         code = await proc.wait()
         if self.proc is proc:
             self.proc = None
         pending, self.pending = self.pending, {}
         for writer, theirs in pending.values():
+            if writer is None:
+                continue
             self.router.write(writer, json.dumps({"id": theirs, "error": f"the worker of group {self.group} exited "
                                                                           f"({code}); see {self.log}"}).encode())
 
@@ -210,13 +215,13 @@ class Router:
         self.workers: Dict[str, Worker] = {}        # group -> its worker
         self.used: Dict[str, float] = {}             # group -> when its worker last had a request
         self.ids = 0
-        self.followers: set = set()                  # the connections that follow the context side's feed
+        self.followers: Set[asyncio.StreamWriter] = set()   # the connections that follow the context side's feed
 
-    def write(self, writer, line: bytes) -> None:
+    def write(self, writer: asyncio.StreamWriter, line: bytes) -> None:
         if not writer.is_closing():
             writer.write(line + b"\n")
 
-    async def route(self, writer, raw: bytes) -> None:
+    async def route(self, writer: asyncio.StreamWriter, raw: bytes) -> None:
         self.ids += 1
         own = self.ids
         head = HEAD.match(raw)
@@ -225,11 +230,12 @@ class Router:
             line = raw[:head.start(1)] + str(own).encode() + raw[head.end(1):]
         else:
             try:
-                request = json.loads(raw)
+                parsed: Any = json.loads(raw)
             except ValueError as exc:
                 self.write(writer, json.dumps({"id": None, "error": f"not JSON: {exc}"}).encode())
                 return
-            if not isinstance(request, dict):
+            request = as_object(parsed)
+            if request is None:
                 self.write(writer, json.dumps({"id": None, "error": "not an object"}).encode())
                 return
             theirs, op, group = request.get("id"), request.get("op"), request.get("gatherer")
@@ -351,7 +357,7 @@ async def serve(home: str) -> None:
     say("stopped")
 
 
-def main(argv=None) -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m galaxia.agents.context.server")
     ap.add_argument("--home", required=True, help="Galaxia's home")
     a = ap.parse_args(argv)

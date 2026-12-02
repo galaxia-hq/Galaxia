@@ -369,7 +369,7 @@ def insert(conn: sqlite3.Connection, event: Event, tokenizer: Tokenizer, spec_: 
 
 
 def insert_events(conn: sqlite3.Connection, evs: List[Event], tokenizer: Tokenizer,
-                  spec_: Optional[Spec] = None, tag: Optional[dict] = None) -> Tuple[List[Optional[int]], List[int]]:
+                  spec_: Optional[Spec] = None, tag: Optional[Dict[str, Any]] = None) -> Tuple[List[Optional[int]], List[int]]:
     """`insert` of each event, in order -> (each one's row id, None where it was stored already; the rows of those
     the harness took back and sends again, `kept`). Through the log service, where this process writes through one,
     in ONE request -- each checked first, those not stored yet serialized and counted here, as `insert` does, and
@@ -442,7 +442,7 @@ def insert_many(conn: sqlite3.Connection, evs, tokenizer: Tokenizer, times: Opti
         raise unknown_type(conn, exc, event) from exc
 
 
-_FROM = "events e JOIN event_types t ON t.event_type_id = e.event_type_id"
+EVENT_ROWS = "events e JOIN event_types t ON t.event_type_id = e.event_type_id"
 
 
 def _select(names: List[str]) -> str:
@@ -462,7 +462,7 @@ def rows_by_id(conn: sqlite3.Connection, row_ids: Iterable[int]) -> dict:
     names = property_names(conn)
     marks = ",".join("?" * len(ids))
     return {r[0]: _row(r, names) for r in conn.execute(
-        f"SELECT {_select(names)} FROM {_FROM} WHERE e.row_id IN ({marks})", ids)}
+        f"SELECT {_select(names)} FROM {EVENT_ROWS} WHERE e.row_id IN ({marks})", ids)}
 
 
 def _types_clause(type_ids: Optional[Iterable[int]], alias: str = "e.", indexed: bool = True) -> tuple:
@@ -523,7 +523,7 @@ def rows(conn: sqlite3.Connection, after_row: int = 0, type_ids: Optional[Iterab
             once = (f" AND (e.event_id IS NULL OR e.row_id IN (SELECT min(x.row_id) FROM events x "
                     f"WHERE {inner}x.event_id IS NOT NULL{typed} GROUP BY x.event_type_id, x.event_id))")
             once_params = [*once_params, *typed_params]
-    sql = f"SELECT {_select(names)} FROM {_FROM} WHERE {where}e.row_id > ?{clause}{once}{KEPT} ORDER BY e.row_id"
+    sql = f"SELECT {_select(names)} FROM {EVENT_ROWS} WHERE {where}e.row_id > ?{clause}{once}{KEPT} ORDER BY e.row_id"
     return [_row(r, names) for r in conn.execute(sql, (*where_params, after_row, *params, *once_params))]
 
 
@@ -826,7 +826,7 @@ def latest_read(conn: sqlite3.Connection, properties: Dict[str, Any]) -> Optiona
 def own_raw_texts(conn: sqlite3.Connection, properties: Dict[str, Any],
                   skip_types: Iterable[str] = ("environment_update", "context_stream"),
                   latest: Optional[Tuple[int, Optional[int]]] = None, after_row: int = 0,
-                  upto: Optional[int] = None, sent: Optional[List[int]] = None, rows: bool = False) -> list:
+                  upto: Optional[int] = None, sent: Optional[List[int]] = None, rows: bool = False) -> List[Any]:
     """The texts of ONE conversation's raw part, the reads with `properties` (`own_properties`): the events its
     newest read (`latest`, else looked up) sent verbatim, and the events since that its reads see (its own, and
     those with its properties unset); all it sees, before any read. Left out, as by `raw_texts`: the events of
@@ -845,12 +845,12 @@ def own_raw_texts(conn: sqlite3.Connection, properties: Dict[str, Any],
     for i in range(0, len(sent), 500):
         chunk = sent[i:i + 500]
         found.update(conn.execute(
-            f"SELECT e.row_id, e.text FROM {_FROM} WHERE {kinds}e.text IS NOT NULL AND "
+            f"SELECT e.row_id, e.text FROM {EVENT_ROWS} WHERE {kinds}e.text IS NOT NULL AND "
             f"e.row_id IN ({','.join('?' * len(chunk))})", (*skip, *chunk)).fetchall())
     theirs = "".join(f"ifnull(e.{property_column(n)}, '') IN (?, '') AND " for n in properties)   # unset: everyone's
     top = "" if upto is None else " AND e.row_id <= ?"
     found.update(conn.execute(
-        f"SELECT e.row_id, e.text FROM {_FROM} WHERE {theirs}{kinds}e.text IS NOT NULL AND e.row_id > ?{top}",
+        f"SELECT e.row_id, e.text FROM {EVENT_ROWS} WHERE {theirs}{kinds}e.text IS NOT NULL AND e.row_id > ?{top}",
         (*properties.values(), *skip, max(after, after_row), *([] if upto is None else [upto]))).fetchall())
     return [(r, found[r]) if rows else found[r] for r in sorted(found)]
 

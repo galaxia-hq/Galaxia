@@ -20,10 +20,11 @@ Standard library only, and the settings (a group's, read by galaxia/agents/conte
 import os
 import tomllib
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple, Union, cast
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from galaxia.agents.context.settings import context as group_settings
 from galaxia.agents.context.settings.context import GroupSettings
+from galaxia.agents.model.plain import as_list, as_object, new_dict
 
 PATH_ENV = "GALAXIA_APPS_PATH"
 FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
@@ -46,7 +47,7 @@ class Source:
     watches: Tuple[str, ...] = ()
     default: bool = False
     first_party: bool = False
-    capabilities: Dict[str, object] = field(default_factory=dict)
+    capabilities: Dict[str, object] = field(default_factory=new_dict)
 
     def refusal(self) -> Optional[str]:
         """Why the agent layer does not run it now, or None."""
@@ -58,7 +59,7 @@ class Source:
         if self.texts and not caps.get("transcript"):
             return "it asks `texts` but not the `transcript` capability"
         listed: Any = caps.get("reads")
-        reads: List[Any] = listed if isinstance(listed, list) else []
+        reads: List[Any] = as_list(listed) or []
         missing = [t for t in self.watches if t not in reads]
         if missing:
             return f"it watches {', '.join(missing)}, which its `reads` capability does not name"
@@ -78,8 +79,9 @@ def _first_party(folder: str) -> bool:
     return any(parent == os.path.realpath(r) for r in roots if r)
 
 
-def _strings(value) -> Tuple[str, ...]:
-    return tuple(str(v) for v in value) if isinstance(value, list) else ()
+def _strings(value: Any) -> Tuple[str, ...]:
+    listed = as_list(value)
+    return tuple(str(v) for v in listed) if listed is not None else ()
 
 
 def read(folder: str) -> Optional[Source]:
@@ -89,11 +91,10 @@ def read(folder: str) -> Optional[Source]:
             data = tomllib.load(fh)
     except (OSError, tomllib.TOMLDecodeError):
         return None
-    table = data.get(TABLE)
-    if not isinstance(table, dict) or not isinstance(data.get("name"), str):
+    table = as_object(data.get(TABLE))
+    if table is None or not isinstance(data.get("name"), str):
         return None
-    given: Any = data.get("capabilities")
-    caps: Dict[str, object] = given if isinstance(given, dict) else {}
+    caps: Dict[str, object] = as_object(data.get("capabilities")) or {}
     first = _first_party(folder)
     return Source(name=data["name"], folder=os.path.abspath(folder), entry=str(table.get("entry") or ""),
                   outputs=_strings(table.get("outputs")), before_call=bool(table.get("before_call", True)),
@@ -146,7 +147,7 @@ def on_in(config: Union[None, GroupSettings, Dict[str, Any]], sources: Dict[str,
     gatherer.toml yet (a new group gets [groups] context_sources's); none where its gatherer.toml lists no poller or says
     nothing of them (it had none)."""
     if isinstance(config, dict):
-        config = group_settings.group_of(cast(Dict[str, Any], config))
+        config = group_settings.group_of(config)
     if config is None:
         chosen, ran = None, True
     else:

@@ -29,14 +29,32 @@ import sys
 import threading
 import time
 from collections import deque
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Deque, Dict, List, Optional, Protocol, Sequence, Tuple
 
 if TYPE_CHECKING:
+    from galaxia.core.clients import log as log_client
     from galaxia.core.clients import supervisor as sv
+    from galaxia.core.log.writes import Writes
 
 from galaxia.core import home as homes
 
+from galaxia.agents.model.agent import GroupId
+from galaxia.agents.model.plain import as_object
+
 from . import found
+
+
+class WatchFeed(Protocol):
+    """What the host reads of the home's log for its sources' watches (the view's watched.Feed, which the agent service
+    gives it): its databases, and their rows of the watched types, as the log's JSON objects."""
+    def dbs(self) -> List[Tuple[str, Optional[str]]]: ...
+    def row_since(self, db: str, seconds: float) -> int: ...
+    def belongs(self, group: GroupId, channel: str) -> bool: ...
+    def read_before(self, db: str, group: Optional[GroupId], channel: str, before: int, types: Sequence[str],
+                    limit: int) -> List[Dict[str, Any]]: ...
+    def read(self, db: str, group: Optional[GroupId], after: int, types: Sequence[str],
+             limit: int) -> Tuple[List[Dict[str, Any]], int]: ...
+
 
 PROTOCOL = "1.5"
 CRASHES, CRASH_SPAN = 3, 60.0       # restarts within the span that turn a source off
@@ -62,10 +80,10 @@ class _Conn:
     def __init__(self, sock: socket.socket):
         self.sock, self.reader = sock, sock.makefile("rb")
         self.lock = threading.Lock()
-        self.waiting: Dict[int, dict] = {}
+        self.waiting: Dict[int, Dict[str, Any]] = {}
         self.n = 0
 
-    def send(self, msg: dict) -> bool:
+    def send(self, msg: Dict[str, Any]) -> bool:
         data = (json.dumps(msg, ensure_ascii=False, default=str) + "\n").encode("utf-8")
         with self.lock:
             try:
@@ -96,7 +114,7 @@ class SourceHost:
         self.token = ""
         self.conn: Optional[_Conn] = None
         self.cursors: Dict[str, int] = {}                  # database -> the last row handed
-        self.restarts: deque = deque()
+        self.restarts: Deque[float] = deque()
         self.seen_restarts: Optional[int] = None
         self.off: Optional[str] = None
         self.wake = threading.Event()
@@ -114,11 +132,11 @@ class SourceHost:
             json.dump(r, fh)
         os.replace(tmp, self.record_path)
 
-    def _kept(self) -> dict:
+    def _kept(self) -> Dict[str, Any]:
         try:
             with open(self.record_path) as fh:
                 got = json.load(fh)
-            return got if isinstance(got, dict) else {}
+            return as_object(got) or {}
         except (OSError, ValueError):
             return {}
 
@@ -190,7 +208,7 @@ class SourceHost:
                                    "protocol": PROTOCOL}) + "\n").encode())
             c = _Conn(s)
             line = c.reader.readline()
-            hello = json.loads(line) if line else {}
+            hello: Dict[str, Any] = json.loads(line) if line else {}
             if not hello.get("ok"):
                 s.close()
                 return None
@@ -198,8 +216,7 @@ class SourceHost:
         except (OSError, ValueError):
             s.close()
             return None
-        said: Any = hello.get("after")
-        after: Dict[str, Any] = said if isinstance(said, dict) else {}
+        after: Dict[str, Any] = as_object(hello.get("after")) or {}
         self.cursors = {}
         for db, _ in self.h.feed.dbs():
             kept = after.get(db) if isinstance(after.get(db), int) else None
@@ -237,10 +254,10 @@ class SourceHost:
             if not line:
                 return
             try:
-                msg = json.loads(line)
+                msg = as_object(json.loads(line))
             except ValueError:
                 continue
-            if not isinstance(msg, dict):
+            if msg is None:
                 continue
             if "op" not in msg:                                     # an answer to the host's `watched`
                 with c.lock:
@@ -252,7 +269,7 @@ class SourceHost:
                 continue
             threading.Thread(target=self._answer, args=(c, msg), daemon=True).start()
 
-    def _answer(self, c: _Conn, msg: dict) -> None:
+    def _answer(self, c: _Conn, msg: Dict[str, Any]) -> None:
         rid, op = msg.get("id"), msg.get("op")
         try:
             if op == "events.insert":
@@ -270,24 +287,26 @@ class SourceHost:
             return
         c.send({"id": rid, "ok": True, **out})
 
-    def _insert(self, events: list, group) -> List[Optional[int]]:
+    def _insert(self, events: List[Any], group: Any) -> List[Optional[int]]:
         if not isinstance(group, str) or not group:
             raise ValueError("events.insert names the group they belong to")
         cfg = found.group_config(group)
         if self.s.name not in found.on_in(cfg, {self.s.name: self.s}):
             raise PermissionError(f"{self.s.name} is not on in group {group}")
         for e in events:
-            if not isinstance(e, dict) or e.get("type") not in self.s.outputs:
-                raise PermissionError(f"an event of type {e.get('type') if isinstance(e, dict) else e!r}, which "
+            event = as_object(e)
+            if event is None or event.get("type") not in self.s.outputs:
+                raise PermissionError(f"an event of type {event.get('type') if event is not None else e!r}, which "
                                       f"{self.s.name} does not declare (outputs: {', '.join(self.s.outputs)})")
-            channel = (e.get("properties") or {}).get("channel")
+            properties: Dict[str, Any] = event.get("properties") or {}
+            channel = properties.get("channel")
             if channel and not self.h.feed.belongs(group, str(channel)):
                 raise PermissionError(f"agent {channel} is not of group {group}")
         if not events:
             return []
         return self.h.writes().insert(group, events, tag={"gatherer": group})
 
-    def _query(self, msg: dict) -> dict:
+    def _query(self, msg: Dict[str, Any]) -> Dict[str, Any]:
         """Rows of its watched types as `watched` hands them: after a row (`after`), or one agent's newest before a
         row (`agent`, `before`), of a database of the home's (`db`: the one a handed event names)."""
         types = [t for t in msg.get("types") or self.s.watches if t in self.s.watches]
@@ -321,11 +340,11 @@ class SourceHost:
             if not moved:
                 self.wake.wait(LOOK)
 
-    def _hand(self, c: _Conn, events: List[dict]) -> bool:
+    def _hand(self, c: _Conn, events: List[Dict[str, Any]]) -> bool:
         with c.lock:
             c.n += 1
             rid = c.n
-            slot = {"event": threading.Event(), "answer": None}
+            slot: Dict[str, Any] = {"event": threading.Event(), "answer": None}
             c.waiting[rid] = slot
         if not c.send({"id": rid, "op": "watched", "events": events}):
             return False
@@ -333,15 +352,15 @@ class SourceHost:
 
 
 class Hosting:
-    def __init__(self, home: str, feed, say: Callable[[str], None] = lambda line: None,
+    def __init__(self, home: str, feed: WatchFeed, say: Callable[[str], None] = lambda line: None,
                  env: Optional[Callable[[], Dict[str, str]]] = None):
         self.home, self.feed, self.say = home, feed, say
         self.env = env or (lambda: dict(os.environ))
         self.closed = threading.Event()
         self.hosts: Dict[str, SourceHost] = {}
         self.client: Optional["sv.Client"] = None
-        self.follower = None
-        self._writes = None
+        self.follower: Optional["log_client.Feed"] = None
+        self._writes: Optional["Writes"] = None
 
     def supervisor(self) -> "sv.Client":
         """The supervisor that runs the sources (`start`'s): RuntimeError where none does."""
@@ -349,7 +368,7 @@ class Hosting:
             raise RuntimeError("no supervisor runs the context sources here")
         return self.client
 
-    def writes(self):
+    def writes(self) -> "Writes":
         if self._writes is None:
             from galaxia.core.log.writes import Writes
             self._writes = Writes(self.home)
@@ -377,7 +396,7 @@ class Hosting:
             if path:
                 self.follower = log_client.follow(path, self._changed)
 
-    def _changed(self, change: dict) -> None:
+    def _changed(self, change: Dict[str, Any]) -> None:
         if change.get("kind") in ("rows", "revived"):
             for host in self.hosts.values():
                 host.wake.set()

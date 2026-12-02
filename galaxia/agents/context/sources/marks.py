@@ -15,14 +15,14 @@ what it was): then it is told the whole part again (`reset`).
 
 import json
 import sqlite3
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from galaxia.agents.context.store import operations as store
 from galaxia.agents.model import event_types
 
 SKIP = (event_types.ENVIRONMENT_UPDATE, event_types.CONTEXT_STREAM)
 _COLUMNS = (("start_row", "INTEGER"), ("last_row", "INTEGER"), ("kept", "INTEGER"))
-_READY: set = set()
+_READY: Set[str] = set()
 
 
 def name(source: str, own: Dict[str, Any]) -> str:
@@ -101,29 +101,29 @@ class Raw:
                               (*self.own.values(), self.after)).fetchone()
         return r[0] if r and r[0] is not None else 0
 
-    def texts(self, skip, after_row: int = 0, upto: Optional[int] = None) -> List[str]:
+    def texts(self, skip: Sequence[str], after_row: int = 0, upto: Optional[int] = None) -> List[str]:
         return store.own_raw_texts(self.conn, self.own, skip, self.latest, after_row=after_row, upto=upto,
                                    sent=self.sent)
 
-    def count(self, skip, upto: int) -> int:
+    def count(self, skip: Sequence[str], upto: int) -> int:
         """How many of its rows with text there are up to row `upto`, those of the types `skip` left out."""
         kinds = f"t.name NOT IN ({','.join('?' * len(skip))}) AND " if skip else ""
         sent = [r for r in self.sent if r <= upto]
         n = 0
         for i in range(0, len(sent), 500):
             chunk = sent[i:i + 500]
-            n += self.conn.execute(f"SELECT count(*) FROM {store._FROM} WHERE {kinds}e.text IS NOT NULL AND "
+            n += self.conn.execute(f"SELECT count(*) FROM {store.EVENT_ROWS} WHERE {kinds}e.text IS NOT NULL AND "
                                    f"e.row_id IN ({','.join('?' * len(chunk))})", (*skip, *chunk)).fetchone()[0]
         if upto > self.after:
             theirs = "".join(f"ifnull(e.{store.property_column(k)}, '') IN (?, '') AND " for k in self.own)
-            n += self.conn.execute(f"SELECT count(*) FROM {store._FROM} WHERE {theirs}{kinds}e.text IS NOT NULL AND "
+            n += self.conn.execute(f"SELECT count(*) FROM {store.EVENT_ROWS} WHERE {theirs}{kinds}e.text IS NOT NULL AND "
                                    f"e.row_id > ? AND e.row_id <= ?",
                                    (*self.own.values(), *skip, self.after, upto)).fetchone()[0]
         return n
 
 
 def told(conn: sqlite3.Connection, raw: Raw, mark: Optional[Mark], upto: int,
-         outputs=()) -> Tuple[List[str], bool, int]:
+         outputs: Sequence[str] = ()) -> Tuple[List[str], bool, int]:
     """What a source given texts is told now, its mark `mark`: (texts, reset, kept) -- what is new after its mark's
     last row, up to `upto`, unless the raw part is not what it was told of (module doc): then all of it, `reset`. Left
     out, as the policy's raw texts leave them out: the context types (SKIP), and the source's own (`outputs`)."""

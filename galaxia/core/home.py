@@ -166,7 +166,7 @@ def source_record(home: str, name: str) -> str:
     return os.path.join(home, RUN, f"source-{name}.json")
 
 
-def source_records(home: str) -> list:
+def source_records(home: str) -> List[str]:
     """Every context source's record in run/ (their paths)."""
     folder = os.path.join(home, RUN)
     try:

@@ -19,9 +19,15 @@ import json
 import os
 import queue
 import socket
+import sqlite3
 import threading
 import time
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, BinaryIO, Callable, Dict, List, Optional, Tuple
+
+from galaxia.agents.model.plain import as_object
+
+if TYPE_CHECKING:
+    from galaxia.agents.context.manager import Manager
 
 from . import found, marks
 
@@ -40,7 +46,7 @@ class Link:
         self.path, self.token = path, token
         self.sock: Optional[socket.socket] = None
         self.lock = threading.Lock()
-        self.waiting: Dict[int, Tuple[float, Callable[[dict, float], None]]] = {}
+        self.waiting: Dict[int, Tuple[float, Callable[[Dict[str, Any], float], None]]] = {}
         self.n = 0
 
     def _open(self) -> None:
@@ -53,7 +59,7 @@ class Link:
                                    "protocol": "1.5"}) + "\n").encode())
             reader = s.makefile("rb")
             line = reader.readline()
-            hello = json.loads(line) if line else {}
+            hello: Dict[str, Any] = json.loads(line) if line else {}
             if not hello.get("ok"):
                 raise ConnectionError(hello.get("error") or "no answer to hello")
             s.settimeout(None)
@@ -63,7 +69,7 @@ class Link:
         self.sock = s
         threading.Thread(target=self._read, args=(s, reader), name="source-link", daemon=True).start()
 
-    def _read(self, s: socket.socket, reader) -> None:
+    def _read(self, s: socket.socket, reader: BinaryIO) -> None:
         while True:
             try:
                 line = reader.readline()
@@ -72,11 +78,12 @@ class Link:
             if not line:
                 break
             try:
-                msg = json.loads(line)
+                msg: Dict[str, Any] = json.loads(line)
             except ValueError:
                 continue
             with self.lock:
-                got = self.waiting.pop(msg.get("id"), None)
+                said: Any = msg.get("id")
+                got = self.waiting.pop(said, None)
             if got is not None:
                 got[1](msg, time.time() - got[0])
         with self.lock:
@@ -90,7 +97,7 @@ class Link:
         for asked, done in left.values():
             done({"error": "its connection ended"}, time.time() - asked)
 
-    def ask(self, op: str, args: dict, done: Callable[[dict, float], None]) -> None:
+    def ask(self, op: str, args: Dict[str, Any], done: Callable[[Dict[str, Any], float], None]) -> None:
         data = None
         with self.lock:
             if self.sock is None:
@@ -118,11 +125,12 @@ class _Asked:
     __slots__ = ("source", "group", "manager", "mark", "at", "start", "last", "kept", "event", "answer", "took",
                  "state", "since")
 
-    def __init__(self, source, group, manager, mark, at, start, last, kept, waited: bool):
+    def __init__(self, source: found.Source, group: str, manager: "Manager", mark: str, at: float, start: Optional[int],
+                 last: Optional[int], kept: Optional[int], waited: bool):
         self.source, self.group, self.manager, self.mark = source, group, manager, mark
         self.at, self.start, self.last, self.kept = at, start, last, kept
         self.event = threading.Event()
-        self.answer: Optional[dict] = None
+        self.answer: Optional[Dict[str, Any]] = None
         self.took = 0.0
         self.state = WAITING if waited else LATE
         self.since: Optional[float] = None
@@ -139,7 +147,7 @@ class Asker:
         self.late: Dict[str, bool] = {}                  # a source that missed the deadline last time
         self.under_way: Dict[str, _Asked] = {}           # by mark: an ask whose answer has not come
         self.checked = 0.0
-        self.records: Dict[str, dict] = {}               # each running source's record (its host's)
+        self.records: Dict[str, Dict[str, Any]] = {}     # each running source's record (its host's)
         self.sources: Dict[str, found.Source] = {}
         self.configs: Dict[str, Optional[found.GroupSettings]] = {}   # each group's settings, as the settings read them
         self.later: "queue.Queue[_Asked]" = queue.Queue()   # late answers, stored in order by one thread
@@ -153,20 +161,20 @@ class Asker:
             return
         self.checked = now
         from galaxia.core import home as homes
-        records = {}
+        records: Dict[str, Dict[str, Any]] = {}
         for path in homes.source_records(self.home):
             try:
                 with open(path) as fh:
-                    r = json.load(fh)
+                    r = as_object(json.load(fh))
             except (OSError, ValueError):
                 continue
-            if isinstance(r, dict) and r.get("name") and r.get("socket") and not r.get("off"):
+            if r is not None and r.get("name") and r.get("socket") and not r.get("off"):
                 records[r["name"]] = r
         self.records = records
         self.sources = found.runnable(self.home) if records else {}
         self.configs = {}
 
-    def on_in(self, group: str) -> List[Tuple[found.Source, dict]]:
+    def on_in(self, group: str) -> List[Tuple[found.Source, Dict[str, Any]]]:
         with self.lock:
             self._look()
             if not self.records:
@@ -177,7 +185,7 @@ class Asker:
             return [(self.sources[n], self.records[n]) for n in names
                     if n in self.records and self.sources[n].before_call]
 
-    def _link(self, record: dict) -> Link:
+    def _link(self, record: Dict[str, Any]) -> Link:
         with self.lock:
             link = self.links.get(record["name"])
             if link is None or link.path != record["socket"] or link.token != record.get("token"):
@@ -186,11 +194,11 @@ class Asker:
 
     # -- asking
 
-    def ask(self, manager, group: str, properties: Optional[dict], cwd: Optional[str]) -> int:
+    def ask(self, manager: "Manager", group: str, properties: Optional[Dict[str, Any]], cwd: Optional[str]) -> int:
         on = self.on_in(group)
         if not on:
             return 0
-        conn = manager._conn(group)
+        conn = manager._conn(group)  # pyright: ignore[reportPrivateUsage] - the manager's own connection to the group
         own = marks.store.own_properties(conn, properties)
         if not own:
             return 0                                     # a read of no conversation: no source is asked
@@ -205,9 +213,11 @@ class Asker:
                 waited = not self.late.get(source.name)
             kept = marks.get(conn, mark)
             since = kept.at if kept is not None else marks.pollers_mark(conn, own)
-            call = {"group": group, "agent": str(own.get("channel") or ""), "conversation": own,
+            call: Dict[str, Any] = {"group": group, "agent": str(own.get("channel") or ""), "conversation": own,
                     "cwd": os.path.abspath(cwd) if cwd else "", "since": since, "mark": mark}
-            start = last = count = None
+            start: Optional[int] = None
+            last: Optional[int] = None
+            count: Optional[int] = None
             if source.texts:
                 raw = raw or marks.Raw(conn, own)
                 texts, reset, count = marks.told(conn, raw, kept, high, source.outputs)
@@ -250,7 +260,7 @@ class Asker:
                                    f"it answers in time again")
         return stored
 
-    def _answered(self, a: _Asked, msg: dict, took: float) -> None:
+    def _answered(self, a: _Asked, msg: Dict[str, Any], took: float) -> None:
         """The link's reader's: an answer came. Taken by the call waiting for it, else stored by the late thread."""
         with self.lock:
             a.answer, a.took = msg, took
@@ -276,17 +286,18 @@ class Asker:
         with self.lock:
             if self.under_way.get(a.mark) is a:
                 del self.under_way[a.mark]
-        msg = a.answer or {}
+        msg: Dict[str, Any] = a.answer or {}
         ms = f"{a.took * 1000:.1f} ms"
         if "error" in msg or not msg.get("ok"):
             self.log(a.group, f"source {a.source.name}: {msg.get('error') or 'no answer'} after {ms}: skipped")
             return 0
-        conn = a.manager._conn(a.group)
+        conn = a.manager._conn(a.group)  # pyright: ignore[reportPrivateUsage] - as `ask`'s
         if msg.get("reset"):                             # it knows nothing of what it was last told: told all of it
             marks.keep(conn, a.mark, a.since if a.since is not None else a.at, None, None, None)   # next, from the
             self.log(a.group, f"source {a.source.name}: asks to be told the whole conversation: next call")  # same since
             return 0
-        events = [e for e in msg.get("events") or [] if isinstance(e, dict)]
+        listed: List[Any] = msg.get("events") or []
+        events = [o for o in (as_object(e) for e in listed) if o is not None]
         stored = insert(a.manager, conn, a.group, a.source, events, self.log)
         marks.keep(conn, a.mark, a.at, a.start, a.last, a.kept)
         late = "" if a.took <= DEADLINE else ", late: for the next call"
@@ -294,7 +305,7 @@ class Asker:
         return stored
 
 
-def insert(manager, conn, group: str, source: found.Source, events: List[dict],
+def insert(manager: "Manager", conn: sqlite3.Connection, group: str, source: found.Source, events: List[Dict[str, Any]],
            log: Callable[[str, str], None]) -> int:
     """A source's events stored in the gatherer (module doc): how many were newly stored."""
     from galaxia.agents.context.interface import Event
@@ -309,7 +320,8 @@ def insert(manager, conn, group: str, source: found.Source, events: List[dict],
                           + ("it does not declare" if t is not None else "the group does not have") + "; dropped")
             continue
         declared = {p.name for p in t.properties}
-        props = {k: v for k, v in (e.get("properties") or {}).items() if v is not None}
+        given: Dict[str, Any] = e.get("properties") or {}
+        props = {k: v for k, v in given.items() if v is not None}
         if "poller" in declared and "poller" not in props:
             props["poller"] = source.name
         undeclared = sorted(k for k in props if k not in declared)
