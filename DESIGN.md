@@ -209,6 +209,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 |---|---|
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
+| What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's). |
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
@@ -284,7 +285,8 @@ step; "now" what changed.
 | `sessions`, `session` | (agent) | [dict], dict: a session's row | yes | |
 | `home_records` | group, agents | [dict] | yes | |
 | `put_away` | agent, unused_since | bool | yes | |
-| `actors_op` | actor, op, body: dict | dict | yes | step 19b, phase 4: but `folders`, `folder`, `move`, `save`, `unsave` and `alone`, the platform's, which asks `reach` and `find` |
+| `actors_op` | actor, op, body: dict | dict | yes | gone, step 22.4b (AgentAPI 9): `galaxia actors`' calls each its own, below |
+| `actors_reach`, `actors_find` | ref, ownable; actor | `Reach`, `ActorShown` | new | step 22.4b: whom an agent reaches, and the agent a name names for it -- what the platform asks for its own `galaxia actors folders`, `folder`, `move`, `save`, `unsave`, `alone`, as the platform for the agent (`actor`); the rest of `galaxia actors` is the agent's own calls (`actors_list`, ...: "What agents ask of one another", above), made of the agent service by the command itself, which the platform's /api/actors/<op> passes on for one release |
 | `read_by_kind`, `agent_history`, `event_parts` | a read's id, agent and rows, or a row; group | dict | yes | |
 | `stored_events` | group, rows | [dict] | yes | |
 | `job`, `stop_job` | job's id; wait | dict, nothing | yes | |
@@ -6643,6 +6645,167 @@ loader to utils). Landed 2026-12-02, live with `--all-services` (below).
   pyright parts, coordinator.md's package) so Galaxia is installed again (the script does it). The supervisor and every
   agent's process go on. Reload the page after.
 
+##### As built (22.4b)
+
+Landed 2026-12-02, live with `--all-services` (below). One API for the platform and for agents: `galaxia actors` asks
+the agent service itself, each op its own call, answered as the agent that asks; who a message is from is recorded as
+it is delivered, and read as data.
+
+- **The calls** (protocols/agent_api.json, AgentAPI 9.0: a call removed, so a major): `actors_op` is gone; the group
+  "actors" ("What agents ask of one another") has `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`,
+  `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch` -- and the platform's
+  alone, `actors_reach` and `actors_find`, what its own answers to the list's folders read -- each with its own typed
+  answer (`ActorsListed`, `CoordinatorsShown`, `WhoChanged`, `ActorMessaged`, `ActorStarted`, `AppsOffered`,
+  `Watching`, `WatchesKept`, `Unwatched`, `Reach`: `ActorsAnswer` gone; the same JSON). The interface's `callers` are
+  two: "platform" (every call) and "agent" (the calls of the group "actors"); every op says which may make it, and
+  utils/rpc refuses the rest ("<op> is not for agent to make").
+- **One permission check** (service/callers.py): the agent service's rpc `caller=` reads a connection's hello --
+  "platform", or "agent:<its id>" (the id kept on the connection), or none, which may only ask whether it answers (a
+  ping: core/services' `ensure`, `galaxia status`); `_call` answers each call as its caller (`answering`), and
+  each "actors" handler takes its asker from `asker(actor)`: an agent caller's own id -- an `actor` naming another
+  refused, "an agent asks as itself" -- the platform's, the `actor` it names. Whom an agent may list, show or message
+  is organization's reach, as before: the refusals are today's words. Who the caller is stays as its hello says it
+  (step 19b's TODO), and this is its one place.
+- **`galaxia actors`** (galaxia/cli/actors.py) connects to the home's agent service (core's home.py `agents_socket` of
+  GALAXIA_HOME, else ~/.galaxia: every agent since step 21 has GALAXIA_HOME, GALAXIA_AGENT and GALAXIA_PLATFORM)
+  over the generated client, its hello `agent:<id>` (the id as before: the harness's session, else GALAXIA_AGENT,
+  else `--as`), and calls the op. Its text is printed as before, by the same function, of the same answers. The
+  list's folders are the platform's (DESIGN.md, "Folders out"): `save`, `unsave`, `folders`, `folder`, `move`,
+  `alone` still ask the platform (POST /api/actors/<op>), which asks the agent layer `actors_reach`/`actors_find` for
+  the asker. An agent service of before (AgentAPI 8: an update's minutes between the checkout and the restart)
+  refuses the command's hello; the command then asks the platform of before, as it did. A sandbox that keeps the
+  command from the socket (Codex's) is said at once, with the way around it; an agent service restarting is waited
+  for 5 s.
+- **What the platform keeps of the agents shown** -- each actor's folder in `list` and `show`, an app's own agent's
+  app, where a new actor goes -- the platform once added on its way back; the agent service asks it now, as its
+  application, through calls back beside `saved` (model/ports.py's Application, agent_api.json's callbacks):
+  `marks(group)` (what it shows of each agent in the fields the agent layer leaves it: listing.py's
+  LEFT_TO_APPLICATION, the folder), `app_agents()` ({agent: {name, label}}, of the apps the host runs), and for
+  `actors_new`, `place(asker, place, group)` before it starts (its group, and what it does once started -- refused in
+  the list's words for a folder or group the asker may not name, nothing started) and `placed(asker, agent, group,
+  then)` after (filed, the coordinator agents' scopes following, the pages told -> `{saved, folder}`). The agent layer
+  names no folder (tests/test_layers.py, as "Folders out" decided): `place` is the application's own name of where,
+  `then` opaque. With no platform connected, `marks` and `app_agents` answer their last (none: nothing), `place`
+  nothing (a `--folder` then refused), `placed` waits for the next platform.
+- **The platform's /api/actors/<op>** answers its own ops, and passes the agent layer's on -- each its own call, made as
+  the platform for `actor`, the older `{<app>: true}` and `--branch`/`--approve` refused as before -- for one release:
+  a `galaxia` of before (and the tests' own clients) asked them there. Delete it with legacy.py's.
+- **Who a message is from** (decided here: a record beside the message, not a property of the harness's own event).
+  The user-message event is the harness's hook's, made of the model call's request; the hook knows nothing of who
+  typed what (pi's and opencode's in the agent's own process), and the relay restarts on its own. So the runtime, as
+  it delivers (execution's `send` given `sender`: model/sender.py's Sender -- `from` "actor" | "coordinator" |
+  "update", the sender's `id`, `name`, a coordinator agent's `over`, news' `how` and `watch`, the message's own
+  `text`), keeps the runtime's record `delivered` {text, sender, at, cid} in the receiver's channel beside
+  `chat_sent` (a record type of its own: the catalog's RUNTIME_ACTIONS, read by type, a few hundred in a home where
+  `chat_sent` is thousands), and keeps the sender with the pending send (AgentNow's `sent`). A message is known by its
+  record by its words (spaces as one) in its channel: the same words, the same envelope, the same sender. Readers:
+  - knowledge: `senders.py`, the agent layer's one reader of the envelope (`opened`, ENVELOPE, UPDATE: messages.py's
+    `opened` and patterns moved here), used for a message with no record (delivered before step 22.4b);
+    `deliveries`, `sender`, `senders_of`. An events page gives each user message's first part of the user's words
+    its `sender` (AgentAPI's Part: a field added), and Knowledge's `senders(group, asked)` the home's `asked`'s.
+  - `galaxia actors`: `list`'s and `show`'s "(from ...)" and a watch's "It was asked:" from the sender
+    (messages.py's `unwrapped(text, sender)`), never the words.
+  - Chat: its backend's store keeps each user message's `sender`, its turns, the messages written while one ran, the
+    opening and what waits carry it (`delivered` records by cid and words for one not stored yet: view/senders.ts),
+    the platform's schema says it (Turn, UserMessage, Opening, Waits: `sender`, the agent API's Sender), and the
+    panel's Bubble draws a message between actors from its `sender` alone -- the panel reads no envelope (the host's
+    `envelope` gone). Chat's kept views are read again once (FORMAT 3), so a message of before says its sender too.
+  - the built-in policy (read/visibility.py): another channel's user message its `delivered` record names (its words,
+    else its text) is no request of the user's; one with no record -- events before step 22.4b -- by
+    `unshared_openings`, as before (`unshared_openings` empty still shows every one). It reads the records as it
+    reads the group and role records (its `reads` declares DELIVERED), and imports nothing of knowledge; it keeps
+    those it has read between reads, by the store's file, and reads those stored since alone (889 records, read whole,
+    took 15 ms a read; kept, 0.06 ms).
+  The envelope's words -- what the receiving model reads -- are messages.py's as before; `sender_of` and `news` say
+  what each says, which tests hold to knowledge's reading of it. Left reading words: the Sidebar's list line of what
+  an actor was last asked (@galaxia/ui's envelope.ts on the home's `last_user_message`), outside this step's readers.
+- **The platform's client is the service's** (service/client.py, from protocols/agent_client.py: it finds the agent
+  service, starts it and, in-process, builds its handlers): protocols/ imports the model alone, CLIENT_STILL_IMPORTS
+  gone. `galaxia.agents.api.client` names it as before. An in-process platform (the tests') serves its agent layer on
+  the home's socket for its agents' `galaxia actors` with process.py's `serve_here`.
+- **Knowledge's reads of the records** are kept too, by the log's file (senders.py's KEPT): a page reads the records
+  stored since the last (read whole each page: 5 ms a page with 889 of them in the user's 3.7 GB log; kept, within
+  the noise).
+- **The same output**, on a copy of the user's home (22.3's tools: VACUUM INTO and APFS clones, watches disarmed, the
+  stub; one clone a side; each side's own agent service, its clock held, its platform in the driver's process with its
+  routes served -- origin/main da2e0465 against this change):
+  - `galaxia actors` run as each agent from its own environment (GALAXIA_AGENT, GALAXIA_PLATFORM, GALAXIA_HOME), by each
+    tree's own command (main() in-process, its clock held): `list` of all 546 agents, and of 40 sampled agents
+    `coordinators`, `show` (itself, another, `coordinator`), `--all`, `who` (two files), `apps`, `watches`, `folders`,
+    the --json of `list`, `coordinators`, `show`, `apps`, `watches`, and the refusals (an actor named that is not
+    there, a send to oneself, `unwatch` of none, `--with` none, a harness that is none): 1,506 cases, exit code, stdout
+    and stderr byte for byte the same (281 refusals among them; 94 of the lists with a folder's mark, 93 with an app's
+    agent, 529 with a message from another agent as what an actor was last asked). And what changes something, on
+    clones of their own (no live updates): `send`, `when`, `watches`, `new --cwd`, `send coordinator`, from an agent of
+    each of three small groups -- 15 cases the same but the id of each new actor, and the 7 messages typed into the
+    stubs' terminals (bracketed pastes) the same text.
+  - AgentAPI's answers for every other call 22.4a asked (the platform's own client of the agent service; its
+    `actors_op` cases now the platform's `actors_reach` and `actors_find`): 6,066 answers, 986 MB, byte for byte the
+    same once each events page's `sender` is taken out -- 8 of them, each what the envelope of its message says
+    (knowledge's reader: a copy has no record yet) -- the 12 refusals the same.
+  - Chat's view of the 40 sessions (its backend in Node, the platform in-process on each tree): 40 of 40 the same with
+    each `sender` taken out; 78 of their 468 messages carry one, exactly those whose words the panel of before read as
+    an envelope, the same sender.
+  - The policy's contexts (Manager's read on a read-only overlay, 22.6's tool; both trees on one clone): 120 reads -- the
+    last of 90 channels sent messages by other agents and of 30 others, 157,482 items -- the same item for item, refs,
+    basis, tokens, budget and made items: on the copy (no record: the openings test), and on a clone given a
+    `delivered` record for every one of its 889 messages from other agents (the old tree by their openings, the new by
+    their records): every context the same. Again once rebased on 22.6's context internals (089d18ba against this
+    change, a new copy, 30 reads: the last of 20 channels sent messages by other agents and of 10 others, 13,115
+    items): every context the same.
+- **No slower** (old and new interleaved or side by side, the machine at load 8-12 from other sessions' work, medians):
+
+  | what | old | new |
+  |---|---|---|
+  | `galaxia actors` in-process, each case of the 1,506 above (both sides at once, states replayed once) | 621.5 ms | 608.5 ms |
+  | ... `list` of the 546 agents | 635.5 ms | 619.5 ms |
+  | `galaxia actors list`, as a shell runs it (a process each; old through the platform, new straight), an agent of a small group (6 rounds) | 1.75 s | 1.55 s |
+  | ... `coordinators` / `show` itself | 0.89 / 0.79 s | 0.81 / 0.69 s |
+  | ... an agent of the largest group (no follower: each read replays the group's states) | 20.9 / 22.8 / 31.3 s | 21.2 / 22.2 / 20.8 s |
+  | the home read in-process (home_agents with the app records, 5 a side, side by side) | 56.1 s | 56.5 s |
+  | agent_now over the socket (300 a round, 4 rounds) | 8.63 / 7.80 / 8.92 / 8.19 ms | 8.03 / 9.39 / 9.31 / 9.50 ms |
+  | the listing (sessions, 100 a round) | 9.51 / 9.22 / 9.60 / 9.68 ms | 9.62 / 11.02 / 9.68 / 9.65 ms |
+  | a page of 200 events over the socket (100 a round) | 26.4 / 24.6 / 24.5 / 26.1 ms | 26.4 / 27.7 / 29.1 / 25.2 ms |
+  | a page of events in-process (200 of an agent's user messages; 200 of everything: 100 each, 3 rounds alternated) | 34.6 / 31.6 / 32.6; 12.8 / 12.9 / 12.7 ms | 33.2 / 33.3 / 33.2; 12.1 / 12.3 / 13.4 ms |
+  | the same on the clone with a record for every message from another agent (new only: its read of them) | -- | 35.8 / 34.6; 15.3 / 14.3 ms |
+  | the policy's read of the records, 889 of them (kept between reads; whole, once a worker) | -- | 0.06 ms (15 ms) |
+  | the policy's context, 20 reads (Manager's, on the overlay of the clone with the records; alternated new, old, new, old) | 70.6 / 70.4 s | 71.9 / 70.4 s |
+  | ... 30 reads on the new copy, rebased on 22.6 (each read's best of 3; alternated old, new, old, new) | 6.77 / 5.87 s | 6.01 / 6.09 s |
+
+  The command is quicker where the platform no longer stands between (a process each, a small group: 0.1-0.2 s); in
+  the largest group each read is the group's states replayed (as 22.4a measured), the same either way.
+- **The update rehearsed** on a scratch home (22.4a's tools): main running (089d18ba: 22.4c's first part and 22.6's context internals in) --
+  supervisor, log service, agent service, context front and 4 workers, the platform -- with two stub agents in
+  terminals; the first one's shell (its environment as the runtime gives it) ran `galaxia actors list`,
+  `coordinators`, `--json list` and `send` (to the second) before, with the tree replaced by this change's commits but
+  main's processes running (the new command refused by the agent service of AgentAPI 8, through the platform of
+  before), and after `galaxia restart --agents --context --hooks --web` from the new tree (2.5 s): every one exit 0,
+  the same text but what changed between (the second agent's status, running once messaged), each message typed into
+  the second agent's terminal in its envelope; the supervisor and both agents' processes the same; every module path
+  the supervisor's processes run by found in the tree before and after; after, the `delivered` record of the message
+  in the second agent's channel, its sender the first agent; `galaxia status` listing every service as declared.
+- **Tests**: tests/test_daemon.py's CallersTest (an agent's calls alone, each as itself; the platform names its asker;
+  a hello naming another caller refused, one naming none only pings), tests/test_local_api_agents.py's
+  ActorsCallsTest (each call coordination's, as its asker; where a new actor goes the application's; an app's own agent
+  named by its app), tests/test_senders.py (a message by its record, else its envelope; the home's `asked`; what the
+  envelope says is the sender recorded), tests/test_platform_sessions.py (the runtime records `delivered` for a
+  sender alone), tests/context/test_core.py (a message known by its record whatever its words; none shown with
+  `unshared_openings` empty), tests/test_platform_coordination.py (every delivery's record what its envelope says; the
+  command straight to the agent layer -- an in-process platform's served at the home's socket -- through the platform
+  for an agent service of before; a sandbox said at once; none answering), Chat's panel (a message drawn from its
+  sender, never its words), test_layers.py (protocols/ the model alone; `galaxia actors` may import the contract and
+  utils). The Python suite as CI runs it: 3,037 tests, all pass but WatchTest (FSEvents in the tool's sandbox, as on
+  main) and, at load 12, tests that wait on a timer (each passing alone); the context suite's 949; the TypeScript
+  plugins' 46; every front-end package's typecheck, lint, formatting, tests and build (Chat's backend 35, its panel
+  215), the panel kit's and the Node SDK's checks, `pnpm gen:types` (its types regenerated: the schema's Sender, and
+  AgentAPI's docs naming knowledge's modules); pyright strict, 0 errors.
+- **Live**: `update-platform.sh --all-services`, as the script stands: AgentAPI's major changes (8 to 9) and a module of
+  the agent service moves (protocols/agent_client.py), so it insists on --agents; the agent service and the platform
+  restart together. Until then -- the page built after the checkout moves -- agents' `galaxia actors` is the new command
+  against the old agent service, which refuses it: it asks the platform of before, as rehearsed. Chat's kept views are
+  read again once (its FORMAT), each agent's first open after the update a cold read. The supervisor and every
+  agent's process go on. Reload the page and the desktop window after.
+
 ##### As built (22.4c, first part)
 
 Three of the things that leave the agent layer, out; no change of behaviour. Landed 2026-12-02, live with
@@ -7115,7 +7278,6 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `session(agent)` | One of those rows: what `/api/sessions`, `/api/send`, `/api/stop`, `/api/answer`, `/api/coordinator` and `POST /api/terminal` answer | stage 5 |
 | `home_records(group, agents)` | Today's records of some agents of a group, as the home lists them (`data.py`'s `actors`), for `saved.py` | stage 4 |
 | `put_away(agent, unused_since)` | Whether the platform's process for an agent left unused was ended, kept to resume, for `saved.py` | stage 5 |
-| `actors_op(actor, op, body)` | What an agent's `ag actors <op>` asks, done by `coordination.py` | stage 7 |
 | `read_by_kind` | What one model call was given, by kind: each kind's and each name's tokens and items (`/api/read`) | stage 6 |
 | `agent_history` | An agent's own events from a row, each clipped, and what its model answered that no call has stored yet (`/api/history`) | stage 6 |
 | `event_parts` | One event as the transcript shows it, in parts (`/api/event`, the system tier's `agents.event_parts`) | stage 6 |
