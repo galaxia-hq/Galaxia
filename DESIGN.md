@@ -8140,7 +8140,9 @@ platform of anyone's runs the bundle.
   app_agents; start_app_agent is apps/'). Deviation: `marks` is places/' (the folders' paths), not reader/'s.
   groups.*, folders.*, tasks.*; POST /api/folders, /api/gatherer-folders, /api/tasks, /api/actors/<op>,
   /api/groups/manage. What it offers (`protocols/places.ts`): the folders' join for the home, the changes' counts, a
-  coordinator agent started (agents.coordinator, 15.6), platform_ls (15.8).
+  coordinator agent started (agents.coordinator, 15.6), platform_ls (15.8); and the installer's catalog its
+  `CatalogParts` onTask, onTaskAllowed and open (app_catalog.py's `_windows`: `Places.windows`), main.ts's stand-ins for
+  them dropped (209e51d0).
 - **The instances** (`instances.ts`, `open.ts`): app_host.py's instances, attachments and their records -- read back
   once a group from AgentAPI's `app_events`, the home's own in galaxia.db's `home_instances` -- the instance key per
   folder, checkout or repository (git's answer read from the checkout's own files, `.git` and `commondir`: a part
