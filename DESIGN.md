@@ -771,7 +771,7 @@ fails).
 | 20b | `state/` the reducer alone (decided 2026-11-30; the plan: "Step 20b: `state/` the reducer alone, the plan" below): `state/records.py` to `store/`, `state/live.py`'s hub to `view/feed.py`, `view/replay.py` to `state/`; moves, nothing rewritten (as built: "As built (step 20b)", in its plan below -- `view/replay.py` left in the view: it lists the home as the view does) | `state/` works out what each agent is doing, `view/` publishes it |
 | 20c | The agent layer's data model (decided 2026-11-30, revised after its inventory with the user's three decisions; the plan: "Step 20c: the agent layer's data model, the plan" below): the agent layer owns the event types; the policy interface unchanged; "group" in code; the harness one plugin (`info` and six parts); `model/` the domain, the store returning it, no dicts past it, pyright; wire types typed and generated; settings read in one place | each concept defined once |
 | 21 | Commands, environment and the home move, as one release: `galaxia` only (`ag` gone), `GALAXIA_*`, settings as in the plan's 3.11, the split into `log.db` and `agents/context.db` with the attach, the overlay's change, the context side's feed, AG'S CODE INTO `galaxia/agents/context/` and `ag/` gone (decided 2026-11-30; the plan: "Step 21: ag's code into the agent layer, the plan" below), the one-time move (a script outside the repo), szeighami/ag archived (as built, on the branch `step21`: "As built (step 21)", in its plan below) | one repo, one command, no `ag/` |
-| 22 | The agent layer by its parts (decided 2026-12-02; the plan: "Step 22: the agent layer by its parts, the plan" below): `utils/rpc` (one request protocol) and `core/services` (declared services, pools, jobs) under every service; four parts -- execution, context, organization, knowledge -- with one API in front (`service/`, for the platform and agents alike) and every contract between them in `protocols/`; the hook relay and the model-call path in execution, the context service a pool of 4; the context audit's moves, splits and fixes | a part per job, a declared contract per link, no process code outside core |
+| 22 | The agent layer by its parts (decided 2026-12-02; the plan: "Step 22: the agent layer by its parts, the plan" below): `utils/rpc` (one request protocol) and `core/services` (declared services, pools, jobs) under every service; four parts -- execution, context, organization, knowledge -- with one API in front (`service/`, for the platform and agents alike) and every contract between them in `protocols/`; the hook relay and the model-call path in execution, the context service a pool of 4; the context audit's moves, splits and fixes (as built: the "As built" paragraphs under its plan below; done 2026-12-02, live with one full restart, full-restart-22.sh) | a part per job, a declared contract per link, no process code outside core |
 
 Steps 16-21 (the one-repo plan, approved by the user on 2026-11-28) run in order, each its own restart but 16 and 17 together. Step 12 ran beside them, and was finished after step 21's release (its phase 6's frame host, landed 2026-12-02); step 15 comes after both, and ports only the application layer (core and the agent layer stay Python). Step 22 (decided 2026-12-02) comes before 15: 15's TypeScript platform uses its declared protocols and their generated TypeScript clients. The plan's choices (its section 7) are the user's: each is asked before the step that needs it -- 6 (who holds agents' terminals) before 18; 1, 5 and 7 before 21.
 
@@ -6119,8 +6119,8 @@ no slower, measured old and new interleaved.
 | 22.4a | The parts, a restructure: the interfaces in `protocols/`; `organization/`, `knowledge/`, `service/`; `store/`, `state/`, `view/`, `coordination/`, `api/` gone (but AgentAPI's names for the application); the layer rules strict, each exception left named | the same, and every agent's reach the same | `--all-services`, with forwarders for any path a running agent uses |
 | 22.4b | One API for agents: `actors_op` gone, `galaxia actors` straight to the agent service, per-caller permissions, delivery's sender as the event's properties, the envelope read nowhere | the same, and every agent's reach the same | `--all-services` |
 | 22.4c | What leaves the layer, out: view/work.py to Chat, the stream hub and placement's app half to the platform, git_found.py to the file activity app, the replay tool, the `module:attr` loader to utils | the same | `--all-services` |
-| 22.5 | `execution/`: `runtime/` and `harnesses/` under it, `model_calls/` (the relay, the hook's split, `calls/` moved, one provider counter); `context/` imports nothing of execution | the same contexts and records; the relay's per-call time | a full restart (the relay's and runtime's module paths), with 22.6's if it needs one |
-| 22.6 | Context's own: `settings/` out, claims to execution, the sources' host as declared services, `building.py`, store split (events, reads, connection), toolkit and the built-in's `read/`/`build/`, `models/`, the policy-contract gaps (standard event types in `model/`, the actor guide out of the built-in to `service/` for every policy, History's tasks through `tasks`), dead code, leftover names (the wire's `gatherer` key taken beside `group` for one release) | the same contexts; a policy outside the package, from settings alone, gets the guide and shows its tasks | `--all-services`, or the full restart |
+| 22.5 | `execution/`: `runtime/` and `harnesses/` under it, `model_calls/` (the relay, the hook's split, `calls/` moved, one provider counter); `context/` imports nothing of execution (done: 22.5a, 22.5b) | the same contexts and records; the relay's per-call time | a full restart (the relay's and runtime's module paths), with 22.6's if it needs one |
+| 22.6 | Context's own: `settings/` out, claims to execution, the sources' host as declared services, `building.py`, store split (events, reads, connection), toolkit and the built-in's `read/`/`build/`, `models/`, the policy-contract gaps (standard event types in `model/`, the actor guide out of the built-in to `service/` for every policy, History's tasks through `tasks`), dead code, leftover names (the wire's `gatherer` key taken beside `group` for one release) (done: the policies' part, the context internals, the rest with 22.5b) | the same contexts; a policy outside the package, from settings alone, gets the guide and shows its tasks | `--all-services`, or the full restart |
 
 The policies' part of 22.6 (toolkit, the built-in's layout, the standard event types, their dead code and names) touches
 nothing the other phases do and runs beside 22.1-22.3. Later: context sources' protocol, and the supervisor, onto
@@ -7315,6 +7315,120 @@ the same, byte for byte. And the policies' copy of the `module:attr` loader is u
   update -- no context changes meanwhile: the old workers' guide is the same text, and a policy's job a worker of before
   starts runs this tree, its guide the same. Nothing in the agent service reads the guide; the plugins' loader is the
   context side's.
+
+##### As built (22.5b and the cleanup)
+
+The step's last batch, live with one full restart (every agent and the supervisor end, and start again on the new code:
+full-restart-22.sh). Landed 2026-12-02, the last of step 22: built on e22fee97 and checked there (below), then made
+again on main once 22.6's guide for every policy, each group's own policy lock and 22.4c's rest had landed (AgentAPI
+10.x there) -- the moves by the same script over the newer files, main's side kept where both changed a place
+(context.db's `_group_policies` in the store's schema, building.py's loader already folded, `galaxia actors`' version
+test at AgentAPI 10).
+
+- **The layout** (git mv, a renames-only commit first, then every reference -- both made by a script, run again on the
+  final main as others landed: the moves, then Python's imports by the AST, relative ones made again from each module's
+  new place, TypeScript's relative imports, dotted names, paths and os.path.join's pieces in code, tests, settings and
+  docs, and the two paths a module computes from its own depth):
+
+  | before | after |
+  |---|---|
+  | galaxia/agents/runtime/ | galaxia/agents/execution/runtime/ |
+  | galaxia/agents/harnesses/ (with pi's and opencode's TypeScript, event_types.gen.ts) | galaxia/agents/execution/harnesses/ |
+  | galaxia/agents/context/settings/ | galaxia/agents/settings/ (the layer's settings: every part reads them) |
+  | galaxia/agents/context/store/claims.py, context.db's `_open` | galaxia/agents/execution/runtime/claims.py, agents.db's `claims` |
+  | galaxia/agents/api/ (AgentAPI's names alone) | gone: the application imports the contract, the model and the service's client side |
+
+  What a launch writes into a harness's settings follows (the edit guard's path in Claude Code's `--settings`, pi's
+  and opencode's plugin, package.json's pi extension), each written anew at each launch; pyproject's pyright paths and
+  package data, tests/context/test_layout.py, tests/test_layers.py.
+- **The sessions' claims are execution's** (runtime/claims.py): claim, hold, holder over agents.db's `claims` (a table
+  of db.py's rule; db.py's openers given an optional home, for a command run for another's), and `told`, the change
+  told to the home's feed (the context service's `changed`, "open") as the context side did. Its callers: launching's
+  launcher's claim, the runtime's hold and holder (its claim, else the process its newest call named), Claude Code's
+  hook (on a thread of its own in the relay). Knowledge reads the holders from agents.db, as it read `_open`. The
+  context side keeps none: `claim`, Claimed, the manager's and the store's claims, `_open` and the command line's claim
+  and hold gone -- context.json 2.0. *Carried over the restart: none.* Every process that held a claim ends with it,
+  and on macOS none is ever made (no /proc); the user's home's `_open` was empty. A context.db of before keeps its
+  `_open`, read by nothing.
+- **Removed, kept "for one release"** (nothing of before outlives the restart): context/legacy.py (the pool's front
+  taking the JSON lines of before: the front is core's again), context/server.py and worker/, context/hook_server/
+  (the relay's old place), context/home/'s forwarded names (its command line stays: the runtime's build and model,
+  the test harness's insert), core/log/legacy.py (the log service's lines of before), the platform's passing on of the
+  agent layer's `galaxia actors` ops (/api/actors/<op> answers the list's folders' alone) and the command's fallback to
+  it for AgentAPI 8, `gatherer` beside `group` in the context interface's Opened, policies/tools/ (no home's plugin
+  named it) and the built-in's `groups`, the relays of before step 22.3 (their records, GALAXIA_HOME_RECORD), and
+  galaxia/agents/api/. Kept: what reads old data (senders.py's envelope reader for messages before step 22.4b, the
+  policy's fallback to openings), the policy interface's aliases, stored names. tests/context_before/ and
+  tests/log_before/ gone with what they tested; the tests' own way of asking the ops in lines is tests/context_lines.py.
+- **One loader**: the relay's `load_hook` and the adaptor contract's `load_adaptor` are galaxia/utils/imports.py's
+  `load` (building.py's `_load`, the policies' loader, was folded by 22.6's guide batch: `module`'s `file`). Not
+  folded: the app host's `_import` (it makes an app's folder a package of a private name, so two apps' modules of one
+  name never meet; `load` puts a folder on sys.path) and the SDK's context_source `load` (a package of its own).
+- **SessionError is the model's** (model/errors.py): organization no longer imports execution.
+- **`latest` refuses a `counted` that names no type** (rpc Invalid): n events of no type read a channel's whole history
+  on every call -- how Claude Code's shadowed field list went unseen.
+- **The rules** (tests/test_layers.py): execution is execution/; settings/ shared; AGENT_API what the application may
+  import; FORWARDERS empty. PARTS_STILL_IMPORT: 18 left (51 at 22.4a, 26 at 22.5a), each with why -- launching's and
+  the runtime's in-process use of the context code (a launch's contract, a new group's settings, the sources' names),
+  the runtime's reads of knowledge's agent records and organization's group records in its runners' own calls,
+  knowledge's in-process read of History's tasks (faster than over the socket), and knowledge's of organization's
+  group records (members.py's kept reader).
+- **Reopened, an agent takes its conversation up** as before the restart: what decides it (`resumes`: a turn counted,
+  a call made, or the harness's own record of the session) is unchanged, and so is what it finds. On a copy of the
+  user's home, each of its 547 agents' launch as each tree makes it -- whether it resumes, the harness's own id for it,
+  its terminal's and its headless arguments, and the process holding it open -- byte for byte the same: 518 of the 537
+  Claude Code agents `--resume <id>`, the other 19 (no turn, no call, no record: never used) `--session-id <id>`,
+  codex's two `resume <thread>`; no holder, either tree (the home's `_open` was empty). End to end on a scratch home,
+  the stub harness logging what each launch was given: three Claude Code agents opened in terminals on the old code,
+  `galaxia stop --all`, then each reopened on the new code -- the one with only Claude Code's record of its session
+  (CLAUDE_CONFIG_DIR's projects/<folder>/<id>.jsonl) and the one with only a turn counted `--resume <its id>`, the
+  one never used `--session-id <its id>` -- and the old code, reopening the same stopped home, gave the same
+  arguments. (The rehearsal's stub agent had none of the three, so `--session-id`, as before.)
+- **The same**, e22fee97 against this change, on clones of the shared read-only snapshot of the user's home (each tree
+  its own clone: its path, and the `kept` mark each comparison's platform put on the agents it found running, taken as
+  one): every read call of AgentAPI over the agent service's socket, 6,003 answers, 977 MB, byte for byte; `galaxia
+  actors` -- every agent's `list`, and for 40 of them every other op that only reads and the refusals -- 1,507 cases,
+  exit code, output and errors the same; Chat's views of 40 sessions, the same; the model calls replayed through each
+  tree's relay and hooks (old, new, old again: 8 channels of Claude Code, codex and agy, three turns each, a 529, an
+  Esc, a side call) -- the 40 calls sent upstream byte for byte (40.9 MB, in order), the 6,792 count requests, the 245
+  calls of the context service with their answers, the 151 records, what each harness got back: the same; the contexts
+  -- each of the 476 channels' last call at the limit it stated, as `context_only` reads it (468 contexts, 846,438
+  items), and the 60 read and logged as `read_logged` logs them (30,111 items, 30,171 stays, 1,639 made items) --
+  identical.
+- **No slower** (the machine at load 6-8: other sessions' work). Live, under each tree's own supervisor, 12 rounds
+  interleaved, the order alternated: an event inserted through the log service 0.154 / 0.159 ms (median of the 2,400
+  calls a side), eight writers at once 0.832 / 0.840 ms, an event stored as a hook stores it to the agent service's
+  ring 2.64 / 2.68 ms. In-process on clones, four rounds interleaved: the platform's listing of the sessions 5.1 /
+  5.0 ms (median), Chat's 40 views 154 / 149 ms a view, the home read 41 / 29 s (9 to 88 s either side: the load);
+  the reducer over the whole log (840,160 events, 1,028 agents), best of three a process, six rounds: 7.31 / 7.38 s.
+  `galaxia actors`' 1,507 cases 717 / 709 s. The model-call replay's per-call medians: Claude Code 390 and 435 ms old
+  (its two runs), 397 new; agy 3.32 and 3.50 / 3.12 s; codex 3.07 and 4.09 / 3.29 s. The contexts: the 476 calls
+  2,241 / 2,237 s, the 60 logged 28.9 / 28.7 s.
+- **The full restart rehearsed** on a scratch home and a scratch checkout with a venv of its own: e22fee97 running
+  under its supervisor (log service, agent service, context pool, the platform, a stub agent in a terminal, a relay in
+  use: codex's hook, a codex stand-in calling through it every 0.5 s), the new commit on the checkout's origin, and
+  full-restart-22.sh started `--detach` from a terminal the supervisor held, its environment an agent's: the restart
+  ended that terminal with everything else and was done in 15 s, the platform down 14 s -- `galaxia stop --all` on
+  the old code, the fast-forward, pip install -e, pnpm install (a fresh checkout has no node_modules), the page and
+  the shipped apps built, `galaxia start` -- then the new supervisor, every service and worker run by a module path in
+  the new tree, events stored (log.db's newest row 201 -> 218), the page answering, the agent it recorded reopened
+  (its terminal echoing), and a relay started on `-m galaxia.agents.execution.model_calls.relay`, codex's calls
+  through it answered 9 of 9. `--check` on the user's home changes nothing, and refuses until main is this batch's.
+- **Tests**: the Python suite as CI runs it, 3,037 tests: all pass but test_platform's CommandTest page test under the
+  load (passing alone, a known one) and WatchTest (FSEvents in the tool's sandbox: failing the same on e22fee97); the
+  context suite, 948: all pass but two of test_antigravity's InstructionsTest, which take pid 12345 for no process --
+  one ran then (passing again); the TypeScript plugins' 46; pyright strict, 0 errors over 156 files; the front end's
+  checks as CI's frontend and desktop jobs run them, 12 of 12.
+- **Again on the final main** (cc59ebb7, after 22.4c's rest): no name of a moved or removed module left but in
+  history's words; tests/test_layers.py, the platform's, the local API's, the agent parts', the harnesses', the
+  `galaxia` command's and app SDK's, the context service's and the policy plugins' tests, 1,201: all pass but one
+  terminal test's wait under the load (passing alone); the context suite, 952 OK; the TypeScript plugins' 46; Chat's
+  backend and panel typechecked, its backend's 39 tests; the page's types generated again, no change; pyright
+  strict, 0 errors over 156 files. cc59ebb7 against this change on the snapshot's clones: 488 read calls of AgentAPI
+  (every group's, 25 agents', 6 channels' heavier reads), 150 MB, byte for byte, and 10 of Chat's views, the same.
+- **Live**: one full restart, full-restart-22.sh (update-platform.sh refuses to cross into this batch and names it):
+  every agent and the supervisor end, and start again on the new code; each agent takes its conversation up again as
+  it is opened or sent a message.
 
 ### Apps: the contract (protocol 1.3)
 
