@@ -9,9 +9,9 @@
 // hidden, avatars); step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests
 // to install); step 15.5: apps/ (the apps' backends, their events, notices, schedules, settings, contributions, own
 // agents, native views, the control routes); step 15.4: home/ (the home assembled, its shared read, patches by topic,
-// home.watch, /api/home, /api/stream); step 15.8: gateway/ (agents' way to the apps' tools: /mcp/<actor>, `galaxia
-// apps`, agapps, what an agent is given at launch). The other parts' calls and routes answer "not here yet"
-// (shared/phases.ts).
+// home.watch, /api/home, /api/stream); step 15.7: docs/ (files shared live, around @galaxia/livedocs' merge; the
+// edit guard's answer); step 15.8: gateway/ (agents' way to the apps' tools: /mcp/<actor>, `galaxia apps`, agapps,
+// what an agent is given at launch). The other parts' calls and routes answer "not here yet" (shared/phases.ts).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -42,6 +42,7 @@ import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
 import { listedWithOnTask } from "./apps/settings.ts";
+import { Docs } from "./docs/service.ts";
 import { Front } from "./front/server.ts";
 import { backendCalls, Gate, systemOf } from "./gate/gate.ts";
 import { pageConnection, panelConnection } from "./gate/connection.ts";
@@ -267,6 +268,9 @@ export async function build(o: {
   );
   reader.rest.shown = () => theHome.shown(); // (an actor a page shows is never put away)
 
+  // docs/: files shared live -- a service no part imports, what it needs of apps/ handed in
+  const docs = new Docs({ apps, agents, now: () => clock.now() });
+
   reader.register(gate, front, agents);
   places.register(gate, front, agents);
   theHome.register(gate, front);
@@ -290,6 +294,7 @@ export async function build(o: {
     },
   });
   gateway.register(front, agents, (url, at) => agents.tell("listed", { url, at }, { key: url }));
+  docs.register(gate, front);
   installer.routes(front);
   installer.follow(() => {
     void front.listenApps(installer.found().apps.keys()); // (an app installed: its port)
@@ -314,6 +319,7 @@ export async function build(o: {
     places,
     homeView: theHome,
     gateway,
+    docs,
   };
 }
 
@@ -484,6 +490,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     await Promise.race([parts.front.close(), new Promise((ok) => setTimeout(ok, 2000))]);
     parts.homeView.close();
     parts.reader.rest.close();
+    parts.docs.close();
     await Promise.race([parts.apps.close(), new Promise((ok) => setTimeout(ok, 20_000))]); // its backends stopped, its writes written
     parts.agents.close();
     parts.log.close();

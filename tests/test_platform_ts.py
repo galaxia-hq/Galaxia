@@ -4,9 +4,9 @@ agent service -- a fake's, then the real agent and log services on a scratch hom
 killed and started again under a feed) in Node's own test runner, their types stripped, as `pnpm --filter
 @galaxia/platform test` runs them but with the home. Skipped where no Node 22 is on PATH, or the front end's workspace is
 not installed (`node build.mjs` installs it). And the conformance suite's scenarios of the parts built so far (step
-15.2's frame: front, gate, link; 15.9's installer; 15.5's apps; 15.4's home; 15.8's gateway) on its bundle, held as the
-Python job's own: every answer the Python server's, but those of a part not here yet (the CI leg python-platform-ts
-runs every part's)."""
+15.2's frame: front, gate, link; 15.9's installer; 15.5's apps; 15.4's home; 15.7's docs; 15.8's gateway) on its
+bundle, held as the Python job's own: every answer the Python server's, but those of a part not here yet (the CI leg
+python-platform-ts runs every part's)."""
 
 import os
 import shutil
@@ -60,7 +60,7 @@ class PlatformTest(unittest.TestCase):
 class FrameConformanceTest(unittest.TestCase):
     """The conformance suite's scenarios of the parts built so far on the TypeScript platform (its bundle: `node
     build.mjs` builds it with the page): the frame's (15.2: front, gate, link), the installer's (15.9), apps/' (15.5),
-    home/'s (15.4) and gateway/'s (15.8)."""
+    home/'s (15.4), docs/' (15.7) and gateway/'s (15.8)."""
 
     def check(self, part: str) -> None:
         from platform_conformance.session import compare, platform_named, run
@@ -91,6 +91,9 @@ class FrameConformanceTest(unittest.TestCase):
 
     def test_home(self):
         self.check("home")
+
+    def test_docs(self):
+        self.check("docs")
 
     def test_gateway(self):
         self.check("gateway")

@@ -116,5 +116,750 @@
     "body": {}
    }
   ]
+ ],
+ "a_change_on_disk_and_a_conflict": [
+  [
+   "typed",
+   {
+    "value": {
+     "dirty": true,
+     "missing": false,
+     "error": "",
+     "changed": null,
+     "saved": null,
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [
+      [
+       7,
+       15
+      ]
+     ],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "the disk's",
+   [
+    true,
+    "ONE\ntwo (typed)\nthree\n"
+   ]
+  ],
+  [
+   "a conflict",
+   {
+    "value": {
+     "dirty": true,
+     "missing": false,
+     "error": "",
+     "changed": "<time>",
+     "saved": null,
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [
+      {
+       "id": "<conflict>",
+       "from": 4,
+       "to": 16,
+       "base": "two\n",
+       "theirs": "TWO\n",
+       "at": "<time>",
+       "since": "<time>",
+       "zone": true,
+       "agent": null,
+       "asked": false
+      }
+     ],
+     "hold": "zone",
+     "asking": false,
+     "zone": [
+      [
+       7,
+       15
+      ]
+     ],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "settled again",
+   {
+    "error": "invalid",
+    "message": "that conflict is settled already"
+   }
+  ],
+  [
+   "a take not one",
+   {
+    "error": "invalid",
+    "message": "take 'half': mine, theirs, both, edited"
+   }
+  ],
+  [
+   "taken as the file's",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": "<time>",
+     "saved": null,
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [
+      [
+       8,
+       8
+      ]
+     ],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "saved",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": "<time>",
+     "saved": "<time>",
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [
+      [
+       8,
+       8
+      ]
+     ],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "the file",
+   "ONE\nTWO\nthree\n"
+  ],
+  [
+   "the zone cleared",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": "<time>",
+     "saved": "<time>",
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [],
+     "marks": []
+    }
+   }
+  ]
+ ],
+ "an_actor_s_change_put_in": [
+  [
+   "viewed, no page",
+   "def f():\n    return 1\n\nx = f()\n"
+  ],
+  [
+   "live",
+   {
+    "value": {
+     "landed": 1,
+     "held": [],
+     "proposed": [],
+     "state": {
+      "dirty": false,
+      "missing": false,
+      "error": "",
+      "changed": null,
+      "saved": null,
+      "pages": 0,
+      "now": "<time>",
+      "conflicts": [],
+      "hold": "zone",
+      "asking": false,
+      "zone": [],
+      "marks": [
+       {
+        "from": 23,
+        "to": 35,
+        "gatherer": "g",
+        "channel": "c1"
+       }
+      ]
+     },
+     "conflicts": []
+    }
+   }
+  ],
+  [
+   "written",
+   "def f():\n    return 1\n\nx = f() + 1\n"
+  ],
+  [
+   "proposed",
+   {
+    "value": {
+     "landed": 0,
+     "held": [],
+     "proposed": 1,
+     "state": {
+      "dirty": false,
+      "missing": false,
+      "error": "",
+      "changed": null,
+      "saved": null,
+      "pages": 0,
+      "now": "<time>",
+      "conflicts": [
+       {
+        "id": "<conflict>",
+        "from": 9,
+        "to": 22,
+        "base": "    return 1\n",
+        "theirs": "    return 2\n",
+        "at": "<time>",
+        "since": "<time>",
+        "zone": false,
+        "agent": {
+         "gatherer": "g",
+         "channel": "c1",
+         "via": "conformance",
+         "put": true,
+         "why": "approve"
+        },
+        "asked": false
+       }
+      ],
+      "hold": "zone",
+      "asking": false,
+      "zone": [],
+      "marks": [
+       {
+        "from": 23,
+        "to": 35,
+        "gatherer": "g",
+        "channel": "c1"
+       }
+      ]
+     },
+     "conflicts": []
+    }
+   }
+  ],
+  [
+   "its own view",
+   {
+    "value": "def f():\n    return 2\n\nx = f() + 1\n"
+   }
+  ],
+  [
+   "another's",
+   {
+    "value": "def f():\n    return 1\n\nx = f() + 1\n"
+   }
+  ],
+  [
+   "not yet written",
+   "def f():\n    return 1\n\nx = f() + 1\n"
+  ],
+  [
+   "accepted",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": null,
+     "saved": null,
+     "pages": 0,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [],
+     "marks": [
+      {
+       "from": 23,
+       "to": 35,
+       "gatherer": "g",
+       "channel": "c1"
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "written again",
+   "def f():\n    return 2\n\nx = f() + 1\n"
+  ],
+  [
+   "how not one",
+   {
+    "error": "invalid",
+    "message": "how 'sometimes': live, propose"
+   }
+  ],
+  [
+   "by nobody",
+   {
+    "error": "invalid",
+    "message": "who is changing it? (by: {channel, ...})"
+   }
+  ],
+  [
+   "from what changed since",
+   {
+    "error": "invalid",
+    "message": "the file changed where you are changing it, since you read it: read it again"
+   }
+  ]
+ ],
+ "a_page_that_asks": [
+  [
+   "held so",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": null,
+     "saved": null,
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "ask",
+     "asking": true,
+     "zone": [],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "a hold not one",
+   {
+    "error": "invalid",
+    "message": "hold 'sometimes': never, zone, ask"
+   }
+  ],
+  [
+   "asked",
+   {
+    "value": {
+     "dirty": true,
+     "missing": false,
+     "error": "",
+     "changed": "<time>",
+     "saved": null,
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [
+      {
+       "id": "<conflict>",
+       "from": 6,
+       "to": 11,
+       "base": "beta\n",
+       "theirs": "BETA\n",
+       "at": "<time>",
+       "since": "<time>",
+       "zone": false,
+       "agent": null,
+       "asked": true
+      }
+     ],
+     "hold": "ask",
+     "asking": true,
+     "zone": [],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "rejected",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": "<time>",
+     "saved": null,
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "ask",
+     "asking": true,
+     "zone": [],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "written back",
+   "alpha\nbeta\n"
+  ]
+ ],
+ "the_folders": [
+  [
+   "about text",
+   {
+    "value": {
+     "path": "<work>/e.md",
+     "real": "<work>/e.md",
+     "name": "e.md",
+     "kind": "text",
+     "type": "text/plain; charset=utf-8",
+     "size": 4,
+     "mtime": "<time>",
+     "text": true,
+     "max": 2000000
+    }
+   }
+  ],
+  [
+   "about a picture",
+   {
+    "value": {
+     "path": "<work>/pics/p.png",
+     "real": "<work>/pics/p.png",
+     "name": "p.png",
+     "kind": "image",
+     "type": "image/png",
+     "size": 48,
+     "mtime": "<time>",
+     "text": false,
+     "max": 2000000
+    }
+   }
+  ],
+  [
+   "about nothing",
+   {
+    "error": "invalid",
+    "message": "<work>/none.md does not exist"
+   }
+  ],
+  [
+   "a new file",
+   {
+    "value": {
+     "path": "<work>/new/n.txt",
+     "dir": false
+    }
+   }
+  ],
+  [
+   "a new folder",
+   {
+    "value": {
+     "path": "<work>/made",
+     "dir": true
+    }
+   }
+  ],
+  [
+   "where one is",
+   {
+    "error": "invalid",
+    "message": "e.md already exists"
+   }
+  ],
+  [
+   "no name",
+   {
+    "error": "invalid",
+    "message": "give it a name"
+   }
+  ],
+  [
+   "Go to file",
+   {
+    "value": {
+     "dir": "<work>",
+     "files": [
+      "a.txt",
+      "b.txt",
+      "c.py",
+      "d.txt",
+      "e.md",
+      "new/n.txt",
+      "pics/p.png"
+     ],
+     "more": false,
+     "git": false
+    }
+   }
+  ],
+  [
+   "Go to file of a file",
+   {
+    "error": "invalid",
+    "message": "<work>/e.md is not a directory"
+   }
+  ],
+  [
+   "a listing in a window",
+   {
+    "value": {
+     "dir": "<work>",
+     "entries": [
+      {
+       "name": "made",
+       "dir": true,
+       "size": 64,
+       "mtime": "<time>",
+       "pages": 0,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      },
+      {
+       "name": "new",
+       "dir": true,
+       "size": 96,
+       "mtime": "<time>",
+       "pages": 0,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      },
+      {
+       "name": "pics",
+       "dir": true,
+       "size": 96,
+       "mtime": "<time>",
+       "pages": 0,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      },
+      {
+       "name": "a.txt",
+       "dir": false,
+       "size": 6,
+       "mtime": "<time>",
+       "pages": 2,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      },
+      {
+       "name": "b.txt",
+       "dir": false,
+       "size": 14,
+       "mtime": "<time>",
+       "pages": 1,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      },
+      {
+       "name": "c.py",
+       "dir": false,
+       "size": 35,
+       "mtime": "<time>",
+       "pages": 0,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      },
+      {
+       "name": "d.txt",
+       "dir": false,
+       "size": 11,
+       "mtime": "<time>",
+       "pages": 1,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      },
+      {
+       "name": "e.md",
+       "dir": false,
+       "size": 4,
+       "mtime": "<time>",
+       "pages": 0,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      }
+     ],
+     "more": false,
+     "now": "<time>",
+     "user": "sep",
+     "home": "/Users/sep"
+    }
+   }
+  ],
+  [
+   "a listing of a file",
+   {
+    "error": "invalid",
+    "message": "<work>/e.md is not a directory"
+   }
+  ],
+  [
+   "branches",
+   {
+    "value": []
+   }
+  ],
+  [
+   "approved",
+   {
+    "error": "not_found",
+    "message": "no actor works on a branch of its own: agent branches were removed"
+   }
+  ],
+  [
+   "not open",
+   {
+    "error": "invalid",
+    "message": "<work>/e.md is not open. Open it again."
+   }
+  ],
+  [
+   "not open, an edit",
+   {
+    "error": "invalid",
+    "message": "<work>/e.md is not open. Open it again."
+   }
+  ],
+  [
+   "writers",
+   {
+    "value": {}
+   }
+  ],
+  [
+   "changes",
+   {
+    "value": {
+     "path": "<work>/e.md",
+     "changes": [],
+     "home": "/Users/sep"
+    }
+   }
+  ]
+ ],
+ "the_guard_of_an_attached_app": [
+  [
+   "a .scribe",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "deny": "desk.scribe is the desk's: change it with scribe_write"
+    }
+   }
+  ],
+  [
+   "another",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {}
+   }
+  ],
+  [
+   "not attached",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {}
+   }
+  ],
+  [
+   "no channel",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ],
+  [
+   "not an object",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "a JSON object, please"
+    }
+   }
+  ],
+  [
+   "changes, no path",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ],
+  [
+   "changes, no number",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ],
+  [
+   "changes",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "path": "/x",
+     "changes": [],
+     "home": "/Users/sep"
+    }
+   }
+  ]
  ]
 }

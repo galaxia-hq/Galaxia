@@ -4,7 +4,57 @@ api/apps.py's /api/apps/guard; Shelf, the test app that asks `docs`).
 
 Rules held: docs.listing and docs.about of a folder; docs.open's first item (`init`: the file's text as a document);
 an edit from one editor reaching another's stream; docs.state; docs.save writing the file; a file outside the
-instance's folders refused; the guard's answer for an agent attached to no app that refuses (none)."""
+instance's folders refused; the guard's answer for an agent attached to no app that refuses (none). Added with the
+TypeScript platform's docs/ (step 15.7): the file's change on disk merged around a page's edit and sent as the
+disk's, a change to the page's own line a conflict (the pages' lines kept; the file's beside them) settled as the
+file's, the zone, a save; an actor's change put in live (its lines in at once, marked, written) and proposed (held,
+in its own view, accepted and written), the refusals of a put; a page that asks about every change ("ask"), Reject
+writing its lines back; what a file is (about), a new file and folder, Go to file's list, a listing's writers and
+`since`, branches none and refused; the guard of an attached app that asks `edit_guard` (Scribe), and the guard's and
+/api/files/changes' refusals as FastAPI answered them."""
+
+import os
+import time
+
+
+def _write(path, text):
+    with open(path, "w") as fh:
+        fh.write(text)
+
+
+def _read(path):
+    with open(path) as fh:
+        return fh.read()
+
+
+def _page(p, stream):
+    """A page's copy of the document, from its stream's init (pycrdt: the update format the browser's Yjs shares)."""
+    from pycrdt import Doc, Text
+    doc = Doc()
+    doc.apply_update(p.item(stream, "init")["update"])
+    return doc, doc.get("text", type=Text)
+
+
+def _state(got):
+    """A state with its conflicts' ids put aside (each 12 random hexadecimal digits: not always one normalise.py
+    knows)."""
+    v = got.get("value") if isinstance(got, dict) else None
+    if isinstance(v, dict):
+        v = {**v, "conflicts": [{**c, "id": "<conflict>"} for c in v.get("conflicts") or []]}
+        if isinstance(v.get("state"), dict):
+            v["state"] = _state({"value": v["state"]})["value"]
+        return {**got, "value": v}
+    return got
+
+
+def _until(s, p, path, root, ok, wait=10.0):
+    """docs.state, asked again until `ok` of its answer holds (the platform looks at the file every 0.4 s)."""
+    deadline = time.time() + wait
+    while True:
+        got = p.call("docs.state", {"path": path, "root": root})
+        if ok(got.get("value") or {}) or time.time() > deadline:
+            return got
+        time.sleep(0.05)
 
 
 def scenario_a_file_shared_live(s):
@@ -34,3 +84,132 @@ def scenario_the_edit_guard(s):
     """/api/apps/guard: an agent attached to no app that refuses: nothing said."""
     s.http("POST", "/api/apps/guard?gatherer=g&channel=c1", {"path": s.work + "/a.txt"})
     s.http("POST", "/api/apps/guard?gatherer=g&channel=c1", {}, label="no path")
+
+
+def scenario_a_change_on_disk_and_a_conflict(s):
+    """A page types; the file changes on disk on another line (merged in, sent as the disk's), then on the page's own
+    line (a conflict: the pages' lines kept, the file's beside them); settled as the file's; saved."""
+    path, root = os.path.join(s.work, "b.txt"), s.work
+    _write(path, "one\ntwo\nthree\n")
+    inst = s.d.open("shelf", "g", s.work)
+    p = s.panel("shelf", inst)
+    sid = p.call("docs.open", {"path": path, "root": root, "client": 7})["stream"]
+    doc, text = _page(p, sid)
+    before = doc.get_state()
+    text.insert(len("one\ntwo"), " (typed)")
+    s.saw("typed", _state(p.call("docs.edit", {"path": path, "root": root, "update": doc.get_update(before)})))
+    _write(path, "ONE\ntwo\nthree\n")                            # another line: merged in
+    got = p.item(sid, "update")
+    doc.apply_update(got["update"])
+    s.saw("the disk's", [got.get("disk"), str(text)])
+    time.sleep(0.5)
+    _write(path, "ONE\nTWO\nthree\n")                            # the page's own line: a conflict
+    got = _until(s, p, path, root, lambda v: v.get("conflicts"))
+    s.saw("a conflict", _state(got))
+    cid = got["value"]["conflicts"][0]["id"]
+    s.saw("settled again", p.call("docs.settle", {"path": path, "root": root, "conflict": "nothing", "take": "mine"}))
+    s.saw("a take not one", p.call("docs.settle", {"path": path, "root": root, "conflict": cid, "take": "half"}))
+    s.saw("taken as the file's", _state(p.call("docs.settle", {"path": path, "root": root, "conflict": cid,
+                                                             "take": "theirs"})))
+    s.saw("saved", _state(p.call("docs.save", {"path": path, "root": root})))
+    s.saw("the file", _read(path))
+    s.saw("the zone cleared", _state(p.call("docs.clear_zone", {"path": path, "root": root})))
+
+
+def scenario_an_actor_s_change_put_in(s):
+    """An actor's change through an app: live (in at once, marked in its hue, written), proposed (held, in its own
+    view alone, accepted and written); a put's refusals."""
+    path, root = os.path.join(s.work, "c.py"), s.work
+    _write(path, "def f():\n    return 1\n\nx = f()\n")
+    inst = s.d.open("shelf", "g", s.work)
+    p = s.panel("shelf", inst)
+    by = {"gatherer": "g", "channel": "c1", "via": "conformance"}
+    seen = p.call("docs.view", {"path": path, "root": root})["value"]
+    s.saw("viewed, no page", seen)
+    s.saw("live", _state(p.call("docs.put", {"path": path, "root": root, "seen": seen,
+                                             "wanted": seen.replace("x = f()", "x = f() + 1"), "by": by,
+                                             "how": "live"})))
+    s.saw("written", _read(path))
+    seen = p.call("docs.view", {"path": path, "root": root, "channel": "c1"})["value"]
+    got = p.call("docs.put", {"path": path, "root": root, "seen": seen,
+                              "wanted": seen.replace("return 1", "return 2"), "by": by, "how": "propose"})
+    proposed = got["value"]["proposed"]
+    s.saw("proposed", {**_state(got), "value": {**_state(got)["value"], "proposed": len(proposed)}})
+    s.saw("its own view", p.call("docs.view", {"path": path, "root": root, "channel": "c1"}))
+    s.saw("another's", p.call("docs.view", {"path": path, "root": root, "channel": "c2"}))
+    s.saw("not yet written", _read(path))
+    s.saw("accepted", _state(p.call("docs.settle", {"path": path, "root": root, "conflict": proposed[0],
+                                                    "take": "theirs"})))
+    s.saw("written again", _read(path))
+    s.saw("how not one", p.call("docs.put", {"path": path, "root": root, "seen": seen, "wanted": seen, "by": by,
+                                             "how": "sometimes"}))
+    s.saw("by nobody", p.call("docs.put", {"path": path, "root": root, "seen": seen, "wanted": seen, "by": {},
+                                           "how": "live"}))
+    stale = "def f():\n    return 9\n\nx = f() + 1\n"
+    s.saw("from what changed since", p.call("docs.put", {"path": path, "root": root, "seen": stale,
+                                                         "wanted": stale.replace("return 9", "return 8"), "by": by,
+                                                         "how": "live"}))
+
+
+def scenario_a_page_that_asks(s):
+    """A page holding the file "ask": each change on disk asked about, not merged in; Reject (mine) writes the page's
+    lines back over the file's; a hold not one refused."""
+    path, root = os.path.join(s.work, "d.txt"), s.work
+    _write(path, "alpha\nbeta\n")
+    inst = s.d.open("shelf", "g", s.work)
+    p = s.panel("shelf", inst)
+    sid = p.call("docs.open", {"path": path, "root": root, "client": 9, "hold": "ask"})["stream"]
+    _page(p, sid)
+    s.saw("held so", _state(p.call("docs.hold", {"path": path, "root": root, "how": "ask"})))
+    s.saw("a hold not one", p.call("docs.hold", {"path": path, "root": root, "how": "sometimes"}))
+    _write(path, "alpha\nBETA\n")
+    got = _until(s, p, path, root, lambda v: v.get("conflicts"))
+    s.saw("asked", _state(got))
+    cid = got["value"]["conflicts"][0]["id"]
+    s.saw("rejected", _state(p.call("docs.settle", {"path": path, "root": root, "conflict": cid, "take": "mine"})))
+    s.saw("written back", _read(path))
+
+
+def scenario_the_folders(s):
+    """What a file is; a new file and folder, and one where one is; Go to file's list; a listing with its writers and a
+    window; branches none, approve refused; a file not open; writers of the folders; what an actor changed of a file
+    (Chat's backend's)."""
+    root = s.work
+    os.makedirs(os.path.join(root, "pics"), exist_ok=True)
+    with open(os.path.join(root, "pics", "p.png"), "wb") as fh:
+        fh.write(b"\x89PNG\r\n\x1a\n" + bytes(range(40)))
+    _write(os.path.join(root, "e.md"), "# e\n")
+    inst = s.d.open("shelf", "g", s.work)
+    p = s.panel("shelf", inst)
+    s.saw("about text", p.call("docs.about", {"path": os.path.join(root, "e.md"), "root": root}))
+    s.saw("about a picture", p.call("docs.about", {"path": os.path.join(root, "pics", "p.png"), "root": root}))
+    s.saw("about nothing", p.call("docs.about", {"path": os.path.join(root, "none.md"), "root": root}))
+    s.saw("a new file", p.call("docs.create", {"path": os.path.join(root, "new", "n.txt"), "root": root}))
+    s.saw("a new folder", p.call("docs.create", {"path": os.path.join(root, "made"), "root": root, "folder": True}))
+    s.saw("where one is", p.call("docs.create", {"path": os.path.join(root, "e.md"), "root": root}))
+    s.saw("no name", p.call("docs.create", {"path": root + "/..", "root": root}))
+    s.saw("Go to file", p.call("docs.files", {"dir": root, "root": root}))
+    s.saw("Go to file of a file", p.call("docs.files", {"dir": os.path.join(root, "e.md"), "root": root}))
+    s.saw("a listing in a window", p.call("docs.listing", {"dir": root, "root": root, "since": time.time() - 60}))
+    s.saw("a listing of a file", p.call("docs.listing", {"dir": os.path.join(root, "e.md"), "root": root}))
+    s.saw("branches", p.call("docs.branches", {"root": root}))
+    s.saw("approved", p.call("docs.approve", {"session": "x", "on": True}))
+    s.saw("not open", p.call("docs.state", {"path": os.path.join(root, "e.md"), "root": root}))
+    s.saw("not open, an edit", p.call("docs.edit", {"path": os.path.join(root, "e.md"), "root": root,
+                                                     "update": b"\x00\x00"}))
+    s.saw("writers", p.call("docs.writers", {"dirs": [root], "since": 0}))
+    s.saw("changes", p.call("docs.changes", {"channel": "c1", "path": os.path.join(root, "e.md"), "since": 0}))
+
+
+def scenario_the_guard_of_an_attached_app(s):
+    """Scribe (`edit_guard`) attached to c1: its .scribe files denied to c1's own edit tools, others let be; the
+    guard's and /api/files/changes' refusals as FastAPI answered them."""
+    s.d.open("scribe", "g", channel="c1")
+    s.http("POST", "/api/apps/guard?gatherer=g&channel=c1", {"path": s.work + "/desk.scribe"}, label="a .scribe")
+    s.http("POST", "/api/apps/guard?gatherer=g&channel=c1", {"path": s.work + "/a.txt"}, label="another")
+    s.http("POST", "/api/apps/guard?gatherer=g&channel=c2", {"path": s.work + "/desk.scribe"}, label="not attached")
+    s.http("POST", "/api/apps/guard?gatherer=g", {"path": s.work + "/a.txt"}, label="no channel")
+    s.http("POST", "/api/apps/guard?gatherer=g&channel=c1", b"[1]", label="not an object")
+    s.http("GET", "/api/files/changes?gatherer=g&channel=c1", label="changes, no path")
+    s.http("GET", "/api/files/changes?gatherer=g&channel=c1&path=/x&since=soon", label="changes, no number")
+    s.http("GET", "/api/files/changes?gatherer=g&channel=c1&path=/x&since=0", label="changes")

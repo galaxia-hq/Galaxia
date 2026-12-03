@@ -2,7 +2,8 @@
 //   1. a part imports protocols/, the shared modules and libraries -- never another part; main.ts alone imports parts
 //   2. only link/ imports the generated clients of agent_api.json and log.json (and utils/rpc's client.ts under them)
 //   3. only front/ imports node:http and ws; only apps/ and installer/ start processes (main.ts, the process's own
-//      start, may run the page's build)
+//      start, may run the page's build; docs/, git's list of a folder's files for Go to file, as livedocs.py's
+//      `file_list` asked it)
 //   6. no part imports docs/ or gateway/ (rule 1 holds it: no part imports any other)
 // protocols/ and shared/ import no part either. A module's imports are read from its text: `import ... from "x"`,
 // `export ... from "x"`, `import("x")`.
@@ -73,7 +74,7 @@ export function broken(src = SRC): string[] {
       }
       if (["node:http", "http", "node:https", "ws"].includes(spec) && at !== "front")
         out.push(`${rel}: imports ${spec} (front/ alone speaks HTTP and WebSockets)`);
-      if (["node:child_process", "child_process"].includes(spec) && !["apps", "installer", "main"].includes(at))
+      if (["node:child_process", "child_process"].includes(spec) && !["apps", "installer", "main", "docs"].includes(at))
         out.push(`${rel}: imports ${spec} (apps/ and installer/ alone start processes)`);
     }
     if (at === "?") out.push(`${rel}: a module outside the parts, protocols/, shared/ and main.ts`);
