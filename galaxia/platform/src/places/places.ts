@@ -22,7 +22,7 @@ import { AppError } from "../protocols/gate.ts";
 import type { Req, Routes } from "../protocols/http.ts";
 import type { InstalledApps } from "../protocols/installer.ts";
 import type { AgentCalls, Callbacks } from "../protocols/link.ts";
-import type { Places as Offered } from "../protocols/places.ts";
+import type { AppsHost, Places as Offered } from "../protocols/places.ts";
 import type { Reader } from "../protocols/reader.ts";
 import type { Changes } from "../shared/changes.ts";
 import { answer, HttpError, jsonBody } from "../shared/http.ts";
@@ -42,9 +42,11 @@ import { InGroups } from "./folders/in_groups.ts";
 import { Kept } from "./folders/kept.ts";
 import { Manage } from "./folders/manage.ts";
 import { OfGroups } from "./folders/of_groups.ts";
-import type { Host, OwnAgents } from "./host.ts";
+import type { OwnAgents } from "./host.ts";
+import { Instances } from "./instances.ts";
 import { Lock } from "./lock.ts";
-import { OwnAgentsRead } from "./own_agents.ts";
+import { noApps } from "./no_apps.ts";
+import { Answers as InstanceAnswers } from "./open.ts";
 import { TaskLinks } from "./task_links.ts";
 import { Tasks } from "./tasks.ts";
 import { CoordinatorOver, Titles } from "./titles.ts";
@@ -70,8 +72,9 @@ export class Places implements Offered {
   readonly links: TaskLinks;
   readonly application: Application;
   readonly own: OwnAgents;
-  /** the apps' instances (instances.ts): none until a host is handed in */
-  host: Host | null = null;
+  /** the apps' instances and the agents attached to them (instances.ts) */
+  readonly instances: Instances;
+  readonly instanceAnswers: InstanceAnswers;
   private changesBus: Changes;
   private now: () => number;
 
@@ -98,10 +101,27 @@ export class Places implements Offered {
     this.coordinators = new Coordinators(this.agents, this.inGroups, this.ofGroups, this.titlesKept, this.over);
     this.groups = new Groups(this.agents, this.kept, this.inGroups, this.ofGroups, this.over);
     this.whole = new Whole(new Lock());
-    this.own = o.own ?? new OwnAgentsRead(o.store);
-    const hostNow = () => this.host;
-    this.access = new Access(hostNow, this.tasksKept, this.agents);
     this.policy = new AppPolicy(o.settingsFile);
+    this.instances = new Instances(o.store, this.agents, noApps(o.installed, o.store, this.policy), {
+      loaded: (g) => this.links.onLoad(g),
+      changed: (g) => this.access.settle(g),
+      told: (g) => this.changesBus.ring(g, "list"),
+      attachable: (g, c) => this.links.attachable(g, c),
+    });
+    this.instances.firstPartyOf = (name) => {
+      const m = o.installed.found().apps.get(name);
+      return !!m && o.installed.firstParty(m);
+    };
+    const own = () => this.instances.apps.ownAgents;
+    this.own = o.own ?? {
+      every: () => own().every(),
+      of: (a) => own().of(a),
+      ofInstance: (i) => own().ofInstance(i),
+      put: (a, app, i) => own().put(a, app, i),
+      forget: (a) => own().forget(a),
+    };
+    const hostNow = () => this.instances;
+    this.access = new Access(hostNow, this.tasksKept, this.agents);
     this.links = new TaskLinks(hostNow, this.tasksKept, this.access, this.policy, this.agents, ring);
     this.folderCalls = new FolderCalls({
       agents: this.agents,
@@ -151,6 +171,19 @@ export class Places implements Offered {
       own: this.own,
       installed: o.installed,
     });
+    this.instanceAnswers = new InstanceAnswers({
+      instances: this.instances,
+      links: this.links,
+      access: this.access,
+      tasks: this.tasksKept,
+      policy: this.policy,
+      now: o.now,
+    });
+  }
+
+  /** apps/' Host in place of `noApps` (main.ts, once apps/ is built): its backends, its records, its own agents. */
+  useApps(apps: AppsHost): void {
+    this.instances.apps = apps;
   }
 
   /** Every open page's list told to read the home again (the Python server's lists_changed). */
@@ -316,6 +349,7 @@ export class Places implements Offered {
       PART,
     );
     this.application.register(callbacks);
+    this.instanceAnswers.register(gate, routes);
   }
 }
 

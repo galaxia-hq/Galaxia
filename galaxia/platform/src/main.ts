@@ -99,6 +99,7 @@ export async function build(o: {
     settingsFile: home.settingsFile,
     now: () => clock.now(),
   });
+  gate.instances = places.instanceAnswers.gateInstances(); // the instance a call names: places/'s
   const principal = (app: string, instanced: boolean): Principal | null => {
     const m = installer.found().apps.get(app);
     if (!m) return null;

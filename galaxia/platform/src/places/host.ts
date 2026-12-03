@@ -3,16 +3,8 @@
 // where no app runs (the Python code's `host is None`: a task of actors alone, nothing attached).
 import type { Manifest } from "@galaxia/protocol";
 
-/** An app's instance, as the host keeps it (app_backend.py's Instance). */
-export type Instance = {
-  id: string;
-  app: string;
-  gatherer: string;
-  folder: string | null;
-  title: string;
-  data: Record<string, unknown>;
-  name: string;
-};
+export type { Instance } from "../protocols/places.ts";
+import type { Instance } from "../protocols/places.ts";
 
 /** An app as access reads it: its manifest's `access` ("task" | "group"), `on_task`, label, name, `instances`. */
 export type AppSeen = Pick<Manifest, "name" | "label" | "access" | "on_task" | "instances">;

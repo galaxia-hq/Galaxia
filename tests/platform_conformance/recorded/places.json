@@ -555,6 +555,1443 @@
    ]
   ]
  ],
+ "a_folder_closed_and_reopened": [
+  [
+   "folders.close",
+   {
+    "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": "<time>"
+        }
+       ],
+       "filed": {
+        "c1": 2
+       }
+      }
+     },
+     "left": [
+      {
+       "channel": "c1",
+       "why": "the platform isn't running it"
+      }
+     ],
+     "saved": {}
+    }
+   }
+  ],
+  [
+   "folders.reopen",
+   {
+    "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c1": 2
+       }
+      }
+     }
+    }
+   }
+  ],
+  [
+   "no such folder",
+   {
+    "error": "refused",
+    "message": "no folder 999 in g"
+   }
+  ],
+  [
+   "no group named",
+   {
+    "error": "invalid",
+    "message": "folders.close: group is required"
+   }
+  ]
+ ],
+ "galaxia_actors_of_an_actor": [
+  [
+   "POST /api/actors/folder",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "folders": [
+      {
+       "name": "Drafts",
+       "path": "Drafts",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "Week 1",
+         "path": "Drafts/Week 1",
+         "actors": [],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
+       "name": "Notes",
+       "path": "Notes",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Plots",
+       "path": "Plots",
+       "actors": [
+        {
+         "saved": false,
+         "folder": "Plots",
+         "id": "c1",
+         "channel": "c1",
+         "name": null,
+         "status": "idle",
+         "harness": "codex",
+         "cwd": null,
+         "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+         "recap": null,
+         "last": "<time>",
+         "you": true,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      }
+     ],
+     "actors": [],
+     "closed": 0,
+     "gatherer": "g",
+     "done": "new",
+     "name": "Drafts/Week 1"
+    }
+   }
+  ],
+  [
+   "POST /api/actors/move",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "actors": [
+      {
+       "saved": false,
+       "folder": "Drafts",
+       "id": "c1",
+       "channel": "c1",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": null,
+       "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "g"
+      }
+     ],
+     "folder": "Drafts"
+    }
+   }
+  ],
+  [
+   "POST /api/actors/save",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "actor": {
+      "saved": true,
+      "folder": "Drafts/Week 2",
+      "id": "c1",
+      "channel": "c1",
+      "name": null,
+      "status": "idle",
+      "harness": "codex",
+      "cwd": null,
+      "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+      "recap": null,
+      "last": "<time>",
+      "you": true,
+      "gatherer_agent": false,
+      "group": "g"
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/actors/unsave",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "actor": {
+      "saved": false,
+      "folder": "Drafts/Week 2",
+      "id": "c1",
+      "channel": "c1",
+      "name": null,
+      "status": "idle",
+      "harness": "codex",
+      "cwd": null,
+      "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+      "recap": null,
+      "last": "<time>",
+      "you": true,
+      "gatherer_agent": false,
+      "group": "g"
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/actors/folder",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "folders": [
+      {
+       "name": "Drafts",
+       "path": "Drafts",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "Week 2",
+         "path": "Drafts/Week 2",
+         "actors": [
+          {
+           "saved": false,
+           "folder": "Drafts/Week 2",
+           "id": "c1",
+           "channel": "c1",
+           "name": null,
+           "status": "idle",
+           "harness": "codex",
+           "cwd": null,
+           "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+           "recap": null,
+           "last": "<time>",
+           "you": true,
+           "gatherer_agent": false,
+           "group": "g"
+          }
+         ],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        },
+        {
+         "name": "Week one",
+         "path": "Drafts/Week one",
+         "actors": [],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
+       "name": "Notes",
+       "path": "Notes",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Plots",
+       "path": "Plots",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      }
+     ],
+     "actors": [],
+     "closed": 0,
+     "gatherer": "g",
+     "done": "rename",
+     "name": "Drafts/Week 1",
+     "to": "Week one"
+    }
+   }
+  ],
+  [
+   "POST /api/actors/folder",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "folders": [
+      {
+       "name": "Drafts",
+       "path": "Drafts",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "Week 2",
+         "path": "Drafts/Week 2",
+         "actors": [
+          {
+           "saved": false,
+           "folder": "Drafts/Week 2",
+           "id": "c1",
+           "channel": "c1",
+           "name": null,
+           "status": "idle",
+           "harness": "codex",
+           "cwd": null,
+           "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+           "recap": null,
+           "last": "<time>",
+           "you": true,
+           "gatherer_agent": false,
+           "group": "g"
+          }
+         ],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
+       "name": "Notes",
+       "path": "Notes",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Plots",
+       "path": "Plots",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Week one",
+       "path": "Week one",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      }
+     ],
+     "actors": [],
+     "closed": 0,
+     "gatherer": "g",
+     "done": "move",
+     "name": "Drafts/Week one",
+     "to": null
+    }
+   }
+  ],
+  [
+   "POST /api/actors/folder",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "folders": [
+      {
+       "name": "Drafts",
+       "path": "Drafts",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "Week 2",
+         "path": "Drafts/Week 2",
+         "actors": [
+          {
+           "saved": false,
+           "folder": "Drafts/Week 2",
+           "id": "c1",
+           "channel": "c1",
+           "name": null,
+           "status": "idle",
+           "harness": "codex",
+           "cwd": null,
+           "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+           "recap": null,
+           "last": "<time>",
+           "you": true,
+           "gatherer_agent": false,
+           "group": "g"
+          }
+         ],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
+       "name": "Notes",
+       "path": "Notes",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Plots",
+       "path": "Plots",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      }
+     ],
+     "actors": [],
+     "closed": 0,
+     "gatherer": "g",
+     "done": "delete",
+     "name": "Week one"
+    }
+   }
+  ],
+  [
+   "the folders after",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "folders": [
+      {
+       "name": "Drafts",
+       "path": "Drafts",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "Week 2",
+         "path": "Drafts/Week 2",
+         "actors": [
+          {
+           "saved": false,
+           "folder": "Drafts/Week 2",
+           "id": "c1",
+           "channel": "c1",
+           "name": null,
+           "status": "idle",
+           "harness": "codex",
+           "cwd": null,
+           "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+           "recap": null,
+           "last": "<time>",
+           "you": true,
+           "gatherer_agent": false,
+           "group": "g"
+          }
+         ],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
+       "name": "Notes",
+       "path": "Notes",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Plots",
+       "path": "Plots",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      }
+     ],
+     "actors": [],
+     "closed": 0,
+     "gatherer": "g"
+    }
+   }
+  ],
+  [
+   "no such do",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "`galaxia actors folder` new, rename, move, split or delete?"
+    }
+   }
+  ],
+  [
+   "no such folder",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "no folder \"Nowhere\" in g"
+    }
+   }
+  ],
+  [
+   "made on the way",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "actors": [
+      {
+       "saved": false,
+       "folder": "a/b",
+       "id": "c1",
+       "channel": "c1",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": null,
+       "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "g"
+      }
+     ],
+     "folder": "a/b"
+    }
+   }
+  ]
+ ],
+ "a_task_moves_with_its_actors": [
+  [
+   "groups.move",
+   {
+    "value": {
+     "moved": {
+      "actors": [
+       "c1"
+      ],
+      "apps": [],
+      "joined": {},
+      "from": "g",
+      "to": "Other"
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "tasks": {}
+    }
+   }
+  ],
+  [
+   "tasks.add",
+   {
+    "value": {
+     "tasks": {
+      "Other": {
+       "tasks": [
+        {
+         "id": 2,
+         "name": "Pair"
+        }
+       ],
+       "tasked": {
+        "c2": 2,
+        "c1": 2
+       }
+      }
+     },
+     "now": "<time>",
+     "task": 2,
+     "attached": {}
+    }
+   }
+  ],
+  [
+   "groups.move",
+   {
+    "value": {
+     "moved": {
+      "actors": [
+       "c1",
+       "c2"
+      ],
+      "apps": [],
+      "joined": {},
+      "from": "Other",
+      "to": "g"
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 2,
+         "name": "Pair"
+        }
+       ],
+       "tasked": {
+        "c2": 2,
+        "c1": 2
+       }
+      }
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/tasks",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 2,
+         "name": "Pair, moved"
+        }
+       ],
+       "tasked": {
+        "c2": 2,
+        "c1": 2
+       }
+      }
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "tasks.out",
+   {
+    "value": {
+     "tasks": {},
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "no item to add",
+   {
+    "error": "invalid",
+    "message": "which actors or apps? `to`, one, and `items`, those to put in its task"
+   }
+  ]
+ ],
+ "groups_split_placed_and_merged": [
+  [
+   "folders.create",
+   {
+    "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 9,
+         "parent": null,
+         "name": "Side",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "made": 9
+    }
+   }
+  ],
+  [
+   "folders.file",
+   {
+    "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 9,
+         "parent": null,
+         "name": "Side",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c2": 9
+       }
+      }
+     }
+    }
+   }
+  ],
+  [
+   "groups.split",
+   {
+    "value": {
+     "split": {
+      "group": "Side",
+      "actors": [
+       "c2"
+      ],
+      "apps": [],
+      "from": "g"
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     }
+    }
+   }
+  ],
+  [
+   "groups.place",
+   {
+    "value": {
+     "placed": {
+      "group": "Side",
+      "in": "g",
+      "folder": null
+     },
+     "places": {
+      "Side": {
+       "in": "g",
+       "folder": null
+      }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 1,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 1
+      }
+     }
+    }
+   }
+  ],
+  [
+   "groups.merge_plan",
+   {
+    "value": {
+     "from": "Side",
+     "to": "g",
+     "into": null,
+     "folder": "Side",
+     "actors": 1,
+     "before": {
+      "Side": 1,
+      "g": 1
+     },
+     "apps": []
+    }
+   }
+  ],
+  [
+   "groups.merge",
+   {
+    "value": {
+     "merged": {
+      "group": "g",
+      "folder": 10,
+      "name": "Side",
+      "actors": [
+       "c2"
+      ],
+      "apps": [],
+      "joined": {},
+      "from": "Side"
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 10,
+         "parent": null,
+         "name": "Side",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c2": 10
+       }
+      }
+     },
+     "tasks": {}
+    }
+   }
+  ],
+  [
+   "folders.create",
+   {
+    "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 11,
+         "parent": null,
+         "name": "Own",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 10,
+         "parent": null,
+         "name": "Side",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c2": 10
+       }
+      }
+     },
+     "made": 11
+    }
+   }
+  ],
+  [
+   "folders.file",
+   {
+    "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 11,
+         "parent": null,
+         "name": "Own",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 10,
+         "parent": null,
+         "name": "Side",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c2": 10,
+        "c1": 11
+       }
+      }
+     }
+    }
+   }
+  ],
+  [
+   "groups.own",
+   {
+    "value": {
+     "own": {
+      "group": "Own",
+      "actors": [
+       "c1"
+      ],
+      "apps": [],
+      "from": "g",
+      "in": "g",
+      "folder": null
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 10,
+         "parent": null,
+         "name": "Side",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c2": 10
+       }
+      }
+     },
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "places": {
+      "Own": {
+       "in": "g",
+       "folder": null
+      }
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/groups/manage",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "said": [
+      "Own becomes a folder of Lab work again, named Own, in Lab work; the group itself goes from the list.",
+      "The 1 actor of it and the 1 actor of Lab work share context with each other from then on; those that move rebuild their context at their next call."
+     ],
+     "done": false
+    }
+   }
+  ],
+  [
+   "POST /api/groups/manage",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "said": [
+      "Own becomes a folder of Lab work again, named Own, in Lab work; the group itself goes from the list.",
+      "The 1 actor of it and the 1 actor of Lab work share context with each other from then on; those that move rebuild their context at their next call.",
+      "Done: Own is a folder of Lab work."
+     ],
+     "done": true,
+     "merged": {
+      "group": "g",
+      "folder": 12,
+      "name": "Own",
+      "actors": [
+       "c1"
+      ],
+      "apps": [],
+      "joined": {},
+      "from": "Own"
+     }
+    }
+   }
+  ],
+  [
+   "groups.alone",
+   {
+    "value": {
+     "alone": {
+      "group": "self:c1",
+      "actors": [
+       "c1"
+      ],
+      "apps": [],
+      "from": "g",
+      "in": "g",
+      "folder": 12
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 7,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 8,
+         "parent": 7,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 3,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 12,
+         "parent": null,
+         "name": "Own",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 10,
+         "parent": null,
+         "name": "Side",
+         "closed": null
+        },
+        {
+         "id": 6,
+         "parent": 4,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c2": 10
+       }
+      }
+     },
+     "tasks": {},
+     "places": {
+      "self:c1": {
+       "in": "g",
+       "folder": 12
+      }
+     }
+    }
+   }
+  ],
+  [
+   "the groups, one actor on its own",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "said": [
+      "Groups: each shares context within itself only.",
+      "- Lab work (g): 1 actor",
+      "  - c1 \"Spawn one subagent with your agent tool to run `echo hi` and\", in Lab work/Own: on its own",
+      "- Other: 0 actors"
+     ],
+     "done": false,
+     "places": {
+      "self:c1": {
+       "in": "g",
+       "folder": 12
+      }
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/groups/manage",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "said": [
+      "c1 \"Spawn one subagent with your agent tool to run `echo hi` and\" joins Lab work (1 actor), its folder's group: it shares context with them from then on, and rebuilds its context at its next call.",
+      "Done: c1 \"Spawn one subagent with your agent tool to run `echo hi` and\" is in Lab work."
+     ],
+     "done": true,
+     "moved": {
+      "actors": [
+       "c1"
+      ],
+      "apps": [],
+      "joined": {},
+      "from": "self:c1",
+      "to": "g"
+     }
+    }
+   }
+  ],
+  [
+   "merged into itself",
+   {
+    "error": "refused",
+    "message": "already in g"
+   }
+  ],
+  [
+   "no such folder",
+   {
+    "error": "refused",
+    "message": "g has no folder 999"
+   }
+  ]
+ ],
  "an_instance_s_place": [
   [
    "POST /api/apps/open",
@@ -1780,13 +3217,13 @@
      "tasks": {
       "tasks": [
        {
-        "id": 2,
+        "id": 3,
         "name": ""
        }
       ],
       "tasked": {
-       "c1": 2,
-       "app:<id:1>": 2
+       "c1": 3,
+       "app:<id:1>": 3
       }
      },
      "now": "<time>"
@@ -1874,6 +3311,40 @@
     "body": {
      "folders": [
       {
+       "name": "a",
+       "path": "a",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "b",
+         "path": "a/b",
+         "actors": [],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
+       "name": "Drafts",
+       "path": "Drafts",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "Week 2",
+         "path": "Drafts/Week 2",
+         "actors": [],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
        "name": "Notes",
        "path": "Notes",
        "actors": [],
@@ -1882,12 +3353,12 @@
        "shut": false
       },
       {
-       "name": "Plots",
-       "path": "Plots",
+       "name": "Own",
+       "path": "Own",
        "actors": [
         {
          "saved": false,
-         "folder": "Plots",
+         "folder": "Own",
          "id": "c1",
          "channel": "c1",
          "name": null,
@@ -1895,6 +3366,39 @@
          "harness": "codex",
          "cwd": null,
          "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Plots",
+       "path": "Plots",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Side",
+       "path": "Side",
+       "actors": [
+        {
+         "saved": false,
+         "folder": "Side",
+         "id": "c2",
+         "channel": "c2",
+         "name": null,
+         "status": "idle",
+         "harness": "claude",
+         "cwd": null,
+         "asked": "/probe-greet Bob",
          "recap": null,
          "last": "<time>",
          "you": false,
@@ -1978,6 +3482,40 @@
     "body": {
      "folders": [
       {
+       "name": "a",
+       "path": "a",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "b",
+         "path": "a/b",
+         "actors": [],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
+       "name": "Drafts",
+       "path": "Drafts",
+       "actors": [],
+       "closed": 0,
+       "folders": [
+        {
+         "name": "Week 2",
+         "path": "Drafts/Week 2",
+         "actors": [],
+         "closed": 0,
+         "folders": [],
+         "shut": false
+        }
+       ],
+       "shut": false
+      },
+      {
        "name": "Notes",
        "path": "Notes",
        "actors": [],
@@ -1986,12 +3524,12 @@
        "shut": false
       },
       {
-       "name": "Plots",
-       "path": "Plots",
+       "name": "Own",
+       "path": "Own",
        "actors": [
         {
          "saved": false,
-         "folder": "Plots",
+         "folder": "Own",
          "id": "c1",
          "channel": "c1",
          "name": null,
@@ -2002,6 +3540,39 @@
          "recap": null,
          "last": "<time>",
          "you": true,
+         "gatherer_agent": false,
+         "group": "g"
+        }
+       ],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Plots",
+       "path": "Plots",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      },
+      {
+       "name": "Side",
+       "path": "Side",
+       "actors": [
+        {
+         "saved": false,
+         "folder": "Side",
+         "id": "c2",
+         "channel": "c2",
+         "name": null,
+         "status": "idle",
+         "harness": "claude",
+         "cwd": null,
+         "asked": "/probe-greet Bob",
+         "recap": null,
+         "last": "<time>",
+         "you": false,
          "gatherer_agent": false,
          "group": "g"
         }
@@ -2043,7 +3614,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/ (group g)\n  Notes/ -- folder\n  Plots/ -- folder · 1 item(s) directly in it\n  actor <uuid:1> (you) -- idle · codex · <work>\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/ (group g)\n  a/ -- folder\n  Drafts/ -- folder\n  Notes/ -- folder\n  Own/ -- folder · 1 item(s) directly in it\n  Plots/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  actor <uuid:1> (you) -- idle · codex · <work>\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -2059,7 +3630,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/ (group g)\n  Notes/ -- folder\n  Plots/ -- folder · 1 item(s) directly in it\n  actor <uuid:1> (you) -- idle · codex · <work>\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/ (group g)\n  a/ -- folder\n  Drafts/ -- folder\n  Notes/ -- folder\n  Own/ -- folder · 1 item(s) directly in it\n  Plots/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  actor <uuid:1> (you) -- idle · codex · <work>\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
       }
      ],
      "isError": false

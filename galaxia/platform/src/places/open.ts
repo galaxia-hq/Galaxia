@@ -1,0 +1,299 @@
+// An app's instances as callers ask for them (application_layer/server/apps/organize.py's open_app, close_app,
+// rename_app, sleep_app; api/apps.py's /api/apps/open, close, rename, attach, detach; apps/calls.py's agents.attached,
+// attach, detach, instances.list, instances.close, `instance_named`, `instance_of`), and what apps/ asks of them
+// (`AppPlaces`: the instance a call is bound to, who is attached, who may use it):
+//
+//     apps.open {app, group, folder?, args?, channel?, reuse?}   POST /api/apps/open {app, gatherer, ...}: the app's
+//                         instance for the group (and folder, for an app with one per folder or checkout): the open
+//                         one, or a new one -- `reuse`, for an app with any number, one open at that folder and in no
+//                         task, if there is one. With `channel`, that agent attached to it when they come to be in one
+//                         task (task_links.ts's `link`) -- unless adding the app to an actor doesn't put it in a task
+//                         (app_policy: "folder", "no"): then only opened -> the instance. `gatherer` "": the home's own
+//     apps.close {group, id}       POST /api/apps/close {gatherer, instance}: closed -- its agents detached, its backend
+//                         told -- and out of its task
+//     apps.rename {group, id, name}   POST /api/apps/rename: named by the user ("" takes the name back) -> it
+//     apps.sleep {group, id}       put to sleep, its task closed: what runs for it let go of, kept open, in its task
+//     POST /api/apps/attach {gatherer, instance, channel}   an agent attached by the reader: put in the app's task, so
+//                         attached to its other apps too (`link`, `move`); refused (409) for an app every agent of the
+//                         group uses
+//     POST /api/apps/detach        an agent detached by the reader: in the app's task, taken out of it (`unlink`)
+//     agents.attached, attach, detach   an instance's own call: its agents; one attached (into its task) or detached;
+//                         refused (409) for an instance of the home's own
+//     instances.list, close        the app's open instances, in every group; the instance ended by its own app, closed
+//                         as the user closes one
+//
+// A route answers an AppError {error} with its status (400 for one outside 400-599); a call, with its kind.
+import type { Bound, CallContext, Calls, Instances as GateInstances } from "../protocols/gate.ts";
+import { AppError } from "../protocols/gate.ts";
+import type { Req, Routes } from "../protocols/http.ts";
+import type { Instance } from "../protocols/places.ts";
+import { answer, failure, HttpError, jsonBody } from "../shared/http.ts";
+import { str } from "../shared/habits.ts";
+import type { Access } from "./access.ts";
+import type { Row } from "./agents.ts";
+import type { AppPolicy } from "./app_policy.ts";
+import { folderOf, HOME, instanceDict, type Instances } from "./instances.ts";
+import type { TaskLinks } from "./task_links.ts";
+import { appItem, type Tasks } from "./tasks.ts";
+
+export const PART = "places";
+
+export type Deps = {
+  instances: Instances;
+  links: TaskLinks;
+  access: Access;
+  tasks: Tasks;
+  policy: AppPolicy;
+  now: () => number;
+};
+
+/** The keys a body must give, each a string not empty: AppError "<keys>: required" else (organize.py's `_need`). */
+function need(body: Row, ...keys: string[]): string[] {
+  const missing = keys.filter((k) => typeof body[k] !== "string" || !body[k]);
+  if (missing.length) throw new AppError(`${missing.join(", ")}: required`);
+  return keys.map((k) => body[k] as string);
+}
+
+export class Answers {
+  private d: Deps;
+
+  constructor(d: Deps) {
+    this.d = d;
+  }
+
+  /** {app, gatherer, folder?, args?, channel?, reuse?} (module doc) -> the instance. */
+  async open(body: Row): Promise<Row> {
+    const [name] = need(body, "app");
+    const group = str(body.gatherer);
+    const folder = (body.folder as string) || null;
+    let i: Instance | null = body.reuse && folder ? await this.openAt(name, group, folder) : null;
+    if (i === null)
+      i = await this.d.instances.open(
+        name,
+        group,
+        folder,
+        (body.args as Row) && typeof body.args === "object" ? (body.args as Row) : {},
+      );
+    const m = this.d.instances.app(name);
+    if (body.channel && m && this.d.policy.of(m) === "join") await this.d.links.link(group, i.id, String(body.channel));
+    return instanceDict(i); // in one task with it, attached; else (each in a task of its own already) only opened
+  }
+
+  /** An instance of app `name` (one with any number) open in `group` at `folder` and in no task; null: none. */
+  private async openAt(name: string, group: string, folder: string): Promise<Instance | null> {
+    const m = this.d.instances.app(name);
+    if (!m) throw new AppError(`${name}: no such app`, 404);
+    if (m.instances !== "many") return null; // (its own rule finds the one open there, if any)
+    const where = folderOf(folder);
+    for (const i of await this.d.instances.instancesOf(group, name))
+      if (i.folder === where && this.d.tasks.taskOf(group, appItem(i.id)) === null) return i;
+    return null;
+  }
+
+  /** {gatherer, instance}: the instance closed and out of its task; `gatherer` "": the home's own, in no task. */
+  async close(body: Row): Promise<void> {
+    const [instance] = need(body, "instance");
+    const group = str(body.gatherer);
+    await this.d.instances.closeInstance(group, instance);
+    if (group) this.d.links.closed(group, instance);
+  }
+
+  /** {gatherer, instance, name} -> the instance, named. */
+  async rename(body: Row): Promise<Row> {
+    const [group, instance] = need(body, "gatherer", "instance");
+    if (typeof (body.name ?? "") !== "string") throw new AppError("name: a string");
+    return instanceDict(await this.d.instances.rename(group, instance, body.name || ""));
+  }
+
+  async sleep(body: Row): Promise<void> {
+    const [group, instance] = need(body, "gatherer", "instance");
+    await this.d.instances.sleep(group, instance);
+  }
+
+  /** The reader's attaching (POST /api/apps/attach), or an app's own (agents.attach): in the app's task. */
+  async attach(group: string, instance: string, channel: string): Promise<void> {
+    const i = await this.d.instances.instance(group, instance);
+    if (!(await this.d.links.taskable(group, appItem(i.id)))) {
+      const label = this.d.instances.app(i.app)?.label ?? i.app;
+      throw new AppError(`every agent of the group can use ${label}: no agent is attached to it`, 409);
+    }
+    await this.d.links.link(group, instance, channel, true); // in the app's task: attached to its apps
+  }
+
+  async detach(group: string, instance: string, channel: string): Promise<void> {
+    await this.d.instances.instance(group, instance);
+    await this.d.links.unlink(group, instance, channel);
+  }
+
+  // -- what apps/ asks (AppPlaces) and the gate (Instances)
+
+  /** The instance a call of the compositor's names ({id, gatherer}): any app's, as held. */
+  named(d: unknown): Instance {
+    if (!d || typeof d !== "object" || typeof (d as Row).id !== "string")
+      throw new AppError("which instance: {id, gatherer}", 400);
+    const got = this.d.instances.get((d as Row).id as string);
+    if (!got) throw new AppError(`${(d as Row).id as string}: no such instance open`, 404);
+    return got;
+  }
+
+  /** The instance an app names ({id, gatherer}): one of its own -- found by its id wherever its group is now (it may
+   * have moved), else (its group not read yet) 404 as the group would answer it. */
+  of(app: string, d: unknown): Instance {
+    if (!d || typeof d !== "object" || typeof (d as Row).id !== "string")
+      throw new AppError("which instance: {id, gatherer}", 400);
+    const id = (d as Row).id as string;
+    const got = this.d.instances.get(id);
+    if (!got) throw new AppError(`${id}: no such instance of ${app} in ${str((d as Row).gatherer)}`, 404);
+    if (got.app !== app) throw new AppError(`${got.id}: not an instance of ${app}`, 403);
+    return got;
+  }
+
+  /** The gate's: an instance found by what a call names. */
+  gateInstances(): GateInstances {
+    return {
+      named: (d) => this.named(d),
+      of: (app, d) => this.of(app, d),
+      agentsOf: (inst: Bound) => this.d.instances.agentsOf(inst.id),
+    };
+  }
+
+  /** apps/' (AppPlaces): where instances are and who may use them. */
+  appPlaces() {
+    const ins = this.d.instances;
+    return {
+      get: (id: string) => ins.get(id),
+      find: (group: string, id: string, app?: string) => ins.find(group, id, app),
+      all: () => ins.all(),
+      agentsOf: (id: string) => ins.agentsOf(id),
+      mayUse: (instance: Instance, caller: { channel: string | null; gatherer: string | null }) =>
+        this.d.access.mayUse(instance, { gatherer: caller.gatherer ?? "", channel: caller.channel }),
+      attachedTo: (group: string, channel: string) => ins.attachedTo(group, channel),
+      load: (groups: readonly string[]) => ins.loadGroups(groups),
+      listed: async (group: string) => {
+        await ins.load(group);
+        const insts = ins.all().filter((i) => group && i.gatherer === group);
+        return {
+          instances: insts,
+          attached: Object.fromEntries(insts.map((i) => [i.id, ins.agentsOf(i.id)])),
+          tasks: this.d.tasks.of(group),
+        };
+      },
+      link: (group: string, instance: string, agent: string, move = false) =>
+        this.d.links.link(group, instance, agent, move),
+      attach: (group: string, instance: string, channel: string, by: string) =>
+        ins.attach(group, instance, channel, by),
+      detach: (group: string, instance: string, channel: string, by: string) =>
+        ins.detach(group, instance, channel, by),
+      adopt: (app: string, group: string, id: string, folder: string | null, channel: string) =>
+        ins.adopt(app, group, id, folder, channel),
+      moved: (group: string, id: string) => ins.moved(group, id),
+    };
+  }
+
+  /** The calls it answers, registered with the gate; its routes, with front/. */
+  register(gate: Calls, routes: Routes): void {
+    const body = (a: Row): Row => {
+      const out: Row = {};
+      for (const [k, v] of Object.entries(a))
+        if (v !== null && v !== undefined) out[k === "group" ? "gatherer" : k === "id" ? "instance" : k] = v;
+      return out;
+    };
+    const bound = (c: CallContext): Instance => {
+      if (!c.instance) throw new AppError("which instance?", 400);
+      if (!c.instance.gatherer)
+        throw new AppError(`${c.instance.id}: the home's own, in no group -- no agent is attached to it`, 409);
+      return this.d.instances.get(c.instance.id) ?? (c.instance as Instance);
+    };
+    gate.answer(PART, {
+      "apps.open": (_c, a) => this.open(body(a)),
+      "apps.close": async (_c, a) => {
+        await this.close(body(a));
+        return null;
+      },
+      "apps.rename": (_c, a) => this.rename(body(a)),
+      "apps.sleep": async (_c, a) => {
+        await this.sleep(body(a));
+        return null;
+      },
+      "agents.attached": (c) => this.d.instances.agentsOf((c.instance as Bound).id),
+      "agents.attach": async (c, a) => {
+        const i = bound(c);
+        await this.attach(i.gatherer, i.id, String(a.channel));
+        return null;
+      },
+      "agents.detach": async (c, a) => {
+        const i = bound(c);
+        await this.d.links.unlink(i.gatherer, i.id, String(a.channel));
+        return null;
+      },
+      "instances.list": (c) =>
+        this.d.instances
+          .all()
+          .filter((i) => i.app === c.who.name)
+          .map(instanceDict),
+      "instances.close": async (c) => {
+        const i = c.instance as Bound;
+        await this.d.instances.closeInstance(i.gatherer, i.id, "app");
+        if (i.gatherer !== HOME) this.d.links.closed(i.gatherer, i.id);
+        return null;
+      },
+    });
+    routes.add(
+      "POST",
+      "/api/apps/open",
+      route((b) => this.open(b)),
+      PART,
+    );
+    routes.add(
+      "POST",
+      "/api/apps/close",
+      route(async (b) => {
+        await this.close(b);
+        return {};
+      }),
+      PART,
+    );
+    routes.add(
+      "POST",
+      "/api/apps/rename",
+      route((b) => this.rename(b)),
+      PART,
+    );
+    routes.add(
+      "POST",
+      "/api/apps/attach",
+      route(async (b) => {
+        const [group, instance, channel] = need(b, "gatherer", "instance", "channel");
+        await this.attach(group, instance, channel);
+        return {};
+      }),
+      PART,
+    );
+    routes.add(
+      "POST",
+      "/api/apps/detach",
+      route(async (b) => {
+        const [group, instance, channel] = need(b, "gatherer", "instance", "channel");
+        await this.detach(group, instance, channel);
+        return {};
+      }),
+      PART,
+    );
+  }
+}
+
+/** An instance's route (api/apps.py's): its body a JSON object; an AppError {error} with its status (one outside
+ * 400-599: 400); a caller's mistake 400; any other failure 500. */
+function route(fn: (body: Row, req: Req) => unknown) {
+  return async (req: Req) => {
+    const b = jsonBody(req.body);
+    try {
+      return answer(await fn(b, req));
+    } catch (err) {
+      if (err instanceof AppError)
+        return failure(err.status >= 400 && err.status < 600 ? err.status : 400, err.message);
+      if ((err as Error)?.name === "ValueError") throw new HttpError(400, (err as Error).message);
+      throw err;
+    }
+  };
+}
