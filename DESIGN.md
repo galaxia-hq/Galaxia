@@ -8952,6 +8952,211 @@ orders by last activity, two made a moment apart with none tying broken by timin
 with `node build.mjs`, check Node 22.13, pass `--platform` on and say which platform answers; update-platform.sh
 installs the workspace's packages again where pnpm-lock.yaml changed (step 15 added ws, yjs and the platform's).
 
+#### Step 23: agents' tools run by apps, on any machine, the plan
+
+**Approved by the user on 2026-12-03.** Order (the coordinator agent's, the user's word): the platform's
+`relationships/` restructure goes first; this step's platform changes are written against its layout (each naming
+today's file too) and built once it lands. What touches no file of `galaxia/platform/src/` -- 23.0, the machines in
+core, the executor app, the reattach hello -- is built meanwhile.
+
+##### Summary
+
+- **Today** a harness runs its own shell and file tools (Claude Code's Bash, Read, Edit, Write, Grep, Glob; Codex's
+  `exec_command`, `apply_patch`) inside its process, on this computer. Nothing else can run them anywhere else.
+- **After**, every tool call that touches a machine is a tool call of an app, the **executor**, routed by the platform
+  to the executor's instance on the machine that instance runs on. The agent layer translates a harness's own tool
+  calls into the executor's; the platform routes; the executor runs. Neither the platform nor the agent layer runs a
+  command or writes a file. By default every agent's executor is **Local**: this computer, its folder, the same
+  behaviour as today.
+- **Machines.** Every machine runs the same supervisor (`galaxia/core/supervisor`, the standard library alone);
+  machines differ only in what their supervisor is asked to run. The home's runs the home's services; another's runs
+  what is placed there (an executor, a Browser's backend) and what those start. One **link** per machine carries every
+  connection to it over any pipe (`ssh vm ...`, `docker exec -i ...`); `galaxia attach` is its far end. To anything
+  above core, a machine is a supervisor socket: `run/supervisor.sock` here, `run/machines/<name>/supervisor.sock` for
+  another.
+- **Sandboxes** is an app that provisions machines (a VM, a container) and registers them. It is on no call's path.
+- **Step 24** (later) places the agent layer's own parts -- harness processes, the context and log services -- on
+  machines through the same supervisors, so apps, agents and the context side can each run anywhere, none knowing
+  where the others are.
+
+##### 1. The parts
+
+| Part | Where | Its job |
+|---|---|---|
+| Executor app | `apps/executor/` (first party, shipped) | the machine tools as an app's tools: commands (as supervisor processes of its own), files, search, ports. An instance is a folder on a machine |
+| Harness translations | `galaxia/agents/execution/harnesses/<h>/machine.py`, served by the hook relay | a harness's own machine tools onto the executor's: Claude Code's as MCP stand-ins in its own shapes, Codex's exec-server protocol |
+| Routing | the platform: `relationships/access/serving.ts` (today `gateway/tools.ts`'s `offered`, `resolve`) | a machine tool goes to the agent's executor |
+| Backends on a machine | the platform: `apps/backends/` (today `apps/process.ts`) | an app's backend started through its instance's machine's supervisor, its protocol over `stream` |
+| Machines in the platform | a new top-level part `machines/`; its clients in `connections/services/` | the machines as the platform sees them, reachable or not; `machines.*` calls; a machine's supervisor |
+| Machines in core | `galaxia/core/machines/`, `galaxia/core/link/` | the list of machines, a link kept up to each, the remote supervisor started through it |
+| Sandboxes app | `apps/sandboxes/` (or its own repository) | provisioning only |
+
+##### 2. A tool call's path
+
+```
+harness (Claude Code / Codex), on the home
+  | its own tool call: Bash, Read, Edit... / the exec-server protocol
+  v
+translation      agent layer: the harness class's machine part, served by the hook relay (/x/<agent>/mcp, /x/<agent>/exec)
+  | an ordinary tool call of the agent: executor_run, executor_read, ...  (to the address its launch was given)
+  v
+which instance   platform, relationships/access/serving.ts: the executor window of the agent's task, else the agent's
+  |                own Local executor for its folder
+  v
+which machine    platform, apps/: the instance's machine -> its supervisor -> `stream` to the backend
+  v
+executor backend on that machine: a supervisor process for a command; the file itself for a read or write
+```
+
+Everything checked today is checked the same: the gateway's access (the agent may use the instance), the gate's
+capabilities. The edit guard is asked by the executor before a write (section 4).
+
+##### 3. The harnesses
+
+- **Claude Code.** Started with `--tools` naming its built-in tools but the machine ones (subagents, todos, questions,
+  plan mode, skills, web search and fetch stay its own), and one more MCP server, the relay's `/x/<agent>/mcp`, serving
+  stand-ins in Claude Code's own names, schemas and descriptions (read from its requests, which the relay sees; checked
+  per version as other harness facts are). The stand-ins keep its quirks: line-numbered reads with offset and limit,
+  the read-before-edit check and "changed since read", cut long output, background commands and their output and stop.
+  The model sees `mcp__<server>__Bash`; if 23.0 shows that costs quality, the relay renames them both ways (requests
+  and streamed answers) so the model sees `Bash` -- and then Chat and file activity, reading recorded calls, need no
+  change either.
+- **Codex.** `CODEX_EXEC_SERVER_URL` pointed at the relay's `/x/<agent>/exec`, which speaks Codex's exec-server
+  protocol (JSON-RPC: `process/start`, `process/read`, `process/write`, `process/terminate`; the file system calls)
+  and makes each an executor call. Codex keeps its own tools; the model sees no change. The protocol is marked
+  experimental by Codex: its version is checked as other harness facts are, and 23.0 shows whether `apply_patch` goes
+  through it.
+- **Pi**: its `ExecutionEnv` is the executor. **Antigravity, OpenCode**: no way in -- their agents keep their own tools,
+  and cannot run in a sandbox.
+- **What stays the harness's**: the loop, subagents, plans, questions, web search; its configuration and instruction
+  files (CLAUDE.md, AGENTS.md, skills), read on the home (for an agent whose executor is elsewhere, its repository's
+  instruction files are mirrored to a local folder: 23.7); its own stdio MCP servers and hooks, run on the home unless
+  a server is marked to run through the executor (a stand-in passing its stdio on).
+
+##### 4. The executor app
+
+`apps/executor/`, first party, shipped. Its backend is Python on the SDK (`galaxia_app`): Python is on every machine a
+supervisor runs on, so a machine needs nothing more. Manifest: `[executor]` (its role: serving machine tools; its tools
+are offered to no agent by name, only the translations call them), capabilities `processes` (supervisor processes of
+its own: started `client: true`, its token in its environment) and `context` (its `file_touched` records).
+
+| Tool | Does |
+|---|---|
+| `run {command, cwd?, env?, timeout?, background?}` | a command (`bash -lc`) as a supervisor process of its own (output a ring): waited for up to `timeout`, or left running -> `{id, output, code?, cut?}` |
+| `output {id, after?, wait?}`, `input {id, text}`, `stop {id}` | a command's output after a point, written to, stopped (its process group) |
+| `read {path, offset?, length?}` | bytes or text, with `{size, mtime, sha256}` |
+| `write {path, content, if_sha256?}` | written atomically (a temporary file renamed), refused if the file changed since `if_sha256` |
+| `replace {path, old, new, all?, if_sha256?}` | one edit, made where the file is: one round trip, atomic |
+| `list`, `stat`, `remove`, `move`, `mkdir` | the file system |
+| `grep {pattern, path, glob?, ...}`, `glob {pattern, path}` | ripgrep where installed, else Python's |
+| `port {port}` | a port on its machine, reachable from the home (through `machines/`) |
+
+- **Its folders**: an instance is a folder (and the folders its agents may also use, and the temporary folder); a path
+  outside them is refused.
+- **What it records**: `file_touched` (what each call read or changed, exactly: no reading of the disk after the fact)
+  and `executor.ran` (a command, its code, how long).
+- **The edit guard**: before a write, it asks the platform (`edits.check {path, caller}`, answered by `live_docs/`);
+  a refusal comes back to the agent as today's does.
+- **A dropped link, a restarted backend**: commands are supervisor processes, so they run on, their output kept in
+  their ring until collected.
+
+##### 5. Machines, in core
+
+**The supervisor gains** (it stays the standard library alone; changing it ends every agent's terminal, so it goes
+live with a full restart, on the user's word):
+
+| Addition | What |
+|---|---|
+| spec `output: "stream"` | stdout goes to the stream attached, if any (none attached: dropped); stderr to its log |
+| `stream {name}` | answered, then the connection is the process's stdin and stdout, raw. A new stream replaces the one before (closed). The process's end closes it, once drained |
+| `connect {port}` / `connect {path}` | answered, then the connection is a raw stream to `127.0.0.1:<port>` or a Unix socket on its machine. The owner's, and a client's started with `connect: true` |
+| `hello {token, as}` | the owner acting as a named client: what it starts is that client's, and it reaches only that client's |
+| `whois {token}` | the owner's: whose token this is (or none) |
+| `--owner-token-file` | started with a given owner token (a remote supervisor, the home's) |
+
+**`galaxia/core/link/`** (the standard library alone; sent to a machine as is): channels over one pipe -- each message
+a JSON header line (`{"open": n, "to": "supervisor" | {"port": p} | {"path": s}}`, `{"data": n, "bytes": k}` then `k`
+bytes, `{"close": n}`), both ways. Its near end (`link.py`) listens on Unix sockets in the home's
+`run/machines/<name>/` (0700) and opens a channel for each connection; its far end (`attach.py`, `galaxia attach`)
+opens the connection each channel names on its machine.
+
+**`galaxia/core/machines/`**:
+- **The list**: `<home>/machines.json` (0600): each `{name, reach, home}` -- `reach`, the command that gives a pipe to
+  it (`["ssh", "vm", "python3", "-"]`, `["ssh", "vm", "docker", "exec", "-i", "sbx-7", "python3", "-"]`); `home`, its
+  Galaxia folder there (`~/.galaxia-node`). The home itself is `local`, never listed.
+- **The service** (`Service("machines", ...)`, on rpc, its interface `machines.json` declared as data like `log.json`):
+  `add`, `remove`, `list`, `state`, `watch`. For each machine it keeps a link up: runs `reach`; sends a small loader
+  and then the bundle (the supervisor, `utils/terminal/ptys.py`, `link/attach.py`) over the pipe, so a machine needs
+  only Python 3; the far end starts the machine's supervisor if none runs (with the home's owner token), and serves
+  the link. A bundle of another version is replaced. A dropped link is tried again with backoff; the machine is
+  `reachable` or `unreachable since <t>`, said on `watch`. The supervisor there and its processes run on meanwhile.
+- **Who may do what there**: the near end reads a connection's hello, asks the home's supervisor whose token it is
+  (`whois`), and says hello to the machine's supervisor as the owner acting as that client (`hello {as}`). So the
+  platform reaches on another machine exactly what it started there, as on the home.
+
+##### 6. The platform (TypeScript; against the `relationships/` layout, today's file in brackets)
+
+| Change | Where |
+|---|---|
+| A machine tool goes to the agent's executor: the executor window of its task (the task node's window whose app has the `[executor]` role), else its own Local executor for its folder (opened when it starts). Executor tools offered to no agent by name | `relationships/access/serving.ts` (`gateway/tools.ts`) |
+| A new agent's Local executor | `agents/starts.ts` (same) |
+| An agent's contributions carry its executor's address | `tool_gateway/tool_gateway.ts` (`gateway/gateway.ts`) |
+| An instance's machine (`app_opened`'s `machine`; `app_machine` when it moves) | `apps/instances.ts` (`places/instances.ts`) |
+| Backends started through the instance's machine's supervisor (`output: "stream"`, `restart: "always"`, `client: true`), then `stream`; their own spawning, backoff and log rotation gone. The web service declared `client: true` | `apps/backends/process.ts` (`apps/process.ts`); `galaxia/cli/supervised.py`'s `web_spec` |
+| A machine unreachable: its backends' calls fail saying so; reattached when it is back | `apps/apps.ts` (`apps/host.ts`) |
+| The reattach hello | `apps/backends/backend.ts` (`apps/backend.ts`) |
+| The machines part: the list and reachability (the machines service's `watch`), `machines.add/remove/list/port`, a machine's supervisor | `machines/` (new); `connections/services/supervisor.ts`, `machines.ts` (new) |
+| `edits.check` | `live_docs/` (`docs/`) |
+| Live documents of a file on another machine, through its executor | `live_docs/files.ts` (`docs/files.ts`) |
+| The capabilities `processes`, `machines`, `agent_files`; the new calls' owners | `connections/dispatch/` (`gate/`) |
+| Installing an app on a machine (its folder copied, its environment made there by a job) | `installer/` |
+| Machines, and each instance's and agent's machine, in the snapshot | `overview/assemble.ts` (`home/view.ts`) |
+
+**The apps' contract** (`definition.json`, `capabilities.json`, `manifest.schema.json`; in `galaxia/platform/protocols/`
+after 15.12): protocol 1.6 -- the reattach hello, `machines.*`, `edits.check`, the `[executor]` role, `[placement]`
+(where an app can run: `home` only for the desktop app's native view or anything driving the user's own apps; what
+it needs on a machine), the capabilities.
+
+**The reattach hello.** A backend's stdin and stdout are the supervisor's, so a dropped stream does not end it. The
+platform attaching a stream again sends `{"hello": {..., "reattach": true}}`; the app's library fails what it was
+waiting for ("gone"), ends its streams, keeps its registrations and state, and says hello again. A backend whose
+library predates 1.6 is restarted instead. Both libraries: `galaxia_app` (Python) and `@galaxia/app`
+(`frontend/packages/app`).
+
+##### 7. Apps on another machine
+
+- **A file is (machine, path)**, never a bare path: in `file_touched`, links (`ag://files/file/...?machine=`), the edit
+  guard, live documents. An app acting on an agent's files does so through that agent's executor (`agent_files`).
+- **Ports**: an app opening `http://localhost:<p>` for an agent whose executor is on another machine gets the port
+  forwarded (`machines.port`) and opens the forwarded address (the Browser).
+- **An app instance on a machine**: opening one, the user picks the machine, or the app's manifest says it follows its
+  task's executor. Its backend is installed and started there; its panel is served on the home as always.
+- **Commands inside a sandbox reaching the platform** (`galaxia actors`, `agapps`): the agent's own endpoint and token
+  forwarded into it, so it reaches what the agent may and no more.
+
+##### 8. Phases
+
+| Phase | What | When |
+|---|---|---|
+| 23.0 | The test: the same tasks with Claude Code's own tools and with MCP stand-ins; Codex with `CODEX_EXEC_SERVER_URL` at an exec-server in a container | now |
+| 23.1 | Machines in core: the supervisor's additions, `core/link`, `core/machines`, `galaxia machines`, `galaxia attach`; checked against a local container as the other machine | now (live with a full restart) |
+| 23.2 | The executor app; the reattach hello in both libraries | now |
+| 23.3 | The translations (Claude Code, Codex) and the relay's `/x/<agent>/` routes; the launch options (`--tools`, `CODEX_EXEC_SERVER_URL`) when an agent is given an executor | after 23.0 |
+| 23.4 | The platform (section 6) | after `relationships/` lands |
+| 23.5 | Local the default executor for every agent | when real use shows no loss; the user's word |
+| 23.6 | The Sandboxes app | after 23.4 |
+| 23.7 | Section 7: files and ports on other machines, instances on a machine, instruction files mirrored | after 23.6 |
+
+##### 9. Open choices
+
+1. **An executor per task** (recommended): an agent's executor is its task's executor window, else its own Local one.
+   Or one per agent.
+2. **Claude Code's stand-ins' names**: MCP's (`mcp__...__Bash`), or renamed by the relay so the model sees `Bash`.
+   23.0 decides.
+3. **The executor's backend in Python** (recommended: nothing but Python on a machine), or TypeScript (Node on every
+   machine).
+4. **The list of machines in `machines.json`** (recommended: the home's own small file), or a table of `agents.db`.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
