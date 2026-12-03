@@ -45,6 +45,7 @@ import type { OwnAgents } from "./apps_seen.ts";
 import type { AppInstances } from "../protocols/apps.ts";
 import type { InstanceHooks } from "../protocols/relationships.ts";
 import { Lock } from "./lock.ts";
+import { Tree } from "./tree/walk.ts";
 import { Marks } from "./marks/marks.ts";
 import { Serving } from "./access/serving.ts";
 import { Answers as InstanceAnswers } from "./access/windows.ts";
@@ -260,6 +261,14 @@ export class Relationships implements Offered {
   }
 
   // -- its answers
+
+  /** The list as one tree, read now (tree/walk.ts): everything, the folders of groups, the groups, their folders, the
+   * tasks, and the actors and app windows filed in them -- what serving.ts and the coordinators' scopes read. */
+  async tree(): Promise<Tree> {
+    return new Tree(this.inGroups, this.ofGroups, await this.agents.groupNames(), this.titlesKept.stored(), (g) =>
+      this.tasksKept.of(g),
+    );
+  }
 
   /** {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place -> every title. */
   title(body: Row): Record<string, string> {

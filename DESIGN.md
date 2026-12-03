@@ -9003,6 +9003,17 @@ back to `relationships/access/attachments.ts` (the windows' lifecycle stays in a
 which the Sidebar, Groups, the Launcher and the Monitor use; `galaxia tasks` asks relationships/ directly and
 `galaxia actors` talks to one server. The agent layer keeps groups and scopes as now: AgentAPI unchanged.
 
+**Step 2 as built, part by part.** 2a: the tree (`relationships/tree/walk.ts`'s `Tree`) holds tasks too, as leaf
+nodes `task:<id>` (`taskOf(group, item)`, `itemsOf`, `actorsOf`, `windowsOf`; a task's path is where its first actor
+sits, else its first window; its label its name), app windows placed in it as actors are (`place(group,
+"app:<id>")`); `Relationships.tree()` reads it now, tasks and all -- what serving.ts's executor rule (step 23) reads.
+The attachments' move back to relationships/ (2b) was dropped: `app_attached`/`app_detached` are records of the same
+per-group stream as a window's `app_opened`/`app_named`/`app_regrouped`/`app_closed`, read and replayed together (a
+close detaches every agent, a regroup drops attachments across groups), so they stay in `apps/instances.ts` with the
+lifecycle, relationships/ keeping the rules (task_links, access, serving, placing). Still to come, after step 3: one
+table of nodes in place of the folder tables, `titles`, `tasks` and `tasked`; the relationship calls in the contract;
+the four panels on them.
+
 **Step 3, Python's habits (the plan).** `shared/habits.ts`, `shared/keyed.ts`, `live_docs/paths.ts`,
 `agents/values.ts`, `apps/words.ts`' format and the three media-type tables (`apps/types.ts`, `agents/uploads.ts`,
 `live_docs/file_kinds.ts`) go, with the "not here yet" scaffolding (`shared/phases.ts`, `connections/http/routes.ts`);

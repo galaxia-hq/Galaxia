@@ -283,6 +283,25 @@ describe("the list's tree", () => {
     assert.deepEqual(t.place("g", "c1"), ["all", "group:g", `folder:${paper}`, `folder:${figs}`]);
     assert.equal(t.path("folder:999"), null);
   });
+
+  it("holds tasks as leaves: their actors and app windows, where they sit, their name", async () => {
+    const { places } = platform();
+    const paper = places.inGroups.make("g", "Paper");
+    places.inGroups.file("g", ["c1", "c2", "app:w1"], paper);
+    const tid = places.tasksKept.add("g", "c1", ["c2", "app:w1"], "Intro");
+    const t = new Tree(places.inGroups, places.ofGroups, ["g"], {}, (g) => places.tasksKept.of(g));
+    const node = t.taskOf("g", "c2");
+    assert.equal(node, `task:${tid}`);
+    assert.equal(t.taskOf("g", "c3"), null);
+    assert.deepEqual(t.actorsOf(node as string).sort(), ["c1", "c2"]);
+    assert.deepEqual(t.windowsOf(node as string), ["w1"]);
+    assert.deepEqual(t.path(node), ["all", "group:g", `folder:${paper}`, `task:${tid}`]);
+    assert.deepEqual(t.place("g", "app:w1"), ["all", "group:g", `folder:${paper}`]);
+    assert.equal(t.groupOf(node as string), "g");
+    assert.equal(t.label(node), "Intro");
+    assert.equal(t.path("task:999"), null);
+    assert.deepEqual((await places.tree()).windowsOf(node as string), ["w1"]);
+  });
 });
 
 describe("the marks (relationships/marks/) and the avatars (agents/avatars.ts)", () => {
