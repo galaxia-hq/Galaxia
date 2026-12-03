@@ -89,6 +89,9 @@ export interface Instances {
   named(d: unknown): Bound;
   /** the instance an app names: one of its own */
   of(app: string, d: unknown): Bound;
+  /** the same, the group it names read first where it was not yet -- what a panel's connection names as it opens,
+   * maybe the first thing a platform just started is asked of that group (the Python host's `instance` read it so) */
+  found(app: string, d: unknown): Promise<Bound>;
   /** the agents attached to an instance */
   agentsOf(instance: Bound): string[];
 }

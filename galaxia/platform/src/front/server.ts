@@ -296,31 +296,29 @@ export class Front implements Routes {
       // of that app open in its group -- or none, an agent pane's (an app whose panels are agent panes)
       if (path !== PATH || !namedHere(headers.host, this.listening) || headers.origin !== this.ports.origin(app))
         return refuse();
-      let instance: Bound | null = null;
+      const name = hostOf(headers.host) || "127.0.0.1";
+      const accept = (instance: Bound | null) =>
+        this.wss.handleUpgrade(req, socket, head, (ws) => {
+          const t = new SocketTransport(ws);
+          const c = this.o.sockets.panel(
+            app,
+            instance,
+            t,
+            `http://${name}:${this.port}`,
+            LOOPBACK.has(req.socket.remoteAddress || ""),
+          );
+          if (!c) return ws.close(1008);
+          follow(ws, c);
+        });
       const named = query.get("instance");
       if (named) {
-        try {
-          instance = this.o.instances.of(app, {
-            id: named,
-            gatherer: query.get("gatherer") || "",
-          });
-        } catch {
-          return refuse();
-        }
-      } else if (!this.agentPane(app)) return refuse();
-      const name = hostOf(headers.host) || "127.0.0.1";
-      this.wss.handleUpgrade(req, socket, head, (ws) => {
-        const t = new SocketTransport(ws);
-        const c = this.o.sockets.panel(
-          app,
-          instance,
-          t,
-          `http://${name}:${this.port}`,
-          LOOPBACK.has(req.socket.remoteAddress || ""),
-        );
-        if (!c) return ws.close(1008);
-        follow(ws, c);
-      });
+        // (its group read first where this platform has not read it yet: a page reloaded after a restart opens its
+        // panels before anything else asks of their groups)
+        this.o.instances.found(app, { id: named, gatherer: query.get("gatherer") || "" }).then(accept, refuse);
+        return;
+      }
+      if (!this.agentPane(app)) return refuse();
+      accept(null);
       return;
     }
     if (path === PATH) {

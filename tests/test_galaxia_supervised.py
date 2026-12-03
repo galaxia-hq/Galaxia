@@ -333,22 +333,36 @@ def _ts_problem() -> str:
 class PlatformChoiceTest(Supervised):
     """Which platform the web service runs (galaxia/cli/supervised.py: `--platform`, config.toml's [platform] server,
     a trial kept): switched from the Python one to the TypeScript one and back by `galaxia restart --web --platform`,
-    an agent's terminal going on through both -- the same process, typed into through each platform -- and `galaxia
-    status` saying which; config.toml's choice at a start; a wrong one refused; `galaxia start --out` on either."""
+    an agent's terminal going on through both -- the same process, typed into through each platform -- a panel of an
+    instance opened before connecting again at once, and `galaxia status` saying which; config.toml's choice at a start; a wrong one refused; `galaxia start --out` on either."""
 
     def setUp(self):
         why = _ts_problem()
         if why:
             self.skipTest(why)
         super().setUp()
+        for k in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):   # (`galaxia apps install` in an agent's shell asks
+            self.env.pop(k, None)                                  # its user first: this test's is no agent's)
 
     def platform_now(self) -> tuple:
         labels = self.held()["web"].get("labels") or {}
         return labels.get("platform"), labels.get("platform_by")
 
+    def panel(self, instance: str):
+        """A panel of Notepad's `instance`, connected on its app's port (ConnectionError: refused)."""
+        import types
+        from application_layer.testing import Panel
+        with open(os.path.join(self.home, "app_ports.json")) as fh:
+            port = int(json.load(fh)["notepad"])
+        return Panel(port=port, origin=f"http://127.0.0.1:{port}", timeout=20,
+                     instance=types.SimpleNamespace(gatherer="g", id=instance, app="notepad"))
+
     def test_restart_switches_the_platform_and_back_its_agents_going_on(self):
         self.start()
         self.assertEqual(self.platform_now(), ("python", "default"))
+        self.galaxia("apps", "install", os.path.join(ROOT, "tests", "apps", "notepad"), "--yes")
+        instance = self.http("POST", "/api/apps/open", {"app": "notepad", "gatherer": "g", "folder": self.work})["id"]
+        self.panel(instance).close()
         sid, stream = self.terminal()
         pid, service, web = self.agent_pid(sid), self.held()["agents"]["pid"], self.held()["web"]["pid"]
         said = self.galaxia("restart", "--web", "--platform", "ts").stderr
@@ -357,6 +371,7 @@ class PlatformChoiceTest(Supervised):
         self.assertNotEqual(self.held()["web"]["pid"], web)
         self.assertEqual((self.held()["agents"]["pid"], self.agent_pid(sid)), (service, pid))
         self.assertIn("the TypeScript platform (--platform)", self.galaxia("status").stdout)
+        self.panel(instance).close()        # (its group read as its panel connects: the first ask of it here)
         stream = Stream(self.url, sid)                                  # the page's stream again, on the new platform
         self.assertTrue(stream.has(b"standing in"))
         kept = len(stream.data)

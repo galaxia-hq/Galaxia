@@ -120,6 +120,7 @@ export const NO_INSTANCES: Instances = {
   of: () => {
     throw new AppError(notHereYet("an app's instance", "places"), 404, "not_found");
   },
+  found: () => Promise.reject(new AppError(notHereYet("an app's instance", "places"), 404, "not_found")),
   agentsOf: () => [],
 };
 

@@ -187,6 +187,20 @@ describe("an app's instances, held by places/", () => {
     assert.deepEqual(places.tasksKept.of("g").tasked, { c1: 1, [`app:${opened.id}`]: 1 });
   });
 
+  it("finds the instance a panel's connection names, its group read first where it was not yet", async () => {
+    const opened = { id: "c".repeat(16), app: "pad", gatherer: "g", folder: null, title: "t", data: {}, name: "" };
+    const { places } = platform({
+      events: {
+        g: [{ type: "app_opened", payload: { instance: opened }, properties: { app: "pad", instance: opened.id } }],
+      },
+    });
+    const gate = places.instanceAnswers.gateInstances();
+    assert.throws(() => gate.of("pad", { id: opened.id, gatherer: "g" }), /no such instance/); // (not read yet)
+    assert.equal((await gate.found("pad", { id: opened.id, gatherer: "g" })).id, opened.id);
+    await assert.rejects(gate.found("pad", { id: "d".repeat(16), gatherer: "g" }), /no such instance/);
+    await assert.rejects(gate.found("board", { id: opened.id, gatherer: "g" }), /not an instance of board/);
+  });
+
   it("keeps the home's own in galaxia.db, a first party app's alone", async () => {
     const { places, store } = platform();
     await assert.rejects(places.instances.open("pad", ""), /only an app that comes with Galaxia/);

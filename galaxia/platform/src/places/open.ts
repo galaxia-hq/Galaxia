@@ -157,6 +157,12 @@ export class Answers {
     return {
       named: (d) => this.named(d),
       of: (app, d) => this.of(app, d),
+      found: async (app, d) => {
+        const named = d && typeof d === "object" ? (d as Row) : {};
+        if (typeof named.id === "string" && !this.d.instances.get(named.id) && typeof named.gatherer === "string")
+          await this.d.instances.load(named.gatherer); // (app_host.py's `instance`: its group read first)
+        return this.of(app, d);
+      },
       agentsOf: (inst: Bound) => this.d.instances.agentsOf(inst.id),
     };
   }
