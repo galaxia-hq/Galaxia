@@ -270,6 +270,15 @@ class ToolServer(Base):
 
 
 @dataclass
+class Executor(Base):
+    """Where an agent's machine tools go (DESIGN.md, "Step 23"): its executor app's tools -- commands, files, search,
+    ports -- reached through one of its tool servers, as any app's tools are. Its harness runs none of its own: the
+    agent layer starts it without them and translates its calls to these."""
+    server: str                                # the tool server (Contributions' `tools`, by name) its calls go through
+    prefix: str                                # what the executor's tools' names begin with there ("executor_")
+
+
+@dataclass
 class Hook(Base):
     when: str                                  # e.g. "pre_tool_use"; EDIT (below)
     url: str = ""                              # called with what the harness says of it (an edit's: below)
@@ -287,11 +296,12 @@ class PollerSpec(Base):
 @dataclass
 class Contributions(Base):
     """What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it,
-    and its pollers for ag."""
+    its pollers for ag, and where their machine tools go."""
     tools: List[ToolServer] = field(default_factory=new_list)
     hooks: List[Hook] = field(default_factory=new_list)
     instructions: str = ""
     pollers: List[PollerSpec] = field(default_factory=new_list)
+    executor: Optional[Executor] = None        # none: the harness runs its own machine tools
 
 
 # What the application gives each agent it starts (DESIGN.md, "Two layers", rule 3: the agent layer reaches the

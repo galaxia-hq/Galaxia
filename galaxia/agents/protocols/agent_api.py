@@ -1,4 +1,4 @@
-"""agent_api 10.0's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.1's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.0"
+VERSION = "10.1"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -330,6 +330,17 @@ class ToolServer(Base):
 
 
 @dataclass
+class Executor(Base):
+    """Where an agent's machine tools go (DESIGN.md, "Step 23"): its executor app's tools -- commands, files, search,
+    ports -- reached through one of its tool servers, as any app's tools are. Its harness runs none of its own: the
+    agent layer starts it without them and translates its calls to these."""
+    server: str
+    """the tool server (Contributions' `tools`, by name) its calls go through"""
+    prefix: str
+    """what the executor's tools' names begin with there ("executor_": executor_run, executor_read, ...)"""
+
+
+@dataclass
 class Hook(Base):
     """What an agent's harness runs at a point of its own (`when`): a url asked, or a command run, with what the harness
     says of it -- an edit's guard (contributions.py's EDIT), which may refuse the edit."""
@@ -353,11 +364,13 @@ class PollerSpec(Base):
 @dataclass
 class Contributions(Base):
     """What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it,
-    and its pollers for ag."""
+    its pollers for ag, and where their machine tools go."""
     tools: List[ToolServer] = field(default_factory=new_list)
     hooks: List[Hook] = field(default_factory=new_list)
     instructions: str = ""
     pollers: List[PollerSpec] = field(default_factory=new_list)
+    executor: Optional[Executor] = None
+    """none: the harness runs its own machine tools"""
 
 
 @dataclass

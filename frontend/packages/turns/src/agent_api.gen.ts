@@ -1,4 +1,4 @@
-// agent_api 10.0's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.1's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -137,6 +137,17 @@ export interface ToolServer {
   instead: string;
 }
 
+/** Where an agent's machine tools go (DESIGN.md, "Step 23"): its executor app's tools -- commands, files, search, ports
+ * -- reached through one of its tool servers, as any app's tools are. Its harness runs none of its own: the agent layer
+ * starts it without them and translates its calls to these.
+ */
+export interface Executor {
+  /** the tool server (Contributions' `tools`, by name) its calls go through */
+  server: string;
+  /** what the executor's tools' names begin with there ("executor_": executor_run, executor_read, ...) */
+  prefix: string;
+}
+
 /** What an agent's harness runs at a point of its own (`when`): a url asked, or a command run, with what the harness
  * says of it -- an edit's guard (contributions.py's EDIT), which may refuse the edit.
  */
@@ -157,14 +168,16 @@ export interface PollerSpec {
   args: Record<string, Json>;
 }
 
-/** What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it, and
- * its pollers for ag.
+/** What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it, its
+ * pollers for ag, and where their machine tools go.
  */
 export interface Contributions {
   tools: ToolServer[];
   hooks: Hook[];
   instructions: string;
   pollers: PollerSpec[];
+  /** none: the harness runs its own machine tools */
+  executor: Executor | null;
 }
 
 /** How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role (a
