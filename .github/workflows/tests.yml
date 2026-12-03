@@ -1,8 +1,9 @@
 # Galaxia's tests, chosen by what a change can affect (DESIGN.md, "Testing"; tests/selection/): a `plan` job reads the
 # change -- base...head -- against the map of Galaxia's parts (tests/selection/parts.toml) and lists, per job, the
 # tests it selects; each job below runs its list, or is skipped when the change cannot affect any of its tests; `gate`
-# passes when every job passed or was skipped so -- the one check to require (VS Code's PR Gate), and the one
-# update-platform.sh waits for before a commit goes live.
+# passes when every job passed or was skipped so -- the one check to require (VS Code's PR Gate). (Going live is
+# checked on the user's machine, not here: `python -m tests.selection golive`, which update-platform.sh runs; its
+# --ci asks this workflow's word too.)
 #
 #   pull_request        the PR's change, selected (Linux; the browser tests in Chromium on the TypeScript platform)
 #   workflow_dispatch   base...head (inputs), selected; `full`: every test, as the weekly run; no base: every test of
@@ -34,7 +35,7 @@ on:
   workflow_dispatch:
     inputs:
       base:
-        description: "The commit to compare with (the live one, for a go-live check); empty: every test of a selected run"
+        description: "The commit to compare with (the live one, for update-platform.sh --ci); empty: every test of a selected run"
         type: string
         default: ""
       head:

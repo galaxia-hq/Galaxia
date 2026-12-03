@@ -231,7 +231,7 @@ class Runner:
                     seen = []
                     for line in fh:
                         line = line.rstrip()
-                        if FAILED_LINE.match(line) and line not in seen:
+                        if FAILED_LINE.match(line) and "recursive run" not in line and line not in seen:
                             seen.append(line)
                     step.failed = seen[:12]
         step.seconds = time.time() - start

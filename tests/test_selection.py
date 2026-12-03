@@ -319,6 +319,29 @@ class QuarantineTest(unittest.TestCase):
             self.assertEqual(judge([report("4.json", "flaky", "a real one")], entries=self.ENTRIES), 0)
 
 
+class GoliveTest(unittest.TestCase):
+    def test_one_check_at_a_time(self):
+        import fcntl
+        from selection import golive
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        worktree = os.path.join(folder, "golive")
+        with open(worktree + ".lock", "a+") as held:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(golive.golive(folder, "a", "b", worktree=worktree), 2)
+        self.assertIn("another go-live check is running", out.getvalue())
+
+    def test_a_step_s_failed_tests_are_read_from_its_output(self):
+        from selection.runners import FAILED_LINE
+        named = ["FAIL: test_x (test_m.C.test_x)", "- `test_m.C.test_y` (error)",
+                 "- [chromium] e2e/a.spec.ts:3 › a test", "not ok 7 - records", "  × src/a.test.ts > a case"]
+        for line in named:
+            self.assertTrue(FAILED_LINE.match(line), line)
+        for line in ("ok 3 - fine", "Ran 3 tests in 1.0s", "### Python tests"):
+            self.assertFalse(FAILED_LINE.match(line), line)
+
+
 class _stderr:
     def __init__(self, to):
         self.to = to

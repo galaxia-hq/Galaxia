@@ -569,20 +569,37 @@ Chromium on the TypeScript platform; the desktop app's, `--suite desktop-e2e`, o
 | Where | When | What |
 |---|---|---|
 | here (`run`) | before landing | the change's selected tests |
-| CI, selected | a pull request; a dispatch with base and head (a go-live check) | the selected tests: Linux; the browser tests in Chromium on the TypeScript platform; the Python suite's black-box tests on both platforms (python, python-ts) |
-| CI, full | weekly (Sundays 05:17 UTC), or a dispatch with `full` | every test: the browser tests in all three engines on the TypeScript platform and in Chromium on the Python server (until 15.12), the context side on macOS too |
+| here (`golive`) | before going live (update-platform.sh) | the selected tests of the commits going live, on the target, in a worktree of their own |
+| CI, selected | a pull request; a dispatch with base and head | the selected tests: Linux; the browser tests in Chromium on the TypeScript platform; the Python suite's black-box tests on both platforms (python, python-ts) |
+| CI, full | weekly (Sundays 05:17 UTC; in December 2026 Dec 6 and 20 alone, without macOS), or a dispatch with `full` | every test: the browser tests in all three engines on the TypeScript platform and in Chromium on the Python server (until 15.12), the context side on macOS too |
 
 No run on a push. A newer run of the same ref cancels an older one. macOS (billed tenfold) and the Python server's
 browser leg run in full runs alone; the Python job's own run of the conformance suite on the Python server stays (it
-is cheap).
+is cheap). December 2026 (the user's choice, the month's minutes nearly spent): the scheduled run is the full one
+without macOS on Dec 6 and 20, and rests on Dec 13 and 27 (the plan job alone, under a minute) -- the plan job's first
+step, deleted after Dec 27; from 2027-01-01 every Sunday's is the full run with macOS. A dispatch with `full` runs
+everything, macOS too.
 
 **The gate** (`.github/workflows/tests.yml`'s `gate` job, VS Code's PR Gate): passes when each job passed or was
 skipped because the plan gave it nothing; a failed or cancelled job, or a plan that failed, fails it. It is the one
 check to require.
 
-**Going live checks CI**: update-platform.sh dispatches the Tests workflow for the target commit with the live one as
-its base -- the commits going live -- waits for it, and requires the gate green (a green run of that same range is
-taken as it is); `--force` skips it, `--check` shows the plan's summary.
+**Going live is checked here** (the user's choice: no billed minutes): before update-platform.sh changes the live
+checkout, it runs `python -m tests.selection golive --repo <live checkout> --base <live> --head <target>` -- the
+target's own copy, read out of git -- and stops, changing nothing, unless it passes; `--force` skips it, `--check`
+prints its plan, `--ci` asks CI's word too (the Tests workflow dispatched for the range, its gate required green).
+`golive` (tests/selection/golive.py): one at a time (a lock); a worktree of its own, `<checkout>-worktrees/golive`,
+checked out detached at the target -- never the live checkout, whose files change only after the tests passed -- with
+its own .venv and node_modules, installed again when pyproject.toml or the lockfile changed; the target's selector
+plans and `run`s the range's tests (the quarantine; the browser tests in Chromium on the TypeScript platform in
+parallel workers, screenshots ignored as CI's job; the live home's variables unset, every process on a scratch home,
+every platform at a free port); a summary -- each step, its tests, its time, passed or failed, the tests that failed
+-- and the log of everything (`<worktree>-logs/`); exit 0, 1, or 2 when it did not run. Measured (2026-12-03): a
+two-commit range (Settings' panel, DESIGN.md: 22 tests, 12 of them browser tests) 2 minutes 7 (2 minutes 44 the first
+time, its .venv and node_modules made); a break in Chat's backend (64 tests, 46 browser tests) failed in 6 minutes 23,
+naming the two tests of Chat's records that failed; planning a go-live's range of 45 commits, 4 seconds -- such a range selects
+everything (the replay below), about 27 minutes here (the Python suite about 14, the browser tests 4, the packages'
+and the repository's checks 4, the TypeScript platform's Python tests 3, the rest 2: estimated).
 
 ### Quarantine
 
@@ -634,14 +651,12 @@ Billed minutes (estimated from the selections, each job's tests counted evenly; 
 - **The weekly full run**: about 122 -- the browser tests in three engines on the TypeScript platform 32, in Chromium
   on the Python server 13, the Python suite 30, macOS's context tests 30 (15 wall minutes, as on 2026-12-03, make it
   150: then about 240), the rest 17. About 530 a month.
-- **A month at 1.5 go-lives a day**: main had about 67 commits a day (12-01 to 12-03), so a go-live's range is about 45
-  commits -- and each of the 150 such ranges replayed (`replay --window 45`) selected everything (each held a change
-  to the shared base or to a part everything depends on): 59 a go-live, about 2,650 a month, 3,200 with the weekly
-  runs. That is over the free plan's 2,000: at this pace, the plan's minutes buy the weekly runs and about 25 go-live
-  checks a month. What would bring it under: fewer, larger go-lives cost the same per go-live (the range selects
-  everything either way) -- so fewer go-lives a day; a faster Python suite (in parallel processes: now the largest
-  job); a smaller shared base (the harness and the workflow select everything today); and a quieter month than steps
-  15 and 22's.
+- **Going live**: checked here, so no minutes (the alternative, CI's run per go-live: main had about 67 commits a day
+  on 12-01 to 12-03, a go-live's range about 45 commits, each of the 150 such ranges replayed -- `replay --window 45`
+  -- selected everything: 59 a go-live, about 2,650 a month at 1.5 a day, over the free plan's 2,000 with the weekly
+  runs). `--ci` buys CI's word on one go-live for about 59.
+- **A month**: the weekly runs, about 530 (December's two without macOS, about 180), and what pull requests and
+  dispatches add -- a selected run each, 35 on average.
 
 The browser tests' minutes are estimates since they run in parallel workers (2 on CI's 2 vCPUs; Chromium's all about
 3.5 minutes on 4 workers here, so about 10 there, three engines about 30): the first runs measure them
