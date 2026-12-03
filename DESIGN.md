@@ -6882,6 +6882,133 @@ platform) is its second part.
   first events it reads, so a move or a merge, which imports every table's owner, finds it loaded. The live home's git
   rows are read as they are: nothing to move, no first read again.
 
+##### As built (22.4c, the rest)
+
+The rest of what leaves the agent layer, out: how an avatar acts a call out, to Chat; the page's stream hub and which
+group each app instance sits in, to the platform. Chat's views and the page the same. Landed 2026-12-02, live with
+`--all-services` (below).
+
+- **The kind of work a call does is Chat's backend's** (knowledge/history/work.py gone): apps/chat/backend/src/view/
+  work.ts's `doing(action, view, writes)` -- work.py's, ported -- and shell.ts, the shell reading it needs ported from
+  galaxia/utils/files/shell.py: `simpleCommands` (`simple_commands`: heredocs taken out, a line at a time, the fd of
+  `2>` dropped, kept by command) and `shlex` (Python's shlex, posix, punctuation `;&|<>`, split at whitespace, no
+  comments: its state machine as CPython 3.13 has it -- a quote not closed, a backslash at the end, null), Python's
+  classes of characters said as its `re` has them (`\w` a letter, a number or `_`; `\s` Python's 29; `str.isdigit`
+  Nd and the 128 more). Chat's backend works it out as it takes each event in (agent.ts's `#lean`, `#reply`:
+  work.ts's `doings`), from the call's own parts -- its `action`, its view's `shape` and `command` -- its command read
+  whole where the page's preview cut it (`source.body`, as `#lean` already reads a cut list or a test run's output):
+  each source of Chat's (keep.ts's, driver.ts's) reads them ahead, with the page that cut them, side by side
+  (work.ts's `commandsFirst`: the platform answers each app's call on a thread of its own, the agent service each
+  request), one round trip among them rather than one after another as the events are taken in. A part of an agent
+  service before (an update's minutes) carries its own `doing`, which it keeps.
+  *What only Python can say*: a shell command whose programs are all Python scripts is an edit when it says it changes
+  files -- shell.py's `shell_changes`, which reads a script (`python - <<EOF`, `python -c`) with Python's own `ast` for
+  the files it opens to write, `write_text`, `shutil.copy`, a helper of its own... (`python_changes`): 2,989 of the
+  home's 51,182 shell commands turn on it. A parser of Python in TypeScript was not the way; **AgentAPI says it, as a
+  general read**: a shell call's part carries `writes` -- the files its command says it changes (the library's
+  `says_writes`, read from no directory: each as the command names it, a relative one from where it ran; none where it
+  says none) -- calls.py's `writes`, kept by command (lru 4,096), put in by events.py's `_read` where `doing` was. Any
+  reader may use it (what a command changes, at a glance); Chat reads only whether there are any.
+- **AgentAPI 10.0** (protocols/agent_api.json; a field and a parameter removed: a major): a part's `doing` gone,
+  `writes` added; `home_agents`' and `snapshot`'s `app_record_types` gone, and with them each group's `app_records`
+  (GroupRecord) and the type AppRecord. The app interface's `events` says `writes` (its doc; Chat is the only app that
+  read `doing`); the page's types regenerated.
+- **Which group each app instance sits in is the platform's**: knowledge/agents/placement.py keeps its agents' groups
+  (`groups`, `changed`, `members`, `alone`) and reads only `group` records; its `apps`, `instances`, the `app_opened`
+  and `app_regrouped` reading go, with agents.py's `app_records`, home_reads.py's `app_records` and AppRecordRead, and
+  home.py's grouping of app records by placement. The platform reads its apps' notifications and where each sits
+  itself -- app_notices.py's Kept, from the host's records through AgentAPI's `app_events` -- as its server already
+  did between reads; now for a home read whole too (views/home.py's `notices_of`: a home with no server's Kept, the
+  tests', `galaxia --out`'s snapshot). A group's log was read -- where the page lists its apps -- by the home's log
+  being there and the group not refused (app_notices.py's `logs_read`: the marker `app_records` was), its `apps`
+  beside its agents where `app_records` was. *The data*: the placements are the app host's records (`app_opened`,
+  `app_regrouped`) in the log, which the platform writes and its host has always read itself (app_host.py's `_load`):
+  the platform reads them where they are -- nothing copied, no second place for a release.
+- **The page's stream hub is the platform's alone**: knowledge/feed.py keeps the agent layer's own change feed -- the
+  Hub every change is rung on (counted, told to the agents kept between reads and the call log's cache, and to the
+  state follower), the log service's feed, the context service's, the fallback check -- and loses the streams'
+  Watch, `watch`, `drop` and `shown`, which only the platform's hub (application_layer/server/hub.py, since stage 7a
+  what `/api/stream` waits on) served; that hub is rung by these changes as AgentAPI's `rings` brings them (service/
+  handlers/rings.py's RingsHub), unchanged. Its tests: the streams' on the platform's hub (test_platform_live.py's
+  HubTest), the agent layer's feed held to what it rings (its followers, the fallback).
+- tests/test_layers.py: what left stays out (no work.py nor a part's `doing` in the agent layer, no stream in its feed,
+  no module reading `app_opened` or `app_regrouped` but the catalog). There were no named "leaves in 22.4c" exceptions
+  left for these (22.4a's PARTS_STILL_IMPORT names placement.py's import of organization's members, the half that
+  stays, 22.6's).
+
+- **The same**, on clones of the shared copy of the user's home (APFS clones, marked a copy: the stub for every harness;
+  watches disarmed; one clone a side), origin/main e18670d2 against this change:
+  - *Chat's views of the 40 sessions* (the 8 longest, 32 at random; its backend in Node, each side's pages answered by
+    its own agent layer, as tests/chat_backend.py does): 40 of 40 the same, in each of two rounds. Their 403 turns show
+    every kind -- the newest call ended an edit 120 times, run 92, search 74, read 30, test 22 (8 failed), ship 16, wait
+    11, team 5 --, the 40 sessions' 16,578 calls among them 13,337 shell commands -- 2,096 whose kind
+    turns on what a Python script writes (`writes`), 332 a page's preview cut (read whole) -- and 9 asks, 8 of the web,
+    535 subagents, 651 edits, 629 reads.
+  - *Chat's views as the page gets them* (GET /api/chat's path: the app host asking Chat's backend, its own Node
+    process of each tree's build, which reads through the system tier; the 40 sessions, each opened cold, then again):
+    the same, old and new, in each of 4 runs -- but one view of the old's first, no answer within 300 s.
+  - *Every call of the home*: the 128,723 calls of the copy's log, 51,194 of them different (action, view) -- the
+    port's kind against work.py's, each with the agent layer's `writes`: every one the same (8,292 read, 15,884 search,
+    13,631 run, 3,672 test, 7,788 edit, 298 wait, 2 team, 1,627 ship, by distinct call), and the simple commands of
+    each of the 51,182 shell commands among them the same as shell.py's, word for word; and 99,627 random commands
+    made of what trips a shell reading (quotes, escapes, heredocs and `<<-`, fds, `&>`, NUL-less Unicode, `\u2028`,
+    `\x1c`, ...): their simple commands, and their kind, the same as shell.py's and work.py's.
+  - *The page's home read* (the server's `read_home`, ~1 MB, as `/api/home` answers it): the same but `kept`, the
+    moment each run's own platform marked the sessions it found as it started (22.3's rule) -- the apps' notifications
+    of the 12 groups the same, by the platform's reading alone. *Where each app sits*: the agent layer's placement
+    (old) and the platform's reading (new) of the copy's records the same, 185 instances in 8 groups.
+  - *AgentAPI's other answers* (22.4b's capture, through the socket, each side's agent service on its clone: 5,964 calls
+    of 35 kinds, 236 MB of answers): 5,962 the same byte for byte, once what this change took out (1,924 parts'
+    `doing`, the 12 groups' `app_records` of `home_agents`) and put in (103 shell parts' `writes`: each the library's
+    `says_writes` of the part as answered, from no directory -- or, for the 14 whose command the preview cut, of the
+    command whole, as the log has it) is set aside; the 13 refusals the same; `writers` the same but the order of its
+    files (a file under two of the folders asked is named from each, and which comes first follows Python's string
+    hashing: the old tree's own answer is in another order under another PYTHONHASHSEED); `home_agents` with
+    `app_record_types` refused by the new client, the parameter gone.
+  - *The page's stream* (`/api/stream`, on a scratch home of each tree's, under the supervisor as `galaxia start` runs
+    it: two streams, the home's and an agent's, for one script -- an agent started, at work through a recorded session's
+    events, asking and answered, idle; an app opened with it, and the agent moved to another group, its app with it):
+    the same messages in the same order, 42 and 48 (once each run's own ids, times, folder and the hello line an avatar
+    picks by its id are set aside). The move is refused on both trees -- main's platform finds the task's rows in the
+    group they go to (`UNIQUE constraint failed: tasked`) after the agent layer moved the agent and the app was
+    regrouped -- and its messages, the same on both, are what the stream says of it.
+- **No slower** (old and new on clones of their own, interleaved old, new, old, new; the machine at load 7-8 from other
+  sessions' work; medians):
+
+  | what | old | new |
+  |---|---|---|
+  | Chat's views of the 40 sessions (its backend in Node, in-process: each side's pages, its bodies read whole where asked; 2 runs of 2 rounds) | 22.6 s (125 ms a view) | 23.3 s (128 ms a view) |
+  | the page's home read (the server's `read_home`, in-process, no follower: each read replays every agent's state; 5 a run, 2 runs) | 26.5 s | 25.1 s |
+  | the agent layer's home read (`home_agents`, the same) | 25.2 s | 26.8 s |
+  | a Chat view through GET /api/chat's whole path (above; the server not live, a view 15 to 90 s on this home either side: what Chat's backend waits on, not its own work; medians of 2 runs, cold / kept) | 64.2 s, 47.6 s / 45.6 s, 67.7 s | 42.6 s, 48.0 s / 44.1 s, 42.3 s |
+  | the agent layer's pages of events: the 8 longest sessions read whole, 200 a page with the preview (1,296 pages, 22,960 calls: `doing` old, `writes` new; 2 runs of 2) | 26.2 s (29.3 / 25.4, 27.1 / 24.9) | 25.6 s (26.3 / 26.0, 23.9 / 25.2) |
+  | the platform's part of a home read (the server's Kept brought up to date and the application's own folded in; 300 a run) | 2.16 / 1.91 ms | 2.32 / 1.94 ms |
+  | an event stored to the page's stream's next message (30 a run) | 44.4 ms | 41.7 ms |
+
+- **Tests**: Chat's backend's work.test.ts (a tool call's kind by its action and shape, a shell command's by what it
+  runs -- a script that writes files by its `writes` --, a command cut by the preview read whole, simple commands as
+  Python's shlex reads them; tests/test_platform_work.py's cases, which go with work.py); tests/test_platform_files.py
+  (a shell call's `writes`, from no directory; CallKindTest: each harness's tools' action and shape, what Chat reads
+  the kind from); test_platform_views_home.py (the agent layer's home has no app records; the platform reads where
+  each app sits and its notices; a group's apps beside its agents, none for a group not read nor in a home with no log
+  yet), test_app_notices.py (KeptTest: `logs_read`, a home with no log), test_platform_groups.py (an app's
+  notifications listed where it moved, read on and read whole the same), test_platform_live.py (the streams' hub the
+  platform's; the agent layer's feed held to what it rings: the context service's feed, the fallback, an ended
+  process), test_layers.py (above), test_agent_api.py, test_loopback.py, test_home_db.py; and where a home is assembled
+  with its notices given (test_app_host_served.py, test_platform_sessions.py) and the agent layer's home read with no
+  app records (test_local_api_organization.py). Run on this change rebased: the 28 modules of tests/ these touch (788
+  tests), Chat's backend's tests (39), typecheck, lint, format and build, its panel's (217), the page's types
+  regenerated with no change, the kit's and the Node SDK's calls checked, `pnpm lint`.
+- **Live**: `update-platform.sh --all-services`, as the script stands: AgentAPI's major changes (9 to 10) and a module
+  of the agent service goes (knowledge/history/work.py), so it insists on --agents; the agent service and the platform
+  restart together, Chat's backend with the platform, its new build the page build's. Until then (the page built after
+  the checkout moves) the agent service, the platform and Chat's backend of before answer from what they loaded; an
+  agent's `galaxia actors` -- the command of 10 -- is refused by the agent service of 9 and asks the platform of before,
+  as 22.4b's did across 8. Chat's kept views stay (FORMAT unchanged): their calls' `doing`, the agent layer's of
+  before, is the kind Chat's backend works out now. The placements are where they were: nothing to move. The
+  supervisor and every agent's process go on. Reload the page and the desktop window after. (The update was not
+  rehearsed on a scratch home for this step: its parts were compared above, each tree's processes on its own home.)
+
 ##### As built (22.6, context internals)
 
 Landed 2026-12-02, live with `--all-services` (below). Context's own internals by their jobs, the context model's calls
