@@ -1803,7 +1803,17 @@ shipped, and e2e/isolated.spec.ts checks the processes and a busy Sidebar not ho
 out of sight later** (features/layout/slots.ts's placeLater): the overlay's apps, the corner's and the new tab's (while
 no tab showing nothing is in sight) placed once every panel in sight has started (`AppPane.started`: its frame loaded,
 its connection open) and the page is idle after, or 2 s on; one asked for meanwhile placed at once (an overlay opened,
-a tab showing nothing in sight -- the Launcher then given the keyboard again once started). Measured (Chrome, 9 rounds
+a tab showing nothing in sight -- the Launcher then given the keyboard again once started). **Their processes started
+as the page starts** (slots.ts's `reserve`): in Chromium (Chrome, the desktop app) the first frame of an origin to load
+starts that origin's process's part of the page, which, told the page has the keyboard, gives it to the frame it knows
+has it -- none known, the page's own (Blink's FocusController); it is told which frame has it only if one does as the
+frame comes (crbug.com/802156's fix). So a press in the list in the page's first second or two, as one of these
+loaded, put the keyboard in the Sidebar's frame and lost it again a moment later: the row not in focus, a box or menu
+opened there closed (every time, with that process busy as it starts: e2e/focus-on-load.spec.ts). Now each app placed
+later has the platform's blank page on its origin (`/_galaxia/blank.html`: no script, framed as the app's own pages)
+loaded at once in a frame out of sight, before anything can be pressed, and taken away once its panel has started: its
+panel joins a process that knows where the keyboard is. No panel's own script took it (none calls focus() as it
+starts). Measured (Chrome, 9 rounds
 each a browser that loaded the page before, medians (p90), ms from the navigation; main -> connect pipelined -> each
 app a process -> out of sight later; the machine's load ~6):
 

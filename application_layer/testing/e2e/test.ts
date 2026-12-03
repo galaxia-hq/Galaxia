@@ -101,10 +101,11 @@ export async function fakePanelSocket(page: Page, instance: string) {
     return true;
   });
 }
-/** App `name`'s panel's frame: the first on its origin (its panel's, before any frame of its own in it). */
+/** App `name`'s panel's frame: the first on its origin (its panel's, before any frame of its own in it) -- not the
+ * platform's blank page there, which the page loads first for an app it places later (slots.ts). */
 export function appFrame(page: Page, name: string): Frame | undefined {
   const o = appOrigin(name);
-  return page.frames().find((f) => f.url().startsWith(`${o}/`));
+  return page.frames().find((f) => f.url().startsWith(`${o}/`) && !f.url().startsWith(`${o}/_galaxia/`));
 }
 /** What a helper changed in the home, undone after the test that called it -- as the test itself would at its end, had
  * it got there (editor-home.ts's startEditor: its actor forgotten), and after the test's own undoing if it did. */

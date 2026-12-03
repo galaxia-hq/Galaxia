@@ -13,10 +13,11 @@
 //
 // Each app one instance, the home's own (in no group: the server's app_host.py HOME, which a home with no group has too),
 // opened as the page starts (or the apps found change) -- those out of sight once the panels in sight have started (THE
-// PLACES OUT OF SIGHT, LATER, below) -- its panel's frame made once in its place by the frame host (core/ui/
-// FrameHost.tsx) and kept there: never moved, as no panel's frame is -- the new tab's made in the work area's box for a
-// tab showing nothing as it is placed (loaded and connected before the first new tab, as a rule), and kept there:
-// hidden while another tab is shown, or Settings' page.
+// PLACES OUT OF SIGHT, LATER, below), each one's origin's process started at once (THE PROCESSES OF THE PLACES OUT OF
+// SIGHT: so that, coming later, it takes no keyboard from the reader) -- its panel's frame made once in its place by
+// the frame host (core/ui/FrameHost.tsx) and kept there: never moved, as no panel's frame is -- the new tab's made in
+// the work area's box for a tab showing nothing as it is placed (loaded and connected before the first new tab, as a
+// rule), and kept there: hidden while another tab is shown, or Settings' page.
 import { firstLine } from "@galaxia/ui/format";
 import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
@@ -28,7 +29,7 @@ import * as appHost from "../apps/host";
 import { newPanel } from "./common";
 import { snapshotPanel } from "../apps/snapshot-side";
 import { SNAPSHOT } from "../../core/page/state";
-import { hold, madeNode, PAGE } from "../../core/ui/FrameHost";
+import { hold, madeNode, PAGE, type Held } from "../../core/ui/FrameHost";
 import { createElement } from "react";
 
 export const SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
@@ -107,13 +108,18 @@ export function placeSlots(): Promise<void> {
       if (now && slotOf(now) === p.slot) continue;
       p.pane.destroy(); // (its element out of the page)
       placed.delete(name);
+      unreserve(name);
       if (p.slot !== "overlay" || !inSlot("overlay").length) {
         if (p.slot === "overlay") p.box.hidden = p.box.inert = true;
         if (p.slot === "corner") p.box.toggleAttribute("data-empty", true);
         document.documentElement.toggleAttribute(`data-slot-${p.slot}`, false);
       }
     }
-    for (const name of [...waiting.keys()]) if (!found.some((a) => a.name === name)) waiting.delete(name);
+    for (const name of [...waiting.keys()])
+      if (!found.some((a) => a.name === name)) {
+        waiting.delete(name);
+        unreserve(name);
+      }
     const wanted = found.filter((app) => {
       const slot = slotOf(app) as Slot;
       return !placed.has(app.name) && (slot === "overlay" || !inSlot(slot).length); // (one app a slot)
@@ -124,7 +130,10 @@ export function placeSlots(): Promise<void> {
     for (const app of wanted) {
       const slot = slotOf(app) as Slot;
       if (inSightNow(slot)) await place(slot, app);
-      else waiting.set(app.name, { slot, app });
+      else {
+        waiting.set(app.name, { slot, app });
+        reserve(app); // (its origin's process started now: below)
+      }
     }
     if (waiting.size) placeLater();
   };
@@ -181,6 +190,49 @@ function placeWaiting(name?: string): Promise<void> {
   placing = (placing || Promise.resolve()).then(run, run);
   return placing;
 }
+// THE PROCESSES OF THE PLACES OUT OF SIGHT, started as the page starts. In Chromium (Chrome, the desktop app) each
+// app's origin is a process of its own (the platform's Origin-Agent-Cluster), and the first frame of an origin to load
+// in the page starts that process's part of the page -- told, as the frame comes, that the page has the keyboard (the
+// browser's RenderFrameHostManager::CommitPending), it gives the keyboard to the frame it knows to have it, and
+// knowing none, the page's own (Blink's FocusController::FocusHasChanged); the browser does so. It is told which frame
+// has it if one does as the frame comes (crbug.com/802156's fix) -- but not when the reader puts it in a frame a
+// moment after, as that process starts: a row pressed in the list, its box opened, in the page's first second or two,
+// as the places out of sight load (above). Then the keyboard goes back to the page itself as the process gets to it,
+// and what had it in the list loses it (its focused element cleared: a box or a menu there closes). So each app placed
+// later has a page of no script on its origin -- the platform's blank one, /_galaxia/blank.html (application_layer/
+// server/api/apps.py's BLANK_PATH) -- loaded at once in a frame of its own out of sight, before the reader can press
+// anything there: its process started then, idle, so it takes the keyboard's word at once; the app's panel, when it
+// comes, loads in a process that knows where the keyboard is, and takes nothing. The blank frame is taken away once
+// the panel has started (its process kept by the panel's frame). (One process for every frame, as Firefox and WebKit
+// have them: nothing taken, the blank frame harmless.)
+/** Each app waiting to be placed's blank frame on its origin, by its name, till its panel has started. */
+const reserved = new Map<string, Held>();
+const BLANK_PATH = "/_galaxia/blank.html";
+function reserve(app: AppManifest): void {
+  if (reserved.has(app.name) || !app.origin) return;
+  reserved.set(
+    app.name,
+    hold(
+      PAGE,
+      createElement("iframe", {
+        className: "app-reserve",
+        "data-app": app.name,
+        src: `${app.origin}${BLANK_PATH}`,
+        title: "",
+        hidden: true,
+        inert: true,
+        tabIndex: -1,
+        "aria-hidden": true,
+        style: { display: "none" },
+      }),
+    ),
+  );
+}
+function unreserve(name: string): void {
+  reserved.get(name)?.release();
+  reserved.delete(name);
+}
+
 /** The new tab's app placed now, if it waits to be: a tab showing nothing came in sight first (new-tab.ts's
  * drawNewTab, which draws it once it is: placeNewTab). */
 export function newTabNow(): void {
@@ -199,6 +251,7 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
     document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
+    unreserve(app.name);
     return;
   }
   put(slot, app, instance);
@@ -230,6 +283,7 @@ function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise
   );
   const p = { slot, app, pane, box };
   placed.set(app.name, p);
+  void pane.started.then(() => unreserve(app.name)); // (its process the panel's frame's now)
   if (!framed) document.documentElement.toggleAttribute(`data-slot-${slot}`, true);
   if (framed) pane.minimized(listShape() === "folded", true);
   if (framed && !vouched) keepSide(app, instance);

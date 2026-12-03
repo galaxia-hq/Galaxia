@@ -7,7 +7,7 @@ export * from "../../../application_layer/testing/e2e/home";
 
 /** The slots whose panels the page makes out of sight once it has started (features/layout/slots.ts's placeLater):
  * the overlay's (Manage groups, the Monitor), the corner's (Notifications) and a new tab's page (the Launcher). */
-const LATER_SLOTS = ["overlay", "corner", "new_tab"];
+export const LATER_SLOTS = ["overlay", "corner", "new_tab"];
 
 /** The panels the page makes out of sight once it has started loaded: each first party app's of LATER_SLOTS the
  * platform lists. In Chromium each panel's frame is in a process of its own (each app's origin its own: the platform's
