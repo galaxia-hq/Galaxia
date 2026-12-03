@@ -48,6 +48,7 @@ export class Finding implements InstalledApps {
   private env: NodeJS.ProcessEnv;
   private last: Found | null = null;
   private changes = 0;
+  private foundOnce = false;
   private followers = new Set<(changed: FoundChanges) => void>();
 
   constructor(home: string, shipped: string, env: NodeJS.ProcessEnv = process.env) {
@@ -79,9 +80,14 @@ export class Finding implements InstalledApps {
     return firstParty(m, [this.shipped]);
   }
 
-  /** The apps as found now: found once, and again after `forget()`. */
+  /** The apps as found now: found once, and again after `forget()`. The first find is a change too, from none (the
+   * Python host's `find` as it started: its version one once it found any app, or a broken one). */
   found(): Found {
-    if (!this.last) this.last = this.find();
+    if (!this.last) {
+      this.last = this.find();
+      if (!this.foundOnce && (this.last.apps.size || this.last.broken.size)) this.changes += 1;
+      this.foundOnce = true;
+    }
     return this.last;
   }
 

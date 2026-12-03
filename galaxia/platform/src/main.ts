@@ -8,8 +8,8 @@
 // step 15.3: places/ (titles, folders, coordinators' scopes, tasks, the agent layer's asking) and reader/ (saved, seen,
 // hidden, avatars); step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests
 // to install); step 15.5: apps/ (the apps' backends, their events, notices, schedules, settings, contributions, own
-// agents, native views, the control routes). The other parts' calls and routes answer "not here yet"
-// (shared/phases.ts).
+// agents, native views, the control routes); step 15.4: home/ (the home assembled, its shared read, patches by topic,
+// home.watch, /api/home, /api/stream). The other parts' calls and routes answer "not here yet" (shared/phases.ts).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -25,7 +25,7 @@
 //   --routes              its routes listed, and stop
 //   --first-run           (default) the home's first run: the apps of Galaxia's index it never had installed, in the
 //                         background (installer/first_run.ts; --no-first-run: none, as the harness's platforms)
-//   --open, --out         not here yet: --open said and let be, --out refused
+//   --open, --out         not here yet: --open said and let be, --out refused (a page with its data inside it)
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -36,16 +36,21 @@ import { addControlRoutes } from "./apps/control.ts";
 import { Apps } from "./apps/host.ts";
 import { adoptAll } from "./apps/own_agents.ts";
 import { Panels } from "./apps/panels.ts";
-import { addRoutes as addAppRoutes, appApi } from "./apps/routes.ts";
+import { Kept, logsRead } from "./apps/notices.ts";
+import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
+import { listedWithOnTask } from "./apps/settings.ts";
 import { Front } from "./front/server.ts";
 import { backendCalls, Gate, systemOf } from "./gate/gate.ts";
 import { pageConnection, panelConnection } from "./gate/connection.ts";
+import { Home as HomeView } from "./home/home.ts";
 import { Installer } from "./installer/installer.ts";
 import { AgentLink } from "./link/agents.ts";
 import { LogLink } from "./link/log.ts";
+import { instanceDict } from "./places/instances.ts";
 import { Places } from "./places/places.ts";
 import { AppError, type Principal, type Sockets } from "./protocols/gate.ts";
+import type { Notices } from "./protocols/home.ts";
 import { Reader } from "./reader/reader.ts";
 import { built, rootFrom } from "./shared/built.ts";
 import { Changes } from "./shared/changes.ts";
@@ -204,8 +209,64 @@ export async function build(o: {
     },
   });
 
+  // home/: the home now, derived -- the agent layer's with every part's records folded in, read once for the streams a
+  // change woke, sent as patches by topic
+  const kept = new Kept(); // the apps' open notifications, kept between reads of the home (apps/' rules)
+  const logDb = (folder: string) => path.join(folder, "log.db");
+  const notices: Notices = {
+    read: (agentHome) =>
+      kept.read(
+        async (group, types, after) =>
+          (await agents.call("app_events", { group, types, after })) as Awaited<
+            ReturnType<Parameters<Kept["read"]>[0]>
+          >,
+        agentHome,
+        logDb,
+      ),
+    logsRead: (agentHome) => logsRead(agentHome, logDb),
+    of: (group) => kept.of(group),
+  };
+  const theHome = new HomeView(
+    {
+      agents,
+      rings: (since) => agents.rings(since),
+      places,
+      reader,
+      ownAgents: () => apps.ownAgents.every(),
+      instances: {
+        groups: () => places.instances.groups(),
+        open: async () => {
+          await places.instances.load(""); // (the home's own, read first)
+          return Object.fromEntries(
+            places.instances
+              .all()
+              .map((i) => [i.id, { ...instanceDict(i), attached: places.instances.agentsOf(i.id) }]),
+          );
+        },
+        loadGroups: (groups) => places.instances.loadGroups(groups),
+      },
+      installed: installer,
+      notices,
+      listed: async (group) => {
+        const placed = group ? await apps.places.listed(group) : { instances: [], attached: {} };
+        const got = listedApps(apps);
+        return {
+          apps: listedWithOnTask(apps.settings, got.apps),
+          broken: got.broken,
+          instances: placed.instances,
+          attached: placed.attached,
+        };
+      },
+      now: () => clock.now(),
+      say: o.say ?? say,
+    },
+    changes,
+  );
+  reader.rest.shown = () => theHome.shown(); // (an actor a page shows is never put away)
+
   reader.register(gate, front, agents);
   places.register(gate, front, agents);
+  theHome.register(gate, front);
   installer.routes(front);
   installer.follow(() => {
     void front.listenApps(installer.found().apps.keys()); // (an app installed: its port)
@@ -228,6 +289,7 @@ export async function build(o: {
     front,
     reader,
     places,
+    homeView: theHome,
   };
 }
 
@@ -279,6 +341,12 @@ function liveStart(parts: Awaited<ReturnType<typeof build>>, say: (line: string)
       } catch (err) {
         say(`platform: ${label}'s backend not started with the platform (${(err as Error).message})`);
       }
+    }
+    try {
+      await parts.homeView.read(false); // and the home read once now, as the page would read it first: what each view's
+    } catch (err) {
+      // agent's status (agents.now) is read from
+      say(`platform: the home not read as it started (${(err as Error).message})`);
     }
   })();
   void (async () => {
@@ -335,7 +403,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     return 1;
   }
   if (a.out) {
-    say("galaxia: --out is not here yet in the TypeScript platform (step 15.4: the home)");
+    say(
+      "galaxia: --out is not here yet in the TypeScript platform (a page with its data inside it: the home's " +
+        "snapshot, the avatars as kept, the page with its scripts inside it)",
+    );
     return 1;
   }
   const folder = homeFolder(a.home);
@@ -362,6 +433,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     say(`galaxia: ${(err as Error).message}`);
     return 1;
   }
+  parts.homeView.start(); // the agent layer's changes followed: what wakes the home's streams
   parts.reader.rest.start(); // saved actors' processes put away when left unused
   parts.places.coordinators.followAtStart(); // every coordinator agent's scope set: the folders have it now
   let url: string;
@@ -385,6 +457,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     if (addressFile) parts.home.forgetAddress(addressFile, url);
     stopLive();
     await Promise.race([parts.front.close(), new Promise((ok) => setTimeout(ok, 2000))]);
+    parts.homeView.close();
     parts.reader.rest.close();
     await Promise.race([parts.apps.close(), new Promise((ok) => setTimeout(ok, 20_000))]); // its backends stopped, its writes written
     parts.agents.close();
