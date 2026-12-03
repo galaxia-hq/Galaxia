@@ -4,14 +4,16 @@ pages and bodies asked of the server under test through the system tier (agents.
 agent's own now its agents.now's first item -- made on each server's clone, compared, and timed.
 
     cd tests && PYTHONPATH=..:. python -m platform_conformance.chat_views --snapshot DIR --out DIR
-        [--platform python] [--platform ts] [--sessions 40] [--longest 8]
+        [--platform python] [--platform ts] [--sessions 40] [--longest 8] [--agents-live]
 
 The sample: the home's `longest` sessions by their events, and the rest of `sessions` at random by a fixed seed. Each
 server's clone made as clones.py makes it (a copy no one's processes use, its watches disarmed, the stub in every
 harness's place, no live updates). Each view made twice (`cold`: the driver's first of it; `kept`: again, what the
 backend keeps read on), at one moment `at` both sides share -> <out>/<platform>-<n>.jsonl ({key, seconds, pages,
 view}, the home's folder a placeholder); then compared, the first run with each other one -> <out>/views.txt. Exit 1 if
-a view differs. The views hold what the home's sessions say: <out> is the caller's scratch, never the repository."""
+a view differs. `--agents-live`: the agent service with live updates, the agent layer warm (it follows the log, as
+anyone's does), the server under test still without them (step 15.10's comparison). The views hold what the home's
+sessions say: <out> is the caller's scratch, never the repository."""
 
 import argparse
 import json
@@ -26,6 +28,10 @@ from typing import Any, Dict, List, Optional, Tuple
 from .clones import _Page, clone
 from .normalise import Norm
 from .session import PLATFORMS, platform_named
+
+
+#: whether the agent service follows the log (--agents-live): None, as the server (no live updates)
+AGENTS_LIVE: List[Optional[bool]] = [None]
 
 
 def sample(home: dict, sessions: int, longest: int) -> List[Tuple[str, str]]:
@@ -101,7 +107,7 @@ def side(snapshot: str, out: str, platform: str, n: int, picked: List[Tuple[str,
         os.environ.pop("GALAXIA_TEST_SERVER", None)
     path = os.path.join(out, f"{platform}-{n}.jsonl")
     started = time.time()
-    d = Platform(live_updates=False, home=home)
+    d = Platform(live_updates=False, home=home, agents_live=AGENTS_LIVE[0])
     try:
         norm = Norm({home: "<home>", os.path.realpath(home): "<home>"})
         page = _Page(d.port, d.url)
@@ -183,7 +189,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--platform", action="append")
     ap.add_argument("--sessions", type=int, default=40)
     ap.add_argument("--longest", type=int, default=8)
+    ap.add_argument("--agents-live", action="store_true")
     a = ap.parse_args(argv)
+    AGENTS_LIVE[0] = True if a.agents_live else None
     platforms = a.platform or ["python", "ts"]
     for p in platforms:
         why = platform_named(p)

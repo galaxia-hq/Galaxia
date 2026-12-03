@@ -215,10 +215,12 @@ class Platform:
     `clock_behind`: its clock, and its apps', held that many seconds behind the computer's (none: the computer's).
     Galaxia's index is read as none, unless the test names one (GALAXIA_APPS_INDEX set already); `first_run`: the
     home's first run made as `galaxia start` makes it -- the index's defaults installed in the background (none: as a
-    test's platform, never)."""
+    test's platform, never); `agents_live`: the agent service's live updates apart from the server's (none: as
+    `live_updates`) -- the agent layer following the log and keeping what it read, as anyone's does, under a server
+    that runs nothing of its own (the clone comparison's, step 15.10)."""
 
     def __init__(self, apps: Iterable[str] = (), live_updates: bool = False, home: Optional[str] = None,
-                 clock_behind: Optional[float] = None, first_run: bool = False):
+                 clock_behind: Optional[float] = None, first_run: bool = False, agents_live: Optional[bool] = None):
         self.home = home or os.environ.get("GALAXIA_HOME") or ""
         if not self.home:
             raise ValueError("Platform: no home -- a HomeBase test's (GALAXIA_HOME), or `home`")
@@ -240,7 +242,8 @@ class Platform:
                   *(["--clock-behind", repr(float(clock_behind))] if clock_behind else [])]
         self.log = os.path.join(self.home, "logs", "platform.log")
         try:
-            self.proc, web = supervised(self.home, 0, passed, live_updates, clock_behind)
+            self.proc, web = supervised(self.home, 0, passed, live_updates if agents_live is None else agents_live,
+                                        clock_behind)
         except BaseException:
             self._undo()
             ended_left(self.home)

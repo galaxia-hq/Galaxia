@@ -19,7 +19,12 @@
 //   POST /_test/schedules/tick   {at, now?} -> {ran: ["<app>/<schedule>", ...]}: one look at time `at`, each run due
 //                       then done before it answers (`now`: the clock's time from then on)
 //   GET  /_test/schedules        -> {state: {"<app>/<schedule>": {ran, pending, retry_at, last: {at, due, ok, ...}}}}
+//   GET  /_test/process[?reset=1]  -> {memory: process.memoryUsage()'s bytes, loop: {min, mean, p50, p90, p99, max,
+//                       count}}: the event loop's delay in ms (past its 10 ms timer's own) since it was last reset --
+//                       the TypeScript platform's own, step 15.10's measure of it under a home's load (the Python
+//                       server answers "not found")
 import fs from "node:fs";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import type { Res, Routes } from "../protocols/http.ts";
 import { AppError } from "../protocols/gate.ts";
 import { answer, failure, jsonBody } from "../shared/http.ts";
@@ -168,6 +173,28 @@ export function addControlRoutes(routes: Routes, host: Apps, home: Home): void {
       if (isNumber(body.now)) clock.now = Number(body.now);
       return answer({ ran: await s.tick(Number(at)) });
     }),
+    "apps",
+  );
+  const TICK = 10; // ms: the timer whose lateness is the loop's delay (perf_hooks' resolution)
+  const delay = monitorEventLoopDelay({ resolution: TICK });
+  delay.enable();
+  routes.add(
+    "GET",
+    "/_test/process",
+    (req: { query: Record<string, string> }) => {
+      const ms = (ns: number) => Math.max(0, Math.round(ns / 1e4) / 100 - TICK);
+      const loop = {
+        min: ms(delay.min),
+        mean: ms(delay.mean),
+        p50: ms(delay.percentile(50)),
+        p90: ms(delay.percentile(90)),
+        p99: ms(delay.percentile(99)),
+        max: ms(delay.max),
+        count: delay.count,
+      };
+      if (req.query.reset) delay.reset();
+      return answer({ memory: { ...process.memoryUsage() }, loop });
+    },
     "apps",
   );
   routes.add(
