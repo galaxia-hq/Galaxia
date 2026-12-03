@@ -301,12 +301,8 @@ class Front:
         except FileNotFoundError:
             pass
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        before = os.umask(0o177)
-        try:
-            listener.bind(self.path)
-        finally:
-            os.umask(before)
-        os.chmod(self.path, 0o600)
+        listener.bind(self.path)                    # (no umask about it: the process's own, which its other threads'
+        os.chmod(self.path, 0o600)                  # files and folders take meanwhile; its folder is the owner's)
         listener.listen(512)
         listener.settimeout(0.25)
         self.listener, self.inode = listener, os.stat(self.path).st_ino

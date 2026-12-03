@@ -1,4 +1,5 @@
-"""A platform on the test's home (home.py) -- Galaxia's server, run as a process of its own -- with the given app
+"""A platform on the test's home (home.py) -- Galaxia's server, run as `galaxia start` runs it: by the home's
+supervisor, beside the home's log service and agent service, each a process of its own -- with the given app
 folders installed and no other (Galaxia's index of apps read as empty, GALAXIA_APPS_INDEX: nothing reaches the apps'
 repositories), as an app's own tests run it. The test reaches it only as anything else does -- over HTTP: the page's
 routes, each app's own origin, an app panel's connection (panel.py) -- and, for what no such route gives, through its
@@ -9,6 +10,8 @@ same tests.
     with Platform(apps=["path/to/my-app"]) as d:      # in a HomeBase test: its home is the one served
         inst = d.open("my_app", "g", folder)           # an instance opened, as the page opens one (galaxia_app's Instance)
         d.get("/api/apps")                             # the platform's own routes, as its page asks them (JSON)
+        d.system().value("agents.state", {...})        # its system tier's calls, on the page's own connection
+        d.sessions()                                   # the sessions it started, as its home lists them
         d.stream("/api/stream?gatherer=g&channel=c1")  # one of its streams of server-sent events: .next("chat")
         d.app_get("my_app", inst, "count")             # its backend's /api/<path>, on its own origin
         d.tool("my_app", inst, "add", {"text": "x"})   # its tool, called as agent c1 (caller=None: the user, its panel)
@@ -24,9 +27,10 @@ same tests.
         d.adopt_actors(rows)                           # actors an older version of the app started, adopted
         d.desktop_token()                              # what the desktop app connects to /api/desktop with
 
-Stopped -- its server, its apps' processes -- by `close()`, or leaving the `with`, or (`d.within(test)`) before the
-HomeBase test's home goes; and, whatever happens to the test's process, once that process is gone (the server watches
-its standard input). What the server says on its output is kept in a file (`log`) and shown once it stops."""
+Stopped -- its supervisor, and with it its server, its apps' processes, the agent service and its agents, the log
+service -- by `close()`, or leaving the `with`, or (`d.within(test)`) before the HomeBase test's home goes; and,
+whatever happens to the test's process, once that process is gone (the supervisor watches its standard input). What
+the server says on its output is kept in a file (`log`, the home's logs/platform.log) and shown once it stops."""
 
 import atexit
 import http.client
@@ -48,7 +52,8 @@ from galaxia_app import Instance
 from .apps import installed
 
 #: The command that starts the server under test, as shell words (the harness's flags follow it): one in another language,
-#: say. None set: this Python's `-m application_layer.server`, its agents in its own process (`server_command`).
+#: say. None set: this Python's `-P -m application_layer.server` (`server_command`). The supervisor runs it as the
+#: home's web service, in place of the Python one (core/services' Service `command`).
 SERVER_ENV = "GALAXIA_TEST_SERVER"
 APPS_PATH_ENV = "GALAXIA_APPS_PATH"           # the folders apps are found in, besides the home's own (the installer's)
 INDEX_ENV = "GALAXIA_APPS_INDEX"         # Galaxia's index of apps read from this file instead ("": none)
@@ -80,7 +85,72 @@ def server_command() -> List[str]:
     said = os.environ.get(SERVER_ENV, "").strip()
     if said:
         return shlex.split(said)
-    return [sys.executable, "-P", "-m", "application_layer.server", "--agents", "in-process"]
+    return [sys.executable, "-P", "-m", "application_layer.server"]
+
+
+def supervised(home: str, port: int, passed: List[str], live_updates: bool = False,
+               clock_behind: Optional[float] = None, env: Optional[dict] = None) -> Tuple[subprocess.Popen, dict]:
+    """The home's supervisor, started here and ended with this process (its standard input this one's pipe), running
+    what `galaxia start` runs (galaxia/cli/supervised.py) -- the log service, the agent service (its agents, their
+    terminals held there; `live_updates`: as a platform of anyone's has it, else a test's) and the web server under
+    test (SERVER_ENV's command, if set), given `passed` -- each on the test's clock (`clock_behind`), the web server's
+    end ending everything -> (the supervisor's process, the web server's spec: its `log`). Not waited for: the caller
+    waits for the web server as it knows how (a ready file, the page's answer)."""
+    from galaxia.cli import supervised as declared
+    from galaxia.core.clients import supervisor as sv
+    env = dict(env if env is not None else server_env(), **{declared.STOPS_WITH_PLATFORM: "1"})
+    cwd = os.getcwd()
+    proc = sv.start(home, watch_stdin=True, env=env)
+    try:
+        client = sv.connect(home)
+        try:
+            if not declared.log_service(client, home, env, cwd):
+                raise RuntimeError(f"the test's log service did not answer: {os.path.join(home, 'logs')}")
+            agents = declared.agents_spec(home, env, cwd, live_updates)
+            if clock_behind:
+                agents["argv"] += ["--clock-behind", repr(float(clock_behind))]
+            client.start(agents)
+            said = os.environ.get(SERVER_ENV, "").strip()
+            web = declared.web_spec(home, env, cwd, "127.0.0.1", port, passed,
+                                    command=shlex.split(said) if said else None)
+            client.start(web)
+        finally:
+            client.close()
+    except BaseException:
+        _end(proc)
+        raise
+    return proc, web
+
+
+def _end(proc: subprocess.Popen, home: str = "") -> None:
+    """A supervisor started here ended: the web server stopped first (`home`'s: its apps with it, while the services
+    it talks to still answer), then the supervisor's standard input closed (it stops everything else it runs, then
+    itself), waited for, else killed with everything it runs."""
+    if home and proc.poll() is None:
+        from galaxia.cli.supervised import WEB
+        from galaxia.core.clients import supervisor as sv
+        try:
+            client = sv.connect(home)
+            try:
+                client.stop(WEB, STOP_WAIT)
+                client.wait(WEB, STOP_WAIT)
+            finally:
+                client.close()
+        except Exception:                               # (gone already, or not answering: the supervisor's end does it)
+            pass
+    try:
+        if proc.stdin is not None:
+            proc.stdin.close()
+    except OSError:
+        pass
+    try:
+        proc.wait(STOP_WAIT)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        proc.wait()
 
 
 _FOUND: dict = {}                        # PYTHONPATH -> where Python finds application_layer then (-P: no working
@@ -161,42 +231,54 @@ class Platform:
         self._was = {k: os.environ.get(k) for k in given}           # put back as they were, these alone, as it stops
         os.environ.update(given)
         self._dir = tempfile.mkdtemp(prefix="galaxia-test-server-")
-        self.log = os.path.join(self._dir, "server.log")
         ready = os.path.join(self._dir, "address")
-        command = server_command() + [
-            "--home", self.home, "--host", "127.0.0.1", "--port", "0", "--no-open", "--no-build", "--no-first-run",
-            "--live-updates" if live_updates else "--no-live-updates", "--ready-file", ready, "--watch-stdin",
-            "--test-control", *(["--clock-behind", repr(float(clock_behind))] if clock_behind else [])]
+        passed = ["--no-build", "--no-first-run", "--live-updates" if live_updates else "--no-live-updates",
+                  "--ready-file", ready, "--test-control",
+                  *(["--clock-behind", repr(float(clock_behind))] if clock_behind else [])]
+        self.log = os.path.join(self.home, "logs", "platform.log")
         try:
-            with open(self.log, "wb") as out:
-                self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT,
-                                             env=server_env())
+            self.proc, web = supervised(self.home, 0, passed, live_updates, clock_behind)
         except BaseException:
             self._undo()
+            ended_left(self.home)
             shutil.rmtree(self._dir, ignore_errors=True)
             raise
+        self.log = web["log"]
         self._closed = False
         _RUNNING.add(self)
         try:
             self.url = self._listening(ready)
+            self.pid = self._web_pid()
         except BaseException:
             self.close()
             raise
         self.port = int(self.url.rsplit(":", 1)[1])
-        self.pid = self.proc.pid
 
     def _listening(self, ready: str) -> str:
         """Its address, once it listens (its --ready-file)."""
         end = time.time() + START_WAIT
         while not os.path.exists(ready):
             if self.proc.poll() is not None:
-                raise RuntimeError(f"the server under test ended ({self.proc.returncode}) before it listened:\n"
+                raise RuntimeError(f"the server under test ended before it listened (its supervisor with it):\n"
                                    f"{self.said()[-4000:]}")
             if time.time() > end:
                 raise TimeoutError(f"the server under test did not listen in {START_WAIT:g} s:\n{self.said()[-4000:]}")
             time.sleep(0.02)
         with open(ready, encoding="utf-8") as fh:
             return fh.read().strip()
+
+    def _web_pid(self) -> int:
+        """The web server's process id, as its supervisor lists it."""
+        from galaxia.cli.supervised import WEB
+        from galaxia.core.clients import supervisor as sv
+        client = sv.connect(self.home)
+        try:
+            listed = next((p for p in client.list() if p["name"] == WEB), None)
+        finally:
+            client.close()
+        if not listed or not listed.get("pid"):
+            raise RuntimeError(f"the server under test is not listed by its supervisor: {listed!r}")
+        return int(listed["pid"])
 
     @property
     def host(self) -> Any:
@@ -221,24 +303,15 @@ class Platform:
         return self
 
     def close(self) -> None:
-        """The server stopped, and its apps with it: its standard input closed (it stops as a SIGTERM stops it), waited
-        for (STOP_WAIT), else killed. What it said shown, if it said more than where it listens and how its page is
-        built (QUIET)."""
+        """The server stopped, and its apps with it: its supervisor's standard input closed (it stops what it runs,
+        the server as a SIGTERM stops it, then itself), waited for (STOP_WAIT), else killed with all it runs. What the
+        server said shown, if it said more than where it listens and how its page is built (QUIET)."""
         if self._closed:
             return
         self._closed = True
         _RUNNING.discard(self)
         try:
-            try:
-                self.proc.stdin.close()
-            except OSError:
-                pass
-            try:
-                self.proc.wait(STOP_WAIT)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait()
-                print(f"Platform: the server under test did not stop in {STOP_WAIT:g} s: killed", file=sys.stderr)
+            _end(self.proc, self.home)
         finally:
             self._undo()
             ended_left(self.home)
@@ -291,9 +364,23 @@ class Platform:
             raise AssertionError(f"POST {path}: {status} {got!r}")
         return got
 
+    def system(self, timeout: float = 30.0) -> Any:
+        """The page's own connection to it (/_galaxia/ws: system.py's System), for its system tier's calls -- what
+        no route answers: `with d.system() as s: s.value("agents.send", {...})`."""
+        from .system import System
+        return System(self.port, self.url, timeout)
+
+    def sessions(self) -> List[dict]:
+        """The sessions the platform started -- each agent's `session` as its home lists it (GET /api/home), every
+        group's and those on their own."""
+        home = self.get("/api/home")
+        agents = [a for g in home.get("gatherers") or [] for a in g.get("agents") or []]
+        agents += [a for a in home.get("alone") or [] if isinstance(a, dict)]
+        return [a["session"] for a in agents if isinstance(a.get("session"), dict)]
+
     def stream(self, path: str, port: Optional[int] = None, timeout: float = 30.0) -> "Stream":
         """One of its streams of server-sent events -- the page's (/api/stream?gatherer=&channel=: `home`, `agent`,
-        `chat`), an app's page's (/api/apps/stream) -- open, read as they come: `next(name)`; `close()`."""
+        `chat`) -- open, read as they come: `next(name)`; `close()`."""
         return Stream(port or self.port, path, timeout)
 
     # -- the apps

@@ -184,7 +184,7 @@ test.beforeAll(async () => {
   port = await ports.platform();
   ports.keepApps(home);
   const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1" }; // the stub in every harness's place: nothing real run
-  platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: stubbed,
+  platform = spawn(PYTHON, ["-m", "application_layer.testing.serve", "--home", home, "--as-is", "--port", String(port)], { cwd: REPO, env: stubbed,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
   // a Browser with an agent of its own, and a second Browser attached to that agent too
@@ -292,7 +292,7 @@ test("its pages shown again after the page is reloaded, and after the platform r
     platform!.kill();
     await gone;
     const stubbed = { ...env(), GALAXIA_STUB_HARNESS: "1" }; // the stub in every harness's place: nothing real run
-    platform = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: stubbed,
+    platform = spawn(PYTHON, ["-m", "application_layer.testing.serve", "--home", home, "--as-is", "--port", String(port)], { cwd: REPO, env: stubbed,
       stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
     await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
     await page.reload();

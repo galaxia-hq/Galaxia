@@ -110,7 +110,7 @@ def spec(service: Service, home: str, env: Optional[Mapping[str, str]] = None,
         labels["pool"] = pool.workers
         client = True
     elif service.argv is not None:
-        argv = [sys.executable, "-P", "-m", service.run, *service.argv]
+        argv = [*(service.command or (sys.executable, "-P", "-m", service.run)), *service.argv]
         client = service.client
     else:
         argv = [sys.executable, "-P", "-m", service.run, "--home", home, "--socket", path, *service.args]

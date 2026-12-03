@@ -125,7 +125,7 @@ test("shows the home's running platform, found at once: at the start, and each t
   const home = newHome();
   const port = await ports.platform(0);
   const url = `http://127.0.0.1:${port}/`;
-  const server: ChildProcess = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
+  const server: ChildProcess = spawn(PYTHON, ["-m", "application_layer.testing.serve", "--home", home, "--as-is", "--port", String(port)], {
     cwd: REPO,
     env: env(),
     stdio: "ignore",

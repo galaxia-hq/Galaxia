@@ -16,7 +16,8 @@ its agents' terminals held there, and the web server (platform.py's `SERVER_ENV`
 server). Its apps' processes keep that clock too (GALAXIA_CLOCK_BEHIND in their environment: galaxia_app's
 held_clock). With GALAXIA_AGENT_API=in-process (or loopback), the server alone, stopped with this process (its standard
 input watched: --watch-stdin). `--home DIR`: build it there instead (kept after); `--empty`: a home
-as a first run finds it, no group and no model set."""
+as a first run finds it, no group and no model set; `--as-is` (with `--home`): that home served as it is -- not
+built, on the computer's clock, its streams live -- as the desktop app's tests serve the homes they make."""
 
 import argparse
 import os
@@ -33,7 +34,7 @@ from galaxia_app.app import CLOCK_ENV
 
 from . import home as homes
 from .apps import installed
-from .platform import SERVER_ENV, STUB_ENV, server_env
+from .platform import SERVER_ENV, STUB_ENV, server_env, supervised
 
 STOP_WAIT = 30.0                # seconds the platform has to stop, its apps with it, before it is killed
 
@@ -51,11 +52,12 @@ def _interrupt(signum, frame):
 
 
 def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
-          before: Optional[Callable[[], None]] = None, empty: bool = False) -> None:
+          before: Optional[Callable[[], None]] = None, empty: bool = False, as_is: bool = False) -> None:
     """The home (module doc) and the platform on it at `port`, until stopped -- Ctrl-C, SIGTERM or SIGHUP, or the
     platform's own end. `before`: run once the home is built, before the platform starts (what a caller fakes: an app's
     outside service, in the environment the platform is started with). `empty`: a home as a first run finds it -- no
-    group, no actor, no config.toml (no model set) -- in place of the test home."""
+    group, no actor, no config.toml (no model set) -- in place of the test home. `as_is`: `home` served as it is, on
+    the computer's clock."""
     for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "GALAXIA_PLATFORM"):     # never the session's own it was started in
         os.environ.pop(name, None)
     os.environ.setdefault(STUB_ENV, "1")                         # its agents the stub: no real harness, no real session
@@ -73,7 +75,10 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         if sig is not None:
             stopping[sig] = signal.signal(sig, _interrupt)
     try:
-        if empty:
+        if as_is:
+            if not home or not os.path.isdir(home):
+                raise SystemExit(f"serve: --as-is serves a home that is there already: {home!r}")
+        elif empty:
             os.makedirs(where, exist_ok=True)
             os.environ.pop("GALAXIA_LLM_MODEL", None)                 # (no model set: nor for this platform)
         else:
@@ -81,14 +86,16 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         os.environ["GALAXIA_HOME"] = where              # the platform's home, and ag's in it: the test's alone
         if before is not None:
             before()
-        shift = time.time() - homes.NOW                 # the platform's clock starts at NOW, as the page's is held,
-        os.environ[CLOCK_ENV] = repr(shift)             # and its apps' processes' (galaxia_app's held_clock)
+        shift = 0.0 if as_is else time.time() - homes.NOW   # the platform's clock starts at NOW, as the page's is
+        if shift:                                           # held, and its apps' processes' (galaxia_app's held_clock)
+            os.environ[CLOCK_ENV] = repr(shift)
         if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as `galaxia start` runs it
             supervisor = _supervised(where, port, shift)
             supervisor.wait()
         else:
             platform = subprocess.Popen(server_command() + ["--home", where, "--port", str(port), "--no-open",
-                                                             "--clock-behind", repr(shift), "--watch-stdin"],
+                                                             *(["--clock-behind", repr(shift)] if shift else []),
+                                                             "--watch-stdin"],
                                          stdin=subprocess.PIPE, env=server_env())
             platform.wait()
     except KeyboardInterrupt:
@@ -115,25 +122,17 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
 
 def _supervised(where: str, port: int, shift: float) -> subprocess.Popen:
     """The home's supervisor, started here and ended with this process (its standard input this one's pipe), running
-    the agent service and the web server on the test's clock as `galaxia start` has them run
-    (galaxia/cli/supervised.py), the web server's end ending everything: the supervisor's process, once the
-    page answers."""
+    the log service, the agent service and the web server on the test's clock as `galaxia start` has them run
+    (platform.py's `supervised`), the web server's end ending everything: the supervisor's process, once the page
+    answers."""
+    from galaxia.cli import supervised as declared
     from galaxia.core.clients import supervisor as sv
-    from galaxia.cli import supervised
-    env = dict(server_env(), **{supervised.STOPS_WITH_PLATFORM: "1"})
-    supervisor = sv.start(where, watch_stdin=True, env=env)
+    held = ["--clock-behind", repr(shift)] if shift else []
+    supervisor, web = supervised(where, port, held, live_updates=True, clock_behind=shift or None)
     client = sv.connect(where)
     try:
-        supervised.log_service(client, where, env, os.getcwd())
-        agents = supervised.agents_spec(where, env, os.getcwd())
-        agents["argv"] += ["--clock-behind", repr(shift)]
-        client.start(agents)
-        web = supervised.web_spec(where, env, os.getcwd(), "127.0.0.1", port, ["--clock-behind", repr(shift)])
-        if os.environ.get(SERVER_ENV, "").strip():          # another server under test, as the harness's Platform has
-            web["argv"] = server_command() + web["argv"][web["argv"].index("--home"):]
-        client.start(web)
         url = f"http://127.0.0.1:{port}/"
-        if not supervised._answers(client, url, web):
+        if not declared._answers(client, url, web):
             raise SystemExit(f"serve: the platform did not answer at {url}")
     finally:
         client.close()
@@ -146,10 +145,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--port", type=int, help="the platform's port")
     ap.add_argument("--home", help="build the home here (a folder that does not exist yet), kept after")
     ap.add_argument("--empty", action="store_true", help="a home as a first run finds it: no group, no model set")
+    ap.add_argument("--as-is", action="store_true", help="the --home given served as it is: not built, on the "
+                    "computer's clock (the desktop app's tests')")
     a = ap.parse_args(argv)
     if not a.port:
         ap.error("--port N")
-    serve(a.port, [os.path.abspath(p) for p in a.app], os.path.abspath(a.home) if a.home else None, empty=a.empty)
+    if a.as_is and not a.home:
+        ap.error("--as-is serves the --home given")
+    serve(a.port, [os.path.abspath(p) for p in a.app], os.path.abspath(a.home) if a.home else None, empty=a.empty,
+          as_is=a.as_is)
     return 0
 
 

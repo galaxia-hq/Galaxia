@@ -277,11 +277,8 @@ class _Server:
         except FileNotFoundError:
             pass
         lst = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        old = os.umask(0o177)
-        try:
-            lst.bind(self.path)
-        finally:
-            os.umask(old)
+        lst.bind(self.path)                         # (no umask about it: the process's own, which its other threads'
+        os.chmod(self.path, 0o600)                  # files and folders take meanwhile; its folder is the owner's)
         lst.listen(64)
         lst.settimeout(1.0)
         threading.Thread(target=self._watching, name="source-watched", daemon=True).start()

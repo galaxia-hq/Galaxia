@@ -99,11 +99,13 @@ def _env(home: str) -> Dict[str, str]:
 # -------------------------------------------------------------------------------------------- the declared services
 
 
-def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optional[Dict[str, str]] = None) -> Any:
+def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optional[Dict[str, str]] = None,
+        command: Optional[List[str]] = None) -> Any:
     """The platform, the application layer's one service: `python -P -m application_layer.server` serving the home at
     `host`:`port`, its agents the supervisor's agent service's (--agents supervised); asked for nothing by `ensure`
     (an HTTP server: `_answers` looks that it is this home's), its end ending everything where the environment says
-    so (a test's)."""
+    so (a test's). `command`: another program in its place, given the same flags (a server under test, another
+    language's: the harness's GALAXIA_TEST_SERVER)."""
     from galaxia.core.services import Service
     ends = (env if env is not None else os.environ).get(STOPS_WITH_PLATFORM, "") not in ("", "0")
     return Service(WEB, "application_layer.server", "", needs=("agents",), restart="never" if ends else "always",
@@ -112,7 +114,7 @@ def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optio
                            "cwd": cwd},
                    argv=("--home", home, "--host", host, "--port", str(port), "--no-open", "--agents", "supervised",
                          *passed),
-                   cwd=cwd, answers="none", more={"ends_all": ends})
+                   cwd=cwd, answers="none", more={"ends_all": ends}, command=tuple(command) if command else None)
 
 
 def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port: int = 4200,
@@ -138,9 +140,10 @@ def agents_spec(home: str, env: Dict[str, str], cwd: str, live_updates: bool = T
     return services.spec(agents.declared(live_updates), home, env, cwd)
 
 
-def web_spec(home: str, env: Dict[str, str], cwd: str, host: str, port: int, passed: List[str]) -> dict:
+def web_spec(home: str, env: Dict[str, str], cwd: str, host: str, port: int, passed: List[str],
+             command: Optional[List[str]] = None) -> dict:
     from galaxia.core import services
-    return services.spec(web(home, host, port, passed, cwd, env), home, env, cwd)
+    return services.spec(web(home, host, port, passed, cwd, env, command), home, env, cwd)
 
 
 def log_service(client: Any, home: str, env: Dict[str, str], cwd: str) -> bool:

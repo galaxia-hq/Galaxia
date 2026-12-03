@@ -2,9 +2,11 @@
 as data -- running.py starts them through the supervisor, from one place. Standard library and galaxia.core alone.
 
     Service(name, run, socket, needs, restart, stop_wait, log, labels, pool, args, env, start_wait, stop_order, client,
-            argv, cwd, answers, more)
+            argv, cwd, answers, more, command)
                  a long-running process serving `socket` (python -P -m <run> --home H --socket S, or `argv` after
-                 the module where it takes another command line): its name in the supervisor; what must answer before
+                 the module where it takes another command line -- after `command` in place of `python -P -m <run>`,
+                 where it names one: a program in another language, the platform's in TypeScript): its name in the
+                 supervisor; what must answer before
                  it starts (`needs`, other services' names); its restart rule and its stop's grace; its log, in the
                  home's logs/ (or a path of its own); `pool`: run as a pool's front and workers; how `ensure` tells it
                  answers (`answers`: "rpc", a ping on its socket; "socket", its socket takes a connection -- a service
@@ -61,6 +63,8 @@ class Service:
     cwd: str = ""               # its working directory (none: the home)
     answers: str = "rpc"        # how `ensure` tells it answers (module doc)
     more: Dict[str, Any] = field(default_factory=lambda: {})    # the supervisor's spec's other keys
+    command: Optional[Tuple[str, ...]] = None  # its program and first words, before `argv`, in place of `python -P -m
+    #                                            <run>` (with `argv` alone: a program of another language)
 
     @property
     def log_name(self) -> str:

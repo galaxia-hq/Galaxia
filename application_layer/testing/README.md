@@ -131,17 +131,25 @@ Three levels, from the fastest:
 
 ### The server, and its control routes
 
-The harness starts the server under test as `GALAXIA_TEST_SERVER` says (shell words; none set: this Python's `python
--m application_layer.server --agents in-process`, its agents in its own process), followed by its flags:
+The harness runs the server under test as `galaxia start` runs a platform: the test's home's supervisor
+(galaxia/core/supervisor/), started by the harness and ended with it, runs the home's log service, its agent service
+(its agents and their terminals) and, as the home's web service, the server -- the command `GALAXIA_TEST_SERVER` says
+(shell words; none set: this Python's `python -P -m application_layer.server`), followed by its flags:
 
-    --home <the test's home (Galaxia's)> --host 127.0.0.1 --port 0 --no-open --no-build --no-first-run
-    --no-live-updates (or --live-updates) --ready-file <a file> --watch-stdin --test-control [--clock-behind S]
+    --home <the test's home (Galaxia's)> --host 127.0.0.1 --port 0 --no-open --agents supervised --no-build
+    --no-first-run --no-live-updates (or --live-updates) --ready-file <a file> --test-control [--clock-behind S]
 
-It waits for the server to write its address (`http://127.0.0.1:<port>`) to the ready file, and stops it by closing its
-standard input (it stops as a SIGTERM stops it: its apps' processes stopped, then it ends), killing it after 30 s. Its
-environment is the test's: `GALAXIA_HOME` and `GALAXIA_HOME` (the test's homes), `GALAXIA_APPS_PATH` (the apps installed),
-`GALAXIA_APPS_INDEX` (empty: no index).
-The browser tests' `serve` starts it the same way, with `--port N --clock-behind S --watch-stdin`.
+It waits for the server to write its address (`http://127.0.0.1:<port>`) to the ready file. It stops it through the
+supervisor (a SIGTERM: its apps' processes stopped, then it ends; killed after 30 s), then closes the supervisor's
+standard input, which ends everything else. The server ends once the supervisor is gone (its lifeline,
+`GALAXIA_SUPERVISOR_PID`), and its end ends everything. Its environment is the test's: `GALAXIA_HOME` (the test's
+home), `GALAXIA_APPS_PATH` (the apps installed), `GALAXIA_APPS_INDEX` (empty: no index).
+The browser tests' `serve` starts it the same way, with `--port N --clock-behind S`; the desktop app's tests serve the
+homes they make with `serve --home H --as-is` (not built, on the computer's clock).
+
+What no route answers -- an agent's pane (a message sent, a question answered, a terminal), the home arranged, an app
+started with its agent -- a test asks the system tier, on the page's own connection (`d.system()`: system.py's
+`System`; `python -m application_layer.testing.system --port N <call> [JSON]` from another language).
 
 What no route of the page's, an app's or an agent's gives, the server answers on its control routes -- only when
 started with `--test-control` (never otherwise: a platform of anyone's answers each "not found"), and only to this

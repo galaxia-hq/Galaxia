@@ -638,12 +638,8 @@ def _listen(path: str) -> socket.socket:
     except FileNotFoundError:
         pass
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    before = os.umask(0o177)
-    try:
-        listener.bind(path)
-    finally:
-        os.umask(before)
-    os.chmod(path, 0o600)
+    listener.bind(path)                             # (no umask about it: the process's own, which its other threads'
+    os.chmod(path, 0o600)                           # files and folders take meanwhile; its folder is the owner's)
     listener.listen(512)                            # (the system caps it: somaxconn)
     listener.settimeout(0.25)                       # (a stop is seen within it)
     return listener
