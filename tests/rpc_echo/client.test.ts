@@ -92,3 +92,52 @@ test("a closed connection is made again on the next call", async () => {
 		c.rpc.close();
 	}
 });
+
+test("what the server asks back is answered by its handler: a value, a promise's, an error of its kind", async () => {
+	const asked: string[] = [];
+	const c = EchoClient.connect(path, {
+		handlers: {
+			double: async (args, a) => {
+				asked.push(a.op);
+				const x = Number(args.x);
+				if (x < 0) throw new RpcError("busy", "not now", { retry: 2 });
+				if (x === 99) throw new Error("unlucky");
+				await new Promise((ok) => setTimeout(ok, 5));
+				return 2 * x;
+			},
+		},
+	});
+	try {
+		assert.equal(await c.ask_back({ x: 21 }), 42);
+		const many = await Promise.all(Array.from({ length: 20 }, (_, n) => c.ask_back({ x: n })));
+		assert.deepEqual(many, Array.from({ length: 20 }, (_, n) => 2 * n));
+		await assert.rejects(c.ask_back({ x: -1 }), (e: InstanceType<typeof RpcError>) => e.kind === "busy" && /not now/.test(e.message));
+		await assert.rejects(c.ask_back({ x: 99 }), (e: InstanceType<typeof RpcError>) => e.kind === "error" && /unlucky/.test(e.message));
+		assert.equal(asked[0], "double");
+	} finally {
+		c.rpc.close();
+	}
+	const none = EchoClient.connect(path); // no handler: the server is told "invalid"
+	try {
+		await assert.rejects(none.ask_back({ x: 1 }), (e: InstanceType<typeof RpcError>) => e.kind === "invalid" && /no op 'double'/.test(e.message));
+	} finally {
+		none.rpc.close();
+	}
+});
+
+test("its hello's own words go with it; ended() says when its connection ends; reconnect: false stays lost", async () => {
+	const c = new RpcClient(path, { interface: "echo", version: "1.2", hello: { side: "application", services: ["app"] } });
+	assert.equal(c.isConnected, false);
+	await c.ping();
+	assert.equal(c.isConnected, true);
+	const end = c.ended();
+	c.close();
+	assert.match(await end, /closed by its client/);
+	assert.equal(c.isConnected, false);
+	assert.ok((await c.ping()).pong); // connected again
+	c.close();
+	const once = new RpcClient(path, { reconnect: false });
+	await once.ping();
+	once.close();
+	await assert.rejects(once.ping(), (e: InstanceType<typeof RpcError>) => e.kind === "lost");
+});

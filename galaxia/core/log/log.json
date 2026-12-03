@@ -409,6 +409,15 @@
   }
  },
  "generated": {
-  "python": "log_client.py"
+  "python": "log_client.py",
+  "typescript": [
+   {
+    "file": "../../platform/src/protocols/log.gen.ts",
+    "client": false
+   },
+   {
+    "file": "../../platform/src/link/log_client.gen.ts"
+   }
+  ]
  }
 }

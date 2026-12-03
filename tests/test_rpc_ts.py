@@ -42,7 +42,7 @@ class TypeScriptClientTest(unittest.TestCase):
                               os.path.join(TESTS, "rpc_echo", "client.test.ts")], cwd=ROOT,
                              env=dict(os.environ, RPC_ECHO_SOCKET=path), capture_output=True, text=True, timeout=300)
         self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
-        self.assertIn("# pass 6", run.stdout)
+        self.assertIn("# pass 8", run.stdout)
 
 
 if __name__ == "__main__":

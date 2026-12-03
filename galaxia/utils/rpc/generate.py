@@ -538,6 +538,18 @@ def _ts_types(interface: Interface, indent: str = "\t", open_extra: bool = False
     return out
 
 
+def _extra_clashes(interface: Interface) -> bool:
+    """Whether a record's other keys (its "extra") are of a type one of its named fields is not: then every record's
+    other keys are written `unknown` (TypeScript holds each named field to an index signature's type)."""
+    for kind in interface.types.values():
+        extra = kind.get("extra")
+        if extra is None or ts(extra) == "unknown":
+            continue
+        if any(ts(f["type"]) != ts(extra) or f.get("optional") for f in kind.get("fields") or []):
+            return True
+    return False
+
+
 def typescript_types_made(interface: Interface) -> str:
     """Its types alone, as TypeScript (`_ts_types`): for a package that reads its answers (no client)."""
     out = [f"// {interface.name} {interface.version}'s types, as its answers carry them in JSON: GENERATED from "
@@ -562,25 +574,7 @@ def typescript_made(interface: Interface, out_path: str) -> str:
            "",
            f"export const INTERFACE = {_q(interface.name)};",
            f"export const VERSION = {_q(interface.version)};"]
-    for name, kind in interface.types.items():
-        out.append("")
-        out += _ts_doc(str(kind.get("doc") or ""), "")
-        if "alias" in kind:
-            out.append(f"export type {name} = {ts(kind['alias'])};")
-        elif "enum" in kind:
-            out.append(f"export type {name} = {' | '.join(_q(v['value']) for v in kind['enum'])};")
-        elif "union" in kind:
-            out.append(f"export type {name} = {' | '.join(kind['union'])};")
-        else:
-            out.append(f"export interface {name} {{")
-            if kind.get("tag"):
-                out.append(f"\ttag: {_q(kind['tag'])};")
-            for f in kind["fields"]:
-                out += _ts_doc(str(f.get("doc") or ""), "\t")
-                out.append(f"\t{_key(f['name'])}{'?' if f.get('optional') else ''}: {ts(f['type'])};")
-            if "extra" in kind:
-                out.append(f"\t[key: string]: {ts(kind['extra'])};")
-            out.append("}")
+    out += _ts_types(interface, "\t", open_extra=_extra_clashes(interface))
     for op in interface.ops.values():
         out += ["", f"/** {op.name}'s arguments. */", f"export interface {camel(op.name)}Args {{"]
         for p in op.params:
