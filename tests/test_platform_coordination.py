@@ -58,10 +58,14 @@ import socket_mode  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# the fake ag, also saying who the platform told it it is, and where the platform is
+# the fake ag, also saying who the platform told it it is, and where the platform is -- each record with its process's
+# id: the fake agents of a test write one log, at once, so what one was sent is told apart by its pid, not by its
+# place after that process's argv (another's lines can land between)
 FAKE = FAKE_AG.replace('"claudecode": os.environ.get("CLAUDECODE")}',
                        '"claudecode": os.environ.get("CLAUDECODE"), "actor": os.environ.get("GALAXIA_AGENT"), '
-                       '"platform": os.environ.get("GALAXIA_PLATFORM")}')
+                       '"platform": os.environ.get("GALAXIA_PLATFORM"), "pid": os.getpid()}')
+assert '{"message": message}' in FAKE
+FAKE = FAKE.replace('{"message": message}', '{"message": message, "pid": os.getpid()}')
 
 
 class EnvelopeTest(unittest.TestCase):
@@ -236,13 +240,10 @@ class CoordinationBase(SessionsBase):
         return [x["message"] for x in self.agent_log(sid) if "message" in x]
 
     def agent_log(self, sid):
-        out, mine = [], False
-        for x in self.logged() if os.path.exists(self.log) else []:      # each process's argv, then what it was sent
-            if "argv" in x:
-                mine = sid in x["argv"]
-            if mine:
-                out.append(x)
-        return out
+        """Each record of the fake agent processes started for the session `sid`: their argv, what they were sent."""
+        logged = self.logged() if os.path.exists(self.log) else []
+        pids = {x["pid"] for x in logged if "argv" in x and sid in x["argv"]}
+        return [x for x in logged if x.get("pid") in pids]
 
 
 class CoordinationTest(CoordinationBase):
