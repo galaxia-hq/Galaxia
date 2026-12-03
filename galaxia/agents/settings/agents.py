@@ -105,6 +105,20 @@ def _read(path: str) -> Dict[str, Any]:
         raise ConfigError(f"{path}: {exc}") from exc
 
 
+def platform_server(home: str) -> Optional[str]:
+    """config.toml's `[platform] server` -- which platform `galaxia start` runs as the home's web service, "python" or
+    "ts" (DESIGN.md, "Step 15", choice 12; galaxia/cli/supervised.py checks it) -- as written: None where it says none,
+    or the file is not there or not TOML. (The command's, not the agent layer's: [platform] is no longer the agent
+    layer's since step 21 moved it to [agents].)"""
+    try:
+        cfg = files.load(files.config_file(home))
+    except (OSError, ValueError):
+        return None
+    section: Any = cfg.get("platform")
+    value: Any = cast(Dict[str, Any], section).get("server") if isinstance(section, dict) else None
+    return value if isinstance(value, str) else None
+
+
 def cli_written(path: str) -> bool:
     got = _read(path)
     return "start" in got or "harnesses" in got
