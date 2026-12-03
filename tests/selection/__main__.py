@@ -9,6 +9,8 @@
                         a test's parts and own files; with --base, why the change selects it or not
     check               the map's checks (tests/test_selection.py runs them)
     check-run NAME...   the repository's checks named (parts.toml's [checks]) -- CI's frontend job
+    golive --repo R --base LIVE --head TARGET [--plan-only]
+                        a go-live's check: the range's tests on the target, in a worktree of its own (golive.py)
     deps [PART]         each part's dependencies and the parts depending on it
     replay [-n 200] [--window N] [--json]
                         the last n commits of main through the selector: how much each selects
@@ -32,7 +34,7 @@ def _selector():
 
 
 def cmd_plan(a) -> int:
-    plan = _selector().plan_refs(a.base, a.head, full=a.full)
+    plan = _selector().plan_refs(a.base, a.head, full=a.full, macos=not a.no_macos)
     jobs = plan.jobs()
     if a.out_dir:
         os.makedirs(a.out_dir, exist_ok=True)
@@ -98,6 +100,13 @@ def cmd_check(a) -> int:
             print(f"  {i}")
         bad += len(items)
     return 1 if bad else 0
+
+
+def cmd_golive(a) -> int:
+    from . import golive
+    if a.inner:
+        return golive.inner(a.base, a.head, a.log, a.since)
+    return golive.golive(a.repo, a.base, a.head, worktree=a.worktree, logs=a.logs, plan_only=a.plan_only)
 
 
 def cmd_check_run(a) -> int:
@@ -179,7 +188,8 @@ def billed(plan) -> Dict[str, int]:
     if plan.full:
         out["browser"] = out.get("browser", 0) + math.ceil(FULL_EXTRA["browser_engines"])
         out["browser_python"] = math.ceil(FULL_EXTRA["browser_python"] + COSTS["browser"][0])
-        out["context_macos"] = int(FULL_EXTRA["context_macos"])
+        if plan.macos:
+            out["context_macos"] = int(FULL_EXTRA["context_macos"])
     return out
 
 
@@ -254,6 +264,7 @@ def main(argv=None) -> int:
     p.add_argument("--base", default="")
     p.add_argument("--head", default="HEAD")
     p.add_argument("--full", action="store_true")
+    p.add_argument("--no-macos", action="store_true", help="a full run without the context tests on macOS")
     p.add_argument("--json", action="store_true")
     p.add_argument("--tests", action="store_true", help="list each selected test and why")
     p.add_argument("--out-dir")
@@ -278,6 +289,17 @@ def main(argv=None) -> int:
     p.set_defaults(fn=cmd_why)
     p = sub.add_parser("check")
     p.set_defaults(fn=cmd_check)
+    p = sub.add_parser("golive", help="a go-live's check, in a worktree of its own (selection/golive.py)")
+    p.add_argument("--repo", default=ROOT, help="the repository (the live checkout: read, never changed)")
+    p.add_argument("--base", required=True, help="the live commit")
+    p.add_argument("--head", required=True, help="the commit going live")
+    p.add_argument("--worktree", help="default: <repo>-worktrees/golive")
+    p.add_argument("--logs", help="default: <worktree>-logs")
+    p.add_argument("--plan-only", action="store_true")
+    p.add_argument("--inner", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--log", help=argparse.SUPPRESS)
+    p.add_argument("--since", type=float, default=0.0, help=argparse.SUPPRESS)
+    p.set_defaults(fn=cmd_golive)
     p = sub.add_parser("check-run")
     p.add_argument("names", nargs="+")
     p.set_defaults(fn=cmd_check_run)

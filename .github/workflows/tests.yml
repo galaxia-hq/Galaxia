@@ -9,6 +9,8 @@
 #                       a selected run's jobs (Linux, Chromium)
 #   schedule (weekly)   every test: Linux, the browser tests in Chromium, Firefox and WebKit on the TypeScript platform
 #                       and in Chromium on the Python server (until step 15.12 deletes it), the context side on macOS too
+#                       -- in December 2026 every other Sunday (Dec 6, 20) and without macOS (the plan job's first
+#                       step, to delete after 2026-12-27)
 #
 # Billed minutes (GitHub's free plan: 2,000 a month, macOS's tenfold, each job's rounded up): macOS and the Python
 # server's browser leg run in full runs alone. A newer run of the same ref cancels an older one (concurrency).
@@ -75,20 +77,36 @@ jobs:
       browser_projects: ${{ steps.plan.outputs.browser_projects }}
       browser_engines: ${{ steps.plan.outputs.browser_engines }}
       browser_python: ${{ steps.plan.outputs.browser_python }}
+      resting: ${{ steps.sunday.outputs.rest }}
     steps:
+      - name: This Sunday's run (December 2026 -- every other Sunday, without macOS)
+        id: sunday
+        if: github.event_name == 'schedule'
+        # DELETE THIS STEP after 2026-12-27: from 2027-01-01 every Sunday's run is the full one, macOS's tests too.
+        # (The free plan's minutes left for December buy two full runs without macOS: Dec 6 and 20; Dec 13 and 27
+        # rest -- this job alone, under a minute, and nothing after it.)
+        run: |
+          case "$(date -u +%F)" in
+            2026-12-13|2026-12-27) echo "rest=yes" >> "$GITHUB_OUTPUT"; echo "December 2026: this Sunday rests" ;;
+            2026-12-*) echo "macos=no" >> "$GITHUB_OUTPUT"; echo "December 2026: the full run without macOS" ;;
+          esac
       - uses: actions/checkout@v4
+        if: steps.sunday.outputs.rest != 'yes'
         with:
           ref: ${{ inputs.head }}
           fetch-depth: 0 # the base to compare with
       - name: The plan (the runner's own Python; the selector needs nothing installed)
         id: plan
+        if: steps.sunday.outputs.rest != 'yes'
         env:
           BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
           FULL: ${{ (inputs.full || github.event_name == 'schedule') && '--full' || '' }}
+          MACOS: ${{ steps.sunday.outputs.macos == 'no' && '--no-macos' || '' }}
         run: |
           # shellcheck disable=SC2086 # (the plan's lists split into words on purpose)
-          python3 -m tests.selection plan --base "$BASE" --head HEAD $FULL --github --out-dir plan
+          python3 -m tests.selection plan --base "$BASE" --head HEAD $FULL $MACOS --github --out-dir plan
       - uses: actions/upload-artifact@v4
+        if: steps.sunday.outputs.rest != 'yes'
         with:
           name: plan
           path: plan/
@@ -161,7 +179,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.plan.outputs.context_os) }}
+        os: ${{ fromJSON(needs.plan.outputs.context_os || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -346,7 +364,7 @@ jobs:
     # The one check to require: every job passed, or was skipped because the change cannot affect its tests (the plan
     # gave it nothing). A failed or cancelled job, or a plan that failed, fails it.
     needs: [plan, python, python-ts, context, frontend, desktop, browser, browser-python]
-    if: always()
+    if: always() && needs.plan.outputs.resting != 'yes' # (a resting Sunday: nothing ran, nothing to pass)
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed, or had nothing the change can affect

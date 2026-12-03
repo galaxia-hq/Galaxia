@@ -27,6 +27,7 @@ class Plan:
     base: str
     head: str
     full: bool = False
+    macos: bool = True                                           # a full run's context tests on macOS too
     files: Dict[str, str] = field(default_factory=dict)          # path -> what it is to the map
     everything: List[str] = field(default_factory=list)          # why every test is selected
     whole: Dict[str, List[str]] = field(default_factory=dict)    # suite -> why all its tests are
@@ -68,7 +69,7 @@ class Plan:
             "python_ts": " ".join(t.run for t in py if t.run.split(".")[0] in ts_modules),
             "context": " ".join(t.run for t in ctx if t.id != "ctx:ts"),
             "context_ts": "yes" if any(t.id == "ctx:ts" for t in ctx) else "",
-            "context_os": json.dumps(["ubuntu-latest", "macos-latest"] if self.full else ["ubuntu-latest"]),
+            "context_os": json.dumps(["ubuntu-latest", "macos-latest"] if self.full and self.macos else ["ubuntu-latest"]),
             "node": " ".join(n for n in node if n != "@galaxia/desktop"),
             "checks": " ".join(t.id.split(":", 1)[1] for t in self.chosen("checks")),
             "frontend": "yes" if [n for n in node if n != "@galaxia/desktop"] or self.chosen("checks") else "",
@@ -274,9 +275,11 @@ class Selector:
             chain.append(p.affected[chain[-1]].split("depends on ", 1)[1])
         return " <- ".join(chain[1:]) + " changed" if len(chain) > 1 else ""
 
-    def plan_refs(self, base: str, head: str, full: bool = False) -> Plan:
+    def plan_refs(self, base: str, head: str, full: bool = False, macos: bool = True) -> Plan:
         files = list(changed_files(base, head, self.m.root)) if base else []
-        return self.plan(files, base=_rev(base, self.m.root), head=_rev(head, self.m.root), full=full)
+        plan = self.plan(files, base=_rev(base, self.m.root), head=_rev(head, self.m.root), full=full)
+        plan.macos = macos
+        return plan
 
 
 def _rev(ref: str, root: str) -> str:
