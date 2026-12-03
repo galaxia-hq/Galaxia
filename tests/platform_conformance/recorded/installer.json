@@ -293,7 +293,42 @@
        "settings": []
       }
      ],
-     "available": [],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
      "found": {
       "added": [],
       "gone": [],
@@ -594,7 +629,42 @@
        "settings": []
       }
      ],
-     "available": [],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
      "found": {
       "added": [],
       "gone": [],
@@ -1073,7 +1143,42 @@
        "settings": []
       }
      ],
-     "available": [],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
      "found": {
       "added": [],
       "gone": [],
@@ -1147,6 +1252,3286 @@
      "error": "no such staged app"
     }
    }
+  ],
+  [
+   "no such folder",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "<tmp>/nowhere isn't a folder or a git URL"
+    }
+   }
+  ],
+  [
+   "one on GALAXIA_APPS_PATH",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "notepad is in <apps> (on GALAXIA_APPS_PATH): remove it there"
+    }
+   }
+  ],
+  [
+   "one of Galaxia's",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "settings comes with Galaxia: it can't be uninstalled"
+    }
+   }
+  ],
+  [
+   "no name",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": " isn't installed"
+    }
+   }
+  ],
+  [
+   "fresh staged",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "fresh",
+     "label": "Notepad",
+     "version": "<version>",
+     "description": "a notepad you and your agents share",
+     "mark": false,
+     "origin": "staged",
+     "kind": "folder",
+     "source": "<tmp>/src/fresh",
+     "commit": "",
+     "installed_at": null,
+     "access": "task",
+     "with_agent": false,
+     "opens_with_agent": false,
+     "instances": "per-folder",
+     "on_task": "join",
+     "on_task_own": "join",
+     "on_task_can": [
+      "join",
+      "folder",
+      "no"
+     ],
+     "tools": [
+      "fresh_add",
+      "fresh_picked"
+     ],
+     "tokens": "<tokens>",
+     "can": [
+      "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+      "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+     ],
+     "adds": [],
+     "own_process": true,
+     "panel": true,
+     "schedules": [],
+     "id": "<hex:3>"
+    }
+   }
+  ],
+  [
+   "an update of none",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "fresh isn't installed, so there's nothing to update"
+    }
+   }
+  ],
+  [
+   "fresh discarded",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {}
+   }
+  ],
+  [
+   "a staging discarded",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "no such staged app (it was installed, discarded, or is a day old)"
+    }
+   }
+  ],
+  [
+   "a system capability",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "Notepad asks for capabilities.chat, which only an app that comes with Galaxia may have"
+    }
+   }
+  ],
+  [
+   "a newer protocol",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "Notepad is written for Galaxia's app protocol 9.0, and this Galaxia speaks 1.5: a different major version. Update Galaxia to run it."
+    }
+   }
+  ],
+  [
+   "a manifest that is wrong",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "app.toml: <home>/apps/.incoming/<hex:4>/app.toml: instances: 'lots': one of one, per-folder, per-checkout, per-repository, many"
+    }
+   }
+  ],
+  [
+   "nothing left staged",
+   []
+  ]
+ ],
+ "from_a_git_repository": [
+  [
+   "POST /api/apps/stage",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "quill",
+     "label": "Notepad",
+     "version": "<version>",
+     "description": "a notepad you and your agents share",
+     "mark": false,
+     "origin": "staged",
+     "kind": "git",
+     "source": "file://<tmp>/src/quill",
+     "commit": "<hex:5>",
+     "installed_at": null,
+     "access": "task",
+     "with_agent": false,
+     "opens_with_agent": false,
+     "instances": "per-folder",
+     "on_task": "join",
+     "on_task_own": "join",
+     "on_task_can": [
+      "join",
+      "folder",
+      "no"
+     ],
+     "tools": [
+      "quill_add",
+      "quill_picked"
+     ],
+     "tokens": "<tokens>",
+     "can": [
+      "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+      "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+     ],
+     "adds": [],
+     "own_process": true,
+     "panel": true,
+     "schedules": [],
+     "id": "<hex:6>"
+    }
+   }
+  ],
+  [
+   "no history",
+   false
+  ],
+  [
+   "POST /api/apps/install",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "quill"
+    }
+   }
+  ],
+  [
+   "no update yet",
+   {
+    "value": {}
+   }
+  ],
+  [
+   "an update",
+   {
+    "value": {
+     "quill": "<hex:7>"
+    }
+   }
+  ],
+  [
+   "the update staged",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "quill",
+     "label": "Notepad",
+     "version": "<version>",
+     "description": "a notepad you and your agents share",
+     "mark": false,
+     "origin": "staged",
+     "kind": "git",
+     "source": "file://<tmp>/src/quill",
+     "commit": "<hex:7>",
+     "installed_at": null,
+     "access": "task",
+     "with_agent": false,
+     "opens_with_agent": false,
+     "instances": "per-folder",
+     "on_task": "join",
+     "on_task_own": "join",
+     "on_task_can": [
+      "join",
+      "folder",
+      "no"
+     ],
+     "tools": [
+      "quill_add",
+      "quill_picked",
+      "quill_ring"
+     ],
+     "tokens": "<tokens>",
+     "can": [
+      "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+      "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+     ],
+     "adds": [],
+     "own_process": true,
+     "panel": true,
+     "schedules": [],
+     "id": "<hex:8>",
+     "installed": {
+      "name": "quill",
+      "label": "Notepad",
+      "version": "<version>",
+      "description": "a notepad you and your agents share",
+      "mark": false,
+      "origin": "home",
+      "kind": "",
+      "source": "",
+      "commit": "",
+      "installed_at": null,
+      "access": "task",
+      "with_agent": false,
+      "opens_with_agent": false,
+      "instances": "per-folder",
+      "on_task": "join",
+      "on_task_own": "join",
+      "on_task_can": [
+       "join",
+       "folder",
+       "no"
+      ],
+      "tools": [
+       "quill_add",
+       "quill_picked"
+      ],
+      "tokens": "<tokens>",
+      "can": [
+       "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+       "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+      ],
+      "adds": [],
+      "own_process": true,
+      "panel": true,
+      "schedules": []
+     },
+     "changes": {
+      "version": [
+       "1",
+       "1"
+      ],
+      "tools_added": [
+       "quill_ring"
+      ],
+      "tools_gone": [],
+      "can_added": [],
+      "own_process": false
+     }
+    }
+   }
+  ],
+  [
+   "installed again",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "quill is installed already: update it instead"
+    }
+   }
+  ],
+  [
+   "updated",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "quill"
+    }
+   }
+  ],
+  [
+   "its data kept",
+   [
+    "kept.txt"
+   ]
+  ],
+  [
+   "the catalog after",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "quill",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "home",
+       "kind": "git",
+       "source": "file://<tmp>/src/quill",
+       "commit": "<hex:7>",
+       "installed_at": "<time>",
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "quill_add",
+        "quill_picked",
+        "quill_ring"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/quill/data",
+        "bytes": 4,
+        "there": true
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      }
+     ],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
+     "found": {
+      "added": [],
+      "gone": [],
+      "changed": []
+     },
+     "broken": []
+    }
+   }
+  ],
+  [
+   "POST /api/apps/uninstall",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "quill",
+     "how": "home"
+    }
+   }
+  ],
+  [
+   "its folder",
+   false
+  ],
+  [
+   "no repository there",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "git couldn't clone file://<tmp>/no-repository: and the repository exists."
+    }
+   }
+  ]
+ ],
+ "by_the_system_tier": [
+  [
+   "apps.stage",
+   {
+    "value": {
+     "name": "ledger",
+     "label": "Notepad",
+     "version": "<version>",
+     "description": "a notepad you and your agents share",
+     "mark": false,
+     "origin": "staged",
+     "kind": "folder",
+     "source": "<tmp>/src/ledger",
+     "commit": "",
+     "installed_at": null,
+     "access": "task",
+     "with_agent": false,
+     "opens_with_agent": false,
+     "instances": "per-folder",
+     "on_task": "join",
+     "on_task_own": "join",
+     "on_task_can": [
+      "join",
+      "folder",
+      "no"
+     ],
+     "tools": [
+      "ledger_add",
+      "ledger_picked"
+     ],
+     "tokens": "<tokens>",
+     "can": [
+      "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+      "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+     ],
+     "adds": [],
+     "own_process": true,
+     "panel": true,
+     "schedules": [],
+     "id": "<hex:9>"
+    }
+   }
+  ],
+  [
+   "apps.discard",
+   {
+    "value": null
+   }
+  ],
+  [
+   "staged again",
+   {
+    "value": {
+     "name": "ledger",
+     "label": "Notepad",
+     "version": "<version>",
+     "description": "a notepad you and your agents share",
+     "mark": false,
+     "origin": "staged",
+     "kind": "folder",
+     "source": "<tmp>/src/ledger",
+     "commit": "",
+     "installed_at": null,
+     "access": "task",
+     "with_agent": false,
+     "opens_with_agent": false,
+     "instances": "per-folder",
+     "on_task": "join",
+     "on_task_own": "join",
+     "on_task_can": [
+      "join",
+      "folder",
+      "no"
+     ],
+     "tools": [
+      "ledger_add",
+      "ledger_picked"
+     ],
+     "tokens": "<tokens>",
+     "can": [
+      "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+      "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+     ],
+     "adds": [],
+     "own_process": true,
+     "panel": true,
+     "schedules": [],
+     "id": "<hex:10>"
+    }
+   }
+  ],
+  [
+   "apps.install",
+   {
+    "value": {
+     "name": "ledger"
+    }
+   }
+  ],
+  [
+   "no such staging",
+   {
+    "error": "invalid",
+    "message": "no such staged app"
+   }
+  ],
+  [
+   "apps.uninstall",
+   {
+    "value": {
+     "name": "ledger",
+     "how": "home"
+    }
+   }
+  ],
+  [
+   "not installed",
+   {
+    "error": "invalid",
+    "message": "ledger isn't installed"
+   }
+  ],
+  [
+   "no source",
+   {
+    "error": "invalid",
+    "message": "say where the app is: a folder, or a git URL"
+   }
+  ],
+  [
+   "a retry of none of the index's",
+   {
+    "error": "invalid",
+    "message": "nope isn't in Galaxia's index"
+   }
+  ],
+  [
+   "an answer to no request",
+   {
+    "error": "not_found",
+    "message": "nope: no request waiting"
+   }
+  ]
+ ],
+ "found_by_hand": [
+  [
+   "before",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      }
+     ],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
+     "found": {
+      "added": [],
+      "gone": [],
+      "changed": []
+     },
+     "broken": []
+    }
+   }
+  ],
+  [
+   "put there by hand",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "tablet",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "home",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "tablet_add",
+        "tablet_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/tablet/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      }
+     ],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
+     "found": {
+      "added": [
+       "tablet"
+      ],
+      "gone": [],
+      "changed": []
+     },
+     "broken": []
+    }
+   }
+  ],
+  [
+   "one that can't load",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "tablet",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "home",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "tablet_add",
+        "tablet_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/tablet/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      }
+     ],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
+     "found": {
+      "added": [],
+      "gone": [],
+      "changed": []
+     },
+     "broken": [
+      {
+       "folder": "<home>/apps/smudge",
+       "name": "smudge",
+       "error": "app.toml: tools[2].description: required",
+       "origin": "home"
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "taken away by hand",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      }
+     ],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
+     "found": {
+      "added": [],
+      "gone": [
+       "tablet"
+      ],
+      "changed": []
+     },
+     "broken": [
+      {
+       "folder": "<home>/apps/smudge",
+       "name": "smudge",
+       "error": "app.toml: tools[2].description: required",
+       "origin": "home"
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "the broken one uninstalled",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "smudge",
+     "how": "home"
+    }
+   }
+  ],
+  [
+   "its folder",
+   false
+  ],
+  [
+   "after",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      }
+     ],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
+     "found": {
+      "added": [],
+      "gone": [],
+      "changed": []
+     },
+     "broken": []
+    }
+   }
+  ]
+ ],
+ "the_index": [
+  [
+   "retried",
+   "inkwell"
+  ],
+  [
+   "failed",
+   [
+    "available",
+    {
+     "name": "inkwell",
+     "label": "Inkwell",
+     "description": "an inkwell for your notes",
+     "origin": "index",
+     "kind": "git",
+     "source": "file://<tmp>/repos/galaxia-inkwell",
+     "needs": "a pen",
+     "default": true,
+     "state": "failed",
+     "error": "git couldn't clone file://<tmp>/repos/galaxia-inkwell: and the repository exists.",
+     "data": {
+      "path": "<home>/apps/inkwell/data",
+      "bytes": 0,
+      "there": false
+     }
+    }
+   ]
+  ],
+  [
+   "retried again",
+   "inkwell"
+  ],
+  [
+   "installed",
+   [
+    "installed",
+    {
+     "name": "inkwell",
+     "label": "Notepad",
+     "version": "<version>",
+     "description": "a notepad you and your agents share",
+     "mark": false,
+     "origin": "home",
+     "kind": "git",
+     "source": "file://<tmp>/repos/galaxia-inkwell",
+     "commit": "<hex:11>",
+     "installed_at": "<time>",
+     "access": "task",
+     "with_agent": false,
+     "opens_with_agent": false,
+     "instances": "per-folder",
+     "on_task": "join",
+     "on_task_own": "join",
+     "on_task_can": [
+      "join",
+      "folder",
+      "no"
+     ],
+     "tools": [
+      "inkwell_add",
+      "inkwell_picked"
+     ],
+     "tokens": "<tokens>",
+     "can": [
+      "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+      "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+     ],
+     "adds": [],
+     "own_process": true,
+     "panel": true,
+     "schedules": [],
+     "open": {},
+     "data": {
+      "path": "<home>/apps/inkwell/data",
+      "bytes": 0,
+      "there": false
+     },
+     "failed": null,
+     "settings": [
+      {
+       "name": "remind_after",
+       "label": "Remind me after",
+       "type": "choice",
+       "default": "5",
+       "description": "Seconds before its Remind me button rings.",
+       "choices": [
+        "5",
+        "30",
+        "60"
+       ],
+       "value": "5"
+      },
+      {
+       "name": "tell_agents",
+       "label": "Tell agents what I add",
+       "type": "boolean",
+       "default": true,
+       "description": "Whether a note you add is told to the agents working with the notepad.",
+       "choices": [],
+       "value": true
+      }
+     ]
+    }
+   ]
+  ],
+  [
+   "POST /api/apps/uninstall",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "inkwell",
+     "how": "home"
+    }
+   }
+  ],
+  [
+   "to install again",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      }
+     ],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
+     "found": {
+      "added": [],
+      "gone": [],
+      "changed": []
+     },
+     "broken": []
+    }
+   }
+  ],
+  [
+   "staged by its name",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "name": "inkwell",
+     "label": "Notepad",
+     "version": "<version>",
+     "description": "a notepad you and your agents share",
+     "mark": false,
+     "origin": "staged",
+     "kind": "git",
+     "source": "file://<tmp>/repos/galaxia-inkwell",
+     "commit": "<hex:11>",
+     "installed_at": null,
+     "access": "task",
+     "with_agent": false,
+     "opens_with_agent": false,
+     "instances": "per-folder",
+     "on_task": "join",
+     "on_task_own": "join",
+     "on_task_can": [
+      "join",
+      "folder",
+      "no"
+     ],
+     "tools": [
+      "inkwell_add",
+      "inkwell_picked"
+     ],
+     "tokens": "<tokens>",
+     "can": [
+      "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+      "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+     ],
+     "adds": [],
+     "own_process": true,
+     "panel": true,
+     "schedules": [],
+     "id": "<hex:12>"
+    }
+   }
+  ],
+  [
+   "POST /api/apps/discard",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {}
+   }
   ]
  ],
  "an_agent_asks": [
@@ -1190,7 +4575,7 @@
      "own_process": true,
      "panel": true,
      "schedules": [],
-     "id": "<hex:3>"
+     "id": "<hex:13>"
     }
    }
   ],
@@ -1201,12 +4586,12 @@
     "type": "application/json",
     "body": {
      "waiting": {
-      "id": "<hex:4>",
+      "id": "<hex:14>",
       "actor": "c1",
       "gatherer": null,
       "op": "install",
       "args": {
-       "id": "<hex:3>"
+       "id": "<hex:13>"
       },
       "about": {
        "name": "scrawl",
@@ -1243,7 +4628,7 @@
        "own_process": true,
        "panel": true,
        "schedules": [],
-       "id": "<hex:3>"
+       "id": "<hex:13>"
       },
       "state": "waiting",
       "said": "",
@@ -1260,12 +4645,12 @@
     "body": {
      "requests": [
       {
-       "id": "<hex:4>",
+       "id": "<hex:14>",
        "actor": "c1",
        "gatherer": null,
        "op": "install",
        "args": {
-        "id": "<hex:3>"
+        "id": "<hex:13>"
        },
        "about": {
         "name": "scrawl",
@@ -1302,13 +4687,742 @@
         "own_process": true,
         "panel": true,
         "schedules": [],
-        "id": "<hex:3>"
+        "id": "<hex:13>"
        },
        "state": "waiting",
        "said": "",
        "at": "<time>"
       }
      ]
+    }
+   }
+  ],
+  [
+   "as Settings lists it",
+   {
+    "value": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      }
+     ],
+     "available": [
+      {
+       "name": "inkwell",
+       "label": "Inkwell",
+       "description": "an inkwell for your notes",
+       "origin": "index",
+       "kind": "git",
+       "source": "file://<tmp>/repos/galaxia-inkwell",
+       "needs": "a pen",
+       "default": true,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/inkwell/data",
+        "bytes": 0,
+        "there": false
+       }
+      },
+      {
+       "name": "stamp",
+       "label": "Stamp",
+       "description": "",
+       "origin": "index",
+       "kind": "git",
+       "source": "https://example.invalid/galaxia-stamp.git",
+       "needs": "",
+       "default": false,
+       "state": "",
+       "error": "",
+       "data": {
+        "path": "<home>/apps/stamp/data",
+        "bytes": 0,
+        "there": false
+       }
+      }
+     ],
+     "found": {
+      "added": [],
+      "gone": [],
+      "changed": []
+     },
+     "broken": [],
+     "requests": [
+      {
+       "id": "<hex:14>",
+       "actor": "c1",
+       "gatherer": null,
+       "op": "install",
+       "args": {
+        "id": "<hex:13>"
+       },
+       "about": {
+        "name": "scrawl",
+        "label": "Notepad",
+        "version": "<version>",
+        "description": "a notepad you and your agents share",
+        "mark": false,
+        "origin": "staged",
+        "kind": "folder",
+        "source": "<tmp>/src/scrawl",
+        "commit": "",
+        "installed_at": "<time>",
+        "access": "task",
+        "with_agent": false,
+        "opens_with_agent": false,
+        "instances": "per-folder",
+        "on_task": "join",
+        "on_task_own": "join",
+        "on_task_can": [
+         "join",
+         "folder",
+         "no"
+        ],
+        "tools": [
+         "scrawl_add",
+         "scrawl_picked"
+        ],
+        "tokens": "<tokens>",
+        "can": [
+         "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+         "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+        ],
+        "adds": [],
+        "own_process": true,
+        "panel": true,
+        "schedules": [],
+        "id": "<hex:13>"
+       },
+       "state": "waiting",
+       "said": "",
+       "at": "<time>",
+       "who": "Spawn one subagent with your agent tool  (g)"
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "apps.decide",
+   {
+    "value": {
+     "id": "<hex:14>",
+     "actor": "c1",
+     "gatherer": null,
+     "op": "install",
+     "args": {
+      "id": "<hex:13>"
+     },
+     "about": {
+      "name": "scrawl",
+      "label": "Notepad",
+      "version": "<version>",
+      "description": "a notepad you and your agents share",
+      "mark": false,
+      "origin": "staged",
+      "kind": "folder",
+      "source": "<tmp>/src/scrawl",
+      "commit": "",
+      "installed_at": "<time>",
+      "access": "task",
+      "with_agent": false,
+      "opens_with_agent": false,
+      "instances": "per-folder",
+      "on_task": "join",
+      "on_task_own": "join",
+      "on_task_can": [
+       "join",
+       "folder",
+       "no"
+      ],
+      "tools": [
+       "scrawl_add",
+       "scrawl_picked"
+      ],
+      "tokens": "<tokens>",
+      "can": [
+       "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+       "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+      ],
+      "adds": [],
+      "own_process": true,
+      "panel": true,
+      "schedules": [],
+      "id": "<hex:13>"
+     },
+     "state": "approved",
+     "said": "The user approved: Notepad is installed. Agents get its tools at their next start; apps_list lists it.",
+     "at": "<time>"
+    }
+   }
+  ],
+  [
+   "its answer",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "id": "<hex:14>",
+     "actor": "c1",
+     "gatherer": null,
+     "op": "install",
+     "args": {
+      "id": "<hex:13>"
+     },
+     "about": {
+      "name": "scrawl",
+      "label": "Notepad",
+      "version": "<version>",
+      "description": "a notepad you and your agents share",
+      "mark": false,
+      "origin": "staged",
+      "kind": "folder",
+      "source": "<tmp>/src/scrawl",
+      "commit": "",
+      "installed_at": "<time>",
+      "access": "task",
+      "with_agent": false,
+      "opens_with_agent": false,
+      "instances": "per-folder",
+      "on_task": "join",
+      "on_task_own": "join",
+      "on_task_can": [
+       "join",
+       "folder",
+       "no"
+      ],
+      "tools": [
+       "scrawl_add",
+       "scrawl_picked"
+      ],
+      "tokens": "<tokens>",
+      "can": [
+       "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+       "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+      ],
+      "adds": [],
+      "own_process": true,
+      "panel": true,
+      "schedules": [],
+      "id": "<hex:13>"
+     },
+     "state": "approved",
+     "said": "The user approved: Notepad is installed. Agents get its tools at their next start; apps_list lists it.",
+     "at": "<time>"
+    }
+   }
+  ],
+  [
+   "answered once",
+   {
+    "error": "not_found",
+    "message": "<hex:14>: no request waiting"
+   }
+  ],
+  [
+   "an uninstall asked",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "waiting": {
+      "id": "<hex:15>",
+      "actor": "c1",
+      "gatherer": null,
+      "op": "uninstall",
+      "args": {
+       "name": "scrawl",
+       "data": false
+      },
+      "about": {
+       "name": "scrawl",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "home",
+       "kind": "folder",
+       "source": "<tmp>/src/scrawl",
+       "commit": "",
+       "installed_at": "<time>",
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scrawl_add",
+        "scrawl_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scrawl/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      "state": "waiting",
+      "said": "",
+      "at": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "declined",
+   {
+    "value": {
+     "id": "<hex:15>",
+     "actor": "c1",
+     "gatherer": null,
+     "op": "uninstall",
+     "args": {
+      "name": "scrawl",
+      "data": false
+     },
+     "about": {
+      "name": "scrawl",
+      "label": "Notepad",
+      "version": "<version>",
+      "description": "a notepad you and your agents share",
+      "mark": false,
+      "origin": "home",
+      "kind": "folder",
+      "source": "<tmp>/src/scrawl",
+      "commit": "",
+      "installed_at": "<time>",
+      "access": "task",
+      "with_agent": false,
+      "opens_with_agent": false,
+      "instances": "per-folder",
+      "on_task": "join",
+      "on_task_own": "join",
+      "on_task_can": [
+       "join",
+       "folder",
+       "no"
+      ],
+      "tools": [
+       "scrawl_add",
+       "scrawl_picked"
+      ],
+      "tokens": "<tokens>",
+      "can": [
+       "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+       "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+      ],
+      "adds": [],
+      "own_process": true,
+      "panel": true,
+      "schedules": [],
+      "open": {},
+      "data": {
+       "path": "<home>/apps/scrawl/data",
+       "bytes": 0,
+       "there": false
+      },
+      "failed": null,
+      "settings": [
+       {
+        "name": "remind_after",
+        "label": "Remind me after",
+        "type": "choice",
+        "default": "5",
+        "description": "Seconds before its Remind me button rings.",
+        "choices": [
+         "5",
+         "30",
+         "60"
+        ],
+        "value": "5"
+       },
+       {
+        "name": "tell_agents",
+        "label": "Tell agents what I add",
+        "type": "boolean",
+        "default": true,
+        "description": "Whether a note you add is told to the agents working with the notepad.",
+        "choices": [],
+        "value": true
+       }
+      ]
+     },
+     "state": "declined",
+     "said": "The user declined: Notepad was not uninstalled.",
+     "at": "<time>"
+    }
+   }
+  ],
+  [
+   "none waiting",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "requests": []
+    }
+   }
+  ],
+  [
+   "no such request",
+   {
+    "status": 404,
+    "type": "application/json",
+    "body": {
+     "error": "nope: no such request (the platform restarted since? ask again)"
+    }
+   }
+  ],
+  [
+   "no staging to ask for",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "no such staged app"
+    }
+   }
+  ],
+  [
+   "none installed to ask for",
+   {
+    "status": 404,
+    "type": "application/json",
+    "body": {
+     "error": "nope: not installed"
+    }
+   }
+  ],
+  [
+   "an update asked",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "no such staged app"
     }
    }
   ]

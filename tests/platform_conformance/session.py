@@ -58,16 +58,23 @@ def platform_named(name: str) -> Optional[str]:
 
 class Session:
     """One part's platform and what its scenarios saw (module doc). `live_updates`: its streams woken by each change
-    (the home's patches, apps' events), as a platform of anyone's."""
+    (the home's patches, apps' events), as a platform of anyone's; `index`: Galaxia's index of apps it reads (its
+    text, "{tmp}" the run's folder; none: the harness's, none at all) -- a part's module's INDEX."""
 
-    def __init__(self, platform: str = "python", apps: Iterable[str] = APPS, live_updates: bool = True):
+    def __init__(self, platform: str = "python", apps: Iterable[str] = APPS, live_updates: bool = True,
+                 index: Optional[str] = None):
         self.platform = platform
         self.tmp = tempfile.mkdtemp(prefix="gx-conf-")                      # (short: sockets in the home)
         self.home = os.path.join(self.tmp, "home")
         self.work = os.path.join(self.tmp, "work")
         os.makedirs(self.work)
         self._env = {k: os.environ.get(k) for k in ("GALAXIA_HOME", "GALAXIA_TEST_SERVER", "GALAXIA_AGENT",
-                                                     "GALAXIA_PLATFORM")}
+                                                     "GALAXIA_PLATFORM", "GALAXIA_APPS_INDEX")}
+        if index is not None:                                               # Galaxia's index of apps: the part's
+            self.index = os.path.join(self.tmp, "index.toml")              # (its text's {tmp} this run's folder)
+            with open(self.index, "w", encoding="utf-8") as fh:
+                fh.write(index.replace("{tmp}", self.tmp))
+            os.environ["GALAXIA_APPS_INDEX"] = self.index
         os.environ["GALAXIA_HOME"] = self.home
         for k in ("GALAXIA_AGENT", "GALAXIA_PLATFORM"):
             os.environ.pop(k, None)
@@ -227,7 +234,8 @@ def run(part: str, platform: str = "python", only: Optional[List[str]] = None) -
     ({"raised": its last line}) and the next goes on."""
     module = importlib.import_module(f"{__package__}.parts.{part}")
     out: Dict[str, Any] = {}
-    with Session(platform, getattr(module, "APPS", APPS), getattr(module, "LIVE_UPDATES", True)) as s:
+    with Session(platform, getattr(module, "APPS", APPS), getattr(module, "LIVE_UPDATES", True),
+                 getattr(module, "INDEX", None)) as s:
         for name, fn in scenarios(part):
             if only and name not in only:
                 continue
