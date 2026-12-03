@@ -8625,10 +8625,11 @@ of anyone's runs the bundle.
 
 ##### As built (15.10)
 
-Side by side on the user's home, and the switch rehearsed -- landed 2026-12-03 in nine pieces (9884a9c5, 16186a5f,
-f4319558, 3ac141bd, eca75445, 1d14b88e, 99e2a546, 3477b156, cccfbbe1) and this paragraph. Live with nothing until a
-trial is wanted (nothing the Python server answers changed; the `galaxia` command's `--platform` is new): after
-update-platform.sh, `galaxia restart --web --platform ts`, and back with `--platform python`.
+Side by side on the user's home, and the switch rehearsed -- landed 2026-12-03 in eleven pieces (9884a9c5, 16186a5f,
+f4319558, 3ac141bd, eca75445, 1d14b88e, 99e2a546, 3477b156, cccfbbe1, bd22ff41 and its follow-up) and this paragraph.
+Live with nothing until a trial is wanted (nothing the Python server answers changed; the `galaxia` command's
+`--platform` is new): after update-platform.sh, `galaxia restart --web --platform ts`, and back with `--platform
+python`.
 
 - **Loose ends.** (1) apps/a_tool_and_its_events: its events said by their place among the scenario's own, not by
   their rows -- Notepad's backend tells an agent attached what the notepad holds, a write of its own landing before
@@ -8737,7 +8738,12 @@ update-platform.sh, `galaxia restart --web --platform ts`, and back with `--plat
   a Session puts stand-ins for Claude Code's and codex's commands first on it (never run: the stub stands in at launch),
   and the harness's no-app test asks agents.harnesses for a list; two variables read but not listed in `galaxia
   config`'s reference (GALAXIA_PLATFORM_PYTHON, GALAXIA_TEST_PYTHON); a test file of @galaxia/protocol not formatted
-  (cccfbbe1).
+  (cccfbbe1); the harness rule's scan finding a harness named in interface.gen.ts's description of a contribution's
+  `when` field (generated from contributions.json: allowed, with why) and pyright strict a record's fields read
+  untyped in utils/rpc/generate.py (bd22ff41); the machine's user in docs.listing's `user`, and a notice's id made
+  at random of digits alone (no placeholder: the id's rule wanted a letter among them), both placeholders now. Left
+  failing there, not here: test_platform's `--out` of the Python
+  server (the page written, but not the test home's agent's key in its data on CI's runner).
 - **Left**: the event loop's longest stalls are a large answer's JSON, written or parsed whole (about 110 ms at the
   largest seen; streaming such answers, or parsing them off the loop, would cut them -- not needed for the switch);
   the gate's other instance lookups stay synchronous (a call naming an instance of a group the platform has not read:

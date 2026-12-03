@@ -22,7 +22,7 @@
      ],
      "more": false,
      "now": "<time>",
-     "user": "sep",
+     "user": "<user>",
      "home": "<user's home>"
     }
    }
@@ -726,7 +726,7 @@
      ],
      "more": false,
      "now": "<time>",
-     "user": "sep",
+     "user": "<user>",
      "home": "<user's home>"
     }
    }

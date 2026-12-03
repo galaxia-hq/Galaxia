@@ -13,8 +13,10 @@ counts (the agent layer's estimates) -> "<tokens>"; a port of this machine's
 (127.0.0.1:N, localhost:N) -> "<port:N>"; the values of keys that name a process, a token, a time or a duration
 (VOLATILE) -> "<pid>", "<token>", "<time>"; a path under one of `paths` -> its placeholder and the rest; a folder's
 size in a listing (an entry {dir: true, size}: what the file system gives a folder, 64 a name on macOS's, 4096 on
-Linux's) -> "<a folder's size>"."""
+Linux's) -> "<a folder's size>"; the machine's user, as a `user` -> "<user>"; an `id` of 12 to 40 hexadecimal digits
+that happen to be digits alone (a notice's, made at random) -> "<hex:N>", as one with a letter among them."""
 
+import getpass
 import re
 from typing import Any, Dict, Optional
 
@@ -35,6 +37,7 @@ VOLATILE = {
     "tokens": "<tokens>", "est_tokens": "<tokens>", "recorded_tokens": "<tokens>", "real_tokens": "<tokens>",
     "prompt_tokens": "<tokens>",
 }
+_USER = getpass.getuser()                     # the machine's user (docs/ says it in a listing)
 LOW, HIGH = 978307200, 4102444800            # 2001-01-01 and 2100-01-01: what a number taken for a time falls between
 
 
@@ -67,6 +70,10 @@ class Norm:
     def value(self, v: Any, key: str = "") -> Any:
         if key in VOLATILE and v is not None and not isinstance(v, (dict, list, bool)):
             return VOLATILE[key]
+        if key == "user" and isinstance(v, str) and v == _USER:
+            return "<user>"
+        if key == "id" and isinstance(v, str) and re.fullmatch(r"[0-9]{12,40}", v):
+            return self._named("hex", v)
         if key.endswith("_tokens") and isinstance(v, (int, float)) and not isinstance(v, bool):
             return "<tokens>"
         if isinstance(v, dict):
