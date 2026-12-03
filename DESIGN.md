@@ -478,6 +478,130 @@ Next, one step each, in this order. Each step keeps every Playwright spec, scree
    becomes the App's JSX, and the theme becomes a provider over `core/store/theme.ts`. Then `app/links/` is empty and
    goes, and the only portals left are a reader's own views' nodes.
 
+## Testing
+
+Every test on every change no longer fits: the last full run (2026-12-03) was 75 minutes of browser tests on the Python
+server in three engines, 30 of the Python suite, 25 of browser tests on the TypeScript platform, and the context side on
+macOS (billed tenfold) -- about 300 billed minutes, on GitHub's free plan of 2,000 a month. So the tests a change can
+affect are chosen by the parts it touches, as VS Code's pull requests are (microsoft/vscode's `pr.yml`: a "Detect
+Changes" job deciding by path which groups of checks run, a "PR Gate" job requiring each passed or skipped because the
+change cannot affect it, and the full matrix after merging as the safety net) -- at Galaxia's size a declared map of
+parts, not a graph of every declaration. The code: `tests/selection/` (the standard library alone: CI's plan job runs
+it with nothing installed).
+
+### The map of parts
+
+`tests/selection/parts.toml`: 81 parts, each its source paths and the parts it depends on --
+
+| Kind | Parts |
+|---|---|
+| the agent layer | `agents.model`, `protocols`, `settings`, `shared` (db.py, log.py), `organization`, `knowledge`, `runtime`, `model_calls`, `harnesses` and one per harness's folder (claude, codex, pi, opencode, agy, stub), `context` and its store, policies, sources, models, interface, home; `agents.service` |
+| core, utilities, the command | `core`, `core.services`, `core.log`, `core.supervisor`; `utils`, `utils.files`, `processes`, `rpc`, `terminal`; `cli` |
+| the platform (TypeScript) | its eleven (`platform.front` ... `platform.installer`), `platform.shared` (src/shared, src/protocols) and `platform.main` |
+| the Python platform (until 15.12) | `py.server`, `py.installer`, `py.interface`, `py.sdk` |
+| the front end | `compositor`, `desktop`, one per package of frontend/packages/ (`fe.app`, `kit`, `livedocs`, `protocol`, `tokens`, `turns`, `ui`, `vendor`) |
+| the shipped apps | one per app (`app.chat`: its manifest, what is no package) and one per panel and backend package (`app.chat.panel`, `app.chat.backend`, ...) |
+| contracts | `contract.agent_api` (agent_api.json and the TypeScript generated of it), `contract.context`, `contract.log`, `contract.interface` (the apps' interface data and vectors) |
+
+How a part's dependencies are known:
+
+- **Python: declared**, and held to the code: `tests/test_selection.py` fails on an import from one part into another
+  that the map does not declare (at any depth in a module, as tests/test_layers.py reads imports). The declarations
+  began as the imports found, so they say what is true, and only what the code does adds to them.
+- **TypeScript: derived** -- a package's workspace dependencies (package.json's `workspace:*`) and its files' imports
+  (so the platform's parts, one package, each by its own imports).
+- **Contracts**: a file two processes or two languages share is a part of its own, which its provider and consumers
+  depend on. A change to agent_api.json selects the agent layer's tests and the platform's link's; a change behind it
+  -- the agent service's internals -- does not reach the platform's.
+- **A composition root** (`wires = true`: `platform.main`, main.ts, which alone imports the parts and hands each what it
+  needs) is not reached through the parts it wires: a change to `platform.places` selects the tests of places, not
+  every test of the platform through main.ts; a change to main.ts itself selects every test tagged with it.
+- Anything else is declared (`deps`): the harnesses' registry finding each harness's folder by name, a package's
+  generated module checked against the interface's data.
+
+### Each test's parts
+
+314 tests: 152 of the Python suite (each module of tests/, the conformance suite one per part of the platform), 48 of
+the context side's (tests/context/, its TypeScript plugins' one), 20 packages' own checks (each package's typecheck,
+unit tests and formatting: `node:<package>`), 7 checks of the repository (lint, the generated files, the builds), 80
+browser test files of the page, 6 of the desktop app, 1 of a test app.
+
+- **A unit test: by what it imports** -- its own imports and those of the test modules and helpers it imports, resolved
+  to files and so to parts. A package's tests: its own parts.
+- **A black-box test -- a browser test, one starting a platform, a conformance scenario -- by the map's tags**
+  (`[[tag]]`: globs over test ids, each with its reason), 53 of them, not by editing the spec files: every page test is
+  `@page` (the compositor, the Sidebar, the platform's frame); one that sends to an agent `@agent` (Chat, the
+  platform's agents part, the runtime, the stub harness, the service); groups' and folders' tests `platform.places` and
+  `agents.organization`; a conformance scenario its part of the platform and `@stack` (the command, the supervisor,
+  the services, the agent service, the server). A test crossing parts is tagged with each. A Python test importing the
+  harness (application_layer.testing) starts a platform: `@stack` besides its imports.
+- **Always**: the whole repository's rules (tests/test_layers.py, tests/context/test_layout.py, test_agent_parts, the
+  map's own test) run on any change but docs.
+
+### What a change selects
+
+| A change to | selects |
+|---|---|
+| docs (`*.md`) alone | nothing -- but a test that reads one (`[docs] checked_by`: DESIGN.md's AgentAPI section, test_agent_api) |
+| the shared base: the CI workflow, the lockfile, pyproject.toml, build.mjs, the harness (application_layer/testing), lint and format configuration, the selection and the quarantine | every test |
+| a suite's runner (playwright.config.ts, scripts/e2e.mjs, e2e/test.ts) | that suite's every test |
+| a test's own file (a test module, a spec, a package's `*.test.ts`, a spec's screenshots) | that test |
+| a test helper (a module of tests/, an e2e helper) | the tests importing it, those `[[support]]` names, else those whose files name its folder; a removed helper no test names: nothing |
+| a part's file | the part, every part depending on it at any depth, and the tests with any of them among their parts |
+| a file of no part | every test (and the map's test fails on it) |
+
+The plan lists, per suite, what runs and why ("platform.link depends on utils.rpc, utils.rpc changed"), the nearest to
+the change first (a run stopping at its first failure stops soonest):
+
+```
+python -m tests.selection plan --base origin/main [--head HEAD] [--json] [--tests] [--out-dir DIR]
+python -m tests.selection run --base origin/main [--suite python] [--failfast] [--first-failure] [--dry-run]
+python -m tests.selection why pw:frontend/compositor/e2e/tasks.spec.ts [--base REF]
+python -m tests.selection check | deps [PART] | replay [-n 200] [--window 45]
+```
+
+`run` is a worker's check before landing: the change since the base it branched from, each selected suite here, one
+after another (the Python suites in the worktree's own .venv, the live home's variables unset; the browser tests in
+Chromium on the TypeScript platform; the desktop app's, `--suite desktop-e2e`, on a Mac).
+
+### The tiers
+
+| Where | When | What |
+|---|---|---|
+| here (`run`) | before landing | the change's selected tests |
+| CI, selected | a pull request; a dispatch with base and head (a go-live check) | the selected tests: Linux; the browser tests in Chromium on the TypeScript platform; the Python suite's black-box tests on both platforms (python, python-ts) |
+| CI, full | weekly (Sundays 05:17 UTC), or a dispatch with `full` | every test: the browser tests in all three engines on the TypeScript platform and in Chromium on the Python server (until 15.12), the context side on macOS too |
+
+No run on a push. A newer run of the same ref cancels an older one. macOS (billed tenfold) and the Python server's
+browser leg run in full runs alone; the Python job's own run of the conformance suite on the Python server stays (it
+is cheap).
+
+**The gate** (`.github/workflows/tests.yml`'s `gate` job, VS Code's PR Gate): passes when each job passed or was
+skipped because the plan gave it nothing; a failed or cancelled job, or a plan that failed, fails it. It is the one
+check to require.
+
+**Going live checks CI**: update-platform.sh dispatches the Tests workflow for the target commit with the live one as
+its base -- the commits going live -- waits for it, and requires the gate green (a green run of that same range is
+taken as it is); `--force` skips it, `--check` shows the plan's summary.
+
+### Quarantine
+
+`tests/quarantine.toml`: a test that fails without a change to blame -- each with why and the day -- still runs, but
+its failure fails no job; the job's summary lists how each quarantined test did. A Python entry may hold on one
+platform's job alone (`platform = "python"`). The map's test checks each entry names a test there is. Seeded
+(2026-12-03): test_galaxia_supervised's platform switch (about 1 run in 20), the agents part of the conformance suite
+on the Python job, test_platform's `--out` command test (CI only), Manage groups' keys test (groups-app.spec, in
+combined runs), the desktop app's tab opened while its pane shows something else.
+
+### The minutes
+
+GitHub bills each job's minutes rounded up, macOS's tenfold. A job's set-up (install, build) is half a minute to two;
+its tests the rest. Measured on the last full run: the Python suite 28.5 minutes of tests, the TypeScript platform's
+Python tests 4.6, the context side 1.5 (macOS 2.5-15 wall, 30-150 billed), the front end's checks 4.8, the desktop app
+0.4, the browser tests in Chromium 28 on the TypeScript platform (about 26 per engine).
+
+REPLAY_AND_BUDGET
+
 ## Plan
 
 Each stage keeps everything working and the test suites passing.
