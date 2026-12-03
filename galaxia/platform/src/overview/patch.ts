@@ -21,8 +21,8 @@
 // their order are its own: one new is put, one gone deleted, one changed has its own change.
 //
 // Both homes are as JSON has them (their keys strings, their lists lists): what the page has. Two values are the same
-// as Python's == has them (`same`): objects by their keys whatever their order, lists in order, a number and true or
-// false by value (True == 1) -- so a change is found where the Python server found one, and nowhere else.
+// when they are equal as JSON values (`same`): objects by their keys whatever their order, lists in order, the rest by
+// value and type.
 import { HOME, type Fields, type Key, type Kind, parts } from "./records.ts";
 
 export type { Key };
@@ -98,12 +98,9 @@ export function quiet(changes: readonly Change[]): boolean {
   });
 }
 
-/** Two JSON values the same as Python's == has them (module doc). */
+/** Whether two JSON values are equal (module doc). */
 export function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
-  const na = numeric(a);
-  const nb = numeric(b);
-  if (na !== null || nb !== null) return na !== null && nb !== null && na === nb;
   if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
@@ -114,11 +111,4 @@ export function same(a: unknown, b: unknown): boolean {
   if (ka.length !== Object.keys(b).length) return false;
   for (const k of ka) if (!Object.hasOwn(b, k) || !same((a as Fields)[k], (b as Fields)[k])) return false;
   return true;
-}
-
-/** A number, or true or false as Python counts them (1, 0); null for any other value. */
-function numeric(v: unknown): number | null {
-  if (typeof v === "number") return v;
-  if (typeof v === "boolean") return v ? 1 : 0;
-  return null;
 }

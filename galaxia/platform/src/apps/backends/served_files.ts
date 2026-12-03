@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CAPABILITIES_DATA, strRepr, type Manifest } from "@galaxia/protocol";
 import { AppError } from "../../protocols/dispatch.ts";
-import { typeGuessed } from "../types.ts";
+import { mediaTypeOf } from "../../shared/media_types.ts";
 
 const realOf = (p: string): string => {
   // os.path.realpath: its links followed as far as they go, a missing tail kept as it is
@@ -77,5 +77,5 @@ export function servedFile(m: Manifest, named: unknown, folders: readonly (strin
 /** A served file's media type and name (process.py's `served`): the app's own, else guessed from its name. */
 export function servedAs(real: string, named: Record<string, unknown>): { mediaType: string; name: string } {
   const name = String(named.name || "") || path.basename(real);
-  return { name, mediaType: String(named.type || "") || typeGuessed(name) || "application/octet-stream" };
+  return { name, mediaType: String(named.type || "") || mediaTypeOf(name) || "application/octet-stream" };
 }

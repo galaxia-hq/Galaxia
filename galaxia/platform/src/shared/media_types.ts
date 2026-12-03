@@ -1,6 +1,5 @@
-// A file's media type guessed from its name, as Python's mimetypes.guess_type guesses it (its own table: the types of
-// the files apps serve -- documents, pictures, sound, video, fonts, code), for a file an app's backend names with no
-// type of its own (served.ts).
+// A file's media type by its name's ending: what the platform serves a file as when nothing else says (an app's
+// backend's file, the Editor's picture, sound or video, a picture pasted into a message).
 import path from "node:path";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -37,19 +36,19 @@ const TYPES: Readonly<Record<string, string>> = {
   ".gif": "image/gif",
   ".webp": "image/webp",
   ".bmp": "image/bmp",
-  ".ico": "image/vnd.microsoft.icon",
+  ".ico": "image/x-icon",
   ".tif": "image/tiff",
   ".tiff": "image/tiff",
   ".avif": "image/avif",
   ".heic": "image/heic",
   ".mp3": "audio/mpeg",
-  ".wav": "audio/x-wav",
+  ".wav": "audio/wav",
   ".ogg": "audio/ogg",
   ".oga": "audio/ogg",
   ".m4a": "audio/mp4",
   ".flac": "audio/flac",
   ".aac": "audio/aac",
-  ".opus": "audio/opus",
+  ".opus": "audio/ogg",
   ".mp4": "video/mp4",
   ".m4v": "video/mp4",
   ".mov": "video/quicktime",
@@ -70,9 +69,10 @@ const TYPES: Readonly<Record<string, string>> = {
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   ".ppt": "application/vnd.ms-powerpoint",
   ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".heif": "image/heif",
 };
 
-/** Its type (null: none guessed). */
-export function typeGuessed(name: string): string | null {
+/** The media type of a file named `name`, by its ending (whatever its case); null for one not known. */
+export function mediaTypeOf(name: string): string | null {
   return TYPES[path.extname(name).toLowerCase()] ?? null;
 }

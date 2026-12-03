@@ -1,8 +1,8 @@
-// Words as the Python server said them: an AppError's kind as the protocol says it (calls.py's `kind_of`), and a
-// template filled in as Python's str.format fills its named fields.
+// Words of the apps' contract: an AppError's kind as the protocol says it, and a manifest's template filled in (an
+// app's agent's name: "{app} in {folder}").
 import type { AppError } from "../protocols/dispatch.ts";
 
-/** An AppError's kind as the protocol says it (calls.py's `kind_of`). */
+/** An AppError's kind as the protocol says it. */
 export function kindOfError(err: AppError): string {
   if (err.kind) return err.kind;
   const kinds: Record<number, string> = {
@@ -19,7 +19,7 @@ export function kindOfError(err: AppError): string {
   return kinds[err.status] ?? "error";
 }
 
-/** Python's str.format with named fields alone ({app}, {folder}; {{ and }} its braces). */
+/** A manifest's template filled in: each {name} its field's value ({{ and }} braces of its own). */
 export function format(template: string, fields: Record<string, string>): string {
   return template.replace(/\{\{|\}\}|\{(\w*)\}/g, (all, key: string | undefined) =>
     all === "{{" ? "{" : all === "}}" ? "}" : key !== undefined && key in fields ? fields[key] : all,

@@ -6,6 +6,7 @@ import { DocError } from "@galaxia/livedocs/room";
 
 import { MAX_BYTES, resolve } from "./files.ts";
 import path from "node:path";
+import { mediaTypeOf } from "../shared/media_types.ts";
 import { code, fileError, mtimeOf } from "./paths.ts";
 
 const SNIFF = 8192; // the bytes of a file looked at to tell what it is
@@ -17,31 +18,6 @@ const VIEWS: Record<string, string> = {
   pdf: "pdf",
   ...Object.fromEntries("mp3 wav ogg oga opus flac m4a aac".split(" ").map((x) => [x, "audio"])),
   ...Object.fromEntries("mp4 m4v webm mov ogv".split(" ").map((x) => [x, "video"])),
-};
-const TYPES: Record<string, string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  bmp: "image/bmp",
-  ico: "image/x-icon",
-  avif: "image/avif",
-  svg: "image/svg+xml",
-  pdf: "application/pdf",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  ogg: "audio/ogg",
-  oga: "audio/ogg",
-  opus: "audio/ogg",
-  flac: "audio/flac",
-  m4a: "audio/mp4",
-  aac: "audio/aac",
-  mp4: "video/mp4",
-  m4v: "video/mp4",
-  webm: "video/webm",
-  mov: "video/quicktime",
-  ogv: "video/ogg",
 };
 const MAGIC: [number[], string][] = [
   [[0x25, 0x50, 0x44, 0x46, 0x2d], "pdf"],
@@ -150,7 +126,7 @@ export function about(file: string, root: string, max = MAX_BYTES): Record<strin
   if (named && ext !== "svg" && isText && head.length && !sniffed) named = null; // named as one, but text
   const kind = named || (sniffed ? VIEWS[sniffed] : isText ? "text" : "file");
   const shown = named ? ext : sniffed;
-  const kindType = kind !== "text" ? (TYPES[shown || ""] ?? null) : null;
+  const kindType = kind !== "text" && shown ? mediaTypeOf(`file.${shown}`) : null;
   return {
     path: file,
     real,

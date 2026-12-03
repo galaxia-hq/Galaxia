@@ -44,19 +44,20 @@ describe("the home's patches", () => {
     }
   });
 
-  it("find a change where Python's == found one: objects by keys, a number and true or false by value", () => {
-    assert.ok(same({ a: 1, b: [1, { c: true }] }, { b: [1, { c: 1 }], a: 1.0 }));
-    assert.ok(same(0, false));
+  it("find a change where two JSON values differ: objects by keys whatever their order, the rest by value and type", () => {
+    assert.ok(same({ a: 1, b: [1, { c: true }] }, { b: [1, { c: true }], a: 1.0 }));
+    assert.ok(!same(0, false));
+    assert.ok(!same({ c: true }, { c: 1 }));
     assert.ok(!same(null, 0));
     assert.ok(!same([1, 2], [2, 1]));
     assert.ok(!same({ a: 1 }, { a: 1, b: null }));
-    assert.deepEqual(diff({ now: 1, x: true }, { now: 1, x: 1 }), []);
+    assert.deepEqual(diff({ now: 1, x: true }, { now: 1, x: 1 }), [{ kind: "home", id: [], set: { x: 1 } }]);
   });
 
   it("put a record whole whose fields come in another order, and set the keys of the records a field holds", () => {
     const home = { now: 1, gatherers: [{ name: "g", agents: [{ channel: "a", s: 1 }] }] };
     const reordered = { now: 1, gatherers: [{ agents: [{ channel: "a", s: 1 }], name: "g" }] };
-    assert.deepEqual(diff(home, reordered), []); // (the same, as Python's == has it: no change)
+    assert.deepEqual(diff(home, reordered), []); // (the same JSON value: no change)
     const moved = { now: 1, gatherers: [{ agents: [{ channel: "a", s: 1 }], name: "g", x: 1 }] };
     assert.deepEqual(diff(home, moved), [{ kind: "group", id: ["g"], put: moved.gatherers[0] }]);
     const more = {
