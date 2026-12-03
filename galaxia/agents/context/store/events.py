@@ -123,7 +123,9 @@ def latest_row(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]],
 
 def _newest(conn: sqlite3.Connection, properties: Optional[Dict[str, Any]], n: Optional[int],
             types: Optional[List[str]], since: Optional[int] = None) -> List[Tuple[int, str, str]]:
-    """(row id, event id, payload JSON) of `latest`'s events, newest first: `n` of them (None: all), from row `since` on."""
+    """(row id, event id, payload JSON) of `latest`'s events, newest first: `n` of them (None: all), from row `since` on.
+    Read by the log's conversations' index (galaxia/core/log/schema.py's `conversation_index_sql`), newest first,
+    those and no more: `event_id IS NOT NULL` is that index's own condition -- without it SQLite cannot use it."""
     names = identifying_names(conn)
     given = properties or {}
     typed, named = "", []

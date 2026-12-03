@@ -197,7 +197,10 @@ class Database:
         try:
             version = conn.execute("PRAGMA schema_version").fetchone()[0]
             if self.spec is None or version != self.version:     # (first, or another writer declared since)
+                making = time.monotonic()
                 schema.create(conn)
+                if time.monotonic() - making >= SLOW:           # (an index built on a file from before it, once)
+                    say(f"{self.path}'s schema made in {time.monotonic() - making:.2f} s: its writes waited for it")
                 self.spec, self.version = store.spec(conn), conn.execute("PRAGMA schema_version").fetchone()[0]
             for i, p in enumerate(batch):
                 if i and time.monotonic() - begun > BOUND:

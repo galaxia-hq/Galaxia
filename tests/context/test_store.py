@@ -502,6 +502,29 @@ class ReadTest(StoreTest):
         self.assertEqual(self.m.latest("s", ch("c1"), 0, both, ["user_message"]), [])
         self.assertEqual([i for i, _ in self.m.latest("s", ch("c1"), 1, ["user_message"], ["user_message"])], ["q2"])
 
+    def test_latest_reads_the_channel_s_newest_by_the_conversations_index(self):
+        """Every model call's `latest` reads the channel's newest events by the log's conversations' index, newest
+        first, and stops there -- by `events_id` it read every event of the channel and sorted them (124-228 ms on a
+        channel of 147,000 events)."""
+        from galaxia.core.log.schema import CONVERSATION_INDEX
+        for n in range(3):
+            self.put(item(n), "c1", f"q{n}")
+        conn = galaxia.agents.context.store.connection.connection("s")
+        ran = []
+        conn.set_trace_callback(ran.append)
+        try:
+            self.m.latest("s", ch("c1"), 2, ["user_message", "context"], ["user_message"])   # n counted, then since
+            self.m.latest("s", ch("c1"), 1, ["context"])
+            self.m.latest_row("s", ch("c1"), ["user_message"])
+        finally:
+            conn.set_trace_callback(None)
+        reads = [s for s in ran if "FROM events e WHERE" in s]
+        self.assertEqual(len(reads), 4)
+        for sql in reads:
+            plan = [row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + sql)]
+            self.assertTrue(any(f"USING INDEX {CONVERSATION_INDEX} " in d for d in plan), (sql, plan))
+            self.assertFalse(any("TEMP B-TREE" in d for d in plan), (sql, plan))
+
     def test_reading_back_what_it_returned_changes_nothing(self):
         # The hook inserts the request it sent, which after a rewrite IS read's
         # output. With nothing synthesised, that must be a no-op.

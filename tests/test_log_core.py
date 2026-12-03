@@ -217,6 +217,32 @@ class ReadSchemaTest(unittest.TestCase):
             [(sql,)] = first.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'events_id'")
             self.assertEqual(sql, log_schema.events_index_sql(first))
 
+    def test_the_conversations_index_follows_the_identity_and_a_file_from_before_it_gets_it(self):
+        """Each conversation's events with an id, in the order stored, with their types: over the identifying
+        properties as `events_id` is, made again as they change; a file from before it gets it from `create` (what
+        the log service runs on its first commit)."""
+        from galaxia.core.log import store
+        conn = sqlite3.connect(":memory:", isolation_level=None)
+        self.addCleanup(conn.close)
+        log_schema.create(conn)
+
+        def index():
+            found = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
+                                 (log_schema.CONVERSATION_INDEX,)).fetchone()
+            return found and found[0]
+        tail = "row_id, event_type_id) WHERE event_id IS NOT NULL"
+        self.assertEqual(index(), f"CREATE INDEX events_conversation ON events ({tail}")
+        store.declare(conn, [{"name": "a", "properties": [{"name": "channel", "identifies": True}]}])
+        self.assertEqual(index(), f"CREATE INDEX events_conversation ON events (ifnull(p_channel, ''), {tail}")
+        store.declare(conn, [{"name": "b", "properties": [{"name": "lane", "identifies": True}, {"name": "x"}]}])
+        self.assertEqual(index(), f"CREATE INDEX events_conversation ON events (ifnull(p_channel, ''), "
+                                  f"ifnull(p_lane, ''), {tail}")
+        self.assertEqual(index(), log_schema.conversation_index_sql(conn))
+        conn.execute("DROP INDEX events_conversation")                     # a file from before it
+        log_schema.create(conn)
+        self.assertEqual(index(), log_schema.conversation_index_sql(conn))
+        self.assertFalse(conn.in_transaction)                              # (made in a transaction of its own)
+
 
 class QueryTest(unittest.TestCase):
     def test_rows_by_type_property_and_order(self):

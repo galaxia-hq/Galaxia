@@ -15,7 +15,8 @@ count on, and the events side's tables as the log service makes and upgrades the
     property_names(conn) the properties the file has columns for, in the order they were added
     identifying_names(conn)  those of them some type declares `identifies`: an event's identity, with its id
     events_index(conn)   the unique index that is the identity rule, (re)made where it differs (OutdatedDatabase where
-                         the events stored break it)
+                         the events stored break it) -- and the conversations' index over the same properties
+                         (`conversation_index_sql`)
 
 The context side's tables of the same file (until step 21's split: the read log, made items, preambles, the policy's
 own) are ag's (galaxia/agents/context/store/schema.py), which makes them beside these.
@@ -196,7 +197,8 @@ def statements(script: str) -> List[str]:
 
 def create(conn: sqlite3.Connection) -> None:
     """The events side's tables made where absent, an older file's upgraded (its columns added since), and the identity's
-    index made where the file has none. Idempotent.
+    index and the conversations' made where the file lacks one (`events_index`: on a file from before the
+    conversations' index, built once -- it reads every event, under the write lock). Idempotent.
 
     Raises:
         OutdatedDatabase: the file predates the events table.
@@ -216,7 +218,9 @@ def create(conn: sqlite3.Connection) -> None:
         add_column(conn, "events", "counted INTEGER")                 # ... from before counts were set
     if "identifies" not in {c[1] for c in conn.execute("PRAGMA table_info(event_type_properties)")}:
         add_column(conn, "event_type_properties", "identifies INTEGER NOT NULL DEFAULT 0")
-    if conn.execute(f"SELECT 1 FROM {w}.sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone() is None:
+    made = {n for (n,) in conn.execute(f"SELECT name FROM {w}.sqlite_master WHERE type = 'index' AND name IN (?, ?)",
+                                       ("events_id", CONVERSATION_INDEX))}
+    if len(made) < 2:
         events_index(conn)                          # (checked again there, under the write lock)
 
 
@@ -238,15 +242,32 @@ def events_index_sql(conn: sqlite3.Connection) -> str:
     return f"CREATE UNIQUE INDEX events_id ON events ({keys}event_id)"
 
 
+#: The conversations' index (`conversation_index_sql`).
+CONVERSATION_INDEX = "events_conversation"
+
+
+def conversation_index_sql(conn: sqlite3.Connection) -> str:
+    """The conversations' index as the file's types declare them now: each conversation's events -- its identifying
+    properties' values, ifnull'd as `events_id` has them -- in the order stored, each with its type; of the events with
+    an id alone (the rest are no conversation's history). Where a conversation's newest events of some types are found
+    (the context side's `latest`: every model call's), and its events from a row on, reading those and no more -- by
+    `events_id`, ordered by event id, SQLite read every event of the conversation and sorted them. row_id is named so
+    that the type follows it: read from the index, an event of another type is passed over without its row."""
+    keys = "".join(f"ifnull({column(n)}, ''), " for n in identifying_names(conn))
+    return f"CREATE INDEX {CONVERSATION_INDEX} ON events ({keys}row_id, event_type_id) WHERE event_id IS NOT NULL"
+
+
 def events_index(conn: sqlite3.Connection) -> None:
     """(Re)make the unique index on events that is the identity rule -- one row per event id per combination of
     identifying properties (`identifying_names`) -- where it differs. ifnull() because SQLite treats NULLs as distinct in
     a unique index, which would let events with a property unset duplicate. event_id is left bare for exactly that
-    reason: rows without an id never collide, so each is stored.
+    reason: rows without an id never collide, so each is stored. The conversations' index, over the same properties
+    (`conversation_index_sql`), likewise.
 
     Its check and its making are one step under the database's write lock: within the caller's transaction (a writer's,
     begun IMMEDIATE), else in one of its own -- where two connections make a new file's index at once (ag on its own and
-    a writer of the platform's, each its connection), the second finds the first's, as declared, and leaves it.
+    a writer of the platform's, each its connection), the second finds the first's, as declared, and leaves it. Made on
+    a file with events, an index reads every one of them: writes wait that long (a few seconds a GB of events).
 
     Raises:
         OutdatedDatabase: the events already stored hold one event twice by the new identity (a file from before
@@ -266,16 +287,17 @@ def events_index(conn: sqlite3.Connection) -> None:
 
 def _events_index(conn: sqlite3.Connection) -> None:
     """`events_index`, within a transaction that holds the write lock."""
-    sql, w = events_index_sql(conn), where(conn)
-    found = conn.execute(f"SELECT sql FROM {w}.sqlite_master WHERE type = 'index' AND name = 'events_id'").fetchone()
-    if found is not None and found[0] == sql:
-        return
-    conn.execute(f"DROP INDEX IF EXISTS {w}.events_id")
-    try:
-        conn.execute(_in(w, sql))
-    except sqlite3.IntegrityError as exc:
-        raise OutdatedDatabase(f"{_file(conn)}: holds the same event more than once by its identifying properties "
-                               f"(written before they were declared); delete the gatherer") from exc
+    w = where(conn)
+    for name, sql in (("events_id", events_index_sql(conn)), (CONVERSATION_INDEX, conversation_index_sql(conn))):
+        found = conn.execute(f"SELECT sql FROM {w}.sqlite_master WHERE type = 'index' AND name = ?", (name,)).fetchone()
+        if found is not None and found[0] == sql:
+            continue
+        conn.execute(f"DROP INDEX IF EXISTS {w}.{name}")
+        try:
+            conn.execute(_in(w, sql))
+        except sqlite3.IntegrityError as exc:
+            raise OutdatedDatabase(f"{_file(conn)}: holds the same event more than once by its identifying properties "
+                                   f"(written before they were declared); delete the gatherer") from exc
 
 
 if __name__ == "__main__":                       # the read schema, as data
