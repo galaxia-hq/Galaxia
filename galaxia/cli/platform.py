@@ -101,13 +101,13 @@ def main(argv: Optional[List[str]] = None) -> int:
 def platform() -> Tuple[Optional[dict], Optional[str]]:
     """The platform of this home that runs, as its address file names it ({url, pid, host, cwd}), and what is wrong
     instead (restart.py's `running`)."""
-    from application_layer.server import restart
+    from . import restart
     return restart.running()
 
 
 def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     """`galaxia restart`: through the home's supervisor where one runs (supervised.py), else the platform this home's
-    address file names, stopped and started again by a process of its own (application_layer/server/restart.py)."""
+    address file names, stopped and started again by a process of its own (restart.py)."""
     import argparse
     from . import supervised
     ap = argparse.ArgumentParser(prog="galaxia restart", description="Start again on the code now on disk what is "
@@ -131,14 +131,13 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
         return code
     if what != ["web"]:
         return _error(f"no supervisor runs for {where.home()}: only the platform restarts (galaxia start runs one)")
-    from application_layer.server import restart as unsupervised
+    from . import restart as unsupervised
     return unsupervised.main(given + rest)
 
 
 def stop(everything: bool = False) -> int:
     from galaxia.agents.service import files as agent_service, where
-    from application_layer.server import restart
-    from . import supervised
+    from . import restart, supervised
     code = supervised.stop(where.home(), everything)
     if code != -1:
         return code

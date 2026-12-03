@@ -90,7 +90,7 @@ the ag app (Electron)                                     the platform server (P
   `/api/home`), and if none is running, starts `galaxia start --no-open` detached, so actors outlive the app as they outlive a
   browser tab today. It needs Galaxia installed (`galaxia` on the PATH); bundling Python comes later, if at all. So
   relaunching the app never restarts the platform: `galaxia restart` does
-  (application_layer/server/restart.py), and the app's link reconnects by itself. Its own note, "Starting the
+  (galaxia/cli/restart.py), and the app's link reconnects by itself. Its own note, "Starting the
   platform…", shows meanwhile, and the platform's page loads only once the note's load is over (`src/shown.ts`, since
   2026-11-28): Electron settles a load by the window's next one finishing or failing, whichever load it is, so the page
   of a platform found at once, loaded over the note still loading, took the note's cut-off load (ERR_ABORTED, -3) for

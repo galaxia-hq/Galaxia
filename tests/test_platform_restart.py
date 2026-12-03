@@ -1,4 +1,4 @@
-"""`galaxia restart` (application_layer/server/restart.py): the home's platform, a real process on a scratch home, stopped and
+"""`galaxia restart` (galaxia/cli/restart.py): the home's platform, a real process on a scratch home, stopped and
 started again where it was -- by a process of its own, which finishes even when the command's terminal closes under it --
 or started when none runs; a pid the address file names but no platform of the home answers for is never stopped."""
 import json
@@ -15,7 +15,8 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.service import where  # noqa: E402
-from application_layer.server import galaxia_home, restart  # noqa: E402
+from application_layer.server import galaxia_home  # noqa: E402
+from galaxia.cli import restart  # noqa: E402
 from galaxia.utils.processes import running  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

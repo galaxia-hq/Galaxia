@@ -19,7 +19,7 @@ GALAXIA_HOME, else ~/.galaxia, or the one `galaxia --home DIR` names (galaxia.ag
     first_run.json        the home's first run (application_layer/installer/first_run.py)
     run/                  what a running home has (core's): the services' sockets, and the platform's --
       address.json        where the platform serving the home listens: {url, pid, host, cwd} -- what `galaxia stop`,
-                          `restart` and `status` find it by (restart.py), and `galaxia actors`, `apps`, `tasks`,
+                          `restart` and `status` find it by (galaxia/cli/restart.py), and `galaxia actors`, `apps`, `tasks`,
                           `groups` and agapps outside an agent (written as it starts, removed as it stops)
       desktop-token       the desktop app's link's secret (desktop.py; frontend/desktop/src/browsers.ts reads it)
     desktop/              the desktop app's profile (frontend/desktop/src/profile.ts)
@@ -113,7 +113,7 @@ def save_upload(mime: str, data: str) -> dict:
 def write_address(url: str, host: Optional[str] = None) -> Optional[str]:
     """`url` kept as where this platform listens (address_file), with this process, the address it was asked to listen
     on (`host`: url names 127.0.0.1 for 0.0.0.0) and its working directory (where new actors start), for
-    restart.py to start it again as it was: the file, or None where it could not be written."""
+    galaxia/cli/restart.py to start it again as it was: the file, or None where it could not be written."""
     path = address_file()
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)

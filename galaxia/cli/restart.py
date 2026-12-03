@@ -12,7 +12,7 @@ since be another program's. With none running, one is started.
 
 The stop is the one Ctrl-C makes (SIGTERM), which closes every terminal the platform runs: its actors' harnesses, and
 this command's own when it runs in one of them. So the stop and the start are done by a process of their own (`python
--m application_layer.server.restart --worker ...`, in a session of its own, writing to LOG), which outlives that
+-m galaxia.cli.restart --worker ...`, in a session of its own, writing to LOG), which outlives that
 terminal; the command waits for it and says what it did, if it is still there to say it.
 
 The new platform listens where the old one did (--host / --port: elsewhere) and starts in its working directory, where
@@ -36,7 +36,7 @@ from galaxia.agents.service import files as agent_service, environment
 from galaxia.agents.service.where import point_at
 from galaxia.utils.processes import running as process_runs
 
-from . import galaxia_home
+from application_layer.server import galaxia_home
 
 LOG = "restart.log"                                         # in Galaxia's logs folder of the home
 STOP_WAIT = 30.0            # seconds the old platform is given to close its terminals and end, before it is killed
@@ -83,7 +83,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     since = os.path.getsize(log) if os.path.exists(log) else 0
     with open(log, "ab") as out:
         worker = subprocess.Popen(
-            [sys.executable, "-m", "application_layer.server.restart", "--worker", "--home", galaxia_home.home(), "--host", host,
+            [sys.executable, "-m", "galaxia.cli.restart", "--worker", "--home", galaxia_home.home(), "--host", host,
              "--port", str(port), "--cwd", cwd, "--pid", str(old["pid"] if old else 0),
              "--open" if args.open else "--no-open"],
             env=environ(), cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
@@ -174,7 +174,7 @@ def _said(log: str, since: int) -> List[str]:
 
 
 def work(argv: List[str]) -> int:
-    ap = argparse.ArgumentParser(prog="python -m application_layer.server.restart --worker")
+    ap = argparse.ArgumentParser(prog="python -m galaxia.cli.restart --worker")
     ap.add_argument("--home", required=True)
     ap.add_argument("--host", required=True)
     ap.add_argument("--port", type=int, required=True)
