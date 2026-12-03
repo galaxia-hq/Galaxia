@@ -190,8 +190,8 @@ function MapBox({ c }: { c: Drawn }) {
   );
 }
 
-/** A state's mark: a dot in its colour -- at work, the list's working mark, a comet going round a sun (a dot of its
- * own for each state). */
+/** A state's mark: a dot in its colour -- at work, the list's working mark, three meteors orbiting a sun (a dot of
+ * its own for each state). */
 function Dot({ mark }: { mark: string }) {
   return <i className="lay-dot" data-status={mark} aria-hidden="true" />;
 }

@@ -497,7 +497,7 @@
 .lay-dot[data-status="background"] {
   background: var(--good);
 }
-/* at work: the sun and its comet, drawn by src/core/page/base.css (AN ACTOR AT WORK), 13px over its 10px disc */
+/* at work: the meteors round their sun, drawn by src/core/page/base.css (AN ACTOR AT WORK), 13px over its 10px disc */
 .lay-dot[data-status="working"] {
   width: 10px;
   height: 10px;
