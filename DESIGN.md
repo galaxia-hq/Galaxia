@@ -7430,7 +7430,9 @@ test at AgentAPI 10).
   every agent and the supervisor end, and start again on the new code; each agent takes its conversation up again as
   it is opened or sent a message.
 
-#### Step 15: the platform in TypeScript, the plan (draft for the user)
+#### Step 15: the platform in TypeScript, the plan
+
+**Approved by the user on 2026-12-03, with every choice as recommended in "Open choices" below** (node:http + ws and a small router; node:sqlite; MCP ported by hand on the SDK's types; the eleven parts; exported TypeScript types in place of OpenAPI; test-only routes dropped in 15.0; new platform behaviour FROZEN from 15.0 to 15.11 -- bugs fixed in both servers; the live-docs merge a library with SequenceMatcher ported exactly; Python app environments by an SDK command; in-process Python backends refused; Node 22 LTS; the whole platform switched at once, the Python one kept a release; contract data in galaxia/platform/protocols/, the SDK in galaxia/sdk/, the harness in galaxia/testing/ with a one-release forwarder). Checks per phase scale to its risk: black-box suites and the conformance suite are the proof; full home-copy comparisons at 15.10.
 
 Drafted 2026-12-02 on main at e46446e8, step 22 done; nothing built yet. The plan table's row 15 says what (the
 platform's one process in TypeScript, built beside the Python one until it passes every black-box suite, then in its
