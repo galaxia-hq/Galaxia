@@ -24,6 +24,8 @@ export interface CheckedManifest {
   badges?: readonly { name: string }[];
   status?: readonly { name: string }[];
   panel?: { slot?: string } | null;
+  /** (1.6) Its [executor] role: an app serving agents' machine tools (a table of no keys in app.toml; true parsed). */
+  executor?: unknown;
 }
 /** (1.4) The longest a badge's value, a status item's text, and either's tip may be (manifest.py's). */
 export const LIMITS = { badge: 16, status: 40, tip: 200 } as const;
@@ -32,6 +34,9 @@ export const SYSTEM_SLOTS = ["side", "overlay", "corner", "new_tab", "agent"] as
 
 /** The types an app's events.insert puts in its agents' context, which the capability `context` needs (manifest.py). */
 export const CONTEXT_TYPES = ["context_stream", "environment_update"] as const;
+/** (1.6) The types an executor ([executor]) may insert besides, into its caller's channel, with `context`
+ * (manifest.py's EXECUTOR_TYPES): `file_touched`, what each of its calls read and changed. */
+export const EXECUTOR_TYPES = ["file_touched"] as const;
 /** The host's records of an app's instances, which the app may read (manifest.py's HOST_RECORDS). */
 export const HOST_RECORDS = [
   "app_opened",
@@ -64,15 +69,17 @@ const reads = (m: CheckedManifest): readonly unknown[] => {
   return Array.isArray(v) ? v : [];
 };
 const isContext = (t: string): boolean => (CONTEXT_TYPES as readonly string[]).includes(t);
+const isExecutors = (t: string): boolean => (EXECUTOR_TYPES as readonly string[]).includes(t);
 
 /** Whether the app may read events of type `t`: its own, the context types, the host's records of it, and those its
  * `reads` names (Manifest.may_read). */
 export const mayRead = (m: CheckedManifest, t: string): boolean =>
   t.startsWith(`${m.name}.`) || isContext(t) || (HOST_RECORDS as readonly string[]).includes(t) || reads(m).includes(t);
 
-/** Whether the app may insert an event of type `t`: one it declares, or a context type (Manifest.may_insert). */
+/** Whether the app may insert an event of type `t`: one it declares, or a context type -- and, an executor's (1.6),
+ * `file_touched` (Manifest.may_insert). */
 export const mayInsert = (m: CheckedManifest, t: string): boolean =>
-  isContext(t) || (m.events || []).some((e) => e.name === t);
+  isContext(t) || (m.events || []).some((e) => e.name === t) || (!!m.executor && isExecutors(t));
 
 const isBytes = (v: unknown): boolean => v instanceof ArrayBuffer || ArrayBuffer.isView(v as ArrayBufferView);
 const OF_TYPE: Readonly<Record<string, (v: unknown) => boolean>> = {
@@ -185,7 +192,7 @@ export function check(
         `${refused.join(", ")}: not event types ${m.name} may insert (its own, declared, or context_stream, ` +
           `environment_update)`,
       );
-    const told = kinds.filter((t): t is string => typeof t === "string" && isContext(t));
+    const told = kinds.filter((t): t is string => typeof t === "string" && (isContext(t) || isExecutors(t)));
     if (told.length && !has(m, "context"))
       throw failure(
         "refused",

@@ -9,12 +9,21 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.5: within a major version only additions. */
-export const PROTOCOL = "1.5";
+/** Protocol 1.6: within a major version only additions. */
+export const PROTOCOL = "1.6";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
-export const UNBOUND: readonly string[] = ["instances.list", "data.folder", "data.home", "settings.get", "status.set"];
+export const UNBOUND: readonly string[] = [
+  "instances.list",
+  "data.folder",
+  "data.home",
+  "settings.get",
+  "status.set",
+  "machines.list",
+  "machines.add",
+  "machines.remove",
+];
 
 /** The calls bound to one instance (`galaxia.at(instance)`): `agents.*`. */
 export interface HereAgents {
@@ -116,6 +125,12 @@ export interface HereDocs {
   writers(dirs: unknown[], since: number): Promise<JSONObject>;
 }
 
+/** The calls bound to one instance (`galaxia.at(instance)`): `edits.*`. */
+export interface HereEdits {
+  /** whether `caller` -- a tool call's caller as the app was handed it, an agent of the instance's group -- may change the file at `path` now: why not, or null. The edit guard an agent's own edit tools are held to (each app it may use that asks `edit_guard`, asked of a file it has open), asked by an app before it changes a file for an agent (an executor, before a write). 1.6 */
+  check(path: string, caller: JSONObject): Promise<string>;
+}
+
 /** The calls bound to one instance (`galaxia.at(instance)`): `events.*`. */
 export interface HereEvents {
   /** its own types, the context types, and those its capability `reads` names; oldest first */
@@ -137,6 +152,18 @@ export interface HereInstances {
   list(): Promise<unknown[]>;
   /** the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents detached, its `close` handler told, out of its task. 1.3 */
   close(): Promise<void>;
+}
+
+/** The calls bound to one instance (`galaxia.at(instance)`): `machines.*`. */
+export interface HereMachines {
+  /** the machines the home reaches, the home itself (`local`) first: [{name, reach, home, state, since}] -- `reach` the command that gives a pipe to it, `home` its Galaxia folder there, `state` "reachable" or "unreachable" (`since`: when it was lost, or null). 1.6 (capability `machines`) */
+  list(): Promise<unknown[]>;
+  /** a machine added to the home's list, or changed: `reach` the command that gives a pipe to it (["ssh", "vm", "python3", "-"]), `home` its Galaxia folder there (none: ~/.galaxia-node) -> it, as machines.list says it. A link to it is kept up from then on, its supervisor started there through it. 1.6 (capability `machines`) */
+  add(name: string, reach: unknown[], options?: { home?: string }): Promise<JSONObject>;
+  /** a machine taken off the home's list: its link closed (what runs there runs on). 1.6 (capability `machines`) */
+  remove(name: string): Promise<void>;
+  /** a port of a machine (none named: the one the instance runs on) reachable from the home -> {machine, port, address}: `address` ("127.0.0.1:<p>") where the home reaches it -- the port itself on the home's own machine, else a forward of it. 1.6 (capability `machines`) */
+  port(port: number, options?: { machine?: string }): Promise<JSONObject>;
 }
 
 /** The calls bound to one instance (`galaxia.at(instance)`): `notices.*`. */
@@ -178,8 +205,10 @@ export interface HereCalls {
   readonly badges: HereBadges;
   readonly data: HereData;
   readonly docs: HereDocs;
+  readonly edits: HereEdits;
   readonly events: HereEvents;
   readonly instances: HereInstances;
+  readonly machines: HereMachines;
   readonly notices: HereNotices;
   readonly panels: HerePanels;
   readonly settings: HereSettings;
@@ -201,6 +230,16 @@ export interface GalaxiaInstances {
   list(): Promise<unknown[]>;
 }
 
+/** The app's own calls, bound to no instance (`galaxia`): `machines.*`. */
+export interface GalaxiaMachines {
+  /** the machines the home reaches, the home itself (`local`) first: [{name, reach, home, state, since}] -- `reach` the command that gives a pipe to it, `home` its Galaxia folder there, `state` "reachable" or "unreachable" (`since`: when it was lost, or null). 1.6 (capability `machines`) */
+  list(): Promise<unknown[]>;
+  /** a machine added to the home's list, or changed: `reach` the command that gives a pipe to it (["ssh", "vm", "python3", "-"]), `home` its Galaxia folder there (none: ~/.galaxia-node) -> it, as machines.list says it. A link to it is kept up from then on, its supervisor started there through it. 1.6 (capability `machines`) */
+  add(name: string, reach: unknown[], options?: { home?: string }): Promise<JSONObject>;
+  /** a machine taken off the home's list: its link closed (what runs there runs on). 1.6 (capability `machines`) */
+  remove(name: string): Promise<void>;
+}
+
 /** The app's own calls, bound to no instance (`galaxia`): `settings.*`. */
 export interface GalaxiaSettings {
   /** {name: value} of each of its manifest's [[settings]]: the user's, else its default. 1.2 */
@@ -217,6 +256,7 @@ export interface GalaxiaStatus {
 export interface GalaxiaCalls {
   readonly data: GalaxiaData;
   readonly instances: GalaxiaInstances;
+  readonly machines: GalaxiaMachines;
   readonly settings: GalaxiaSettings;
   readonly status: GalaxiaStatus;
 }

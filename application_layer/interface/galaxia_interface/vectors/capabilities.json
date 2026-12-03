@@ -612,6 +612,86 @@
       "result": "refused"
     },
     {
+      "about": "(1.6) events.insert of file_touched by an executor, with context, into an agent not attached",
+      "manifest": {"name": "probe", "label": "Probe", "executor": {}, "capabilities": {"context": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "file_touched", "payload": {"call": "c", "path": "/a", "how": "read"}, "properties": {"call_id": "c"}}], "channel": "c1"},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.6) events.insert of file_touched by an executor, without context",
+      "manifest": {"name": "probe", "label": "Probe", "executor": {}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "file_touched", "payload": {"call": "c", "path": "/a", "how": "read"}, "properties": {"call_id": "c"}}]},
+      "result": "refused"
+    },
+    {
+      "about": "(1.6) events.insert of file_touched by an app that is no executor",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"context": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "file_touched", "payload": {"call": "c", "path": "/a", "how": "read"}, "properties": {"call_id": "c"}}]},
+      "result": "refused"
+    },
+    {
+      "about": "(1.6) edits.check from the backend",
+      "manifest": {"name": "probe", "label": "Probe", "executor": {}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "edits.check",
+      "args": {"path": "/a/b.py", "caller": {"channel": "c1", "gatherer": "g"}},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.6) edits.check from the panel",
+      "manifest": {"name": "probe", "label": "Probe", "executor": {}},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "edits.check",
+      "args": {"path": "/a/b.py", "caller": {"channel": "c1", "gatherer": "g"}},
+      "result": "refused"
+    },
+    {
+      "about": "(1.6) machines.list without machines",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "machines.list",
+      "args": {},
+      "result": "refused"
+    },
+    {
+      "about": "(1.6) machines.add with machines",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"machines": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "machines.add",
+      "args": {"name": "vm", "reach": ["ssh", "vm", "python3", "-"]},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.6) machines.port, its port not an integer",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"machines": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "machines.port",
+      "args": {"port": "8000"},
+      "result": "invalid"
+    },
+    {
       "about": "events.insert of what is no event",
       "manifest": {"name": "probe", "label": "Probe", "events": [{"name": "probe.added", "properties": ["text"]}]},
       "first_party": false,

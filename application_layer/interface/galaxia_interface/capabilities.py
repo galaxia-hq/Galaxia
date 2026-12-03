@@ -19,7 +19,8 @@ the panel's alone, a backend's the backend's: Refused):
     events.read, events.subscribe      types it may read (Manifest.may_read): its own, the context types, the host's
                                        records of it; any other (another app's, the agents' own) named in `reads`
     events.insert                      types it may insert (Manifest.may_insert): its own, and the context types --
-                                       which put what it says in its agents' context: `context` (1.2)
+                                       which put what it says in its agents' context: `context` (1.2); an
+                                       executor's (1.6, [executor]) `file_touched` too, with `context`
     badges.set (1.4)                   a badge its manifest declares ([[badges]]), on an agent attached to the
                                        instance -- or, the app asking `actors`, any agent of its group (the server
                                        checks the group); its value and tip no longer than the manifest's limits
@@ -56,7 +57,7 @@ from typing import Any, Collection, Dict, Iterable, Optional
 
 from . import definition
 from .errors import Invalid, NotFound, Refused
-from .manifest import BADGE_CHARS, CONTEXT_TYPES, STATUS_CHARS, SYSTEM_SLOTS, TIP_CHARS
+from .manifest import BADGE_CHARS, CONTEXT_TYPES, EXECUTOR_TYPES, STATUS_CHARS, SYSTEM_SLOTS, TIP_CHARS
 
 _JSON = {
     "string": (str,),
@@ -212,9 +213,9 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
         if refused:
             raise Refused(f"{', '.join(refused)}: not event types {manifest.name} may insert (its own, declared, or "
                           f"context_stream, environment_update)")
-        if any(t in CONTEXT_TYPES for t in kinds) and not _has(manifest, "context"):
-            raise Refused(f"{', '.join(sorted({t for t in kinds if t in CONTEXT_TYPES}))}: what agents are told, and "
-                          f"{_asks(manifest, 'context')}")
+        told = {t for t in kinds if t in CONTEXT_TYPES or t in EXECUTOR_TYPES}
+        if told and not _has(manifest, "context"):
+            raise Refused(f"{', '.join(sorted(told))}: what agents are told, and {_asks(manifest, 'context')}")
     if call == "badges.set":
         badge = args.get("badge")
         if not any(b.name == badge for b in getattr(manifest, "badges", ())):

@@ -23,7 +23,8 @@ An app's events are ag's, said here as plain data: each [[events]] table an Even
 and flags of ag's EventType and Property. The server declares them to the log service as its own EventTypeSpecs, plain
 data (its app_events.py's `event_types`); and what it inserts is ag's insert shape. (1.5) Its context source
 ([context_source], ContextSourceDef) is run by the agent layer; [[pollers]] (PollerDef), ag's pollers before it, are
-still read, so a 1.x manifest stays valid, and run by nothing.
+still read, so a 1.x manifest stays valid, and run by nothing. (1.6) An app whose manifest has [executor] serves
+agents' machine tools: no agent is offered its tools by name, and it may insert `file_touched` (EXECUTOR_TYPES).
 
 A manifest that says something the host doesn't know is refused, not read past: a capability the host can't show the
 user before it is granted, or a key in the wrong place, is a ManifestError naming where it is. Its format is data, read
@@ -99,6 +100,10 @@ HOST_PROPERTY_NAMES = tuple(p[0] for p in HOST_PROPERTIES)          # (the schem
 #: The event types any app may insert besides its own: those ag's policy already shows agents (its poller doc's
 #: advice), so no policy changes for an app. An app's pollers output these only, as ag requires of any poller.
 CONTEXT_TYPES = ("context_stream", "environment_update")
+#: (1.6) The event types an executor ([executor]) may insert besides, in its caller's channel, with the `context`
+#: capability: `file_touched`, what each of its calls read and changed (the shape galaxia/utils/files/touches.py's
+#: `record` makes), which Chat's Files view and the Files app read as the harness's own tools' records.
+EXECUTOR_TYPES = ("file_touched",)
 #: The records the host keeps of each app: an instance opened, named by the user or closed, an agent attached or
 #: detached, what an agent was told of a change of the instances it may use (`app_access`: application_layer/server/access.py), a
 #: tool call it passed to the app, and a notification it sent the user and its end (`notify` capability:
@@ -127,6 +132,9 @@ INTENTS: Dict[str, str] = {o["const"]: o["description"] for o in _DEFS["handles"
 CAPABILITIES: Dict[str, str] = {k: c["says"] for k, c in read_data("capabilities.json")["capabilities"].items()}
 #: The system tier's capabilities after `chat` (step 5: the shell's apps'), each a flag of Capabilities.
 SYSTEM_TIER_LATER = ("home", "organize", "layout", "config", "manage_apps", "notifications")
+#: (1.6) The capabilities after `context`, each a flag of Capabilities: in the manifest's JSON (to_dict) only where
+#: asked, so an app's JSON from before says what it said.
+NEWER_FLAGS = ("processes", "machines", "agent_files")
 
 
 #: The kinds of an app's [[settings]] (1.2): text, a path on this computer, on or off, one of its `choices`.
@@ -258,6 +266,9 @@ class Capabilities:
     notify: bool = False
     message_actors: bool = False
     context: bool = False                       # (1.2) its events of the context types: what agents are told
+    processes: bool = False                     # (1.6) processes of its own under its machine's supervisor
+    machines: bool = False                      # (1.6) the machines the home reaches: added, removed, their ports
+    agent_files: bool = False                   # (1.6) its agents' files, through each one's executor
     chat: bool = False                          # the system tier's (definition.SYSTEM_CAPABILITIES): an agent's pane,
                                                 # any agent of the home -- a first party app's alone (first_party)
     home: bool = False                          # the system tier's too (SYSTEM_TIER_LATER): the whole home read
@@ -279,8 +290,8 @@ class Capabilities:
         if self.files:
             said.append(CAPABILITIES["files"])
         for k in ("commands", "message_agents", "transcript", "edit_guard", "docs", "actors", "notify", "message_actors",
-                  "context", "chat", "home", "organize", "layout", "config", "manage_apps", "notifications",
-                  "contributions"):
+                  "context", "processes", "machines", "agent_files", "chat", "home", "organize", "layout", "config",
+                  "manage_apps", "notifications", "contributions"):
             if getattr(self, k):
                 said.append(CAPABILITIES[k])
         return said
@@ -427,6 +438,8 @@ class Manifest:
     pollers: Tuple[PollerDef, ...] = ()
     #: (1.5) Its context source ([context_source]), or None.
     context_source: Optional[ContextSourceDef] = None
+    #: (1.6) Its role as an executor ([executor]): it serves agents' machine tools, which no agent is offered by name.
+    executor: bool = False
     handles: Tuple[Handles, ...] = ()
     links: Tuple["_links.Link", ...] = ()     # the `ag://<name>/...` paths its panel opens (links.py)
     schedules: Tuple[Schedule, ...] = ()      # work its backend does on its own, at its times (App.scheduled)
@@ -505,8 +518,10 @@ class Manifest:
         return next((e for e in self.events if e.name == name), None)
 
     def may_insert(self, type_name: str) -> bool:
-        """Whether the app may insert an event of that type: one of its own, or one the policy shows agents."""
-        return type_name in CONTEXT_TYPES or self.event(type_name) is not None
+        """Whether the app may insert an event of that type: one of its own, or one the policy shows agents -- and, an
+        executor's (1.6), `file_touched`."""
+        return (type_name in CONTEXT_TYPES or self.event(type_name) is not None
+                or (self.executor and type_name in EXECUTOR_TYPES))
 
     def may_read(self, type_name: str) -> bool:
         """Whether the app may read events of that type: its own, the context types, the host's records of it, and
@@ -538,6 +553,7 @@ class Manifest:
                        for e in self.events],
             "pollers": [{"name": p.name, "class": p.cls, "file": p.file, "args": p.args} for p in self.pollers],
             **({"context_source": self.context_source.to_dict()} if self.context_source else {}),
+            **({"executor": True} if self.executor else {}),
             "handles": [{"intent": h.intent, "types": list(h.types)} for h in self.handles],
             "links": [{"form": k.form, "about": k.about, **({"paths": True} if k.paths else {})} for k in self.links],
             "replaces": list(self.replaces),
@@ -557,7 +573,9 @@ class Manifest:
                              "docs": self.capabilities.docs, "actors": self.capabilities.actors,
                              "notify": self.capabilities.notify,
                              "message_actors": self.capabilities.message_actors,
-                             "context": self.capabilities.context, "chat": self.capabilities.chat,
+                             "context": self.capabilities.context,
+                             **{k: True for k in NEWER_FLAGS if getattr(self.capabilities, k)},
+                             "chat": self.capabilities.chat,
                              **{k: getattr(self.capabilities, k) for k in SYSTEM_TIER_LATER},
                              "contributions": self.capabilities.contributions},
         }
@@ -712,6 +730,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     if len({p.name for p in pollers}) != len(pollers):
         r.fail("pollers", "a poller named twice")
     source = _context_source(r, data.get("context_source"), folder, data)
+    executor = _executor(r, data)
     handles = tuple(_handles(r, i, h) for i, h in enumerate(r.tables(data, "handles")))
     if handles and panel is None:
         r.fail("handles", "an app handles intents in its panel, and it has no [panel]")
@@ -741,7 +760,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     return Manifest(name=name, label=r.string(data, "label", name), version=r.string(data, "version", "0"),
                     description=r.string(data, "description", ""), instances=instances, access=access, on_task=on_task,
                     instructions=instructions, agent=agent, asked=asked, mark=mark,
-                    backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, context_source=source, handles=handles,
+                    backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, context_source=source, executor=executor, handles=handles,
                     links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
                     settings=settings, slot=slot, commands=commands, menus=menus, badges=badges, status=status)
@@ -958,6 +977,17 @@ def _context_source(r: _Reader, d: Any, folder: Optional[str], data: dict) -> Op
                             watches=watches, default=default)
 
 
+def _executor(r: _Reader, data: dict) -> bool:
+    """[executor] (1.6): a table of no keys, the role alone; absent, none."""
+    if "executor" not in data:
+        return False
+    d = data["executor"]
+    if not isinstance(d, dict):
+        r.fail("executor", "a table (the role alone: no keys)")
+    _known(r, d, "executor.", _keys(_TOP["executor"]))
+    return True
+
+
 def _handles(r: _Reader, i: int, d: dict) -> Handles:
     at = f"handles[{i}]."
     _known(r, d, at, _keys(_DEFS["handles"]))
@@ -1097,14 +1127,16 @@ def _capabilities(r: _Reader, d: Any) -> Capabilities:
                         docs=r.flag(d, "docs", "capabilities."), actors=r.flag(d, "actors", "capabilities."),
                         notify=r.flag(d, "notify", "capabilities."),
                         message_actors=r.flag(d, "message_actors", "capabilities."),
-                        context=r.flag(d, "context", "capabilities."), chat=r.flag(d, "chat", "capabilities."),
+                        context=r.flag(d, "context", "capabilities."),
+                        **{k: r.flag(d, k, "capabilities.") for k in NEWER_FLAGS},
+                        chat=r.flag(d, "chat", "capabilities."),
                         **{k: r.flag(d, k, "capabilities.") for k in SYSTEM_TIER_LATER},
                         contributions=r.flag(d, "contributions", "capabilities."))
 
 
 __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAME_MAX", "INSTANCE_ARG", "INSTANCES",
            "ACCESS", "OFFERS", "ON_TASK", "RESERVED", "HANDLED_BY", "HOST_PROPERTIES", "HOST_PROPERTY_NAMES",
-           "CONTEXT_TYPES", "HOST_RECORDS", "NOTICE_TYPES", "SHOWS", "NOTICE_TITLE_CHARS", "NOTICE_TEXT_CHARS",
+           "CONTEXT_TYPES", "EXECUTOR_TYPES", "NEWER_FLAGS", "HOST_RECORDS", "NOTICE_TYPES", "SHOWS", "NOTICE_TITLE_CHARS", "NOTICE_TEXT_CHARS",
            "NOTICE_KEY_CHARS", "NOTICE_WHERE_BYTES", "INTENTS", "CAPABILITIES", "ManifestError", "PropertyDef",
            "EventDef", "Tool", "Handles", "PollerDef", "Backend", "Capabilities", "Asked", "Agent", "Manifest",
            "Setting", "SETTING_TYPES", "setting_value", "on_task_default", "too_new", "tool_name", "split_tool_name",

@@ -211,6 +211,11 @@ The event types any app may insert besides its own -- those ag's policies show a
 event's `channel` makes it that agent's alone; none, every agent's of the group. Inserting either needs the capability
 `context` (1.2).
 
+(1.6) An executor (`[executor]`) may insert `file_touched` too, with `context`: what each of its calls read and changed,
+in its caller's channel -- an agent that may use it, attached or not -- in the shape the harness's own tools' records
+have (`{type, id: "file_touched:<call>:<how>:<path>", payload: {call, path, how, checked, named, detail}, properties:
+{call_id}}`: galaxia/utils/files/touches.py's `record`).
+
 ## The manifest
 
 `app.toml`, its format `data/manifest.schema.json`: its tables and keys, their types, enums and defaults; a key not
@@ -243,6 +248,10 @@ no schema says:
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).
 - (1.5) `[context_source]`: its `entry` a module of the app's folder; `outputs` need the capability `context`, `texts`
   the capability `transcript`, each of `watches` a type its `reads` names.
+- (1.6) `[executor]`, a table of no keys: the app's role as an executor, serving agents' machine tools (DESIGN.md, step
+  23). Its tools are offered to no agent by name -- the harnesses' translations call them, the platform sending each to
+  the executor of the agent's task, else the agent's own -- and it may insert `file_touched`. The capabilities
+  `processes`, `machines` and `agent_files` (1.6) are in the manifest's JSON only where asked.
 
 ## Context sources
 
@@ -365,8 +374,8 @@ it is first party, the side the call came from, and the agents attached to the i
    - `agents.transcript`: of an agent attached, and `transcript`.
    - `events.read`, `events.subscribe`: each type its own (`<app>.*`), a context type, one of the host's records of it
      (`app_opened`, `app_call`, ...), or one `reads` names.
-   - `events.insert`: each event an object whose type is one of its declared `[[events]]` or a context type; a context
-     type needs `context`.
+   - `events.insert`: each event an object whose type is one of its declared `[[events]]` or a context type -- or, an
+     executor's (1.6), `file_touched`; a context type, or `file_touched`, needs `context`.
 7. **The call's own capability** (the definition's `capability`): the manifest asks it, or `refused`.
 
 **First party**: an app read from a folder of its own directly in the folder where Galaxia keeps the apps it ships (the

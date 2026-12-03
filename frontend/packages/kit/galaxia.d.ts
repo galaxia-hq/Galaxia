@@ -8,8 +8,8 @@
 // arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
 // GalaxiaStream: `for await` its items, or `.on(fn)` (a function as its last argument is the same), and `.close()`.
 
-/** Protocol 1.5: within a major version only additions. */
-export type GalaxiaProtocol = "1.5";
+/** Protocol 1.6: within a major version only additions. */
+export type GalaxiaProtocol = "1.6";
 export type JSONObject = Record<string, unknown>;
 
 /** A call's answer that comes as a stream of items, until either side ends it. */
@@ -328,6 +328,16 @@ export interface Galaxia {
   readonly status: {
     /** one of the manifest's [[status]] items set in the top bar: `text` what it shows (40 characters at most; none, or "": hidden), `tip` what a pointer on it reads. The app's own, not an instance's; kept until set again, or the app is uninstalled. 1.4 */
     set(item: string, options?: { text?: string; tip?: string }): Promise<void>;
+  };
+  readonly machines: {
+    /** the machines the home reaches, the home itself (`local`) first: [{name, reach, home, state, since}] -- `reach` the command that gives a pipe to it, `home` its Galaxia folder there, `state` "reachable" or "unreachable" (`since`: when it was lost, or null). 1.6 (capability `machines`) */
+    list(): Promise<unknown[]>;
+    /** a machine added to the home's list, or changed: `reach` the command that gives a pipe to it (["ssh", "vm", "python3", "-"]), `home` its Galaxia folder there (none: ~/.galaxia-node) -> it, as machines.list says it. A link to it is kept up from then on, its supervisor started there through it. 1.6 (capability `machines`) */
+    add(name: string, reach: unknown[], options?: { home?: string }): Promise<JSONObject>;
+    /** a machine taken off the home's list: its link closed (what runs there runs on). 1.6 (capability `machines`) */
+    remove(name: string): Promise<void>;
+    /** a port of a machine (none named: the one the instance runs on) reachable from the home -> {machine, port, address}: `address` ("127.0.0.1:<p>") where the home reaches it -- the port itself on the home's own machine, else a forward of it. 1.6 (capability `machines`) */
+    port(port: number, options?: { machine?: string }): Promise<JSONObject>;
   };
   readonly intents: {
     /** The panel's handler `intent`. */

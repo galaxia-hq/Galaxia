@@ -107,6 +107,12 @@
     "events": {"type": "array", "items": {"$ref": "#/$defs/event"}, "default": []},
     "pollers": {"type": "array", "items": {"$ref": "#/$defs/poller"}, "default": []},
     "context_source": {"$ref": "#/$defs/context_source"},
+    "executor": {
+      "description": "(1.6) Its role as an executor: it serves agents' machine tools -- commands, files, search, ports (DESIGN.md, step 23). Its tools are offered to no agent by name: only the harnesses' translations call them, each to the executor of the agent's task, else the agent's own. It may insert `file_touched` (with the `context` capability) into its caller's channel. An empty table: the role is all it says",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
     "handles": {"type": "array", "items": {"$ref": "#/$defs/handles"}, "default": []},
     "links": {"type": "array", "items": {"$ref": "#/$defs/link"}, "default": []},
     "schedules": {"type": "array", "items": {"$ref": "#/$defs/schedule"}, "default": []},
@@ -375,6 +381,9 @@
         "notify": {"type": "boolean", "default": false},
         "message_actors": {"type": "boolean", "default": false},
         "context": {"type": "boolean", "default": false},
+        "processes": {"type": "boolean", "default": false},
+        "machines": {"type": "boolean", "default": false},
+        "agent_files": {"type": "boolean", "default": false},
         "chat": {"type": "boolean", "default": false},
         "home": {"type": "boolean", "default": false},
         "organize": {"type": "boolean", "default": false},

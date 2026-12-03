@@ -62,6 +62,27 @@ class GalaxiaInstances(parts.GalaxiaInstancesOwn):
         return self._call("instances.list", {})
 
 
+class GalaxiaMachines(parts.Part):
+    _part = "machines"
+
+    def list(self) -> List[Any]:
+        """the machines the home reaches, the home itself (`local`) first: [{name, reach, home, state, since}] --
+        `reach` the command that gives a pipe to it, `home` its Galaxia folder there, `state` "reachable" or
+        "unreachable" (`since`: when it was lost, or null). 1.6 (capability `machines`)"""
+        return self._call("machines.list", {})
+
+    def add(self, name: str, reach: List[Any], home: Optional[str] = None) -> Dict[str, Any]:
+        """a machine added to the home's list, or changed: `reach` the command that gives a pipe to it (["ssh", "vm",
+        "python3", "-"]), `home` its Galaxia folder there (none: ~/.galaxia-node) -> it, as machines.list says it.
+        A link to it is kept up from then on, its supervisor started there through it. 1.6 (capability `machines`)"""
+        return self._call("machines.add", {"name": name, "reach": reach, "home": home})
+
+    def remove(self, name: str) -> None:
+        """a machine taken off the home's list: its link closed (what runs there runs on). 1.6 (capability
+        `machines`)"""
+        return self._call("machines.remove", {"name": name})
+
+
 class GalaxiaNative(parts.GalaxiaNativeOwn):
     _part = "native"
 
@@ -305,6 +326,17 @@ class HereDocs(parts.Part):
         return self._call("docs.writers", {"dirs": dirs, "since": since})
 
 
+class HereEdits(parts.Part):
+    _part = "edits"
+
+    def check(self, path: str, caller: Dict[str, Any]) -> str:
+        """whether `caller` -- a tool call's caller as the app was handed it, an agent of the instance's group -- may
+        change the file at `path` now: why not, or null. The edit guard an agent's own edit tools are held to
+        (each app it may use that asks `edit_guard`, asked of a file it has open), asked by an app before it
+        changes a file for an agent (an executor, before a write). 1.6"""
+        return self._call("edits.check", {"path": path, "caller": caller})
+
+
 class HereEvents(parts.HereEventsOwn):
     _part = "events"
 
@@ -339,6 +371,33 @@ class HereInstances(parts.Part):
         """the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents
         detached, its `close` handler told, out of its task. 1.3"""
         return self._call("instances.close", {})
+
+
+class HereMachines(parts.Part):
+    _part = "machines"
+
+    def list(self) -> List[Any]:
+        """the machines the home reaches, the home itself (`local`) first: [{name, reach, home, state, since}] --
+        `reach` the command that gives a pipe to it, `home` its Galaxia folder there, `state` "reachable" or
+        "unreachable" (`since`: when it was lost, or null). 1.6 (capability `machines`)"""
+        return self._call("machines.list", {})
+
+    def add(self, name: str, reach: List[Any], home: Optional[str] = None) -> Dict[str, Any]:
+        """a machine added to the home's list, or changed: `reach` the command that gives a pipe to it (["ssh", "vm",
+        "python3", "-"]), `home` its Galaxia folder there (none: ~/.galaxia-node) -> it, as machines.list says it.
+        A link to it is kept up from then on, its supervisor started there through it. 1.6 (capability `machines`)"""
+        return self._call("machines.add", {"name": name, "reach": reach, "home": home})
+
+    def remove(self, name: str) -> None:
+        """a machine taken off the home's list: its link closed (what runs there runs on). 1.6 (capability
+        `machines`)"""
+        return self._call("machines.remove", {"name": name})
+
+    def port(self, port: int, machine: Optional[str] = None) -> Dict[str, Any]:
+        """a port of a machine (none named: the one the instance runs on) reachable from the home -> {machine, port,
+        address}: `address` ("127.0.0.1:<p>") where the home reaches it -- the port itself on the home's own
+        machine, else a forward of it. 1.6 (capability `machines`)"""
+        return self._call("machines.port", {"port": port, "machine": machine})
 
 
 class HereNotices(parts.Part):
@@ -409,6 +468,7 @@ class GalaxiaParts:
     edits: GalaxiaEdits
     events: GalaxiaEvents
     instances: GalaxiaInstances
+    machines: GalaxiaMachines
     native: GalaxiaNative
     notices: GalaxiaNotices
     panels: GalaxiaPanels
@@ -427,6 +487,7 @@ class GalaxiaParts:
         self.edits = GalaxiaEdits(session, instance)
         self.events = GalaxiaEvents(session, instance)
         self.instances = GalaxiaInstances(session, instance)
+        self.machines = GalaxiaMachines(session, instance)
         self.native = GalaxiaNative(session, instance)
         self.notices = GalaxiaNotices(session, instance)
         self.panels = GalaxiaPanels(session, instance)
@@ -444,8 +505,10 @@ class HereParts:
     badges: HereBadges
     data: HereData
     docs: HereDocs
+    edits: HereEdits
     events: HereEvents
     instances: HereInstances
+    machines: HereMachines
     notices: HereNotices
     panels: HerePanels
     settings: HereSettings
@@ -457,8 +520,10 @@ class HereParts:
         self.badges = HereBadges(session, instance)
         self.data = HereData(session, instance)
         self.docs = HereDocs(session, instance)
+        self.edits = HereEdits(session, instance)
         self.events = HereEvents(session, instance)
         self.instances = HereInstances(session, instance)
+        self.machines = HereMachines(session, instance)
         self.notices = HereNotices(session, instance)
         self.panels = HerePanels(session, instance)
         self.settings = HereSettings(session, instance)
@@ -467,4 +532,4 @@ class HereParts:
 
 
 #: The calls of the unbound object: the app's own, not one instance's.
-UNBOUND = ("instances.list", "data.folder", "data.home", "settings.get", "status.set")
+UNBOUND = ("instances.list", "data.folder", "data.home", "settings.get", "status.set", "machines.list", "machines.add", "machines.remove")

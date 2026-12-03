@@ -124,6 +124,9 @@ export const CAPABILITIES: Readonly<Record<string, string>> = /* @__PURE__ */ Ob
 );
 /** The system tier's capabilities after `chat` (step 5: the shell's apps'), each a flag of Capabilities. */
 export const SYSTEM_TIER_LATER = ["home", "organize", "layout", "config", "manage_apps", "notifications"] as const;
+/** (1.6) The capabilities after `context`, each a flag of Capabilities: in the manifest's JSON (`toDict`) only where
+ * asked, so an app's JSON from before says what it said (manifest.py's NEWER_FLAGS). */
+export const NEWER_FLAGS = ["processes", "machines", "agent_files"] as const;
 
 /** The kinds of an app's [[settings]] (1.2): text, a path on this computer, on or off, one of its `choices`. */
 export const SETTING_TYPES: readonly string[] = DEFS.setting.properties.type.enum;
@@ -266,6 +269,12 @@ export type Capabilities = {
   readonly notify: boolean;
   readonly message_actors: boolean;
   readonly context: boolean;
+  /** (1.6) processes of its own under its machine's supervisor */
+  readonly processes: boolean;
+  /** (1.6) the machines the home reaches: added, removed, their ports */
+  readonly machines: boolean;
+  /** (1.6) its agents' files, through each one's executor */
+  readonly agent_files: boolean;
   readonly chat: boolean;
   readonly home: boolean;
   readonly organize: boolean;
@@ -286,6 +295,7 @@ const FLAGS = [
   "notify",
   "message_actors",
   "context",
+  ...NEWER_FLAGS,
   "chat",
   ...SYSTEM_TIER_LATER,
   "contributions",
@@ -420,6 +430,9 @@ export interface Manifest {
   readonly pollers: readonly PollerDef[];
   /** (1.5) Its context source ([context_source]), or null. */
   readonly context_source: ContextSourceDef | null;
+  /** (1.6) Its role as an executor ([executor]): it serves agents' machine tools, which no agent is offered by name;
+   * it may insert `file_touched` (EXECUTOR_TYPES). */
+  readonly executor: boolean;
   readonly handles: readonly Handles[];
   /** the `ag://<name>/...` paths its panel opens (links.ts) */
   readonly links: readonly Link[];
@@ -540,6 +553,7 @@ export function toDict(m: Manifest): Record<string, unknown> {
     })),
     pollers: m.pollers.map((p) => ({ name: p.name, class: p.cls, file: p.file, args: p.args })),
     ...(m.context_source ? { context_source: { ...m.context_source } } : {}),
+    ...(m.executor ? { executor: true } : {}),
     handles: m.handles.map((h) => ({ intent: h.intent, types: [...h.types] })),
     links: m.links.map((k) => ({ form: k.form, about: k.about, ...(k.paths ? { paths: true } : {}) })),
     replaces: [...m.replaces],
@@ -555,7 +569,9 @@ export function toDict(m: Manifest): Record<string, unknown> {
       native_view: c.native_view,
       reads: [...c.reads],
       files: c.files,
-      ...Object.fromEntries(FLAGS.map((k) => [k, c[k]])),
+      ...Object.fromEntries(
+        FLAGS.filter((k) => c[k] || !(NEWER_FLAGS as readonly string[]).includes(k)).map((k) => [k, c[k]]),
+      ),
     },
   };
 }
@@ -570,6 +586,7 @@ export const checkedOf = (m: Manifest): CheckedManifest => ({
   badges: m.badges,
   status: m.status,
   panel: m.panel === null ? null : { slot: m.slot },
+  executor: m.executor,
 });
 
 /** Why a platform speaking `protocol` can't run the app: its manifest's `galaxia` names another major, or a newer

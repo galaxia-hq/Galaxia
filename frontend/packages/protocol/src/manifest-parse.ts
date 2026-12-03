@@ -41,6 +41,7 @@ import {
   readCapabilities,
   readContextSource,
   readContributions,
+  readExecutor,
   readEvent,
   readHandles,
   readLink,
@@ -154,6 +155,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
   const pollers = r.tables(data, "pollers").map((p, i) => readPoller(r, i, p, disk));
   if (!unique(pollers.map((p) => p.name))) r.fail("pollers", "a poller named twice");
   const source = readContextSource(r, get(data, "context_source"), disk, data);
+  const executor = readExecutor(r, data);
   const handles = r.tables(data, "handles").map((h, i) => readHandles(r, i, h));
   if (handles.length && panel === null) r.fail("handles", "an app handles intents in its panel, and it has no [panel]");
   const links = r.tables(data, "links").map((k, i) => readLink(r, i, k));
@@ -202,6 +204,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
     events,
     pollers,
     context_source: source,
+    executor,
     handles,
     links,
     schedules,

@@ -123,6 +123,13 @@ export const MANIFEST_SCHEMA = {
     events: { type: "array", items: { $ref: "#/$defs/event" }, default: [] },
     pollers: { type: "array", items: { $ref: "#/$defs/poller" }, default: [] },
     context_source: { $ref: "#/$defs/context_source" },
+    executor: {
+      description:
+        "(1.6) Its role as an executor: it serves agents' machine tools -- commands, files, search, ports (DESIGN.md, step 23). Its tools are offered to no agent by name: only the harnesses' translations call them, each to the executor of the agent's task, else the agent's own. It may insert `file_touched` (with the `context` capability) into its caller's channel. An empty table: the role is all it says",
+      type: "object",
+      additionalProperties: false,
+      properties: {},
+    },
     handles: { type: "array", items: { $ref: "#/$defs/handles" }, default: [] },
     links: { type: "array", items: { $ref: "#/$defs/link" }, default: [] },
     schedules: { type: "array", items: { $ref: "#/$defs/schedule" }, default: [] },
@@ -392,6 +399,9 @@ export const MANIFEST_SCHEMA = {
         notify: { type: "boolean", default: false },
         message_actors: { type: "boolean", default: false },
         context: { type: "boolean", default: false },
+        processes: { type: "boolean", default: false },
+        machines: { type: "boolean", default: false },
+        agent_files: { type: "boolean", default: false },
         chat: { type: "boolean", default: false },
         home: { type: "boolean", default: false },
         organize: { type: "boolean", default: false },
@@ -567,6 +577,24 @@ export const CAPABILITIES_DATA = {
       tier: "public",
       since: "1.2",
       says: "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+    },
+    processes: {
+      value: "boolean",
+      tier: "public",
+      since: "1.6",
+      says: "running processes of its own under its machine's supervisor, which run on while it restarts",
+    },
+    machines: {
+      value: "boolean",
+      tier: "public",
+      since: "1.6",
+      says: "adding and removing the machines Galaxia reaches (each by a command it runs here, as ssh does), and reaching their ports from here",
+    },
+    agent_files: {
+      value: "boolean",
+      tier: "public",
+      since: "1.6",
+      says: "reading and changing its agents' files, wherever each agent's executor runs",
     },
     chat: {
       value: "boolean",

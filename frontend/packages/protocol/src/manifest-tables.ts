@@ -166,6 +166,15 @@ export function readPoller(r: Reader, i: number, d: Dict, disk: Disk): PollerDef
   return { name, cls, file, args: plain(args) as Dict };
 }
 
+/** [executor] (1.6): a table of no keys, the role alone; absent, none. */
+export function readExecutor(r: Reader, data: Dict): boolean {
+  if (!has(data, "executor")) return false;
+  const d = data.executor;
+  if (!isDict(d)) r.fail("executor", "a table (the role alone: no keys)");
+  known(r, d, "executor.", keysOf(TOP.executor));
+  return true;
+}
+
 /** [context_source] (1.5): its keys, and what it asks against the capabilities the app asks. */
 export function readContextSource(r: Reader, d: unknown, disk: Disk, data: Dict): ContextSourceDef | null {
   if (d === undefined || d === null) return null;
@@ -354,6 +363,10 @@ export function readCapabilities(r: Reader, d: unknown): Capabilities {
     notify: flag("notify"),
     message_actors: flag("message_actors"),
     context: flag("context"),
+    // (1.6) NEWER_FLAGS
+    processes: flag("processes"),
+    machines: flag("machines"),
+    agent_files: flag("agent_files"),
     chat: flag("chat"),
     // the system tier's after `chat` (SYSTEM_TIER_LATER)
     home: flag("home"),

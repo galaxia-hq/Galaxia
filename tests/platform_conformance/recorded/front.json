@@ -3210,7 +3210,7 @@
   [
    "the page's hello",
    {
-    "protocol": "1.5",
+    "protocol": "1.6",
     "calls": [
      "agents.answer",
      "agents.close",

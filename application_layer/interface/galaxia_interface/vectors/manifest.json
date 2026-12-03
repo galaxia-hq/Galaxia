@@ -2131,6 +2131,50 @@
       ],
       "refused": "context_source.watches[0]",
       "by": "rule"
+    },
+    {
+      "about": "(1.6) an executor: the role, processes and context",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.6\"",
+        "[executor]",
+        "[capabilities]",
+        "context = true",
+        "processes = true"
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "executor": true, "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": true, "processes": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+    },
+    {
+      "about": "(1.6) machines and agent_files asked",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.6\"",
+        "[capabilities]",
+        "machines = true",
+        "agent_files = true"
+      ],
+      "accepted": {"name": "probe", "label": "probe", "version": "0", "description": "", "instances": "one", "access": "task", "on_task": "join", "instructions": "", "agent": {"offered": false, "name": "{app} · {folder}"}, "asked": {"when": "", "pattern": "", "otherwise": ""}, "mark": false, "backend": {"python": null, "command": []}, "panel": null, "compact": false, "popups": [], "tools": [], "events": [], "pollers": [], "handles": [], "links": [], "replaces": [], "folded": "", "schedules": [], "settings": [], "slot": "panel", "commands": [], "menus": [], "badges": [], "status": [], "capabilities": {"native_view": false, "reads": [], "files": false, "commands": false, "message_agents": false, "transcript": false, "edit_guard": false, "docs": false, "actors": false, "notify": false, "message_actors": false, "context": false, "machines": true, "agent_files": true, "chat": false, "home": false, "organize": false, "layout": false, "config": false, "manage_apps": false, "notifications": false, "contributions": false}}
+    },
+    {
+      "about": "(1.6) an executor's table with a key",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.6\"",
+        "[executor]",
+        "prefix = \"x\""
+      ],
+      "refused": "executor.prefix",
+      "by": "schema"
+    },
+    {
+      "about": "(1.6) an executor not a table",
+      "toml": [
+        "name = \"probe\"",
+        "galaxia = \"1.6\"",
+        "executor = true"
+      ],
+      "refused": "executor",
+      "by": "schema"
     }
   ]
 }

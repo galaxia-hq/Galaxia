@@ -34,7 +34,16 @@ export const BOTH = "both";
 /** The public calls the compositor makes: those whose answer is no instance's. */
 export const PUBLIC = ["agents.harnesses"] as const;
 /** The calls a backend makes bound to no instance: the app's own (definition.json's `unbound`). */
-export const UNBOUND = new Set(["instances.list", "data.folder", "data.home", "settings.get", "status.set"]);
+export const UNBOUND = new Set([
+  "instances.list",
+  "data.folder",
+  "data.home",
+  "settings.get",
+  "status.set",
+  "machines.list",
+  "machines.add",
+  "machines.remove",
+]);
 /** The panel's calls its connection answers itself: what its backend tells its panels, and its backend's stream of
  * frames for this instance. */
 export const LOCAL = ["ui.on_message", "requests.stream"] as const;
@@ -160,10 +169,14 @@ export class Dispatch {
       signal?: AbortSignal;
     } = {},
   ): Promise<unknown> {
+    const got = this.answers.get(call);
+    // (a call of the definition no part answers yet: refused before anything of it is looked at, as the Python
+    // server's "no such call here" was)
+    if (!got && (call in TYPED.calls || call in TYPED.system))
+      throw new AppError(notHereYet(call, ownerOf(call)), 404, "not_found");
     const inst = this.checked(who, call, args, o.side ?? "backend");
     const given = Object.fromEntries(Object.entries(args).filter(([k]) => k !== "instance"));
-    const got = this.answers.get(call);
-    if (!got) throw new AppError(notHereYet(call, ownerOf(call)), 404, "not_found");
+    if (!got) throw new AppError(`${call}: no such call`, 404);
     const c: CallContext = {
       who,
       instance: inst,

@@ -46,6 +46,8 @@ const PREFIXES: Readonly<Record<string, string>> = {
   notify: "apps",
   layout: "apps",
   docs: "live_docs",
+  edits: "live_docs", // (1.6: the edit guard asked before an app changes a file for an agent)
+  machines: "machines", // (1.6: the machines the home reaches, machines/)
   groups: "relationships",
   folders: "relationships",
   tasks: "relationships",

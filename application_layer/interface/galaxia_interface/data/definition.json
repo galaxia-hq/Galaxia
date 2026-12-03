@@ -1,12 +1,13 @@
 {
   "$schema": "./definition.schema.json",
-  "protocol": "1.5",
+  "protocol": "1.6",
   "added": {
     "1.1": "ui.request_focus; a request's answer may be a file the platform serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
     "1.3": "instances.close: an app ends an instance of its own; panel modes: ui.mode, a panel minimized as an actor's pane is, told \"whole\" or \"compact\"; ui.compact_height, the height its own small form needs (the manifest's [panel] compact); ui.set_mode, whole or minimized asked for, as the panel's button would; ui.popup, a second frame of the app placed outside the panel (the manifest's [panel] popups), talking to the panel over a port of their own",
     "1.4": "contributions, what an app adds to the shared screen without a panel: its manifest's [[commands]] (run by its backend's `command` handler: commands.handle), [[menus]] (a command offered at one of Galaxia's contribution points, with a `when`), [[badges]] (badges.set: a mark on an actor) and [[status]] (status.set: an item of the top bar); ui.drag and the `drop` handler: dragging between apps' panels and the page; the manifest's [panel] slot (side, overlay, corner, new_tab: a first party app's alone); and the panel kit's requests.stream (a panel's streams over its own WebSocket, over HTTP where it has none) and galaxia.origin (the platform's origin, in a panel's hello)",
-    "1.5": "context sources: the manifest's [context_source], an app's part the agent layer runs and asks before each model call of a group it is on (galaxia_app.context_source: ContextSource, run), its events of the types it outputs stored before the call's context is built; its own wire to its host (README.md, \"Context sources\")"
+    "1.5": "context sources: the manifest's [context_source], an app's part the agent layer runs and asks before each model call of a group it is on (galaxia_app.context_source: ContextSource, run), its events of the types it outputs stored before the call's context is built; its own wire to its host (README.md, \"Context sources\")",
+    "1.6": "agents' tools run by apps, on any machine (DESIGN.md, step 23): the reattach hello (an app's first hello says `reattach`; attached to its process again by a new stream, Galaxia says hello again with `reattach`, and the app's library fails what waited and says its hello again); the manifest's [executor], the role of an app serving agents' machine tools -- its tools offered to no agent by name, the harnesses' translations calling them, each to the executor of the agent's task, else the agent's own -- which may insert `file_touched` into its caller's channel (with `context`); edits.check, the edit guard asked before an app changes a file for an agent; machines.list, add, remove and port (capability `machines`); the capabilities `processes` (processes of its own under its machine's supervisor) and `agent_files` (an agent's files reached through its executor)"
   },
   "frames": "application/vnd.galaxia.frames",
   "system_capabilities": ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications", "contributions"],
@@ -675,6 +676,54 @@
       "stream": false,
       "since": "1.4",
       "doc": "a drag out of the panel, from a press at (x, y) in the panel's own coordinates (made while it is held: on its pointerdown or a pointermove after it): `item` what is dragged, {kind, label?, ...} -- \"actor\" {channel, group?}, \"file\" {path}, \"link\" {href}, \"text\" {text}, or one of the app's own, \"<app>.<what>\" -- the page drawing its label under the pointer until the press ends. Answered as it ends: {dropped: true, on: \"page\" or the app's name it was dropped on}, or {dropped: false}. 1.4"
+    },
+    "edits.check": {
+      "where": "backend",
+      "params": {"path": "string", "caller": "object"},
+      "returns": "string",
+      "capability": null,
+      "stream": false,
+      "since": "1.6",
+      "doc": "whether `caller` -- a tool call's caller as the app was handed it, an agent of the instance's group -- may change the file at `path` now: why not, or null. The edit guard an agent's own edit tools are held to (each app it may use that asks `edit_guard`, asked of a file it has open), asked by an app before it changes a file for an agent (an executor, before a write). 1.6"
+    },
+    "machines.list": {
+      "where": "both",
+      "params": {},
+      "returns": "array",
+      "capability": "machines",
+      "stream": false,
+      "since": "1.6",
+      "unbound": true,
+      "doc": "the machines the home reaches, the home itself (`local`) first: [{name, reach, home, state, since}] -- `reach` the command that gives a pipe to it, `home` its Galaxia folder there, `state` \"reachable\" or \"unreachable\" (`since`: when it was lost, or null). 1.6"
+    },
+    "machines.add": {
+      "where": "both",
+      "params": {"name": "string", "reach": "array", "home?": "string"},
+      "returns": "object",
+      "capability": "machines",
+      "stream": false,
+      "since": "1.6",
+      "unbound": true,
+      "doc": "a machine added to the home's list, or changed: `reach` the command that gives a pipe to it ([\"ssh\", \"vm\", \"python3\", \"-\"]), `home` its Galaxia folder there (none: ~/.galaxia-node) -> it, as machines.list says it. A link to it is kept up from then on, its supervisor started there through it. 1.6"
+    },
+    "machines.remove": {
+      "where": "both",
+      "params": {"name": "string"},
+      "returns": "null",
+      "capability": "machines",
+      "stream": false,
+      "since": "1.6",
+      "unbound": true,
+      "doc": "a machine taken off the home's list: its link closed (what runs there runs on). 1.6"
+    },
+    "machines.port": {
+      "where": "both",
+      "params": {"port": "integer", "machine?": "string"},
+      "returns": "object",
+      "capability": "machines",
+      "stream": false,
+      "since": "1.6",
+      "doc": "a port of a machine (none named: the one the instance runs on) reachable from the home -> {machine, port, address}: `address` (\"127.0.0.1:<p>\") where the home reaches it -- the port itself on the home's own machine, else a forward of it. 1.6"
     }
   },
   "handlers": {

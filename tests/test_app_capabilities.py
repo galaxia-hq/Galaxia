@@ -74,10 +74,18 @@ NEEDS = [
     ("ui.native_release", {}, "native_view", "panel"),
     ("ui.native_stills", {}, "native_view", "panel"),
     ("ui.native_drawn", {"target": "T1"}, "native_view", "panel"),
+    ("machines.list", {}, "machines", "backend"),
+    ("machines.add", {"name": "vm", "reach": ["ssh", "vm", "python3"]}, "machines", "backend"),
+    ("machines.remove", {"name": "vm"}, "machines", "backend"),
+    ("machines.port", {"port": 8000}, "machines", "backend"),
 ] + [(c.name, {p.rstrip("?"): _v for p, _v in ((p, {"string": "x", "boolean": True, "integer": 1, "number": 1.0,
                                                     "object": {}, "array": [], "bytes": b"x"}[t])
                                                  for p, t in c.params.items() if not p.endswith("?"))},
       "docs", "backend") for c in definition.CALLS.values() if c.name.startswith("docs.")]
+
+
+#: The calls the Python server, frozen since step 15, serves none of (1.6: the TypeScript platform's): their check alone.
+UNSERVED = ("machines.list", "machines.add", "machines.remove", "machines.port")
 
 
 class CheckTest(unittest.TestCase):
@@ -98,7 +106,7 @@ class CheckTest(unittest.TestCase):
                     self.assertEqual(ctx.exception.status, 403)
                     self.assertIn(cap, str(ctx.exception))
                     capabilities.check(withit, "probe", withit.inst, call, args, way)   # allowed
-                if definition.CALLS[call].where != definition.PANEL:   # the backend's way in: its connection's
+                if definition.CALLS[call].where != definition.PANEL and call not in UNSERVED:   # the backend's way in
                     with self.assertRaises(AppError) as ctx:
                         calls.serve(without, "probe", call, {**args, "instance": {"id": without.inst.id,
                                                                                   "gatherer": "g"}})

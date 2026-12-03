@@ -102,6 +102,9 @@ describe("serve: checked once, answered by its part", () => {
     const gate = new Dispatch();
     const page = COMPOSITOR;
     await assert.rejects(gate.serve(page, "nope.nothing", {}), /nope.nothing: no such call/);
+    await assert.rejects(gate.serve(page, "events.read", { types: 5 }), /events.read: not here yet/); // (first)
+    gate.answer("apps", { "events.read": () => [] });
+    gate.answer("agents", { "agents.send": () => ({}) });
     await assert.rejects(
       gate.serve(page, "events.read", { types: ["x"] }),
       (e: AppError) => e.status === 404 && /not a call The page makes/.test(e.message),
@@ -152,7 +155,7 @@ describe("a connection speaking the protocol", () => {
     const c = pageConnection(gate, t);
     c.receive({ hello: { protocol: "1.2", library: "test" } });
     const hello = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
-    assert.equal(hello.protocol, "1.5");
+    assert.equal(hello.protocol, "1.6");
     assert.deepEqual(hello.calls, SERVED);
     assert.match(String(hello.conn), /^[0-9a-f]{16}$/);
     c.receive({ id: 1, call: "home.read", args: {} });
@@ -210,7 +213,7 @@ describe("a connection speaking the protocol", () => {
     const c = pageConnection(new Dispatch(), t);
     c.receive({ hello: { protocol: "2.0" } });
     const hello = (await t.next((m) => "hello" in m)).hello as Record<string, unknown>;
-    assert.equal(hello.refused, "the platform speaks protocol 1.5, the page 2.0: reload the page");
+    assert.equal(hello.refused, "the platform speaks protocol 1.6, the page 2.0: reload the page");
     await new Promise((ok) => setImmediate(ok)); // (closed once its refusal is sent)
     assert.equal(t.closedWith, 1002);
     const none = new Fake();
@@ -224,7 +227,9 @@ describe("a connection speaking the protocol", () => {
   it("a panel's: its app's calls in its hello, the platform's origin; its ui.on_message a stream of its own", async () => {
     const t = new Fake();
     const who = app("chat", { chat: true }, true);
-    const c = panelConnection(new Dispatch(), t, {
+    const gate = new Dispatch();
+    gate.answer("overview", { "home.read": () => ({}) }); // (answered: refused by the check, not for want of a part)
+    const c = panelConnection(gate, t, {
       app: "chat",
       who,
       instance: null,

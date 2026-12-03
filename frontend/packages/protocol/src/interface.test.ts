@@ -12,6 +12,7 @@ import {
   CONTRIBUTIONS_DATA,
   HOST_PROPERTY_NAMES,
   MANIFEST_SCHEMA,
+  NEWER_FLAGS,
   OFFERS,
   parseManifest,
   SLOTS,
@@ -30,7 +31,9 @@ describe("the interface's data", () => {
   });
 
   it("names the same capabilities in capabilities.json, the schema and the manifest's JSON", () => {
-    const asked = Object.keys(toDict(parseManifest({ name: "p" })).capabilities as object);
+    // (1.6's NEWER_FLAGS are in the JSON only where asked: asked here, every one is)
+    const every = Object.fromEntries(NEWER_FLAGS.map((k) => [k, true]));
+    const asked = Object.keys(toDict(parseManifest({ name: "p", capabilities: every })).capabilities as object);
     assert.deepEqual(new Set(Object.keys(CAPABILITIES)), new Set(asked));
     assert.deepEqual(new Set(Object.keys(MANIFEST_SCHEMA.$defs.capabilities.properties)), new Set(asked));
   });

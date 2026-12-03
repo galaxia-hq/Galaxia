@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.5: within a major version only additions. */
-export const PROTOCOL = "1.5";
+/** Protocol 1.6: within a major version only additions. */
+export const PROTOCOL = "1.6";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
@@ -101,6 +101,10 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
   "badges.set": { where: "both", params: ["badge", "channel", "value?", "tip?"], capability: null, stream: false },
   "status.set": { where: "both", params: ["item", "text?", "tip?"], capability: null, stream: false },
   "ui.drag": { where: "panel", params: ["item", "x", "y"], capability: null, stream: false },
+  "machines.list": { where: "both", params: [], capability: "machines", stream: false },
+  "machines.add": { where: "both", params: ["name", "reach", "home?"], capability: "machines", stream: false },
+  "machines.remove": { where: "both", params: ["name"], capability: "machines", stream: false },
+  "machines.port": { where: "both", params: ["port", "machine?"], capability: "machines", stream: false },
 };
 /** Each handler a panel registers. */
 export const HANDLERS: Readonly<Record<string, HandlerDef>> = {
@@ -715,6 +719,35 @@ export const TYPED: Readonly<{
       params: { item: "object", x: "number", y: "number" },
       returns: "object",
       capability: null,
+      stream: false,
+    },
+    "edits.check": {
+      where: "backend",
+      params: { path: "string", caller: "object" },
+      returns: "string",
+      capability: null,
+      stream: false,
+    },
+    "machines.list": { where: "both", params: {}, returns: "array", capability: "machines", stream: false },
+    "machines.add": {
+      where: "both",
+      params: { name: "string", reach: "array", "home?": "string" },
+      returns: "object",
+      capability: "machines",
+      stream: false,
+    },
+    "machines.remove": {
+      where: "both",
+      params: { name: "string" },
+      returns: "null",
+      capability: "machines",
+      stream: false,
+    },
+    "machines.port": {
+      where: "both",
+      params: { port: "integer", "machine?": "string" },
+      returns: "object",
+      capability: "machines",
       stream: false,
     },
   },
