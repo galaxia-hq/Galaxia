@@ -8303,6 +8303,64 @@ anyone's runs the bundle.
   unit tests' above where those reach them; moved whole by 15.12 at the latest. A live notice's list and an app's
   instances in the home are home/'s to fold in (15.4: notices.ts's Kept is ready for it).
 
+##### As built (15.4)
+
+home/, landed 2026-12-03 in two pieces (be65c0d0, 80795e85, and this paragraph). Live with nothing: no platform of
+anyone's runs the bundle.
+
+- **home/** (`galaxia/platform/src/home/`), derived only -- it writes no table and keeps nothing but the read shared and
+  each read's changes -- each module's docstring carried over as its comments, rule by rule: `view.ts` (views/home.py:
+  the agent layer's `home_agents` with every part's records folded in -- places/' folders, titles and tasks; reader/'s
+  hidden, saved, seen and avatars; apps/' open notifications, its notices.ts's Kept read on from what was written
+  since, each group's after its agents where its log was read; an app's own agents' roles -- FIELDS' order), `home.ts`
+  (server.py's `home_view` and `read_home`: the shared read -- one read for every stream a change woke, read again once
+  another rang or it is older than SHARED_SECONDS, one at a time, an async turn where the Python held a lock -- the
+  groups each instance is in taken before the home's own instances are read, as the Python did; READ_TRIES for a change
+  of groups or folders across a read; GET /api/home, its failure 500 in the Python's words), `hub.ts` (hub.py: Watch,
+  Hub, AgentChanges), `records.ts`, `patch.ts`, `topics.ts`, `versions.ts` (sync/: the kinds are @galaxia/protocol's
+  `HOME`, the page's copy; `diff` with Python's == -- objects by their keys, a number and true or false by value --
+  `quiet`, topics, each read's changes made once per base, KEPT bases; `apply` is the page's alone,
+  @galaxia/protocol's applyHomePatch, the platform applying none), `calls.ts` (apps/home.py: home.read, home.watch --
+  whole, then each read's changes from the one sent before, cut to `topics`, every group's apps read first where
+  `instances` is followed -- apps.list), `stream.ts` (api/stream.py: GET /api/stream's events in the Python's order --
+  the agent, the other actors, the home -- each sent as soon as it is read, keep-alives, `home-patch`; an `agent` that
+  is no yes or no not found, as FastAPI's validation was answered).
+- **Between the parts**: `protocols/home.ts` -- what home/ offers (`HomeView`: the shared read, a stream's watch, the
+  actors the pages show -- what agents/' panes read and wait on in 15.6, as the Python's apps/pane.py read its host's
+  `home_view` and waited on its `hub`) and what it asks (`HomeParts`, handed in by main.ts: AgentAPI and its `rings`;
+  places/' join, changes counted, tasks, titles and instances; reader/'s marks and avatars; apps/' own agents, notices
+  and GET /api/apps' list; the installer's apps_version and requests). The bus's changes ring the hub -- but the log's
+  ("log": they told the Python hub's listeners alone, apps/', never its streams); the agent layer's `rings` ring the hub
+  alone, never the bus (with the log followed they told the Python hub's listeners nothing). main.ts follows them as the
+  platform starts, reads the home once after Chat's and the Monitor's backends start (server.py's `_chat_started`),
+  and tells reader/'s Rest the actors the pages show.
+- **Fixed on the way**: the installer's `version()` (the home's `apps_version`) was one behind the Python's: its first
+  find counts as a change, as the Python host's did once it found any app (installer/finding.ts).
+- **Deviations**: none known. A map keyed by a name JavaScript takes for an array index ("10") lists its keys first,
+  where Python kept them as written (DESIGN.md, section 5): a group or instance so named would set a field's keys in
+  another order; none of the home's are numbers.
+- **Checks**: the platform's tests (home.test.ts, 19: diff on the page's 28 fixture cases and applyHomePatch back;
+  Python's ==; quiet; topics; one diff per base; the hub's rings and counts; the shared read's one read for a burst, its
+  order, READ_TRIES, the home's fields in their order; the patches' order on home.watch and /api/stream). The
+  conformance suite: home 8 scenarios (4 added, recorded from the Python server and the same on three runs: home.watch
+  past its first item -- a folder, a save, a task, a hide, actors looked at carried by the next change -- each item's
+  base the v before it, the patches applied to the home sent whole making the home read now; topics and their
+  refusals; /api/stream's other actors, its order and its home-patch; an app's instance and its notification in the
+  home, /api/home's and as the patches bring and settle them, apps.list of a group), 0 differences on the TypeScript
+  platform, nothing not here yet; every other part 0 differences, its "not here yet" agents/' and gateway/'s alone; on
+  the Python server every part as recorded. test_platform_ts.py holds home's scenarios in the Python job. The
+  Playwright list, folders, groups, tasks, tabs and layout specs on the TypeScript platform (Chromium, as the
+  browser-platform-ts leg runs them; 24 files, 143 tests): 128 pass; the 15 that do not all wait on an agent's pane --
+  Chat's view of its turns, its grip (`.fl-grip`), its minimized history -- or the Monitor's cards' turns, which are
+  agents/' calls (15.6), and pass on the Python server. The harness's black-box tests of the python-platform-ts leg on
+  the TypeScript platform: 213 tests, 182 pass, the 30 that do not stopped at agents/ (config.*, agents.*, POST
+  /api/sessions) or docs/ (docs.open) not here yet -- none at home/ (apps/' 17 stopped at home.read and /api/home pass).
+  Typecheck, lint, format, the import rules, test_layers, test_platform_conformance.
+- **Left**: `--out` (a page with its data inside it: the home's snapshot, the avatars as kept, front/'s page with its
+  scripts inside it) still refused by the TypeScript platform; the in-process modules sorted as home's
+  (test_platform, test_platform_live, test_platform_views_home) still run against the Python server in its own
+  process -- their rules the scenarios' and home.test.ts' above where those reach them.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
