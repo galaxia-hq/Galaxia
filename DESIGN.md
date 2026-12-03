@@ -8302,6 +8302,14 @@ anyone's runs the bundle.
   run against the Python server in its own process: their rules are the conformance scenarios', the harness's and the
   unit tests' above where those reach them; moved whole by 15.12 at the latest. A live notice's list and an app's
   instances in the home are home/'s to fold in (15.4: notices.ts's Kept is ready for it).
+- **Afterwards** (2026-12-03, a follow-up of 15.8's): `application.start_app_agent`, missed here, is answered by apps/
+  (calls.ts's `callbacks`, registered with link/ by main.ts beside places/' `application` calls): `galaxia actors new
+  --<app>` starts an app's own agent on the TypeScript platform as on the Python one -- own_agents.ts's
+  `startWithAgent`, what apps.start makes -- the app's refusal the agent layer's Refused, in its words. Conformance:
+  apps/an_app_s_own_agent, recorded from the Python server (the command as an actor's shell runs it, the instance, its
+  task and the agent's role, a folder not there, Notepad, and the page's apps.start), and gateway's
+  what_an_agent_is_given_at_launch starting Scribe's agents that way again (the same arguments as recorded through
+  apps.start) -- 0 differences on the TypeScript platform; apps_kept.test.ts's two cases. Live with nothing.
 
 ##### As built (15.4)
 
@@ -8409,7 +8417,7 @@ gateway/, landed 2026-12-03 in two pieces (a17ec9a9, the conformance suite's par
   `resolve` reuses only an instance it may use through a task, so a group's own instance never counts (the scenario
   pins it: three calls, three Shelves); and `application.start_app_agent` (`galaxia actors new --<app>`, apps/' since
   15.5) is not answered by the TypeScript platform: "not here yet" -- the scenarios start an app's own agent with
-  apps.start and message it with `galaxia actors send`.
+  apps.start and message it with `galaxia actors send`. (The second answered since: 15.5's "Afterwards".)
 - **Checks**: the platform's tests (gateway.test.ts, 15: MCP's answers to what no harness sends; on fake parts, a
   coordinator agent's every app, an edit guard given at launch, `instance` taken or refused, a group's app opened,
   `galaxia apps`' listing, the listings told, the calls back; 98 of the platform's 99 pass, one skipped). The

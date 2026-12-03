@@ -21,12 +21,11 @@ through a task.)"""
 import json
 import os
 import re
-import subprocess
-import sys
 import time
 
+from ..session import listed
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(os.path.dirname(HERE))
 #: What Claude Code and codex sent an actor's apps' server, each request as it came (capture_mcp.py).
 with open(os.path.join(HERE, "mcp_requests.json"), encoding="utf-8") as _fh:
     REQUESTS = json.load(_fh)
@@ -64,23 +63,14 @@ def _replay(s, actor: str, harness: str) -> None:
 
 def _call(s, actor: str, name: str, args: dict) -> str:
     """A tool called through the actor's MCP server: what it said, error or not (platform_ls's actors' statuses made
-    one placeholder: `_listed`)."""
+    one placeholder: session.py's `listed`)."""
     message = {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": name, "arguments": args}}
     if name == "platform_ls":
         status, got = _quietly(s, "POST", f"/mcp/{actor}", json.dumps(message).encode())
-        return _listed(f"{status} " + _text(got))
+        return listed(f"{status} " + _text(got))
     got = s.http("POST", f"/mcp/{actor}", message, {"Accept": "application/json, text/event-stream"},
                  label=f"tools/call {name}")[1]
     return _text(got)
-
-
-_STATUS = re.compile(r"^(\s*actor [^\n]*? -- )[a-z_]+( · )", re.M)
-
-
-def _listed(text: str) -> str:
-    """A place of the list as an agent reads it, each actor's status a placeholder: a stub's turns run on its own
-    clock (its first message typed once its tools are listed, or after TOOLS_WAIT), not the platform's."""
-    return _STATUS.sub(r"\1<status>\2", text)
 
 
 def _task_of(s, actor: str) -> int:
@@ -241,42 +231,31 @@ def _quietly(s, method: str, path: str, body: bytes):
         return r.status, {}
 
 
-def _run(s, argv, actor: str, label: str, script: bool = False, args=()) -> None:
-    """The `galaxia` command (or, `script`, a Python script) run as the actor's shell runs it: its exit status, what
-    it printed."""
-    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")}
-    env.update({"GALAXIA_HOME": s.home, "GALAXIA_PLATFORM": s.d.url, "GALAXIA_AGENT": actor,
-                "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "galaxia", "cli", "pylib"), ROOT])})
-    cmd = [sys.executable, "-c", argv, *args] if script else [sys.executable, "-m", "galaxia.cli", *argv]
-    done = subprocess.run(cmd, env=env, cwd=s.work, capture_output=True, text=True, timeout=120)
-    s.saw(label, {"status": done.returncode, "out": _listed(done.stdout), "err": done.stderr.strip().splitlines()[-1:]})
-
-
 def scenario_the_galaxia_command_and_agapps(s):
     """`galaxia apps list|help|mine|call` and `galaxia tasks` in an actor's shell; agapps from its Python."""
     c1 = _actor(s)
     inst = s.d.open("notepad", "g", _made(os.path.join(s.work, "shell")))
     s.d.in_task(inst, c1)
-    _run(s, ["apps", "list"], c1, "galaxia apps list")
-    _run(s, ["apps", "--json", "list"], c1, "galaxia apps --json list")
-    _run(s, ["apps", "help", "notepad"], c1, "galaxia apps help notepad")
-    _run(s, ["apps", "mine"], c1, "galaxia apps mine")
-    _run(s, ["apps", "call", "notepad_add", '{"text": "from the shell"}'], c1, "galaxia apps call")
-    _run(s, ["apps", "call", "notepad_add", '{"text": "x"}', "--instance", "0123456789abcdef"], c1,
-         "galaxia apps call --instance, not its")
-    _run(s, ["apps", "call", "scribe_write", "{}"], c1, "galaxia apps call, none of its")
-    _run(s, ["apps", "mine"], "nobody", "galaxia apps mine, no such actor")
+    s.shell(["apps", "list"], c1, "galaxia apps list")
+    s.shell(["apps", "--json", "list"], c1, "galaxia apps --json list")
+    s.shell(["apps", "help", "notepad"], c1, "galaxia apps help notepad")
+    s.shell(["apps", "mine"], c1, "galaxia apps mine")
+    s.shell(["apps", "call", "notepad_add", '{"text": "from the shell"}'], c1, "galaxia apps call")
+    s.shell(["apps", "call", "notepad_add", '{"text": "x"}', "--instance", "0123456789abcdef"], c1,
+            "galaxia apps call --instance, not its")
+    s.shell(["apps", "call", "scribe_write", "{}"], c1, "galaxia apps call, none of its")
+    s.shell(["apps", "mine"], "nobody", "galaxia apps mine, no such actor")
     task = f"task:{_task_of(s, c1)}"
-    _run(s, ["tasks", task], c1, "galaxia tasks <its task>")
-    _run(s, ["tasks", "nope"], c1, "galaxia tasks nope")
-    _run(s, "import agapps, sys\n"
+    s.shell(["tasks", task], c1, "galaxia tasks <its task>")
+    s.shell(["tasks", "nope"], c1, "galaxia tasks nope")
+    s.shell("import agapps, sys\n"
             "print(agapps.app('notepad').add(text='from python'))\n"
             "print(agapps.call('notepad_add', {'text': 'raw'}, raw=True))\n"
             "print(agapps.mine())\nprint(agapps.installed())\nprint(agapps.about('notepad'))\n"
             "print(agapps.tasks(sys.argv[1]))\n"
             "for f in (lambda: agapps.app('scribe').write(text='x'), lambda: agapps.app('notepad').nope()):\n"
             "    try:\n        f()\n    except agapps.AppError as e:\n        print('refused:', e)\n",
-         c1, "agapps", script=True, args=[task])
+            c1, "agapps", script=True, args=[task])
 
 
 _GUARD = re.compile(r"\S+ \S*/edit_guard\.py")
@@ -294,18 +273,16 @@ def _given(launch) -> list:
 
 def scenario_what_an_agent_is_given_at_launch(s):
     """The stub's arguments for a codex, a Claude Code and an Antigravity actor (no MCP server: how to reach the apps
-    from its shell instead); Scribe's own agent (apps.start) on Claude Code and on codex: its app's instructions, the
-    edit guard on its own edits; what `galaxia apps` lists for it."""
+    from its shell instead); Scribe's own agent (`galaxia actors new --scribe`: the agent service asks the platform
+    back to start it, `application.start_app_agent`) on Claude Code and on codex: its app's instructions, the edit
+    guard on its own edits; what `galaxia apps` lists for it."""
     for harness in ("codex", "claude", "antigravity"):
         actor = _actor(s, harness)
         s.saw(f"{harness}: given", _given(s.launched(actor)))
     for harness in ("claude", "codex"):
-        got = s.system().value("apps.start", {"app": "scribe", "group": "g", "harness": harness,
-                                              "cwd": _made(os.path.join(s.work, harness))})
-        row = got.get("session") or {}
-        actor = row.get("session_id") or ""
-        s.actors("send", actor, "hello")                        # its first message: its terminal started
-        s.saw(f"Scribe's own agent, {harness}: given", _given(s.launched(row.get("started_as") or actor)))
+        actor = s.actor_new("hello", harness=harness, cwd=_made(os.path.join(s.work, harness)),
+                            app="scribe")["actor"]["id"]
+        s.saw(f"Scribe's own agent, {harness}: given", _given(s.launched(actor)))
         s.http("POST", "/api/apps/agent", {"actor": actor}, label=f"Scribe's own agent, {harness}: galaxia apps")
 
 
@@ -330,3 +307,4 @@ def scenario_its_first_message_waits_for_its_tools(s):
             time.sleep(0.1)
     s.saw("its first message", "sent once its tools were listed" if "its tools listed" in said else
           "sent without them" if said else "not sent")
+

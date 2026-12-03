@@ -150,3 +150,41 @@ def scenario_its_backend_started_again(s):
     time.sleep(0.5)
     s.saw("answered after", s.d.tool("notepad", inst, "add", {"text": "tea"}, caller=None))
     s.saw("another process", s.d.backend_pid("notepad") != pid)
+
+
+def scenario_an_app_s_own_agent(s):
+    """An app's own agent started from an actor's shell, `galaxia actors new --scribe` -- the agent service asks the
+    platform back, `application.start_app_agent` (application_side.py; app_agents.py's `start`, as the page's
+    apps.start makes one): a new Scribe on the folder given, its agent the instance's own, attached to it and in one
+    task with it; `galaxia actors apps` listing Scribe. Refused: a folder not there (the platform's words, through the
+    agent service's), an app with no agent of its own (Notepad: the agent service's). The page's way to the same,
+    apps.start, and its refusals."""
+    import json
+    import os
+    desk = os.path.join(s.work, "desk")
+    os.makedirs(desk, exist_ok=True)
+    s.shell(["actors", "apps"], "c1", "galaxia actors apps")
+    got = s.shell(["actors", "--json", "new", "--scribe", "--harness", "codex", "--cwd", desk, "--name", "Writer",
+                   "write a line"], "c1", "galaxia actors new --scribe")
+    made = json.loads(got["out"] or "{}")
+    actor, key = (made.get("actor") or {}).get("id", ""), (made.get("app") or {}).get("key", "")
+    inst = next((i for i in s.d.instances("g", "scribe") if i.id == key), None)
+    s.saw("its instance", inst and [inst.app, inst.folder, inst.name])
+    listed = s.d.get("/api/apps?gatherer=g")
+    s.saw("its task and who is attached", {"tasks": listed.get("tasks"), "attached": listed.get("attached")})
+    s.saw("its role", next((a.get("role") for g in s.d.get("/api/home").get("gatherers") or [] if g.get("name") == "g"
+                            for a in g.get("agents") or [] if a.get("channel") == actor), None))
+    s.shell(["actors", "new", "--scribe", "--cwd", os.path.join(s.work, "nope"), "hi"], "c1",
+            "galaxia actors new --scribe, a folder not there")
+    s.shell(["actors", "new", "--notepad", "hi"], "c1", "galaxia actors new --notepad")
+    s.saw("Scribes", [i.folder for i in s.d.instances("g", "scribe")])
+    page = os.path.join(s.work, "page")
+    os.makedirs(page, exist_ok=True)
+    got = s.system().call("apps.start", {"app": "scribe", "group": "g", "harness": "codex", "cwd": page})
+    value = got.get("value") or {}
+    session = value.get("session") or {}
+    s.saw("apps.start", {"instance": value.get("instance"), "error": got.get("error"), "message": got.get("message"),
+                         "session": {k: session.get(k) for k in ("gatherer", "cwd", "harness", "role")}})
+    s.page("apps.start", {"app": "notepad", "group": "g", "harness": "codex", "cwd": page}, label="apps.start, Notepad")
+    s.page("apps.start", {"app": "scribe", "group": "g", "harness": "codex", "cwd": os.path.join(s.work, "nope")},
+           label="apps.start, a folder not there")

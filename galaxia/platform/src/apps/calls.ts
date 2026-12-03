@@ -32,10 +32,20 @@
 //                                                    drop's, whether the panel took it, else none
 //
 // Every refusal is an AppError with its status.
+//
+// And what the agent service calls back of apps/ (agent_api.json's `application` service; application_side.py's), each
+// registered with link/ by main.ts (`callbacks`):
+//
+//   application.start_app_agent                      an app's own agent, as `galaxia actors new --<app>` asks one:
+//                                                    the same as apps.start makes (own_agents.ts's
+//                                                    `startWithAgent`, app_agents.py's `start`), named `name` (none:
+//                                                    as the app names it) -> AppAgent {agent, instance, directory};
+//                                                    what the app refuses a refusal of the agent layer's kind
+//                                                    ("refused"), in its words
 import { commandOf, offers, targetOf, type GalaxiaError } from "@galaxia/protocol";
 import { instanceDict, type Instance } from "../protocols/apps.ts";
 import { AppError, Streamed, type Answer, type Bound, type CallContext } from "../protocols/gate.ts";
-import type { AgentCalls } from "../protocols/link.ts";
+import type { AgentCalls, CallbackAnswer } from "../protocols/link.ts";
 import type { Apps } from "./host.ts";
 import type { Panels } from "./panels.ts";
 import { startWithAgent } from "./own_agents.ts";
@@ -239,6 +249,36 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
         a.args && typeof a.args === "object" && !Array.isArray(a.args) ? (a.args as Record<string, unknown>) : {};
       const got = await panels.deliver(str(a.panel), inst.app, inst.id, str(a.handler), args);
       return str(a.handler) === "drop" ? { value: got } : {};
+    },
+  };
+}
+
+/** What the agent service calls back of apps/ (module doc), registered with link/ by main.ts. */
+export function callbacks(host: Apps, agents: AgentCalls): Record<string, CallbackAnswer> {
+  const str = (v: unknown) => String(v);
+  return {
+    start_app_agent: async (a) => {
+      let got: Awaited<ReturnType<typeof startWithAgent>>;
+      try {
+        got = await startWithAgent(
+          { agents, own: host.ownAgents, places: host.places, manifest: (name) => host.need(name).manifest },
+          str(a.app),
+          str(a.group),
+          a.cwd ? str(a.cwd) : "",
+          a.harness ? str(a.harness) : "",
+          a.model ? str(a.model) : null,
+          a.name ? str(a.name) : null,
+        );
+      } catch (err) {
+        // (application_side.py: the app's refusal -- an AppError -- the agent layer's Refused, in its words)
+        if (err instanceof AppError) throw new AppError(err.message, err.status, "refused");
+        throw err;
+      }
+      return {
+        agent: str(got.session.session_id),
+        instance: got.instance.id,
+        directory: got.instance.folder,
+      };
     },
   };
 }

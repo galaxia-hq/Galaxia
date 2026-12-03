@@ -10,6 +10,7 @@ normalised (normalise.py) -- to be recorded or compared.
         s.mcp("c1", {...})                             # an agent's MCP endpoint
         s.actor_new("hi", harness="codex")             # an actor made as c1's `galaxia actors new` makes one
         s.actors("send", actor, "hi")                  # any `galaxia actors` op, as c1 asks it
+        s.shell(["actors", "list"], "c1", "label")     # the `galaxia` command as c1's shell runs it
         s.launched(actor)                              # what the stub standing in for its harness was started with
         s.saw("label", value)                          # anything else a scenario finds
     run(part, platform) -> {scenario: [[label, value], ...]}
@@ -23,6 +24,7 @@ import importlib
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import traceback
@@ -215,6 +217,20 @@ class Session:
         ...}})."""
         return self.actors("new", text, asker=asker, **opts)
 
+    def shell(self, argv: Any, actor: str, label: str, script: bool = False, args: Iterable[str] = ()) -> dict:
+        """The `galaxia` command (`argv`, its arguments) -- or, `script`, a Python script (`argv`, its text; `args`,
+        its arguments) -- run as the actor's shell runs it: said and returned as {status, out, err: its last line},
+        each actor's status in a listing a placeholder (`listed`)."""
+        import subprocess
+        import sys
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")}
+        env.update({"GALAXIA_HOME": self.home, "GALAXIA_PLATFORM": self.d.url, "GALAXIA_AGENT": actor,
+                    "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "galaxia", "cli", "pylib"), ROOT])})
+        cmd = [sys.executable, "-c", argv, *args] if script else [sys.executable, "-m", "galaxia.cli", *argv]
+        done = subprocess.run(cmd, env=env, cwd=self.work, capture_output=True, text=True, timeout=120)
+        return self.saw(label, {"status": done.returncode, "out": listed(done.stdout),
+                                "err": done.stderr.strip().splitlines()[-1:]})
+
     def launched(self, actor: str, wait: float = 20.0) -> Optional[dict]:
         """What the stub standing in for `actor`'s harness was started with -- its log's line naming the actor
         ({argv, harness, group, channel, cwd, at}) -- waited for; None: not started in `wait` seconds."""
@@ -256,6 +272,15 @@ class Session:
 
     def __exit__(self, *exc: Any) -> None:
         self.close()
+
+
+_STATUS = re.compile(r"^(\s*actor [^\n]*? -- )[a-z_]+( · )", re.M)
+
+
+def listed(text: str) -> str:
+    """A place of the list as an agent reads it, each actor's status a placeholder: a stub's turns run on its own
+    clock (its first message typed once its tools are listed, or after TOOLS_WAIT), not the platform's."""
+    return _STATUS.sub(r"\1<status>\2", text)
 
 
 def _bytes(body: bytes) -> Any:
@@ -392,4 +417,4 @@ def _why(text: str) -> str:
 
 
 __all__ = ["Session", "STUB_LOG", "PARTS", "PLATFORMS", "APPS", "run", "record", "recorded", "compare", "scenarios",
-           "platform_named", "NOT_HERE_YET", "says_not_here_yet"]
+           "platform_named", "NOT_HERE_YET", "says_not_here_yet", "listed"]

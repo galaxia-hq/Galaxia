@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { checkedOf } from "@galaxia/protocol";
-import { answers as appAnswers } from "./apps/calls.ts";
+import { answers as appAnswers, callbacks as appCallbacks } from "./apps/calls.ts";
 import { addControlRoutes } from "./apps/control.ts";
 import { Apps } from "./apps/host.ts";
 import { adoptAll } from "./apps/own_agents.ts";
@@ -172,6 +172,7 @@ export async function build(o: {
   };
   const panels = new Panels(apps);
   gate.answer("apps", appAnswers(apps, panels, agents, home.folder));
+  agents.answer("application", appCallbacks(apps, agents)); // (start_app_agent: an app's own agent, apps/')
   apps.told = (group) => void changes.ring(group, "list"); // the home read again: an app's notifications, its word
   apps.appsChanged = () => void changes.ring(null, "list");
   changes.listen((c) => apps.rung(c.group)); // its subscriptions read again, on every change rung (the hub's listener)

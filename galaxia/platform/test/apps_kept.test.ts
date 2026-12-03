@@ -7,6 +7,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { parseManifest as parsed, type Manifest } from "@galaxia/protocol";
 import { parse as parseToml } from "smol-toml";
+import { callbacks } from "../src/apps/calls.ts";
 import { Contributions } from "../src/apps/contributions.ts";
 import { checkedInsert } from "../src/apps/events.ts";
 import { made, settled, stillOpen } from "../src/apps/notices.ts";
@@ -19,6 +20,7 @@ import { AppError } from "../src/protocols/gate.ts";
 import { STATUS } from "../src/apps/process.ts";
 import { PANEL_HEADER } from "../src/apps/routes.ts";
 import { kindOfError } from "../src/apps/words.ts";
+import type { Apps } from "../src/apps/host.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
 /** A manifest from its TOML's text. */
@@ -333,5 +335,100 @@ title = "Kept"
     assert.equal(kindOfError(new AppError("not yours", 409)), "refused");
     assert.equal(STATUS.busy, 409);
     assert.equal(PANEL_HEADER, "x-galaxia-panel");
+  });
+});
+
+describe("an app's own agent, called back (application.start_app_agent)", () => {
+  const SCRIBE = parseManifest(`
+name = "scribe"
+label = "Scribe"
+version = "1"
+instances = "many"
+access = "task"
+[agent]
+offered = true
+name = "Scribe · {folder}"
+`);
+  const NOTEPAD = parseManifest(`
+name = "notepad"
+label = "Notepad"
+version = "1"
+`);
+  /** apps/' Host as start_app_agent reaches it, and the agent service, each call said. */
+  function fakes() {
+    const said: string[] = [];
+    const own = new Map<string, [string, string]>();
+    const host = {
+      ownAgents: {
+        put: (agent: string, app: string, id: string) => void own.set(agent, [app, id]),
+        of: (agent: string) => own.get(agent) ?? null,
+      },
+      need: (name: string) => {
+        const m = { scribe: SCRIBE, notepad: NOTEPAD }[name];
+        if (!m) throw new AppError(`${name}: no such app`, 404);
+        return { manifest: m };
+      },
+      places: {
+        open: async (app: string, gatherer: string, folder: string) => {
+          said.push(`open ${app} ${gatherer} ${folder}`);
+          return { ...inst("1111222233334444", app), gatherer, folder };
+        },
+        close: async (gatherer: string, id: string) => void said.push(`close ${gatherer} ${id}`),
+        link: async (_g: string, id: string, agent: string) => (said.push(`link ${id} ${agent}`), true),
+        attach: async (_g: string, id: string, agent: string) => void said.push(`attach ${id} ${agent}`),
+      },
+    } as unknown as Apps;
+    let refuse = false;
+    const agents = {
+      call: async (op: string, args: Record<string, unknown> = {}) => {
+        said.push(`${op}${op === "start" ? ` ${JSON.stringify((args.spec as Record<string, unknown>).harness)}` : ""}`);
+        if (op === "start" && refuse) throw Object.assign(new Error("no harness nope"), { kind: "invalid" });
+        if (op === "start") return { agent: "a1" };
+        if (op === "session") return { session_id: "a1", role: null };
+        if (op === "has_calls") return true;
+        return null;
+      },
+      feed: async () => {
+        throw new Error("no feed");
+      },
+    };
+    return { said, own, host, agents, refuse: () => (refuse = true) };
+  }
+
+  it("a new instance on the folder and its agent, the instance's own, linked and attached -> {agent, instance, directory}", async () => {
+    const f = fakes();
+    const start = callbacks(f.host, f.agents).start_app_agent as (a: Record<string, unknown>) => Promise<unknown>;
+    const got = await start({ app: "scribe", group: "g", cwd: TMP, harness: "codex", model: null, name: "Writer" });
+    assert.deepEqual(got, { agent: "a1", instance: "1111222233334444", directory: TMP });
+    assert.deepEqual(f.own.get("a1"), ["scribe", "1111222233334444"]);
+    assert.deepEqual(f.said.slice(0, 5), [
+      `open scribe g ${TMP}`,
+      'start "codex"',
+      "link 1111222233334444 a1",
+      "attach 1111222233334444 a1",
+      "has_calls",
+    ]);
+  });
+
+  it("what the app refuses, the agent layer's Refused in its words; an agent not started closes the instance", async () => {
+    const f = fakes();
+    const start = callbacks(f.host, f.agents).start_app_agent as (a: Record<string, unknown>) => Promise<unknown>;
+    const refused = (message: string) => (err: unknown) =>
+      err instanceof AppError && err.kind === "refused" && err.message === message;
+    await assert.rejects(
+      start({ app: "notepad", group: "g", cwd: TMP, harness: "codex" }),
+      refused("Notepad has no agent of its own. Open it and put an actor in its task."),
+    );
+    await assert.rejects(start({ app: "nope", group: "g", cwd: TMP, harness: "codex" }), refused("nope: no such app"));
+    const none = path.join(TMP, "gx-not-there-at-all");
+    await assert.rejects(
+      start({ app: "scribe", group: "g", cwd: none, harness: "codex" }),
+      refused(`no directory ${none}`),
+    );
+    assert.deepEqual(f.said, []);
+    f.refuse();
+    await assert.rejects(start({ app: "scribe", group: "g", cwd: TMP, harness: "nope" }), refused("no harness nope"));
+    assert.deepEqual(f.said, [`open scribe g ${TMP}`, 'start "nope"', "close g 1111222233334444"]);
+    assert.equal(f.own.size, 0);
   });
 });

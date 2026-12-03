@@ -3013,5 +3013,123 @@
    "another process",
    true
   ]
+ ],
+ "an_app_s_own_agent": [
+  [
+   "galaxia actors apps",
+   {
+    "status": 0,
+    "out": "Apps that start an agent of their own (`galaxia actors new --<app>`):\n- --scribe: Scribe, a writing desk with an agent of its own\n",
+    "err": []
+   }
+  ],
+  [
+   "galaxia actors new --scribe",
+   {
+    "status": 0,
+    "out": "{\n  \"started\": true,\n  \"actor\": {\n    \"id\": \"<uuid:1>\",\n    \"channel\": \"<uuid:1>\",\n    \"name\": \"Writer\",\n    \"status\": \"idle\",\n    \"harness\": \"codex\",\n    \"cwd\": \"<work>/desk\",\n    \"asked\": null,\n    \"recap\": null,\n    \"last\": null,\n    \"you\": false,\n    \"gatherer_agent\": false,\n    \"group\": \"g\",\n    \"scribe\": true,\n    \"app\": {\n      \"name\": \"scribe\",\n      \"label\": \"Scribe\"\n    }\n  },\n  \"scribe\": {\n    \"key\": \"<id:3>\",\n    \"root\": \"<work>/desk\"\n  },\n  \"app\": {\n    \"name\": \"scribe\",\n    \"label\": \"Scribe\",\n    \"key\": \"<id:3>\",\n    \"root\": \"<work>/desk\"\n  }\n}\n",
+    "err": []
+   }
+  ],
+  [
+   "its instance",
+   [
+    "scribe",
+    "<work>/desk",
+    ""
+   ]
+  ],
+  [
+   "its task and who is attached",
+   {
+    "tasks": {
+     "tasks": [
+      {
+       "id": 2,
+       "name": ""
+      }
+     ],
+     "tasked": {
+      "<uuid:1>": 2,
+      "app:<id:3>": 2
+     }
+    },
+    "attached": {
+     "<id:4>": [],
+     "<id:2>": [],
+     "<id:5>": [],
+     "<id:3>": [
+      "<uuid:1>"
+     ]
+    }
+   }
+  ],
+  [
+   "its role",
+   "{\"app\": \"scribe\", \"key\": \"<id:3>\"}"
+  ],
+  [
+   "galaxia actors new --scribe, a folder not there",
+   {
+    "status": 1,
+    "out": "",
+    "err": [
+     "galaxia actors: no Scribe started: no directory <work>/nope"
+    ]
+   }
+  ],
+  [
+   "galaxia actors new --notepad",
+   {
+    "status": 1,
+    "out": "",
+    "err": [
+     "galaxia actors: no app named notepad here starts an agent of its own: `galaxia actors apps` lists those that do"
+    ]
+   }
+  ],
+  [
+   "Scribes",
+   [
+    "<work>",
+    "<work>/desk"
+   ]
+  ],
+  [
+   "apps.start",
+   {
+    "instance": {
+     "id": "<id:6>",
+     "app": "scribe",
+     "gatherer": "g",
+     "folder": "<work>/page",
+     "title": "page",
+     "data": {},
+     "name": ""
+    },
+    "error": null,
+    "message": null,
+    "session": {
+     "gatherer": "g",
+     "cwd": "<work>/page",
+     "harness": "codex",
+     "role": "{\"app\": \"scribe\", \"key\": \"<id:6>\"}"
+    }
+   }
+  ],
+  [
+   "apps.start, Notepad",
+   {
+    "error": "invalid",
+    "message": "Notepad has no agent of its own. Open it and put an actor in its task."
+   }
+  ],
+  [
+   "apps.start, a folder not there",
+   {
+    "error": "invalid",
+    "message": "no directory <work>/nope"
+   }
+  ]
  ]
 }
