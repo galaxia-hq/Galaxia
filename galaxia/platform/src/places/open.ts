@@ -6,8 +6,9 @@
 //     apps.open {app, group, folder?, args?, channel?, reuse?}   POST /api/apps/open {app, gatherer, ...}: the app's
 //                         instance for the group (and folder, for an app with one per folder or checkout): the open
 //                         one, or a new one -- `reuse`, for an app with any number, one open at that folder and in no
-//                         task, if there is one (`reusable`: an agent's call of a group's app takes the same, gateway/). With `channel`, that agent attached to it when they come to be in one
-//                         task (task_links.ts's `link`) -- unless adding the app to an actor doesn't put it in a task
+//                         task, if there is one (`reusable`: an agent's call of a group's app takes the same,
+//                         gateway/). With `channel`, that agent attached to it when they come to be in one task
+//                         (task_links.ts's `link`) -- unless adding the app to an actor doesn't put it in a task
 //                         (app_policy: "folder", "no"): then only opened -> the instance. `gatherer` "": the home's own
 //     apps.close {group, id}       POST /api/apps/close {gatherer, instance}: closed -- its agents detached, its backend
 //                         told -- and out of its task

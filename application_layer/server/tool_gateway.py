@@ -254,8 +254,9 @@ def resolve(row: dict, name: str, args: dict) -> Tuple[str, str, Instance, dict]
     - none: a "group" app's (or, for the coordinator agent, any app's) opened for its group and folder, as the app's
       `instances` says; a "task" app's refused, saying which tasks hold one and how one comes to be in its task.
 
-    A "group" app's instance is every agent's of the group, so for one (but the coordinator agent's) it is the one it may
-    use through its task, if one; else the one for its group and folder (`_group_s`) -- never refused for several."""
+    A "group" app's instance is every agent's of the group, so for one (but the coordinator agent's) it is the one it
+    may use through its task, if one; else the one for its group and folder (`_group_s`) -- never refused for
+    several."""
     gatherer = row["gatherer"]
     head = lead(row)
     apps = {m.name: m for m in on(gatherer)}

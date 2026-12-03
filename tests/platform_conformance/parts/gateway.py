@@ -312,7 +312,8 @@ def scenario_its_first_message_waits_for_its_tools(s):
 def scenario_a_group_s_app_with_any_number(s):
     """A group's app with any number of instances (Shelf), called by agents in no task with one: the one open at the
     agent's folder and in no task, else the group's one if exactly one is open, else one opened at its folder -- then
-    that one, for it and another agent there (tool_gateway.py's `resolve`; access.py's `reusable`, the page's `reuse`)."""
+    that one, for it and another agent there (tool_gateway.py's `resolve`; access.py's `reusable`, the page's
+    `reuse`)."""
     away = _made(os.path.join(s.work, "away"))
     c3, c4 = (s.actor_new("hello", harness="codex", cwd=away)["actor"]["id"] for _ in range(2))
     shelves = lambda: [i.folder for i in s.d.instances("g", "shelf")]  # noqa: E731
