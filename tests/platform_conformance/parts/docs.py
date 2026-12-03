@@ -11,7 +11,8 @@ file's, the zone, a save; an actor's change put in live (its lines in at once, m
 in its own view, accepted and written), the refusals of a put; a page that asks about every change ("ask"), Reject
 writing its lines back; what a file is (about), a new file and folder, Go to file's list, a listing's writers and
 `since`, branches none and refused; the guard of an attached app that asks `edit_guard` (Scribe), and the guard's and
-/api/files/changes' refusals as FastAPI answered them."""
+/api/files/changes' refusals as FastAPI answered them. And a file large enough that the TypeScript platform merges it
+in a worker thread: its change on disk, an actor's change and a save the same as on the event loop."""
 
 import os
 import time
@@ -213,3 +214,43 @@ def scenario_the_guard_of_an_attached_app(s):
     s.http("GET", "/api/files/changes?gatherer=g&channel=c1", label="changes, no path")
     s.http("GET", "/api/files/changes?gatherer=g&channel=c1&path=/x&since=soon", label="changes, no number")
     s.http("GET", "/api/files/changes?gatherer=g&channel=c1&path=/x&since=0", label="changes")
+
+
+def _large(lines):
+    """A text of `lines` lines, as prose's: most different, every fourth blank and some a fence."""
+    return "".join("\n" if i % 4 == 3 else "```\n" if i % 9 == 5 else f"line {i} {'word ' * (i % 23)}\n"
+                   for i in range(lines))
+
+
+def _digest(text):
+    import hashlib
+    return {"length": len(text), "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+
+
+def scenario_a_large_file(s):
+    """A file large enough that the TypeScript platform merges it in a worker thread, not on its event loop (docs/'
+    merges.ts): a page types in it; it changes on disk elsewhere (merged around the page's line, sent as the disk's);
+    an actor's change put in live (in at once, marked, written); saved -- the same text, state and file as on the
+    event loop. (Its texts by their length and digest.)"""
+    path, root = os.path.join(s.work, "large.md"), s.work
+    _write(path, _large(3000))
+    inst = s.d.open("shelf", "g", s.work)
+    p = s.panel("shelf", inst)
+    sid = p.call("docs.open", {"path": path, "root": root, "client": 11})["stream"]
+    doc, text = _page(p, sid)
+    before = doc.get_state()
+    text.insert(len("line 0 "), "(typed) ")
+    s.saw("typed", _state(p.call("docs.edit", {"path": path, "root": root, "update": doc.get_update(before)})))
+    _write(path, _read(path).replace("line 2500 ", "line 2500 changed on disk ", 1))
+    got = p.item(sid, "update")
+    doc.apply_update(got["update"])
+    s.saw("the disk's", [got.get("disk"), _digest(str(text))])
+    s.saw("its state", _state(p.call("docs.state", {"path": path, "root": root})))
+    by = {"gatherer": "g", "channel": "c1", "via": "conformance"}
+    seen = p.call("docs.view", {"path": path, "root": root})["value"]
+    wanted = seen.replace("line 1000 ", "line 1000 an actor's ", 1)
+    put = p.call("docs.put", {"path": path, "root": root, "seen": seen, "wanted": wanted, "by": by, "how": "live"})
+    s.saw("put in live", _state(put))
+    s.saw("written", _digest(_read(path)))
+    s.saw("saved", _state(p.call("docs.save", {"path": path, "root": root})))
+    s.saw("the file", _digest(_read(path)))

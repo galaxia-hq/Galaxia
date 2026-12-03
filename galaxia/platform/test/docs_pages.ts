@@ -31,11 +31,18 @@ export function pageOf(init: Record<string, unknown>): { doc: Y.Doc; text: Y.Tex
 
 /** `f()`'s DocError, its words matching `said`. */
 export function refuses(f: () => unknown, said: RegExp | string): void {
-  assert.throws(f, (err: Error) => {
-    assert.ok(err instanceof DocError, `${err.name}: ${err.message}`);
-    assert.match(err.message, typeof said === "string" ? new RegExp(said) : said);
-    return true;
-  });
+  assert.throws(f, (err: Error) => refused(err, said));
+}
+
+/** The DocError `f()`'s promise is refused with, its words matching `said`. */
+export async function refusesLater(f: () => Promise<unknown>, said: RegExp | string): Promise<void> {
+  await assert.rejects(f, (err: Error) => refused(err, said));
+}
+
+function refused(err: Error, said: RegExp | string): true {
+  assert.ok(err instanceof DocError, `${err.name}: ${err.message}`);
+  assert.match(err.message, typeof said === "string" ? new RegExp(said) : said);
+  return true;
 }
 
 export let tmp = "";
@@ -50,8 +57,8 @@ export function write(text: string, at = file): void {
 }
 export const disk = (at = file) => fs.readFileSync(at, "utf8");
 
-export function open(cid: string, client = 1) {
-  const { room, conn } = editors.join(file, root, cid, client);
+export async function open(cid: string, client = 1) {
+  const { room, conn } = await editors.join(file, root, cid, client);
   const events = drain(conn);
   assert.equal(events[0][0], "init");
   const { doc, text } = pageOf(events[0][1]);

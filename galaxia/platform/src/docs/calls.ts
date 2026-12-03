@@ -118,8 +118,8 @@ export function answers(docs: LiveDocs, needs: DocsNeeds, agents: AgentCalls | n
     "docs.about": wrap((c, a) => (use(c), about(s(a.path), s(a.root), docs.maxBytes))),
     "docs.create": wrap((c, a) => (use(c), create(s(a.path), s(a.root), !!a.folder))),
     "docs.files": wrap((c, a) => (use(c), fileList(s(a.dir), s(a.root)))),
-    "docs.open": wrap((c, a) => {
-      const { room, conn } = use(c).join(
+    "docs.open": wrap(async (c, a) => {
+      const { room, conn } = await use(c).join(
         s(a.path),
         s(a.root),
         c.seat,
@@ -128,7 +128,7 @@ export function answers(docs: LiveDocs, needs: DocsNeeds, agents: AgentCalls | n
       );
       const leave = () => {
         try {
-          room.leave(conn);
+          void docs.leave(room, conn).catch(() => undefined); // (in its turn: after a merge of its room's, say)
         } finally {
           conn.queue.put(null);
         }
@@ -149,7 +149,9 @@ export function answers(docs: LiveDocs, needs: DocsNeeds, agents: AgentCalls | n
       );
     }),
     "docs.edit": wrap((c, a) => use(c).edit(s(a.path), s(a.root), c.seat, a.update as Uint8Array)),
-    "docs.aware": wrap((c, a) => (use(c).aware(s(a.path), s(a.root), c.seat, a.update as Uint8Array), null)),
+    "docs.aware": wrap(
+      async (c, a) => (await use(c).aware(s(a.path), s(a.root), c.seat, a.update as Uint8Array), null),
+    ),
     "docs.hold": wrap((c, a) => use(c).hold(s(a.path), s(a.root), c.seat, s(a.how))),
     "docs.state": wrap((c, a) => use(c).state(s(a.path), s(a.root))),
     "docs.view": wrap((c, a) => use(c).view(s(a.path), s(a.root), a.channel ?? null)),

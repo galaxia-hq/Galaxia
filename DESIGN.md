@@ -8486,7 +8486,7 @@ nothing: no platform of anyone's runs the bundle.
   a page's edit and a change on disk merged (`check`) and an actor's change put in -- DESIGN.md's 8,738 lines (0.9 MB)
   105 and 116 ms (the Python server 117 and 238 ms, on its watcher's thread, holding the GIL); 40,000 lines (1.5 MB) 532
   and 642 ms (Python 9.1 and 10.5 s); a file of a few hundred lines, under a millisecond. A worker would make every
-  room's operations async under a room lock (the Python's RLock): left, below.
+  room's operations async under a room lock (the Python's RLock): left, below (done since: "Afterwards").
 - **Checks**: the parity corpus (`tests/test_livedocs_parity.py`, 6 s; sorted as the Python server's own: it goes with
   it): 3,500 SequenceMatcher cases -- lists of lines and texts by code point, autojunk on and off (359 with popular
   elements), junk -- the same blocks and opcodes as difflib's; 1,929 merges -- successive versions of seven files of
@@ -8513,9 +8513,28 @@ nothing: no platform of anyone's runs the bundle.
   agent's call's kind) -- or two whose test platform's supervisor ended before it listened, passing run again; none at
   docs/ (15.4's docs.open). Typecheck, lint, format, the import rules, test_layers, test_page_build,
   test_platform_conformance.
-- **Left**: the merge in a worker thread for large files (above); docs.changes on @galaxia/turns in-process once agents/
-  is here; the in-process modules sorted docs' (test_platform_editor's in-process classes, test_platform_editor_open,
-  _view) still run against the Python server, their cases ported.
+- **Left**: the merge in a worker thread for large files (above: done since, below); docs.changes on @galaxia/turns
+  in-process once agents/ is here; the in-process modules sorted docs' (test_platform_editor's in-process classes,
+  test_platform_editor_open, _view) still run against the Python server, their cases ported.
+- **Afterwards** (2026-12-03): **a large file's merges off the event loop.** @galaxia/livedocs' operations that merge
+  or diff (a change on disk taken in, a save, a conflict settled, an actor's change put in or proposed) are Steps
+  (`asks.ts`: a generator yielding each Ask -- a three-way merge, a text's edits, two lists of lines' opcodes: strings
+  in, data out -- and given its answer; change.ts split into `edits` and `apply`); the Room's methods run them with
+  every ask answered at once, as before (the parity corpus the same, every case). docs/ runs each room's operations
+  one at a time in the order asked (docs.ts's `queued`: at once where none of its room's waits, the Python's room
+  lock), and answers their asks by `merges.ts`: at once up to INLINE_MAX (200,000 characters an ask: a change on
+  disk merged into a 66 KB file, ~5 ms), past it -- or for a room one of whose asks took over SLOW_MS (20) -- by a
+  worker_threads worker, the platform's bundle run again (`workerData` says so; main.ts runs only on the main thread),
+  started on the first such ask; a failed worker's asks answered on the loop, said on stderr. Measured: a 0.9 MB file's
+  change on disk merged held the event loop 273 ms with the merge on it, 15 ms with it in the worker (another room's
+  call answered in 15 ms); on a TypeScript platform, GET /api/home read over and over while it merges -- 0.9 MB:
+  slowest 400 ms before, 12 ms after; 1.8 MB: 1,288 ms before, 31 ms after (the merge itself 0.8 and 1.7 s from the
+  file's change, as before). A page's edit typed during its own room's merge is applied after it. Checks: the docs
+  conformance part with a_large_file (recorded from the Python server: 132 KB, merged in the worker on the TypeScript
+  platform) -- 0 differences on either server; docs_merges.test.ts (the worker's answers the same as at once, the
+  thresholds, a failed worker, the loop's stall both ways, a room's operations in order); test_platform_ts's
+  LargeMergeTest (the home read); test_livedocs_parity; the docs tests made async (65). Live with nothing: no
+  platform of anyone's runs the bundle.
 
 ### Apps: the contract (protocol 1.3)
 

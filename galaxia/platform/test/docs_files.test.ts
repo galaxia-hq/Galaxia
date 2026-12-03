@@ -225,9 +225,9 @@ describe("the calls, as the gate hands them", () => {
     one.cancel?.();
     let n = 0;
     while (!(await it1.next()).done) assert.ok(++n < 5); // cancelled: over, once what came before it is taken
-    assert.equal(editors.state(file, root).pages, 1); // and gone from the file's pages
+    assert.equal((await editors.state(file, root)).pages, 1); // and gone from the file's pages
     await two.items[Symbol.asyncIterator]().return?.(undefined); // a stream let go of: its page gone too
-    assert.equal(editors.state(file, root).pages, 0);
+    assert.equal((await editors.state(file, root)).pages, 0);
   });
 
   it("refuses an app that does not ask docs, and a file not open, in their words", async () => {

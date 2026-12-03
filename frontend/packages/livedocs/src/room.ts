@@ -34,15 +34,19 @@
 //
 // Positions are Yjs's, UTF-16 units -- the page's, JavaScript's -- where pycrdt's were UTF-8 bytes (and the Python
 // server's state converted them to UTF-16 as it answered): the same places, counted as the page counts them.
+//
+// An operation that merges or diffs is Steps too (asks.ts: `settleSteps`, `putSteps`, and base.ts's `checkSteps`,
+// `saveSteps`), its method the same run with every ask answered at once.
 import * as Y from "yjs";
-import { change } from "./change.ts";
+import { apply } from "./change.ts";
+import { changes, inline, merged as merging, opcodes, type Steps } from "./asks.ts";
 import { RoomBase } from "./base.ts";
 import { Conflict, DocError, equal, lineRanges, PUTS, putBy, TAKES, truthy } from "./conflict.ts";
-import { meets, guarded, merge } from "./merge.ts";
-import { SequenceMatcher } from "./difflib.ts";
+import { meets, guarded } from "./merge.ts";
 import { lines as splitLines, repr } from "./text.ts";
 
 export { ROOT, RoomBase, type RoomOptions } from "./base.ts";
+export { answer, answered, inline, size, type Answer, type Ask, type Steps } from "./asks.ts";
 export {
   Changing,
   Conflict,
@@ -70,6 +74,17 @@ export class Room extends RoomBase {
     theirs: string | null = null,
     mine: string | null = null,
   ): Record<string, unknown> {
+    return inline(this.settleSteps(conflict, take, text, theirs, mine));
+  }
+
+  /** `settle`, step by step (asks.ts). */
+  *settleSteps(
+    conflict: string,
+    take: string,
+    text: string | null = null,
+    theirs: string | null = null,
+    mine: string | null = null,
+  ): Steps<Record<string, unknown>> {
     const c = this.settling(conflict, take, text, theirs, mine);
     const raw = this.text.toString();
     const here = raw.slice(c.start, c.end);
@@ -79,7 +94,7 @@ export class Room extends RoomBase {
     const before = c.asked ? raw.slice(0, c.start) + c.theirs + raw.slice(c.end) : raw;
     this.conflicts.delete(c.id);
     this.take(c, take, text);
-    if (c.asked || putBy(c)) this.putDisk(before, this.text.toString()); // the lines it settles as, written
+    if (c.asked || putBy(c)) yield* this.putDiskSteps(before, this.text.toString()); // the lines it settles as, written
     this.restate();
     return this.state();
   }
@@ -178,21 +193,26 @@ export class Room extends RoomBase {
    * is merged onto it; where they meet, refused. `by`: who it is, as the app says ({gatherer, channel, ...}), kept on
    * what is held. -> {landed: lines changed, held: [conflict ids], proposed: [ids], state}. */
   put(seen: string, wanted: string, by: unknown, how: string): Record<string, unknown> {
+    return inline(this.putSteps(seen, wanted, by, how));
+  }
+
+  /** `put`, step by step (asks.ts). */
+  *putSteps(seen: string, wanted: string, by: unknown, how: string): Steps<Record<string, unknown>> {
     if (!(PUTS as readonly string[]).includes(how)) throw new DocError(`how ${repr(how)}: ${PUTS.join(", ")}`);
     if (!by || typeof by !== "object" || Array.isArray(by) || !truthy((by as Record<string, unknown>).channel))
       throw new DocError("who is changing it? (by: {channel, ...})");
     const who = by as Record<string, unknown>;
     const channel = who.channel;
-    this.check(); // the file's own change first
+    yield* this.checkSteps(); // the file's own change first
     const now = how === "propose" ? this.view(channel) : this.text.toString();
     if (now !== seen) {
-      const merged = merge(seen, now, wanted);
+      const merged = yield* merging(seen, now, wanted);
       if (merged.conflicts.length)
         throw new DocError("the file changed where you are changing it, since you read it: read it again");
       wanted = merged.text;
     }
     const doc = this.text.toString();
-    if (how === "propose") return this.propose(doc, wanted, who);
+    if (how === "propose") return yield* this.proposeSteps(doc, wanted, who);
     const lines = splitLines(doc);
     const want = splitLines(wanted);
     const guard = lineRanges(doc, this.zone as [number, number][]);
@@ -203,7 +223,7 @@ export class Room extends RoomBase {
     const out: string[] = [];
     const spots: [boolean, number, number, string, string][] = []; // [landed?, start, end line in out, base, theirs]
     let at = 0;
-    for (const [tag, i1, i2, j1, j2] of new SequenceMatcher(null, lines, want, false).getOpcodes()) {
+    for (const [tag, i1, i2, j1, j2] of yield* opcodes(lines, want)) {
       if (tag === "equal") continue;
       for (const line of lines.slice(at, i1)) out.push(line);
       const base = lines.slice(i1, i2);
@@ -223,8 +243,9 @@ export class Room extends RoomBase {
     const starts = [0];
     for (const line of out) starts.push(starts[starts.length - 1] + line.length);
     if (landed !== doc) {
+      const ops = yield* changes(doc, landed);
       const before = Y.encodeStateVector(this.doc);
-      change(this.text, landed);
+      apply(this.text, ops);
       this.send("update", { update: Y.encodeStateAsUpdate(this.doc, before), by: channel });
     }
     const gatherer = who.gatherer === undefined ? null : who.gatherer;
@@ -244,14 +265,14 @@ export class Room extends RoomBase {
       this.conflicts.set(c.id, c);
       held.push(c.id);
     }
-    if (landed !== doc) this.putDisk(doc, landed);
+    if (landed !== doc) yield* this.putDiskSteps(doc, landed);
     this.restate();
     return { landed: spots.filter((s) => s[0]).length, held, proposed: [], state: this.state() };
   }
 
   /** `wanted`, the actor's text, as its proposals: each change from the document, its lines whole -- in place of those
-   * it had (one alike to one before keeps its id). */
-  protected propose(doc: string, wanted: string, by: Record<string, unknown>): Record<string, unknown> {
+   * it had (one alike to one before keeps its id). Step by step (asks.ts). */
+  protected *proposeSteps(doc: string, wanted: string, by: Record<string, unknown>): Steps<Record<string, unknown>> {
     const channel = by.channel;
     const old = new Map<string, Conflict>();
     for (const c of this.conflicts.values())
@@ -261,7 +282,7 @@ export class Room extends RoomBase {
     const starts = [0];
     for (const line of lines) starts.push(starts[starts.length - 1] + line.length);
     const made: Conflict[] = [];
-    for (const [tag, i1, i2, j1, j2] of new SequenceMatcher(null, lines, want, false).getOpcodes()) {
+    for (const [tag, i1, i2, j1, j2] of yield* opcodes(lines, want)) {
       if (tag === "equal") continue;
       const base = lines.slice(i1, i2).join("");
       const theirs = want.slice(j1, j2).join("");

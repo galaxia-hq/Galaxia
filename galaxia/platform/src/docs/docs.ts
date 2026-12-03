@@ -9,10 +9,18 @@
 // And a folder's listing as the Editor shows it: its entries -- folders first, then files, by name -- each with whether
 // pages edit it now, whether it has changes no one saved, how many actors' proposals wait in it, the actors that
 // changed it lately (AgentAPI's `writers`) and those whose changes to it wait for the reader.
-import { Room, putBy, DocError, Changing, type Conn } from "@galaxia/livedocs/room";
+//
+// A room's operations run one at a time, in the order they were asked (`queued`: the Python's room lock, an RLock
+// held through each), each at once where none of its room's waits -- as fast as before for a small file. One that
+// merges or diffs (@galaxia/livedocs' Steps: a change on disk taken in, a save, an actor's change put in, a conflict
+// settled) has what it works out answered by merges.ts: at once where it is small, else by a worker thread -- the
+// event loop free meanwhile for every other room, call and read; its own room's next operations wait for it (a page's
+// edit typed meanwhile is applied after the merge, as the Python's waited for its lock).
+import { Room, putBy, DocError, Changing, answered, type Answer, type Conn } from "@galaxia/livedocs/room";
 import fs from "node:fs";
 import type { AgentCalls } from "../protocols/link.ts";
 import { cmpKeys, lower } from "../shared/habits.ts";
+import { Merges } from "./merges.ts";
 import {
   abspath,
   diskOf,
@@ -62,6 +70,9 @@ function latest(found: Writer[]): Writer[] {
     .map((p) => p.w);
 }
 
+/** A room's operations not ended: the last one's end, and how many (`queued`). */
+type Turn = { tail: Promise<void>; ops: number };
+
 export class LiveDocs {
   readonly rooms = new Map<string, Room>();
   /** AgentAPI, when the platform reaches it: who changed which files */
@@ -71,20 +82,64 @@ export class LiveDocs {
   /** the largest file opened (MAX_BYTES; a test's less) */
   maxBytes = MAX_BYTES;
   lingerS = LINGER;
+  /** what a room's operation works out on its way, answered at once or by a worker thread (merges.ts) */
+  readonly merges: Merges;
   #timer: ReturnType<typeof setInterval> | null = null;
+  readonly #turns = new Map<Room, Turn>();
+  /** the rooms whose last look has not ended (a large file's merge): not looked at again meanwhile */
+  readonly #looking = new Set<Room>();
 
-  constructor(o: { agents?: AgentCalls | null; now?: () => number; poll?: number | null; watch?: boolean } = {}) {
+  constructor(
+    o: { agents?: AgentCalls | null; now?: () => number; poll?: number | null; watch?: boolean; merges?: Merges } = {},
+  ) {
     this.agents = o.agents ?? null;
     this.now = o.now ?? (() => Date.now() / 1000);
     this.poll = o.poll ?? POLL;
+    this.merges = o.merges ?? new Merges();
     if (o.watch !== false) this.watch();
   }
 
   /** Each open file looked at every `poll` seconds, until `close`. */
   watch(): void {
     if (this.#timer) clearInterval(this.#timer);
-    this.#timer = setInterval(() => this.look(), this.poll * 1000);
+    this.#timer = setInterval(() => void this.look(), this.poll * 1000);
     this.#timer.unref?.();
+  }
+
+  /** `op` run on `room` once every operation asked of it before has ended -- at once where none is waiting or running
+   * (module doc) -> what it answers. */
+  queued<T>(room: Room, op: () => T | Promise<T>): Promise<T> {
+    const turn = this.#turns.get(room);
+    let got: Promise<T>;
+    if (turn === undefined) {
+      let value: T | Promise<T>;
+      try {
+        value = op();
+      } catch (err) {
+        return Promise.reject(err);
+      }
+      if (!(value instanceof Promise)) return Promise.resolve(value);
+      got = value;
+    } else got = turn.tail.then(op);
+    const kept = turn ?? { tail: Promise.resolve(), ops: 0 };
+    kept.ops += 1;
+    const done = () => {
+      kept.ops -= 1;
+      if (kept.ops === 0 && this.#turns.get(room) === kept) this.#turns.delete(room);
+    };
+    kept.tail = got.then(done, done);
+    this.#turns.set(room, kept);
+    return got;
+  }
+
+  /** How many of `room`'s operations wait, or run on (one waiting for its merge): none where each ran at once. */
+  queuedOps(room: Room): number {
+    return this.#turns.get(room)?.ops ?? 0;
+  }
+
+  /** What `room`'s operations work out on their way answered (merges.ts). */
+  private asker(room: Room): Answer {
+    return (ask) => this.merges.answer(ask, room);
   }
 
   room(file: string, root: string, create = false): Room {
@@ -110,28 +165,50 @@ export class LiveDocs {
     return room;
   }
 
-  // -- the pages'
+  // -- the pages' (each a room's operation, in its turn: `queued`)
 
-  join(file: string, root: string, cid: string, client: number, hold = "zone"): { room: Room; conn: Conn } {
+  async join(
+    file: string,
+    root: string,
+    cid: string,
+    client: number,
+    hold = "zone",
+  ): Promise<{ room: Room; conn: Conn }> {
     if (!cid) throw new DocError("a connection id, please");
     const room = this.room(file, root, true);
-    return { room, conn: room.join(cid, client, hold) };
+    return this.queued(room, () => ({ room, conn: room.join(cid, client, hold) }));
   }
 
-  hold(file: string, root: string, cid: string, how: string): Record<string, unknown> {
-    return this.room(file, root).hold(cid, how);
+  /** A page's stream of the file ended: it leaves the room. */
+  leave(room: Room, conn: Conn): Promise<void> {
+    return this.queued(room, () => room.leave(conn));
   }
 
-  state(file: string, root: string): Record<string, unknown> {
-    return this.room(file, root).state();
+  async hold(file: string, root: string, cid: string, how: string): Promise<Record<string, unknown>> {
+    const room = this.room(file, root);
+    return this.queued(room, () => room.hold(cid, how));
   }
 
-  view(file: string, root: string, channel: unknown = null): string {
-    return this.room(file, root, true).view(channel);
+  async state(file: string, root: string): Promise<Record<string, unknown>> {
+    const room = this.room(file, root);
+    return this.queued(room, () => room.state());
   }
 
-  put(file: string, root: string, seen: string, wanted: string, by: unknown, how: string): Record<string, unknown> {
-    return this.room(file, root, true).put(seen, wanted, by, how);
+  async view(file: string, root: string, channel: unknown = null): Promise<string> {
+    const room = this.room(file, root, true);
+    return this.queued(room, () => room.view(channel));
+  }
+
+  async put(
+    file: string,
+    root: string,
+    seen: string,
+    wanted: string,
+    by: unknown,
+    how: string,
+  ): Promise<Record<string, unknown>> {
+    const room = this.room(file, root, true);
+    return this.queued(room, () => answered(room.putSteps(seen, wanted, by, how), this.asker(room)));
   }
 
   /** How many actors' proposals wait in the file `real` (a real path) -- or, a folder, in the files under it -- open by
@@ -145,19 +222,22 @@ export class LiveDocs {
     return n;
   }
 
-  edit(file: string, root: string, cid: string, update: Uint8Array): Record<string, unknown> {
-    return this.room(file, root).edit(cid, update);
+  async edit(file: string, root: string, cid: string, update: Uint8Array): Promise<Record<string, unknown>> {
+    const room = this.room(file, root);
+    return this.queued(room, () => room.edit(cid, update));
   }
 
-  aware(file: string, root: string, cid: string, update: Uint8Array): void {
-    this.room(file, root).aware(cid, update);
+  async aware(file: string, root: string, cid: string, update: Uint8Array): Promise<void> {
+    const room = this.room(file, root);
+    return this.queued(room, () => room.aware(cid, update));
   }
 
-  save(file: string, root: string): Record<string, unknown> {
-    return this.room(file, root).save();
+  async save(file: string, root: string): Promise<Record<string, unknown>> {
+    const room = this.room(file, root);
+    return this.queued(room, () => answered(room.saveSteps(), this.asker(room)));
   }
 
-  settle(
+  async settle(
     file: string,
     root: string,
     conflict: string,
@@ -165,12 +245,14 @@ export class LiveDocs {
     text: string | null = null,
     theirs: string | null = null,
     mine: string | null = null,
-  ): Record<string, unknown> {
-    return this.room(file, root).settle(conflict, take, text, theirs, mine);
+  ): Promise<Record<string, unknown>> {
+    const room = this.room(file, root);
+    return this.queued(room, () => answered(room.settleSteps(conflict, take, text, theirs, mine), this.asker(room)));
   }
 
-  clearZone(file: string, root: string): Record<string, unknown> {
-    return this.room(file, root).clearZone();
+  async clearZone(file: string, root: string): Promise<Record<string, unknown>> {
+    const room = this.room(file, root);
+    return this.queued(room, () => room.clearZone());
   }
 
   /** The directory's entries -- folders first, then files, by name -- each with whether pages edit it now, whether it
@@ -270,26 +352,47 @@ export class LiveDocs {
     return out;
   }
 
-  /** Each open file looked at: its change on disk taken in; with no page left, its conflict zone cleared, and the file
-   * closed if nothing in it is unsaved, and no actor's change put in through an app waits in it. */
-  look(): void {
+  /** Each open file looked at, in its turn: its change on disk taken in; with no page left, its conflict zone cleared,
+   * and the file closed if nothing in it is unsaved, no actor's change put in through an app waits in it, and none of
+   * its operations waits. A room whose last look has not ended (its merge in the worker) is not looked at again. ->
+   * once every look has ended. */
+  look(): Promise<void> {
+    const looks: Promise<void>[] = [];
     for (const [real, room] of [...this.rooms]) {
-      try {
-        room.check();
-      } catch {
-        // the next look; the page keeps what it has
-      }
+      if (this.#looking.has(room)) continue;
+      this.#looking.add(room);
+      looks.push(
+        this.queued(room, () => this.lookAt(real, room)).finally(() => {
+          this.#looking.delete(room);
+        }),
+      );
+    }
+    return Promise.all(looks).then(() => undefined);
+  }
+
+  private lookAt(real: string, room: Room): void | Promise<void> {
+    const after = () => {
       const idle = room.idleSince === null ? null : this.now() - room.idleSince;
       if (idle !== null && idle > ZONE_GRACE && room.zone.length) room.zone = []; // its pages closed it
       const held = [...room.conflicts.values()].some((c) => putBy(c)); // an actor's, waiting for the pages
-      if (idle !== null && !room.dirty && !held && idle > this.lingerS) this.rooms.delete(real);
+      if (idle !== null && !room.dirty && !held && idle > this.lingerS && this.queuedOps(room) <= 1)
+        this.rooms.delete(real); // (<= 1: this look's own, where it waited)
+    };
+    let checked: void | Promise<void>;
+    try {
+      checked = answered(room.checkSteps(), this.asker(room));
+    } catch {
+      return after(); // the next look; the page keeps what it has
     }
+    if (checked instanceof Promise) return checked.then(after, after);
+    return after();
   }
 
-  /** No more looks, and every page's connection ended. */
+  /** No more looks, and every page's connection ended; the merges' worker let go. */
   close(): void {
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = null;
     for (const room of this.rooms.values()) for (const conn of room.conns.values()) conn.queue.put(null);
+    this.merges.close();
   }
 }

@@ -861,5 +861,147 @@
     }
    }
   ]
+ ],
+ "a_large_file": [
+  [
+   "typed",
+   {
+    "value": {
+     "dirty": true,
+     "missing": false,
+     "error": "",
+     "changed": null,
+     "saved": null,
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [
+      [
+       7,
+       15
+      ]
+     ],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "the disk's",
+   [
+    true,
+    {
+     "length": 132838,
+     "sha256": "c9f9a608374ff8a9dcef9e9308b9fcd9196f80a74a5fa1e3edf67e3d3827cada"
+    }
+   ]
+  ],
+  [
+   "its state",
+   {
+    "value": {
+     "dirty": true,
+     "missing": false,
+     "error": "",
+     "changed": "<time>",
+     "saved": null,
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [
+      [
+       7,
+       15
+      ]
+     ],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "put in live",
+   {
+    "value": {
+     "landed": 1,
+     "held": [],
+     "proposed": [],
+     "state": {
+      "dirty": true,
+      "missing": false,
+      "error": "",
+      "changed": "<time>",
+      "saved": null,
+      "pages": 1,
+      "now": "<time>",
+      "conflicts": [],
+      "hold": "zone",
+      "asking": false,
+      "zone": [
+       [
+        7,
+        15
+       ]
+      ],
+      "marks": [
+       {
+        "from": 43566,
+        "to": 43643,
+        "gatherer": "g",
+        "channel": "c1"
+       }
+      ]
+     },
+     "conflicts": []
+    }
+   }
+  ],
+  [
+   "written",
+   {
+    "length": 132841,
+    "sha256": "04654f0af9bdf4e47f3fb1034e64e0d365a5f453aefc083c34decff8da8cbf7b"
+   }
+  ],
+  [
+   "saved",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": "<time>",
+     "saved": "<time>",
+     "pages": 1,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [
+      [
+       7,
+       15
+      ]
+     ],
+     "marks": [
+      {
+       "from": 43566,
+       "to": 43643,
+       "gatherer": "g",
+       "channel": "c1"
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "the file",
+   {
+    "length": 132849,
+    "sha256": "931365319069f2e431f408d803ceda5b3f74435e8fb8fcbf70a1e23fa762e427"
+   }
+  ]
  ]
 }

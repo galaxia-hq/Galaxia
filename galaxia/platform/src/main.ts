@@ -32,6 +32,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { isMainThread } from "node:worker_threads";
 import { checkedOf } from "@galaxia/protocol";
 import { answers as appAnswers, callbacks as appCallbacks } from "./apps/calls.ts";
 import { addControlRoutes } from "./apps/control.ts";
@@ -544,7 +545,8 @@ function ensureBuilt(root: string): void {
   for (const line of (got.stdout || "").split("\n")) if (line.trim()) say(`galaxia: ${line.trim()}`);
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(import.meta.filename)) {
+// (run as the program -- not where this bundle is a worker thread's: docs/merges.ts's)
+if (isMainThread && process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(import.meta.filename)) {
   main().then(
     (code) => {
       if (code >= 0) process.exit(code);

@@ -35,8 +35,8 @@ describe("an actor's change put in", () => {
     return room.put(seen, seen.replace(old, now), by, how);
   }
 
-  it("lands live at once, in its hue and on disk, without what was not saved", () => {
-    const { room, doc } = open("p1");
+  it("lands live at once, in its hue and on disk, without what was not saved", async () => {
+    const { room, doc } = await open("p1");
     type(room, "p1", doc, 0, "# typed, not saved\n");
     const got = put(room, "x = f()", "x = f() + 1");
     assert.deepEqual([got.landed, got.held, got.proposed], [1, [], []]);
@@ -53,8 +53,8 @@ describe("an actor's change put in", () => {
     assert.equal(room.conflicts.size, 0);
   });
 
-  it("holds a live change to lines the page is editing for it", () => {
-    const { room, doc } = open("p1");
+  it("holds a live change to lines the page is editing for it", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 10"); // in the conflict zone now
     const got = put(room, "    return 10\n", "    return 100\n");
     assert.deepEqual([got.landed, (got.held as string[]).length], [0, 1]);
@@ -71,8 +71,8 @@ describe("an actor's change put in", () => {
     assert.equal(disk(), "def f():\n    return 100\n\nx = f()\n");
   });
 
-  it("changes nothing proposed until it is accepted, and the actor builds on its own", () => {
-    const { room } = open("p1");
+  it("changes nothing proposed until it is accepted, and the actor builds on its own", async () => {
+    const { room } = await open("p1");
     const was = disk();
     const got = put(room, "return 1", "return 2", "propose");
     assert.equal((got.proposed as string[]).length, 1);
@@ -95,16 +95,16 @@ describe("an actor's change put in", () => {
     assert.equal(room.conflicts.size, 0);
   });
 
-  it("does not accept a proposal over lines changed since as it was", () => {
-    const { room, doc } = open("p1");
+  it("does not accept a proposal over lines changed since as it was", async () => {
+    const { room, doc } = await open("p1");
     const c = room.conflicts.get((put(room, "return 1", "return 2", "propose").proposed as string[])[0])!;
     edit(room, "p1", doc, "return 1", "return 7");
     refuses(() => room.settle(c.id, "theirs"), "changed since it was proposed");
     room.settle(c.id, "mine");
   });
 
-  it("merges onto what changed meanwhile, and refuses where it meets", () => {
-    const { room, conn, doc, text } = open("p1");
+  it("merges onto what changed meanwhile, and refuses where it meets", async () => {
+    const { room, conn, doc, text } = await open("p1");
     let seen = room.view();
     edit(room, "p1", doc, "x = f()", "y = f()");
     room.put(seen, seen.replace("return 1", "return 5"), BY, "live");
@@ -116,8 +116,8 @@ describe("an actor's change put in", () => {
     refuses(() => room.put(seen, seen.replace("return 5", "return 9"), BY, "live"), "read it again");
   });
 
-  it("asks a page that asks about each change on disk, and puts its lines back on Reject", () => {
-    const { room } = open("p1");
+  it("asks a page that asks about each change on disk, and puts its lines back on Reject", async () => {
+    const { room } = await open("p1");
     room.hold("p1", "ask");
     assert.equal(room.state().asking, true);
     write("def f():\n    return 2\n\nx = f()\n"); // not in the zone: still asked about
@@ -140,8 +140,8 @@ describe("an actor's change put in", () => {
     refuses(() => room.hold("p1", "sometimes"), "hold 'sometimes': never, zone, ask");
   });
 
-  it("merges the zone for a page that never asks, the file's lines winning over unsaved ones", () => {
-    const { room, conn, doc, text } = open("p1");
+  it("merges the zone for a page that never asks, the file's lines winning over unsaved ones", async () => {
+    const { room, conn, doc, text } = await open("p1");
     room.hold("p1", "never");
     assert.deepEqual([room.state().hold, room.state().asking], ["never", false]);
     edit(room, "p1", doc, "return 1", "return 5");
@@ -159,10 +159,10 @@ describe("an actor's change put in", () => {
     assert.equal(text.toString(), room.text.toString()); // and sent to the page
   });
 
-  it("counts the strictest page's hold", () => {
-    const { room, doc } = open("p1");
+  it("counts the strictest page's hold", async () => {
+    const { room, doc } = await open("p1");
     room.hold("p1", "never");
-    const { conn: conn2 } = open("p2", 2);
+    const { conn: conn2 } = await open("p2", 2);
     assert.equal(room.state().hold, "zone"); // p2 opened it as the default: the zone asked about
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
@@ -183,14 +183,14 @@ describe("an actor's change put in", () => {
     const other = path.join(root, "src", "b.py");
     fs.writeFileSync(other, "y = 1\n");
     const was = disk();
-    let seen = editors.view(file, root, "c1"); // no page: opened for it
+    let seen = await editors.view(file, root, "c1"); // no page: opened for it
     assert.equal(seen, was);
-    const got = editors.put(file, root, seen, seen.replace("return 1", "return 2"), BY, "propose");
+    const got = await editors.put(file, root, seen, seen.replace("return 1", "return 2"), BY, "propose");
     assert.equal((got.proposed as string[]).length, 1);
     assert.equal(disk(), was);
-    assert.ok(editors.view(file, root, "c1").includes("return 2")); // its own, in
-    seen = editors.view(other, root, "c1");
-    editors.put(other, root, seen, "y = 2\n", BY, "propose");
+    assert.ok((await editors.view(file, root, "c1")).includes("return 2")); // its own, in
+    seen = await editors.view(other, root, "c1");
+    await editors.put(other, root, seen, "y = 2\n", BY, "propose");
     // counted in the listing, open by a page or not: a file's own, a folder's of the files in it
     const listed = Object.fromEntries(
       ((await editors.listing(root, root)).entries as Record<string, unknown>[]).map((e) => [e.name, e.proposed]),
@@ -204,21 +204,21 @@ describe("an actor's change put in", () => {
     // kept open past LINGER while it waits, no page ever having come
     const room = editors.rooms.get(file)!;
     room.idleSince = Date.now() / 1000 - 3600;
-    editors.look();
+    await editors.look();
     assert.ok(editors.rooms.has(file));
     const [c] = [...room.conflicts.values()];
-    editors.settle(file, root, c.id, "theirs"); // accepted: written to the file
+    await editors.settle(file, root, c.id, "theirs"); // accepted: written to the file
     assert.equal(disk(), was.replace("return 1", "return 2"));
     assert.equal(((await editors.listing(root, root)).entries as Record<string, unknown>[])[1].proposed, 0);
     room.idleSince = Date.now() / 1000 - 3600;
-    editors.look();
+    await editors.look();
     assert.ok(!editors.rooms.has(file)); // nothing waits: closed
     assert.ok(editors.rooms.has(fs.realpathSync(other))); // the other's still waits
     const clean = path.join(root, "src", "c.py"); // opened to be read alone: closed as one its last page left
     fs.writeFileSync(clean, "z = 1\n");
-    editors.view(clean, root);
+    await editors.view(clean, root);
     editors.rooms.get(fs.realpathSync(clean))!.idleSince = Date.now() / 1000 - 3600;
-    editors.look();
+    await editors.look();
     assert.ok(!editors.rooms.has(fs.realpathSync(clean)));
   });
 });
@@ -326,7 +326,7 @@ describe("who changed each listed file", () => {
   });
 
   it("has an actor's proposal waiting in its file and its folder", async () => {
-    const { room } = live.join(path.join(work, "src", "b.py"), "/", "p1", 1);
+    const { room } = await live.join(path.join(work, "src", "b.py"), "/", "p1", 1);
     const seen = room.view("c9");
     room.put(seen, seen.replace("x = 1", "x = 2"), { gatherer: "g", channel: "c9", via: "test" }, "propose");
     assert.deepEqual(await waiting(path.join(work, "src")), { "a.py": [], "b.py": ["c9"], "c.py": [] });
@@ -337,7 +337,7 @@ describe("who changed each listed file", () => {
   });
 
   it("has a conflict waiting from the actors that changed the file since it began", async () => {
-    const { room } = live.join(path.join(work, "src", "a.py"), "/", "p1", 1);
+    const { room } = await live.join(path.join(work, "src", "a.py"), "/", "p1", 1);
     const { Conflict } = await import("@galaxia/livedocs/room");
     const c = new Conflict(0, 1, "x", "y", { since: Date.now() / 1000 - 45, id: "k", now: Date.now() / 1000 });
     room.conflicts.set("k", c); // c2 changed it 30 s ago, c1 60 s

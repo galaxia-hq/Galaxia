@@ -1,9 +1,12 @@
 // A room's document and the file it is of (room.ts's Room is this and the settling of conflicts, an actor's change):
 // the pages that join and leave it, their edits and cursors, the conflict zone and the conflicts moved with each edit,
 // the file's change on disk merged in (`check`), the document saved (`save`) or an accepted change written onto what
-// the file has (`putDisk`). Positions are Yjs's, UTF-16 units.
+// the file has (`putDiskSteps`). Positions are Yjs's, UTF-16 units. An operation that merges is Steps too (asks.ts:
+// `checkSteps`, `saveSteps`, `putDiskSteps`), each merge and diff it needs an Ask its caller may answer elsewhere (the
+// platform's docs/: a worker thread, for a large file); its method runs it, every ask answered at once.
 import * as Y from "yjs";
-import { change } from "./change.ts";
+import { apply } from "./change.ts";
+import { changes, inline, merged as merging, type Steps } from "./asks.ts";
 import {
   Changing,
   Conflict,
@@ -15,7 +18,7 @@ import {
   type Mark,
   type Signature,
 } from "./conflict.ts";
-import { merge, type Range } from "./merge.ts";
+import type { Range } from "./merge.ts";
 import { lines as splitLines, repr } from "./text.ts";
 
 /** The document's one shared type: the file's text. */
@@ -266,6 +269,11 @@ export class RoomBase {
 
   /** Take in the file's change on disk, if it has one. */
   check(): void {
+    inline(this.checkSteps());
+  }
+
+  /** `check`, step by step (asks.ts). */
+  *checkSteps(): Steps<void> {
     const sig = this.file.signature();
     if (sig === null) {
       if (!this.missing) {
@@ -299,7 +307,7 @@ export class RoomBase {
       : hold === "never"
         ? []
         : lineRanges(mine, this.zone as [number, number][]);
-    const merged = merge(
+    const merged = yield* merging(
       this.disk,
       mine,
       text,
@@ -311,8 +319,9 @@ export class RoomBase {
       hold === "never",
     );
     if (merged.text !== mine) {
+      const ops = yield* changes(mine, merged.text);
       const before = Y.encodeStateVector(this.doc);
-      change(this.text, merged.text);
+      apply(this.text, ops);
       this.send("update", { update: Y.encodeStateAsUpdate(this.doc, before), disk: true });
     }
     for (const [start, end, was, theirs, zone] of merged.conflicts) {
@@ -339,10 +348,11 @@ export class RoomBase {
   }
 
   /** The change from `before` to `after` (the document's) written to the file, onto what it has -- the lines the pages
-   * typed and did not save left out. False, nothing written, where the change meets those: the next save writes it. */
-  protected putDisk(before: string, after: string): boolean {
+   * typed and did not save left out. False, nothing written, where the change meets those: the next save writes it.
+   * Step by step (asks.ts). */
+  protected *putDiskSteps(before: string, after: string): Steps<boolean> {
     for (let n = 0; n < 3; n++) {
-      const merged = merge(before, this.disk, after);
+      const merged = yield* merging(before, this.disk, after);
       if (merged.conflicts.length) return false;
       if (merged.text === this.disk) return true;
       const sig = this.write(merged.text);
@@ -352,17 +362,22 @@ export class RoomBase {
         this.missing = false;
         return true;
       }
-      this.check(); // changed on disk meanwhile: taken in, and again
+      yield* this.checkSteps(); // changed on disk meanwhile: taken in, and again
     }
     return false;
   }
 
   save(): Record<string, unknown> {
+    return inline(this.saveSteps());
+  }
+
+  /** `save`, step by step (asks.ts). */
+  *saveSteps(): Steps<Record<string, unknown>> {
     const shown = new Set(this.conflicts.keys());
     let text = "";
     let sig: Signature | null = null;
     for (let n = 0; n < 3; n++) {
-      this.check(); // the file's own change first, merged in
+      yield* this.checkSteps(); // the file's own change first, merged in
       for (const id of this.conflicts.keys())
         if (!shown.has(id))
           // where it was edited here too: shown, not saved over

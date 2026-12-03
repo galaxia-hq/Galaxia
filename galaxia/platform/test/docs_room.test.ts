@@ -19,6 +19,7 @@ import {
   file,
   open,
   refuses,
+  refusesLater,
   region,
   root,
   setUp,
@@ -33,15 +34,15 @@ describe("a file open for editing", () => {
   beforeEach(setUp);
   afterEach(tearDown);
 
-  it("opens as it is", () => {
-    const { room, text } = open("p1");
+  it("opens as it is", async () => {
+    const { room, text } = await open("p1");
     assert.equal(text.toString(), disk());
     assert.equal(room.dirty, false);
   });
 
-  it("sends a page's edit to the others, not to itself", () => {
-    const { room, conn: c1, doc: d1 } = open("p1", 1);
-    const { conn: c2, doc: d2, text: t2 } = open("p2", 2);
+  it("sends a page's edit to the others, not to itself", async () => {
+    const { room, conn: c1, doc: d1 } = await open("p1", 1);
+    const { conn: c2, doc: d2, text: t2 } = await open("p2", 2);
     drain(c1);
     type(room, "p1", d1, 0, "# hi\n");
     const sent = updates(c2);
@@ -52,8 +53,8 @@ describe("a file open for editing", () => {
     assert.equal(room.dirty, true);
   });
 
-  it("merges the disk's change around what was not saved", () => {
-    const { room, conn, doc, text } = open("p1");
+  it("merges the disk's change around what was not saved", async () => {
+    const { room, conn, doc, text } = await open("p1");
     type(room, "p1", doc, 0, "# typed, not saved\n");
     drain(conn);
     write("def f():\n    return 2\n\nx = f()\n"); // an actor's edit, on another line
@@ -71,8 +72,8 @@ describe("a file open for editing", () => {
     assert.equal(room.dirty, false);
   });
 
-  it("makes a conflict, not a merge, of the same lines changed on both sides", () => {
-    const { room, conn, doc } = open("p1");
+  it("makes a conflict, not a merge, of the same lines changed on both sides", async () => {
+    const { room, conn, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 10"); // typed here, not saved
     drain(conn);
     write("def f():\n    return 2\n\nx = f()\n"); // the actor's, the same line
@@ -88,8 +89,8 @@ describe("a file open for editing", () => {
     assert.equal(room.dirty, false);
   });
 
-  it("merges lines changed on one side around a conflict", () => {
-    const { room, doc } = open("p1");
+  it("merges lines changed on one side around a conflict", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 10");
     write("# top\ndef f():\n    return 2\n\nx = f()\ny = 2\n"); // a line above, the same line, a line below
     room.check();
@@ -97,8 +98,8 @@ describe("a file open for editing", () => {
     assert.equal(room.conflicts.size, 1);
   });
 
-  it("keeps both, and keeps mine", () => {
-    const { room, doc, text } = open("p1");
+  it("keeps both, and keeps mine", async () => {
+    const { room, doc, text } = await open("p1");
     type(room, "p1", doc, text.toString().length, "y = 3\n");
     write("def f():\n    return 1\n\nx = f()\nz = 9\n"); // both put a line at the end
     room.check();
@@ -116,8 +117,8 @@ describe("a file open for editing", () => {
     refuses(() => room.settle(c.id as string, "theirs"), "settled already");
   });
 
-  it("moves a conflict's lines with edits before them", () => {
-    const { room, doc } = open("p1");
+  it("moves a conflict's lines with edits before them", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "x = f()", "x = f() * 2");
     write("def f():\n    return 1\n\nx = g()\n");
     room.check();
@@ -127,8 +128,8 @@ describe("a file open for editing", () => {
     assert.equal(region(room, c), "x = f() * 3\n");
   });
 
-  it("does not save over a conflict it just found", () => {
-    const { room, doc, text } = open("p1");
+  it("does not save over a conflict it just found", async () => {
+    const { room, doc, text } = await open("p1");
     type(room, "p1", doc, text.toString().length, "y = 3\n");
     write("def f():\n    return 1\n\nx = f()\nz = 9\n"); // not looked at before the save
     refuses(() => room.save(), "Resolve the conflicts");
@@ -139,8 +140,8 @@ describe("a file open for editing", () => {
     assert.equal(disk(), "def f():\n    return 1\n\nx = f()\ny = 3\nz = 9\n");
   });
 
-  it("saves the lines of a conflict already shown", () => {
-    const { room, doc } = open("p1");
+  it("saves the lines of a conflict already shown", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 10");
     write("def f():\n    return 2\n\nx = f()\n");
     room.check();
@@ -149,8 +150,8 @@ describe("a file open for editing", () => {
     assert.equal(room.conflicts.size, 0);
   });
 
-  it("asks before a write from before a save undoes it", () => {
-    const { room, doc } = open("p1");
+  it("asks before a write from before a save undoes it", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
     write("def f():\n    return 1\n\nx = f() + 1\n"); // a script's: the file before the save, changed
@@ -160,8 +161,8 @@ describe("a file open for editing", () => {
     assert.deepEqual([region(room, c), c.theirs, c.zone], ["    return 5\n", "    return 1\n", true]);
   });
 
-  it("asks about undoing a save on purpose, then takes it", () => {
-    const { room, doc, text } = open("p1");
+  it("asks about undoing a save on purpose, then takes it", async () => {
+    const { room, doc, text } = await open("p1");
     const original = text.toString();
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
@@ -173,8 +174,8 @@ describe("a file open for editing", () => {
     assert.equal(room.dirty, false);
   });
 
-  it("merges a change after a save to other lines", () => {
-    const { room, doc } = open("p1");
+  it("merges a change after a save to other lines", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
     write("def f():\n    return 5\n\nx = f() + 1\n"); // read after the save, changed elsewhere
@@ -183,9 +184,9 @@ describe("a file open for editing", () => {
     assert.equal(room.conflicts.size, 0);
   });
 
-  it("asks about an actor rewriting lines edited here", () => {
+  it("asks about an actor rewriting lines edited here", async () => {
     // auto-saved as typed, then rewritten by an actor that read them: the lines kept, its rewrite shown
-    const { room, doc } = open("p1");
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
     edit(room, "p1", doc, "x = f()", "x = f() * 2"); // a second save, of another line
@@ -201,8 +202,8 @@ describe("a file open for editing", () => {
     ]);
   });
 
-  it("keeps in its zone what the pages changed, moved with every edit", () => {
-    const { room, doc } = open("p1");
+  it("keeps in its zone what the pages changed, moved with every edit", async () => {
+    const { room, doc } = await open("p1");
     assert.deepEqual(zone(room), []);
     edit(room, "p1", doc, "return 1", "return 1  # 😀 one");
     assert.deepEqual(zone(room), ["return 1  # 😀 one"]);
@@ -214,8 +215,8 @@ describe("a file open for editing", () => {
     assert.equal(room.zone[1][0], room.zone[1][1]);
   });
 
-  it("asks about a line in the zone changed by the actor after a save", () => {
-    const { room, doc } = open("p1");
+  it("asks about a line in the zone changed by the actor after a save", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
     room.check();
@@ -226,8 +227,8 @@ describe("a file open for editing", () => {
     assert.equal(c.zone, true);
   });
 
-  it("gives the file back the zone's lines once it is cleared", () => {
-    const { room, doc } = open("p1");
+  it("gives the file back the zone's lines once it is cleared", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
     assert.deepEqual(room.clearZone().zone, []);
@@ -237,8 +238,8 @@ describe("a file open for editing", () => {
     assert.ok(room.text.toString().includes("return 6"));
   });
 
-  it("does not count the actor's rewrite taken as the zone's", () => {
-    const { room, doc } = open("p1");
+  it("does not count the actor's rewrite taken as the zone's", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
     write("def f():\n    return 6\n\nx = f()\n");
@@ -250,10 +251,10 @@ describe("a file open for editing", () => {
     assert.deepEqual([room.conflicts.size, disk()], [0, room.text.toString()]);
   });
 
-  it("makes a second actor's change to a conflict's lines that conflict's", () => {
+  it("makes a second actor's change to a conflict's lines that conflict's", async () => {
     // two actors: the first rewrote a line edited here (a conflict); the second, reading the file, added to the
     // first's rewrite -- not merged around the line kept here: the conflict shows the file's lines as they are now
-    const { room, doc } = open("p1");
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 1  # many shapes, I suppose");
     room.save();
     write("def f():\n    return 1  # circle\n    # square\n\nx = f()\n"); // the first actor's, in its place
@@ -280,8 +281,8 @@ describe("a file open for editing", () => {
     return c;
   }
 
-  it("puts the file's lines edited in the box in place of the page's", () => {
-    const { room, conn, doc } = open("p1");
+  it("puts the file's lines edited in the box in place of the page's", async () => {
+    const { room, conn, doc } = await open("p1");
     const c = rewritten(room, doc);
     drain(conn);
     room.settle(c.id as string, "edited", "    return 6 + 1\n", "    return 6\n", "    return 5\n");
@@ -295,8 +296,8 @@ describe("a file open for editing", () => {
     assert.equal(room.conflicts.size, 1);
   });
 
-  it("refuses lines edited from what changed since", () => {
-    const { room, doc } = open("p1");
+  it("refuses lines edited from what changed since", async () => {
+    const { room, doc } = await open("p1");
     rewritten(room, doc);
     write("def f():\n    return 7\n\nx = f()\n"); // the actor again, while the box was open
     room.check();
@@ -316,8 +317,8 @@ describe("a file open for editing", () => {
     assert.equal(room.text.toString(), "def f():\n\nx = f()\n");
   });
 
-  it("keeps a conflict beside the one edited on its lines", () => {
-    const { room, doc } = open("p1");
+  it("keeps a conflict beside the one edited on its lines", async () => {
+    const { room, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 5");
     edit(room, "p1", doc, "x = f()", "x = f() * 5");
     room.save();
@@ -330,21 +331,21 @@ describe("a file open for editing", () => {
     assert.equal(room.text.toString(), "def f():\n    return 6\n    # two lines now, 😀\n\nx = f() * 5\n");
   });
 
-  it("lets its zone go once the file's last page closed it", () => {
-    const { room, conn, doc } = open("p1");
+  it("lets its zone go once the file's last page closed it", async () => {
+    const { room, conn, doc } = await open("p1");
     edit(room, "p1", doc, "return 1", "return 5");
     room.save();
     room.leave(conn);
-    editors.look();
+    await editors.look();
     assert.ok(room.zone.length); // its stream may come back: kept a moment
     room.idleSince = (room.idleSince as number) - (ZONE_GRACE + 1);
-    editors.look();
+    await editors.look();
     assert.deepEqual(room.zone, []);
   });
 
-  it("saves its own file only, and keeps its mode", () => {
+  it("saves its own file only, and keeps its mode", async () => {
     fs.chmodSync(file, 0o755);
-    const { room, conn, doc } = open("p1");
+    const { room, conn, doc } = await open("p1");
     type(room, "p1", doc, 0, "#!/bin/sh\n");
     room.save();
     assert.equal(fs.statSync(file).mode & 0o777, 0o755);
@@ -356,8 +357,8 @@ describe("a file open for editing", () => {
     );
   });
 
-  it("writes a file deleted on disk again as it saves", () => {
-    const { room, text } = open("p1");
+  it("writes a file deleted on disk again as it saves", async () => {
+    const { room, text } = await open("p1");
     fs.unlinkSync(file);
     room.check();
     assert.equal(room.missing, true);
@@ -366,47 +367,47 @@ describe("a file open for editing", () => {
     assert.equal(room.missing, false);
   });
 
-  it("takes a page's cursor with it as it goes", () => {
-    const { room, conn: c1 } = open("p1", 11);
-    const { conn: c2 } = open("p2", 22);
+  it("takes a page's cursor with it as it goes", async () => {
+    const { room, conn: c1 } = await open("p1", 11);
+    const { conn: c2 } = await open("p2", 22);
     room.aware("p1", new Uint8Array([1, 2]));
     assert.deepEqual(
       drain(c2).filter(([n]) => n === "aware"),
       [["aware", { update: new Uint8Array([1, 2]) }]],
     );
-    const { conn: c3 } = editors.join(file, root, "p3", 33); // a page that comes later is sent the others' cursors
+    const { conn: c3 } = await editors.join(file, root, "p3", 33); // one that comes later is sent the others' cursors
     const [, init] = drain(c3)[0];
     assert.deepEqual(init.aware, [new Uint8Array([1, 2])]);
     room.leave(c1);
     assert.ok(drain(c2).some(([n, v]) => n === "left" && v.client === 11));
   });
 
-  it("ends a page's old stream when it opens another", () => {
-    const { room, conn: c1 } = open("p1");
-    const { conn: again } = open("p1");
+  it("ends a page's old stream when it opens another", async () => {
+    const { room, conn: c1 } = await open("p1");
+    const { conn: again } = await open("p1");
     assert.equal(c1.queue.takeNow(), null);
     assert.equal(room.conns.get("p1"), again);
   });
 
   it("stays open after its pages go, with unsaved changes", async () => {
-    const { room, conn, doc } = open("p1");
+    const { room, conn, doc } = await open("p1");
     type(room, "p1", doc, 0, "# kept\n");
     room.leave(conn);
     const clean = path.join(root, "clean.txt");
     fs.writeFileSync(clean, "x\n");
-    const other = editors.join(clean, root, "p2", 2);
-    other.room.leave(other.conn);
+    const other = await editors.join(clean, root, "p2", 2);
+    await editors.leave(other.room, other.conn);
     editors.lingerS = 0;
     editors.poll = 0.01;
     editors.watch();
     for (let i = 0; i < 200 && editors.rooms.has(clean); i++) await new Promise((r) => setTimeout(r, 10));
     assert.equal(editors.rooms.has(clean), false);
     assert.equal(editors.rooms.has(file), true);
-    const { text } = open("p3");
+    const { text } = await open("p3");
     assert.ok(text.toString().startsWith("# kept\n"));
   });
 
-  it("refuses what cannot be opened", () => {
+  it("refuses what cannot be opened", async () => {
     fs.writeFileSync(path.join(root, "b.bin"), Buffer.from([0, 1, 2]));
     fs.writeFileSync(path.join(root, "latin.txt"), Buffer.from("café", "latin1"));
     for (const [p, said] of [
@@ -417,12 +418,12 @@ describe("a file open for editing", () => {
       [root, "not a file"],
       ["notes.py", "absolute"],
     ])
-      refuses(() => editors.join(p, root, "p", 1), said);
+      await refusesLater(() => editors.join(p, root, "p", 1), said);
     editors.maxBytes = 10;
-    refuses(() => editors.join(file, root, "p", 1), "too large");
+    await refusesLater(() => editors.join(file, root, "p", 1), "too large");
   });
 
-  it("makes a new file or folder, and the folders above it", () => {
+  it("makes a new file or folder, and the folders above it", async () => {
     let got = create(path.join(root, "new.py"), root);
     assert.deepEqual(got, { path: path.join(root, "new.py"), dir: false });
     assert.equal(fs.statSync(got.path as string).size, 0);
@@ -433,7 +434,7 @@ describe("a file open for editing", () => {
     assert.ok(fs.statSync(path.join(root, "lib", "deep")).isDirectory());
   });
 
-  it("refuses a new file where one is, or outside the root", () => {
+  it("refuses a new file where one is, or outside the root", async () => {
     for (const [p, as] of [
       [file, "already exists"],
       [path.join(root, "pkg") + "/", "a name"],
@@ -453,9 +454,9 @@ describe("a file open for editing", () => {
     assert.ok(disk()); // what was there: left as it was
   });
 
-  it("refuses a link out of the root", () => {
+  it("refuses a link out of the root", async () => {
     fs.symlinkSync("/etc/hosts", path.join(root, "hosts"));
-    refuses(() => editors.join(path.join(root, "hosts"), root, "p", 1), "not under");
+    await refusesLater(() => editors.join(path.join(root, "hosts"), root, "p", 1), "not under");
   });
 
   it("lists a folder's entries", async () => {
@@ -464,7 +465,7 @@ describe("a file open for editing", () => {
     fs.mkdirSync(path.join(root, "node_modules"));
     fs.writeFileSync(path.join(root, "a.txt"), "a");
     fs.writeFileSync(path.join(root, ".x.py.123" + TEMP), "half written");
-    const { room, doc } = open("p1");
+    const { room, doc } = await open("p1");
     type(room, "p1", doc, 0, "#");
     const got = await editors.listing(root, root);
     const entries = got.entries as Record<string, unknown>[];
