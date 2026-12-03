@@ -15,15 +15,15 @@ where the platform finds apps, in its order (a later folder's app wins its name)
     on_in(config, sources) the names of those on in a group: its gatherer.toml's `context_sources` where it says, else
                        every one whose `default` is "on" where it ran pollers (its `pollers`, or no gatherer.toml yet)
 
-Standard library only, and the settings (a group's, read by galaxia/agents/context/settings/ alone)."""
+Standard library only, and the settings (a group's, read by galaxia/agents/settings/ alone)."""
 
 import os
 import tomllib
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from galaxia.agents.context.settings import context as group_settings
-from galaxia.agents.context.settings.context import GroupSettings
+from galaxia.agents.settings import context as group_settings
+from galaxia.agents.settings.context import GroupSettings
 from galaxia.agents.model.plain import as_list, as_object, new_dict
 
 PATH_ENV = "GALAXIA_APPS_PATH"
@@ -134,7 +134,7 @@ def runnable(home: str) -> Dict[str, Source]:
 
 def group_config(group: str) -> Optional[GroupSettings]:
     """The group's settings (its gatherer.toml, where ag's home keeps it) as the settings read them for the context
-    sources (galaxia/agents/context/settings/context.py's `group_read`): None when it has none yet; one that says nothing
+    sources (galaxia/agents/settings/context.py's `group_read`): None when it has none yet; one that says nothing
     where it can't be read."""
     from galaxia.agents.context.store.paths import group_dir
     return group_settings.group_read(group_dir(group))

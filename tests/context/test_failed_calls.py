@@ -16,12 +16,12 @@ try:
 except ImportError:
     web = None
 
-from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import adaptor as codex  # noqa: E402
 from context_lines import Service  # noqa: E402
 from joined import joined  # noqa: E402
 
 if web is not None:
-    from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
+    from galaxia.agents.execution.harnesses.codex import hook as codex_ag  # noqa: E402
     from galaxia.agents.execution.model_calls import relay as hook_server  # noqa: E402
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}

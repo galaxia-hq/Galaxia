@@ -7,7 +7,7 @@ specific half of the codex harness, with `to_messages` (the way back, below).
     events = to_events(items)            # what the hook's routing sends in a `rewrite`
 
 An event is `{"type", "id", "payload", "tokens"?, "text"?}` (galaxia/agents/protocols/context.json):
-the item is the payload, as it is; what it is, codex's rules say (galaxia/agents/harnesses/codex/:
+the item is the payload, as it is; what it is, codex's rules say (galaxia/agents/execution/harnesses/codex/:
 a Part of a Kind), and the event type each Kind becomes, the adaptor
 (`HarnessAdaptor.event_types`: the standard five, and `agent_reasoning`); its id
 is codex's own, else a hash of its content; its text is what the model reads of
@@ -19,11 +19,11 @@ an encrypted blob, sent back to the model as it is, but nothing to read or count
 After codex compacts its history, it starts its input again: its preamble re-sent
 under new ids, the user messages it kept, and its summary (an encrypted
 `compaction` item; compacted on codex's own side, with a provider other than
-OpenAI's, a user message opening with galaxia.agents.harnesses.codex.transcript.LOCAL_SUMMARY), then what
+OpenAI's, a user message opening with galaxia.agents.execution.harnesses.codex.transcript.LOCAL_SUMMARY), then what
 comes after. None of that up to the summary is an event: the group holds the
 history the summary stands for, and built in its place (the hook's `compaction`).
 Nor is the compaction call's own trigger (a `compaction_trigger`, or the prompt
-its input ends with, as galaxia.agents.harnesses.codex.transcript.compaction_split finds it).
+its input ends with, as galaxia.agents.execution.harnesses.codex.transcript.compaction_split finds it).
 
 Nothing of the context manager is imported here.
 
@@ -43,11 +43,11 @@ is imported here.
 import hashlib
 import json
 from typing import Dict, List
-from galaxia.agents.harnesses import Kind
-from galaxia.agents.harnesses.codex import transcript as rules_transcript
+from galaxia.agents.execution.harnesses import Kind
+from galaxia.agents.execution.harnesses.codex import transcript as rules_transcript
 from galaxia.agents.execution.model_calls.adaptor import part_properties
 # the rules, as this module had them
-from galaxia.agents.harnesses.codex.transcript import (COMPACTED, PREAMBLE_MARKERS, TRIGGER,  # noqa: F401
+from galaxia.agents.execution.harnesses.codex.transcript import (COMPACTED, PREAMBLE_MARKERS, TRIGGER,  # noqa: F401
                                                        is_harness_context, text_of)
 import os
 from typing import Optional
@@ -56,7 +56,7 @@ from galaxia.agents.execution.model_calls.adaptor import CHANNEL, AG, CWD, Harne
 
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
                                               CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 #: Every event type to_events makes, and nothing else: the conversation's (the agent layer's catalog).
 OUTPUTS = CONVERSATION
 #: Which event type each Kind of a piece becomes (the adaptor's `event_types`): the user's words (typed commands, a
@@ -76,7 +76,7 @@ ROLE_TYPES = {role: EVENT_TYPES.get(k, CONTEXT) for role, k in rules_transcript.
 
 
 def classify(item, event_types: Dict[str, str] = EVENT_TYPES) -> str:
-    """The name of a codex item's event type: its Kind's (`galaxia.agents.harnesses.codex.transcript.kind_of`). Never raises: anything it does
+    """The name of a codex item's event type: its Kind's (`galaxia.agents.execution.harnesses.codex.transcript.kind_of`). Never raises: anything it does
     not know is CONTEXT -- carried as it is, never conversation, and always one of the types the adaptor declares."""
     return event_types.get(rules_transcript.kind_of(item), CONTEXT)
 

@@ -1,5 +1,5 @@
-"""A new harness, the platform untouched (galaxia/agents/harnesses/DESIGN.md): the platform's code names no harness -- what it knows
-of one it reads through its class (galaxia/agents/harnesses/) -- and a harness registered from outside (a toy one, here) is listed, started and
+"""A new harness, the platform untouched (galaxia/agents/execution/harnesses/DESIGN.md): the platform's code names no harness -- what it knows
+of one it reads through its class (galaxia/agents/execution/harnesses/) -- and a harness registered from outside (a toy one, here) is listed, started and
 drawn by the platform as it is, with nothing of the platform changed for it."""
 import io
 import json
@@ -15,18 +15,18 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
 
 PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
-MOVED_TO = ("galaxia/agents/knowledge", "galaxia/agents/runtime", "galaxia/agents/organization",
+MOVED_TO = ("galaxia/agents/knowledge", "galaxia/agents/execution/runtime", "galaxia/agents/organization",
             "galaxia/agents/service", "galaxia/agents/db.py", "galaxia/agents/log.py")
 NAMES = set(harnesses.HARNESSES) | {"agy"}                      # agy: Antigravity's command
 LONG = sorted(n for n in NAMES if len(n) >= 5)                    # named in any text; a short one ("pi") only whole
 LABELS = sorted({h.label for h in harnesses.HARNESSES.values() if h.label})
 IN_TEXT = re.compile(r"(?i:%s)|\b(?:%s)\b" % ("|".join(LONG), "|".join(map(re.escape, LABELS))))
 IDENT = re.compile(r"(?i)(?:^|_)(?:%s)(?:_|$)" % "|".join(sorted(NAMES - {"pi"})))   # codex_rules, _claude_status, AGY_HEAD
-#: A harness's own module named: its folder's (galaxia/agents/harnesses/<folder>/), or harness_kit's as it was.
+#: A harness's own module named: its folder's (galaxia/agents/execution/harnesses/<folder>/), or harness_kit's as it was.
 MODULE = re.compile(r"(?:harness_kit|harnesses)\.(?:%s)\b|from (?:harness_kit|galaxia\.agents\.harnesses) import [^\n#]*\b(?:%s)\b"
                     r"|from galaxia\.agents\.harnesses\.(?:%s)\b" % ("|".join(NAMES), "|".join(NAMES), "|".join(NAMES)))
 
@@ -124,7 +124,7 @@ class PlatformNamesNoHarnessTest(unittest.TestCase):
                 found += [f"{rel}:{line}: {what}" for line, what in page_names(path, whole=True)
                           if not any(f == rel and what.startswith(words) for f, words in ALLOWED)]
         self.assertEqual(found, [], "a harness's rule in the platform: put it in its harness's class, and read it "
-                                    "through a generic field (galaxia/agents/harnesses/DESIGN.md)")
+                                    "through a generic field (galaxia/agents/execution/harnesses/DESIGN.md)")
 
     def test_it_would_be_found(self):
         """The checks themselves: what the old platform had is found; what is only words about one is not."""
@@ -145,7 +145,7 @@ class PlatformNamesNoHarnessTest(unittest.TestCase):
 
 TOY_HARNESS = textwrap.dedent(r'''
     import os
-    from galaxia.agents.harnesses import Action, Harness, Kind, Part, Shape, ToolCall, ToolResult
+    from galaxia.agents.execution.harnesses import Action, Harness, Kind, Part, Shape, ToolCall, ToolResult
 
     class Toy(Harness):
         """Its messages are {say}, {ask}, {look, id} (a read) and {run, id} (a shell command), {saw, id} a result."""
@@ -210,7 +210,7 @@ TOY = textwrap.dedent(r'''
     import galaxia
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(galaxia.__file__)), "tests"))
     import chat_backend                                           # (a turn's files: Chat's backend's, its pages read here)
-    from galaxia.agents.runtime import sessions
+    from galaxia.agents.execution.runtime import sessions
     from galaxia.core import home
 
     out = {"listed": {"runnable": "toy" in sessions.HARNESSES, "available": sessions.available(),

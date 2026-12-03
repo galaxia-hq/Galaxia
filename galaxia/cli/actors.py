@@ -61,7 +61,7 @@ import urllib.error
 import urllib.request
 from typing import List, Optional
 
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 from . import config
 
 ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GALAXIA_AGENT")   # the asker's id: its harness's, else the platform's

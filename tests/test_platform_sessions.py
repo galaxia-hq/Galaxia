@@ -1,4 +1,4 @@
-"""Sessions started from the platform (galaxia/agents/runtime/sessions.py): its table, the agent it runs
+"""Sessions started from the platform (galaxia/agents/execution/runtime/sessions.py): its table, the agent it runs
 for each through ag -- here a fake ag that answers each message with a result line -- and the
 server's endpoints for them. No real agent runs."""
 import base64
@@ -21,7 +21,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import db as store  # noqa: E402
-from galaxia.agents.runtime import agents as agents_table  # noqa: E402
+from galaxia.agents.execution.runtime import agents as agents_table  # noqa: E402
 from galaxia.agents.knowledge.agents.home_reads import HolderRead  # noqa: E402
 from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
@@ -36,15 +36,15 @@ from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.organization import scopes  # noqa: E402
 from galaxia.agents.service import guide  # noqa: E402
-from galaxia.agents.runtime import actions, runner, sessions  # noqa: E402
-from galaxia.agents.runtime.drivers import terminal  # noqa: E402
+from galaxia.agents.execution.runtime import actions, runner, sessions  # noqa: E402
+from galaxia.agents.execution.runtime.drivers import terminal  # noqa: E402
 from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
 from galaxia.agents.knowledge.feed import Hub  # noqa: E402
 from galaxia.agents.api import Invalid, Refused  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.ports import Contributions, ToolServer  # noqa: E402
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.base import Box  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses.base import Box  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed  # noqa: E402

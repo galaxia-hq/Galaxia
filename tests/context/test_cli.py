@@ -16,15 +16,15 @@ import unittest
 from unittest import mock
 
 from galaxia.cli import config, main
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses import launching
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import launching
 from galaxia.agents.execution.model_calls.relays import HookServers
-from galaxia.agents.harnesses.launching import Run
+from galaxia.agents.execution.harnesses.launching import Run
 from cli_home import Home
 
 HARNESS = '''
-from galaxia.agents.harnesses.base import Named
-from galaxia.agents.harnesses.launching import Launch
+from galaxia.agents.execution.harnesses.base import Named
+from galaxia.agents.execution.harnesses.launching import Launch
 
 class Echo(Named):
     """A stand-in harness of the user's own: echoes what it would run. `launched` says it ran."""

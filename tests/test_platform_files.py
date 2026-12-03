@@ -128,7 +128,7 @@ class CallKindTest(unittest.TestCase):
 
     @staticmethod
     def read(harness, name, inp=None):
-        from galaxia.agents import harnesses
+        from galaxia.agents.execution import harnesses
         if harness == "claude":
             item = {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": name, "input": inp or {}}]}
         elif harness == "codex":

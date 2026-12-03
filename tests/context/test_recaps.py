@@ -19,8 +19,8 @@ from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import serve, Typed  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
-from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
-from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import adaptor as claude  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import hook as claude_ag  # noqa: E402
 from context_lines import Requests  # noqa: E402
 from galaxia.agents.execution.model_calls.trace import response_of  # noqa: E402
 from test_pending import sse  # noqa: E402

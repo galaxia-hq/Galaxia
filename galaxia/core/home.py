@@ -4,7 +4,7 @@ and where the agent layer reads and keeps what it does in the home. Standard lib
 what the platform keeps in the home is its own (application_layer/server/galaxia_home.py).
 
     <home>/
-      config.toml           the settings (the agent layer's: galaxia/agents/context/settings/)
+      config.toml           the settings (the agent layer's: galaxia/agents/settings/)
       groups/<group>.toml   each group's settings
       plugins/              the user's own policies and harnesses, named in the settings by file
       log.db                the log: events, their types and properties, the withdrawn (core's log service writes it)
@@ -343,7 +343,7 @@ def hook_servers() -> List[Dict[str, Any]]:
 #     logs/                what each agent's process printed (<agent>.log), and the context side's logs: each group's
 #                          worker (groups/<group>/), the hook servers', the context model's calls (llm/)
 #     bin/galaxia          the `galaxia` command as the agent layer runs it, first on each agent's PATH
-#                          (galaxia/agents/runtime/launch.py)
+#                          (galaxia/agents/execution/runtime/launch.py)
 #
 # The rest of Galaxia's home is the application's (its server's galaxia_home.py), which never opens this folder: it
 # reaches the agent layer through AgentAPI alone (tests/test_layers.py).

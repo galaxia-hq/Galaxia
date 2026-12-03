@@ -27,14 +27,14 @@ from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.cli import apps as apps_cli  # noqa: E402
-from galaxia.agents.harnesses.launching import PYLIB  # noqa: E402
+from galaxia.agents.execution.harnesses.launching import PYLIB  # noqa: E402
 from galaxia.cli.pylib import agapps  # noqa: E402
 from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.server.apps import calls as app_calls, capabilities as app_capabilities, pane  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents import log as agent_log
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia_interface.events import context_stream  # noqa: E402
 from application_layer.server.app_backend import AppError, Caller  # noqa: E402

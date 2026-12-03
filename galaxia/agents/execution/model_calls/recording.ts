@@ -1,6 +1,6 @@
 /**
  * What a plugin (pi's, opencode's: a harness whose hook runs in its own process) records of its model calls, as
- * hook.py's ProxyHook does for a proxied harness (the records' shapes: galaxia/agents/harnesses/records.py): the call
+ * hook.py's ProxyHook does for a proxied harness (the records' shapes: galaxia/agents/execution/harnesses/records.py): the call
  * (`called`), the answer's parts and its end (`answered_ag`), each through the context service's `insert`, in the
  * session's lane for records.
  */

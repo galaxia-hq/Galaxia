@@ -24,7 +24,7 @@ import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents.model.plain import is_object
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 from galaxia.agents.model import agent as kept_agents
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.organization import members as store_groups

@@ -38,10 +38,10 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     from galaxia.agents.model.ports import NoApplication
     from galaxia.agents.service import handlers as agent_side
     from galaxia.agents.organization import groups as coordination_groups
-    from galaxia.agents.runtime.part import RUNTIME
+    from galaxia.agents.execution.runtime.part import RUNTIME
     from galaxia.agents.organization import members as store_groups
     from galaxia.agents.knowledge.agents import placement
-    from galaxia.agents.runtime import actions, sessions
+    from galaxia.agents.execution.runtime import actions, sessions
     from application_layer.server.app_events import host_type
     from galaxia.agents import db as store
 
@@ -72,7 +72,7 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     placed = placement.groups_now()
     rows = 0
     from galaxia.agents.model.agent import Agent
-    from galaxia.agents.runtime import agents
+    from galaxia.agents.execution.runtime import agents
     for ch, group in placed.items():
         if agents.get(ch) is not None:
             continue

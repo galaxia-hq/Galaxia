@@ -23,10 +23,10 @@ from galaxia.agents.service import actors as coordination
 from galaxia.agents.service import listing as view_actors  # noqa: E402
 from galaxia.agents.organization import reach as crew_reach  # noqa: E402
 from application_layer.server.folders import in_groups as folders  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
-from galaxia.agents.runtime import agents as agents_table  # noqa: E402
-from galaxia.agents.runtime.part import RUNTIME  # noqa: E402
+from galaxia.agents.execution.runtime import agents as agents_table  # noqa: E402
+from galaxia.agents.execution.runtime.part import RUNTIME  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 # the homes of the groups' and the coordination's tests, borrowed: their classes are not named in this module, so their
 # own tests run in theirs only

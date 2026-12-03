@@ -13,16 +13,16 @@ application's Settings page shows and edits them through AgentAPI:
 Every write keeps the file's other lines, comments included, and is refused when the file would not
 parse, or when it changed since the page read it (`version`, a hash of its text): ConfigError -- BadSetting, where
 what was asked is not a setting ag takes. The file is read, parsed and written by the settings alone
-(galaxia/agents/context/settings/agents.py); `ag model` runs as a command of its own."""
+(galaxia/agents/settings/agents.py); `ag model` runs as a command of its own."""
 
 import os
 import subprocess
 from typing import Any, Dict, List, Optional
 
-from galaxia.agents.context import settings
-from galaxia.agents.context.settings import agents as home_settings
-from galaxia.agents.context.settings import text as settings_text
-from galaxia.agents.runtime import launch
+from galaxia.agents import settings
+from galaxia.agents.settings import agents as home_settings
+from galaxia.agents.settings import text as settings_text
+from galaxia.agents.execution.runtime import launch
 from galaxia.agents.model.agent import GroupId
 from galaxia.core import home
 
@@ -30,7 +30,7 @@ from galaxia.core import home
 LLM_ENV = (("GALAXIA_LLM_MODEL", "model"), ("GALAXIA_LLM_URL", "api_base"), ("GALAXIA_LLM_KEY", "key"))
 GROUP_NAME = home_settings.GROUP_NAME      # the group names ag takes, as its own command checks them
 
-#: The settings' one error (galaxia/agents/context/settings/errors.py): why config.toml was not written, or ag's model
+#: The settings' one error (galaxia/agents/settings/errors.py): why config.toml was not written, or ag's model
 #: not set -- the file is not as it was read, there is none yet, or ag could not be run or would not set it; and
 #: BadSetting, of those, what was asked not a setting ag takes (a policy or poller it does not have, a group's name it
 #: would not take, a text that does not parse).

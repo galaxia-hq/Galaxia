@@ -7,5 +7,5 @@ from ..base import CallsBase
 class ClaudeCalls(CallsBase):
     """Claude's calls part."""
 
-    adaptor = "galaxia.agents.harnesses.claude.adaptor:ClaudeAdaptor"
-    hook = "galaxia.agents.harnesses.claude.hook:ClaudeHook"
+    adaptor = "galaxia.agents.execution.harnesses.claude.adaptor:ClaudeAdaptor"
+    hook = "galaxia.agents.execution.harnesses.claude.hook:ClaudeHook"

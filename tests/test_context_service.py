@@ -38,7 +38,7 @@ BEFORE = os.path.join(TESTS, "context_before")
 
 
 def events(n: int, prefix: str) -> list:
-    from galaxia.agents.harnesses.codex import adaptor as codex
+    from galaxia.agents.execution.harnesses.codex import adaptor as codex
     items = []
     for k in range(1, n + 1):
         items += [{"type": "message", "role": "user", "id": f"{prefix}u{k}",
@@ -181,7 +181,7 @@ class ContextServiceTest(ServiceBase):
         self.assertTrue(got["context"])
 
     def test_the_agent_layer_asks_it_for_a_build(self):
-        from galaxia.agents.runtime import builds
+        from galaxia.agents.execution.runtime import builds
         self.run_with(lambda c: c.rewrite(group="g", events=events(2, "a"), properties={"channel": "c1"}))
         saved = homes.GALAXIA
         homes.GALAXIA = self.home

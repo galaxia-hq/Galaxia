@@ -22,10 +22,10 @@ from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
-from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
-from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import adaptor as claude  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import hook as claude_ag  # noqa: E402
 from context_lines import Requests  # noqa: E402
-from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import adaptor as codex  # noqa: E402
 from joined import joined  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import PREAMBLE, SMALL, Recording, ScriptedLLM, conversation, user  # noqa: E402

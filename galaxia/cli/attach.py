@@ -118,8 +118,8 @@ def start(harness: str, args: List[str], group: Optional[str], cwd: str) -> str:
 
 
 def detach_key() -> str:
-    """[start] detach_key, as the settings give it (galaxia/agents/context/settings/: ConfigError for another value)."""
-    from galaxia.agents.context.settings import agents as agent_settings
+    """[start] detach_key, as the settings give it (galaxia/agents/settings/: ConfigError for another value)."""
+    from galaxia.agents.settings import agents as agent_settings
     from . import config
     return agent_settings.cli(config.path())[0].detach_key
 

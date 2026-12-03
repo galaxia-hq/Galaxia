@@ -1,5 +1,5 @@
 """Codex's own record of a thread, its rollout -- followed by ag's hook, what it says recorded as events
-(galaxia.agents.harnesses.codex.facts's Rollout; ag's session_files.py, played here by followed.py) -- and what the platform makes of it: a turn over, interrupted or
+(galaxia.agents.execution.harnesses.codex.facts's Rollout; ag's session_files.py, played here by followed.py) -- and what the platform makes of it: a turn over, interrupted or
 stopped on an error where ag heard nothing; a question asked in its terminal, answered or dismissed there; one asked
 as the turn goes on; the plan a Plan-mode turn proposed, which its terminal asks whether to implement; the subagents
 and commands it left running -- and the keys that answer each from the page (answers.py), typed into the platform's
@@ -28,13 +28,13 @@ from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.agents.knowledge.state import status as view_status
-from galaxia.agents.runtime import answers, sessions  # noqa: E402
+from galaxia.agents.execution.runtime import answers, sessions  # noqa: E402
 from galaxia.agents.knowledge.state import follow  # noqa: E402
 from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
-from galaxia.agents.harnesses.codex import record as codex_rules_record
-from galaxia.agents.harnesses.codex import transcript as codex_rules_transcript
+from galaxia.agents.execution.harnesses.codex import record as codex_rules_record
+from galaxia.agents.execution.harnesses.codex import transcript as codex_rules_transcript
 from test_platform_sessions import SessionsBase  # noqa: E402
 import typed_asks  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402

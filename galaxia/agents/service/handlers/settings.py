@@ -1,6 +1,6 @@
 """Settings and identity: config, set_model, set_defaults, save_config, whoami, contribute (DESIGN.md, "AgentAPI").
 
-ag's settings are its config.toml, ag's file, read and written by the agent layer (galaxia/agents/runtime/config.py):
+ag's settings are its config.toml, ag's file, read and written by the agent layer (galaxia/agents/execution/runtime/config.py):
 read (`read`), its model set by `ag model`, run as the agent layer runs ag for its agents (`set_model`), a new
 group's defaults set and the file saved as the reader edited it (`set_defaults`, `save_text`).
 """
@@ -8,7 +8,7 @@ group's defaults set and the file saved as the reader edited it (`set_defaults`,
 import contextlib
 from typing import Any, Callable, Dict, List, Optional
 
-from galaxia.agents.runtime.config import BadSetting, ConfigError
+from galaxia.agents.execution.runtime.config import BadSetting, ConfigError
 
 from galaxia.agents.model.errors import Invalid, Refused
 from galaxia.agents.protocols.agent_api import ModelSet, Version

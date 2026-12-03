@@ -45,8 +45,8 @@ import threading
 from typing import Any, Collection, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents.model.plain import NO_OBJECT, is_list, is_object
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses import Kind
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import Kind
 from galaxia.agents.model.errors import Invalid, NotFound
 from galaxia.agents.protocols.agent_api import AppEvent, EventPage
 from galaxia.agents.model import agent as kept_agents

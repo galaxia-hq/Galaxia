@@ -7,5 +7,5 @@ from ..base import CallsBase
 class CodexCalls(CallsBase):
     """Codex's calls part."""
 
-    adaptor = "galaxia.agents.harnesses.codex.adaptor:CodexAdaptor"
-    hook = "galaxia.agents.harnesses.codex.hook:CodexHook"
+    adaptor = "galaxia.agents.execution.harnesses.codex.adaptor:CodexAdaptor"
+    hook = "galaxia.agents.execution.harnesses.codex.hook:CodexHook"

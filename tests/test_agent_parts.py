@@ -17,8 +17,8 @@ from galaxia.agents.knowledge.part import KNOWN, Known  # noqa: E402
 from galaxia.agents.organization import groups, reach  # noqa: E402
 from galaxia.agents.organization.part import ORGANIZED, Organized  # noqa: E402
 from galaxia.agents.protocols import execution, knowledge, organization  # noqa: E402
-from galaxia.agents.runtime.part import RUNTIME, Runtimes  # noqa: E402
-from galaxia.agents.runtime.registry import Sessions  # noqa: E402
+from galaxia.agents.execution.runtime.part import RUNTIME, Runtimes  # noqa: E402
+from galaxia.agents.execution.runtime.registry import Sessions  # noqa: E402
 
 
 def _members(protocol):
@@ -91,7 +91,7 @@ class InterfacesTest(unittest.TestCase):
     def test_a_patched_call_is_the_one_made(self):
         """A call is the module's own, looked up as it is made: a test that patches the module patches it here."""
         from unittest import mock
-        from galaxia.agents.runtime import sessions
+        from galaxia.agents.execution.runtime import sessions
         with mock.patch.object(sessions, "available", return_value=["x"]):
             self.assertEqual(RUNTIME.available(), ["x"])
         with mock.patch.object(sessions, "TERMINALS", False):

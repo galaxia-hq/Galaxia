@@ -25,13 +25,13 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple
 
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses.base import AT_DENY, AT_OPTION, Box
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses.base import AT_DENY, AT_OPTION, Box
 from galaxia.utils.terminal.screen import Screen
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName
 
-from galaxia.agents.runtime import actions, sessions
-from galaxia.agents.runtime.errors import NotAtBox, SessionError
+from galaxia.agents.execution.runtime import actions, sessions
+from galaxia.agents.execution.runtime.errors import NotAtBox, SessionError
 from galaxia.utils.terminal import ptys
 from galaxia.agents import db as store
 

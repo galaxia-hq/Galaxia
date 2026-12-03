@@ -19,14 +19,14 @@ from context_lines import Server, Typed  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import connection, paths  # noqa: E402
 from galaxia.utils.processes.recorded import identity  # noqa: E402
-from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
-from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.harnesses.claude.launcher import session_args  # noqa: E402
+from galaxia.agents.execution.harnesses.launching import LaunchError  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import hook as claude_ag  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.launcher import session_args  # noqa: E402
 from context_lines import Requests  # noqa: E402
 from galaxia.agents.execution.model_calls.relay import Answer  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.state import status as view_status
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 

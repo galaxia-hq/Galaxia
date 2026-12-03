@@ -16,8 +16,8 @@ from context_lines import serve  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.model.records import Typed  # noqa: E402
-from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
-from galaxia.agents.harnesses import records  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
+from galaxia.agents.execution.harnesses import records  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.knowledge.agents import agent_records
@@ -25,9 +25,9 @@ from galaxia.agents.knowledge.agents import agents as view_agents
 from galaxia.agents.knowledge.history import events as view_events
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import reads as view_reads
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
-from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
+from galaxia.agents.execution.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 
 ADAPTOR = ClaudeAdaptor()

@@ -1,7 +1,7 @@
 """A harness's description (DESIGN.md, "Step 20c": the harness one plugin, its `info`): what it is and can do, as data
 -- its name and label, its mark, whether it runs in a terminal or headless, how its terminal words a stop and its asks,
 whether Esc takes a message back, where it keeps memory, what History can save for it -- so that whoever reads a harness
-goes by these, never by probing its methods. Its plugin hands it out (galaxia/agents/harnesses/registry.py); the view
+goes by these, never by probing its methods. Its plugin hands it out (galaxia/agents/execution/harnesses/registry.py); the view
 hands it on (its `harness_info`). Standard library only."""
 
 from dataclasses import dataclass, field

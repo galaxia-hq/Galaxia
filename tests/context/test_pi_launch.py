@@ -1,11 +1,11 @@
-"""pi's launcher (galaxia/agents/harnesses/pi/launcher.py): the extension for the run, unless pi's
+"""pi's launcher (galaxia/agents/execution/harnesses/pi/launcher.py): the extension for the run, unless pi's
 settings install it."""
 
 import json
 import os
 import unittest
 
-from galaxia.agents.harnesses.pi import launcher as pi
+from galaxia.agents.execution.harnesses.pi import launcher as pi
 from cli_home import Home
 
 
@@ -14,7 +14,7 @@ class Pi(Home):
         code, out, err = self.run_ag("--dry-run", "pi", "-p", "hi")
         self.assertEqual(code, 0, err)
         self.assertIn(f"-e {pi.EXTENSION} --ag-gatherer default -p hi", out)         # the default gatherer
-        self.assertIn("GALAXIA_ADAPTOR=" + os.path.join(pi.REPO, "galaxia/agents/harnesses/pi/adaptor.ts:PiAdaptor"),
+        self.assertIn("GALAXIA_ADAPTOR=" + os.path.join(pi.REPO, "galaxia/agents/execution/harnesses/pi/adaptor.ts:PiAdaptor"),
                       out)                                                        # the adaptor ag checked
 
 

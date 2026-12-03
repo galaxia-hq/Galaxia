@@ -13,7 +13,7 @@ import os
 import subprocess
 from typing import Any, Dict
 
-from galaxia.agents.runtime import sessions
+from galaxia.agents.execution.runtime import sessions
 from galaxia.agents.model.agent import GroupId
 from galaxia.core import home
 

@@ -14,8 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.model.ask import Asked, Choice  # noqa: E402
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Harness, Invalid, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
 from galaxia.agents.model.ports import NoApplication  # noqa: E402
 from galaxia.agents.service import callers  # noqa: E402
@@ -28,7 +28,7 @@ from galaxia.agents.service import listing as view_actors
 from galaxia.agents.knowledge.agents import agents as view_agents
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.state import status as view_status
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 

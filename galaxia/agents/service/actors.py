@@ -55,7 +55,7 @@ import time
 import uuid
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 from galaxia.agents.organization import reach as reaching
 from galaxia.agents.organization.names import NamingError
 from galaxia.agents.organization.part import ORGANIZED
@@ -68,8 +68,8 @@ from galaxia.agents.model.scope import COORDINATOR_NAME, Scope
 from galaxia.agents.model import agent as kept_agents
 from galaxia.agents.protocols.execution import Execution, Runtime
 from galaxia.agents.protocols.organization import Organization
-from galaxia.agents.runtime.errors import NotAtBox
-from galaxia.agents.runtime.part import RUNTIME
+from galaxia.agents.execution.runtime.errors import NotAtBox
+from galaxia.agents.execution.runtime.part import RUNTIME
 from galaxia.core import home
 from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import Agent, DEFAULT_HARNESS, GroupId, HarnessName, Listed

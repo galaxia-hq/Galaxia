@@ -8,9 +8,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses import Action, CallKind, Kind  # noqa: E402
-from galaxia.agents.harnesses.claude.transcript import RETRY_NOTES  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses import Action, CallKind, Kind  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.transcript import RETRY_NOTES  # noqa: E402
 
 CLAUDE, CODEX = harnesses.get("claude"), harnesses.get("codex")
 
@@ -33,7 +33,7 @@ class SeparateTest(unittest.TestCase):
     #: adaptor. All else of the harnesses -- each one's facts, its class, its launch, the one launch path, the stub --
     #: is the standard library's, core's (galaxia/core: the standard library alone too), the libraries of no layer's
     #: (galaxia/utils: shell.py, screen.py, processes, which import the standard library alone), the agent layer's model
-    #: (its event types: the standard library alone), the settings' (galaxia/agents/context/settings: the standard library
+    #: (its event types: the standard library alone), the settings' (galaxia/agents/settings: the standard library
     #: and the model alone -- tests/test_settings_files.py -- which read the harnesses' sections, step 20c's phase 6) and
     #: its own alone (the launch path asks the context code, ag's, only inside functions, never as it is imported).
     CONTEXT_SIDE = ("adaptor.py", "hook.py")
@@ -54,9 +54,9 @@ class SeparateTest(unittest.TestCase):
                         [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
                     for m in mods:
                         rel = os.path.relpath(path, root)
-                        if m.startswith("galaxia.agents.harnesses") or m.split(".")[:2] in (["galaxia", "core"],
+                        if m.startswith("galaxia.agents.execution.harnesses") or m.split(".")[:2] in (["galaxia", "core"],
                                                                                               ["galaxia", "utils"]) \
-                                or m.startswith("galaxia.agents.model") or m.startswith("galaxia.agents.context.settings") \
+                                or m.startswith("galaxia.agents.model") or m.startswith("galaxia.agents.settings") \
                                 or m == "galaxia.agents.execution.model_calls.relays":
                             continue                    # (core: the standard library alone too -- the supervisor's
                             #                             client, the home's layout: the relays a launch starts
@@ -260,7 +260,7 @@ class CodexTest(unittest.TestCase):
         self.assertEqual([p.kind for p in got], [Kind.COMPACTION_REPEAT, Kind.COMPACTION_SUMMARY, Kind.USER])
 
     def test_compacted_on_its_own_side_its_summary_is_a_user_message_and_its_prompt_the_trigger(self):
-        from galaxia.agents.harnesses.codex.transcript import LOCAL_SUMMARY
+        from galaxia.agents.execution.harnesses.codex.transcript import LOCAL_SUMMARY
         summary = item("user", LOCAL_SUMMARY + " Here is the summary produced by the other language model:\nDid x.")
         got = CODEX.read([item("user", "kept"), summary, item("user", "new")])
         self.assertEqual([p.kind for p in got], [Kind.COMPACTION_REPEAT, Kind.COMPACTION_SUMMARY, Kind.USER])

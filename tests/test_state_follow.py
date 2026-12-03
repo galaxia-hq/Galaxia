@@ -22,8 +22,8 @@ from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import serve  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
-from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
-from galaxia.agents.harnesses import records  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.adaptor import ClaudeAdaptor  # noqa: E402
+from galaxia.agents.execution.harnesses import records  # noqa: E402
 from galaxia.agents.api import NotFound  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.state import StatusCode  # noqa: E402
@@ -34,7 +34,7 @@ from galaxia.agents.knowledge.state import tail  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.knowledge.state import follow
 from galaxia.agents.knowledge import feed
-from galaxia.agents.harnesses.base import Fact, Facts  # noqa: E402
+from galaxia.agents.execution.harnesses.base import Fact, Facts  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))

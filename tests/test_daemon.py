@@ -34,7 +34,7 @@ from galaxia.agents.protocols import agent_api  # noqa: E402
 from galaxia.utils import rpc  # noqa: E402
 from galaxia.agents.api import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
 from galaxia.agents.model.plain import plain, typed  # noqa: E402
-from galaxia.agents.runtime import launch  # noqa: E402
+from galaxia.agents.execution.runtime import launch  # noqa: E402
 from test_platform_sessions import FAKE_AG  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

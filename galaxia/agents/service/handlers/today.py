@@ -7,7 +7,7 @@ stage 2; the runtime's errors, which organization's are, until step 22.5 puts th
 
 import contextlib
 
-from galaxia.agents.runtime.errors import NotAtBox, SessionError
+from galaxia.agents.execution.runtime.errors import NotAtBox, SessionError
 
 from galaxia.agents.model.errors import Refused
 

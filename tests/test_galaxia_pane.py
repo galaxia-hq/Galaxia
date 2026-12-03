@@ -384,7 +384,7 @@ class PlatformTest(HomeBase):
 
     def kept_states(self, channel):
         """The statuses the group's log keeps for the agent's session, as the runtime's facts say them (its
-        `session_state` events: galaxia/agents/runtime/facts.py, written by a thread of their own)."""
+        `session_state` events: galaxia/agents/execution/runtime/facts.py, written by a thread of their own)."""
         return [p.get("status") for p in self.kept(channel, "session_state")]
 
     def kept(self, channel, kind):

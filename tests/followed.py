@@ -6,10 +6,10 @@ import sqlite3
 import time
 from datetime import datetime, timezone
 
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses.base import follow
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses.base import follow
 
-from galaxia.agents.harnesses.records import fact, session_file
+from galaxia.agents.execution.harnesses.records import fact, session_file
 
 
 def _stamp():

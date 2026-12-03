@@ -9,7 +9,7 @@ harness's metadata), and a token cost.
 Event types are the contract between the parts that make events and the policy that reads
 them. A policy declares the types it accepts (`Policy.event_types`); a harness's adaptor and a
 context source each declare the types they output, and a launch checks those against the
-policy's, refusing to run otherwise (galaxia/agents/harnesses/launching.py).
+policy's, refusing to run otherwise (galaxia/agents/execution/harnesses/launching.py).
 
 An event type also declares **properties**: named values its events carry beside the
 payload, each required or not, and identifying or not. The store keeps one column per

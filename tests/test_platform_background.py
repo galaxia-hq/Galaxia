@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from followed import Followed  # noqa: E402
-from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import log as agent_log

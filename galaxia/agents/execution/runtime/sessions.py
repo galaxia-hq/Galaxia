@@ -1,7 +1,7 @@
 """Sessions started from the page: a headless agent per session, run through ag, that the page
 sends messages to. Each is an ordinary ag session -- a channel of its group, shown like any
 other actor -- and the agent layer's own table of them, `sessions` in its database (<home>/agent_layer/agent.db:
-galaxia/agents/runtime/agents.py, its one owner, typed as the model's Agent), keeps which ones it started:
+galaxia/agents/execution/runtime/agents.py, its one owner, typed as the model's Agent), keeps which ones it started:
 
     session_id       the session's id, chosen here, which ag makes the group's channel: Claude Code's own
                      (--session-id); for a harness that picks its session's id only at its first call (codex's
@@ -100,7 +100,7 @@ A plain SHELL is no session: the Terminal app's (github.com/szeighami/galaxia-te
 
 The runtime's modules: this one keeps the table, and what is known of a session from it and from its group
 (`stored`, `holder`, `resumes`, `own_id`, `took_back`, ...); launch.py how an agent is launched (its names here too:
-`agent_env`, `contributed_args`, ...), by its harness's class (galaxia/agents/harnesses/); errors.py what the runtime
+`agent_env`, `contributed_args`, ...), by its harness's class (galaxia/agents/execution/harnesses/); errors.py what the runtime
 refuses (`SessionError`, `NotAtBox`); drivers/ what holds an agent's process -- its terminal (drivers/terminal.py) or
 headless (drivers/headless.py), each started first and launched after (drivers/later.py); and registry.py `Sessions`,
 importable from here as before.
@@ -119,12 +119,12 @@ from typing import Any, Dict, List, Optional, cast
 
 from galaxia.agents.model import ask as ask_model
 
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 from galaxia.agents.model.agent import Agent, GroupId, Listed
 from galaxia.agents.model import roles
-from galaxia.agents.runtime import agents
-from galaxia.agents.runtime.errors import NotAtBox as NotAtBox, SessionError  # the runtime's errors, by these names
-from galaxia.agents.runtime.launch import (ACTOR_VAR as ACTOR_VAR, PLATFORM_VAR as PLATFORM_VAR,
+from galaxia.agents.execution.runtime import agents
+from galaxia.agents.execution.runtime.errors import NotAtBox as NotAtBox, SessionError  # the runtime's errors, by these names
+from galaxia.agents.execution.runtime.launch import (ACTOR_VAR as ACTOR_VAR, PLATFORM_VAR as PLATFORM_VAR,
                                            PARENT_SESSION as PARENT_SESSION, actor_env as actor_env, agent_env,
                                            channel_of as channel_of, contributed_args as contributed_args, entry_env,
                                            home_command as home_command, instructions as instructions, picks_id,
@@ -134,7 +134,7 @@ from galaxia.agents.knowledge.agents import home_reads
 from galaxia.agents.knowledge.agents.home_reads import HolderRead
 from galaxia.core import home
 from galaxia.core import home as own
-from galaxia.agents.context.settings import agents as home_settings   # the settings, read anew at each call
+from galaxia.agents.settings import agents as home_settings   # the settings, read anew at each call
 from galaxia.utils.terminal import ptys
 from galaxia.agents.model.group import ALONE as ALONE  # an agent on its own's group of one
 from galaxia.agents.model.agent import DEFAULT_HARNESS, HarnessName
@@ -419,6 +419,6 @@ def __getattr__(name: str):
     """`Sessions`, the registry of the sessions started from the page (registry.py), loaded once asked: it imports this
     module, which its callers import it from."""
     if name == "Sessions":
-        from galaxia.agents.runtime.registry import Sessions
+        from galaxia.agents.execution.runtime.registry import Sessions
         return Sessions
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

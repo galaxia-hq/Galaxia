@@ -31,7 +31,7 @@ export const AG = "ag";
  * The properties (the agent layer's catalog's, its generated copy): CHANNEL, which the plugins set -- which of the
  * harness's threads an event or a read belongs to; CWD, which call_ag sets from the request's working directory.
  */
-export { CHANNEL, CWD } from "../../harnesses/event_types.gen.ts";
+export { CHANNEL, CWD } from "../harnesses/event_types.gen.ts";
 
 export interface Adaptor<M> {
 	toEvents(messages: M[]): Event[];

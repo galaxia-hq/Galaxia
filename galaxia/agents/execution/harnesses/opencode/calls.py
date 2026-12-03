@@ -7,4 +7,4 @@ from ..base import CallsBase
 class OpencodeCalls(CallsBase):
     """Opencode's calls part."""
 
-    adaptor = "galaxia/agents/harnesses/opencode/adaptor.ts:OpencodeAdaptor"
+    adaptor = "galaxia/agents/execution/harnesses/opencode/adaptor.ts:OpencodeAdaptor"

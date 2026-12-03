@@ -1,6 +1,6 @@
 """What an agent asks that an answer from the page answers, and the answer (DESIGN.md, "Step 20c": the domain) -- what
 AgentAPI's `answer` takes at its edge (its wire: the ask's id, and a choice as JSON) and the runtime answers with keys
-typed into the agent's terminal (galaxia/agents/runtime/answers.py, runner.py's `answer`). Standard library only.
+typed into the agent's terminal (galaxia/agents/execution/runtime/answers.py, runner.py's `answer`). Standard library only.
 
     Asked     what it asks: its id (what an answer names), its kind -- a question, a plan, a permission, or a DIALOG only
               its terminal's screen shows (a menu as it starts, a permission no hook reported) -- the harness whose

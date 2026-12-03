@@ -19,7 +19,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional
 
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 from galaxia.agents.model.agent import HarnessName
 #: Where a record can be saved: one directory's sessions, or every session of this user.
 TARGETS = ("dir", "user")

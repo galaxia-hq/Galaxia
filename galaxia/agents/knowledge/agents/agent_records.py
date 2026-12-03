@@ -28,8 +28,8 @@ import threading
 import time
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses import Kind
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import Kind
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
 from galaxia.core import home as paths

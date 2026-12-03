@@ -1,6 +1,6 @@
 """Making a group's manager (galaxia/agents/context/manager.py): its policy, as the group's settings name it, built
 with the context model the policies call and the token counter -- from the home's settings (GALAXIA_HOME, else
-~/.galaxia), read and written by the settings alone (galaxia/agents/context/settings/).
+~/.galaxia), read and written by the settings alone (galaxia/agents/settings/).
 
     home(root)               the home's Home, one per process; `manager(group)` its manager for a group: the context
                              service's factory, and its jobs' (`PolicyJobs`)
@@ -58,14 +58,14 @@ import sys
 import threading
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
-from galaxia.agents.context import settings
-from galaxia.agents.context.settings import context as group_settings
-from galaxia.agents.context.settings import files as settings_files
+from galaxia.agents import settings
+from galaxia.agents.settings import context as group_settings
+from galaxia.agents.settings import files as settings_files
 from galaxia.utils import imports
 
 from .store import paths
 
-TEMPLATE = '''# This home's settings, by who reads them (Galaxia's agent layer, galaxia/agents/context/settings/):
+TEMPLATE = '''# This home's settings, by who reads them (Galaxia's agent layer, galaxia/agents/settings/):
 #   [context]               the context manager: the policy a new group gets, the context model the
 #                           policies call, the user's own policies
 #   [groups]                what a new group gets besides its policy: its context sources
@@ -117,11 +117,11 @@ context_sources = ["file_activity"]     # the context sources a new group has on
 '''
 
 
-#: The settings' error (galaxia/agents/context/settings/errors.py: one for the context side, the command and the agent
+#: The settings' error (galaxia/agents/settings/errors.py: one for the context side, the command and the agent
 #: layer): a policy or a context source that cannot be resolved or built, or a group's settings that ask for something
 #: not allowed.
 ConfigError = settings.ConfigError
-#: A policy and a group's settings as the settings read them (galaxia/agents/context/settings/context.py).
+#: A policy and a group's settings as the settings read them (galaxia/agents/settings/context.py).
 PolicySpec = settings.PolicyEntry
 GroupConfig = settings.GroupSettings
 #: Writing TOML (the little we need), and a group's file: the settings' (text.py, context.py).
@@ -175,7 +175,7 @@ class Home:
         group_settings.make_config(self.config_path, TEMPLATE)
 
     def config(self) -> dict:
-        """config.toml, parsed (by the settings: galaxia/agents/context/settings/); re-read when it changes."""
+        """config.toml, parsed (by the settings: galaxia/agents/settings/); re-read when it changes."""
         self.ensure()
         return self._loaded.read()
 
@@ -577,7 +577,7 @@ def logged_error(root: str, purpose: str) -> str:
 
 
 def contract(h: Home, group: Optional[str], policy: Optional[str], pollers: List[str], none: bool = False) -> dict:
-    """What a run takes (a harness's launch checks it: galaxia/agents/harnesses/launching.py): the policy -- the group's,
+    """What a run takes (a harness's launch checks it: galaxia/agents/execution/harnesses/launching.py): the policy -- the group's,
     if it exists, else `policy` or the default -- its event types (with their properties), and the model; its pollers'
     fields, none since step 21 (a context source's events are checked against its own manifest), said empty as before.
     ConfigError: the policy is not one the home knows."""

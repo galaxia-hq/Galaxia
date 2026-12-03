@@ -22,7 +22,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple, cast
 
-from galaxia.agents import harnesses as kinds
+from galaxia.agents.execution import harnesses as kinds
 from galaxia.agents.model.agent import HarnessName
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import log as agent_log

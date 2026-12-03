@@ -166,7 +166,7 @@ class HungUpTest(ErrorsBase):
         self.assertIsNone(self.failing())
 
     def test_claude_code_has_the_message_back_only_after_the_key_that_stopped_it(self):
-        from galaxia.agents.runtime import sessions
+        from galaxia.agents.execution.runtime import sessions
         now = time.time()
         self.read(now - 5)
         self.assertFalse(sessions.took_back("g", SESSION, now - 2))             # the call not hung up on

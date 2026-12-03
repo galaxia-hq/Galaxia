@@ -19,7 +19,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
 from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
@@ -30,7 +30,7 @@ from application_layer.server import (access, app_agents, own_agents, app_catalo
 from galaxia.agents.organization import groups  # noqa: E402
 from galaxia.agents.organization import members as store_groups
 from galaxia.agents.knowledge.history import files  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.testing.home import HomeBase  # noqa: E402
 from galaxia.core.home import db_path  # noqa: E402
@@ -272,7 +272,7 @@ class TransitionalTest(unittest.TestCase):
         self.assertFalse(hasattr(here(), "insert") or hasattr(here(), "has_log") or hasattr(here(), "merged"))
 
     def test_an_agent_s_role_is_the_agent_layer_s_own_never_an_app_s(self):
-        from galaxia.agents.runtime import registry
+        from galaxia.agents.execution.runtime import registry
         from galaxia.agents.model import roles
         with self.assertRaisesRegex(ValueError, "the platform's to record"):     # (an app's own agent: the platform's)
             roles.parse(app_agents.role("files", "ab" * 8))

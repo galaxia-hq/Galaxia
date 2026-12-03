@@ -70,7 +70,7 @@ def _stop_all() -> None:
         d.close()
 
 
-#: What has the platform's agents run the stub in place of every harness (galaxia/agents/harnesses/stub/): a test's
+#: What has the platform's agents run the stub in place of every harness (galaxia/agents/execution/harnesses/stub/): a test's
 #: platform starts no real harness, nor resumes a real session -- unless the test set it to a stand-in of its own.
 STUB_ENV = "GALAXIA_STUB_HARNESS"
 

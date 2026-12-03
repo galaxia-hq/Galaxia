@@ -50,7 +50,7 @@ class LayoutTest(HomeTest):
                                          "pid": f"{h}/run/agents.pid", "log": f"{h}/logs/agents.log"})
 
     def test_the_agents_it_starts_are_told_its_home(self):
-        from galaxia.agents.runtime import sessions
+        from galaxia.agents.execution.runtime import sessions
         env = sessions.agent_env({"PATH": "/bin", "GALAXIA_HOME": "/the/user/s/other"})
         self.assertEqual(env["GALAXIA_HOME"], self.home)
 

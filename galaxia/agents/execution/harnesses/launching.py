@@ -1,5 +1,5 @@
 """How a harness is started with the context manager set up in it: the ONE launch path, for an agent the runtime starts
-(galaxia/agents/runtime/launch.py) and for `ag <harness>` in a terminal (galaxia/cli/main.py) alike.
+(galaxia/agents/execution/runtime/launch.py) and for `ag <harness>` in a terminal (galaxia/cli/main.py) alike.
 
     launch(name, run, home)       the harness `name`'s class (the registry's `instance`: a built-in one by its name, a
                                   harness of the user's own by its `class`; the stub's launcher in its place where
@@ -19,7 +19,7 @@ for the run alone.
 
 The process the harness runs as is there before its launch, so that the launch knows its id: `ag <harness>` is that
 process itself, which execs the harness once launched; the runtime starts a process that waits for its launch and
-then execs it (galaxia/agents/runtime/drivers/later.py), so that what a launch takes (a probe, a hook server's start)
+then execs it (galaxia/agents/execution/runtime/drivers/later.py), so that what a launch takes (a probe, a hook server's start)
 is not waited for before the agent's terminal is there.
 """
 
@@ -32,8 +32,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.utils import imports
 
-import galaxia.agents.context.settings as home_settings
-from galaxia.agents.context.settings import agents as agent_settings
+import galaxia.agents.settings as home_settings
+from galaxia.agents.settings import agents as agent_settings
 from galaxia.agents.model.settings import OWN_CLASS, HarnessSection
 
 from .base import Harness
@@ -41,7 +41,7 @@ from .base import Harness
 HERE = os.path.dirname(os.path.abspath(__file__))
 #: The folder that holds galaxia/ and ag/ (the checkout, or site-packages): what a launch's own processes need on
 #: their PYTHONPATH, and what a TypeScript adaptor's path and an old class path are relative to.
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))
 #: The modules an agent's own Python imports (galaxia/cli/pylib: agapps, the apps from a script), on PYTHONPATH in every
 #: session started -- after what PYTHONPATH already holds, so nothing of the agent's project is shadowed.
 PYLIB = os.path.join(REPO, "galaxia", "cli", "pylib")
@@ -121,7 +121,7 @@ def check_entry(name: str, entry: Dict[str, Any], path: str = home_settings.CONF
         there = os.path.exists(named) or os.path.exists(os.path.join(named[:-3], "__init__.py"))
         raise LaunchError(f"{path}: [harnesses.{name}] {key} = {entry[key]!r} names {named}, "
                           f"{'which is not read' if there else 'which does not exist'}: a harness's launcher and "
-                          f"adaptor are its class's (galaxia/agents/harnesses/<harness>/), found by its name; take the "
+                          f"adaptor are its class's (galaxia/agents/execution/harnesses/<harness>/), found by its name; take the "
                           f"key out (a harness of your own is named by `class = \"file.py:Class\"`)")
 
 

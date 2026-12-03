@@ -39,8 +39,8 @@ import zlib
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from galaxia.agents.model.plain import NO_OBJECT, is_object
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import registry
 from galaxia.agents.model import ask as asks, status as status_words
 from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.model.errors import NotFound

@@ -14,7 +14,7 @@
 
 Its quirks, each in its place: it refuses `--session-id` for a session it has a record of already, even one closed
 before its first call ("Session ID ... is already in use"; record.py's `record_path`, which the runtime asks before it
-starts one: galaxia/agents/runtime/sessions.py's `resumes`); it can show a menu as it starts, before its message box (a
+starts one: galaxia/agents/execution/runtime/sessions.py's `resumes`); it can show a menu as it starts, before its message box (a
 folder's access, an update: terminal.py's MENU_FOOT, `menu_shown`); a session's name (`/rename`) shows in its message
 box's top rule, which is still its box (`box`); it compacts by itself at its auto-compact window less its
 buffer, which its launch asks it and states in the hook's URL for the context manager to keep under (launcher.py's

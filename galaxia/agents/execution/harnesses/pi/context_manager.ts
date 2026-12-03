@@ -16,12 +16,12 @@
  * (galaxia/agents/execution/model_calls/reach.ts: GALAXIA_CONTEXT_SOCKET, one connection per pi process).
  */
 
-import type { Opened } from "../../protocols/context_client.ts";
-import { Context } from "../../execution/model_calls/reach.ts";
-import { type Preamble, type Requester, call_ag } from "../../execution/model_calls/call.ts";
-import { answered_ag, called } from "../../execution/model_calls/recording.ts";
-import { type Adaptor, CHANNEL } from "../../execution/model_calls/adaptor.ts";
-import { Measurements, n } from "../../execution/model_calls/measured.ts";
+import type { Opened } from "../../../protocols/context_client.ts";
+import { Context } from "../../model_calls/reach.ts";
+import { type Preamble, type Requester, call_ag } from "../../model_calls/call.ts";
+import { answered_ag, called } from "../../model_calls/recording.ts";
+import { type Adaptor, CHANNEL } from "../../model_calls/adaptor.ts";
+import { Measurements, n } from "../../model_calls/measured.ts";
 import { PiAdaptor } from "./adaptor.ts";
 
 /** pi's default compaction reserve (its settings' compaction.reserveTokens): pi compacts past window - reserve. */

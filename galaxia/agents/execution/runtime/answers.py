@@ -20,9 +20,9 @@ since the question was asked (sessions.py's `answer`).
 
 from typing import Any, Dict, List, Optional
 
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses import AnswerError  # noqa: F401 - raised by keys, expected and summary
-from galaxia.agents.harnesses.base import permission_choice, permission_summary
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import AnswerError  # noqa: F401 - raised by keys, expected and summary
+from galaxia.agents.execution.harnesses.base import permission_choice, permission_summary
 from galaxia.agents.model.ask import PERMISSION, Asked, Choice
 
 

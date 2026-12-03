@@ -25,7 +25,7 @@ from typing import Any, List, Optional
 import atexit
 import time
 
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 from galaxia.agents.protocols.agent_api import EventPage
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import log as agent_log

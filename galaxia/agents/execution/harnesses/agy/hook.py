@@ -4,7 +4,7 @@ request agy sends; its class's launch sets that up (launcher.py), and names this
 `headers` and `body` -- and returns agy's request body with the context manager's context as its `contents`, or None
 to leave the request as it is.
 
-What it decides, by Antigravity's rules (galaxia/agents/harnesses/agy/):
+What it decides, by Antigravity's rules (galaxia/agents/execution/harnesses/agy/):
 
     a model call   a POST to .../models/<model>:streamGenerateContent with `contents`; anything else: None
     the session    the conversation its system instruction names (`Conversation ID:`); a call naming none is
@@ -84,14 +84,14 @@ import sys
 import time
 from typing import Callable, Dict, Optional, Set, Tuple, Union
 from ..base import CallKind, Fact, Facts, Kind
-from galaxia.agents.harnesses.agy.transcript import answer_start, with_instructions
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses.agy.transcript import answer_start, with_instructions
+from galaxia.agents.execution.harnesses import registry
 from galaxia.agents.execution.model_calls.adaptor import load_adaptor
 from galaxia.agents.execution.model_calls.reach import Context
 from galaxia.agents.execution.model_calls.adaptor import CHANNEL, Adaptor
 from galaxia.agents.execution.model_calls.call import call_ag, preamble_of
 from galaxia.agents.execution.model_calls.hook import ProxyHook
-from galaxia.agents.harnesses.records import derived
+from galaxia.agents.execution.harnesses.records import derived
 from .adaptor import AntigravityAdaptor
 
 

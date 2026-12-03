@@ -26,7 +26,7 @@ harness's agent attached to your terminal. Every command is on one home: GALAXIA
 Every setting is in <home>/config.toml: the context manager's -- the policy a new group gets, the model the policies
 call, your own policies -- [context] and [context.model]; a new group's context sources, [groups]; how a harness
 starts, [start] and [harnesses.<name>] (a built-in harness's class found by its name -- claude, codex, antigravity,
-pi, opencode: galaxia/agents/harnesses/<folder>/ -- one of your own named by its `class`, "file.py:Class" relative to
+pi, opencode: galaxia/agents/execution/harnesses/<folder>/ -- one of your own named by its `class`, "file.py:Class" relative to
 the home); how agents run, [agents]. Each group's own: groups/<name>.toml. Where GALAXIA_STUB_HARNESS is set, the
-stub stands in for every harness (galaxia/agents/harnesses/stub/): nothing real runs.
+stub stands in for every harness (galaxia/agents/execution/harnesses/stub/): nothing real runs.
 """

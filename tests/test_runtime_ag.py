@@ -1,8 +1,8 @@
-"""Which ag the agent layer runs (galaxia/agents/runtime/launch.py's `home_command`, `own_ag`, `ag_folder`, `agent_env`):
+"""Which ag the agent layer runs (galaxia/agents/execution/runtime/launch.py's `home_command`, `own_ag`, `ag_folder`, `agent_env`):
 this Python's own -- the one its installation has, Galaxia's own (its ag/) -- whatever `ag` comes first on the PATH, and
 whatever ag's checkout the working directory or PYTHONPATH hold (the user's ~/.local/bin/ag, actor-gatherer's checkout:
 another ag): the context code it still runs as a command, and an agent's `ag`, the same one, first on its PATH, no
-other ag on its PYTHONPATH. An agent itself runs no ag: its harness's class launches it (galaxia/agents/harnesses/).
+other ag on its PYTHONPATH. An agent itself runs no ag: its harness's class launches it (galaxia/agents/execution/harnesses/).
 The daemon's own: test_daemon.py's OwnAgTest."""
 
 import contextlib
@@ -18,7 +18,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.runtime import launch, sessions  # noqa: E402
+from galaxia.agents.execution.runtime import launch, sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.core import home  # noqa: E402
 from galaxia.core import home as own  # noqa: E402

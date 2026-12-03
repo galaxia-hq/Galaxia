@@ -1,5 +1,5 @@
 """ag's settings through AgentAPI (galaxia/agents/service/handlers/settings.py): config.toml read as the agent layer
-reads it (`config`: galaxia/agents/runtime/config.py's `read`), the model ag's policies call set by the real `ag model`
+reads it (`config`: galaxia/agents/execution/runtime/config.py's `read`), the model ag's policies call set by the real `ag model`
 (`set_model`), a new gatherer's defaults and the file itself set (`set_defaults`, `save_config`), their refusals
 AgentAPI's; and the system tier's config.* that call them, as the server answers them (Settings' calls, in place of the
 page's routes)."""
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents.api import Invalid, ModelSet, Refused  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from application_layer.server import server  # noqa: E402
-from galaxia.agents.runtime import config, launch  # noqa: E402
+from galaxia.agents.execution.runtime import config, launch  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from test_platform_settings import SettingsBase  # noqa: E402
 import socket_mode  # noqa: E402

@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia.agents.model.event import Event  # noqa: E402
 from galaxia.agents.model.state import AskKind, StatusCode  # noqa: E402
 from galaxia.agents.knowledge.agents import agent_records
-from galaxia.agents.harnesses import registry  # noqa: E402 - each harness's info, handed to the reducer as the follower does
+from galaxia.agents.execution.harnesses import registry  # noqa: E402 - each harness's info, handed to the reducer as the follower does
 from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
 from session_rows import listed  # noqa: E402
 

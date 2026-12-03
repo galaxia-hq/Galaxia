@@ -12,9 +12,9 @@ import json
 from typing import Any, Callable, Dict, List, Optional
 
 from galaxia.agents.model.plain import is_list, is_object
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses import Kind, USERS
-from galaxia.agents.harnesses.base import output_of as _output
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import Kind, USERS
+from galaxia.agents.execution.harnesses.base import output_of as _output
 from galaxia.agents.model import agent as kept_agents
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log

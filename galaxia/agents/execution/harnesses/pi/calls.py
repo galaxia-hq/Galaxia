@@ -7,4 +7,4 @@ from ..base import CallsBase
 class PiCalls(CallsBase):
     """Pi's calls part."""
 
-    adaptor = "galaxia/agents/harnesses/pi/adaptor.ts:PiAdaptor"
+    adaptor = "galaxia/agents/execution/harnesses/pi/adaptor.ts:PiAdaptor"

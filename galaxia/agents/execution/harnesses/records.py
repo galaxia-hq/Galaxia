@@ -42,7 +42,7 @@ import time
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.harnesses.base import Fact, Facts
+from galaxia.agents.execution.harnesses.base import Fact, Facts
 from galaxia.agents.model.event_types import (ANSWER_ID, CALL_FAILED, FILE_TOUCHED, HARNESS, HOOK_RECORDS,  # noqa: F401
                                               MODEL_CALL, NAME, READ_ID, RECAP, REPLY_END, REPLY_PART, SESSION_FILE)
 

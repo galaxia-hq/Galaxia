@@ -74,7 +74,7 @@ class BigHomeTest(unittest.TestCase):
         user's message, a recap or a name, now and then a model call."""
         from context_lines import serve
         from context_lines import server_for
-        from galaxia.agents.harnesses import records
+        from galaxia.agents.execution.harnesses import records
         server, asks = server_for(), []
         for i in range(n):
             channel = rnd.choice(self.made["channels"])

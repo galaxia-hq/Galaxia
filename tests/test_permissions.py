@@ -19,24 +19,24 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.harnesses import AnswerError, Codex  # noqa: E402
+from galaxia.agents.execution.harnesses import AnswerError, Codex  # noqa: E402
 import typed_asks  # noqa: E402
-from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
-from galaxia.agents.harnesses.codex.terminal import approval_shown  # noqa: E402
-from galaxia.agents.harnesses.base import AT_DENY, HOOK_PATH, permission_summary  # noqa: E402
-from galaxia.agents.harnesses.claude.record import permission_asked, permission_hook_settings
-from galaxia.agents.harnesses.claude.terminal import permission_dialog_keys, permission_shown
+from galaxia.agents.execution.harnesses.claude import ClaudeCode  # noqa: E402
+from galaxia.agents.execution.harnesses.codex.terminal import approval_shown  # noqa: E402
+from galaxia.agents.execution.harnesses.base import AT_DENY, HOOK_PATH, permission_summary  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.record import permission_asked, permission_hook_settings
+from galaxia.agents.execution.harnesses.claude.terminal import permission_dialog_keys, permission_shown
 from galaxia.utils.terminal.screen import Screen  # noqa: E402
-from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
-from galaxia.agents.harnesses.claude import launcher as launch  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import hook as claude_ag  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import launcher as launch  # noqa: E402
 from galaxia.agents.execution.model_calls.relays import HookServers  # noqa: E402
 from context_lines import Requests, Typed  # noqa: E402
 from galaxia.agents.execution.model_calls.relay import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.knowledge.state import status as view_status
-from galaxia.agents.runtime import answers, sessions  # noqa: E402
-from galaxia.agents.runtime.drivers import terminal  # noqa: E402
+from galaxia.agents.execution.runtime import answers, sessions  # noqa: E402
+from galaxia.agents.execution.runtime.drivers import terminal  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from test_platform_answers import GathererBase, call  # noqa: E402
@@ -199,8 +199,8 @@ class LauncherTest(unittest.TestCase):
 
             def start(self, *args, **kwargs):
                 return SimpleNamespace(url="http://127.0.0.1:4113")
-        from galaxia.agents import harnesses
-        from galaxia.agents.harnesses.launching import Run
+        from galaxia.agents.execution import harnesses
+        from galaxia.agents.execution.harnesses.launching import Run
         claude = harnesses.get("claude")
         run = Run(["--", "hi"], ["claude"], {}, "g", "/tmp")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}     # no /c/<folder>/ in its URLs

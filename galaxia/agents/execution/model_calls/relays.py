@@ -49,7 +49,7 @@ class HookServer:
     port: int
     pid: int
     upstream: str
-    hook: str                       # the hook it runs, e.g. galaxia.agents.harnesses.codex.hook:CodexHook
+    hook: str                       # the hook it runs, e.g. galaxia.agents.execution.harnesses.codex.hook:CodexHook
     log_dir: str = ""
     options: Dict[str, str] = field(default_factory=dict)   # its --option KEY=VALUE, e.g. the adaptor
     trace_root: str = ""            # its --trace-root: every model call traced there (trace.py)
@@ -172,7 +172,7 @@ class HookServers:
         one found, else where one would start (`port`), none started; otherwise the one found or started (`start`'s
         other arguments: trace_root, thread_headers). LaunchError (`looped`, what to say) when `upstream` is itself a
         hook server ag started -- the harness pointed at one already -- or when it does not start."""
-        from galaxia.agents.harnesses.launching import LaunchError   # (the harnesses' launchers import this module)
+        from galaxia.agents.execution.harnesses.launching import LaunchError   # (the harnesses' launchers import this module)
         if dry_run:
             found = self.find(hook, upstream, log_dir, options, start.get("trace_root", ""))
             return (found.url, True) if found else (f"http://127.0.0.1:{port}", False)

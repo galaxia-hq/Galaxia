@@ -15,7 +15,7 @@ from galaxia.agents.model import agent, group, state  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.model.state import MEMORY_FIELDS, AgentState, Memory, StatusCode  # noqa: E402
 from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
-from galaxia.agents.runtime import agents as kept_agents  # noqa: E402
+from galaxia.agents.execution.runtime import agents as kept_agents  # noqa: E402
 
 #: The reducer's memory as it was kept before it was typed (a snapshot's `memory`, by these names): the same names now.
 KEPT_BEFORE = ("now", "row", "harness", "created", "events", "last_event", "event_row", "conversation", "answers", "turned",
@@ -72,8 +72,8 @@ class GroupTest(unittest.TestCase):
 class HarnessTest(unittest.TestCase):
     def test_the_store_gives_the_default_to_an_agent_nothing_recorded_a_harness_for(self):
         import sqlite3
-        from galaxia.agents import harnesses
-        from galaxia.agents.runtime import agents as kept_agents
+        from galaxia.agents.execution import harnesses
+        from galaxia.agents.execution.runtime import agents as kept_agents
         self.assertEqual((kept_agents.harness_of(None), kept_agents.harness_of(""), kept_agents.harness_of("codex")),
                          ("claude", "claude", "codex"))
         self.assertEqual(harnesses.DEFAULT, agent.DEFAULT_HARNESS)

@@ -17,10 +17,10 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import server  # noqa: E402
-from galaxia.agents.runtime import builds  # noqa: E402
+from galaxia.agents.execution.runtime import builds  # noqa: E402
 from galaxia.agents.knowledge.history import events as view_events
 from galaxia.agents.knowledge.history import reads as view_reads
-from galaxia.agents.runtime import jobs  # noqa: E402
+from galaxia.agents.execution.runtime import jobs  # noqa: E402
 from galaxia.agents.knowledge.history import files, group as group_view, parts, tasks as view_tasks  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.api import NotFound, Refused  # noqa: E402

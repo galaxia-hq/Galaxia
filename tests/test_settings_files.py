@@ -1,5 +1,5 @@
 """The home's settings read in one place (DESIGN.md, "Step 20c": settings read in one place): config.toml and each group's
-file opened by the settings package alone (galaxia/agents/context/settings/), which imports of Galaxia only the model;
+file opened by the settings package alone (galaxia/agents/settings/), which imports of Galaxia only the model;
 and every setting read as the readers read it before -- each reader as it was on origin/main before phase 6 (5b94cfc3),
 copied here as OLD_*, on the settings as they were (their sections before step 21: settings_before.py), against what
 the settings read now on the same settings as step 21's one-time home move rewrites them (settings_before.py's MOVED_*,
@@ -24,25 +24,25 @@ sys.path.insert(0, ROOT)
 from galaxia.agents.context import building as ag_home  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.cli import config as cli_config  # noqa: E402
-from galaxia.agents.context.settings import agents as agent_settings  # noqa: E402
-from galaxia.agents.context.settings import context as group_settings  # noqa: E402
+from galaxia.agents.settings import agents as agent_settings  # noqa: E402
+from galaxia.agents.settings import context as group_settings  # noqa: E402
 from galaxia.agents.context.sources import found  # noqa: E402
-from galaxia.agents.harnesses import launching  # noqa: E402
-from galaxia.agents.runtime import config as runtime_config  # noqa: E402
-from galaxia.agents.runtime import launch, sessions  # noqa: E402
+from galaxia.agents.execution.harnesses import launching  # noqa: E402
+from galaxia.agents.execution.runtime import config as runtime_config  # noqa: E402
+from galaxia.agents.execution.runtime import launch, sessions  # noqa: E402
 from galaxia.agents.organization import members as store_groups  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home  # noqa: E402
 from galaxia.core import home as core_home  # noqa: E402
 import settings_before  # noqa: E402
 
-SETTINGS = os.path.join("galaxia", "agents", "context", "settings")
+SETTINGS = os.path.join("galaxia", "agents", "settings")
 #: The files' names: a module that names one names its path (os.path.join(..., "config.toml")).
 NAMES = ("config.toml", "gatherer.toml", "harnesses.toml")
 #: Where code names a file of one of those names that is not the home's -- another program's settings, which the rule
 #: is not about -- and what it is (the list only shrinks).
 NOT_THE_HOMES = {
     # Codex's own settings, <CODEX_HOME>/config.toml (~/.codex): its provider and model, which a launch reads and passes
-    os.path.join("galaxia", "agents", "harnesses", "codex", "launcher.py"): "Codex's own config.toml, in CODEX_HOME",
+    os.path.join("galaxia", "agents", "execution", "harnesses", "codex", "launcher.py"): "Codex's own config.toml, in CODEX_HOME",
 }
 #: Where code writes a settings file without reading it, outside the settings package (the list only shrinks): none --
 #: every writer is the settings' too (the home move's one-time script is outside the repository).
@@ -96,7 +96,7 @@ class OnePlaceTest(unittest.TestCase):
             named = _named_paths(path)
             if named:
                 found[rel] = named
-        self.assertEqual(found, {}, "these open the home's settings themselves: ask galaxia/agents/context/settings/")
+        self.assertEqual(found, {}, "these open the home's settings themselves: ask galaxia/agents/settings/")
 
     def test_each_exception_is_still_there(self):
         for rel in (*NOT_THE_HOMES, *WRITES_ONLY):
@@ -940,7 +940,7 @@ class OneErrorTest(unittest.TestCase):
     nothing of the agent layer -- AgentAPI's Refused is the wire's.)"""
 
     def test_one_class(self):
-        from galaxia.agents.context import settings
+        from galaxia.agents import settings
         self.assertIs(ag_home.ConfigError, settings.ConfigError)
         self.assertIs(cli_config.ConfigError, settings.ConfigError)
         self.assertIs(runtime_config.ConfigError, settings.ConfigError)

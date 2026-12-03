@@ -3,7 +3,7 @@ own process (DESIGN.md, "The daemon"; "Steps 16-21", 3.3), so that restarting th
 and, under the supervisor, so that restarting it leaves them running too.
 
 SUPERVISED (`galaxia start`: the supervisor started it, with "client": its GALAXIA_SUPERVISOR and token): its agents'
-terminals and headless processes are the supervisor's (galaxia/agents/runtime/drivers/held.py), as are the context
+terminals and headless processes are the supervisor's (galaxia/agents/execution/runtime/drivers/held.py), as are the context
 service (galaxia/agents/context/service.py: ensured here, through the supervisor, unless it runs) and the hook servers
 its launches start. On SIGTERM it lets go of its agents -- none ended, no end recorded -- and ends; the supervisor
 starts it again, and it takes back what the supervisor held meanwhile (the registry's `reattach`: each terminal read
@@ -659,7 +659,7 @@ def build(live_updates: bool, contributions: Optional["ContributionsProvider"] =
     from galaxia.agents.service.handlers.rings import RingsHub
     from galaxia.agents.service import actors as coordination, guide
     from galaxia.agents.model.ports import NoApplication
-    from galaxia.agents.runtime import sessions
+    from galaxia.agents.execution.runtime import sessions
     from galaxia.agents.service import listing as view_actors
     from galaxia.agents.knowledge.agents import home as view_home
     from galaxia.agents.knowledge.history import reads as view_reads
@@ -691,8 +691,8 @@ def start_watching(parts: "AgentParts") -> None:
     the state follower each read of the home takes its agents' states from (knowledge/state/follow.py's Follower: should
     it not start, each read works them out itself) -- and the home's agents read once, now, so a page's first read waits
     less."""
-    from galaxia.agents.runtime import actions
-    from galaxia.agents.harnesses import registry
+    from galaxia.agents.execution.runtime import actions
+    from galaxia.agents.execution.harnesses import registry
     from galaxia.agents.knowledge.state.follow import Follower
     from galaxia.agents.knowledge import feed
     from galaxia.agents.knowledge.agents import home as view_home, home_index
@@ -720,7 +720,7 @@ def start_watching(parts: "AgentParts") -> None:
 
 def shutdown(parts: "AgentParts") -> None:
     """Everything `start_watching` started stopped, the switches it turned put back, the registry closed."""
-    from galaxia.agents.runtime import actions
+    from galaxia.agents.execution.runtime import actions
     from galaxia.agents.knowledge.agents import home_index
     for part in (parts.log_follower, parts.listener, parts.fallback, parts.coordination, parts.follower):
         if part is not None:
@@ -824,7 +824,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         for name in ("SIGTERM", "SIGINT", "SIGHUP"):
             signal.signal(getattr(signal, name), lambda signum, frame: daemon.stopping.set())
         say(f"started on {home} (agent_api {version})")
-        from galaxia.agents.harnesses import launching
+        from galaxia.agents.execution.harnesses import launching
         for problem in launching.config_problems(home):   # no agent of it starts until it is fixed
             say(f"no agent of this harness can start: {problem}")
         daemon.run()

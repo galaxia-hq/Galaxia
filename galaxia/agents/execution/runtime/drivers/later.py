@@ -1,7 +1,7 @@
 """A process that becomes an agent's harness once the platform has launched it: started first, so that the launch knows
 the process the harness will run as (its pid: the run's id in its hook's URL, the process its session is claimed for)
 and so that what a launch takes -- Claude Code's /context probe, codex's catalog, a hook server's start -- is not waited
-for before the agent's terminal is there (galaxia/agents/harnesses/launching.py). Its terminal or pipes are already the
+for before the agent's terminal is there (galaxia/agents/execution/harnesses/launching.py). Its terminal or pipes are already the
 harness's: what is typed in meanwhile waits there for it.
 
     python -I -S later.py <fd>

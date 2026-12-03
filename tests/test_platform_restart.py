@@ -149,7 +149,7 @@ class RestartTest(unittest.TestCase):
     def test_the_new_one_s_environment_is_not_an_actor_s(self):
         hooked = {"ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/g/l/1", "GALAXIA_AGENT": "a1", "CLAUDECODE": "1",
                   "GALAXIA_PLATFORM": "http://127.0.0.1:4200", "GALAXIA_STUB_HARNESS": "1"}
-        from galaxia.agents.runtime import launch           # (no ag of this Python's own put first on its PATH here)
+        from galaxia.agents.execution.runtime import launch           # (no ag of this Python's own put first on its PATH here)
         with unittest.mock.patch.dict(os.environ, hooked), unittest.mock.patch.object(launch, "own_ag", return_value=None):
             env = restart.environ()
         for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "CLAUDECODE", "GALAXIA_PLATFORM"):
@@ -162,7 +162,7 @@ class RestartTest(unittest.TestCase):
         environment and ag's commands read."""
         from galaxia.cli import actors
         from galaxia.agents.service import environment
-        from galaxia.agents.runtime import sessions
+        from galaxia.agents.execution.runtime import sessions
         from galaxia.agents.model.agent import Agent
         self.assertEqual((environment.ACTOR_VAR, environment.PLATFORM_VAR), (sessions.ACTOR_VAR, sessions.PLATFORM_VAR))
         self.assertIn(environment.ACTOR_VAR, actors.ACTOR_VARS)

@@ -1,7 +1,7 @@
 """How an agent is launched (DESIGN.md, "The agent layer": the runtime): what its harness's class is given to start it
 -- its arguments, the environment it runs in, its group and channel -- and what the application contributes to it
 (galaxia/agents/model/ports.py), as its harness takes each; the launch itself is the harness class's, through the
-one launch path (galaxia/agents/harnesses/launching.py) that `ag <harness>` takes too. Each session a row of the
+one launch path (galaxia/agents/execution/harnesses/launching.py) that `ag <harness>` takes too. Each session a row of the
 runtime's table (sessions.py).
 
     agent_env(environ), actor_env(s, env), entry_env(harness)
@@ -34,21 +34,21 @@ import threading
 from typing import Callable, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses import launching, stub
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import launching, stub
 from galaxia.agents.model.ports import EDIT
 from galaxia.agents.model.agent import Agent, HarnessName
 from galaxia.agents.model.plain import as_object
 from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR
 from galaxia.agents.model.ports import Contributions, ToolServer
-from galaxia.agents.runtime import edit_guard
-from galaxia.agents.runtime.errors import SessionError
+from galaxia.agents.execution.runtime import edit_guard
+from galaxia.agents.execution.runtime.errors import SessionError
 from galaxia.agents.organization import members as store_groups
 from galaxia.core import home
-from galaxia.agents.context.settings import agents as home_settings   # the settings, read anew at each call
+from galaxia.agents.settings import agents as home_settings   # the settings, read anew at each call
 from galaxia.utils.terminal import ptys
 from galaxia.core.home import agent_bin_folder as bin_folder
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 
 #: What tells a command an actor runs which actor runs it, and which platform delivers its messages (coordination's reach.py,
 #: `galaxia actors`): set in every session the platform starts (`actor_env`), as each harness also says (its own session's
@@ -147,7 +147,7 @@ def ag_folder() -> Optional[str]:
     path = os.path.join(folder, COMMAND)
     script = ("#!/bin/sh\n"
               "# `galaxia` as Galaxia runs it -- its own Python's -- first on its agents' PATH\n"
-              "# (galaxia/agents/runtime/launch.py's `ag_folder`); written by the agent layer.\n"
+              "# (galaxia/agents/execution/runtime/launch.py's `ag_folder`); written by the agent layer.\n"
               f"exec {shlex.join([sys.executable, *OWN_AG])} \"$@\"\n")
     try:
         with open(path, encoding="utf-8") as fh:

@@ -1,10 +1,10 @@
 """The parts stay apart.
 
-  * The harness side -- each harness's folder, `galaxia/agents/harnesses/<folder>/`, and what every harness uses, the
+  * The harness side -- each harness's folder, `galaxia/agents/execution/harnesses/<folder>/`, and what every harness uses, the
     model calls' path (galaxia/agents/execution/model_calls/, step 22.5a: ag's `integrations/tools/` once) -- reaches
     the context manager only through its service (galaxia/agents/protocols/context.json's generated clients), and the
     context manager (`ag_harness/`) knows nothing of any harness but what the harnesses' classes say of themselves.
-  * `galaxia/agents/harnesses/` holds one folder per harness, the stub's, and what they share; each harness's folder
+  * `galaxia/agents/execution/harnesses/` holds one folder per harness, the stub's, and what they share; each harness's folder
     its class (__init__.py), its plugin's parts (info.py, files.py, launcher.py, calls.py, and for one whose rules
     are here transcript.py, record.py, terminal.py: step 20c), its mark, and the
     context manager's two halves of it: for a Python harness adaptor.py (the POLICY-SPECIFIC half: to_events and
@@ -33,7 +33,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 AG_SIDE = ("ag_harness", "ag_interface", "ag_tools", "ag_policies")   # the context manager's packages (its pollers
 #                                                                         gone at step 20: context sources, apps')
 HARNESS_SIDE = ("integrations",)                     # its package, and its folder
-H_DIR = os.path.join("galaxia", "agents", "harnesses")
+H_DIR = os.path.join("galaxia", "agents", "execution", "harnesses")
 T_DIR = os.path.join("galaxia", "agents", "context")
 M_DIR = os.path.join("galaxia", "agents", "execution", "model_calls")   # the model calls' path (step 22.5a)
 HARNESSES = ("codex", "pi", "opencode", "claude", "antigravity")
@@ -214,7 +214,7 @@ class ContextManagerTest(unittest.TestCase):
         user's own policies' -- and a new group's context sources are names; no pollers."""
         import tomllib
         from galaxia.agents.context.building import TEMPLATE
-        from galaxia.agents.context.settings.context import BUILT_IN
+        from galaxia.agents.settings.context import BUILT_IN
         cfg = tomllib.loads(TEMPLATE)
         self.assertEqual(set(cfg) & {"policies", "pollers", "cli", "platform"}, set())
         self.assertIn(cfg["context"]["policy"], BUILT_IN)
@@ -248,7 +248,7 @@ class SidesTest(unittest.TestCase):
                 imported = set(python_imports(path))
                 self.assertEqual(imported & set(HARNESS_SIDE), set(), rel(path))
                 for _level, module in imports_of(path):
-                    if module.startswith("galaxia.agents.harnesses."):
+                    if module.startswith("galaxia.agents.execution.harnesses."):
                         leaf = module.split(".")[-1]
                         self.assertNotIn(leaf, ("adaptor", "hook", "launch", "launching"), f"{rel(path)} imports {module}")
 
@@ -304,8 +304,8 @@ class FoldersTest(unittest.TestCase):
         """Of a harness's folder, the tools may read its rules alone (what a harness is: its parts' modules)."""
         for path in files("integrations", ".py"):
             for _level, module in imports_of(path):
-                if module.startswith("galaxia.agents.harnesses."):
-                    rest = module[len("galaxia.agents.harnesses."):].split(".")
+                if module.startswith("galaxia.agents.execution.harnesses."):
+                    rest = module[len("galaxia.agents.execution.harnesses."):].split(".")
                     if rest[0] in FOLDER.values():
                         self.assertIn(rest[1:], [["transcript"], ["record"], ["terminal"], ["info"], ["files"]],
                                       f"{rel(path)} imports {module}")
@@ -406,10 +406,10 @@ class RoutingTest(unittest.TestCase):
                     self.assertEqual(target, part(harness, "context_manager.ts"), rel(path))
 
     def test_a_hook_server_runs_the_hook_its_harness_s_class_names(self):
-        from galaxia.agents import harnesses
+        from galaxia.agents.execution import harnesses
         for harness in ("claude", "codex", "antigravity"):
             module, _, cls = harnesses.get(harness).hook.partition(":")
-            self.assertEqual(module, f"galaxia.agents.harnesses.{FOLDER[harness]}.hook")
+            self.assertEqual(module, f"galaxia.agents.execution.harnesses.{FOLDER[harness]}.hook")
             self.assertRegex(open(part(harness, "hook.py"), encoding="utf-8").read(), rf"\nclass {cls}\(ProxyHook\)")
         for harness in ("pi", "opencode"):
             self.assertIsNone(harnesses.get(harness).hook)          # inside the harness itself: no hook server
@@ -485,11 +485,11 @@ class LaunchTest(unittest.TestCase):
             for level, module in imports_of(path):
                 top = module.split(".")[0]
                 self.assertNotIn(top, HARNESS_SIDE + AG_SIDE, f"{rel(path)} imports {module}")   # found, or run
-                if top == "galaxia" and not module.startswith(("galaxia.agents.context.settings",   # (its config.toml
+                if top == "galaxia" and not module.startswith(("galaxia.agents.settings",   # (its config.toml
                                                                       "galaxia.agents.model.settings",     # and
                                                                       "galaxia.core")):    # the home's paths: core's
-                    self.assertIn(module, ("galaxia.agents", "galaxia.agents.harnesses",            # read by the settings
-                                           "galaxia.agents.harnesses.launching",                 # alone: step 20c)
+                    self.assertIn(module, ("galaxia.agents", "galaxia.agents.execution.harnesses",            # read by the settings
+                                           "galaxia.agents.execution.harnesses.launching",                 # alone: step 20c)
                                            # `galaxia config`'s commands, in its own process (step 22.6): the
                                            # context side's settings as building.py resolves them
                                            "galaxia.agents.context.building",
@@ -501,7 +501,7 @@ class LaunchTest(unittest.TestCase):
     def test_every_harness_is_in_ag_s_default_config_by_its_name_alone(self):
         import tomllib
         from galaxia.cli import config
-        from galaxia.agents import harnesses
+        from galaxia.agents.execution import harnesses
         entries = tomllib.loads(config.template())["harnesses"]
         self.assertEqual(sorted(entries), sorted(HARNESSES))
         for harness, entry in entries.items():

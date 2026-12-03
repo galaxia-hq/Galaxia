@@ -747,12 +747,12 @@ class LoadHookTest(unittest.TestCase):
     def test_a_hook_or_a_class_built_with_the_options(self):
         if web is None:
             self.skipTest("the hook server needs aiohttp")
-        hook = hook_server.load_hook("galaxia.agents.harnesses.codex.hook:CodexHook", {"cwd": "/w"})
+        hook = hook_server.load_hook("galaxia.agents.execution.harnesses.codex.hook:CodexHook", {"cwd": "/w"})
         self.assertEqual(hook.cwd, "/w")
-        self.assertIs(hook_server.load_hook("galaxia.agents.harnesses.codex.hook:is_model_call", {}),
-                      __import__("galaxia.agents.harnesses.codex.hook", fromlist=["x"]).is_model_call)
+        self.assertIs(hook_server.load_hook("galaxia.agents.execution.harnesses.codex.hook:is_model_call", {}),
+                      __import__("galaxia.agents.execution.harnesses.codex.hook", fromlist=["x"]).is_model_call)
         with self.assertRaises(ValueError):
-            hook_server.load_hook("galaxia.agents.harnesses.codex.hook:is_model_call", {"cwd": "/w"})
+            hook_server.load_hook("galaxia.agents.execution.harnesses.codex.hook:is_model_call", {"cwd": "/w"})
 
 
 if __name__ == "__main__":

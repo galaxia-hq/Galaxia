@@ -1,7 +1,7 @@
 """For the tests: a Manager fed codex items, the way the server feeds it.
 
 The policies' tests drive a policy with codex-shaped items. The harness side
-turns them into events (`galaxia/agents/harnesses/codex/adaptor.py`), and the server resolves
+turns them into events (`galaxia/agents/execution/harnesses/codex/adaptor.py`), and the server resolves
 each event's type name to the gatherer's id -- adding a type the gatherer does
 not have -- before `Manager.insert` (galaxia/agents/context/worker). `CodexItems`
 does both, so a test can insert codex items into a real Manager:
@@ -23,7 +23,7 @@ from typing import Dict, List, Optional
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.context.interface import FORMAT, Event, EventType  # noqa: E402,F401 - FORMAT for the tests
-from galaxia.agents.harnesses.codex import adaptor as codex_format  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import adaptor as codex_format  # noqa: E402
 from galaxia.agents.context.interface.event_types import CHANNEL_PROPERTY  # noqa: E402
 from channels import ch, on  # noqa: E402
 

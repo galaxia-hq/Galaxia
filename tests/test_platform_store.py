@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from galaxia.agents.organization import kept_scopes as scopes  # noqa: E402
 from galaxia.agents.organization import merged as merges  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
-from galaxia.agents.runtime import agents as agents_table  # noqa: E402
+from galaxia.agents.execution.runtime import agents as agents_table  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -110,7 +110,7 @@ class MadeTest(StoreBase):
             self.assertFalse(store.has(conn, "merged_groups"))   # its table not made yet
 
     def test_a_table_from_before_is_given_the_columns_added_since(self):
-        from galaxia.agents.runtime import sessions
+        from galaxia.agents.execution.runtime import sessions
         os.makedirs(os.path.dirname(store.path()))            # the agent layer's own folder
         conn = sqlite3.connect(store.path())
         conn.execute(agents_table.SCHEMA[:agents_table.SCHEMA.index(",\n    kept")] + "\n)")   # the columns before `kept`
@@ -135,7 +135,7 @@ class RemadeTest(StoreBase):
     def test_a_file_made_again_at_the_same_path_is_prepared_again_whatever_its_inode_and_schema_version(self):
         """The database deleted and made again at its path, an older table in it: its columns added since are added,
         though the new file has the old one's inode (Linux gives a freed inode out again) and schema version."""
-        from galaxia.agents.runtime import sessions
+        from galaxia.agents.execution.runtime import sessions
         conn = store.write("sessions")                        # made, and known to this process as prepared
         conn.close()
         st = os.stat(store.path())

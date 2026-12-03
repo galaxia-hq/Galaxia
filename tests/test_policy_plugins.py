@@ -204,9 +204,9 @@ class PluggedPolicyTest(unittest.TestCase):
         (coordinator.md, its scope's words filled in) comes with its harness's own instructions on every run, as the
         agent layer launches it (the runtime handed service/guide.py's `instructions`), none of it the policy's; and its
         context, the policy's, opens with what every agent is told of the others, as any agent's does."""
-        from galaxia.agents import harnesses
+        from galaxia.agents.execution import harnesses
         from galaxia.agents.model.agent import COORDINATOR, Agent
-        from galaxia.agents.runtime import launch
+        from galaxia.agents.execution.runtime import launch
         from galaxia.agents.service import guide
         coordinator = Agent(id="c0ffee00-1", group="p", harness="claude", cwd=self.tmp, permission_mode="default",
                             created_at="2026-12-02T00:00:00Z", role=COORDINATOR)

@@ -6,7 +6,7 @@ half of the claude harness, with `to_messages` (the way back, below).
 
     events = to_events(messages)        # what the hook's routing sends in a `rewrite`
 
-What Claude Code's messages are is harness_kit's (galaxia/agents/harnesses/claude/): a message
+What Claude Code's messages are is harness_kit's (galaxia/agents/execution/harnesses/claude/): a message
 is split into PIECES, one per content block -- the message with that block alone --
 and each piece is read as a Part of a Kind: the user's words, the model's, its tool
 calls and their results, or one of Claude Code's own notes. Which event type each
@@ -113,11 +113,11 @@ request from caching. Nothing of the context manager is imported here.
 import hashlib
 import json
 from typing import Dict, Iterable, List, Optional, Set, Tuple
-from galaxia.agents.harnesses import Kind
-from galaxia.agents.harnesses.claude import transcript as rules_transcript
+from galaxia.agents.execution.harnesses import Kind
+from galaxia.agents.execution.harnesses.claude import transcript as rules_transcript
 from galaxia.agents.execution.model_calls.adaptor import part_properties
 # the rules, as this module had them
-from galaxia.agents.harnesses.claude.transcript import (COMPACTED, HARNESS_MARKERS, OTHERS_WROTE,  # noqa: F401
+from galaxia.agents.execution.harnesses.claude.transcript import (COMPACTED, HARNESS_MARKERS, OTHERS_WROTE,  # noqa: F401
                                                         HARNESS_TEXTS, RETRY_NOTES, RETRY_OPENINGS, SKILL,
                                                         TYPED_COMMAND, blocks_of, is_compacted_summary, is_harness_text,
                                                         pieces, text_of, typed_command, without_cache_control)
@@ -129,7 +129,7 @@ from typing import Optional
 
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
                                               CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 #: Every event type to_events makes, and nothing else: the conversation's (the agent layer's catalog).
 OUTPUTS = CONVERSATION
 #: Which event type each Kind of a piece becomes (the adaptor's `event_types`): the user's words (typed commands, a

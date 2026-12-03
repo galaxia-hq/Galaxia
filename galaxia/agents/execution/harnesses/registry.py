@@ -1,6 +1,6 @@
 """The harnesses, one plugin each, per process (DESIGN.md, "Step 20c": the harness one plugin): built from settings in
 every process that reads harnesses -- the agent service, a hook server, the context worker, the edit guard -- the
-built-in ones by name (galaxia/agents/harnesses/<folder>/: each one's class, its parts together), the user's own by its
+built-in ones by name (galaxia/agents/execution/harnesses/<folder>/: each one's class, its parts together), the user's own by its
 settings' `class` ([harnesses.<name>] class = "module:Class", or "file.py:Class" relative to the home, or
 `file` = "file.py" and `class` = "Class": launching.py's `class_spec`). There is no
 `register()`: a harness of the user's own is named in its settings, so every process that reads them finds it.

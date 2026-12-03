@@ -1,7 +1,7 @@
 """The calls of `config`, the system tier's (definition.SYSTEM; DESIGN.md, "The end": Settings, a first party app): ag's
 settings, its config.toml, as the Settings app shows and changes them -- each answered by AgentAPI, as the page's
 routes (/api/settings ..., removed with the page's own settings) answered them: the agent layer reads and writes the
-file (galaxia/agents/runtime/config.py).
+file (galaxia/agents/execution/runtime/config.py).
 
     config.read           AgentAPI's `config` (was GET /api/settings)
     config.model          AgentAPI's `set_model` (`api_base`, `key_env`: none left as they are, "" removed) -> the

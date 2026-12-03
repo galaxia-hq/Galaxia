@@ -20,8 +20,8 @@ from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.base import Box  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses.base import Box  # noqa: E402
 from galaxia.cli import actors as cli  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
 from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
@@ -33,7 +33,7 @@ from galaxia.agents.organization import reach as crew_reach
 from galaxia.agents.organization import roles, scopes
 from galaxia.agents.service import guide
 from galaxia.agents.service import watches as crew_watches
-from galaxia.agents.runtime import actions
+from galaxia.agents.execution.runtime import actions
 from galaxia.core import home
 from galaxia.agents.service import listing as view_actors  # noqa: E402
 from application_layer.server.folders import actors as folder_actors, coordinators, kept  # noqa: E402
@@ -45,7 +45,7 @@ from galaxia.agents.knowledge.agents import placement
 from galaxia.agents.knowledge.history import events as view_events
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import files  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.api import Refused, Scope  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402

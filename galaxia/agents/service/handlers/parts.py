@@ -15,7 +15,7 @@ from galaxia.agents.organization.part import ORGANIZED
 from galaxia.agents.protocols.execution import Execution, Runtime
 from galaxia.agents.protocols.knowledge import Knowledge
 from galaxia.agents.protocols.organization import Organization
-from galaxia.agents.runtime.part import RUNTIME
+from galaxia.agents.execution.runtime.part import RUNTIME
 
 if TYPE_CHECKING:
     from galaxia.agents.service.actors import Coordination

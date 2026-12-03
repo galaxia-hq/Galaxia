@@ -32,7 +32,7 @@ from galaxia.agents.knowledge.history import events as view_events
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.agents.knowledge.history import reads as view_reads
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents import db as dstore  # noqa: E402
@@ -43,7 +43,7 @@ from scripted import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user
 from test_platform_store import old_branch_rows  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
-from galaxia.agents.harnesses import records  # noqa: E402
+from galaxia.agents.execution.harnesses import records  # noqa: E402
 
 
 class HomeBase(unittest.TestCase):
@@ -565,7 +565,7 @@ class PageTest(HomeBase):
         self.assertEqual(text.count("</script>"), server.page({}).count("</script>"))
 
     def test_each_harness_as_harness_kit_describes_it_and_the_page_names_none(self):
-        from galaxia.agents import harnesses
+        from galaxia.agents.execution import harnesses
         info = view_home.home(sessions.stored())["harness_info"]
         self.assertEqual(set(info), set(harnesses.HARNESSES))
         self.assertEqual(info["codex"]["label"], "Codex")

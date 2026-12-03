@@ -15,7 +15,7 @@ from context_lines import serve
 from context_lines import server_for
 from galaxia.agents.context.store import paths
 from galaxia.agents.context.interface import LLM
-from galaxia.agents.harnesses.codex import adaptor as codex
+from galaxia.agents.execution.harnesses.codex import adaptor as codex
 
 DEV = {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "instructions"}]}
 

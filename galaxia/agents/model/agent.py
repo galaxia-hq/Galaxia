@@ -2,7 +2,7 @@
 id, its group, its harness, its folder on disk, its role (the agent layer's own: a coordinator, or none), how it is
 driven, and the variables its environment names it by. An app's own agent is no role: the platform's app host records
 whom an app's instance was started for (DESIGN.md, "Step 20c", "Attachments: the platform's"). The store keeps one
-per agent it started (galaxia/agents/runtime/agents.py). Standard library only.
+per agent it started (galaxia/agents/execution/runtime/agents.py). Standard library only.
 
 An agent's GROUP is what it shares context with. In the home's one database it is the log's record of it, the latest
 `group` event of its channel (galaxia/agents/organization/members.py) -- the one record of a group's members, which
@@ -25,7 +25,7 @@ AgentId = str      # an agent's id: the session id its harness keeps it under (a
 GroupId = str      # a group's name: what its agents' `group` records say, `self:<its id>` for an agent alone (group.py)
 
 #: A harness's name: "claude", "codex", "antigravity", "pi", "opencode", or one of the user's own their settings name
-#: (galaxia/agents/harnesses/registry.py). An agent's is never empty: the store gives the default to one nothing recorded.
+#: (galaxia/agents/execution/harnesses/registry.py). An agent's is never empty: the store gives the default to one nothing recorded.
 HarnessName = NewType("HarnessName", str)
 
 #: The harness of an agent whose harness nothing recorded (an agent from before the harness was recorded), and of a

@@ -33,11 +33,11 @@ import subprocess
 import time
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
-from galaxia.agents.harnesses import Call, Fact, Facts, Harness, Part
-from galaxia.agents.harnesses.base import HOOK_PATH
+from galaxia.agents.execution.harnesses import Call, Fact, Facts, Harness, Part
+from galaxia.agents.execution.harnesses.base import HOOK_PATH
 
-from galaxia.agents.harnesses.records import Outbox, call_failed, derived, model_call, recap, reply_end, reply_parts, name
-from galaxia.agents.harnesses.session_files import SessionFiles
+from galaxia.agents.execution.harnesses.records import Outbox, call_failed, derived, model_call, recap, reply_end, reply_parts, name
+from galaxia.agents.execution.harnesses.session_files import SessionFiles
 
 from .turn import HUNG_UP, Turns, read_of
 

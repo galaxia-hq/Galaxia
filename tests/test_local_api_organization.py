@@ -27,7 +27,7 @@ from galaxia.agents.service import listing as view_actors  # noqa: E402
 from galaxia.agents import db as agent_store
 from galaxia.agents.organization import members as store_groups
 from galaxia.agents.knowledge.agents import home as view_home
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.api import COORDINATOR, Covering, Invalid, NotFound, Refused, Scope  # noqa: E402

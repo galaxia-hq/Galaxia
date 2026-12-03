@@ -64,7 +64,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
-from galaxia.agents.harnesses import Kind
+from galaxia.agents.execution.harnesses import Kind
 
 from .adaptor import CHANNEL
 from .call import preamble_of

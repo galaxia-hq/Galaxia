@@ -30,18 +30,18 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple, TypeVar, cast
 
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage
 from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.model.ports import ToolServer
-from galaxia.agents.runtime import actions, answers, facts, launch, sessions
-from galaxia.agents.runtime.drivers import held
-from galaxia.agents.runtime.drivers.headless import HeadlessAgent
-from galaxia.agents.runtime.drivers.later import Later
-from galaxia.agents.runtime.drivers.terminal import Terminal
-from galaxia.agents.runtime.errors import NotAtBox, SessionError
+from galaxia.agents.execution.runtime import actions, answers, facts, launch, sessions
+from galaxia.agents.execution.runtime.drivers import held
+from galaxia.agents.execution.runtime.drivers.headless import HeadlessAgent
+from galaxia.agents.execution.runtime.drivers.later import Later
+from galaxia.agents.execution.runtime.drivers.terminal import Terminal
+from galaxia.agents.execution.runtime.errors import NotAtBox, SessionError
 from galaxia.utils.terminal import ptys
-from galaxia.agents.runtime import agents
+from galaxia.agents.execution.runtime import agents
 from galaxia.agents import db as store
 
 IDLE_SECONDS = 30.0                # a runner's thread with no command this long ends; the next command starts another

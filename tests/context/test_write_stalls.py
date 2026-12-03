@@ -25,7 +25,7 @@ from context_lines import Server, serve  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import connection, paths  # noqa: E402
-from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import adaptor as codex  # noqa: E402
 
 
 def user(text, n):

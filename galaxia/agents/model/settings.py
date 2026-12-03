@@ -1,6 +1,6 @@
 """The agent layer's settings (DESIGN.md, "Step 20c": settings read in one place; 3.11): what the home's config.toml says
 of the agents and their harnesses, as values -- read and parsed by the settings module alone
-(galaxia/agents/context/settings/), which makes these of the file's sections. The context's own settings (a group's
+(galaxia/agents/settings/), which makes these of the file's sections. The context's own settings (a group's
 policy, the policies, the context model) are its types there. Standard library only, no I/O.
 
 Named as step 21's home move will name the sections; until then each is read from today's keys (the settings module's

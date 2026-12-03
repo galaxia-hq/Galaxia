@@ -33,11 +33,11 @@ from galaxia.agents.organization import members as store_groups
 from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.core.log import writer  # noqa: E402
-from galaxia.agents.runtime import actions, sessions
+from galaxia.agents.execution.runtime import actions, sessions
 from galaxia.agents.organization import merged as merges  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
-from galaxia.agents.runtime import agents as agents_table  # noqa: E402
+from galaxia.agents.execution.runtime import agents as agents_table  # noqa: E402
 from replies import insert  # noqa: E402
 from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 from test_platform_store import BRANCH_TABLES  # noqa: E402

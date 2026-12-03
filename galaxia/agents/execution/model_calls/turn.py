@@ -12,7 +12,7 @@ import asyncio
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from galaxia.agents.harnesses import Call
+from galaxia.agents.execution.harnesses import Call
 
 from .adaptor import CHANNEL
 from .call import call_ag

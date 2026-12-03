@@ -18,7 +18,7 @@ from galaxia.agents.model import status as status_words
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import agent, user  # noqa: E402

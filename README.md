@@ -2,7 +2,7 @@
 
 Galaxia runs coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi) and the applications around them: the
 platform, its apps, and the tools agents call. It is built on ag, the context manager (`ag/`), and the harnesses'
-classes, everything Galaxia knows of each harness and how it is started (`galaxia/agents/harnesses/`).
+classes, everything Galaxia knows of each harness and how it is started (`galaxia/agents/execution/harnesses/`).
 
 It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
@@ -17,7 +17,7 @@ It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 This repository started as a copy of `actor-gatherer` and is being reorganized stage by stage (DESIGN.md, "Plan").
 From stage 8 (step 14) to step 15 ag and harness_kit were a dependency, a repository of their own
 (github.com/szeighami/ag); since step 16 they are back in, with their history, and since step 17 harness_kit and
-ag's harness integrations are galaxia/agents/harnesses/, a folder and a class per harness, until steps 18-21 move the
+ag's harness integrations are galaxia/agents/execution/harnesses/, a folder and a class per harness, until steps 18-21 move the
 rest into the agent layer and core (DESIGN.md, "Steps 16-21: one repo, the plan").
 
 ## Layout
@@ -25,7 +25,7 @@ rest into the agent layer and core (DESIGN.md, "Steps 16-21: one repo, the plan"
 ```
 ag/                  ag, the context manager: the `ag` command, the hook server and the store, the policies and
                      pollers, what every harness's integration shares (ag/integrations/tools/)
-galaxia/agents/harnesses/  a folder and a class per harness: its facts (its calls, its own text, its tools), its
+galaxia/agents/execution/harnesses/  a folder and a class per harness: its facts (its calls, its own text, its tools), its
                      adaptor and hook, its launch -- the one launch path (launching.py) -- and the stub for tests
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; galaxia.agents.api is
                      the one way in

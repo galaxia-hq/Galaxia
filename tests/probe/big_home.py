@@ -50,7 +50,7 @@ def seed(home: str) -> None:
     homes.build(home, GROUP, homes.ACTORS, f"/w/{GROUP}")       # (the home's one log: every home's, step 21)
     from context_lines import serve
     from context_lines import server_for
-    from galaxia.agents.harnesses import records
+    from galaxia.agents.execution.harnesses import records
     import io
     server = server_for()
     channel = homes.ACTORS[0][0]

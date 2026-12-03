@@ -20,17 +20,17 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.base import follow  # noqa: E402
-from galaxia.agents.harnesses.claude import ClaudeCode  # noqa: E402
-from galaxia.agents.harnesses.records import fact  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses.base import follow  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import ClaudeCode  # noqa: E402
+from galaxia.agents.execution.harnesses.records import fact  # noqa: E402
 from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.organization import names as naming  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
-from galaxia.agents.runtime import sessions  # noqa: E402
-from galaxia.agents.runtime.drivers.terminal import drafted  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime.drivers.terminal import drafted  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402

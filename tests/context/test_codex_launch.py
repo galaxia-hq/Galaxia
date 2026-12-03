@@ -1,4 +1,4 @@
-"""codex's launcher (galaxia/agents/harnesses/codex/launcher.py): the provider codex would use and where
+"""codex's launcher (galaxia/agents/execution/harnesses/codex/launcher.py): the provider codex would use and where
 it relays, what codex is started with -- and nothing codex reads written --
 and the hook servers it starts."""
 
@@ -7,10 +7,10 @@ import os
 import unittest
 from unittest import mock
 
-from galaxia.agents import harnesses
-from galaxia.agents.harnesses.codex import launcher as codex
+from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses.codex import launcher as codex
 from galaxia.agents.execution.model_calls.relays import HookServers, _listening, config_part
-from galaxia.agents.harnesses.launching import LaunchError
+from galaxia.agents.execution.harnesses.launching import LaunchError
 from cli_home import Home
 
 
@@ -140,7 +140,7 @@ class Plan(Home):
 
     def test_a_run_names_itself_in_the_url_and_a_dry_run_does_not(self):
         from unittest import mock
-        from galaxia.agents.harnesses.launching import Run
+        from galaxia.agents.execution.harnesses.launching import Run
         self.codex_config(GEMINI)
         h = harnesses.get("codex")
 
@@ -198,7 +198,7 @@ class Lifecycle(Home):
     def test_one_started_with_another_adaptor_is_not_shared(self):
         port = 46000 + os.getpid() % 1000
         setup, servers = harnesses.get("codex").hook, HookServers(self.home)
-        mine = {"adaptor": "galaxia.agents.harnesses.codex.adaptor:CodexAdaptor"}
+        mine = {"adaptor": "galaxia.agents.execution.harnesses.codex.adaptor:CodexAdaptor"}
         server = servers.start(setup, "http://127.0.0.1:9", port, options=mine)
         self.addCleanup(servers.stop, server)
         self.assertEqual(server.options, mine)

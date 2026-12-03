@@ -257,7 +257,7 @@ class LayersTest(unittest.TestCase):
                     if (module == "galaxia.agents" or module.startswith("galaxia.agents.")) and not (
                             module == "galaxia.agents.api" or module.startswith("galaxia.agents.api.")
                             or module == "galaxia.agents.protocols" or module.startswith("galaxia.agents.protocols.")) \
-                            and not module.startswith("galaxia.agents.harnesses"):     # (the harness: listed below)
+                            and not module.startswith("galaxia.agents.execution.harnesses"):     # (the harness: listed below)
                         found.add((os.path.relpath(path, ROOT), module))
         self.assertOnly(found, APPLICATION_STILL_IMPORTS)
 
@@ -406,38 +406,38 @@ PARTS = {"organization": ("organization",), "knowledge": ("knowledge",),
          "execution": ("execution", "runtime", "harnesses"), "context": ("context",)}
 #: What every part may import of the agent layer besides itself: the model, the contracts, the settings (context's
 #: settings/ until step 22.6 moves them to galaxia/agents/settings/), agents.db's opener and the log's words.
-SHARED = ("galaxia.agents.model", "galaxia.agents.protocols", "galaxia.agents.context.settings", "galaxia.agents.db",
+SHARED = ("galaxia.agents.model", "galaxia.agents.protocols", "galaxia.agents.settings", "galaxia.agents.db",
           "galaxia.agents.log")
 #: And knowledge, the harnesses' classes: how each reads its events (its parts), and what each is.
-KNOWLEDGE_READS = ("galaxia.agents.harnesses",)
+KNOWLEDGE_READS = ("galaxia.agents.execution.harnesses",)
 #: Every import of a part from another left, (the importing file, the module) -- each a known exception, with the
 #: phase that takes it away (the test fails when one is gone, so the list only shrinks):
 PARTS_STILL_IMPORT = {
     # 22.5/22.6: what launching and the runtime still do with the context code itself -- a session's claim (claims to
     # execution, 22.6), a new group's context (asked of the context service), its change feed, its sources' settings
-    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.feed"),
-    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.building"),
-    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.operations"),
-    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.paths"),
-    ("galaxia/agents/harnesses/launching.py", "galaxia.agents.context.store.schema"),
-    ("galaxia/agents/runtime/config.py", "galaxia.agents.context.sources.found"),
-    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.feed"),
-    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.building"),
-    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.operations"),
-    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.paths"),
-    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.context.store.schema"),
+    ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.feed"),
+    ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.building"),
+    ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.store.operations"),
+    ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.store.paths"),
+    ("galaxia/agents/execution/harnesses/launching.py", "galaxia.agents.context.store.schema"),
+    ("galaxia/agents/execution/runtime/config.py", "galaxia.agents.context.sources.found"),
+    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.feed"),
+    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.building"),
+    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.store.operations"),
+    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.store.paths"),
+    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.context.store.schema"),
     # 22.5: the runtime reads an agent's records and the home's reads of the log (knowledge's), and a group's members,
     # the group its writes run under and a coordinator agent's scope (organization's) -- handed in by the agent service
     # once runtime/ is execution/
-    ("galaxia/agents/runtime/runner.py", "galaxia.agents.knowledge.agents.agent_records"),
-    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.knowledge.agents.agent_records"),
-    ("galaxia/agents/runtime/sessions.py", "galaxia.agents.knowledge.agents.home_reads"),
-    ("galaxia/agents/runtime/actions.py", "galaxia.agents.organization.members"),
-    ("galaxia/agents/runtime/agents.py", "galaxia.agents.organization.kept_scopes"),
-    ("galaxia/agents/runtime/agents.py", "galaxia.agents.organization.members"),
-    ("galaxia/agents/runtime/launch.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/execution/runtime/runner.py", "galaxia.agents.knowledge.agents.agent_records"),
+    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.knowledge.agents.agent_records"),
+    ("galaxia/agents/execution/runtime/sessions.py", "galaxia.agents.knowledge.agents.home_reads"),
+    ("galaxia/agents/execution/runtime/actions.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/execution/runtime/agents.py", "galaxia.agents.organization.kept_scopes"),
+    ("galaxia/agents/execution/runtime/agents.py", "galaxia.agents.organization.members"),
+    ("galaxia/agents/execution/runtime/launch.py", "galaxia.agents.organization.members"),
     # 22.5: what the runtime refuses (SessionError), which organization's refusals are, into model/
-    ("galaxia/agents/organization/errors.py", "galaxia.agents.runtime.errors"),
+    ("galaxia/agents/organization/errors.py", "galaxia.agents.execution.runtime.errors"),
     # 22.6: History's tasks and the read log asked of the context service (`tasks`, `reads`, `read_items`): read here,
     # in-process, by the context side's own SQL until then -- over the socket they were slower (DESIGN.md, 22.4a)
     ("galaxia/agents/knowledge/history/reads.py", "galaxia.agents.context.history"),
@@ -603,7 +603,7 @@ class AgentPartsTest(unittest.TestCase):
         execution has the agent service puts beside theirs."""
         found = {(rel, m) for path, rel in _agent_files() if _part_of_path(rel) in ("organization", "knowledge")
                  for m in _imported_relative_too(path)
-                 if _within(m, ("galaxia.agents.runtime.sessions", "galaxia.agents.runtime.registry"))}
+                 if _within(m, ("galaxia.agents.execution.runtime.sessions", "galaxia.agents.execution.runtime.registry"))}
         self.assertEqual(found, set())
 
     def test_the_contracts_import_the_model_alone(self):
@@ -747,11 +747,11 @@ class AgentPartsTest(unittest.TestCase):
 FILES_READ_BY = {"galaxia.utils.files.readings": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.who": ("galaxia/agents/knowledge/history/",),
                  "galaxia.utils.files.git_found": ("galaxia/agents/knowledge/history/",),
-                 "galaxia.utils.files.shell": ("galaxia/agents/knowledge/history/", "galaxia/agents/harnesses/")}
+                 "galaxia.utils.files.shell": ("galaxia/agents/knowledge/history/", "galaxia/agents/execution/harnesses/")}
 #: Where the agent layer names the app's records: knowledge (reading them), the log's words (the record types), the
 #: catalog, and the hooks' records' list.
 FILE_RECORDS_NAMED_IN = ("galaxia/agents/knowledge/", "galaxia/agents/log.py", "galaxia/agents/model/event_types.py",
-                         "galaxia/agents/harnesses/records.py",
+                         "galaxia/agents/execution/harnesses/records.py",
                          "galaxia/agents/service/listing.py")     # (an actor's latest turn's files: `actors show`)
 AGENT_LAYER_PACKAGES = (os.path.join("galaxia", "agents"),)
 

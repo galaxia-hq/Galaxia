@@ -8,8 +8,8 @@ import subprocess
 import sys
 from typing import Dict, List, Optional
 
-from galaxia.agents.harnesses import launching, registry
-from galaxia.agents.harnesses.launching import LaunchError, Run
+from galaxia.agents.execution.harnesses import launching, registry
+from galaxia.agents.execution.harnesses.launching import LaunchError, Run
 
 from . import __doc__ as USAGE
 from . import config, usage
@@ -84,7 +84,7 @@ def prepare_group(group: str, policy: Optional[str], pollers: List[str], none: b
 
 
 def launch(harness: str, args: List[str], opts, settings) -> int:
-    """Run the harness through the one launch path (galaxia/agents/harnesses/launching.py) -- its class, its settings,
+    """Run the harness through the one launch path (galaxia/agents/execution/harnesses/launching.py) -- its class, its settings,
     the policy known to take what its adaptor and pollers output, its own launch, its session claimed for this process
     -- then exec it: this process becomes the harness."""
     group = opts["gatherer"] or settings["defaults"].get("gatherer") or config.DEFAULT_GROUP
@@ -360,5 +360,5 @@ def _harness_names() -> List[str]:
     try:
         return list(config.load()["harnesses"])
     except Exception:  # noqa: BLE001 - no settings yet: the built-in harnesses
-        from galaxia.agents import harnesses
+        from galaxia.agents.execution import harnesses
         return list(harnesses.HARNESSES)

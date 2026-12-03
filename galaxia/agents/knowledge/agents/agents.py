@@ -24,7 +24,7 @@ from galaxia.agents.protocols.agent_api import AgentId
 from galaxia.agents.protocols.execution import Started
 from galaxia.agents import db as store
 from galaxia.agents.knowledge.agents import home_reads
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 
 
 def sessions(registry: Optional[Started]) -> List[Listed]:
@@ -64,7 +64,7 @@ _HARNESS_INFO: Optional[Dict[str, Dict[str, Any]]] = None
 def harness_info() -> Dict[str, Dict[str, Any]]:
     """What the page shows of each harness harness_kit knows, by its name -- the page names none itself:
         label       its name, for a person
-        mark        its mark, an SVG (galaxia/agents/harnesses/<folder>/mark.svg); None: it has none
+        mark        its mark, an SVG (galaxia/agents/execution/harnesses/<folder>/mark.svg); None: it has none
         runs        whether a session can be started on it from here (its `command`): Chat may message one
         fullscreen  the screen its terminal runs in: its full screen, else its classic one, scrolled by the page
         stopped     how its terminal says a turn stopped short (`stopped_says`)

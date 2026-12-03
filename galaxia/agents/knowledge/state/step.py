@@ -74,7 +74,7 @@ GIVE_UP_SECONDS = 90             # a failed call with no try since: given up (Cl
 GIVE_UP_LONG = 600               # the same for an error answered, where its record could still say (Retry-After)
 
 TICK = "tick"
-#: The runtime's facts (galaxia/agents/runtime/facts.py), which say what it did to a session, never what the agent says.
+#: The runtime's facts (galaxia/agents/execution/runtime/facts.py), which say what it did to a session, never what the agent says.
 SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = (event_types.SESSION_MADE, event_types.SESSION_STATE,
                                                   event_types.SESSION_DISCARDED)
 RUNTIME = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)

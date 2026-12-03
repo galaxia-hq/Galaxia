@@ -20,7 +20,7 @@ from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.store.overlay import Overlay  # noqa: E402
 from galaxia.agents.context.interface import Context, Policy, Property, Ref  # noqa: E402
-from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import adaptor as codex  # noqa: E402
 from joined import joined  # noqa: E402
 from test_core import PREAMBLE, conversation, output, user  # noqa: E402
 from test_core import call as tool_call  # noqa: E402

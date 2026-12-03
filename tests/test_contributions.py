@@ -11,11 +11,11 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.api import Contributions, Hook, ToolServer  # noqa: E402
 from galaxia.agents.service import handlers as agent_side  # noqa: E402
 from galaxia.agents.model.ports import EDIT, NO_CONTRIBUTIONS  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from test_platform_sessions import FakeContributions, SessionsBase  # noqa: E402
 
@@ -58,14 +58,14 @@ class ArgsTest(unittest.TestCase):
     def test_an_edit_hook_given_a_url_is_the_agent_layer_s_guard_asking_it(self):
         """The application names where to ask (its url); the agent layer runs its own guard as the harness runs one,
         for that harness (edit_guard.py: the path the harness gives, its words for a refusal)."""
-        from galaxia.agents.runtime import edit_guard
+        from galaxia.agents.execution.runtime import edit_guard
         given = Contributions(hooks=[Hook(EDIT, "http://127.0.0.1:9/guard?gatherer=g&channel=c1")])
         for name in ("claude", "antigravity"):
             h = harnesses.get(name)
             s = {"session_id": "c1", "gatherer": "g", "harness": name}
             guard = edit_guard.command("http://127.0.0.1:9/guard?gatherer=g&channel=c1", name)
             self.assertEqual(sessions.contributed_args(given, Agent.from_session(s)), list(h.edit_guard_args(guard)))
-        self.assertIn(os.path.join("galaxia", "agents", "runtime", "edit_guard.py"), guard)
+        self.assertIn(os.path.join("galaxia", "agents", "execution", "runtime", "edit_guard.py"), guard)
         self.assertEqual(sessions.contributed_args(Contributions(hooks=[Hook(EDIT)]), Agent.from_session(s)), [])   # nothing to ask
 
     def test_nothing_given_nothing_added(self):

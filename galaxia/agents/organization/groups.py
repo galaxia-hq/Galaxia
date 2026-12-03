@@ -68,7 +68,7 @@ from galaxia.agents.protocols.execution import Runtime, Started
 from galaxia.agents.organization import members as store_groups
 from galaxia.agents.organization import merged as merges
 from galaxia.agents import db as store
-from galaxia.agents.context.settings import context as group_settings
+from galaxia.agents.settings import context as group_settings
 from galaxia.core import home
 from galaxia.agents.model import event_types
 from galaxia.agents.model.group import ALONE  # noqa: F401 - an agent on its own's group of one

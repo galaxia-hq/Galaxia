@@ -21,7 +21,7 @@ from galaxia.agents.context import building as ag_home  # noqa: E402
 from context_lines import Server, serve  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import connection, paths  # noqa: E402
-from galaxia.agents.harnesses.codex import adaptor as codex  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import adaptor as codex  # noqa: E402
 
 WAIT = 10        # seconds: how long a test waits for what should come at once
 

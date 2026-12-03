@@ -9,7 +9,7 @@ alone (and, if it likes, the policies' toolkit, galaxia/agents/context/policies/
 model it may call (`LLM`) and the token counter (`Tokenizer`); the event types by name, with the standard ones
 declared (event_types.py: the catalog's names, EVENT_TYPES, CHANNEL_PROPERTY, ...); and what every agent is told of
 the other agents, for its contexts (actor_guide.py: ACTOR_GUIDE, kept under the made item's name GUIDE). Harnesses are
-packages of their own (galaxia/agents/harnesses/); what comes in from the environment, an app's context source
+packages of their own (galaxia/agents/execution/harnesses/); what comes in from the environment, an app's context source
 (galaxia_app's). A change to this interface is a versioned change, said here; names it had are kept as aliases.
 
 Changes. Step 22 (2026-12): the standard event types declared here (event_types.py, from the agent layer's catalog:

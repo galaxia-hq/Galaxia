@@ -13,10 +13,10 @@ import sys
 from types import ModuleType
 from typing import Any, Dict, Optional, Tuple, cast
 
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 from galaxia.agents.model.agent import HarnessName
 from galaxia.agents.protocols.execution import Runtime
-from galaxia.agents.runtime import actions, agents, builds, config, jobs, launch, saves, sessions
+from galaxia.agents.execution.runtime import actions, agents, builds, config, jobs, launch, saves, sessions
 
 
 def tell_name(harness: Optional[HarnessName], channel: str, name: str, cwd: Optional[str] = None) -> str:

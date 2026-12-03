@@ -382,7 +382,7 @@ def typed_in(screen, first: int, last: int, start: int = 0) -> str:
     return "".join(out).replace("\xa0", " ")
 
 
-MARK = "mark.svg"                   # a harness's mark: its folder's (galaxia/agents/harnesses/<folder>/mark.svg)
+MARK = "mark.svg"                   # a harness's mark: its folder's (galaxia/agents/execution/harnesses/<folder>/mark.svg)
 
 
 class InfoBase:

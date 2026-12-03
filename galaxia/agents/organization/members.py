@@ -29,7 +29,7 @@ import sqlite3
 import threading
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple, cast
 
-from galaxia.agents.context.settings import context as group_settings
+from galaxia.agents.settings import context as group_settings
 from galaxia.agents.organization import merged as merges
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)

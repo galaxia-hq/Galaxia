@@ -18,14 +18,14 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from followed import Followed  # noqa: E402
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses.claude.terminal import PLAN_APPROVED  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.terminal import PLAN_APPROVED  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.state import status as view_status
-from galaxia.agents.runtime import answers, sessions  # noqa: E402
+from galaxia.agents.execution.runtime import answers, sessions  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.model.agent import Agent, Answered, Listed, Running  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402

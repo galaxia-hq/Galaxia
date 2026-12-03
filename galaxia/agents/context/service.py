@@ -65,7 +65,7 @@ def declared(workers: Optional[int] = None, home: Optional[str] = None) -> Servi
 
 def configured_workers(home: Optional[str] = None) -> int:
     """`[context] workers` of the home's settings; 4 where it says none, or cannot be read."""
-    from galaxia.agents.context.settings.context import DEFAULT_WORKERS
+    from galaxia.agents.settings.context import DEFAULT_WORKERS
     try:
         from galaxia.agents.context import building
         return (building.Home(home) if home else building.home()).workers()

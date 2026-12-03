@@ -1,5 +1,5 @@
 """Every harness is one plugin (DESIGN.md, "Step 20c": the harness, defined): its info and its parts, each part what
-the contract says (galaxia/agents/harnesses/contract.py) -- present or not as its info says -- and its recordings,
+the contract says (galaxia/agents/execution/harnesses/contract.py) -- present or not as its info says -- and its recordings,
 beside it (<harness>/tests/: its runs, its runs with Esc, the screens its terminal drew as it started), replayed: each
 run through the reducer and Chat's view, moment by moment, passing Chat's checks, and what an app's agents.state says
 of it the same as of the reducer's own state; each screen's menu read by its terminal. A new harness, or one of the
@@ -17,8 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import chat_replay  # noqa: E402
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses import contract, registry  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses import contract, registry  # noqa: E402
 from galaxia.agents.model.harness import HarnessInfo  # noqa: E402
 from galaxia.utils.terminal.screen import Screen  # noqa: E402
 
@@ -63,7 +63,7 @@ class ContractTest(unittest.TestCase):
     def test_one_plugin_a_harness_a_process(self):
         self.assertIs(registry.get("claude"), registry.get("claude"))
         self.assertIs(registry.harness("claude"), harnesses.HARNESSES["claude"])
-        from galaxia.agents.harnesses.claude import adaptor, hook
+        from galaxia.agents.execution.harnesses.claude import adaptor, hook
         self.assertIs(adaptor.HARNESS, harnesses.HARNESSES["claude"])       # the hook's and the adaptor's: the same
         self.assertIs(hook.ClaudeHook.harness, harnesses.HARNESSES["claude"])
 
@@ -74,7 +74,7 @@ class ContractTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             with open(os.path.join(home, "mine.py"), "w") as fh:
                 fh.write(textwrap.dedent('''
-                    from galaxia.agents.harnesses import Harness
+                    from galaxia.agents.execution.harnesses import Harness
                     class Mine(Harness):
                         name, label, headless = "mine", "Mine", "turn"
                         def items(self, history):
@@ -93,7 +93,7 @@ class ContractTest(unittest.TestCase):
             self.assertIsNone(registry.get("nobody's", home))
 
     def test_each_part_has_a_base_and_a_harness_is_its_parts(self):
-        from galaxia.agents.harnesses import base
+        from galaxia.agents.execution.harnesses import base
         for name, h in harnesses.HARNESSES.items():
             with self.subTest(name):
                 for b in (base.InfoBase, base.LauncherBase, base.TranscriptBase, base.RecordBase, base.CallsBase,

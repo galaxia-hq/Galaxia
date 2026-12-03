@@ -41,7 +41,7 @@ from galaxia.agents.model.agent import Agent, GroupId
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents.model.scope import COORDINATOR_NAME
 from galaxia.agents.model.watch import Watch
-from galaxia.agents.runtime.errors import NotAtBox
+from galaxia.agents.execution.runtime.errors import NotAtBox
 from galaxia.agents.model import agent as kept_agents
 from galaxia.agents.organization.part import ORGANIZED
 from galaxia.agents.protocols.organization import Organization, Reaching

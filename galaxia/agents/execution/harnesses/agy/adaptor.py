@@ -8,7 +8,7 @@ harness, with `to_messages` (the way back, below).
 
 An event is `{"type", "id", "payload", "tokens"?, "text"?}` (galaxia/agents/protocols/context.json): one per part, its payload the
 part as a content of its own (`{"role", "parts": [part]}`, as agy sends them back); what it is, Antigravity's rules
-say (galaxia/agents/harnesses/agy/: a Part of a Kind), and the event type each Kind becomes, the adaptor
+say (galaxia/agents/execution/harnesses/agy/: a Part of a Kind), and the event type each Kind becomes, the adaptor
 (`HarnessAdaptor.event_types`); its id is the function call's own (a response's: `<id>:result`), else a hash of its
 content; its text what the model reads of it (`text_of`).
 
@@ -29,8 +29,8 @@ imported here.
 import hashlib
 import json
 from typing import Dict, List
-from galaxia.agents.harnesses import Kind
-from galaxia.agents.harnesses.agy.transcript import part_of, text_of
+from galaxia.agents.execution.harnesses import Kind
+from galaxia.agents.execution.harnesses.agy.transcript import part_of, text_of
 from galaxia.agents.execution.model_calls.adaptor import part_properties
 from typing import Optional
 from galaxia.agents.execution.model_calls.adaptor import CHANNEL, AG, CWD, HarnessAdaptor
@@ -38,7 +38,7 @@ from galaxia.agents.execution.model_calls.adaptor import CHANNEL, AG, CWD, Harne
 
 from galaxia.agents.model.event_types import (AGENT_MESSAGE, AGENT_REASONING, CONTEXT,  # noqa: E402
                                               CONVERSATION, TOOL_CALL, TOOL_OUTPUT, USER_MESSAGE)
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 #: Every event type to_events makes, and nothing else: the conversation's (the agent layer's catalog).
 OUTPUTS = CONVERSATION
 #: Which event type each Kind of a piece becomes (the adaptor's `event_types`), as codex's: any other Kind -- agy's

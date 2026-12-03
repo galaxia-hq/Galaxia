@@ -1,4 +1,4 @@
-"""The context manager as codex's hook (`galaxia/agents/harnesses/codex/hook.py`): codex's model calls through
+"""The context manager as codex's hook (`galaxia/agents/execution/harnesses/codex/hook.py`): codex's model calls through
 the context manager, as the hook server calls it.
 
 What it decides -- which requests are model calls, the thread, the working
@@ -26,9 +26,9 @@ try:
 except ImportError:                                   # the proxy's one dependency
     web = None
 
-from galaxia.agents.harnesses.codex import adaptor as codex_format  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import adaptor as codex_format  # noqa: E402
 
-from galaxia.agents.harnesses.codex import hook as codex_ag  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import hook as codex_ag  # noqa: E402
 from context_lines import Requests, Service  # noqa: E402
 from channels import ch, on  # noqa: E402
 

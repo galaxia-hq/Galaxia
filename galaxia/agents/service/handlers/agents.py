@@ -14,7 +14,7 @@ What an agent's `galaxia actors <op>` asks is actors.py's, each its own call (st
 import contextlib
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 
 from galaxia.agents.model.errors import Refused
 from galaxia.agents.protocols.agent_api import AgentId, Harness, Renamed, Sent, StartSpec, Started, Version

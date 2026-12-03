@@ -1,5 +1,5 @@
 """A model job (DESIGN.md, "Step 20c": the domain; the glossary's): the group's context model asked of a prompt, in the
-background (AgentAPI's `complete`, `job`, `stop_job`; galaxia/agents/runtime/jobs.py runs it) -- what it was given, and
+background (AgentAPI's `complete`, `job`, `stop_job`; galaxia/agents/execution/runtime/jobs.py runs it) -- what it was given, and
 once it is over, its answer. AgentAPI's `job` answers it as JSON (`to_dict`), its fields by these names. Standard
 library only."""
 

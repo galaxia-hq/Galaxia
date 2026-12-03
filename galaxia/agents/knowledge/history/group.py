@@ -29,7 +29,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from galaxia.agents import harnesses
+from galaxia.agents.execution import harnesses
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.agents import placement

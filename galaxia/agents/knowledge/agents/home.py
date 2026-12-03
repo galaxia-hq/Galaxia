@@ -33,7 +33,7 @@ import time
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from galaxia.agents.model.plain import NO_OBJECT
-from galaxia.agents.context.settings import context as group_settings
+from galaxia.agents.settings import context as group_settings
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.errors import NotFound, Refused
 from galaxia.agents.model.agent import COORDINATOR, Agent, Answered, GroupId, Listed

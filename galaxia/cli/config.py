@@ -3,8 +3,8 @@ the context side's ([context], [groups], each group's groups/<g>.toml), shown an
 
     [start]                 the group a harness's agent starts in, the terminal's detach key
     [harnesses.<name>]      each harness Galaxia can run: its settings, over its class's defaults (a built-in harness's
-                            class found by its name, galaxia/agents/harnesses/<harness>/; a harness of your own named
-                            by `class`: galaxia/agents/harnesses/launching.py)
+                            class found by its name, galaxia/agents/execution/harnesses/<harness>/; a harness of your own named
+                            by `class`: galaxia/agents/execution/harnesses/launching.py)
 
     galaxia config path                 the home (made, with its config.toml, if new)
     galaxia config list                 every policy, the context sources a new group gets, and any problem
@@ -19,7 +19,7 @@ The rest of the file -- [context], [groups] -- is the context side's (galaxia/ag
 ignores [start] and [harnesses]. When the file is new, the context side makes it (`Home.ensure`); when it has no
 [start], the command adds one with every default written out -- and the harnesses Galaxia has, each with its class's
 defaults. A missing key (or a missing file, when the home cannot be written) is the default. The file is read, parsed
-and written by the agent layer's settings alone (galaxia/agents/context/settings/).
+and written by the agent layer's settings alone (galaxia/agents/settings/).
 """
 
 import argparse
@@ -28,8 +28,8 @@ import sqlite3
 import sys
 from typing import Any, Dict, List, Optional
 
-from galaxia.agents.context.settings import agents as agent_settings
-from galaxia.agents.context.settings import files as settings_files
+from galaxia.agents.settings import agents as agent_settings
+from galaxia.agents.settings import files as settings_files
 from galaxia.agents.model.settings import DEFAULT_DETACH_KEY
 
 HEADER = '''
@@ -98,14 +98,14 @@ ENVIRONMENT = (
 )
 
 
-#: The settings' one error (galaxia/agents/context/settings/errors.py).
+#: The settings' one error (galaxia/agents/settings/errors.py).
 ConfigError = agent_settings.ConfigError
 
 
 def template() -> str:
     """The [cli] section as ag writes it: its own, then each harness Galaxia has, its class's defaults written out."""
-    from galaxia.agents import harnesses
-    from galaxia.agents.harnesses.launching import template_section
+    from galaxia.agents.execution import harnesses
+    from galaxia.agents.execution.harnesses.launching import template_section
     return HEADER + HARNESSES_HEADER + "".join("\n" + template_section(h) for h in harnesses.HARNESSES.values())
 
 
@@ -162,7 +162,7 @@ def load() -> Dict[str, Any]:
     if taken:
         raise ConfigError(f"{p}: [harnesses.{taken[0]}]: {', '.join(taken)} is a galaxia command "
                           f"({', '.join(RESERVED)}); name the harness otherwise")
-    from galaxia.agents.harnesses.launching import LaunchError, check_entry
+    from galaxia.agents.execution.harnesses.launching import LaunchError, check_entry
     for name, section in harnesses.items():
         try:
             check_entry(name, section.as_dict(), p)  # a launcher or adaptor named, as before step 17: refused here
@@ -229,7 +229,7 @@ def log_stats(root: str) -> Dict[str, Any]:
 
 def cmd_groups(h: Any) -> int:
     """Every group of the home, its policy and its context sources; then what the home's log holds (every group's)."""
-    from galaxia.agents.context.settings import context as group_settings
+    from galaxia.agents.settings import context as group_settings
     from galaxia.core import home as homes
     root = os.path.join(h.root, "groups")
     names = sorted(n[:-len(".toml")] for n in os.listdir(root) if n.endswith(".toml")

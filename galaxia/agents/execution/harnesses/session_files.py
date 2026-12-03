@@ -32,7 +32,7 @@ import os
 import time
 from typing import Callable, Dict, Optional, Tuple
 
-from galaxia.agents.harnesses import Fact, Facts, Harness
+from galaxia.agents.execution.harnesses import Fact, Facts, Harness
 
 from .records import Outbox, fact, session_file
 

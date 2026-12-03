@@ -4,7 +4,7 @@ this on every request Claude Code sends its ANTHROPIC_BASE_URL; its class's laun
 with `method`, `path`, `label`, `headers` and `body` -- and returns the request body with the context
 manager's context as its `messages`, or None to leave the request as it is.
 
-    python -m galaxia.agents.execution.model_calls.relay --hook galaxia.agents.harnesses.claude.hook:ClaudeHook [--option cwd=DIR ...]
+    python -m galaxia.agents.execution.model_calls.relay --hook galaxia.agents.execution.harnesses.claude.hook:ClaudeHook [--option cwd=DIR ...]
 
 What it decides, Claude Code's own:
 
@@ -72,11 +72,11 @@ tokens); an upstream that cannot count is not asked again.
 What each of the session's tool calls did to files is not this hook's (step 20): the file activity app
 (apps/file_activity/) finds it on disk from the answers and results this hook records, and records it.
 
-Its record (galaxia/agents/harnesses/session_files.py). From each call of a session on, Claude Code's
+Its record (galaxia/agents/execution/harnesses/session_files.py). From each call of a session on, Claude Code's
 own record of it (<its config folder>/projects/<dir>/<session>.jsonl; the folder as the launcher put it in the URL,
 `/c/`) is followed as it is written, and what it says that no call carries -- a message typed while it works, a
 question answered or dismissed in its terminal, Esc, a call given up on, a background task's end -- recorded as events
-of the session (galaxia.agents.harnesses.claude.facts's Record).
+of the session (galaxia.agents.execution.harnesses.claude.facts's Record).
 
 Its hook's reports. A POST to HOOK_PATH (harness_kit's) is not a model call: it is Claude Code's PermissionRequest
 hook, which ag's launcher adds for the run, reporting a permission it is about to ask in its terminal. It is recorded
@@ -135,12 +135,12 @@ from typing import Callable, Dict, List, Optional, Tuple, Union
 from .adaptor import blocks_of, piece_key, pieces, without_cache_control
 from ..base import CallKind
 # Claude Code's rules for its calls, as this module had them
-from galaxia.agents.harnesses.claude.transcript import (AGENT_HEADER, COMPACTION, RECAP,  # noqa: F401
+from galaxia.agents.execution.harnesses.claude.transcript import (AGENT_HEADER, COMPACTION, RECAP,  # noqa: F401
                                                         REQUEST_CLASS_HEADER, SESSION_HEADER, SIDE_CLASSES, SUGGESTION,
                                                         WEB_SEARCH, compaction_split, cwd_of, is_model_call,
                                                         is_subagent, is_web_search, recap_at, request_class, session_of,
                                                         suggestion_at)
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 from galaxia.agents.execution.model_calls import counting
 from galaxia.agents.execution.model_calls.adaptor import CHANNEL, Adaptor, load_adaptor
 from galaxia.agents.execution.model_calls.call import call_ag, preamble_of

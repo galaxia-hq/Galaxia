@@ -308,7 +308,7 @@ class Contributions(Base):
 #
 # The runtime turns what it is given into its harness's own options (harness_kit's `mcp_args`, `instruction_args`,
 # `edit_guard_args`; sessions.py's `contributed_args`). An EDIT hook given a `url` (and no `command`) is the agent layer's
-# own guard (galaxia/agents/runtime/edit_guard.py), run before each of the harness's own file edits, as the harness gives
+# own guard (galaxia/agents/execution/runtime/edit_guard.py), run before each of the harness's own file edits, as the harness gives
 # them: it POSTs {"path": the file the edit would change} to the url, which answers {"deny": why} to refuse the edit (null,
 # or anything else, lets it go) -- the harness's words for the refusal its own. A `command` is run instead, given what
 # the harness says of the edit on its stdin. `session` is a row of the sessions the runtime keeps, as today's

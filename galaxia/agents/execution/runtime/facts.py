@@ -26,7 +26,7 @@ import time
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from galaxia.agents.model.agent import Agent, GroupId
-from galaxia.agents.runtime import actions
+from galaxia.agents.execution.runtime import actions
 from galaxia.agents import db as store
 from galaxia.agents.model import event_types
 

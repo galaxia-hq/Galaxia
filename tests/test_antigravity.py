@@ -9,12 +9,12 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses import Action, CallKind, Kind  # noqa: E402
-from galaxia.agents.harnesses.launching import LaunchError  # noqa: E402
-from galaxia.agents.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E402
-from galaxia.agents.harnesses.agy.adaptor import ag_message  # noqa: E402
-from galaxia.agents.harnesses.agy.launcher import instructions_of, session_args  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses import Action, CallKind, Kind  # noqa: E402
+from galaxia.agents.execution.harnesses.launching import LaunchError  # noqa: E402
+from galaxia.agents.execution.harnesses.agy.adaptor import AntigravityAdaptor  # noqa: E402
+from galaxia.agents.execution.harnesses.agy.adaptor import ag_message  # noqa: E402
+from galaxia.agents.execution.harnesses.agy.launcher import instructions_of, session_args  # noqa: E402
 from galaxia.agents.execution.model_calls.trace import response_of, streamed_of  # noqa: E402
 
 AGY = harnesses.get("antigravity")
@@ -141,7 +141,7 @@ class PlatformTest(unittest.TestCase):
                          [{"kind": "thinking", "text": "hmm"}])
 
     def test_a_subagents_message_a_report_and_its_calls_labelled(self):
-        from galaxia.agents.harnesses import Kind
+        from galaxia.agents.execution.harnesses import Kind
         from galaxia.agents.knowledge.history import parts as view_parts
         from galaxia.agents.knowledge.history import calls as readings
         note = lambda event: view_parts.parts("context", json.dumps(event), None, None, "antigravity")[0]   # noqa: E731
@@ -155,7 +155,7 @@ class PlatformTest(unittest.TestCase):
 
     def test_what_it_asks_is_answered_by_its_own_dialog(self):
         from galaxia.agents.knowledge.state import status as view_status
-        from galaxia.agents.runtime import answers  # noqa: F401
+        from galaxia.agents.execution.runtime import answers  # noqa: F401
         import typed_asks
         ask = view_status.ask_view({"kind": "question", "call": "c", **AGY.read(AGY.items([ASK]))[0].tool.ask}, "antigravity")
         self.assertEqual(ask["harness"], "antigravity")

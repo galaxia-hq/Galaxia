@@ -25,13 +25,13 @@ from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.agent import (NOTHING_RUNNING, Agent, RunPhase, Answered, GroupId, HarnessName, Listed,
                                          Running, SentMessage)
 from galaxia.agents.model.ask import Asked, Choice
-from galaxia.agents.runtime import actions, facts, launch, sessions
-from galaxia.agents.runtime.drivers import held
-from galaxia.agents.runtime.drivers.terminal import STOP_KEYS
-from galaxia.agents.runtime.errors import SessionError
-from galaxia.agents.runtime.runner import Runner
-from galaxia.agents.runtime.sessions import ALONE, GROUP_NAME, PERMISSION_MODES, SESSION_ID, SENT_KEPT
-from galaxia.agents.runtime import agents
+from galaxia.agents.execution.runtime import actions, facts, launch, sessions
+from galaxia.agents.execution.runtime.drivers import held
+from galaxia.agents.execution.runtime.drivers.terminal import STOP_KEYS
+from galaxia.agents.execution.runtime.errors import SessionError
+from galaxia.agents.execution.runtime.runner import Runner
+from galaxia.agents.execution.runtime.sessions import ALONE, GROUP_NAME, PERMISSION_MODES, SESSION_ID, SENT_KEPT
+from galaxia.agents.execution.runtime import agents
 
 CLOSE_WAIT = 5.0                   # the platform's end: how long the commands still running are waited for, all told
 

@@ -4,7 +4,7 @@ SessionError -- the runtime's, which the agent service makes AgentAPI's Refused 
 is what a new group's context refuses (`SessionError`, named here for groups.py): the one import of execution left in
 organization, until step 22.5 puts what the runtime refuses in model/ (tests/test_layers.py names it)."""
 
-from galaxia.agents.runtime.errors import SessionError as SessionError
+from galaxia.agents.execution.runtime.errors import SessionError as SessionError
 
 
 class CoordinationError(SessionError):

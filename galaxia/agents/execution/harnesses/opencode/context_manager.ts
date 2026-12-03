@@ -16,12 +16,12 @@
  * (galaxia/agents/execution/model_calls/reach.ts: GALAXIA_CONTEXT_SOCKET, one connection per opencode process).
  */
 
-import { Context } from "../../execution/model_calls/reach.ts";
-import { type Preamble, type Requester, call_ag } from "../../execution/model_calls/call.ts";
-import { answered_ag, called } from "../../execution/model_calls/recording.ts";
+import { Context } from "../../model_calls/reach.ts";
+import { type Preamble, type Requester, call_ag } from "../../model_calls/call.ts";
+import { answered_ag, called } from "../../model_calls/recording.ts";
 import type { Message } from "./to_events.ts";
-import { type Adaptor, CHANNEL } from "../../execution/model_calls/adaptor.ts";
-import { Measurements, n } from "../../execution/model_calls/measured.ts";
+import { type Adaptor, CHANNEL } from "../../model_calls/adaptor.ts";
+import { Measurements, n } from "../../model_calls/measured.ts";
 import { OpencodeAdaptor } from "./adaptor.ts";
 
 /** opencode's own limit for a call with this model (its `limit`): the window less the output it reserves; null if unknown. */

@@ -26,7 +26,7 @@ from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E
 from galaxia.agents.service.handlers.ports import ApplicationPort  # noqa: E402
 from galaxia.agents.service import actors as coordination  # noqa: E402
 from galaxia.agents.service import listing as view_actors  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from application_layer.server import (app_agents, app_host, application_side, desktop, own_agents, server,  # noqa: E402
@@ -36,7 +36,7 @@ from test_platform import HomeBase  # noqa: E402
 from test_platform_app_host import insert_here, launched  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
-GUARD = os.path.join(ROOT, "galaxia", "agents", "runtime", "edit_guard.py")      # the agent layer's, the app's url asked
+GUARD = os.path.join(ROOT, "galaxia", "agents", "execution", "runtime", "edit_guard.py")      # the agent layer's, the app's url asked
 
 
 class Hosted(HomeBase):
@@ -209,7 +209,7 @@ class OwnAgentsTest(StartTest):
         """`channel`, a session the agent layer started for `app`'s `instance` before the platform kept such records --
         its row, and the platform's record of it as step 21's home move puts it (own_agents: from the row's `app` and
         `app_instance`, or `split` False, its role as JSON)."""
-        from galaxia.agents.runtime import agents as agents_table
+        from galaxia.agents.execution.runtime import agents as agents_table
         from galaxia.agents import db as agent_db
         conn = agent_db.write(agents_table.TABLE)
         try:

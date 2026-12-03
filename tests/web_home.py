@@ -63,7 +63,7 @@ def serve_at(port: int, merged: bool = False) -> None:
     """A home built in a temporary folder, and the platform on it at `port` until stopped; the folder removed then:
     application_layer/testing/serve.py's, with the test apps installed (tests/apps/). `merged`: made one database
     first, with a second group (merge_lab)."""
-    # the agents it starts: the stub in every harness's place (galaxia/agents/harnesses/stub/), nothing real run
+    # the agents it starts: the stub in every harness's place (galaxia/agents/execution/harnesses/stub/), nothing real run
     os.environ.setdefault("GALAXIA_STUB_HARNESS", "1")
     from node_apps import CHAT_BACKEND, MEMO, built
     built(MEMO)                                     # (its backend one built file, as a TypeScript app's is)

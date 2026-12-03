@@ -43,9 +43,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 AG_TESTS = os.path.join(ROOT, "tests/context")           # ag's tests: the fixtures, and what reads them
 sys.path[:0] = [HERE, os.path.join(AG_TESTS, "probe"), ROOT]
 
-from galaxia.agents import harnesses  # noqa: E402
-from galaxia.agents.harnesses import CallKind  # noqa: E402
-from galaxia.agents.harnesses.claude.transcript import PLAN_FILE  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
+from galaxia.agents.execution.harnesses import CallKind  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.transcript import PLAN_FILE  # noqa: E402
 
 import fixtures  # noqa: E402
 from drive import Platform, Term  # noqa: E402

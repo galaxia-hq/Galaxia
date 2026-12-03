@@ -5,7 +5,7 @@ request -- anything with `method`, `path`, `label`, `headers` and `body` -- and 
 codex's request body with the context manager's context as its `input`, or None to
 leave the request as it is.
 
-    python -m galaxia.agents.execution.model_calls.relay --hook galaxia.agents.harnesses.codex.hook:CodexHook [--option cwd=DIR ...]
+    python -m galaxia.agents.execution.model_calls.relay --hook galaxia.agents.execution.harnesses.codex.hook:CodexHook [--option cwd=DIR ...]
 
 What it decides, codex's own:
 
@@ -59,7 +59,7 @@ was. Options (given by the hook server's --option): `adaptor`, the adaptor
 class as `module:Class`; `cwd`, the working directory when a request states
 none; `files`, "on" or "off", taken and not used: what each of the
 thread's tool calls did to files is the file activity app's (apps/file_activity/). From each of the thread's own turns on,
-codex's rollout of it is followed, and what it says recorded as events of the thread (galaxia.agents.harnesses.codex.facts's Rollout;
+codex's rollout of it is followed, and what it says recorded as events of the thread (galaxia.agents.execution.harnesses.codex.facts's Rollout;
 session_files.py) -- as the Claude Code hook does its record.
 
 The provider's own count of what codex's calls hold, for the context manager to size contexts by --
@@ -135,9 +135,9 @@ import time
 from typing import Callable, Optional, Tuple, Union
 # its calls, as this module had them
 # codex's rules for its calls, as this module had them
-from galaxia.agents.harnesses.codex.transcript import (METADATA, TRIGGER, TURN, compaction_split, cwd_of,  # noqa: F401
+from galaxia.agents.execution.harnesses.codex.transcript import (METADATA, TRIGGER, TURN, compaction_split, cwd_of,  # noqa: F401
                                                        is_model_call, metadata_of, side_call, texts_of, thread_of)
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 from galaxia.agents.execution.model_calls.reach import Context
 from galaxia.agents.execution.model_calls.adaptor import CHANNEL, Adaptor, load_adaptor
 from galaxia.agents.execution.model_calls.call import call_ag, preamble_of

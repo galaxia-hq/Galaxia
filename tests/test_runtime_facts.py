@@ -1,4 +1,4 @@
-"""The runtime's facts (galaxia/agents/runtime/facts.py): what it did to a session, kept as events of its channel in the
+"""The runtime's facts (galaxia/agents/execution/runtime/facts.py): what it did to a session, kept as events of its channel in the
 order it happened -- made, each change of its state, discarded, and what a process from before left running."""
 
 import os
@@ -9,7 +9,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import log as agent_log
-from galaxia.agents.runtime import actions, facts, sessions  # noqa: E402
+from galaxia.agents.execution.runtime import actions, facts, sessions  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
 

@@ -15,7 +15,7 @@
  *
  * Load it from opencode's config (opencode.json):
  *
- *   "plugin": ["file:///path/to/clone/galaxia/agents/harnesses/opencode/setup.ts"]
+ *   "plugin": ["file:///path/to/clone/galaxia/agents/execution/harnesses/opencode/setup.ts"]
  *   "plugin": [["file:///…/setup.ts", { "gatherer": "demo" }]]      a named gatherer (or GALAXIA_GROUP)
  *
  * Environment: GALAXIA_CONTEXT_SOCKET (the home's context service), GALAXIA_HOME, GALAXIA_GROUP,
@@ -23,7 +23,7 @@
  * each call came to goes to the gatherer's server.log.
  */
 
-import { loadAdaptor } from "../../execution/model_calls/adaptor.ts";
+import { loadAdaptor } from "../../model_calls/adaptor.ts";
 import { OpencodeContextManager } from "./context_manager.ts";
 import type { Message } from "./to_events.ts";
 

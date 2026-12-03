@@ -25,8 +25,8 @@ from typing import Any, Callable, Dict, Generator, List, Optional, cast
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [ROOT]                                   # this checkout's galaxia, run by its path
 
-from galaxia.agents.harnesses import registry  # noqa: E402
-from galaxia.agents.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.harnesses import registry  # noqa: E402
+from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.knowledge.state import follow, step as reducer, tail  # noqa: E402
 from galaxia.agents import db as store  # noqa: E402
 from galaxia.agents.organization import members as store_groups, scopes  # noqa: E402

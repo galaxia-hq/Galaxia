@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 from galaxia.agents.model import event_types  # noqa: E402
 
 CATALOG = os.path.join("galaxia", "agents", "model", "event_types.py")
-GENERATED = os.path.join(ROOT, "galaxia", "agents", "harnesses", "event_types.gen.ts")
+GENERATED = os.path.join(ROOT, "galaxia", "agents", "execution", "harnesses", "event_types.gen.ts")
 #: What may say a catalog name's words itself: a utility imports nothing of Galaxia (galaxia/utils/files/mentions.py,
 #: the file activity app's, names the two it reads).
 SAYS_ITS_OWN = {os.path.join("galaxia", "utils", "files", "mentions.py")}
@@ -34,7 +34,7 @@ class CatalogTest(unittest.TestCase):
     def test_the_typescript_copy_is_the_catalog_s(self):
         with open(GENERATED, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), event_types.typescript(),
-                             "stale: python -m galaxia.agents.model.event_types --ts > galaxia/agents/harnesses/event_types.gen.ts")
+                             "stale: python -m galaxia.agents.model.event_types --ts > galaxia/agents/execution/harnesses/event_types.gen.ts")
 
     def test_no_module_declares_a_catalog_name_again(self):
         """`GROUP = "group"` at a module's top outside the catalog: a second definition of the catalog's GROUP."""
@@ -69,9 +69,9 @@ class CatalogTest(unittest.TestCase):
             self.assertIs(getattr(reexported, name), getattr(event_types, name))
 
     def test_the_adaptors_make_the_conversation_s_types(self):
-        from galaxia.agents.harnesses.agy import adaptor as agy
-        from galaxia.agents.harnesses.claude import adaptor as claude
-        from galaxia.agents.harnesses.codex import adaptor as codex
+        from galaxia.agents.execution.harnesses.agy import adaptor as agy
+        from galaxia.agents.execution.harnesses.claude import adaptor as claude
+        from galaxia.agents.execution.harnesses.codex import adaptor as codex
         for module in (claude, codex, agy):
             self.assertEqual(module.OUTPUTS, event_types.CONVERSATION)
 

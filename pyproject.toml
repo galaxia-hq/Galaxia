@@ -56,16 +56,16 @@ galaxia = "galaxia.cli.main:main"   # Galaxia's one command: the platform (start
 pythonVersion = "3.11"
 include = ["galaxia/agents/model", "galaxia/agents/db.py", "galaxia/agents/log.py", "galaxia/agents/organization",
            "galaxia/agents/knowledge", "galaxia/agents/service", "galaxia/agents/api",
-           "galaxia/agents/runtime", "galaxia/agents/context/service.py", "galaxia/agents/context/ops.py",
+           "galaxia/agents/execution/runtime", "galaxia/agents/context/service.py", "galaxia/agents/context/ops.py",
            "galaxia/agents/context/legacy.py", "galaxia/agents/context/feed.py", "galaxia/agents/context/history.py",
            "galaxia/agents/context/jobs.py", "galaxia/agents/context/server.py",
            "galaxia/agents/execution/model_calls/reach.py", "galaxia/agents/context/sources",
-           "galaxia/agents/context/settings", "galaxia/agents/protocols",
+           "galaxia/agents/settings", "galaxia/agents/protocols",
            "galaxia/utils/rpc", "galaxia/utils/imports.py", "galaxia/utils/files/git_found.py",
            "galaxia/core/services"]
 strict = ["galaxia/agents/model", "galaxia/agents/db.py", "galaxia/agents/log.py", "galaxia/agents/organization",
           "galaxia/agents/knowledge", "galaxia/agents/service", "galaxia/agents/api",
-          "galaxia/agents/context/settings", "galaxia/agents/runtime", "galaxia/agents/context/service.py",
+          "galaxia/agents/settings", "galaxia/agents/execution/runtime", "galaxia/agents/context/service.py",
           "galaxia/agents/context/ops.py", "galaxia/agents/context/legacy.py", "galaxia/agents/context/feed.py",
           "galaxia/agents/context/history.py", "galaxia/agents/context/jobs.py", "galaxia/agents/context/server.py",
           "galaxia/agents/execution/model_calls/reach.py", "galaxia/agents/context/sources", "galaxia/agents/protocols",
@@ -102,7 +102,7 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 "galaxia.agents.execution.model_calls" = ["*.ts"]
 "galaxia.agents.protocols" = ["*.json", "*.ts"]
 "galaxia.core.log" = ["*.json"]
-"galaxia.agents.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
+"galaxia.agents.execution.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/service/coordinator.md) (AgentAPI as data is the contracts':
 # galaxia/agents/protocols/agent_api.json, read at run time by api/declared.py); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app
 # the interface as data: the definition, the capabilities, the manifest's JSON Schema, and the test vectors

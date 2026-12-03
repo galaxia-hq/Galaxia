@@ -1,4 +1,4 @@
-"""A recorded run of an actor (galaxia/agents/harnesses/<h>/tests/chat_runs/*.json, made by tests/chat_runs/record.py), replayed: the gatherer as
+"""A recorded run of an actor (galaxia/agents/execution/harnesses/<h>/tests/chat_runs/*.json, made by tests/chat_runs/record.py), replayed: the gatherer as
 it stood at each moment of the run, and the actor's session as the platform had it then -- for Chat's view to be made
 from at each, and the views checked (tests/chat_check.py; application_layer/server/CHAT_VIEW.md).
 
@@ -27,11 +27,11 @@ from datetime import datetime
 from typing import Dict, Iterator, List, Optional
 
 from galaxia.agents.service import where
-from galaxia.agents.harnesses.claude import record as claude_record
+from galaxia.agents.execution.harnesses.claude import record as claude_record
 
 #: The harnesses' folders: each one's recordings beside it, `<harness>/tests/` (DESIGN.md, "Step 20c") -- its runs
 #: (chat_runs/), its runs with Esc (esc_runs/), the screens its terminal drew as it started (menus/).
-HARNESSES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents", "harnesses")
+HARNESSES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents", "execution", "harnesses")
 
 
 def recordings(kind: str, ext: str = ".json") -> Dict[str, str]:

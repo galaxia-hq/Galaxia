@@ -65,7 +65,7 @@ def reads(home: str, group: str = "", write: bool = False) -> dict:
     sys.path[:0] = PATHS
     from galaxia.agents.knowledge.agents import placement
     from galaxia.agents.knowledge.agents import home as view_home
-    from galaxia.agents.harnesses import registry
+    from galaxia.agents.execution.harnesses import registry
     from galaxia.agents.knowledge.state import follow
     out = {}
     follower = follow.Follower(keep=False, info=registry.info)

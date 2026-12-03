@@ -19,7 +19,7 @@
  * ids, timestamps, usage or signatures.
  */
 
-import { contentId, type Event, isObject } from "../../execution/model_calls/protocol.ts";
+import { contentId, type Event, isObject } from "../../model_calls/protocol.ts";
 
 // The event types the policies expect -- the conversation's, the agent layer's (its catalog's generated copy) -- and
 // the property a call of a tool that changes files carries (ACTION: ACTION_EDIT), as the harnesses' Python adaptors

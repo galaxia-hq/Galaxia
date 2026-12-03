@@ -31,7 +31,7 @@ import threading
 from contextlib import AbstractContextManager
 from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
-from galaxia.agents.harnesses import Harness, Shape, ToolCall
+from galaxia.agents.execution.harnesses import Harness, Shape, ToolCall
 from galaxia.utils.files import readings
 from galaxia.utils.files.readings import (  # the library's reading of a call's files, as the view hands it on
     CHANGES, TEMPORARY as TEMPORARY, TOUCH_ID, command, says_writes as says_writes, shown as shown,
@@ -45,7 +45,7 @@ from galaxia.agents import log as agent_log
 from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.core import home as paths
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 
 COMMAND_OUTPUT = 4000      # the most of a command's output sent
 

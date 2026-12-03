@@ -19,8 +19,8 @@ from context_lines import serve, Typed  # noqa: E402
 from context_lines import server_for  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.store import schema  # noqa: E402
-from galaxia.agents.harnesses.claude import adaptor as claude  # noqa: E402
-from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import adaptor as claude  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import hook as claude_ag  # noqa: E402
 from context_lines import Requests  # noqa: E402
 from galaxia.agents.execution.model_calls.trace import response_of, streamed_of  # noqa: E402
 
@@ -199,7 +199,7 @@ RESPONSES = (
 
 class CodexHookTest(unittest.TestCase):
     def test_codex_s_answer_is_kept_with_the_thread_s_properties(self):
-        from galaxia.agents.harnesses.codex import hook as codex_ag
+        from galaxia.agents.execution.harnesses.codex import hook as codex_ag
         server = Server()
         hook = codex_ag.CodexHook(context=Requests(lambda g: server), log=lambda g, l: None)
         user = {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "count the rows"}]}
@@ -217,7 +217,7 @@ class CodexHookTest(unittest.TestCase):
         self.assertEqual([(e["type"], e["text"]) for e in kept["parts"]], [("agent_message", "There are 42 rows.")])
 
     def test_codex_s_output_items_are_kept_as_each_is_done(self):
-        from galaxia.agents.harnesses.codex import hook as codex_ag
+        from galaxia.agents.execution.harnesses.codex import hook as codex_ag
         server = Server()
         hook = codex_ag.CodexHook(context=Requests(lambda g: server), log=lambda g, l: None)
         user = {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "count the rows"}]}

@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "application_layer", "sdk"))
 sys.path.insert(0, os.path.join(ROOT, "apps", "file_activity"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from galaxia.agents import harnesses  # noqa: E402
+from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.knowledge.history import parts as view_parts  # noqa: E402
 from galaxia_app.context_source import Call, NeedReset  # noqa: E402
 from file_activity import activity as act  # noqa: E402

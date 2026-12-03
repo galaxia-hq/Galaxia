@@ -20,7 +20,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@mariozechner/pi-coding-agent";
-import { loadAdaptor } from "../../execution/model_calls/adaptor.ts";
+import { loadAdaptor } from "../../model_calls/adaptor.ts";
 import { PiContextManager } from "./context_manager.ts";
 
 const TIMEOUT_MS = Number(process.env.GALAXIA_PI_TIMEOUT_MS) || undefined;

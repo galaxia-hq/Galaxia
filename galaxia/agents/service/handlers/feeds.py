@@ -10,7 +10,7 @@ and `output` are still to come.
 
 from typing import List, Optional
 
-from galaxia.agents.harnesses import registry
+from galaxia.agents.execution.harnesses import registry
 from galaxia.agents.protocols.agent_api import AgentNow, Change
 from galaxia.agents.knowledge.state.follow import Follower
 

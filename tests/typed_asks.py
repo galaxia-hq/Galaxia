@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.agent import DEFAULT_HARNESS, HarnessName  # noqa: E402
 from galaxia.agents.model.ask import Asked, Choice  # noqa: E402
-from galaxia.agents.runtime import answers as typed  # noqa: E402
+from galaxia.agents.execution.runtime import answers as typed  # noqa: E402
 
 
 def asked(ask):

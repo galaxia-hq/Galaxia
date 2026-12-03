@@ -7,5 +7,5 @@ from ..base import CallsBase
 class AgyCalls(CallsBase):
     """Agy's calls part."""
 
-    adaptor = "galaxia.agents.harnesses.agy.adaptor:AntigravityAdaptor"
-    hook = "galaxia.agents.harnesses.agy.hook:AntigravityHook"
+    adaptor = "galaxia.agents.execution.harnesses.agy.adaptor:AntigravityAdaptor"
+    hook = "galaxia.agents.execution.harnesses.agy.hook:AntigravityHook"

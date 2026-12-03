@@ -54,9 +54,9 @@ TEST_ACTORS: Tuple[Actor, ...] = (("c1", "codex", "0.164.0", None, None), ("c2",
 
 def _adaptor(harness: str):
     if harness == "claude":
-        from galaxia.agents.harnesses.claude.adaptor import ClaudeAdaptor
+        from galaxia.agents.execution.harnesses.claude.adaptor import ClaudeAdaptor
         return ClaudeAdaptor()
-    from galaxia.agents.harnesses.codex.adaptor import CodexAdaptor
+    from galaxia.agents.execution.harnesses.codex.adaptor import CodexAdaptor
     return CodexAdaptor()
 
 
@@ -108,7 +108,7 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
     held at AT."""
     from galaxia.agents.context import service
     from galaxia.agents.context.store import paths
-    from galaxia.agents.harnesses import records
+    from galaxia.agents.execution.harnesses import records
     from galaxia.core.services.process import Started
 
     from galaxia.agents.context import building as ag_home

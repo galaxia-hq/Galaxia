@@ -124,7 +124,7 @@ def cmd_insert(h, group: str, properties: str, events: str, types: str = "[]") -
     except (TypeError, ValueError, KeyError) as exc:
         print(json.dumps({"error": f"--types: {exc}"}))
         return 1
-    from ..settings import context as group_settings
+    from ...settings import context as group_settings
     if not group_settings.group_exists(paths.group_dir(group)):   # not made here: a misspelled name would make one
         print(json.dumps({"error": f"no group {group}"}))
         return 1

@@ -21,7 +21,7 @@ from context_lines import server_for, Typed  # noqa: E402
 from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths, schema  # noqa: E402
 from galaxia.agents.context.interface import Event  # noqa: E402
-from galaxia.agents.harnesses.claude import hook as claude_ag  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import hook as claude_ag  # noqa: E402
 from context_lines import Requests  # noqa: E402
 from galaxia.agents.execution.model_calls.turn import HUNG_UP  # noqa: E402
 from galaxia.agents.execution.model_calls.hook import process_ended  # noqa: E402
