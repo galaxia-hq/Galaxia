@@ -5,7 +5,8 @@ for a change of behaviour that is meant, the recording's diff read before it is 
     --platform python|ts    the server under test (default: GALAXIA_TEST_PLATFORM, else python)
     --part P                only that part (front, gate, link, apps, places, reader, home, agents, docs, gateway,
                             installer); again for more
-    --scenario S            only that scenario of the part(s)
+    --scenario S            only that scenario's result of the part(s) (every scenario is run: a scenario sees the
+                            platform as those before it left it)
     --record                what is seen written to recorded/<part>.json (the Python server alone)
     --list                  the parts' scenarios, each with the first line of what it holds
 
@@ -45,7 +46,9 @@ def main(argv=None) -> int:
     failed = 0
     for part in parts:
         start = time.time()
-        got = run(part, a.platform, a.scenario)
+        got = run(part, a.platform)                         # every scenario: each sees what those before it left
+        if a.scenario:
+            got = {k: v for k, v in got.items() if k in a.scenario}
         if a.record:
             path = record(part, got) if not a.scenario else None
             if a.scenario:                                  # those scenarios alone, the others' kept

@@ -73,6 +73,9 @@ class Session:
         else:
             os.environ.pop("GALAXIA_TEST_SERVER", None)
         from application_layer.testing import home as homes
+        from galaxia.agents.context.store import paths
+        from galaxia.agents.service import where
+        self._paths = paths.TRACE_DIR, paths.HOME, where.home()      # put back as it closes, as HomeBase does
         with contextlib.redirect_stderr(io.StringIO()):
             homes.build(self.home, "g", homes.TEST_ACTORS, cwd=self.work)
         from application_layer.testing import Platform
@@ -181,6 +184,10 @@ class Session:
             except Exception:  # noqa: BLE001 - closing what is gone already
                 pass
         self.d.close()
+        from galaxia.agents.context.store import paths
+        from galaxia.agents.service import where
+        paths.TRACE_DIR, paths.HOME, home = self._paths
+        where.point_at(home)
         for k, v in self._env.items():
             if v is None:
                 os.environ.pop(k, None)
