@@ -1,7 +1,7 @@
 // The apps' instances and the agents attached to them (application_layer/server/app_host.py's instances, attachments
 // and records; home_instances.py): where each instance is -- opened, named, moved to another group, closed -- and who
-// is attached, places/' own; what runs for an instance and what is written of it, apps/' (AppsHost, step 15.5: its
-// backend's open, close, sleep, folded; its panels told; the host's records written in order).
+// is attached, relationships/' own; what runs for an instance and what is written of it, apps/' (AppsHost, step 15.5:
+// its backend's open, close, sleep, folded; its panels told; the host's records written in order).
 //
 // What it keeps, as the host's records of the group an instance is in (written through apps/' `record`):
 //
@@ -87,7 +87,8 @@ function realpath(p: string): string {
 }
 
 /** git's answer for a folder as `git rev-parse` gives it, read from the checkout's own files (a part starts no
- * process: DESIGN.md, step 15, section 2, rule 3): its top (`--show-toplevel`), or its repository's (`--git-common-dir`:
+ * process: DESIGN.md, step 15, section 2, rule 3): its top (`--show-toplevel`), or its repository's
+ * (`--git-common-dir`:
  * a worktree's, its main checkout's) -- "" for a folder in no checkout. */
 export function gitDir(folder: string, ask: "toplevel" | "common"): string {
   let at = folder;

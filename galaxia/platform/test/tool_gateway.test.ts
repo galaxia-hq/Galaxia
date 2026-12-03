@@ -1,14 +1,13 @@
-// gateway/ (step 15.8), its own rules -- what the conformance suite does not reach black-box: MCP's answers to what
-// no harness sends (mcp.ts), and the tool gateway on fake parts (tools.ts): a coordinator agent's every app, an app's
-// edit guard given at launch, `instance` refused or taken, a group's app opened, what `galaxia apps` lists, the
-// listings told the agent service, the calls back.
+// tool_gateway/ (step 15.8), what the conformance suite does not reach: MCP's answers no harness asks (mcp.ts), and the
+// gateway on fake parts (tools.ts, with relationships/' serving.ts): a coordinator's every app, an edit guard given at
+// launch, `instance` refused or taken, a group's app opened, `galaxia apps`' lists, listings told, the calls back.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
 import { endpoint, ToolGateway } from "../src/tool_gateway/tool_gateway.ts";
 import { handle, Listings, result } from "../src/tool_gateway/mcp.ts";
 import { AG_TOOL_NAMES, LEAD, NAME, AgentTools, urlencode } from "../src/tool_gateway/tools.ts";
-import { Serving } from "../src/relationships/access/serving.ts";
+import { Serving, type ServingParts } from "../src/relationships/access/serving.ts";
 import type { Caller, Instance, ToolResult } from "../src/protocols/apps.ts";
 import { AppError } from "../src/protocols/dispatch.ts";
 import type { ToolGatewayParts, Row } from "../src/protocols/tool_gateway.ts";
@@ -196,15 +195,13 @@ function parts(
   const calls: [string, string, string, Record<string, unknown>, Caller, boolean][] = [];
   const opened: string[] = [];
   const apps = new Map((o.apps ?? [app("book"), app("notes", { access: "group" })]).map((m) => [m.name, m]));
-  const usable = async (row: Row, which: string | null = null) =>
-    (o.usable?.[String(row.session_id)] ?? []).filter(
-      ([i]) => i.gatherer === row.gatherer && (which === null || i.app === which),
-    );
-  const shown = (i: Instance) => `${apps.get(i.app)?.label} (id ${i.id})`;
-  const serving = new Serving({
-    usable,
+  const sp: ServingParts = {
+    usable: async (row, which = null) =>
+      (o.usable?.[String(row.session_id)] ?? []).filter(
+        ([i]) => i.gatherer === row.gatherer && (which === null || i.app === which),
+      ),
     holders: async (_g, a) => (a === "book" ? ["Book (id b1) on its own"] : []),
-    shown,
+    shown: (i) => `${apps.get(i.app)?.label} (id ${i.id})`,
     instancesOf: async (_g, a) => [inst("b1", "book"), inst("b2", "book")].filter((i) => i.app === a),
     reusable: async (_g, a, folder) => o.reusable?.[`${a} ${folder}`] ?? null,
     open: async (a, _g, folder, _args, by) => {
@@ -212,13 +209,13 @@ function parts(
       return inst("n9", a, { folder });
     },
     onTask: (m) => (m.name === "book" ? "join" : "no"),
-  });
+  };
+  const serving = new Serving(sp);
   const p: ToolGatewayParts = {
+    ...sp, // (usable, shown: the gateway's too)
     sessions: async () => o.rows ?? [],
     apps: () => apps,
     firstParty: (m) => m.name === "settings" || m.name === "chat",
-    usable,
-    shown,
     call: async (a, i, tool, args, caller, all): Promise<ToolResult> => {
       calls.push([a, i.id, tool, args, caller, all]);
       return { content: [{ type: "text", text: `${a}_${tool} on ${i.id}` }], isError: false };

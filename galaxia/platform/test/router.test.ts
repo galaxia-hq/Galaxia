@@ -1,7 +1,7 @@
-// front/'s router and own-page rules (front/router.ts, front/ownpage.ts): the query read as the page's routes read it,
-// routes by method and path, their pieces; every request held to the own-page rules -- each case the Python server's
-// (application_layer/server/app.py's OwnPage, api/common.py's `named_here`), as the conformance suite's front
-// scenarios hold them over HTTP.
+// connections/http/'s router and own-page rules (connections/http/router.ts, connections/http/ownpage.ts): the query
+// read as the page's routes read it, routes by method and path, their pieces; every request held to the own-page rules
+// -- each case the Python server's (application_layer/server/app.py's OwnPage, api/common.py's `named_here`), as the
+// conformance suite's front scenarios hold them over HTTP.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { decimal, firstValues, Router, whole } from "../src/connections/http/router.ts";

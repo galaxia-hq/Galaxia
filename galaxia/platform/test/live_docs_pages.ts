@@ -1,5 +1,5 @@
-// The pages of a file open for editing, as the docs/ tests make them (test/docs*.test.ts): a temporary folder with a
-// file in it (`setUp`: notes.py), the rooms (Rooms, looked at by hand), a page's copy of the document from its
+// The pages of a file open for editing, as the live_docs/ tests make them (test/docs*.test.ts): a temporary folder with
+// a file in it (`setUp`: notes.py), the rooms (Rooms, looked at by hand), a page's copy of the document from its
 // stream's init, its typing and edits as Yjs updates, what it was sent, a conflict's lines as the page finds them.
 import assert from "node:assert/strict";
 import fs from "node:fs";

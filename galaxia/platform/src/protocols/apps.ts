@@ -4,8 +4,9 @@
 // shapes an app's instance, a tool's caller and its result have, as application_layer/server/app_backend.py has them.
 //
 // The Python server's AppHost kept the instances and their attachments beside the backends; the TypeScript platform
-// splits them: where an instance is, who is attached and who may use it are places/' (`AppPlaces`, which apps/ asks),
-// what runs for it and what it writes are apps/' (`Host`, which places/ asks) -- main.ts hands each the other's.
+// splits them: where an instance is, who is attached and who may use it are relationships/' (`AppPlaces`, which apps/
+// asks), what runs for it and what it writes are apps/' (`Host`, which relationships/ asks) -- main.ts hands each the
+// other's.
 import type { Manifest } from "@galaxia/protocol";
 import type { AppsHost, Host as InstancesSeen, InstanceHooks } from "./relationships.ts";
 
@@ -90,7 +91,8 @@ export interface EventType {
   properties: { name: string; required: boolean; identifies: boolean }[];
 }
 
-/** What apps/ asks of places/ -- where instances are and who may use them (app_host.py's instances, attachments and
+/** What apps/ asks of relationships/ -- where instances are and who may use them (app_host.py's instances, attachments
+ * and
  * `may_use`; task_links.py's and access.py's) -- handed it by main.ts. Each refusal an AppError of its status. */
 export interface AppPlaces {
   /** the instance open now by its id, wherever its group is (null: none open) */
@@ -141,8 +143,9 @@ export interface HostedApp {
   failed: string | null;
 }
 
-/** What apps/ offers (DESIGN.md's `Host`): the apps hosted and their backends asked and told -- what places/ asks as
- * instances open, close, sleep, move and are attached -- the host's records written in order, the reader's choices
+/** What apps/ offers (DESIGN.md's `Host`): the apps hosted and their backends asked and told -- what relationships/
+ * asks as instances open, close, sleep, move and are attached -- the host's records written in order, the reader's
+ * choices
  * of each app, each app's own agents. */
 export interface Host {
   /** the app found of that name (null: none) */
@@ -207,7 +210,13 @@ export interface AppInstances extends InstancesSeen {
   groups(): Map<string, string>;
   instance(group: string, id: string, app?: string | null): Promise<Instance>;
   find(group: string, id: string, app?: string): Promise<Instance>;
-  open(name: string, group: string, folder?: string | null, args?: Record<string, unknown>, by?: string): Promise<Instance>;
+  open(
+    name: string,
+    group: string,
+    folder?: string | null,
+    args?: Record<string, unknown>,
+    by?: string,
+  ): Promise<Instance>;
   adopt(name: string, group: string, id: string, folder: string | null, channel: string): Promise<Instance>;
   rename(group: string, id: string, name: unknown, by?: string): Promise<Instance>;
   sleep(group: string, id: string): Promise<void>;

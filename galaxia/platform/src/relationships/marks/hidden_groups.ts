@@ -9,12 +9,12 @@
 //
 // A gatherer with no row is left to the page: shown, unless it has had nothing for a week. A group merged into another
 // is gone, and so is its choice (DROP).
-import type { Store } from "../shared/store.ts";
-import { DROP } from "../shared/store.ts";
-import { isoNow } from "../shared/habits.ts";
-import { ReaderError } from "./errors.ts";
+import type { Store } from "../../shared/store.ts";
+import { DROP } from "../../shared/store.ts";
+import { isoNow } from "../../shared/habits.ts";
+import { MarkError } from "../errors.ts";
 import { hasTable, OWNER } from "./saved.ts";
-import { keyed } from "../shared/keyed.ts";
+import { keyed } from "../../shared/keyed.ts";
 
 export const CHOICES = ["hidden", "shown"];
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS hiding (
@@ -47,9 +47,8 @@ export class Hiding {
 
   /** Keep `choice` ("hidden", "shown", or "" to leave it to the page) for `gatherer`: every choice, after. */
   choose(gatherer: string, choice: string): Record<string, string> {
-    if (!gatherer) throw new ReaderError("which gatherer?");
-    if (choice && !CHOICES.includes(choice))
-      throw new ReaderError(`a choice is one of ${CHOICES.join(", ")}, or empty`);
+    if (!gatherer) throw new MarkError("which gatherer?");
+    if (choice && !CHOICES.includes(choice)) throw new MarkError(`a choice is one of ${CHOICES.join(", ")}, or empty`);
     this.store.transaction(OWNER, ["hiding"], (db) => {
       if (choice)
         db.prepare(

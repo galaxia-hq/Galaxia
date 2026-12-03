@@ -10,7 +10,7 @@
 //                     versions.ts's `since`, made once for every stream at that base), cut to `topics` (changesOf)
 //     apps.list       GET /api/apps: the apps found, each app's on_task as the user chose it, the group's tasks
 //
-// (home.seen, POST /api/seen, is reader/'s.) Each is `fn(c, args)`; a stream's cancel is its call's signal. The agent
+// (home.seen, POST /api/seen, is the marks'.) Each is `fn(c, args)`; a stream's cancel is its call's signal. The agent
 // layer's refusal of a call answers by its kind (calls.py's `serve`: not_found 404, refused 403, gone 410, invalid
 // 400, else 502).
 import { AppError, type Answer, type CallContext, Streamed } from "../protocols/dispatch.ts";
@@ -41,8 +41,9 @@ export function topicsOf(a: Row): string[] | null {
   return names as string[];
 }
 
-/** Every group's open apps read, once (places/' instances, each group once a process), for a call that follows the
- * home's `instances` -- the home lists those of the groups read so far, as the page's list of each group's apps reads
+/** Every group's open apps read, once (relationships/' instances, each group once a process), for a call that follows
+ * the home's `instances` -- the home lists those of the groups read so far, as the page's list of each group's apps
+ * reads
  * them. Not read now (the agent layer's trouble): those read so far, as before. */
 async function everyGroup(home: Overview, topics: string[] | null): Promise<void> {
   if (topics !== null && !topics.includes("instances")) return;
@@ -124,7 +125,7 @@ async function appsList(home: Overview, a: Row): Promise<Row> {
   return { ...got, tasks, now };
 }
 
-/** The calls home/ answers, for the gate. */
+/** The calls overview/ answers, for the gate. */
 export function answers(home: Overview): Record<string, Answer> {
   return {
     "home.read": refusals((_c, a) => read(home, a)),

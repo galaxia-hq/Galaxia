@@ -1,11 +1,12 @@
 // An app's own Python environment, made as it is installed (DESIGN.md, step 15, choice 9): by the Python SDK's command
-// -- `python -P -m galaxia_app.environment make FOLDER --if-needed`, on Galaxia's Python with this Galaxia's galaxia_app
-// first on its path (shared/python.ts) -- as the Python installer makes it (application_layer/installer/venvs.py, the
-// same code in its own process): for an app with dependencies (its requirements.txt, or its pyproject.toml's), at
-// <its folder>/.venv, galaxia_app installed in it first, its dependencies after; for one with none, nothing -- and no
-// Python started either (`needsOne`, the SDK's `dependencies` rule read here: an app with none is installed at once, as
-// the Python installer installs it, not found half there while a Python starts). pip's failure is the command's: its
-// words on stderr, said to the user as why the app wasn't installed.
+// -- `python -P -m galaxia_app.environment make FOLDER --if-needed`, on Galaxia's Python with this Galaxia's
+// galaxia_app first on its path (shared/python.ts) -- as the Python installer makes it
+// (application_layer/installer/venvs.py, the same code in its own process): for an app with dependencies (its
+// requirements.txt, or its pyproject.toml's), at <its folder>/.venv, galaxia_app installed in it first, its
+// dependencies after; for one with none, nothing -- and no Python started either (`needsOne`, the SDK's `dependencies`
+// rule read here: an app with none is installed at once, as the Python installer installs it, not found half there
+// while a Python starts). pip's failure is the command's: its words on stderr, said to the user as why the app wasn't
+// installed.
 //
 //   makeEnvironment(o)(folder)   the command run for `folder`, if it needs one (an Error, its words, when it fails)
 //   needsOne(folder)             whether the app has dependencies: its requirements.txt's requirements (comments and

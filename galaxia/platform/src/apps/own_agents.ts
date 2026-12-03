@@ -1,7 +1,7 @@
 // An app's own agents (application_layer/server/own_agents.py and app_agents.py, their rules): the agent an app started
 // for one of its instances -- DocWriter's, Paper news's picker, made by an app's own `start_agent` (agents.start) or as
 // an app is opened with an agent of its own -- the host's record of it, beside the instance's attachments (who may USE
-// an instance: places/'); this, whom it was STARTED FOR, at most one an instance. In the platform's own database
+// an instance: relationships/'); this, whom it was STARTED FOR, at most one an instance. In the platform's own database
 // (galaxia.db), table `own_agents`, one row an agent, apps/' own:
 //
 //   agent      its id, as the agent layer started it
@@ -20,7 +20,7 @@
 //                       agent's terminal as Chat sends a message, the terminal opened and the agent started if they are
 //                       not) and an agent of its own started with a message (`start`)
 //   adoptAll            each session an app started attached to that app's instance -- made, if it is not yet, on the
-//                       session's folder (places/' `adopt`), once each; one whose app is no longer found, whose instance
+//                       session's folder (relationships/' `adopt`), once each; one whose app is no longer found, whose instance
 //                       another app took over (its manifest `replaces` the one gone), recorded as that app's first
 import fs from "node:fs";
 import os from "node:os";
@@ -49,8 +49,8 @@ export class OwnAgentsTable implements OwnAgents {
 
   constructor(store: Store) {
     this.store = store;
-    // (no group's: an agent's id and an instance's are the home's -- a discarded agent's row taken out by places/,
-    // as application_side.py's `forget`)
+    // (no group's: an agent's id and an instance's are the home's -- a discarded agent's row taken out by
+    // relationships/, as application_side.py's `forget`)
     store.declare({ name: "own_agents", owner: OWNER, statements: [SCHEMA] });
   }
 
@@ -313,8 +313,9 @@ export function said(own: OwnAgents, session: Record<string, unknown>): Record<s
 }
 
 /** A new instance of `app` and a new actor working with it (app_agents.py's `start`, as the page's "+ ⋯" menu and
- * apps.start ask it): the instance opened in `cwd` (places/'), a new agent there (AgentAPI's `start`), recorded as the
- * instance's own and attached to it before its harness starts, so the tool gateway gives it the app's tools at launch
+ * apps.start ask it): the instance opened in `cwd` (relationships/'), a new agent there (AgentAPI's `start`), recorded
+ * as the instance's own and attached to it before its harness starts, so the tool gateway gives it the app's tools at
+ * launch
  * -- named once its group has it (`name`, else the manifest's `[agent] name`) -> {instance, session}. */
 export async function startWithAgent(
   o: { agents: AgentCalls; own: OwnAgents; places: AppPlaces; manifest: (app: string) => Manifest },

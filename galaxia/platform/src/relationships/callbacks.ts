@@ -1,7 +1,7 @@
 // The platform's side, as the agent layer's coordination asks it (application_layer/server/application_side.py; the
 // agent service's calls back, agent_api.json's `application`): the platform's own records of agents and groups -- the
 // user's titles for groups (titles.ts), the tasks (tasks.ts), the list's folders -- and its apps' instances (the host).
-// (The saved marks are reader/'s: it answers `saved`, `save`, `unsave`.)
+// (The saved marks are the marks': it answers `saved`, `save`, `unsave`.)
 //
 // Told a change of groups (`groups_changed`), it brings its own records along -- the agent layer has made its own by
 // then: ag's records, the agents' sessions.
@@ -281,7 +281,7 @@ export class Application {
     }
   }
 
-  /** The calls back it answers, registered with link/. */
+  /** The calls back it answers, registered with connections/services/. */
   register(callbacks: Callbacks): void {
     callbacks.answer("application", {
       group_titles: () => this.d.titles.stored(),

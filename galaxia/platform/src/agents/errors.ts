@@ -3,7 +3,8 @@
 // route's 400 {error, ...its details}), and Python's names of the errors it says in its words.
 import { AppError, type Answer } from "../protocols/dispatch.ts";
 
-/** An error of the agent service's (link/'s RpcError, or a Refused of the platform's own made as AgentAPI's): its
+/** An error of the agent service's (connections/services/'s RpcError, or a Refused of the platform's own made as
+ * AgentAPI's): its
  * kind, its words, its details; null for any other. */
 export function agentError(err: unknown): { kind: string; message: string; details: Record<string, unknown> } | null {
   const e = err as { name?: string; kind?: unknown; message?: string; details?: unknown };

@@ -1,10 +1,10 @@
 // The desktop app's link handed to the apps (application_layer/server/app_host.py's `native_link`, desktop.py; the
-// desktop app's DESIGN.md, "The app link"): once the desktop app is connected (front/'s /api/desktop, its token
-// checked), the link is handed to each app that asks `native_view` -- its backend started for it, a stream both ways
-// (backend.ts's `native`), over which the app drives its native pages with the Chrome DevTools Protocol, the desktop
-// app playing the browser -- each message the app sends tagged with its name ("app"), so the desktop app keeps each
-// app's pages apart; each message from the desktop app given to the app it names (naming none, as a desktop app from
-// before apps did: the only such app). An app that fails to take it goes without its native pages.
+// desktop app's DESIGN.md, "The app link"): once the desktop app is connected (connections/http/'s /api/desktop, its
+// token checked), the link is handed to each app that asks `native_view` -- its backend started for it, a stream both
+// ways (backend.ts's `native`), over which the app drives its native pages with the Chrome DevTools Protocol, the
+// desktop app playing the browser -- each message the app sends tagged with its name ("app"), so the desktop app keeps
+// each app's pages apart; each message from the desktop app given to the app it names (naming none, as a desktop app
+// from before apps did: the only such app). An app that fails to take it goes without its native pages.
 import type { Manifest } from "@galaxia/protocol";
 import type { Backend } from "./backend.ts";
 

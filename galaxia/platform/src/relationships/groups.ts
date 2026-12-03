@@ -37,7 +37,16 @@ import type { Agents, Row } from "./agent_calls.ts";
 import { FolderError, PartlyDone } from "./errors.ts";
 import type { CoordinatorOver } from "./titles.ts";
 import { folderName, type InGroups, type Place } from "./tree/group_folders.ts";
-import { APP, type Event, filedEvent, folderEvent, groupEvent, type GroupTree, type Kept, PLACED } from "./tree/storage.ts";
+import {
+  APP,
+  type Event,
+  filedEvent,
+  folderEvent,
+  groupEvent,
+  type GroupTree,
+  type Kept,
+  PLACED,
+} from "./tree/storage.ts";
 import type { OfGroups } from "./tree/folders_of_groups.ts";
 
 export { APP, PLACED };
@@ -74,7 +83,8 @@ export class Groups {
     this.over = over;
   }
 
-  /** The coordinator agents of `gatherer` over the folders `fids` (CoordinatorOver's `overs`), by their sessions' ids. */
+  /** The coordinator agents of `gatherer` over the folders `fids` (CoordinatorOver's `overs`), by their sessions' ids.
+   * */
   async crews(gatherer: string, fids: Iterable<number>, rows?: Row[]): Promise<string[]> {
     const want = new Set([...fids].map((f) => `folder:${f}`));
     const overs = this.over.overs();

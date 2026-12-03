@@ -1,6 +1,7 @@
 // GATEWAY (DESIGN.md, step 15, section 2): serves agents the apps' tools -- the only part that does; a service, like
-// docs/, which no other part imports (it registers its routes with front/ and its calls back with link/), so it could
-// become a process of its own. Its routes, on the platform's own origin (application_layer/server/api/apps.py's):
+// live_docs/, which no other part imports (it registers its routes with connections/http/ and its calls back with
+// connections/services/), so it could become a process of its own. Its routes, on the platform's own origin
+// (application_layer/server/api/apps.py's):
 //
 //     POST /mcp/<actor>             the apps' MCP server for an actor (mcp.ts): its group's apps' tools and the
 //                                   platform's five, their instructions, each call to the instance the actor may use
@@ -42,7 +43,8 @@ function need(body: Record<string, unknown>, ...keys: string[]): string[] {
 }
 
 /** What a route answers of a failure the Python server's route class (api/common.py's Errors) answered: the agent
- * layer's refusal 400 {error, ...its details}; a ValueError's 400 -- each thrown as an HttpError for front/ to answer;
+ * layer's refusal 400 {error, ...its details}; a ValueError's 400 -- each thrown as an HttpError for connections/http/
+ * to answer;
  * any other, thrown on (500). */
 function asRoute(err: unknown): never {
   const e = err as { name?: string; kind?: unknown; message?: string; details?: unknown };
@@ -76,7 +78,8 @@ export class ToolGateway {
     return this.tools.origin;
   }
 
-  /** Its routes, with front/; its calls back, with link/; each listing of an agent's apps' server told the agent
+  /** Its routes, with connections/http/; its calls back, with connections/services/; each listing of an agent's apps'
+   * server told the agent
    * service (`tell(url, at)`: its op `listed`) as it happens, the server by the url `contributions` gave it. */
   register(routes: Routes, callbacks: Callbacks, tell: (url: string, at: number) => void): void {
     routes.add("POST", "/mcp/{actor}", (req) => this.mcp(req), PART);

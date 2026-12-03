@@ -1,14 +1,23 @@
-// gate/: the one capability check and dispatch (gate/gate.ts) and a connection speaking the apps' protocol
-// (gate/connection.ts), on a transport of the test's: the hellos (the page's calls, a panel's by its app's
-// capabilities, another major version refused), a call answered by the part that registered it, refused by the check
-// in the Python server's words (the interface's vectors pin the check itself: @galaxia/protocol's tests), "not here
-// yet" for a call no part answers, a stream's items until it is cancelled, a handler's call to the other side.
+// connections/dispatch/: the one capability check and dispatch (connections/dispatch/gate.ts) and a connection speaking
+// the apps' protocol (connections/dispatch/connection.ts), on a transport of the test's: the hellos (the page's calls,
+// a panel's by its app's capabilities, another major version refused), a call answered by the part that registered it,
+// refused by the check in the Python server's words (the interface's vectors pin the check itself: @galaxia/protocol's
+// tests), "not here yet" for a call no part answers, a stream's items until it is cancelled, a handler's call to the
+// other side.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { TYPED } from "@galaxia/protocol";
-import { COMPOSITOR, Dispatch, kindOf, panelCalls, SERVED, systemOf, UNBOUND } from "../src/connections/dispatch/dispatch.ts";
+import {
+  COMPOSITOR,
+  Dispatch,
+  kindOf,
+  panelCalls,
+  SERVED,
+  systemOf,
+  UNBOUND,
+} from "../src/connections/dispatch/dispatch.ts";
 import { pageConnection, panelConnection } from "../src/connections/dispatch/protocol_connection.ts";
 import { ownerOf } from "../src/connections/dispatch/answered_by.ts";
 import { AppError, Streamed, type Principal, type Transport } from "../src/protocols/dispatch.ts";
@@ -184,7 +193,10 @@ describe("a connection speaking the protocol", () => {
     });
     const later = await t.next((m) => m.reply === 11);
     assert.equal(later.error, "not_found");
-    assert.match(String(later.message), /groups.title: not here yet \(the TypeScript platform's relationships\/, step 15.3\)/);
+    assert.match(
+      String(later.message),
+      /groups.title: not here yet \(the TypeScript platform's relationships\/, step 15.3\)/,
+    );
     const asked = c.ask("intent", { kind: "open" });
     const sent = await t.next((m) => m.call === "intent");
     assert.equal(sent.id, 2); // (the platform's own ids: even)

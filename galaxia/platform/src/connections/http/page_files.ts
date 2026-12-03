@@ -1,6 +1,6 @@
 // The page and the files it loads (application_layer/server/api/page.py, server.py's `page`, `asset`; avatars.py's
-// `path`, `bare`; api/apps.py's `apps_mark`): its build (static/), the vendored scripts, the avatars, an app's mark, and
-// what a browser installs it as an app with (its manifest, its icons) -- each where the page's build puts it beside
+// `path`, `bare`; api/apps.py's `apps_mark`): its build (static/), the vendored scripts, the avatars, an app's mark,
+// and what a browser installs it as an app with (its manifest, its icons) -- each where the page's build puts it beside
 // the page (the front end's: frontend/packages/vendor, frontend/packages/ui/avatars, frontend/compositor/public).
 //
 //   /, /index.html           the page: static/index.html, the vendored scripts inside it (VENDOR, TERMINAL); not
@@ -51,8 +51,8 @@ export function inScript(code: string): string {
 }
 
 /** The page (server.py's `page()`): its build's index.html, the vendored scripts and stylesheet in it. With
- * `snapshot` (`galaxia --out`: home/'s `snapshot`), its data inside it and all it needs in it -- no terminal's scripts
- * (it has none to draw), the Sidebar's panel to draw its list (`sideSnapshot`), the build's script and styles
+ * `snapshot` (`galaxia --out`: overview/'s `snapshot`), its data inside it and all it needs in it -- no terminal's
+ * scripts (it has none to draw), the Sidebar's panel to draw its list (`sideSnapshot`), the build's script and styles
  * (`inlined`) -- one file, opened with no server. Not built: a page saying how. */
 export function page(at: Built, snapshot: Record<string, unknown> | null = null): string {
   let text: string;
@@ -85,8 +85,9 @@ export function page(at: Built, snapshot: Record<string, unknown> | null = null)
   );
 }
 
-/** `--out FILE`: the page written to FILE with its data inside it (`page` of home/'s `snapshot`), as the Python
- * server's __main__.py writes it -- the agent service asked as a client (link/'s `openClient`: called back for nothing,
+/** `--out FILE`: the page written to FILE with its data inside it (`page` of overview/'s `snapshot`), as the Python
+ * server's __main__.py writes it -- the agent service asked as a client (connections/services/'s `openClient`: called
+ * back for nothing,
  * a platform that runs on the home meanwhile left as it is), nothing written but the file -> the exit status. */
 export async function writeOut(
   at: Built,

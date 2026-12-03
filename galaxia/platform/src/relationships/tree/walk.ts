@@ -234,7 +234,8 @@ export class Tree {
   // ---- scopes
 
   /** The scope of the coordinator agent `mine` over `node` (module doc): `crews`, {agent: its node} of every
-   * coordinator agent; `member`, {agent: its group}. A node no longer there (its folder deleted): none -- over no one. */
+   * coordinator agent; `member`, {agent: its group}. A node no longer there (its folder deleted): none -- over no one.
+   * */
   scope(
     node: string,
     crews: Record<string, string>,

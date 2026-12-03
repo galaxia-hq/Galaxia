@@ -1,6 +1,6 @@
-// THE LINK to the agent service (DESIGN.md, step 15, section 2: link/ the only part that talks to the layers below):
-// AgentAPI over the home's run/galaxia.sock -- utils/rpc's frames, agent_api.json's calls (the generated client,
-// agent_api_client.gen.ts, over utils/rpc's client.ts) -- with the Python platform's client's rules
+// THE LINK to the agent service (DESIGN.md, step 15, section 2: connections/services/ the only part that talks to the
+// layers below): AgentAPI over the home's run/galaxia.sock -- utils/rpc's frames, agent_api.json's calls (the generated
+// client, agent_api_client.gen.ts, over utils/rpc's client.ts) -- with the Python platform's client's rules
 // (galaxia/agents/service/client.py's SocketAgentAPI), case by case:
 //
 //   open()            connected: the agent service's socket waited for (START_WAIT: the supervisor starts it, never

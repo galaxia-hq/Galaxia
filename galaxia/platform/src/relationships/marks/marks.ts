@@ -13,41 +13,34 @@
 //     application.saved, save, unsave         the agent layer's asking (`galaxia actors save`): a group's saved
 //                                             marks; one saved, one no longer
 //
-// A caller's mistake (ReaderError: a ValueError's) is a route's 400 {error}, a call's "invalid".
-import fs from "node:fs";
-import type { Calls, CallContext } from "../protocols/dispatch.ts";
-import { AppError } from "../protocols/dispatch.ts";
-import type { Routes, Req } from "../protocols/http.ts";
-import type { AgentCalls, Callbacks } from "../protocols/services.ts";
-import type { Reader as Offered, SavedMarks } from "../protocols/reader.ts";
-import type { Changes } from "../shared/changes.ts";
-import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
-import { str, truthy } from "../shared/habits.ts";
-import type { Store } from "../shared/store.ts";
-import { Avatars } from "./avatars.ts";
-import { ReaderError } from "./errors.ts";
-import { Hiding } from "./hiding.ts";
-import { Rest } from "./rest.ts";
+// A caller's mistake (MarkError: a ValueError's) is a route's 400 {error}, a call's "invalid".
+import type { Calls, CallContext } from "../../protocols/dispatch.ts";
+import { AppError } from "../../protocols/dispatch.ts";
+import type { Routes, Req } from "../../protocols/http.ts";
+import type { Callbacks } from "../../protocols/services.ts";
+import type { Marks as Offered, SavedMarks } from "../../protocols/relationships.ts";
+import type { Changes } from "../../shared/changes.ts";
+import { answer, HttpError, jsonBody } from "../../shared/http_answers.ts";
+import { str, truthy } from "../../shared/habits.ts";
+import type { Store } from "../../shared/store.ts";
+import { MarkError } from "../errors.ts";
+import { Hiding } from "./hidden_groups.ts";
 import { Saved } from "./saved.ts";
 import { Seen } from "./seen.ts";
 
-export const PART = "reader";
+export const PART = "relationships";
 
-export class Reader implements Offered {
+export class Marks implements Offered {
   readonly savedMarks: Saved;
   readonly seenMarks: Seen;
   readonly hidden: Hiding;
-  readonly pictures: Avatars;
-  readonly rest: Rest;
   private changes: Changes;
 
-  constructor(o: { store: Store; changes: Changes; avatars: string; agents: AgentCalls; now: () => number }) {
+  constructor(o: { store: Store; changes: Changes }) {
     this.changes = o.changes;
     this.savedMarks = new Saved(o.store);
     this.seenMarks = new Seen(o.store);
-    this.pictures = new Avatars(o.store, o.avatars);
     this.hidden = new Hiding(o.store);
-    this.rest = new Rest(o.agents, () => this.saved(), o.now);
   }
 
   // -- what it offers the other parts
@@ -66,28 +59,6 @@ export class Reader implements Offered {
 
   hiding(): Record<string, string> {
     return this.hidden.stored();
-  }
-
-  avatars<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(home: H): H {
-    return this.pictures.assign(home);
-  }
-
-  /** views/home.py's `snapshot`'s: each actor's picture as kept (avatars.py's `attach` on `kept()`), none given, and
-   * the text of each picture an actor has. */
-  avatarsKept<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(
-    home: H,
-  ): [H, Record<string, string>] {
-    const [has, said] = this.pictures.kept();
-    const listed = this.pictures.attach(home, has, this.pictures.pictures(), said);
-    const texts: Record<string, string> = {};
-    for (const g of listed.gatherers)
-      for (const a of g.agents) {
-        const name = a.avatar;
-        if (typeof name !== "string" || !name || name in texts) continue;
-        const file = this.pictures.path(name);
-        if (file) texts[name] = fs.readFileSync(file, "utf8");
-      }
-    return [listed, texts];
   }
 
   // -- its answers
@@ -110,7 +81,8 @@ export class Reader implements Offered {
     return kept;
   }
 
-  /** The calls it answers, registered with the gate; its routes, with front/; its calls back, with link/. */
+  /** The calls it answers, registered with the gate; its routes, with connections/http/; its calls back, with
+   * connections/services/. */
   register(gate: Calls, routes: Routes, callbacks: Callbacks): void {
     gate.answer(PART, {
       "agents.save": call((a) => this.save(renamed(a, { group: "gatherer" }))),
@@ -157,7 +129,7 @@ function call(fn: (a: Record<string, unknown>) => unknown) {
     try {
       return fn(a);
     } catch (err) {
-      if (err instanceof ReaderError) throw new AppError(err.message, 400);
+      if (err instanceof MarkError) throw new AppError(err.message, 400);
       throw err;
     }
   };
@@ -170,7 +142,7 @@ function route(fn: (body: Record<string, unknown>) => unknown) {
     try {
       return answer(fn(body));
     } catch (err) {
-      if (err instanceof ReaderError) throw new HttpError(400, err.message);
+      if (err instanceof MarkError) throw new HttpError(400, err.message);
       throw err;
     }
   };

@@ -5,9 +5,9 @@
 //
 // Each table is declared once, by the part that owns it (`declare`: its statements, CREATE TABLE first, and its OWNER
 // -- the only part that writes it; DESIGN.md, step 15, section 2, rule 4), with what becomes of its rows when what they
-// name changes (the agent layer tells the platform, places/ hears it: `moveActors`, `mergeGroup`, `discardActor`):
-// `actor`, the column naming an actor; `merged`, MOVE, DROP or a function of its own -- a table that names a group (a
-// `group_name` column) must say, so one added later is decided, not forgotten.
+// name changes (the agent layer tells the platform, relationships/ hears it: `moveActors`, `mergeGroup`,
+// `discardActor`): `actor`, the column naming an actor; `merged`, MOVE, DROP or a function of its own -- a table that
+// names a group (a `group_name` column) must say, so one added later is decided, not forgotten.
 //
 // A table is made when it is first written to (`write`, `transaction`), not before: "never kept" is its absence. Read
 // with `read()`, read-only, null while the file does not exist, and `has()`. The file's schema has a version (PRAGMA
@@ -139,7 +139,7 @@ export class Store {
     }
   }
 
-  // -- what the agent layer tells of (store.py's; places/ hears it: its application.* answers), each in `told`'s
+  // -- what the agent layer tells of (store.py's; relationships/ hears it: its application.* answers), each in `told`'s
   //    transaction
 
   /** The declared tables the file has, as they were declared. */

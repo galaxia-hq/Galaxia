@@ -1,7 +1,8 @@
-// docs/: a large file's merges off the event loop (merges.ts; docs.ts's `queued`): an ask answered by the worker as at
-// once; a small one at once, a slow room's by the worker; the worker's failure answered here instead; a large file's
-// change on disk merged in a worker while another room's calls and the event loop go on -- the loop's stall measured
-// with every merge on the event loop (as before) and with the worker -- its own room's next calls after it, in order.
+// live_docs/: a large file's merges off the event loop (merges.ts; docs.ts's `queued`): an ask answered by the worker
+// as at once; a small one at once, a slow room's by the worker; the worker's failure answered here instead; a large
+// file's change on disk merged in a worker while another room's calls and the event loop go on -- the loop's stall
+// measured with every merge on the event loop (as before) and with the worker -- its own room's next calls after it, in
+// order.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

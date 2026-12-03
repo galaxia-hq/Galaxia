@@ -1,7 +1,7 @@
 // THE INSTALLER (DESIGN.md, step 15, section 2): the only part that changes which apps are installed -- found
-// (finding.ts), staged, installed from a folder, a git URL or Galaxia's index, updated, uninstalled (installing.ts, each
-// Python app's environment by the Python SDK's command: environment.ts), a home's first run (first_run.ts), the Apps
-// page's catalog (catalog.ts), the agents' requests to install waiting for the user (requests.ts). It owns
+// (finding.ts), staged, installed from a folder, a git URL or Galaxia's index, updated, uninstalled (installing.ts,
+// each Python app's environment by the Python SDK's command: environment.ts), a home's first run (first_run.ts), the
+// Apps page's catalog (catalog.ts), the agents' requests to install waiting for the user (requests.ts). It owns
 // <home>/apps/<name>/ (all but data/), <home>/apps/.incoming/, <home>/first_run.json and the index.
 //
 // What it answers (the Python server's apps/manage_apps.py and api/app_catalog.py):

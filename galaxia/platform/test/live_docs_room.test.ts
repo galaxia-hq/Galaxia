@@ -1,7 +1,7 @@
-// docs/: a file open for editing (tests/test_platform_editor.py's RoomTest, ported): one Yjs document (@galaxia/livedocs'
-// Room), which every page editing it shares, with the file on disk one more of its editors -- what is written to the
-// file merged in, around what the pages typed and did not save; conflicts, the conflict zone, saving; what cannot be
-// opened; a new file or folder; a folder's listing.
+// live_docs/: a file open for editing (tests/test_platform_editor.py's RoomTest, ported): one Yjs document
+// (@galaxia/livedocs' Room), which every page editing it shares, with the file on disk one more of its editors -- what
+// is written to the file merged in, around what the pages typed and did not save; conflicts, the conflict zone, saving;
+// what cannot be opened; a new file or folder; a folder's listing.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

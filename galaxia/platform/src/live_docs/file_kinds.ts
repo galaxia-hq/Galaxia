@@ -1,5 +1,5 @@
-// What the Editor shows a file as, when not its text (livedocs.py's `about`, VIEWS, TYPES, MAGIC, `_texty`): an image, a
-// PDF, a sound, a video -- by its name's ending, else by its first bytes -- text, or none of them; and the media type
+// What the Editor shows a file as, when not its text (livedocs.py's `about`, VIEWS, TYPES, MAGIC, `_texty`): an image,
+// a PDF, a sound, a video -- by its name's ending, else by its first bytes -- text, or none of them; and the media type
 // its bytes are served as.
 import fs from "node:fs";
 import { DocError } from "@galaxia/livedocs/room";
@@ -9,8 +9,8 @@ import { basename, code, mtimeOf, osError } from "./paths.ts";
 
 const SNIFF = 8192; // the bytes of a file looked at to tell what it is
 
-// What the Editor shows a file as, when not its text (`about`): by its name's ending -- else by its first bytes (MAGIC) --
-// and the media type its bytes are served as.
+// What the Editor shows a file as, when not its text (`about`): by its name's ending -- else by its first bytes (MAGIC)
+// -- and the media type its bytes are served as.
 const VIEWS: Record<string, string> = {
   ...Object.fromEntries("png jpg jpeg gif webp bmp ico avif svg".split(" ").map((x) => [x, "image"])),
   pdf: "pdf",

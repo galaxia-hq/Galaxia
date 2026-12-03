@@ -1,9 +1,9 @@
 // apps/: an app's backend as a process of its own (apps/process.ts, apps/backend.ts) -- its hello, a call each way, a
 // backend ending mid-call (the call fails "gone", the process started again after its backoff and asked again), one
 // speaking another major refused and not started again; a panel's connection as apps/ follows it (apps/panels.ts over
-// gate/connection.ts) -- a tool its panel answers, the panel hanging up before it answers (the call's error "the panel
-// went"), what its backend tells its panels, a handler the page hands a panel gone. (What the host keeps and checks:
-// apps_kept.test.ts.)
+// connections/dispatch/connection.ts) -- a tool its panel answers, the panel hanging up before it answers (the call's
+// error "the panel went"), what its backend tells its panels, a handler the page hands a panel gone. (What the host
+// keeps and checks: apps_kept.test.ts.)
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -192,7 +192,7 @@ describe("an app's backend, a process of its own", () => {
   });
 });
 
-// -- a host of the test's: one app (its manifest parsed here), places/ a map of instances
+// -- a host of the test's: one app (its manifest parsed here), relationships/ a map of instances
 
 const MANIFEST = `
 name = "fake"

@@ -1,7 +1,7 @@
-// What places/ offers the other parts (DESIGN.md, step 15, section 2: `Relationships`): the list's tree folded into the home
-// (home/, step 15.4), the tasks and titles, a coordinator agent started over a node (agents/' agents.coordinator,
-// step 15.6), what is in a place of the list for an agent (gateway/'s platform_ls, step 15.8) -- and what it asks of
-// apps/ for an app's instance (`AppsHost`, step 15.5: apps/' Host is one).
+// What relationships/ offers the other parts (DESIGN.md, step 15, section 2: `Relationships`): the list's tree folded
+// into the home (overview/, step 15.4), the tasks and titles, a coordinator agent started over a node (agents/'
+// agents.coordinator, step 15.6), what is in a place of the list for an agent (tool_gateway/'s platform_ls, step 15.8)
+// -- and what it asks of apps/ for an app's instance (`AppsHost`, step 15.5: apps/' Host is one).
 import type { Manifest } from "@galaxia/protocol";
 
 type Row = Record<string, unknown>;
@@ -39,7 +39,8 @@ export interface Instance {
   name: string;
 }
 
-/** What places/ asks of apps/ for an instance as it opens, closes, sleeps, moves and is attached (apps/' Host, step
+/** What relationships/ asks of apps/ for an instance as it opens, closes, sleeps, moves and is attached (apps/' Host,
+ * step
  * 15.5): the apps hosted, their backends asked and told, the host's records written in order. */
 export interface AppsHost {
   /** the app found of that name (null: none) */
@@ -135,3 +136,19 @@ export type InstanceHooks = {
   /** whether an agent may be attached (task_links.ts's `attachable`: not a coordinator agent) */
   attachable: (group: string, channel: string) => Promise<boolean>;
 };
+
+// The marks the user puts on the list (relationships/marks/): actors saved for later, when each was last looked at,
+// groups hidden or kept in view.
+/** {group: {channel: when saved}} */
+export type SavedMarks = Record<string, Record<string, string>>;
+
+export interface Marks {
+  /** every actor saved, {group: {channel: when}}: {} when none is kept */
+  saved(): SavedMarks;
+  /** the actor saved for later (`save`) or no longer -> every one saved after */
+  choose(group: string, channel: string, save: boolean): SavedMarks;
+  /** {group: {channel: its last when looked at}}: null when none was ever kept */
+  seen(): Record<string, Record<string, number>> | null;
+  /** {group: "hidden" | "shown"} */
+  hiding(): Record<string, string>;
+}

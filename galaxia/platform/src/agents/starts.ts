@@ -5,7 +5,7 @@
 //     agents.create, POST /api/sessions   {group | gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new
 //                                         actor (AgentAPI's start) -> its session
 //     agents.coordinator                  {over | gatherer, cwd?, harness?}: the coordinator agent over a node of the
-//                                         list, started (with no message yet) if it has none (places/' coordinators)
+//                                         list, started (with no message yet) if it has none (relationships/' coordinators)
 //                                         -> its session
 //     POST /api/discard                   {session_id}: one that never started -- no process of it running, no
 //                                         conversation of it in its gatherer -- forgotten (AgentAPI's discard) -> {}
@@ -58,7 +58,8 @@ function renamed(a: Row, names: Record<string, string>): Row {
 }
 
 /** A call of the system tier (organize.py's `_call`): a caller's mistake (a ValueError's) invalid, 400; the agent
- * layer's refusal -- and the list's, places/' coordinators' (a Refused of the agent layer's kind) -- by its kind. */
+ * layer's refusal -- and the list's, relationships/' coordinators' (a Refused of the agent layer's kind) -- by its
+ * kind. */
 function call(fn: (a: Row) => unknown): Answer {
   return async (_c, a) => {
     try {
@@ -74,7 +75,8 @@ function call(fn: (a: Row) => unknown): Answer {
 }
 
 /** A route of the platform's own origin (api/common.py's Errors): its body a JSON object, its answer JSON; the agent
- * layer's refusal 400 {error, ...its details}; a caller's mistake (a ValueError's) 400 {error}; any other failure 500. */
+ * layer's refusal 400 {error, ...its details}; a caller's mistake (a ValueError's) 400 {error}; any other failure 500.
+ * */
 function route(fn: (body: Row) => unknown) {
   return async (req: Req) => {
     const body = jsonBody(req.body);

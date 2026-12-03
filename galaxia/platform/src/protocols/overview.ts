@@ -1,13 +1,14 @@
-// What home/ offers the other parts (DESIGN.md, step 15, section 2: home/ knows what the home is now -- derived only,
-// the agent layer's home with the parts' records folded in, one read shared by the streams a change woke, patches by
-// topic): the home as the page gets it, read once for every stream a change woke, and a watch on its changes -- what
+// What overview/ offers the other parts (DESIGN.md, step 15, section 2: overview/ knows what the home is now -- derived
+// only, the agent layer's home with the parts' records folded in, one read shared by the streams a change woke, patches
+// by topic): the home as the page gets it, read once for every stream a change woke, and a watch on its changes -- what
 // agents/' panes (step 15.6: an agent as the home lists it, its stream woken as the page's is) read and wait on, as the
-// Python server's apps/pane.py read its host's `home_view` and waited on its `hub`. And what home/ asks of the parts
-// whose records it folds in (`HomeParts`: main.ts hands each in).
+// Python server's apps/pane.py read its host's `home_view` and waited on its `hub`. And what overview/ asks of the
+// parts whose records it folds in (`HomeParts`: main.ts hands each in).
 import type { InstallRequest } from "./installer.ts";
 import type { AgentCalls } from "./services.ts";
 import type { Relationships } from "./relationships.ts";
-import type { Reader } from "./reader.ts";
+import type { AvatarsOffered } from "./agents.ts";
+import type { Marks } from "./relationships.ts";
 
 type Row = Record<string, unknown>;
 
@@ -26,7 +27,8 @@ export interface HomeRead {
 export interface HomeWatch {
   /** woken (true) -- at once, if it was since it last looked -- or `ms` passed with no change (false) */
   wait(ms: number): Promise<boolean>;
-  /** [home changed, its actor changed, which of its other actors changed: their indexes] since the last take, cleared */
+  /** [home changed, its actor changed, which of its other actors changed: their indexes] since the last take, cleared
+   * */
   take(): [boolean, boolean, Set<number>];
   /** woken now: its wait ends (a stream let go) */
   wake(): void;
@@ -42,7 +44,7 @@ export interface HomeView {
   watch(group: string | null, channel: string | null, also?: readonly (readonly [string, string])[]): HomeWatch;
   /** the watch let go: the hub rings it no more */
   drop(watch: HomeWatch): void;
-  /** the actors the open streams show: [group, channel] each once (reader/'s Rest leaves them alone) */
+  /** the actors the open streams show: [group, channel] each once (agents/' put_away.ts leaves them alone) */
   shown(): [string, string][];
   /** the times a stream waits, in seconds: the most it stays silent (`keepalive`: the server's KEEPALIVE), and after a
    * wake, for the rest of a burst (`coalesce`: COALESCE) */
@@ -61,19 +63,22 @@ export interface Notices {
   of(group: string): Record<string, unknown>;
 }
 
-/** What home/ folds in, of the parts that keep it. */
+/** What overview/ folds in, of the parts that keep it. */
 export interface HomeParts {
   /** the agent service: `home_agents`, `start_options`, `group_names`, `detail` */
   agents: AgentCalls;
-  /** the agent layer's changes as they come, from version `since` (link/'s `rings`) */
+  /** the agent layer's changes as they come, from version `since` (connections/services/'s `rings`) */
   rings(since: number | null): AsyncIterable<Row>;
-  /** places/: the list's folders folded in, the changes of groups and folders counted, the tasks, the titles */
+  /** relationships/: the list's folders folded in, the changes of groups and folders counted, the tasks, the titles */
   places: Pick<Relationships, "join" | "changes" | "changesTold" | "tasks" | "titles">;
-  /** reader/: saved, seen, hidden, each actor's avatar */
-  reader: Pick<Reader, "saved" | "seen" | "hiding" | "avatars" | "avatarsKept">;
+  /** relationships/' marks: saved, seen, hidden */
+  marks: Pick<Marks, "saved" | "seen" | "hiding">;
+  /** agents/' avatars: each actor's */
+  avatars: AvatarsOffered;
   /** each app's own agents, {agent: [app, instance]} (galaxia.db's `own_agents`: apps/') */
   ownAgents(): Map<string, [string, string]>;
-  /** places/: the apps' instances open -- the group each is in, of the groups read so far; every one with its agents
+  /** relationships/: the apps' instances open -- the group each is in, of the groups read so far; every one with its
+   * agents
    * attached, the home's own read first; each group's read */
   instances: {
     groups(): Map<string, string>;

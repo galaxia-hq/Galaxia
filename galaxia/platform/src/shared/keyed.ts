@@ -11,8 +11,8 @@
 //
 // Used where the platform answers with an object keyed by groups, actors or instances' names (the home's titles,
 // saved, seen, hiding, folders, places, tasks; the folders' `filed`; the marks; the catalog's windows): the JSON
-// writer (shared/http.ts's `dumps`), the sockets' (front/sockets.ts) and the home's patches (home/records.ts) list their
-// keys with Object.entries, which follows this order.
+// writer (shared/http.ts's `dumps`), the sockets' (connections/http/sockets.ts) and the home's patches
+// (overview/records.ts) list their keys with Object.entries, which follows this order.
 
 const ORDER = Symbol("keys in the order put in");
 

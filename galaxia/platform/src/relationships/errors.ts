@@ -1,5 +1,5 @@
-// What places/ refuses (application_layer/server/folders/errors.py, tasks.py's TaskError), each a ValueError's in the
-// Python server -- a route's 400 {error} -- and the agent layer's refusals as they reach it.
+// What relationships/ refuses (application_layer/server/folders/errors.py, tasks.py's TaskError), each a ValueError's
+// in the Python server -- a route's 400 {error} -- and the agent layer's refusals as they reach it.
 
 /** A folder that cannot be made, named, moved or found as asked: its text says why (a call's "refused", 403). */
 export class FolderError extends Error {
@@ -40,7 +40,8 @@ export class Refused extends Error {
   }
 }
 
-/** An error of the agent service's (link/'s RpcError: AgentAPIError's kind, its words, its details), or null. */
+/** An error of the agent service's (connections/services/'s RpcError: AgentAPIError's kind, its words, its details), or
+ * null. */
 export function agentError(err: unknown): { kind: string; message: string; details: Record<string, unknown> } | null {
   const e = err as { name?: string; kind?: unknown; message?: string; details?: unknown };
   if (!e || (e.name !== "RpcError" && e.name !== "Refused") || typeof e.kind !== "string") return null;
@@ -54,4 +55,14 @@ export function agentError(err: unknown): { kind: string; message: string; detai
 /** Whether `err` is a caller's mistake (a ValueError's in the Python server): a route answers it 400. */
 export function mistaken(err: unknown): boolean {
   return (err as Error)?.name === "ValueError";
+}
+
+/** What the marks refuse (marks/): a caller's mistake, said as the Python server's ValueError was (a route's 400, a
+ * call's
+ * "invalid"). */
+export class MarkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ValueError";
+  }
 }

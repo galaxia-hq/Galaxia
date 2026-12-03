@@ -1,6 +1,6 @@
 // A panel's own connection, as apps/ follows it (application_layer/server/api/panel_socket.py's PanelSocket, its apps
-// side: gate/connection.ts speaks the protocol and serves its calls): what the instance's backend tells its panels, a
-// tool its panel answers, its backend's stream of frames, a handler's call the page hands it.
+// side: connections/dispatch/connection.ts speaks the protocol and serves its calls): what the instance's backend tells
+// its panels, a tool its panel answers, its backend's stream of frames, a handler's call the page hands it.
 //
 //   begin(p)            the connection open (its hellos exchanged): kept among the open panels, by its id; following
 //                       its instance as a panel does (the host's `subscribe`, with its messages) -- a tool its panel

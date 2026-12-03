@@ -68,11 +68,11 @@ export interface CatalogParts {
   opensWithAgent(m: Manifest): boolean;
   /** apps/: its [[settings]] as the Apps page shows them, each as declared with its value now */
   settingsOf(m: Manifest): Promise<Record<string, unknown>[]>;
-  /** places/: what adding it to an actor or a task does now (app_policy's `of`) */
+  /** relationships/: what adding it to an actor or a task does now (app_policy's `of`) */
   onTask(m: Manifest): string;
-  /** places/: whether it may be given `value` (app_policy's `allowed`) */
+  /** relationships/: whether it may be given `value` (app_policy's `allowed`) */
   onTaskAllowed(m: Manifest, value: string): boolean;
-  /** places/: {app: {group: its instances open there}}, every group's records read first */
+  /** relationships/: {app: {group: its instances open there}}, every group's records read first */
   open(): Promise<Record<string, Record<string, number>>>;
   /** apps/: an agent told in its conversation, a message from "Apps", and `record` kept beside it */
   tellAgent(group: string, channel: string, text: string, record: Record<string, unknown>): Promise<void>;

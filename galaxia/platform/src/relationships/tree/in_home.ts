@@ -1,6 +1,6 @@
 // The folders' part of the home the page reads (application_layer/server/folders/home.py: one join, in the one path
-// the page and the apps both read -- home/'s, step 15.4): the agent layer's home with the list's folders folded in, as
-// the home had them when the agent layer kept them --
+// the page and the apps both read -- overview/'s, step 15.4): the agent layer's home with the list's folders folded in,
+// as the home had them when the agent layer kept them --
 //
 //     folders            every group's folders and what is filed in them (in_groups.ts's `stored`)
 //     gatherer_folders   the folders of groups (of_groups.ts's `stored`)

@@ -18,7 +18,7 @@
 //   updates()             {name: newest commit} of the apps installed from git that have a newer one
 //
 // What the catalog shows that other parts keep -- an app's backend failed, how it opens and its settings (apps/), what
-// adding it to a task does and its windows open (places/) -- is asked of them (`CatalogParts`).
+// adding it to a task does and its windows open (relationships/) -- is asked of them (`CatalogParts`).
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

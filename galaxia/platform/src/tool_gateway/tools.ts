@@ -3,9 +3,9 @@
 // (the agent layer's to say: Claude Code, codex) -- and the same calls through `galaxia apps` in the agent's shell, for
 // any harness (galaxia/cli/apps.py), and agapps from its Python (galaxia/cli/pylib/agapps.py).
 //
-// Who may use an app's instance is places/' access, asked at every call: the agents in the instance's task, or every
-// agent of its group (an app whose manifest says `access = "group"`), or the group's coordinator agent. What an agent
-// is given by name when it starts is only what it may use then.
+// Who may use an app's instance is relationships/' access, asked at every call: the agents in the instance's task, or
+// every agent of its group (an app whose manifest says `access = "group"`), or the group's coordinator agent. What an
+// agent is given by name when it starts is only what it may use then.
 //
 //     on(gatherer)                 the apps on for a gatherer: every app installed (found), in every group alike
 //     offered(gatherer, channels)  those whose tools an agent is given by name when it starts: each "group" app, and
@@ -18,7 +18,7 @@
 //                                  and who may use it; the "group" apps' own words. A "task" app's own words are the
 //                                  agent's own instructions (`contributions`), when it may use one as it starts
 //     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS, else an app's, to the instance it may use
-//                                  (`resolve`) -- then as apps/ calls any (asking places/' access again)
+//                                  (`resolve`) -- then as apps/ calls any (asking relationships/' access again)
 //     contributions(session)       what a session's agent is given for them at launch (the agent layer makes its
 //                                  harness's options of it): the MCP server -- and, for a harness that takes none
 //                                  (Antigravity), instructions naming `galaxia apps` instead; the "task" apps'
@@ -27,14 +27,7 @@
 //                                  installed
 //
 // `origin` (where the platform serves) is set by main.ts once it listens.
-import {
-  INSTANCE_ARG,
-  SYSTEM_SLOTS,
-  toolMcp,
-  toolName,
-  told,
-  type Manifest,
-} from "@galaxia/protocol";
+import { INSTANCE_ARG, SYSTEM_SLOTS, toolMcp, toolName, told, type Manifest } from "@galaxia/protocol";
 import type { Instance, ToolResult } from "../protocols/apps.ts";
 import { AppError } from "../protocols/dispatch.ts";
 import type { ToolGatewayParts, Row } from "../protocols/tool_gateway.ts";
@@ -313,7 +306,11 @@ export class AgentTools {
 
   /** [app, tool, instance, the tool's own arguments] of a call by the actor of `row`: the window that serves it,
    * relationships/' serving.ts's to say (asked now). */
-  resolve(row: Row, name: string, given: Record<string, unknown>): Promise<[string, string, Instance, Record<string, unknown>]> {
+  resolve(
+    row: Row,
+    name: string,
+    given: Record<string, unknown>,
+  ): Promise<[string, string, Instance, Record<string, unknown>]> {
     return this.p.resolve(this.on(), row, name, given);
   }
 

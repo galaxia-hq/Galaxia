@@ -416,7 +416,7 @@
     "client": false
    },
    {
-    "file": "../../platform/src/link/log_client.gen.ts"
+    "file": "../../platform/src/connections/services/log_service_client.gen.ts"
    }
   ]
  }

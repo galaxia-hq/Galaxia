@@ -1,7 +1,7 @@
 // The calls of the apps' contract apps/ answers (application_layer/server/apps/calls.py's table, its apps/ rows;
 // apps/layout.py's apps.watch and apps.handle; apps/notifications.py's notify.settle), each registered with the gate
-// (gate/owners.ts names apps/ their part), which checks every call first -- the one capability check -- and hands each
-// the instance it is bound to:
+// (connections/dispatch/owners.ts names apps/ their part), which checks every call first -- the one capability check --
+// and hands each the instance it is bound to:
 //
 //   events.read, events.subscribe, events.insert     the host's read (its writes flushed first), a subscription's
 //                                                    events as they are stored, an app's events put in
@@ -34,7 +34,7 @@
 // Every refusal is an AppError with its status.
 //
 // And what the agent service calls back of apps/ (agent_api.json's `application` service; application_side.py's), each
-// registered with link/ by main.ts (`callbacks`):
+// registered with connections/services/ by main.ts (`callbacks`):
 //
 //   application.start_app_agent                      an app's own agent, as `galaxia actors new --<app>` asks one:
 //                                                    the same as apps.start makes (own_agents.ts's
@@ -54,7 +54,7 @@ import { choose } from "./routes.ts";
 
 export const TELL_WAIT = 1; // seconds a wait on the instance's word lasts, its cancel looked at between
 
-/** The instance a call is bound to, as places/ holds it (all of it: its name, title and data). */
+/** The instance a call is bound to, as relationships/ holds it (all of it: its name, title and data). */
 export function full(host: Apps, b: Bound | null): Instance {
   if (!b) throw new AppError("which instance: {id, gatherer}", 400);
   return (
@@ -253,7 +253,7 @@ export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFold
   };
 }
 
-/** What the agent service calls back of apps/ (module doc), registered with link/ by main.ts. */
+/** What the agent service calls back of apps/ (module doc), registered with connections/services/ by main.ts. */
 export function callbacks(host: Apps, agents: AgentCalls): Record<string, CallbackAnswer> {
   const str = (v: unknown) => String(v);
   return {

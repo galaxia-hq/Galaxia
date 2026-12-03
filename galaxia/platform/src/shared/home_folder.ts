@@ -4,7 +4,7 @@
 //     galaxia.db            the reader's records of groups and agents (store.ts)
 //     app_settings.json     what the reader chose for each app on the Apps page
 //     app_schedules.json    the apps' schedules: when each last ran, what waits
-//     app_ports.json        each app's panel's port (front/ports.ts)
+//     app_ports.json        each app's panel's port (connections/http/ports.ts)
 //     uploads/*             images pasted or dropped into a message box
 //     logs/                 the processes' logs
 //     test_schedules.json   the apps' schedules as a test looks at them
@@ -13,9 +13,10 @@
 //     run/address.json      where the platform serving the home listens: {url, pid, host, cwd} -- what `galaxia stop`,
 //                           `restart` and `status` find it by, and `galaxia actors`, ... outside an agent (written as
 //                           it starts, removed as it stops)
-//     run/desktop-token     the desktop app's link's secret (front/desktop.ts)
+//     run/desktop-token     the desktop app's link's secret (connections/http/desktop.ts)
 //
-// What the platform needs of the agent layer's side of the home comes through AgentAPI (link/), never from its files.
+// What the platform needs of the agent layer's side of the home comes through AgentAPI (connections/services/), never
+// from its files.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";

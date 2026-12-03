@@ -23,7 +23,7 @@ import type { HomeWatch } from "../src/protocols/overview.ts";
 
 type Row = Record<string, unknown>;
 
-/** An agent layer's error, as link/ throws one (RpcError's shape). */
+/** An agent layer's error, as connections/services/ throws one (RpcError's shape). */
 function refused(kind: string, message: string, details: Row = {}): Error {
   return Object.assign(new Error(message), { name: "RpcError", kind, details });
 }
@@ -65,6 +65,7 @@ function parts(o: { calls?: Record<string, (a: Row) => unknown>; home?: () => Ro
   const said: string[] = [];
   const asked: [string, Row][] = [];
   const p: AgentsParts = {
+    saved: () => ({}),
     agents: {
       call: async (op, args = {}) => {
         asked.push([op, args]);

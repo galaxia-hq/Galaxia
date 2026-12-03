@@ -27,7 +27,7 @@ export interface Write {
   types: EventType[];
 }
 
-/** The log service's calls (link/'s LogCalls) and AgentAPI's `runs_under`, as the writer makes them. */
+/** The log service's calls (connections/services/'s LogCalls) and AgentAPI's `runs_under`, as the writer makes them. */
 export interface WriteTo {
   /** the log's database: <home>/log.db, every group's */
   db: string;

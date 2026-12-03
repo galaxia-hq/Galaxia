@@ -1,12 +1,13 @@
 // What agents/ asks of the other parts (DESIGN.md, step 15, section 2: agents/ answers what apps ask of agents -- an
 // agent's pane (the `chat` capability: views, sends, Esc, answers, terminals, uploads, history), starts (an actor, a
 // coordinator), settings (`config`), models), handed in by main.ts. It writes no table: an agent is the agent layer's
-// (AgentAPI), the home it lists agents from home/'s, where instances are and who is attached places/', an app's own
-// messages and agents apps/'. What it keeps is the files pasted into a message (`<home>/uploads`).
+// (AgentAPI), the home it lists agents from overview/'s, where instances are and who is attached relationships/', an
+// app's own messages and agents apps/'. What it keeps is the files pasted into a message (`<home>/uploads`).
 import type { Instance } from "./apps.ts";
 import type { Bound } from "./dispatch.ts";
 import type { HomeView } from "./overview.ts";
 import type { AgentCalls } from "./services.ts";
+import type { SavedMarks } from "./relationships.ts";
 
 type Row = Record<string, unknown>;
 
@@ -28,13 +29,14 @@ export interface AppsForAgents {
 export interface AgentsParts {
   /** the agent service */
   agents: AgentCalls;
-  /** home/: the home as the page gets it (an agent as the home lists it), and the hub a pane's stream waits on */
+  /** overview/: the home as the page gets it (an agent as the home lists it), and the hub a pane's stream waits on */
   home: Pick<HomeView, "read" | "watch" | "drop" | "timing">;
-  /** places/: the coordinator agent over `node`, started if it has none -> its session (folders/coordinators.py) */
+  /** relationships/: the coordinator agent over `node`, started if it has none -> its session (folders/coordinators.py)
+   * */
   coordinator(node: string, cwd: string | null, harness: string | null): Promise<Row>;
-  /** places/: the channels of the agents attached to an instance */
+  /** relationships/: the channels of the agents attached to an instance */
   attached(instance: Bound): string[];
-  /** places/: the instance a call is bound to, whole (its name, title and data) */
+  /** relationships/: the instance a call is bound to, whole (its name, title and data) */
   instance(bound: Bound): Instance;
   /** apps/: an app's messages to agents, and agents of its own started */
   apps: AppsForAgents;
@@ -44,4 +46,19 @@ export interface AgentsParts {
   now(): number;
   /** a line on stderr */
   say(line: string): void;
+  /** every actor saved for later (relationships/' marks): put_away.ts leaves the others alone */
+  saved(): SavedMarks;
+}
+
+/** Each actor's avatar (agents/avatars.ts), as the overview gives every actor of the home one. */
+export interface AvatarsOffered {
+  /** each actor of a home (the agent layer's, AgentAPI's `home_agents` shape: {gatherers: [{name, agents}]}) with no
+   * picture given one, kept, and every actor's `avatar`, `avatar_hue`, `avatar_motion`, `avatar_hello` set (in place)
+   * -> the home */
+  avatars<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(home: H): H;
+  /** The same, every actor's picture as kept and none given: nothing written (a page written with its data inside it,
+   * `galaxia --out`) -> the home, and each picture its actors have, {"<kind>/<name>": its SVG's text} */
+  avatarsKept<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(
+    home: H,
+  ): [H, Record<string, string>];
 }

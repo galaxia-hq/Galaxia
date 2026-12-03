@@ -16,7 +16,8 @@
 // Found once, then again (`refind`) as the Python server's app host's `find` found them: after an install, an update,
 // an uninstall, a first run's app, and at each read of the catalog -- what changed since said (the names added, gone,
 // changed: an app whose manifest is no longer the same), and, where anything did (an app, or a folder that can't load),
-// the version one more and those that follow the apps told (apps/: a backend stopped; front/: a port listened on).
+// the version one more and those that follow the apps told (apps/: a backend stopped; connections/http/: a port
+// listened on).
 import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";

@@ -1,6 +1,7 @@
-// The agent service's calls places/ makes (AgentAPI, through link/'s AgentCalls), each by its name and arguments as
-// agent_api.json has them: who the groups are, their sessions, moves, merges and splits of groups, coordinator agents'
-// scopes, `galaxia actors`' reach. (The Python server called its AgentAPI's methods by the same names.)
+// The agent service's calls relationships/ makes (AgentAPI, through connections/services/'s AgentCalls), each by its
+// name and arguments as agent_api.json has them: who the groups are, their sessions, moves, merges and splits of
+// groups, coordinator agents' scopes, `galaxia actors`' reach. (The Python server called its AgentAPI's methods by the
+// same names.)
 import type { AgentCalls } from "../protocols/services.ts";
 import type { Scope } from "./tree/walk.ts";
 

@@ -6,9 +6,9 @@
 // not only those attached to its instance: an agent's group is the call's `group`, else the group of the agent's
 // session (started from the platform), else the instance's.
 //
-//     agents.view           the agent's detail (agent_pane's detailOf, signature), woken by home/'s hub as the page's
+//     agents.view           the agent's detail (agent_pane's detailOf, signature), woken by overview/'s hub as the page's
 //                           stream is; and (`actor`) the agent as the home lists it, with the harnesses' facts
-//                           (`listed`: home/'s shared read) -- what Chat shows of its conversation is Chat's backend's
+//                           (`listed`: overview/'s shared read) -- what Chat shows of its conversation is Chat's backend's
 //                           (of agents.events and agents.now)
 //     agents.detail         AgentAPI's detail
 //     agents.send           Chat's own: the user's message, its `cid`: AgentAPI's send -- calls.ts's agents.send hands
@@ -20,7 +20,7 @@
 //     agents.events         a page of its events: AgentAPI's events (what Chat's backend makes its view of)
 //     agents.watch_events   its events as they are stored: AgentAPI's events from a cursor, woken by the hub
 //     agents.event_body     one body of an event, whole: AgentAPI's event_body
-//     agents.now            what is its own now and not an event, as the home lists it: its record in home/'s read
+//     agents.now            what is its own now and not an event, as the home lists it: its record in overview/'s read
 //                           (home.watch's, the Sidebar's) as AgentAPI's AgentNow says it (`recordNow`); AgentAPI's
 //                           agent_now without one
 //     agents.image          AgentAPI's image

@@ -81,11 +81,11 @@ class MapTest(unittest.TestCase):
 
     def test_the_real_map_selects_by_parts(self):
         s = Selector(self.m)
-        docs = s.plan(["README.md", "galaxia/platform/src/places/DESIGN.md"], base="b")
+        docs = s.plan(["README.md", "galaxia/platform/src/relationships/DESIGN.md"], base="b")
         self.assertEqual(set(docs.selected), set())
         design = s.plan(["DESIGN.md"], base="b")                         # read by a test: that test alone
         self.assertEqual(set(design.selected), {"py:test_agent_api"})
-        places = s.plan(["galaxia/platform/src/places/tasks.ts"], base="b")
+        places = s.plan(["galaxia/platform/src/relationships/tasks.ts"], base="b")
         specs = [t for t in places.selected if t.startswith("pw:frontend/compositor/")]
         self.assertTrue(specs)
         self.assertLess(len(specs), len(places.every("playwright")))       # main.ts wires it, every test needs not run

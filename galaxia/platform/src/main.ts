@@ -1,18 +1,20 @@
 // THE PLATFORM IN TYPESCRIPT (DESIGN.md, "Step 15"): `node galaxia/platform/dist/platform.mjs --home H ...`, with the
 // Python server's flags (application_layer/server/__main__.py), as the home's web service runs it -- the supervisor's
 // (galaxia/cli/supervised.py: `--agents supervised`), or a test's (the harness's GALAXIA_TEST_SERVER). The only module
-// that imports the parts (DESIGN.md, section 2, rule 1): it builds them in order and hands each the interfaces it needs.
+// that imports the parts (DESIGN.md, section 2, rule 1): it builds them in order and hands each the interfaces it
+// needs.
 //
-// Built so far: the frame (step 15.2) -- front/ (HTTP and WebSockets, the page's files, each app's origin, the
-// desktop link), gate/ (every call checked once and handed to its part), link/ (the agent service and the log service);
-// step 15.3: places/ (titles, folders, coordinators' scopes, tasks, the agent layer's asking) and reader/ (saved, seen,
-// hidden, avatars); step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests
-// to install); step 15.5: apps/ (the apps' backends, their events, notices, schedules, settings, contributions, own
-// agents, native views, the control routes); step 15.4: home/ (the home assembled, its shared read, patches by topic,
-// home.watch, /api/home, /api/stream); step 15.6: agents/ (an agent's pane, the public agents.* calls, starts,
-// `config`); step 15.7: docs/ (files shared live, around @galaxia/livedocs' merge; the edit guard's answer); step 15.8:
-// gateway/ (agents' way to the apps' tools: /mcp/<actor>, `galaxia apps`, agapps, what an agent is given at launch).
-// The other parts' calls and routes answer "not here yet" (shared/phases.ts).
+// Built so far: the frame (step 15.2) -- connections/http/ (HTTP and WebSockets, the page's files, each app's origin,
+// the desktop link), connections/dispatch/ (every call checked once and handed to its part), connections/services/ (the
+// agent service and the log service); step 15.3: relationships/ (titles, folders, coordinators' scopes, tasks, the
+// agent layer's asking) and reader/ (since step 15b relationships/marks/ and agents/: saved, seen, hidden, avatars);
+// step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests to install); step
+// 15.5: apps/ (the apps' backends, their events, notices, schedules, settings, contributions, own agents, native views,
+// the control routes); step 15.4: overview/ (the home assembled, its shared read, patches by topic, home.watch,
+// /api/home, /api/stream); step 15.6: agents/ (an agent's pane, the public agents.* calls, starts, `config`); step
+// 15.7: live_docs/ (files shared live, around @galaxia/livedocs' merge; the edit guard's answer); step 15.8:
+// tool_gateway/ (agents' way to the apps' tools: /mcp/<actor>, `galaxia apps`, agapps, what an agent is given at
+// launch). The other parts' calls and routes answer "not here yet" (shared/phases.ts).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -38,6 +40,7 @@ import { parseArgs } from "node:util";
 import { isMainThread } from "node:worker_threads";
 import { checkedOf } from "@galaxia/protocol";
 import { Agents } from "./agents/agents.ts";
+import { Avatars } from "./agents/avatars.ts";
 import { answers as appAnswers, callbacks as appCallbacks, full } from "./apps/calls.ts";
 import { addControlRoutes } from "./apps/test_control.ts";
 import { Apps } from "./apps/apps.ts";
@@ -61,7 +64,6 @@ import { instanceDict, Instances } from "./apps/instances.ts";
 import { Relationships } from "./relationships/relationships.ts";
 import { AppError, type Principal, type Sockets } from "./protocols/dispatch.ts";
 import type { Notices } from "./protocols/overview.ts";
-import { Reader } from "./reader/reader.ts";
 import { built, rootFrom } from "./shared/build_paths.ts";
 import { Changes } from "./shared/changes.ts";
 import { Clock, CLOCK_ENV } from "./shared/clock.ts";
@@ -100,7 +102,7 @@ export async function build(o: {
     changes,
     agents,
     parts: {
-      onTask: (m): string => places.policy.of(m), // places/' rule
+      onTask: (m): string => places.policy.of(m), // relationships/' rule
       onTaskAllowed: (m, value): boolean => places.policy.allowed(m, value),
       open: (): Promise<Record<string, Record<string, number>>> => places.windows(),
       failed: (name) => apps?.hosted(name)?.failed ?? null, // apps/': its backend's failure, the reader's choices
@@ -122,13 +124,7 @@ export async function build(o: {
   });
   const config = async () => (await agents.call("config", {})) as Record<string, unknown>;
   gate.answer("installer", installer.answers());
-  const reader = new Reader({
-    store,
-    changes,
-    avatars: path.join(at.static, "avatars"),
-    agents,
-    now: () => clock.now(),
-  });
+  const avatars = new Avatars(store, path.join(at.static, "avatars")); // agents/': each actor's avatar
   // apps/: the apps' backends and what they keep -- each backend's calls served by the gate as its app's
   let front: Http | null = null;
   apps = new Apps({
@@ -155,15 +151,14 @@ export async function build(o: {
     store,
     changes,
     agents,
-    reader,
     installed: installer,
     settingsFile: home.settingsFile,
     now: () => clock.now(),
     apps, // what runs for an instance, its records, its own agents: apps/'
     instances: (hooks, calls) => new Instances(store, calls, apps as Apps, hooks), // apps/' instances
   });
-  gate.instances = places.instanceAnswers.gateInstances(); // the instance a call names: places/'s
-  apps.places = places.instanceAnswers.appPlaces(); // where instances are, who may use them: places/'
+  gate.instances = places.instanceAnswers.gateInstances(); // the instance a call names: relationships/'s
+  apps.places = places.instanceAnswers.appPlaces(); // where instances are, who may use them: relationships/'
   const principal = (app: string, instanced: boolean): Principal | null => {
     const m = installer.found().apps.get(app);
     if (!m) return null;
@@ -220,8 +215,8 @@ export async function build(o: {
     },
   });
 
-  // home/: the home now, derived -- the agent layer's with every part's records folded in, read once for the streams a
-  // change woke, sent as patches by topic
+  // overview/: the home now, derived -- the agent layer's with every part's records folded in, read once for the
+  // streams a change woke, sent as patches by topic
   const kept = new Kept(); // the apps' open notifications, kept between reads of the home (apps/' rules)
   const logDb = (folder: string) => path.join(folder, "log.db");
   const notices: Notices = {
@@ -242,7 +237,8 @@ export async function build(o: {
       agents,
       rings: (since) => agents.rings(since),
       places,
-      reader,
+      marks: places.marks,
+      avatars,
       ownAgents: () => apps.ownAgents.every(),
       instances: {
         groups: () => places.instances.groups(),
@@ -273,9 +269,8 @@ export async function build(o: {
     },
     changes,
   );
-  reader.rest.shown = () => theHome.shown(); // (an actor a page shows is never put away)
 
-  // docs/: files shared live -- a service no part imports, what it needs of apps/ handed in
+  // live_docs/: files shared live -- a service no part imports, what it needs of apps/ handed in
   const docs = new LiveDocs({ apps, agents, now: () => clock.now() });
   // agents/: what apps ask of agents -- an agent's pane, the public agents.* calls, starts, ag's settings
   const agentsPart = new Agents({
@@ -288,12 +283,13 @@ export async function build(o: {
     uploads: path.join(home.folder, UPLOADS),
     now: () => clock.now(),
     say: o.say ?? say,
+    saved: () => places.marks.saved(),
   });
+  agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
 
-  reader.register(gate, front, agents);
   places.register(gate, front, agents);
   theHome.register(gate, front);
-  // gateway/: agents' way to the apps' tools -- a service no part imports, handed what it asks of the others
+  // tool_gateway/: agents' way to the apps' tools -- a service no part imports, handed what it asks of the others
   const gateway = new ToolGateway({
     now: () => clock.now(),
     parts: {
@@ -333,7 +329,7 @@ export async function build(o: {
     apps,
     panels,
     front,
-    reader,
+    avatars,
     places,
     homeView: theHome,
     gateway,
@@ -478,7 +474,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     return 1;
   }
   parts.homeView.start(); // the agent layer's changes followed: what wakes the home's streams
-  parts.reader.rest.start(); // saved actors' processes put away when left unused
+  parts.agentsPart.putAway.start(); // saved actors' processes put away when left unused
   parts.places.coordinators.followAtStart(); // every coordinator agent's scope set: the folders have it now
   let url: string;
   try {
@@ -503,7 +499,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     stopLive();
     await Promise.race([parts.front.close(), new Promise((ok) => setTimeout(ok, 2000))]);
     parts.homeView.close();
-    parts.reader.rest.close();
+    parts.agentsPart.putAway.close();
     parts.docs.close();
     await Promise.race([parts.apps.close(), new Promise((ok) => setTimeout(ok, 20_000))]); // its backends stopped, its writes written
     parts.agents.close();
@@ -541,7 +537,7 @@ function ensureBuilt(root: string): void {
   for (const line of (got.stdout || "").split("\n")) if (line.trim()) say(`galaxia: ${line.trim()}`);
 }
 
-// (run as the program -- not where this bundle is a worker thread's: docs/merges.ts's)
+// (run as the program -- not where this bundle is a worker thread's: live_docs/merges.ts's)
 if (isMainThread && process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(import.meta.filename)) {
   main().then(
     (code) => {

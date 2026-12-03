@@ -1,10 +1,10 @@
 // The platform's import rules (DESIGN.md, step 15, section 2, "The rules"), held over its sources (src/):
 //   1. a part imports protocols/, the shared modules and libraries -- never another part; main.ts alone imports parts
-//   2. only link/ imports the generated clients of agent_api.json and log.json (and utils/rpc's client.ts under them)
-//   3. only front/ imports node:http and ws; only apps/ and installer/ start processes (main.ts, the process's own
-//      start, may run the page's build; docs/, git's list of a folder's files for Go to file, as livedocs.py's
+//   2. only connections/services/ imports the generated clients of agent_api.json and log.json (and utils/rpc's client.ts under them)
+//   3. only connections/http/ imports node:http and ws; only apps/ and installer/ start processes (main.ts, the process's own
+//      start, may run the page's build; live_docs/, git's list of a folder's files for Go to file, as livedocs.py's
 //      `file_list` asked it)
-//   6. no part imports docs/ or gateway/ (rule 1 holds it: no part imports any other)
+//   6. no part imports live_docs/ or tool_gateway/ (rule 1 holds it: no part imports any other)
 // protocols/ and shared/ import no part either. A module's imports are read from its text: `import ... from "x"`,
 // `export ... from "x"`, `import("x")`.
 import assert from "node:assert/strict";
@@ -19,7 +19,6 @@ export const PARTS = [
   "connections/services",
   "apps",
   "relationships",
-  "reader",
   "overview",
   "agents",
   "live_docs",
@@ -81,7 +80,10 @@ export function broken(src = SRC): string[] {
       }
       if (["node:http", "http", "node:https", "ws"].includes(spec) && at !== "connections/http")
         out.push(`${rel}: imports ${spec} (connections/http/ alone speaks HTTP and WebSockets)`);
-      if (["node:child_process", "child_process"].includes(spec) && !["apps", "installer", "main", "live_docs"].includes(at))
+      if (
+        ["node:child_process", "child_process"].includes(spec) &&
+        !["apps", "installer", "main", "live_docs"].includes(at)
+      )
         out.push(`${rel}: imports ${spec} (apps/ and installer/ alone start processes)`);
     }
     if (at === "?") out.push(`${rel}: a module outside the parts, protocols/, shared/ and main.ts`);

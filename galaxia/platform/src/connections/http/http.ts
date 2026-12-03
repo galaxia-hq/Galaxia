@@ -41,7 +41,7 @@ export interface HttpOptions {
   built: Built;
   installed: InstalledApps;
   sockets: Sockets;
-  /** an instance a panel's socket names, found (places/'s, step 15.3) */
+  /** an instance a panel's socket names, found (relationships/'s, step 15.3) */
   instances: Instances;
   /** the control routes are a test's (--test-control) */
   testControl?: boolean;

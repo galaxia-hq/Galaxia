@@ -23,7 +23,6 @@ import type { Req, Routes } from "../protocols/http.ts";
 import type { InstalledApps } from "../protocols/installer.ts";
 import type { AgentCalls, Callbacks } from "../protocols/services.ts";
 import type { AppsHost, Relationships as Offered } from "../protocols/relationships.ts";
-import type { Reader } from "../protocols/reader.ts";
 import type { Changes } from "../shared/changes.ts";
 import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
 import { pyStr, str } from "../shared/habits.ts";
@@ -46,6 +45,7 @@ import type { OwnAgents } from "./apps_seen.ts";
 import type { AppInstances } from "../protocols/apps.ts";
 import type { InstanceHooks } from "../protocols/relationships.ts";
 import { Lock } from "./lock.ts";
+import { Marks } from "./marks/marks.ts";
 import { Serving } from "./access/serving.ts";
 import { Answers as InstanceAnswers } from "./access/windows.ts";
 import { TaskLinks } from "./access/task_links.ts";
@@ -77,6 +77,8 @@ export class Relationships implements Offered {
   /** the apps' instances and the agents attached to them (instances.ts) */
   readonly instances: AppInstances;
   readonly instanceAnswers: InstanceAnswers;
+  /** the user's marks on the list: saved, seen, hidden (marks/) */
+  readonly marks: Marks;
   /** which window serves an agent's tool call, and which apps' tools it is given (access/serving.ts) */
   readonly serving: Serving;
   private changesBus: Changes;
@@ -86,7 +88,6 @@ export class Relationships implements Offered {
     store: Store;
     changes: Changes;
     agents: AgentCalls;
-    reader: Reader;
     installed: InstalledApps;
     settingsFile: string;
     now: () => number;
@@ -100,6 +101,7 @@ export class Relationships implements Offered {
     this.now = o.now;
     const ring = () => this.ring();
     this.agents = new Agents(o.agents);
+    this.marks = new Marks({ store: o.store, changes: o.changes });
     this.tasksKept = new Tasks(o.store, o.now);
     this.titlesKept = new Titles(o.store);
     this.over = new CoordinatorOver(o.store);
@@ -110,12 +112,15 @@ export class Relationships implements Offered {
     this.groups = new Groups(this.agents, this.kept, this.inGroups, this.ofGroups, this.over);
     this.whole = new Whole(new Lock());
     this.policy = new AppPolicy(o.settingsFile);
-    this.instances = o.instances({
-      loaded: (g) => this.links.onLoad(g),
-      changed: (g) => this.access.settle(g),
-      told: (g) => this.changesBus.ring(g, "list"),
-      attachable: (g, c) => this.links.attachable(g, c),
-    }, this.agents);
+    this.instances = o.instances(
+      {
+        loaded: (g) => this.links.onLoad(g),
+        changed: (g) => this.access.settle(g),
+        told: (g) => this.changesBus.ring(g, "list"),
+        attachable: (g, c) => this.links.attachable(g, c),
+      },
+      this.agents,
+    );
     this.instances.firstPartyOf = (name) => {
       const m = o.installed.found().apps.get(name);
       return !!m && o.installed.firstParty(m);
@@ -140,7 +145,7 @@ export class Relationships implements Offered {
       titles: this.titlesKept,
       tasks: this.tasksKept,
       over: this.over,
-      reader: o.reader,
+      marks: this.marks,
       whole: this.whole,
       ring,
     });
@@ -151,7 +156,7 @@ export class Relationships implements Offered {
       coordinators: this.coordinators,
       tasks: this.tasksKept,
       over: this.over,
-      reader: o.reader,
+      marks: this.marks,
       whole: this.whole,
       ring,
       appInstances: (g) => this.application.heldInstances(g),
@@ -300,8 +305,10 @@ export class Relationships implements Offered {
     return { tasks: tasksKept.stored(), now: this.now(), ...got };
   }
 
-  /** The calls it answers, registered with the gate; its routes, with front/; its calls back, with link/. */
+  /** The calls it answers, registered with the gate; its routes, with connections/http/; its calls back, with
+   * connections/services/. */
   register(gate: Calls, routes: Routes, callbacks: Callbacks): void {
+    this.marks.register(gate, routes, callbacks);
     const fc = this.folderCalls;
     const group = (doing: string) => call((a) => fc.groupChange({ do: doing, ...renamed(a, { group: "gatherer" }) }));
     const task = (doing: string) => call((a) => this.taskChange({ do: doing, ...renamed(a, { group: "gatherer" }) }));

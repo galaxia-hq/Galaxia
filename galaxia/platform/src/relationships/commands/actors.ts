@@ -12,7 +12,7 @@
 //               actors then sharing with it), made a group of its own (`split`) or deleted (`delete`: what was in it
 //               moved up into the folder it was in) -- each named by its path (`Harnesses/Codex`)
 //     move      actors put in a folder (made if new), or at the group's top -- or into another group's (`group`)
-//     save      an actor saved for later, as the bookmark in the list saves one (reader/) -- and put in a folder, if
+//     save      an actor saved for later, as the bookmark in the list saves one (marks/) -- and put in a folder, if
 //               one is named (made if new), or at the group's top (`unfiled`); `unsave`, no longer saved (it stays
 //               where it is)
 //     alone     an actor taken out of every group, its group of one at the list's top
@@ -29,7 +29,7 @@
 //     answer(actor, op, body)    the answer to one `galaxia actors <op>` of the list's folders' (the rest is the
 //                                agent layer's: the command asks the agent service itself)
 //     treeText(actor, where)     platform_ls (the gateway's tool), `galaxia tasks`: one place of the list
-import type { Reader } from "../../protocols/reader.ts";
+import type { Marks } from "../../protocols/relationships.ts";
 import { lower, pyStr, str, strip, truthy } from "../../shared/habits.ts";
 import { folders, treeText } from "./ls.ts";
 import type { Agents, Row } from "../agent_calls.ts";
@@ -74,7 +74,7 @@ export type Deps = {
   coordinators: Coordinators;
   tasks: Tasks;
   over: CoordinatorOver;
-  reader: Reader;
+  marks: Marks;
   whole: Whole;
   ring: () => void;
   appInstances: (group: string) => AppInstance[];
@@ -120,7 +120,7 @@ export class Asker {
     const tree = this.d.inGroups.of(g);
     const paths: Record<string, string | null> = {};
     for (const [c, fid] of Object.entries(tree.filed)) paths[c] = folderPath(tree, fid);
-    return [this.d.reader.saved()[g] ?? {}, paths];
+    return [this.d.marks.saved()[g] ?? {}, paths];
   }
 
   /** The agent `a` as `galaxia actors` shows it (the agent layer's view), with -- `keptOf`, its group's (`kept`) --
@@ -233,7 +233,7 @@ export class ActorCalls {
       if (fg !== g) throw new FolderError(`${folder} is a folder of ${fg}, not of ${g}: move it there first`);
       target = where ? this.d.inGroups.findOrMake(g, where) : null;
     }
-    this.d.reader.choose(g, keptAs(a, this.d.reader.saved()[g] ?? {}) || String(a.channel), true);
+    this.d.marks.choose(g, keptAs(a, this.d.marks.saved()[g] ?? {}) || String(a.channel), true);
     if (folder || unfiled) this.d.inGroups.file(g, [keptAs(a, this.filed(g)) || String(a.channel)], target);
     return { actor: sc.shown(a, g) };
   }
@@ -241,7 +241,7 @@ export class ActorCalls {
   async unsave(sc: Asker, actor: string, ref: string): Promise<Row> {
     const a = await this.find(actor, ref);
     const g = (a.group as string) || sc.g;
-    this.d.reader.choose(g, keptAs(a, this.d.reader.saved()[g] ?? {}) || String(a.channel), false);
+    this.d.marks.choose(g, keptAs(a, this.d.marks.saved()[g] ?? {}) || String(a.channel), false);
     return { actor: sc.shown(a, g) };
   }
 

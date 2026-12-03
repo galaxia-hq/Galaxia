@@ -1,10 +1,10 @@
 // An agent's pane's streams, as it changes (the Python server's application_layer/server/apps/pane.py's `view`,
-// `watch_events`, `now` and what they read, rule by rule): each woken by home/'s hub as the page's stream is -- a
+// `watch_events`, `now` and what they read, rule by rule): each woken by overview/'s hub as the page's stream is -- a
 // change of the home, or of the agent (`watch(group, channel)`) -- and looked at every KEEPALIVE besides, a ring lost
 // or time alone changing what it shows (Running, Idle); after a wake, the rest of a burst waited for (COALESCE: a call
 // stores many events).
 //
-//     agents.view           {detail} (agent_pane's detailOf) and {actor}, {harnesses} (`listed`: home/'s shared
+//     agents.view           {detail} (agent_pane's detailOf) and {actor}, {harnesses} (`listed`: overview/'s shared
 //                           read), each as it changes
 //     agents.watch_events   {page}: the agent's events as they are stored, a page at a time from a cursor
 //     agents.now            {now}: what is its own now and not an event, as the home lists it (`recordNow`)
@@ -104,10 +104,10 @@ export class Views {
     }
   }
 
-  /** The agent as the home lists it -- the page's stream's `home`, the same read (home/'s, one for every stream a change
-   * woke) -- its session, state, what it asks and what Esc took back among it: [["actor", its record, or null: the
-   * home lists no such agent of the group], ["harnesses", {info, default, terminals}: the harnesses' facts as the home
-   * has them -- their labels, what each says it asks and stopped with -- and whether the platform runs agents'
+  /** The agent as the home lists it -- the page's stream's `home`, the same read (overview/'s, one for every stream a
+   * change woke) -- its session, state, what it asks and what Esc took back among it: [["actor", its record, or null:
+   * the home lists no such agent of the group], ["harnesses", {info, default, terminals}: the harnesses' facts as the
+   * home has them -- their labels, what each says it asks and stopped with -- and whether the platform runs agents'
    * terminals, the home's `terminals`, where it says]]. The home not read now: nothing, read again next time. */
   async listed(group: string, channel: string, woken = false): Promise<[string, unknown][]> {
     let home: Row;
@@ -197,7 +197,7 @@ export class Views {
     }
   }
 
-  /** What is the agent's own now (agents.now's): its record in home/'s read -- the one home.watch carries to the
+  /** What is the agent's own now (agents.now's): its record in overview/'s read -- the one home.watch carries to the
    * Sidebar (`listed`) -- as an AgentNow, JSON; a home not read now, AgentAPI's agent_now. null: the home lists no such
    * agent. */
   async nowOf(group: string, channel: string, woken = false): Promise<Row | null> {

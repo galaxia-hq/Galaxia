@@ -1,4 +1,4 @@
-// docs/' routes (application_layer/server/api/apps.py's /api/apps/guard, api/files.py's /api/files/changes):
+// live_docs/' routes (application_layer/server/api/apps.py's /api/apps/guard, api/files.py's /api/files/changes):
 //
 //   POST /api/apps/guard?gatherer=G&channel=C {path}    an agent of G (C) about to change `path` with its harness's own
 //                                                       edit tools, asked by its guard (the agent layer's

@@ -1,9 +1,10 @@
-// home/ (step 15.4), its own rules -- what the conformance suite reaches only by timing: the patches (diff on the cases
-// the page's applyHomePatch is held to, written from the Python server's diff by tests/test_sync_patch.py; Python's ==;
-// quiet; topics), each read's changes made once for every stream at its base, the hub's rings, the shared read (one read
-// for every stream a change woke, read again once another rang or it grew old, again for a change of groups across it,
-// the home's fields in their order), and the patches' order on home.watch and /api/stream (whole first, then each
-// read's changes from the one sent before; a change of time alone sends nothing; the agent first, the home last).
+// overview/ (step 15.4), its own rules -- what the conformance suite reaches only by timing: the patches (diff on the
+// cases the page's applyHomePatch is held to, written from the Python server's diff by tests/test_sync_patch.py;
+// Python's ==; quiet; topics), each read's changes made once for every stream at its base, the hub's rings, the shared
+// read (one read for every stream a change woke, read again once another rang or it grew old, again for a change of
+// groups across it, the home's fields in their order), and the patches' order on home.watch and /api/stream (whole
+// first, then each read's changes from the one sent before; a change of time alone sends nothing; the agent first, the
+// home last).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -232,10 +233,12 @@ function parts(o: { agentHome?: () => Row; told?: () => number; slow?: () => Pro
       tasks: () => ({}),
       titles: () => ({ g: "Lab" }),
     },
-    reader: {
+    marks: {
       saved: () => ({}),
       seen: () => null,
       hiding: () => ({}),
+    },
+    avatars: {
       avatars: <H>(h: H) => {
         for (const g of (h as Row).gatherers as { agents: Row[] }[]) for (const a of g.agents) a.avatar = "a1";
         return h;
@@ -452,7 +455,9 @@ describe("the patches' order", () => {
     assert.equal(yesNo("Yes", false), true);
     assert.equal(yesNo(undefined, true), true);
     assert.equal(yesNo("maybe", true), undefined);
-    const res = await streamRoute(new Overview(parts(), new Changes()))({ query: { agent: "maybe" } } as unknown as Req);
+    const res = await streamRoute(new Overview(parts(), new Changes()))({
+      query: { agent: "maybe" },
+    } as unknown as Req);
     assert.equal(res.status, 404);
     assert.equal(signature({ now: 1, b: 2, a: [1, { d: 1, c: 2 }] }), signature({ a: [1, { c: 2, d: 1 }], b: 2 }));
   });

@@ -3,7 +3,7 @@
 //
 //   "agent"     for an app that can have an agent of its own (its manifest's [agent] offered), whether opening it
 //               starts it with one (a new actor attached to it) or on its own
-//   "on_task"   what "+" on an actor or a task does with it (places/' app policy): its manifest's `on_task`, unless
+//   "on_task"   what "+" on an actor or a task does with it (relationships/' app policy): its manifest's `on_task`, unless
 //               chosen
 //   "settings"  the app's own settings, as its manifest declares them ([[settings]]: protocol 1.2): {name: value},
 //               each set by the reader on the Apps page, the app reading them (settings.get) and told of a change (its

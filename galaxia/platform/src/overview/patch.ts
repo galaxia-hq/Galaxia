@@ -20,9 +20,9 @@
 // A field that holds records is set to their keys (records.ts: the record's own fields), so the records it holds and
 // their order are its own: one new is put, one gone deleted, one changed has its own change.
 //
-// Both homes are as JSON has them (their keys strings, their lists lists): what the page has. Two values are the same as
-// Python's == has them (`same`): objects by their keys whatever their order, lists in order, a number and true or false
-// by value (True == 1) -- so a change is found where the Python server found one, and nowhere else.
+// Both homes are as JSON has them (their keys strings, their lists lists): what the page has. Two values are the same
+// as Python's == has them (`same`): objects by their keys whatever their order, lists in order, a number and true or
+// false by value (True == 1) -- so a change is found where the Python server found one, and nowhere else.
 import { HOME, type Fields, type Key, type Kind, parts } from "./records.ts";
 
 export type { Key };

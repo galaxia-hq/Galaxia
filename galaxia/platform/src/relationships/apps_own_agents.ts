@@ -1,7 +1,7 @@
 // An app's own agents, read (application_layer/server/own_agents.py's `every`, `of`, `of_instance`): galaxia.db's
 // `own_agents`, apps/' table (step 15.5 declares and writes it) -- {agent, app, instance}, one row an agent an app
-// started for one of its instances. places/ reads it where a move takes an app's own agent with its instance, and
-// `galaxia actors` names an app's agent by its app; it writes none of it (DESIGN.md, step 15, section 2, rule 4).
+// started for one of its instances. relationships/ reads it where a move takes an app's own agent with its instance,
+// and `galaxia actors` names an app's agent by its app; it writes none of it (DESIGN.md, step 15, section 2, rule 4).
 import { has, type Store } from "../shared/store.ts";
 import type { OwnAgents } from "./apps_seen.ts";
 

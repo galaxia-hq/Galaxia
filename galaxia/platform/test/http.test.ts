@@ -1,9 +1,9 @@
-// front/ over real HTTP and WebSockets (front/server.ts), on built files of the test's own: the page with its vendored
-// scripts inside it, its files' types and caching, the own-page rules as a browser meets them (a body too large: its
-// connection closed), the routes a part registers before those not here yet, each app's origin (its panel's files
-// framed, the kit, a write from elsewhere refused, its backend not here yet), and the sockets' handshakes -- the
-// page's from its own origin alone, an agent pane's panel's from its app's origin, the desktop link with the home's
-// token alone.
+// connections/http/ over real HTTP and WebSockets (connections/http/server.ts), on built files of the test's own: the
+// page with its vendored scripts inside it, its files' types and caching, the own-page rules as a browser meets them (a
+// body too large: its connection closed), the routes a part registers before those not here yet, each app's origin (its
+// panel's files framed, the kit, a write from elsewhere refused, its backend not here yet), and the sockets' handshakes
+// -- the page's from its own origin alone, an agent pane's panel's from its app's origin, the desktop link with the
+// home's token alone.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";

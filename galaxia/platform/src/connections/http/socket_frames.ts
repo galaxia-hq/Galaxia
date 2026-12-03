@@ -1,8 +1,8 @@
-// The sockets' transport (DESIGN.md, step 15, section 2: front/ speaks WebSockets; each socket handed to the gate as a
-// connection): a message one text frame of JSON; one holding bytes says `"bytes": n`, each bytes value in it
+// The sockets' transport (DESIGN.md, step 15, section 2: connections/http/ speaks WebSockets; each socket handed to the
+// gate as a connection): a message one text frame of JSON; one holding bytes says `"bytes": n`, each bytes value in it
 // `{"$bytes": [offset, length]}`, and the next frame, binary, is those n bytes (application_layer/server/api/
-// panel_socket.py's `send`, `receive`; @galaxia/protocol's pack -- shared/keyed.ts's `packed` -- and unpack). A frame that is no message of the
-// protocol's is read as {} (nothing it answers).
+// panel_socket.py's `send`, `receive`; @galaxia/protocol's pack -- shared/keyed.ts's `packed` -- and unpack). A frame
+// that is no message of the protocol's is read as {} (nothing it answers).
 import { unpack } from "@galaxia/protocol";
 import type { WebSocket } from "ws";
 import type { Connection, Transport } from "../../protocols/dispatch.ts";

@@ -1,8 +1,8 @@
 // DOCS/ (DESIGN.md, step 15, section 2): files shared live -- one document per file whatever app opened it, each
 // connection an editor of its own, the file on disk one more (docs.ts: the rooms, around @galaxia/livedocs' merge),
 // the folders' listings, what an actor changed of a file (Chat's backend's), the edit guard's answer. A service no
-// part imports: its answers registered with the gate, its routes with front/; what it needs of apps/ (the guard, a
-// backend asked) handed in by main.ts (protocols/docs.ts), so it could be a process of its own.
+// part imports: its answers registered with the gate, its routes with connections/http/; what it needs of apps/ (the
+// guard, a backend asked) handed in by main.ts (protocols/docs.ts), so it could be a process of its own.
 import type { Calls } from "../protocols/dispatch.ts";
 import type { AppsAsked, DocsNeeds } from "../protocols/live_docs.ts";
 import type { Routes } from "../protocols/http.ts";
@@ -28,7 +28,7 @@ export class LiveDocs {
     this.live = new Rooms({ agents: o.agents, now: o.now, poll: o.poll });
   }
 
-  /** Its answers registered with the gate, its routes with front/. */
+  /** Its answers registered with the gate, its routes with connections/http/. */
   register(gate: Calls, routes: Routes): void {
     gate.answer(PART, answers(this.live, this.needs, this.agents));
     addRoutes(routes, this.needs);

@@ -139,8 +139,9 @@ export class Hub {
 /** One change of the agent layer's, as its `rings` feed gives it (agent_api.py's Ring). */
 type Ring = Record<string, unknown>;
 
-/** The agent layer's changes (AgentAPI's `rings`, from version `since`: 0, all it rang), each rung on `hub` as it comes,
- * until the feed ends -- the agent layer shut down -- or fails (said on stderr: the page then learns of the agents'
+/** The agent layer's changes (AgentAPI's `rings`, from version `since`: 0, all it rang), each rung on `hub` as it
+ * comes, until the feed ends -- the agent layer shut down -- or fails (said on stderr: the page then learns of the
+ * agents'
  * changes at its keep-alive only). `seen`: the version of the last one rung. */
 export class AgentChanges {
   seen: number;

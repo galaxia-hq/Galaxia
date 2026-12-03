@@ -2,8 +2,8 @@
 // application_layer/server/sync/records.py, rule by rule).
 //
 // A record is a part of the home reached from it through fields that hold records: a list, each item keyed by a field
-// of its own, or a map, each value keyed by its key there. Its *kind* says which field (`HOME`); its *id* is the keys on
-// the way to it, so ["demo"] is the group demo and ["demo", "5f0c..."] its agent 5f0c.... The home itself is the one
+// of its own, or a map, each value keyed by its key there. Its *kind* says which field (`HOME`); its *id* is the keys
+// on the way to it, so ["demo"] is the group demo and ["demo", "5f0c..."] its agent 5f0c.... The home itself is the one
 // record of kind "home", id [].
 //
 //     home         the home's own fields: `now`, `hiding`, `titles`, `gatherer_folders`, ...

@@ -4,7 +4,6 @@
 /** Each part not built in the frame (15.2), and the phase that ports it. */
 export const PHASES: Readonly<Record<string, string>> = {
   relationships: "15.3",
-  reader: "15.3",
   overview: "15.4",
   apps: "15.5",
   agents: "15.6",

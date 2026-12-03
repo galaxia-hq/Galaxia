@@ -1,8 +1,8 @@
 // The platform's small router (DESIGN.md, step 15, choice 1: node:http and a router of our own): routes by method and
 // path, the path's pieces named in it -- "/apps/mark/{name}.svg", "/assets/{name:path}" (a piece that may hold "/") --
 // the query read as the page's routes read it (`firstValues`), and a query's numbers held as the Python server's
-// routes held them (`whole`, `decimal`: not one, the route not found, as FastAPI's validation was answered "not found").
-// A part registers its routes (`add`); a request no route takes is answered 404 "not found" (`notFound`).
+// routes held them (`whole`, `decimal`: not one, the route not found, as FastAPI's validation was answered "not
+// found"). A part registers its routes (`add`); a request no route takes is answered 404 "not found" (`notFound`).
 import { notFound } from "../../shared/http_answers.ts";
 
 export type { Handler, Req, Res } from "../../protocols/http.ts";

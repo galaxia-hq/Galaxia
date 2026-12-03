@@ -7273,7 +7273,7 @@
     "client": false
    },
    {
-    "file": "../../platform/src/link/agent_api_client.gen.ts"
+    "file": "../../platform/src/connections/services/agent_service_client.gen.ts"
    }
   ]
  }

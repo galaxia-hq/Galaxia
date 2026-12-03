@@ -1,4 +1,4 @@
-// docs/: Go to file's list and what a file is shown as (tests/test_platform_editor_open.py's FileListTest and
+// live_docs/: Go to file's list and what a file is shown as (tests/test_platform_editor_open.py's FileListTest and
 // test_platform_editor_view.py's AboutTest, ported), and the shared files' calls as the gate hands them (calls.ts):
 // each seat a stream of its own, a refusal in its words, what an actor changed asked of Chat's backend.
 import assert from "node:assert/strict";

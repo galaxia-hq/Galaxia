@@ -1,16 +1,16 @@
 // The public contract's agents.* calls agents/ answers (the Python server's application_layer/server/apps/calls.py's
 // rows of them, rule by rule): what any app asks of agents -- the agents attached to its instance and its group's,
 // their state, a message, an answer, Esc, their transcript, a new one started. (agents.attached, attach and detach are
-// places/'; agents.save reader/'s.)
+// relationships/'; agents.save the marks'.)
 //
 //     agents.list                the instance's agents (and, `all`, its group's others) as the home lists them,
-//                                avatars and hues among what it says of each (home/'s shared read, the page's)
+//                                avatars and hues among what it says of each (overview/'s shared read, the page's)
 //     agents.harnesses           the harnesses an agent can be started on here (AgentAPI's `harnesses`)
 //     agents.state, states       what an agent is doing (AgentAPI's `state`), its name as the home lists it; each
 //                                one's as it changes, looked at every STATES_EVERY seconds
 //     agents.send                to an attached agent, apps/' sendAgent; to any other actor (or by an app asking
 //                                message_actors alone), apps/' Messenger (as Chat sends) -- "gatherer" the group's
-//                                coordinator agent, started if it has none (places/'); of an app asking `chat`, the
+//                                coordinator agent, started if it has none (relationships/'); of an app asking `chat`, the
 //                                user's own (pane.ts)
 //     agents.answer              AgentAPI's `answer`
 //     agents.interrupt           Esc typed (AgentAPI's `type`) as Chat types it, only while it works
@@ -174,7 +174,7 @@ export class Calls {
     return this.parts.agents;
   }
 
-  /** The home as the page lists it, each actor with its avatar and hue (home/'s shared read, the one every stream a
+  /** The home as the page lists it, each actor with its avatar and hue (overview/'s shared read, the one every stream a
    * change woke shares -- never the agent layer's `home_agents`, which has no avatars); not read now: an empty one. */
   private async pageHome(): Promise<Row> {
     try {

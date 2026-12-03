@@ -55,10 +55,10 @@ paths = ["*.md", "**/*.md", "LICENSE"]
 
 [groups]
 # the TypeScript platform's frame: every request and socket goes through it, the agent service's client, the home
-platform-core = ["platform.front", "platform.gate", "platform.link", "platform.home", "platform.shared", "platform.main"]
+platform-core = ["platform.http", "platform.dispatch", "platform.services", "platform.overview", "platform.shared", "platform.main"]
 platform-all = [
-  "@platform-core", "platform.apps", "platform.places", "platform.reader", "platform.agents", "platform.docs",
-  "platform.gateway", "platform.installer",
+  "@platform-core", "platform.apps", "platform.relationships", "platform.agents", "platform.live_docs",
+  "platform.tool_gateway", "platform.installer",
 ]
 # the page as every browser test loads it: the compositor, the Sidebar (the list), the platform's frame -- on the
 # TypeScript platform (the Python server's browser leg runs in full runs alone, every test)
@@ -83,7 +83,7 @@ agent = ["@pane", "agents.runtime", "agents.harness.stub", "agents.service", "ag
 # the data, and the TypeScript generated of it (its "generated": the Python, agent_api.py, is the protocols' part's)
 paths = [
   "galaxia/agents/protocols/agent_api.json", "galaxia/platform/src/protocols/agent_api.gen.ts",
-  "galaxia/platform/src/link/agent_api_client.gen.ts", "frontend/packages/turns/src/agent_api.gen.ts",
+  "galaxia/platform/src/connections/services/agent_service_client.gen.ts", "frontend/packages/turns/src/agent_api.gen.ts",
 ]
 
 [parts."contract.context"]
@@ -98,7 +98,7 @@ deps = ["contract.context", "utils.rpc"]
 [parts."contract.log"]
 # the data and the TypeScript generated of it (the Python client, log_client.py, is core.log's: it imports core)
 paths = [
-  "galaxia/core/log/log.json", "galaxia/platform/src/protocols/log.gen.ts", "galaxia/platform/src/link/log_client.gen.ts",
+  "galaxia/core/log/log.json", "galaxia/platform/src/protocols/log.gen.ts", "galaxia/platform/src/connections/services/log_service_client.gen.ts",
 ]
 
 [parts."contract.interface"]
@@ -280,37 +280,34 @@ paths = [
 [parts."platform.shared"]
 paths = ["galaxia/platform/src/shared/", "galaxia/platform/src/protocols/"]
 
-[parts."platform.front"]
-paths = ["galaxia/platform/src/front/"]
+[parts."platform.http"]
+paths = ["galaxia/platform/src/connections/http/"]
 
-[parts."platform.gate"]
-paths = ["galaxia/platform/src/gate/"]
+[parts."platform.dispatch"]
+paths = ["galaxia/platform/src/connections/dispatch/"]
 deps = ["contract.interface"]
 
-[parts."platform.link"]
-paths = ["galaxia/platform/src/link/"]
+[parts."platform.services"]
+paths = ["galaxia/platform/src/connections/services/"]
 deps = ["contract.agent_api", "contract.log"]
 
 [parts."platform.apps"]
 paths = ["galaxia/platform/src/apps/"]
 
-[parts."platform.places"]
-paths = ["galaxia/platform/src/places/"]
+[parts."platform.relationships"]
+paths = ["galaxia/platform/src/relationships/"]
 
-[parts."platform.reader"]
-paths = ["galaxia/platform/src/reader/"]
-
-[parts."platform.home"]
-paths = ["galaxia/platform/src/home/"]
+[parts."platform.overview"]
+paths = ["galaxia/platform/src/overview/"]
 
 [parts."platform.agents"]
 paths = ["galaxia/platform/src/agents/"]
 
-[parts."platform.docs"]
-paths = ["galaxia/platform/src/docs/"]
+[parts."platform.live_docs"]
+paths = ["galaxia/platform/src/live_docs/"]
 
-[parts."platform.gateway"]
-paths = ["galaxia/platform/src/gateway/"]
+[parts."platform.tool_gateway"]
+paths = ["galaxia/platform/src/tool_gateway/"]
 
 [parts."platform.installer"]
 paths = ["galaxia/platform/src/installer/"]
@@ -555,7 +552,7 @@ tests = [
   "pw:frontend/compositor/e2e/app-links.spec.ts", "pw:frontend/compositor/e2e/app-intents.spec.ts", "pw:frontend/compositor/e2e/tab-drag.spec.ts", "pw:frontend/compositor/e2e/pane-close.spec.ts",
   "pw:frontend/compositor/e2e/panes-shown-placed.spec.ts", "pw:frontend/compositor/e2e/frames-*.spec.ts", "pw:frontend/compositor/e2e/apps.spec.ts",
 ]
-parts = ["platform.places", "platform.reader", "agents.organization"]
+parts = ["platform.relationships", "platform.agents", "agents.organization"]
 why = "groups, folders, tasks and instances moved, named, closed; saved and seen"
 
 [[tag]]
@@ -614,12 +611,12 @@ why = "the test apps' panels and backends (Notepad, Scribe, Shelf, Memo, Beacon)
 
 [[tag]]
 tests = ["pw:frontend/compositor/e2e/app-node.spec.ts", "pw:frontend/compositor/e2e/app-agent.spec.ts", "pw:frontend/compositor/e2e/notices.spec.ts"]
-parts = ["fe.app", "platform.gateway"]
+parts = ["fe.app", "platform.tool_gateway"]
 why = "a Node backend (Memo), an app's own agents and tools"
 
 [[tag]]
 tests = ["pw:frontend/compositor/e2e/latex.spec.ts", "pw:frontend/compositor/e2e/coordinator-folders.spec.ts", "pw:frontend/compositor/e2e/apps.spec.ts"]
-parts = ["platform.docs", "fe.livedocs"]
+parts = ["platform.live_docs", "fe.livedocs"]
 why = "files shared live"
 
 [[tag]]
@@ -653,17 +650,17 @@ why = "a conformance scenario starts a platform: what it answers held to the rec
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_front"]
-parts = ["platform.front"]
+parts = ["platform.http"]
 why = "the conformance suite's front part"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_gate"]
-parts = ["platform.gate", "contract.interface"]
+parts = ["platform.dispatch", "contract.interface"]
 why = "the conformance suite's gate part"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_link"]
-parts = ["platform.link", "contract.agent_api", "contract.log"]
+parts = ["platform.services", "contract.agent_api", "contract.log"]
 why = "the conformance suite's link part"
 
 [[tag]]
@@ -673,17 +670,17 @@ why = "the conformance suite's apps part"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_places"]
-parts = ["platform.places", "agents.organization"]
+parts = ["platform.relationships", "agents.organization"]
 why = "the conformance suite's places part"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_reader"]
-parts = ["platform.reader"]
+parts = ["platform.relationships", "platform.agents"]
 why = "the conformance suite's reader part"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_home"]
-parts = ["platform.home", "agents.knowledge"]
+parts = ["platform.overview", "agents.knowledge"]
 why = "the conformance suite's home part: the home as the agent layer knows it, the parts' records folded in"
 
 [[tag]]
@@ -693,12 +690,12 @@ why = "the conformance suite's agents part: panes, sends, terminals, starts"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_docs"]
-parts = ["platform.docs", "fe.livedocs"]
+parts = ["platform.live_docs", "fe.livedocs"]
 why = "the conformance suite's docs part"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_gateway"]
-parts = ["platform.gateway"]
+parts = ["platform.tool_gateway"]
 why = "the conformance suite's gateway part"
 
 [[tag]]
@@ -728,7 +725,7 @@ why = "apps run by the platform: their backends' processes, the SDKs"
 
 [[tag]]
 tests = ["py:test_galaxia_instances_close", "py:test_home_instances"]
-parts = ["platform.places"]
+parts = ["platform.relationships"]
 why = "app instances opened, moved, closed"
 
 [[tag]]
@@ -738,7 +735,7 @@ why = "apps installed through the platform"
 
 [[tag]]
 tests = ["py:test_app_notifications", "py:test_app_contributions"]
-parts = ["platform.gateway", "app.notifications"]
+parts = ["platform.tool_gateway", "app.notifications"]
 why = "an app's tools served to agents, notices"
 
 [[tag]]
@@ -753,12 +750,12 @@ why = "settings through the platform"
 
 [[tag]]
 tests = ["py:test_platform_editor"]
-parts = ["platform.docs", "fe.livedocs"]
+parts = ["platform.live_docs", "fe.livedocs"]
 why = "files shared live"
 
 [[tag]]
 tests = ["py:test_page_socket", "py:test_testing_harness"]
-parts = ["platform.gate", "platform.front", "contract.interface"]
+parts = ["platform.dispatch", "platform.http", "contract.interface"]
 why = "the page's socket and the control routes"
 
 [[tag]]

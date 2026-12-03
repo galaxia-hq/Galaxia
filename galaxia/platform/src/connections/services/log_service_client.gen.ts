@@ -151,8 +151,8 @@ export interface FollowArgs {
 export interface StatsArgs {
 }
 
-/** log's ops, typed, over client.ts's RpcClient: `LogClient.connect(path)`, connected on its first call. A call resolves
- * with its answer, or rejects with an RpcError of the kind it is answered with.
+/** log's ops, typed, over client.ts's RpcClient: `LogClient.connect(path)`, connected on its first call. A call
+ * resolves with its answer, or rejects with an RpcError of the kind it is answered with.
  */
 export class LogClient {
 	readonly rpc: RpcClient;
@@ -216,8 +216,8 @@ export class LogClient {
 		return this.rpc.call("query", args, options) as Promise<Rows>;
 	}
 
-	/** What is written, as it commits: a Change an item, each after its commit, until the follower hangs up -- or falls too
-	 * far behind (10,000 changes), when the feed ends and it follows again, reading what it missed.
+	/** What is written, as it commits: a Change an item, each after its commit, until the follower hangs up -- or falls
+	 * too far behind (10,000 changes), when the feed ends and it follows again, reading what it missed.
 	 */
 	follow(args: FollowArgs = {}, options: CallOptions = {}): Promise<RpcFeed<Change>> {
 		return this.rpc.feed("follow", args, options) as Promise<RpcFeed<Change>>;

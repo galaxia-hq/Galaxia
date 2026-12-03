@@ -3,7 +3,7 @@
 //
 //   GET  /api/apps?gatherer=G                the apps found (each its manifest, its panel's origin, its `on_task` as the
 //                                            user chose it), broken ones, and -- for G -- its open instances, the agents
-//                                            attached to each, and its tasks (places/'), with when they were read (`now`)
+//                                            attached to each, and its tasks (relationships/'), with when they were read (`now`)
 //   GET  /api/apps/events?app&gatherer&instance&types=a,b&after&channel&limit   what the app may read
 //   POST /api/apps/notify     {app, gatherer, instance, title, text?, key?, show?, where?}   a notification, checked as
 //                                            its backend's is -> {id}: the browser tests' way of sending one
@@ -333,7 +333,8 @@ export function appApi(host: Apps, panels: Panels): (r: AppApiRequest) => Promis
   };
 }
 
-/** An app's server-sent events, each (name, value) as the page reads it, a comment each GONE_CHECK seconds with none. */
+/** An app's server-sent events, each (name, value) as the page reads it, a comment each GONE_CHECK seconds with none.
+ * */
 async function* sse(items: AsyncIterable<unknown>): AsyncGenerator<Uint8Array> {
   const it = items[Symbol.asyncIterator]();
   let pending: Promise<IteratorResult<unknown>> | null = null;

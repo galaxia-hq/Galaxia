@@ -10,7 +10,7 @@
 //     home.watch          the home as it changes: whole, then each read's changes from the one sent before
 //     apps.list           GET /api/apps: the apps found, and a group's open instances and tasks
 //
-// (home.seen, POST /api/seen, is reader/'s: what the reader looked at.)
+// (home.seen, POST /api/seen, is the marks': what the reader looked at.)
 import os from "node:os";
 import type { Calls } from "../protocols/dispatch.ts";
 import type { HomeParts, HomeRead, HomeView, HomeWatch } from "../protocols/overview.ts";
@@ -141,7 +141,8 @@ export class Overview implements HomeView {
    * read first; every group's, once an app follows them: calls.ts), which home.watch carries. Never in the middle of a
    * change of groups: the agent layer reads its part with none half made, and the reader's own and the apps' groups,
    * which a change brings along once it has told the platform, are read again (READ_TRIES at most) if one was told of
-   * during the read (places/' `changesTold`) -- or a change of the list's folders was made during it (`changes`). */
+   * during the read (relationships/' `changesTold`) -- or a change of the list's folders was made during it
+   * (`changes`). */
   async readHome(): Promise<Row> {
     const { places } = this.parts;
     let got: Row = {};
@@ -166,7 +167,7 @@ export class Overview implements HomeView {
 
   // -- its answers
 
-  /** The calls it answers, registered with the gate; its routes, with front/. */
+  /** The calls it answers, registered with the gate; its routes, with connections/http/. */
   register(gate: Calls, routes: Routes): void {
     gate.answer(PART, answers(this));
     routes.add("GET", "/api/home", () => this.theHome(), PART);

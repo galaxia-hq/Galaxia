@@ -38,8 +38,8 @@ export const ROUTES: readonly (readonly [string, string, string])[] = [
   ["POST", "/api/gatherer-folders", "relationships"],
   ["POST", "/api/actors/{op:path}", "relationships"],
   ["POST", "/api/groups/manage", "relationships"],
-  ["POST", "/api/saved", "reader"],
-  ["POST", "/api/seen", "reader"],
+  ["POST", "/api/saved", "relationships"],
+  ["POST", "/api/seen", "relationships"],
   ["POST", "/api/discard", "agents"],
   ["POST", "/api/sessions", "agents"],
 ];

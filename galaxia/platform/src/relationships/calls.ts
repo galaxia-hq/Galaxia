@@ -11,7 +11,7 @@
 // A Mistake (a ValueError's) is the caller's mistake; a FolderError the list's refusal, as AgentAPI's Refused is the
 // agent layer's.
 import { pyInt, pyStr, str, truthy } from "../shared/habits.ts";
-import type { Reader } from "../protocols/reader.ts";
+import type { Marks } from "../protocols/relationships.ts";
 import type { Agents, Row } from "./agent_calls.ts";
 import { Mistake, PartlyDone } from "./errors.ts";
 import type { Lock } from "./lock.ts";
@@ -68,7 +68,7 @@ export type Deps = {
   titles: Titles;
   tasks: Tasks;
   over: CoordinatorOver;
-  reader: Reader;
+  marks: Marks;
   whole: Whole;
   ring: Ring;
 };
@@ -225,10 +225,10 @@ export class FolderCalls {
             asId(body.id),
             this.d.agents.calls,
             await this.d.agents.homeAgents(),
-            this.d.reader,
+            this.d.marks,
             this.d.over.overs(),
           );
-          closing = { left, saved: this.d.reader.saved() };
+          closing = { left, saved: this.d.marks.saved() };
         } else if (doing === "reopen") inGroups.reopen(g, asId(body.id));
         else inGroups.file(g, channels.map(pyStr), optional(body.folder));
       },

@@ -10,12 +10,12 @@ const CALLS: Readonly<Record<string, string>> = {
   "agents.attached": "relationships",
   "agents.attach": "relationships",
   "agents.detach": "relationships",
-  "agents.save": "reader",
+  "agents.save": "relationships",
   "instances.list": "relationships",
   "instances.close": "relationships",
   "home.read": "overview",
   "home.watch": "overview",
-  "home.seen": "reader",
+  "home.seen": "relationships",
   "apps.list": "overview",
   "apps.open": "relationships",
   "apps.start": "apps", // (an app opened with an agent of its own: app_agents.py's, apps/')
@@ -25,7 +25,7 @@ const CALLS: Readonly<Record<string, string>> = {
   "apps.watch": "apps",
   "apps.handle": "apps",
   "apps.choose": "apps", // (an app's choices and settings: app_settings.json, apps/' -- as POST /api/apps/settings)
-  "groups.hide": "reader",
+  "groups.hide": "relationships",
 };
 
 /** a call's prefix -> the part that answers its calls (CALLS: those that are another's) */

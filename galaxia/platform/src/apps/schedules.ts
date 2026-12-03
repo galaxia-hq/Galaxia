@@ -1,6 +1,7 @@
 // The apps' schedules, run (galaxia_interface's schedules.py; application_layer/server/app_schedules.py, its rules):
-// while the platform runs, each app's [[schedules]] are looked at every TICK seconds of the clock on the wall, and a run
-// that is due calls its backend's `scheduled(name, due)` -- the backend started for it, if no one had used the app yet.
+// while the platform runs, each app's [[schedules]] are looked at every TICK seconds of the clock on the wall, and a
+// run that is due calls its backend's `scheduled(name, due)` -- the backend started for it, if no one had used the app
+// yet.
 //
 //   new Schedules(o)   the apps' schedules: `start()` its looks, `close()` them; `tick(now)` one look (what the timer
 //                      does, and what tests ask)

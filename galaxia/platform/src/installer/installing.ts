@@ -1,7 +1,7 @@
 // Installing and uninstalling apps (DESIGN.md, "Apps from outside"; step 15, 15.9 -- application_layer/installer/
 // installing.py, its rules): what the platform's Apps page, a new home's first run and `galaxia apps install` (an
-// agent's too) do on the disk. An app found is installed and on in every group (finding.ts); these change what is found.
-// A home's apps are in its <home>/apps/.
+// agent's too) do on the disk. An app found is installed and on in every group (finding.ts); these change what is
+// found. A home's apps are in its <home>/apps/.
 //
 //   stage(source)             a folder or a git URL -- or the name of an app of Galaxia's index, its source -- copied
 //                             aside, into <home>/apps/.incoming/<id>, and its app.toml read with every check the

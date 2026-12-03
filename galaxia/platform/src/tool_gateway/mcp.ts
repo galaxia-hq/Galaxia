@@ -80,7 +80,8 @@ export function result(text: string, error = false): CallToolResult {
   return { content: [{ type: "text", text }], ...(error ? { isError: true } : {}) };
 }
 
-/** When each endpoint last answered `tools/list` (epoch seconds, the platform's clock), and who is told each listing. */
+/** When each endpoint last answered `tools/list` (epoch seconds, the platform's clock), and who is told each listing.
+ * */
 export class Listings {
   private at = new Map<string, number>();
   /** told each listing: its endpoint, when */
@@ -116,7 +117,8 @@ function pyType(v: unknown): string {
 
 const isDict = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
-/** `d.get(key)` as Python reads it of `params` (`message.get("params") or {}`): AttributeError of a value not a dict. */
+/** `d.get(key)` as Python reads it of `params` (`message.get("params") or {}`): AttributeError of a value not a dict.
+ * */
 function get(d: unknown, key: string): unknown {
   if (!isDict(d)) throw new PyAttributeError(`'${pyType(d)}' object has no attribute 'get'`);
   return d[key];

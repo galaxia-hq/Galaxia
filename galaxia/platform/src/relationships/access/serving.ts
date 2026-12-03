@@ -17,7 +17,13 @@ export interface ServingParts {
   holders(gatherer: string, app: string): Promise<string[]>;
   shown(instance: Instance): string;
   instancesOf(gatherer: string, app: string): Promise<Instance[]>;
-  open(app: string, gatherer: string, folder: string | null, args: Record<string, unknown>, by: string): Promise<Instance>;
+  open(
+    app: string,
+    gatherer: string,
+    folder: string | null,
+    args: Record<string, unknown>,
+    by: string,
+  ): Promise<Instance>;
   reusable(gatherer: string, app: string, folder: string | null): Promise<Instance | null>;
   onTask(m: Manifest): string;
 }
@@ -41,13 +47,13 @@ export class Serving {
     return on.filter((m) => m.access === GROUP || mine.has(m.name));
   }
 
-
   private instanceLine(i: Instance, why: string | null = null): string {
     const where = i.folder ? ` in ${i.folder}` : "";
     return `${this.p.shown(i)}${where}` + (why ? `: ${why}` : "");
   }
 
-  /** [app, tool, instance, the tool's own arguments] of a call by the actor of `row` (places/' access, asked now):
+  /** [app, tool, instance, the tool's own arguments] of a call by the actor of `row` (relationships/' access, asked
+   * now):
    *
    * - the app one installed, the tool one of its;
    * - the instance the one it names (`instance`), if it may use it;
@@ -99,7 +105,7 @@ export class Serving {
   }
 
   /** A "group" app's instance for the actor of `row`, which may use none through its task (`resolve`): the one the
-   * app's `instances` finds for its group and folder (places/' `open`: the group's one, or its folder's or its
+   * app's `instances` finds for its group and folder (relationships/' `open`: the group's one, or its folder's or its
    * checkout's), opened if there is none -- and, for an app with any number, the one open at its folder and in no task
    * (`reusable`, as the page's `reuse` finds one), else the group's one if exactly one is open (`mine`: the instances
    * it may use, every one of the group's), before a new one is opened there. */

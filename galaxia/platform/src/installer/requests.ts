@@ -1,8 +1,8 @@
 // An AGENT'S ASKING to install, update or uninstall an app (application_layer/server/app_requests.py, its rules) --
 // `galaxia apps install|update|uninstall` run in an agent's shell, which says who asks (galaxia/cli/apps.py: `actor`)
 // -- kept until the user approves or declines it in the platform: an app installed runs its code on the user's
-// computer, unsandboxed, so only the user installs one. The Apps page, and `galaxia apps` run in the user's own terminal
-// (no agent's), install at once.
+// computer, unsandboxed, so only the user installs one. The Apps page, and `galaxia apps` run in the user's own
+// terminal (no agent's), install at once.
 //
 //   ask(rows, actor, op, args)   the request kept, and the page told (the home's `app_requests`, read again) -> it
 //   pending()                    those waiting, oldest first, as the page shows them
@@ -14,8 +14,8 @@
 // A request: {id, actor, gatherer, op ("install", "update", "uninstall"), args (what the catalog's call takes), about
 // (the staged app, or the installed one, as the Apps page shows it), state ("waiting", "approved", "declined",
 // "failed"), said, at}. Kept in the platform's memory: a restart forgets those waiting (their agents ask again).
-// (DESIGN.md's parts table put them in gateway/; they are the installer's: what it installs waits on them, and only its
-// routes and calls ask or answer one.)
+// (DESIGN.md's parts table put them in tool_gateway/; they are the installer's: what it installs waits on them, and
+// only its routes and calls ask or answer one.)
 import { randomBytes } from "node:crypto";
 import { AppError } from "../protocols/dispatch.ts";
 import type { InstallRequest } from "../protocols/installer.ts";

@@ -1,7 +1,8 @@
 // A connection speaking the apps' protocol (application_layer/server/api/panel_socket.py's ProtocolSocket, PanelSocket;
 // api/page_socket.py's PageSocket): the page's own, at /_galaxia/ws on the platform's origin, or a panel's, on its
-// app's -- front/ accepts the WebSocket and hands it here as a Transport; the gate holds the protocol: its hellos, its
-// calls -- each served side by side by the gate's one `serve`, side "panel" -- their replies, streams and cancels.
+// app's -- connections/http/ accepts the WebSocket and hands it here as a Transport; the gate holds the protocol: its
+// hellos, its calls -- each served side by side by the gate's one `serve`, side "panel" -- their replies, streams and
+// cancels.
 //
 //   from the other side
 //     {"hello": {"protocol", "library"}}            first

@@ -1,8 +1,9 @@
-// places/ and reader/ (step 15.3), their own rules -- what the conformance suite cannot reach black-box yet: an app's
-// instances without apps/ (a fake host of the apps: opened, named, attached into a task, detached, moved, closed, read
-// back from the host's records, the home's own kept in galaxia.db), what the agent layer's changes of groups do to every
-// part's rows (shared/store.ts's moveActors, mergeGroup, discardActor: UPDATE OR REPLACE, the tasks' own rules), the
-// tasks grouped once, the coordinators' scopes, an actor's avatar given once, Python's habits.
+// relationships/ (step 15.3, as relationships/) and its marks, their own rules -- what the conformance suite cannot
+// reach black-box yet: an app's instances without apps/ (a fake host of the apps: opened, named, attached into a task,
+// detached, moved, closed, read back from the host's records, the home's own kept in galaxia.db), what the agent
+// layer's changes of groups do to every part's rows (shared/store.ts's moveActors, mergeGroup, discardActor: UPDATE OR
+// REPLACE, the tasks' own rules), the tasks grouped once, the coordinators' scopes, an actor's avatar given once,
+// Python's habits.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -13,7 +14,7 @@ import { Relationships } from "../src/relationships/relationships.ts";
 import { Instances } from "../src/apps/instances.ts";
 import { Tree } from "../src/relationships/tree/walk.ts";
 import type { AppsHost, Instance } from "../src/protocols/relationships.ts";
-import { Reader } from "../src/reader/reader.ts";
+import { Avatars } from "../src/agents/avatars.ts";
 import { Changes } from "../src/shared/changes.ts";
 import { cmp, isoMicros, oneLine, pyInt, repr, splitlines } from "../src/shared/habits.ts";
 import { Store } from "../src/shared/store.ts";
@@ -23,7 +24,8 @@ let n = 0;
 
 type Row = Record<string, unknown>;
 
-/** A fake agent service: the calls places/ makes, each answered from `rows` (its sessions) and `events` (the host's
+/** A fake agent service: the calls relationships/ makes, each answered from `rows` (its sessions) and `events` (the
+ * host's
  * records it keeps, by group), every call kept. */
 function agentService(o: { rows?: Row[]; events?: Record<string, Row[]> } = {}) {
   const asked: [string, Row][] = [];
@@ -96,7 +98,6 @@ function platform(o: { rows?: Row[]; events?: Record<string, Row[]>; apps?: Mani
   const store = new Store(path.join(home, "galaxia.db"));
   const changes = new Changes();
   const agents = agentService(o);
-  const reader = new Reader({ store, changes, avatars: path.join(home, "avatars"), agents, now: () => 1000 });
   const installed = {
     found: () => ({ apps: new Map(), broken: new Map() }),
     firstParty: () => false,
@@ -109,17 +110,16 @@ function platform(o: { rows?: Row[]; events?: Record<string, Row[]>; apps?: Mani
     store,
     changes,
     agents,
-    reader,
     installed,
     settingsFile: path.join(home, "app_settings.json"),
     now: () => 1000,
     apps: apps.host,
     instances: (hooks, calls) => new Instances(store, calls, apps.host, hooks),
   });
-  return { home, store, changes, agents, reader, places, apps };
+  return { home, store, changes, agents, reader: places.marks, places, apps };
 }
 
-describe("an app's instances, held by places/", () => {
+describe("an app's instances, kept by apps/ for relationships/", () => {
   it("opens one per folder, names it, attaches an agent into its task, detaches, moves, closes", async () => {
     const { places, apps, home } = platform();
     const ins = places.instances;
@@ -285,9 +285,9 @@ describe("the list's tree", () => {
   });
 });
 
-describe("reader/", () => {
+describe("the marks (relationships/marks/) and the avatars (agents/avatars.ts)", () => {
   it("gives each actor a picture once, a hue no other open actor of its group has, and keeps it", () => {
-    const { home, store, changes, agents } = platform();
+    const { home, store } = platform();
     const dir = path.join(home, "pics");
     for (const [kind, name, hue] of [
       ["animal", "cat-red", "red"],
@@ -297,7 +297,7 @@ describe("reader/", () => {
       fs.writeFileSync(path.join(dir, kind, `${name}.svg`), `<svg data-hue="${hue}"></svg>`);
     }
     fs.writeFileSync(path.join(dir, "hello.toml"), 'cat = ["meow", "purr", "hiss", "mrrp"]\n');
-    const reader = new Reader({ store, changes, avatars: dir, agents, now: () => 1000 });
+    const pictures = new Avatars(store, dir);
     const home1 = {
       gatherers: [
         {
@@ -309,11 +309,11 @@ describe("reader/", () => {
         },
       ],
     };
-    reader.avatars(home1);
+    pictures.avatars(home1);
     const [a, b] = home1.gatherers[0].agents as Row[];
     assert.notEqual(a.avatar_hue, b.avatar_hue);
     const again = { gatherers: [{ name: "g", agents: [{ channel: "a" }, { channel: "b" }] }] };
-    reader.avatars(again);
+    pictures.avatars(again);
     assert.deepEqual(
       again.gatherers[0].agents.map((x: Row) => x.avatar),
       [a.avatar, b.avatar],

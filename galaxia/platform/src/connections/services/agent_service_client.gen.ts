@@ -47,10 +47,10 @@ export interface AgentSummary {
 	recap: string | null;
 }
 
-/** What the terminal the platform runs for an agent shows (`AgentNow`'s): whether it has one open, the dialog its screen
- * shows that no hook reported (its driver's, as seen: title, question, lines, options, cursor, menu, since), what its
- * message box shows since a key that stops a turn was typed (harness_kit's Box: "empty", "holds"; None: not known, or
- * no such key the last typed), and when that key, and any key, were last typed there.
+/** What the terminal the platform runs for an agent shows (`AgentNow`'s): whether it has one open, the dialog its
+ * screen shows that no hook reported (its driver's, as seen: title, question, lines, options, cursor, menu, since),
+ * what its message box shows since a key that stops a turn was typed (harness_kit's Box: "empty", "holds"; None: not
+ * known, or no such key the last typed), and when that key, and any key, were last typed there.
  */
 export interface AgentTerminal {
 	open: boolean;
@@ -171,8 +171,8 @@ export interface Contributions {
 	pollers: PollerSpec[];
 }
 
-/** How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role (a
- * coordinator, whose scope is then set: `set_scope`), and what it is given.
+/** How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role
+ * (a coordinator, whose scope is then set: `set_scope`), and what it is given.
  */
 export interface StartSpec {
 	group: string;
@@ -262,8 +262,9 @@ export interface Event {
 	reading: Reading;
 }
 
-/** Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: ["parts", 3, "text"]),
- * its whole size (a string's characters, a list's items) and how much of it was kept. `event_body` answers it whole.
+/** Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: ["parts", 3,
+ * "text"]), its whole size (a string's characters, a list's items) and how much of it was kept. `event_body` answers it
+ * whole.
  */
 export interface Cut {
 	path: Json[];
@@ -280,8 +281,8 @@ export interface Withdrawn {
 	at: number | null;
 }
 
-/** One model call of the agent's, as ag's read log has it: its id, when ag read its context, and the row of the event it
- * answered (the newest it carried).
+/** One model call of the agent's, as ag's read log has it: its id, when ag read its context, and the row of the event
+ * it answered (the newest it carried).
  */
 export interface Read {
 	id: number;
@@ -320,8 +321,8 @@ export interface Ring {
 	what: string;
 }
 
-/** Whom a coordinator agent coordinates: every agent of the home's groups (`all`), the agents of some groups (`groups`),
- * some agents (`agents`, by id) -- `label` the application's name for it, which agents are told.
+/** Whom a coordinator agent coordinates: every agent of the home's groups (`all`), the agents of some groups
+ * (`groups`), some agents (`agents`, by id) -- `label` the application's name for it, which agents are told.
  */
 export interface Scope {
 	all: boolean;
@@ -388,9 +389,9 @@ export interface GroupMade {
 	title: string;
 }
 
-/** Agents moved from the group `source` into `group`: by a move, a folder made a group of its own, an agent taken out of
- * every group (`group` its group of one, "self:<channel>") or back. The rest of each one's task went with it, and the
- * apps of its task or folder. Told once ag's records and the agent layer's own rows have them in `group`.
+/** Agents moved from the group `source` into `group`: by a move, a folder made a group of its own, an agent taken out
+ * of every group (`group` its group of one, "self:<channel>") or back. The rest of each one's task went with it, and
+ * the apps of its task or folder. Told once ag's records and the agent layer's own rows have them in `group`.
  */
 export interface AgentsMoved {
 	tag: "agents_moved";
@@ -518,8 +519,8 @@ export interface AnswerShown {
 	closed?: number;
 }
 
-/** The last answer typed from the page to what an agent asked, with what its harness made of it: its result for the call
- * (clipped; None: none yet) and whether that holds what was picked (None: not known yet).
+/** The last answer typed from the page to what an agent asked, with what its harness made of it: its result for the
+ * call (clipped; None: none yet) and whether that holds what was picked (None: not known yet).
  */
 export interface AnswerNow {
 	call: string | null;
@@ -587,8 +588,8 @@ export interface TurnStop {
 	status: unknown;
 }
 
-/** The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how its
- * turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its
+/** The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how
+ * its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its
  * harness.
  */
 export interface StateWords {
@@ -795,8 +796,8 @@ export interface ReplyBlock {
 	title: string;
 }
 
-/** What History can save where a harness reads it, of one kind: where, and whether the user may save it (true), else why
- * not.
+/** What History can save where a harness reads it, of one kind: where, and whether the user may save it (true), else
+ * why not.
  */
 export interface SaveKind {
 	where: string;
@@ -1104,8 +1105,8 @@ export interface Part {
 	took?: unknown;
 	said?: PartSaid;
 	label?: string;
-	/** a shell command's: the files it says it changes (galaxia/utils/files' `says_writes`), read from no directory -- each
-	 * as the command names it, a relative one from where it runs; none where it says none
+	/** a shell command's: the files it says it changes (galaxia/utils/files' `says_writes`), read from no directory --
+	 * each as the command names it, a relative one from where it runs; none where it says none
 	 */
 	writes?: string[];
 	spawned?: Spawned;
@@ -1368,8 +1369,8 @@ export interface StartOptions {
 	harnesses: string[];
 }
 
-/** what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the policy's
- * own, as it gives it
+/** what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the
+ * policy's own, as it gives it
  */
 export type PolicyAnswer = Record<string, unknown>;
 
@@ -1395,8 +1396,8 @@ export interface SaveFile {
 	text: string;
 }
 
-/** What `save_for_harness` does, or would: planned (no `version`) -- its files, where, what may keep it from being read,
- * the harness's folder, its harness and the plan's version -- or, written, the files saved and where.
+/** What `save_for_harness` does, or would: planned (no `version`) -- its files, where, what may keep it from being
+ * read, the harness's folder, its harness and the plan's version -- or, written, the files saved and where.
  */
 export interface Saving {
 	files?: SaveFile[];
@@ -1491,9 +1492,9 @@ export interface Reading {
 	trees?: unknown[][];
 }
 
-/** The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent over
- * time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by
- * a NUL.
+/** The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent
+ * over time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id)
+ * joined by a NUL.
  */
 export interface Snapshot {
 	home: HomeRead;
@@ -1561,9 +1562,9 @@ export interface Sender {
 	text: string;
 }
 
-/** `galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over (`node`),
- * the actors (each with whether it is saved and its folder), the coordinator agents over it (`over`, the nearest
- * first), how many closed ones are not listed.
+/** `galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over
+ * (`node`), the actors (each with whether it is saved and its folder), the coordinator agents over it (`over`, the
+ * nearest first), how many closed ones are not listed.
  */
 export interface ActorsListed {
 	gatherer: string;
@@ -1599,8 +1600,8 @@ export interface ActorMessaged {
 	session: SentTo;
 }
 
-/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an app's
- * agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).
+/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an
+ * app's agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).
  */
 export interface ActorStarted {
 	started: boolean;
@@ -2235,8 +2236,8 @@ export class AgentApiClient {
 		return this.rpc.call("stop", args, options) as Promise<Version>;
 	}
 
-	/** What it asks (its `asking`, the one whose id is `ask_id`) answered with `choice`: a question's answers, a plan taken
-	 * or not, a permission given or not, a menu's option picked.
+	/** What it asks (its `asking`, the one whose id is `ask_id`) answered with `choice`: a question's answers, a plan
+	 * taken or not, a permission given or not, a menu's option picked.
 	 */
 	answer(args: AnswerArgs, options: CallOptions = {}): Promise<Version> {
 		return this.rpc.call("answer", args, options) as Promise<Version>;
@@ -2429,8 +2430,8 @@ export class AgentApiClient {
 		return this.rpc.feed("output", args, options) as Promise<RpcFeed<string>>;
 	}
 
-	/** A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named after it as
-	 * ag takes a name.
+	/** A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named after it
+	 * as ag takes a name.
 	 */
 	make_group(args: MakeGroupArgs, options: CallOptions = {}): Promise<GroupNamed> {
 		return this.rpc.call("make_group", args, options) as Promise<GroupNamed>;
@@ -2535,10 +2536,10 @@ export class AgentApiClient {
 		return this.rpc.call("tasks", args, options) as Promise<GroupTasks | Failed>;
 	}
 
-	/** The group's events (the agent's alone, with one) whose words hold the query, any case, oldest first, `limit` at most
-	 * (the view's group.find): {hits: [{row_id, text, before, after}], more (there are others)}, `text` the words around
-	 * the first match, `around` characters either side (its stored JSON's, where only that holds it), `before` and `after`
-	 * whether its words go on past it. {error}: no database.
+	/** The group's events (the agent's alone, with one) whose words hold the query, any case, oldest first, `limit` at
+	 * most (the view's group.find): {hits: [{row_id, text, before, after}], more (there are others)}, `text` the words
+	 * around the first match, `around` characters either side (its stored JSON's, where only that holds it), `before` and
+	 * `after` whether its words go on past it. {error}: no database.
 	 */
 	find(args: FindArgs, options: CallOptions = {}): Promise<Found | Failed> {
 		return this.rpc.call("find", args, options) as Promise<Found | Failed>;
@@ -2647,9 +2648,9 @@ export class AgentApiClient {
 		return this.rpc.call("home_records", args, options) as Promise<AgentRecord[]>;
 	}
 
-	/** The platform's own process for the agent ended as the platform's own end ends it, kept -- shown Idle, and resumed by
-	 * its next message or terminal -- if nothing was done with it since `unused_since` (sessions.py's `put_away`): whether
-	 * it was.
+	/** The platform's own process for the agent ended as the platform's own end ends it, kept -- shown Idle, and resumed
+	 * by its next message or terminal -- if nothing was done with it since `unused_since` (sessions.py's `put_away`):
+	 * whether it was.
 	 */
 	put_away(args: PutAwayArgs, options: CallOptions = {}): Promise<boolean> {
 		return this.rpc.call("put_away", args, options) as Promise<boolean>;
@@ -2674,8 +2675,8 @@ export class AgentApiClient {
 		return this.rpc.call("output_after", args, options) as Promise<[string, number, boolean, number | null] | null>;
 	}
 
-	/** What `merge_groups` would do, nothing done, for the page to ask first (groups.py's `merge_plan`): {from, to, actors,
-	 * before, apps}.
+	/** What `merge_groups` would do, nothing done, for the page to ask first (groups.py's `merge_plan`): {from, to,
+	 * actors, before, apps}.
 	 */
 	merge_plan(args: MergePlanArgs, options: CallOptions = {}): Promise<MergePlan> {
 		return this.rpc.call("merge_plan", args, options) as Promise<MergePlan>;
@@ -2795,8 +2796,8 @@ export class AgentApiClient {
 		return this.rpc.call("start_options", args, options) as Promise<StartOptions>;
 	}
 
-	/** Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does
-	 * it as it starts, and answers the call with nothing
+	/** Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon
+	 * does it as it starts, and answers the call with nothing
 	 */
 	start_watching(args: StartWatchingArgs = {}, options: CallOptions = {}): Promise<null> {
 		return this.rpc.call("start_watching", args, options) as Promise<null>;
@@ -2812,8 +2813,8 @@ export class AgentApiClient {
 		return this.rpc.call("attach", args, options) as Promise<Attached>;
 	}
 
-	/** this connection no longer counted: how many others are left (a platform that stops the daemon with it, as the tests'
-	 * do, stops it only when none is)
+	/** this connection no longer counted: how many others are left (a platform that stops the daemon with it, as the
+	 * tests' do, stops it only when none is)
 	 */
 	leave(args: LeaveArgs = {}, options: CallOptions = {}): Promise<number> {
 		return this.rpc.call("leave", args, options) as Promise<number>;

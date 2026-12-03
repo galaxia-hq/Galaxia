@@ -1,23 +1,23 @@
 // The home as the page gets it: every group and its agents as the agent layer lists them (AgentAPI's transitional
-// `home_agents`), with what is the platform's own folded in (the Python server's application_layer/server/views/home.py,
-// rule by rule) --
+// `home_agents`), with what is the platform's own folded in (the Python server's
+// application_layer/server/views/home.py, rule by rule) --
 //
-//     hiding      which groups the reader hid or kept in view (reader/)
-//     titles      the reader's names for groups (places/)
+//     hiding      which groups the reader hid or kept in view (relationships/' marks)
+//     titles      the reader's names for groups (relationships/)
 //     folders     the list's folders, the platform's own: in groups, of groups, the groups placed in another's, the
-//                 node each coordinator agent is over (places/' `join`)
-//     saved       the actors saved for later (reader/)
-//     tasks       the tasks actors and apps are kept in (places/)
-//     seen        when the reader last looked at each actor (reader/; null, never kept): what the page shows an actor
+//                 node each coordinator agent is over (relationships/' `join`)
+//     saved       the actors saved for later (relationships/' marks)
+//     tasks       the tasks actors and apps are kept in (relationships/)
+//     seen        when the reader last looked at each actor (relationships/' marks; null, never kept): what the page shows an actor
 //                 FINISHED by, and an app's instance NOTIFIED
 //     apps        each group's apps' open notifications, from the app host's records of its instances and of where
 //                 each sits -- apps/' (`Notices`: kept between reads from what was written since)
 //
-// -- and each actor's avatar (reader/). All of it read with every home, never kept with the agents the agent layer keeps
-// between reads: a choice the reader makes shows in the next read. The page's fields keep the order they have always
-// had (FIELDS).
+// -- and each actor's avatar (agents/avatars.ts). All of it read with every home, never kept with the agents the agent
+// layer keeps between reads: a choice the reader makes shows in the next read. The page's fields keep the order they
+// have always had (FIELDS).
 //
-//     home(parts)                    the home as the list shows it, each actor given its avatar (reader/'s `avatars`)
+//     home(parts)                    the home as the list shows it, each actor given its avatar (agents/' `avatars`)
 //     assembled(agentHome, parts)    the agent layer's home with the platform's own folded in
 //     noticesOf(agentHome, parts)    the apps' open notifications brought up to date: as last read where they could
 //                                    not be read now
@@ -50,12 +50,12 @@ export const FIELDS = [
 ] as const;
 
 /** The home as the list shows it: the agent layer's, with the platform's own folded in (`assembled`), each actor given
- * its avatar, a new one kept (reader/'s `avatars`); the apps' notifications brought up to date from what was written
+ * its avatar, a new one kept (agents/' `avatars`); the apps' notifications brought up to date from what was written
  * since. */
 export async function home(parts: HomeParts): Promise<Row> {
   const got = (await parts.agents.call("home_agents", {})) as Row;
   await noticesOf(got, parts);
-  return parts.reader.avatars(assembled(got, parts) as Row & { gatherers: { name: string; agents: Row[] }[] });
+  return parts.avatars.avatars(assembled(got, parts) as Row & { gatherers: { name: string; agents: Row[] }[] });
 }
 
 /** Everything, for a page that stands alone (`galaxia --out`; views/home.py's `snapshot`): the home (`assembled`),
@@ -66,7 +66,7 @@ export async function snapshot(parts: HomeParts): Promise<Row> {
   if (!got || typeof got !== "object") throw new Error("the agent service gave no snapshot");
   const agentHome = (got.home ?? {}) as Row;
   await noticesOf(agentHome, parts);
-  const [listed, pictures] = parts.reader.avatarsKept(
+  const [listed, pictures] = parts.avatars.avatarsKept(
     assembled(agentHome, parts) as Row & { gatherers: { name: string; agents: Row[] }[] },
   );
   return { ...got, home: listed, avatars: pictures };
@@ -83,8 +83,9 @@ export async function noticesOf(agentHome: Row, parts: HomeParts): Promise<void>
 }
 
 /** The agent layer's home (`home_agents`) with what is the platform's folded in (module doc): the list's folders
- * (places/' `join`); each group's apps' open notifications (`apps`, beside its agents) where its log was read (the
- * notices' `logsRead`); each agent an app started given its role, as the page reads it (`inHome`); the reader's own
+ * (relationships/' `join`); each group's apps' open notifications (`apps`, beside its agents) where its log was read
+ * (the notices' `logsRead`); each agent an app started given its role, as the page reads it (`inHome`); the reader's
+ * own
  * records beside the groups. */
 export function assembled(agentHome: Row, parts: HomeParts): Row {
   const withFolders = parts.places.join(inHome(agentHome, parts.ownAgents()));
@@ -92,11 +93,11 @@ export function assembled(agentHome: Row, parts: HomeParts): Row {
   const listed: Row = {
     ...withFolders,
     gatherers: ((withFolders.gatherers as Row[] | undefined) ?? []).map((g) => withNotices(g, parts, read)),
-    hiding: parts.reader.hiding(),
+    hiding: parts.marks.hiding(),
     titles: parts.places.titles(),
-    saved: parts.reader.saved(),
+    saved: parts.marks.saved(),
     tasks: parts.places.tasks(),
-    seen: parts.reader.seen(),
+    seen: parts.marks.seen(),
   };
   const inOrder: Row = {};
   for (const field of FIELDS)

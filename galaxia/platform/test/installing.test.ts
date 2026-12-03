@@ -1,10 +1,10 @@
 // installer/'s writing (application_layer/installer/installing.py, first_run.py, app_catalog.py, app_requests.py --
-// their rules; the in-process tests of test_app_installing.py and test_platform_app_catalog.py the cases): an app staged
-// from a folder (what is not copied left out), installed, updated in place keeping its data, uninstalled; staged from a
-// local git repository at its newest commit with no history, `latest` naming a newer one, a clone that fails said in
-// git's words; the refusals; Galaxia's index; a home's first run in the background, its mark, a retry; the agents'
-// requests answered once; the catalog's words of an app (what it costs, its schedules, what an update changes); an
-// app's own Python made by the Python SDK's command only for an app with dependencies (GALAXIA_TEST_PYTHON: the
+// their rules; the in-process tests of test_app_installing.py and test_platform_app_catalog.py the cases): an app
+// staged from a folder (what is not copied left out), installed, updated in place keeping its data, uninstalled; staged
+// from a local git repository at its newest commit with no history, `latest` naming a newer one, a clone that fails
+// said in git's words; the refusals; Galaxia's index; a home's first run in the background, its mark, a retry; the
+// agents' requests answered once; the catalog's words of an app (what it costs, its schedules, what an update changes);
+// an app's own Python made by the Python SDK's command only for an app with dependencies (GALAXIA_TEST_PYTHON: the
 // command run; tests/test_platform_ts.py gives one).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

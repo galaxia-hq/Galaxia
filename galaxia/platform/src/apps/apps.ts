@@ -4,9 +4,9 @@
 // and agents of their own (own_agents.ts), what they ask of the desktop app (native.ts). It names no app: what it
 // knows of one is its manifest.
 //
-// Where an instance is, who is attached and who may use it are places/' (AppPlaces, handed it by main.ts); a call
-// bound to an instance is given the instance places/ holds. What the host does for an instance places/ asks of it as
-// the instance opens, closes, sleeps, moves and is attached (protocols/apps.ts's Host).
+// Where an instance is, who is attached and who may use it are relationships/' (AppPlaces, handed it by main.ts); a
+// call bound to an instance is given the instance relationships/ holds. What the host does for an instance
+// relationships/ asks of it as the instance opens, closes, sleeps, moves and is attached (protocols/apps.ts's Host).
 //
 // The apps found are the installer's finding (InstalledApps): an app already running from the same folder, whose
 // manifest is the same, is kept as it is; one no longer found (uninstalled) or changed (updated) has its backend
@@ -21,8 +21,8 @@
 //   app_notified  {id, key, title, text, show, where}: a notification the app sent the user (`notify`; notices.ts),
 //                 open until
 //   app_notice_settled  {id or key, how, by}: the app cleared it, or the user dismissed it (`settleNotice`)
-//   app_access    {...}: what an agent may use changed, told it (places/' access: `tellAgent`)
-//   (app_opened, app_named, app_regrouped, app_closed, app_attached, app_detached: places/', written here in order)
+//   app_access    {...}: what an agent may use changed, told it (relationships/' access: `tellAgent`)
+//   (app_opened, app_named, app_regrouped, app_closed, app_attached, app_detached: relationships/', written here in order)
 //
 // A notification is the user's, never an agent's: what the platform shows of an instance's open ones it reads from
 // these records (notices.ts's Kept), the page told as each is written (`told`).
@@ -80,7 +80,7 @@ class Hosted implements HostedApp {
   }
 }
 
-/** Where no part keeps instances yet (before places/' instances): what asks of them is told so. */
+/** Where no part keeps instances yet (before relationships/' instances): what asks of them is told so. */
 export const NO_PLACES: AppPlaces = new Proxy({} as AppPlaces, {
   get(_t, prop) {
     if (prop === "get") return () => null;
@@ -309,7 +309,7 @@ export class Apps implements Host {
     await this.writer.close();
   }
 
-  // -- what places/ asks (Host)
+  // -- what relationships/ asks (Host)
 
   async opened(instance: Instance, args: Record<string, unknown>) {
     if (!this.hasBackend(instance.app)) return { title: instance.title, data: instance.data };
@@ -374,7 +374,7 @@ export class Apps implements Host {
   }
 
   record(instance: Instance, kind: string, payload: Record<string, unknown>, channel: string | null = null): void {
-    if (instance.gatherer === HOME_GROUP) return; // the home's own: places/ keeps it, no record of it
+    if (instance.gatherer === HOME_GROUP) return; // the home's own: relationships/ keeps it, no record of it
     const props: Record<string, unknown> = {
       app: instance.app,
       instance: instance.id,
@@ -409,7 +409,8 @@ export class Apps implements Host {
     return this.settings.opensWithAgent(m);
   }
 
-  /** An agent told of a change of the instances it may use (places/' access's `settle`): `text`, a message in its
+  /** An agent told of a change of the instances it may use (relationships/' access's `settle`): `text`, a message in
+   * its
    * conversation from the stream "Apps", and `record` kept beside it (`app_access`), both in its channel. */
   tellAgent(group: string, channel: string, text: string, record: Record<string, unknown>): void {
     const own = { app: String(record.app || "apps"), instance: String(record.instance || "") };

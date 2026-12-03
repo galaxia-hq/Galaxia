@@ -112,7 +112,7 @@ export function backendCalls(system: readonly string[] = []): string[] {
   return [...out].sort();
 }
 
-/** Where no part finds instances yet (before places/, step 15.3): a call naming one is told so. */
+/** Where no part finds instances yet (before relationships/, step 15.3): a call naming one is told so. */
 export const NO_INSTANCES: Instances = {
   named: () => {
     throw new AppError(notHereYet("an app's instance", "relationships"), 404, "not_found");

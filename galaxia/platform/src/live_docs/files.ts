@@ -1,9 +1,10 @@
 // The files the shared documents are of, on disk (livedocs.py's "a file of text", `resolve`, `create`, `file_list`,
 // `about`, Room's `_write`), rule by rule: what a page may list, open or save -- only under the root it names, its
 // links followed -- a file's text read between two looks at it that agree, written in place of it whole (whoever reads
-// it meanwhile reads all of the old or all of the new) keeping its mode, a new file or folder, Go to file's list (git's,
-// in a git project; and, about.ts, what the Editor shows a file as when not its text). Each refusal a DocError, in the Python
-// server's words; an OS error's words as Python's OSError says them ("[Errno 13] Permission denied: '/x'").
+// it meanwhile reads all of the old or all of the new) keeping its mode, a new file or folder, Go to file's list
+// (git's, in a git project; and, about.ts, what the Editor shows a file as when not its text). Each refusal a DocError,
+// in the Python server's words; an OS error's words as Python's OSError says them ("[Errno 13] Permission denied:
+// '/x'").
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { randomBytes } from "node:crypto";

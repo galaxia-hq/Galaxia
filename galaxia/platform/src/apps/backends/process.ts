@@ -151,7 +151,8 @@ export function environment(
 /** A GalaxiaError of `kind`. */
 const failed = (kind: string, message: string): GalaxiaError => failure(kind, message);
 
-/** Why a side speaking protocol `mine` can't work with one speaking `theirs` (protocol.py's `refusal`); null: it can. */
+/** Why a side speaking protocol `mine` can't work with one speaking `theirs` (protocol.py's `refusal`); null: it can.
+ * */
 export function refusal(mine: string, theirs: unknown, who: string, me: string): string | null {
   const first = String(theirs ?? "").split(".", 1)[0];
   if (/^\s*[+-]?\d+\s*$/.test(first) && Number(first) === Number(mine.split(".")[0])) return null;

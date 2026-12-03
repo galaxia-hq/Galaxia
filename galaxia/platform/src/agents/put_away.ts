@@ -7,7 +7,7 @@
 // `home_records`), not the whole home. A process the platform does not run (a terminal outside it) is never touched.
 // (DESIGN.md, step 15, section 3: a candidate for the agent layer's runtime later, not in this step.)
 import type { AgentCalls } from "../protocols/services.ts";
-import type { SavedMarks } from "../protocols/reader.ts";
+import type { SavedMarks } from "../protocols/relationships.ts";
 
 export const REST_SECONDS = 120; // how long a saved actor's process is left unused before it is put away
 export const REST_CHECK = 10; // how often that is looked at
@@ -41,8 +41,9 @@ export function resting(
 }
 
 /** Every REST_CHECK seconds, the saved actors' processes left unused put away (module doc): `agents`, the agent
- * service's calls; `shown`, the actors the pages have open ({group, channel}: home/'s, from 15.4; none known, none);
- * `saved`, reader's marks. Of the gatherers, only the actors that may be due are read: saved, with a process of the
+ * service's calls; `shown`, the actors the pages have open ({group, channel}: overview/'s, from 15.4; none known,
+ * none); `saved`, reader's marks. Of the gatherers, only the actors that may be due are read: saved, with a process of
+ * the
  * platform's, not shown, not started or typed into for REST_SECONDS. */
 export class Rest {
   private timer: NodeJS.Timeout | null = null;

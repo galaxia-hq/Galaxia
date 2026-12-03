@@ -27,9 +27,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse as parseToml } from "smol-toml";
 import type { Store } from "../shared/store.ts";
-import { MOVE } from "../shared/store.ts";
+import { has as hasTable, MOVE } from "../shared/store.ts";
 import { cmp, cmpKeys, isoMicros, nowMicros, strip } from "../shared/habits.ts";
-import { hasTable, OWNER } from "./saved.ts";
+import type { AvatarsOffered } from "../protocols/agents.ts";
+
+/** the part that keeps the table (DESIGN.md, step 15, section 2, rule 4) */
+export const OWNER = "agents";
 
 export const CLOSED = "closed"; // an actor whose hue another may take
 const NAME = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
@@ -77,7 +80,7 @@ function head(file: string): string {
   }
 }
 
-export class Avatars {
+export class Avatars implements AvatarsOffered {
   private store: Store;
   /** where the pictures are: the page's build's static/avatars */
   readonly dir: string;
@@ -343,5 +346,27 @@ export class Avatars {
       for (const r of given) put.run(...r);
     });
     return this.attach(home, has, pool, said);
+  }
+
+  avatars<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(home: H): H {
+    return this.assign(home);
+  }
+
+  /** views/home.py's `snapshot`'s: each actor's picture as kept (avatars.py's `attach` on `kept()`), none given, and
+   * the text of each picture an actor has. */
+  avatarsKept<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(
+    home: H,
+  ): [H, Record<string, string>] {
+    const [has, said] = this.kept();
+    const listed = this.attach(home, has, this.pictures(), said);
+    const texts: Record<string, string> = {};
+    for (const g of listed.gatherers)
+      for (const a of g.agents) {
+        const name = a.avatar;
+        if (typeof name !== "string" || !name || name in texts) continue;
+        const file = this.path(name);
+        if (file) texts[name] = fs.readFileSync(file, "utf8");
+      }
+    return [listed, texts];
   }
 }

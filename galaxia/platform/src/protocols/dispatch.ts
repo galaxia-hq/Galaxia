@@ -1,6 +1,6 @@
 // What the gate offers the other parts (DESIGN.md, step 15, section 2: `Dispatch.call(caller, call, args)`; each part
 // registers its `Answers`, the calls it answers): who makes a call, what an answer is given, and a connection's
-// transport (front/ hands each socket to the gate as one).
+// transport (connections/http/ hands each socket to the gate as one).
 import type { CheckedManifest } from "@galaxia/protocol";
 
 /** Who makes a call (application_layer/server/apps/capabilities.py's Principal): an app -- its manifest as the
@@ -69,7 +69,7 @@ export interface Calls {
   answer(part: string, answers: Record<string, Answer>): void;
 }
 
-/** A connection's way to the other side (a WebSocket, front/'s): a message sent, the connection closed. */
+/** A connection's way to the other side (a WebSocket, connections/http/'s): a message sent, the connection closed. */
 export interface Transport {
   send(message: Record<string, unknown>): Promise<void>;
   close(code: number): void;
@@ -83,7 +83,7 @@ export interface Connection {
   closed(): void;
 }
 
-/** An app's instance found by what a call names: none yet before places/ (step 15.3) is here. */
+/** An app's instance found by what a call names: none yet before relationships/ (step 15.3) is here. */
 export interface Instances {
   /** the instance a call of the compositor's names ({id, gatherer}): any app's */
   named(d: unknown): Bound;
@@ -96,8 +96,9 @@ export interface Instances {
   agentsOf(instance: Bound): string[];
 }
 
-/** The connections front/ hands the gate (main.ts wires them): the page's own, and a panel's -- an instance's, or an
- * agent pane's (`instance` null) -- `origin` the platform's own as the panel names this host; `here`, the panel's page
+/** The connections connections/http/ hands the gate (main.ts wires them): the page's own, and a panel's -- an
+ * instance's, or an agent pane's (`instance` null) -- `origin` the platform's own as the panel names this host; `here`,
+ * the panel's page
  * on the host's own machine (it came from a loopback address). */
 export interface Sockets {
   page(transport: Transport): Connection;

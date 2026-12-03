@@ -1,5 +1,5 @@
-// What link/ offers the other parts (DESIGN.md, step 15, section 2: `Agents`, `Log`, the calls back's registry): the
-// agent service's calls as a part makes them, the log service's, and the calls back a part answers.
+// What connections/services/ offers the other parts (DESIGN.md, step 15, section 2: `Agents`, `Log`, the calls back's
+// registry): the agent service's calls as a part makes them, the log service's, and the calls back a part answers.
 
 /** A feed's items as they come; `cancel()` when no longer wanted. */
 export interface Feed<T = unknown> extends AsyncIterable<T> {

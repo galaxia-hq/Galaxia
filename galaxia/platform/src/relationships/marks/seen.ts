@@ -10,12 +10,12 @@
 //
 // A row only moves forward: a look at an older `last` (a page behind the server) keeps the newer one. No table yet: no
 // platform on this home has kept a look, and the page takes every actor as seen.
-import type { Store } from "../shared/store.ts";
-import { MOVE } from "../shared/store.ts";
-import { isoNow } from "../shared/habits.ts";
-import { ReaderError } from "./errors.ts";
+import type { Store } from "../../shared/store.ts";
+import { MOVE } from "../../shared/store.ts";
+import { isoNow } from "../../shared/habits.ts";
+import { MarkError } from "../errors.ts";
 import { hasTable, OWNER } from "./saved.ts";
-import { keyed } from "../shared/keyed.ts";
+import { keyed } from "../../shared/keyed.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS seen (
     group_name TEXT NOT NULL,
@@ -58,10 +58,10 @@ export class Seen {
     for (const item of Array.isArray(looked) ? looked : []) {
       const [g, c, last] = Array.isArray(item) && item.length === 3 ? item : [null, null, null];
       if (!(g && c && typeof g === "string" && typeof c === "string") || typeof last !== "number")
-        throw new ReaderError("each actor looked at is [gatherer, channel, last]");
+        throw new MarkError("each actor looked at is [gatherer, channel, last]");
       rows.push([g, c, last, at]);
     }
-    if (!rows.length) throw new ReaderError("which actors?");
+    if (!rows.length) throw new MarkError("which actors?");
     this.store.transaction(OWNER, ["seen"], (db) => {
       const put = db.prepare(
         "INSERT INTO seen (group_name, channel, last, at) VALUES (?, ?, ?, ?) " +

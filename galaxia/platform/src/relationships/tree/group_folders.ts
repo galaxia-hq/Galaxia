@@ -16,7 +16,7 @@
 //                 thread's) -- the page and `galaxia actors` find it by either, as they find the reader's bookmark
 //
 // A change is made on a connection holding the tree as tables (kept.ts's `changeInGroup`: `folders`, `filed`), in one
-// transaction. Saving an actor (reader/'s bookmark) is apart from this: saved or not, an actor is in its folder; a
+// transaction. Saving an actor (the marks' bookmark) is apart from this: saved or not, an actor is in its folder; a
 // saved one, once closed, is listed in its folder's "saved" line, not with the closed ones. A folder deleted, what was
 // in it -- actors and folders -- moves up into the one it was in.
 //
@@ -28,7 +28,7 @@
 // one there, reopens it, and the closed folders it is in.
 import type { DatabaseSync } from "node:sqlite";
 import type { AgentCalls } from "../../protocols/services.ts";
-import type { Reader } from "../../protocols/reader.ts";
+import type { Marks } from "../../protocols/relationships.ts";
 import { cut, lower, oneLine, repr, str, strip } from "../../shared/habits.ts";
 import { agentError, FolderError } from "../errors.ts";
 import { APP, type GroupTree, type Kept, PLACED } from "./storage.ts";
@@ -266,7 +266,7 @@ export class InGroups {
   }
 
   /** The folder CLOSED (module doc): every actor in it, at any depth -- as `home` (the agent layer's, AgentAPI's
-   * `home_agents`, read now) has them -- closed through `agents`, its bookmark taken off (`saved`, reader/'s); and the
+   * `home_agents`, read now) has them -- closed through `agents`, its bookmark taken off (`saved`, the marks'); and the
    * coordinator agents over it or a folder in it (`overs`: {agent: its node}); then it, and every folder in it, marked
    * closed. -> the actors in it left open, each {channel, why}: one no process of the platform's runs for (a terminal
    * outside it has it, say), or one whose end failed. FolderError for no such folder. */
@@ -275,7 +275,7 @@ export class InGroups {
     fid: unknown,
     agents: AgentCalls,
     home: Record<string, unknown>,
-    saved: Reader,
+    saved: Marks,
     overs: Record<string, string>,
   ): Promise<{ channel: string; why: string }[]> {
     const tree = this.of(group);

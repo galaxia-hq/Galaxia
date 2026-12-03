@@ -5,19 +5,19 @@
 //     gatherer, channel   the actor
 //     at                  when it was saved (ISO, UTC)
 //
-// A saved actor, once closed, is listed in its folder's "saved" line (places/' folders), not folded away with the
-// closed ones; and its gatherer is not hidden for having had nothing for a week. It stays saved until the reader
-// unsaves it. Where it is in the list is places/': saving or unsaving it never moves it.
+// A saved actor, once closed, is listed in its folder's "saved" line (relationships/' folders), not folded away with
+// the closed ones; and its gatherer is not hidden for having had nothing for a week. It stays saved until the reader
+// unsaves it. Where it is in the list is relationships/': saving or unsaving it never moves it.
 //
 // A saved actor's process is PUT AWAY once it has been left unused (rest.ts).
-import type { Store } from "../shared/store.ts";
-import { MOVE } from "../shared/store.ts";
-import { isoNow } from "../shared/habits.ts";
-import { ReaderError } from "./errors.ts";
-import type { SavedMarks } from "../protocols/reader.ts";
-import { keyed } from "../shared/keyed.ts";
+import type { Store } from "../../shared/store.ts";
+import { MOVE } from "../../shared/store.ts";
+import { isoNow } from "../../shared/habits.ts";
+import { MarkError } from "../errors.ts";
+import type { SavedMarks } from "../../protocols/relationships.ts";
+import { keyed } from "../../shared/keyed.ts";
 
-export const OWNER = "reader";
+export const OWNER = "relationships";
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS saved (
     group_name TEXT NOT NULL,
     channel    TEXT NOT NULL,
@@ -50,7 +50,7 @@ export class Saved {
 
   /** The actor saved for later (`save`) or no longer: every one saved, after. Its folder is left as it is. */
   choose(gatherer: string, channel: string, save: boolean): SavedMarks {
-    if (!gatherer || !channel) throw new ReaderError("which actor?");
+    if (!gatherer || !channel) throw new MarkError("which actor?");
     this.store.transaction(OWNER, ["saved"], (db) => {
       if (save)
         // saved again: kept from when it was first

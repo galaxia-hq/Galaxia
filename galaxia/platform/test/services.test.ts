@@ -1,9 +1,10 @@
-// link/: the agent service's client with the Python platform's rules (galaxia/agents/service/client.py's
-// SocketAgentAPI) -- the step's risk (DESIGN.md, step 15, section 7: the client's calls back and reconnection) --
-// first against a fake agent service of the test's own (utils/rpc's frames, on a Unix socket: its hello, `attach`,
-// what it asks back, a connection it drops, a restart), then, where the Python test (tests/test_platform_ts.py) gives
-// a scratch home and a Python (PLATFORM_TEST_HOME, GALAXIA_TEST_PYTHON), against the real agent and log services:
-// what is called back answered, and the agent service killed and started again under a feed of its changes.
+// connections/services/: the agent service's client with the Python platform's rules
+// (galaxia/agents/service/client.py's SocketAgentAPI) -- the step's risk (DESIGN.md, step 15, section 7: the client's
+// calls back and reconnection) -- first against a fake agent service of the test's own (utils/rpc's frames, on a Unix
+// socket: its hello, `attach`, what it asks back, a connection it drops, a restart), then, where the Python test
+// (tests/test_platform_ts.py) gives a scratch home and a Python (PLATFORM_TEST_HOME, GALAXIA_TEST_PYTHON), against the
+// real agent and log services: what is called back answered, and the agent service killed and started again under a
+// feed of its changes.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";

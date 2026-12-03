@@ -8500,7 +8500,7 @@ anyone's runs the bundle.
 home/, landed 2026-12-03 in two pieces (be65c0d0, 80795e85, and this paragraph). Live with nothing: no platform of
 anyone's runs the bundle.
 
-- **home/** (`galaxia/platform/src/home/`), derived only -- it writes no table and keeps nothing but the read shared and
+- **home/** (`galaxia/platform/src/home/`, since step 15b `overview/`), derived only -- it writes no table and keeps nothing but the read shared and
   each read's changes -- each module's docstring carried over as its comments, rule by rule: `view.ts` (views/home.py:
   the agent layer's `home_agents` with every part's records folded in -- places/' folders, titles and tasks; reader/'s
   hidden, saved, seen and avatars; apps/' open notifications, its notices.ts's Kept read on from what was written
@@ -8558,7 +8558,7 @@ anyone's runs the bundle.
 gateway/, landed 2026-12-03 in two pieces (a17ec9a9, the conformance suite's part, recorded from the Python server;
 55972705, the part) and this paragraph. Live with nothing: no platform of anyone's runs the bundle.
 
-- **gateway/** (`galaxia/platform/src/gateway/`), each module's docstring carried over as its comments, rule by rule:
+- **gateway/** (`galaxia/platform/src/gateway/`, since step 15b `tool_gateway/`), each module's docstring carried over as its comments, rule by rule:
   `mcp.ts` (mcp.py, by hand on the MCP SDK's types alone -- choice 3: `@modelcontextprotocol/sdk` a dev dependency,
   imported as types, so the bundle carries none of it -- initialize with the version asked or 2025-06-18, ping,
   tools/list with each endpoint's listing kept and told, tools/call, a notification or a batch of them 202 with no
@@ -8649,7 +8649,7 @@ nothing: no platform of anyone's runs the bundle.
   section 5); a merge's conflicts are placed in UTF-16 units where Python counted code points. The file is a `Disk` the
   caller gives (its signature, its text read between two looks that agree, a write in place if unchanged), as are the
   clock and the ids.
-- **docs/** (`galaxia/platform/src/docs/`): `docs.ts` (LiveDocs: one room per real path whatever app opened it, looked
+- **docs/** (`galaxia/platform/src/docs/`, since step 15b `live_docs/`): `docs.ts` (LiveDocs: one room per real path whatever app opened it, looked
   at every POLL, its zone let go ZONE_GRACE after its last page, closed LINGER after unless something waits in it; a
   folder's listing with AgentAPI's `writers`, `waiting`, `proposed`), `files.ts` (read, the Disk over node:fs, a write
   through a temporary file named as mkstemp names one, keeping the mode; resolve; create, os.makedirs' rules; Go to
@@ -8951,6 +8951,90 @@ orders by last activity, two made a moment apart with none tying broken by timin
 (the recording unchanged). The update scripts outside the repository (update-platform.sh, full-restart-22.sh) build
 with `node build.mjs`, check Node 22.13, pass `--platform` on and say which platform answers; update-platform.sh
 installs the workspace's packages again where pnpm-lock.yaml changed (step 15 added ws, yjs and the platform's).
+
+#### Step 15b: the platform's parts regrouped and renamed
+
+Decided with the user on 2026-12-03, after 15.11: the eleven parts of step 15 were the right cut, but their names said
+little (front, gate, link, places, reader, home, docs, gateway), two of them held unrelated jobs, and the plumbing sat
+beside the parts that decide things. Three steps, each landed and shown before the next:
+
+1. **Moves and renames** (as built below): the folders and names, behaviour unchanged.
+2. **The tree**: the list's folders become one tree of nodes (plain, group, task), which the Sidebar draws as
+   folders; `relationships/` is the one part that keeps who is related to whom.
+3. **Python's habits dropped**: answers as plain JavaScript gives them, not as the Python server did; the conformance
+   suite recorded again from the TypeScript platform.
+
+**The layout after step 1** (`galaxia/platform/src/`):
+
+```
+main.ts                 builds the parts and connects them (the only module that imports parts)
+connections/            how calls get in and out; decides nothing
+  http/                 was front/: the only listener; the page's and each app's origin
+  dispatch/             was gate/: the one capability check, each call to its part
+  services/             was link/: the agent service and the log service
+relationships/          was places/: titles, the list's folders, groups changed, coordinators, tasks
+  tree/                 the folders (storage, group_folders, folders_of_groups, walk), folded into the home
+  access/               who may use which window (access, task_links), "+" (placing), the window calls (windows),
+                        which window serves an agent's call (serving)
+  marks/                was reader/'s saved, seen, hiding: the user's marks on the list
+  commands/             galaxia actors' folder ops, galaxia groups, platform_ls
+overview/               was home/: the live snapshot every app draws from; owns nothing
+apps/                   runs apps, and the app windows (instances.ts, from places/)
+  backends/             a backend as a process: process, backend, pipe, served_files, native_pages
+agents/                 what apps ask of agents; avatars and put_away from reader/
+  pane/                 Chat and its views
+live_docs/              was docs/
+tool_gateway/           was gateway/: carries agents' tool calls (serving.ts says which window)
+installer/              as it was
+protocols/              one interface per part, renamed with it (reader.ts gone: Marks in relationships.ts,
+                        AvatarsOffered in agents.ts; AppInstances in apps.ts)
+shared/                 home.ts -> home_folder.ts, http.ts -> http_answers.ts, built.ts -> build_paths.ts,
+                        python.ts -> app_python.ts
+```
+
+**Step 2, the tree (the plan).** One table of nodes in galaxia.db (`relationships/tree/nodes.ts`), each with a parent,
+a kind and a label, in place of the three folder notions (folders in a group, folders of groups, a group placed in
+another's folder) and `titles`: a group node is a context boundary (what is below shares context), a task node an
+attachment boundary (a leaf: actors and windows, each attached to the others), a coordinator an agent over a node; the
+marks (saved, seen, hidden) are attributes of nodes. Access is read off positions: the same task node, a "group" app's
+window under the agent's group, or a coordinator over a node above. The attachments move from `apps/instances.ts`
+back to `relationships/access/attachments.ts` (the windows' lifecycle stays in apps/), `windows.ts` splits the same way,
+`tree/in_home.ts` goes to overview/; the system tier's `folders.*` and `groups.*` become one set of relationship calls,
+which the Sidebar, Groups, the Launcher and the Monitor use; `galaxia tasks` asks relationships/ directly and
+`galaxia actors` talks to one server. The agent layer keeps groups and scopes as now: AgentAPI unchanged.
+
+**Step 3, Python's habits (the plan).** `shared/habits.ts`, `shared/keyed.ts`, `live_docs/paths.ts`,
+`agents/values.ts`, `apps/words.ts`' format and the three media-type tables (`apps/types.ts`, `agents/uploads.ts`,
+`live_docs/file_kinds.ts`) go, with the "not here yet" scaffolding (`shared/phases.ts`, `connections/http/routes.ts`);
+key order kept explicit where a client reads it.
+
+**Room for step 23** (tools run by apps; written there, built after step 1):
+- a new part `machines/` beside apps/ and agents/ (the machines as the platform sees them, reachability,
+  machines.add/remove/list/port, a machine's supervisor), its two clients (`supervisor.ts`, `machines.ts`) in
+  `connections/services/` beside the agent and log services';
+- an instance's machine in `apps/instances.ts`; `relationships/access/placing.ts` stays where a window goes in the tree
+  and who is attached;
+- `relationships/access/serving.ts` gains one rule: a machine tool (shell, files, search, ports) goes to the agent's
+  executor -- its task's executor window if the task has one, else the agent's own Local executor for its folder --
+  derived from the tree, no record of its own; so step 2's task nodes show their windows and each window's app role
+  (the manifest's `[executor]`);
+- the edit guard stays in `live_docs/`, the executor app asking it before it writes;
+- `live_docs/files.ts` asks an executor's file tools for a file on another machine: live_docs reaching apps/ through
+  `protocols/` as it does now (no import rule changes).
+
+**As built (step 1)** (branch platform-layout, 2026-12-03): every file to its place by script (`git mv`, each relative
+import rewritten), then the part names and classes (Places -> Relationships, Home -> Overview, Front -> Http, Gate ->
+Dispatch, AgentLink -> AgentService, LogLink -> LogService, Docs -> LiveDocs, its LiveDocs -> Rooms, Gateway ->
+ToolGateway, its ToolGateway -> AgentTools; part names in the answer table, the route table, `PHASES` and the store's
+owners). Three moves across parts, behaviour unchanged: the `Instances` class to `apps/instances.ts` (relationships/
+reaches it as `AppInstances`, made by main.ts with the hooks relationships/ answers); `offered` and `resolve` from the
+tool gateway to `relationships/access/serving.ts` (the gateway asks it, given the apps on); reader/ dissolved -- its
+saved, seen and hiding to `relationships/marks/` (the `Marks` part of relationships/, its calls, routes and calls back
+registered with it; their tables' owner `relationships`), its avatars to `agents/avatars.ts` (owner `agents`) and its
+Rest to `agents/put_away.ts` (the Agents part's `putAway`). The import rules (test/imports.test.ts) take
+`connections/<x>` as a part each; the generated clients' paths in agent_api.json and log.json, the test selection's
+parts (tests/selection/parts.toml: platform.http, .dispatch, .services, .relationships, .overview, .live_docs,
+.tool_gateway; platform.reader gone) and the tests' names follow.
 
 #### Step 23: agents' tools run by apps, on any machine, the plan
 

@@ -7,7 +7,7 @@
 // the panel's origin, and so what the browser keeps for it (its localStorage, its IndexedDB), is the same after a
 // restart. The system chooses it (a free port of its own range), unless the one kept is taken as the platform starts
 // (another program has it now): then another is chosen, and kept instead. An app uninstalled keeps its line, for when
-// it is installed again. This module alone reads and writes the file (front/ owns it).
+// it is installed again. This module alone reads and writes the file (connections/http/ owns it).
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";

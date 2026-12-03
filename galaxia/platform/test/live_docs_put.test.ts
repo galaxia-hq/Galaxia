@@ -1,6 +1,6 @@
-// docs/: an actor's change put into a file open (tests/test_platform_editor.py's PutTest and WritersTest, ported) --
-// live or as proposals -- a page that asks about each change on disk, the strictest page's hold; and who changed each
-// listed file (AgentAPI's `writers`), whose changes wait for the reader.
+// live_docs/: an actor's change put into a file open (tests/test_platform_editor.py's PutTest and WritersTest, ported)
+// -- live or as proposals -- a page that asks about each change on disk, the strictest page's hold; and who changed
+// each listed file (AgentAPI's `writers`), whose changes wait for the reader.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

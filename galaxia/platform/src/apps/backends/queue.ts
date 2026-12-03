@@ -1,5 +1,5 @@
-// A queue a waiter takes from as things come (Python's queue.Queue as the host's threads used it): `put`, and `take(ms)`
-// -- the next item, or EMPTY once `ms` passed with none.
+// A queue a waiter takes from as things come (Python's queue.Queue as the host's threads used it): `put`, and
+// `take(ms)` -- the next item, or EMPTY once `ms` passed with none.
 export const EMPTY = Symbol("empty");
 
 export class Queue<T> {

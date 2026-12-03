@@ -1,8 +1,9 @@
-// What gateway/ asks of the other parts (DESIGN.md, step 15, section 2: gateway/ serves agents the apps' tools -- no
-// part imports it, so it could be a process of its own; main.ts hands it these): the sessions the agent layer runs
-// (link/), the apps found (apps/' hosted, the installer's first party), who may use which instance and the instances
-// themselves (places/' access, instances, tasks, app policy, the list as an agent walks it), and an app's tool called
-// (apps/') -- each as the Python server's tool_gateway.py reached it (its HOST, PLATFORM and access.py).
+// What tool_gateway/ asks of the other parts (DESIGN.md, step 15, section 2: tool_gateway/ serves agents the apps'
+// tools -- no part imports it, so it could be a process of its own; main.ts hands it these): the sessions the agent
+// layer runs (connections/services/), the apps found (apps/' hosted, the installer's first party), who may use which
+// instance and the instances themselves (relationships/' access, instances, tasks, app policy, the list as an agent
+// walks it), and an app's tool called (apps/') -- each as the Python server's tool_gateway.py reached it (its HOST,
+// PLATFORM and access.py).
 import type { Manifest } from "@galaxia/protocol";
 import type { Caller, Instance, ToolResult } from "./apps.ts";
 

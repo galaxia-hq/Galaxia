@@ -1,5 +1,5 @@
-// What a part's routes are made of (front/ serves them: DESIGN.md, step 15, section 2's `Http`): a request as a
-// route reads it, its answer, and the routes a part registers.
+// What a part's routes are made of (connections/http/ serves them: DESIGN.md, step 15, section 2's `Http`): a request
+// as a route reads it, its answer, and the routes a part registers.
 
 /** A request as a route reads it. */
 export interface Req {
@@ -22,7 +22,8 @@ export interface Req {
 
 /** An answer to a request: its status, its headers (lower case), its body -- or, `stream`, a body sent piece by piece
  * as each comes (server-sent events, a chunked body), `close()` once it is over however (the other side gone too); or,
- * `file`, a file on disk served as it is, its ranges as asked for (Starlette's FileResponse: front/ranges.ts). */
+ * `file`, a file on disk served as it is, its ranges as asked for (Starlette's FileResponse:
+ * connections/http/ranges.ts). */
 export interface Res {
   status: number;
   headers: Record<string, string>;
@@ -31,8 +32,9 @@ export interface Res {
   file?: { path: string; mediaType: string; filename: string | null; disposition: "inline" | "attachment" };
 }
 
-/** A request to an app's backend's routes, on its own origin (/api/<path>, any method), as front/ hands it to apps/:
- * its own-origin checks made (front/'s), its body read. */
+/** A request to an app's backend's routes, on its own origin (/api/<path>, any method), as connections/http/ hands it
+ * to apps/:
+ * its own-origin checks made (connections/http/'s), its body read. */
 export interface AppApiRequest {
   app: string;
   method: string;
