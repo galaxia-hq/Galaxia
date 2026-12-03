@@ -1,6 +1,7 @@
 // THE TOP BAR'S COUNTS (#top-totals), beside its logo: every shown group's actors open, counted by what they do --
-// waiting for the reader, stopped on an error, apps notified, running (Galaxia's working mark, its planets going round, as on a list row),
-// running only in the background, finished and not yet seen -- each a mark and a number, none for a state no actor is in.
+// waiting for the reader, stopped on an error, apps notified, running (Galaxia's working mark, a comet going round a
+// sun, as on a list row), running only in the background, finished and not yet seen -- each a mark and a number, none
+// for a state no actor is in.
 // Idle actors need nothing, so they are counted only in the bar's one tooltip, which names every count; shown only when
 // nothing else is (the bar keeps something to point at, which slides a hidden list out).
 import { flushSync } from "react-dom";

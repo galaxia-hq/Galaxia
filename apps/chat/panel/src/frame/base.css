@@ -18,9 +18,9 @@ body {
   flex-direction: column;
 }
 /* AN ACTOR AT WORK, wherever the page shows one (the list's, the rail's, a tab's and the monitor's state dot; a status
-   line's .spin): Galaxia's mark for it, a small solar system -- planets in the robots' colours going round a gold sun
-   (@galaxia/tokens' working.css: --orbit, loaded before this sheet). A box of its own size (1em: each place sets its
-   font-size), so nothing beside it moves; the picture moves itself, every copy in step; at rest under reduced motion */
+   line's .spin): Galaxia's mark for it, a gold sun with a comet going round it in the robots' colours (@galaxia/tokens'
+   working.css: --orbit, loaded before this sheet). A box of its own size (1em: each place sets its font-size), so
+   nothing beside it moves; the picture moves itself, every copy in step; at rest under reduced motion */
 .spin::before,
 .agent .dot.running::before,
 .rail .r-actor .rd.running::before,

@@ -5,8 +5,8 @@
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-body)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   height: 100vh; display: flex; flex-direction: column; }
-/* AN ACTOR AT WORK (a status line's .spin, the monitor's state dot): Galaxia's mark for it, a small solar system
-   (@galaxia/tokens' working.css: --orbit), as the page draws it (core/page/base.css) */
+/* AN ACTOR AT WORK (a status line's .spin, the monitor's state dot): Galaxia's mark for it, a gold sun with a comet
+   going round it (@galaxia/tokens' working.css: --orbit), as the page draws it (core/page/base.css) */
 .spin::before, .monitor .status.running i::before { content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em;
   background: var(--orbit) center / contain no-repeat; }
 @media (prefers-reduced-motion: reduce) { .spin::before, .monitor .status.running i::before { background-image: var(--orbit-still); } }
@@ -73,7 +73,8 @@ button:hover { background: var(--wash); }
   font-variant-numeric: tabular-nums; }
 /* the dots going round (core/page/base.css), in a box of their own size, so nothing after them moves */
 .monitor .status.running i { background: none; width: 12px; height: 12px; border-radius: 0; display: inline-flex; align-items: center;
-  justify-content: center; font-size: var(--fs-label); }
+  justify-content: center; font-size: 15px; }
+.monitor .status.running i::before { flex: none; margin: -1.5px; }   /* (15px over its 12px box: the word beside it stays) */
 .m-card .c-meta .gname { color: var(--ink-2); background: var(--wash); border-radius: 4px; padding: 0 6px; }
 .m-card .c-now { display: flex; gap: 8px; align-items: baseline; font-size: var(--fs-ui); line-height: 1.4; min-width: 0; }
 .m-card .c-now .lbl { flex: none; font-weight: 600; font-size: var(--fs-meta); }

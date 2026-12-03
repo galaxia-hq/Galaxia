@@ -103,8 +103,10 @@ button.agent-group:hover { color: var(--ink-2); }
 .agent .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--axis); flex: none; }
 .agent .dot.building { background: var(--warning); } .agent .dot.failed { background: var(--critical); }
 .agent .dot.finished { background: var(--s1); }
-/* its turn under way: the logo's three dots going round (core/page/base.css's AN ACTOR AT WORK) */
-.agent .dot.running { width: 10px; height: 10px; border-radius: 0; background: none; font-size: 10px; display: flex; }
+/* its turn under way: the sun and its comet (core/page/base.css's AN ACTOR AT WORK), drawn 14px over its 10px box, so
+   the comet reads and the name beside it stays where it is */
+.agent .dot.running { width: 10px; height: 10px; border-radius: 0; background: none; font-size: 14px; display: flex; }
+.agent .dot.running::before { flex: none; margin: -2px; }
 /* its turn waits on the user: a question asked, a plan to approve, in its terminal */
 .agent .dot.asking, .status.asking i { background: var(--warning); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 35%, transparent); }
 /* its turn stopped on an error: its call to the model failed, and it gave up */
@@ -206,7 +208,8 @@ button.agent-group:hover { color: var(--ink-2); }
 .rail .r-actor .rd { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--axis);
   box-shadow: 0 0 0 2px var(--side); display: flex; align-items: center; justify-content: center; }
 .rail .r-actor:hover .rd { box-shadow: 0 0 0 2px var(--side); }
-.rail .r-actor .rd.running { background: var(--side); font-size: 9px; }   /* the dots going round (core/page/base.css) */
+.rail .r-actor .rd.running { background: var(--side); font-size: 13px; }   /* the sun and its comet (core/page/base.css), 13px over its 11px disc */
+.rail .r-actor .rd.running::before { flex: none; margin: -1px; }
 .rail .r-actor .rd.asking, .rail .r-actor .rd.building { background: var(--warning); }
 .rail .r-actor .rd.error, .rail .r-actor .rd.failed { background: var(--critical); }
 .rail .r-actor .rd.background { background: var(--good); }

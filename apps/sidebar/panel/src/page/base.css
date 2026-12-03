@@ -2,10 +2,10 @@
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-body)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   height: 100vh; display: flex; flex-direction: column; }
-/* AN ACTOR AT WORK, wherever the page shows one (the list's, the rail's and a tab's state dot; a status line's .spin): Galaxia's mark for it, a small
-   solar system -- planets in the robots' colours going round a gold sun (@galaxia/tokens' working.css: --orbit, loaded
-   before this sheet). A box of its own size (1em: each place sets its font-size), so nothing beside it moves; the
-   picture moves itself, every copy in step; at rest under reduced motion */
+/* AN ACTOR AT WORK, wherever the page shows one (the list's, the rail's and a tab's state dot; a status line's .spin):
+   Galaxia's mark for it, a gold sun with a comet going round it in the robots' colours (@galaxia/tokens' working.css:
+   --orbit, loaded before this sheet). A box of its own size (1em: each place sets its font-size), so nothing beside it
+   moves; the picture moves itself, every copy in step; at rest under reduced motion */
 .spin::before, .agent .dot.running::before, .rail .r-actor .rd.running::before,
 .lay-dot[data-status="working"]::before, .top-totals .count.running i::before { content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em;
   background: var(--orbit) center / contain no-repeat; }
@@ -41,7 +41,8 @@ body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-bod
 .top-totals .count i { width: 7px; height: 7px; border-radius: 50%; background: var(--axis); }
 .top-totals .count.asking i { background: var(--warning); }
 .top-totals .count.error i { background: var(--critical); }
-.top-totals .count.running i { width: 9px; height: 9px; background: none; font-size: 9px; display: grid; place-items: center; }
+.top-totals .count.running i { width: 9px; height: 9px; background: none; font-size: 13px; display: grid; place-items: center; }
+.top-totals .count.running i::before { margin: -2px; }   /* (13px over its 9px box: the number beside it stays) */
 .top-totals .count.background i { background: var(--good); }
 .top-totals .count.finished i { background: var(--s1); }
 .topbar .tab-slot { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; }
