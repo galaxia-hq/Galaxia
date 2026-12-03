@@ -8033,6 +8033,95 @@ What leaves the platform, out, on the Python server -- landed 2026-12-03 in four
   pull) and a reload of the page and the desktop window. The update scripts' build step may stay as it is (the old
   command forwards) or run `node build.mjs` where the checkout has it (the diff in the step's hand-back).
 
+##### As built (15.2)
+
+The frame, landed 2026-12-03: `galaxia/platform/`, `@galaxia/platform` (TypeScript, strict), bundled by its build.mjs
+(rolldown) into one file, `dist/platform.mjs` (about 380 KB), which the root's build.mjs builds with the page. Live with
+nothing: no platform of anyone's runs it -- only a test names it (`GALAXIA_TEST_SERVER`, the conformance suite's
+`--platform ts`).
+
+- **The layout** (section 2's): `src/main.ts` alone imports the parts, builds them in order and hands each the
+  interfaces it needs; `src/protocols/` the parts' interfaces (`http.ts`: a route's request and answer, the routes a part
+  adds; `gate.ts`: Principal, CallContext, Answer, Streamed, AppError, Transport, Connection, Instances, Sockets;
+  `link.ts`: AgentCalls, Callbacks, LogCalls; `installer.ts`: InstalledApps) and the generated types of AgentAPI and the
+  log (`agent_api.gen.ts`, `log.gen.ts`, types alone); `src/shared/` the shared modules -- `home.ts` (the home's layout,
+  its sockets placed as core/home.py places them, the address file), `clock.ts`, `changes.ts` (the bus), `store.ts`
+  (galaxia.db on node:sqlite: a table declared by its owner, written by its owner alone, `user_version` 1, BEGIN
+  IMMEDIATE; the move, merge and discard of rows come with places/ in 15.3) -- and, beyond the plan's four, `http.ts`
+  (answers as the page reads them, JSON as Python's json.dumps writes it, a POST's body), `phases.ts` (what "not here
+  yet" says) and `built.ts` (where the page's and the kit's builds are, beside the Python server until 15.12);
+  `src/front/`, `src/gate/`, `src/link/`, `src/installer/` (its
+  finding alone); `test/` its tests. No `src/testing/` yet: the control routes are apps/' (15.5). tsconfig resolves as
+  the bundler does (`module: preserve`): utils/rpc's client.ts, imported by its path, is no ES module to NodeNext.
+- **front/** (`server.ts`): one node:http handler for the page's port and each app's (`ports.ts`: app_ports.json, a
+  port kept per home, another chosen where the kept one is taken), the own-page rules (`ownpage.ts`: app.py's OwnPage
+  and `named_here`, rule by rule), the router (`router.ts`: about 100 lines; the query's first values as parse_qsl reads
+  them, `{name:path}` pieces, 404 "not found"), the page's files (`files.ts`: the page with its vendored scripts in it,
+  assets, vendor, icons, the manifest, avatars and `?bare`, apps' marks), each app's origin (`origins.ts`: its panel's
+  files and the kit framed -- frame-ancestors, nosniff, no-store, Origin-Agent-Cluster -- 405, 404, a write from
+  elsewhere 403, a body over 40 MB 413), the sockets by `ws` in noServer mode (`sockets.ts`: a message and its bytes'
+  frame, @galaxia/protocol's pack and unpack), the desktop link (`desktop.ts`: no Origin, the home's token first, 1008
+  else). The routes the Python server answers that a part not here yet owns (`routes.ts`: the table, each with its
+  owner) answer 501 `{"error": "<METHOD> <path>: not here yet (the TypeScript platform's <part>/, step 15.N)"}` -- a
+  POST's body read first, as every one of them takes a JSON object.
+- **gate/**: `gate.ts`'s `serve` -- calls.py's `serve` and capabilities.py's `check` as one: the call known, its
+  instance found (the compositor's: none unless it names one; through places/' `Instances`, none before 15.3), the one
+  check (@galaxia/protocol's `check`, pinned by the interface's vectors), then the part that registered its answer, or
+  "not here yet" (`owners.ts`: every call of the definition's but the page's own has its part; a test holds it);
+  `connection.ts`: ProtocolSocket's protocol (hellos, a major version refused with 1002, calls side by side, replies,
+  streams and cancels, a handler's call to the other side, even ids), the page's (the compositor: SERVED) and a panel's
+  (its app's calls, the platform's origin; `ui.on_message` its own; `requests.stream` apps/'). A panel's socket is let
+  in now for an agent pane alone (a first party app whose slot is "agent"): an instance's waits for places/.
+- **link/**: `agents.ts`, the agent service's client with client.py's rules case by case -- the socket waited for
+  (START_WAIT), its hello as "platform" naming the services a part registered, `attach` (READY_WAIT), `serve_at` told
+  again on each connection, a connection that ends made again in the background (said as the Python says it), a call
+  waiting while it is (CONNECT_WAIT), a read of READS asked again on the next connection (ASKED_AGAIN), a change never;
+  `rings` across connections (one change of everything at the version attached, then the new service's). Calls back:
+  each call of a service a part answers (agent_api.json's `callbacks`), one it does not answer yet "not here yet". In
+  15.2 no part answers one, so the hello names none and the agent service treats the platform as away for them (each
+  call back's `away`). `log.ts`, the log service's client (log.json names no callers). Only link/ imports the generated
+  clients (`agent_api_client.gen.ts`, `log_client.gen.ts`).
+- **The interface's readers in @galaxia/protocol** (their own commit): galaxia_interface's manifest.py
+  (`parseManifest`, the Manifest's data, `toDict` as the host answers it, `tooNew`, `panelPath`, `offers`, `added`,
+  `checkedOf` for the check, the schema's tables -- the schema and capabilities data generated into
+  `interface.gen.ts`, `check:interface`), links.py, schedules.py (time zones through Intl, Python's fold-0 search),
+  events.py, and what of contributions.py `when.ts` lacked (`POINTS`, `targetOf`); `loadManifest` and `firstParty`,
+  Node's alone, at `@galaxia/protocol/node`. Held to the vectors: the manifest's 100, the schedules' 9, the wire's
+  links, the contributions'. Beside them, 162 manifests and 22 folders of edge cases read by both: the same but for the
+  words of a syntax error (TOML's, JSON's, a pattern's regex). Integral floats come out as integers (equal as data);
+  `when.ts`'s refusals now name a value as Python's repr does. `"sideEffects": false` keeps the kit's bundle at its size.
+- **utils/rpc** (its own commit): client.ts answers calls back (`handlers`: a value, a promise's, an AsyncIterable's
+  feed, an error of its kind, "invalid" for an op with none, as the Answerer), cancelled with the request or the
+  connection; `ended()`; `reconnect: false`. generate.py writes a record's other keys `unknown` in a client where a named
+  field is of another type. agent_api.json and log.json name the platform's generated files (no op, no version).
+- **How it starts**: `node galaxia/platform/dist/platform.mjs` with the Python server's flags (`--home --host --port
+  --agents supervised|socket --ready-file --test-control --clock-behind --live-updates --watch-stdin --build --routes`;
+  `--agents in-process|loopback` and `--out` refused, `--open` and `--first-run` said and let be). As the Python one, it
+  waits for the agent service and attaches before it listens, then tells `serve_at` and writes run/address.json (live
+  updates), watches its lifeline, stops on SIGTERM, SIGHUP or SIGINT. `galaxia/cli/supervised.py`'s `TS_PLATFORM` and
+  `ts_command()` (node, `--disable-warning=ExperimentalWarning`: node:sqlite's, in Node 22) are the web service's
+  `command` for it; the conformance suite's `--platform ts` runs that.
+- **The build**: the root's build.mjs builds `@galaxia/platform` with the page (STEPS), `galaxia/platform` among its
+  SOURCES, its bundle among what `wrong()` checks ("the TypeScript platform, galaxia/platform/, is not built");
+  page_build.py the same, tests/test_page_build.py holding the two alike; build.test.mjs.
+- **Checks**: the platform's tests (30: the router and the own-page rules; front over real HTTP and WebSockets on built
+  files of its own; the gate's tables, its check and a connection's protocol; the import rules -- only main.ts imports
+  parts, no part another, only link/ the generated clients and utils/rpc, only front/ node:http and ws, only apps/ and
+  installer/ start processes -- each rule shown to catch what it forbids; the finding; link/ against a fake agent service, then the
+  real agent and log services on a scratch home, the agent service killed and started again under `rings`, `actors_list`
+  calling `application.marks` back on both connections), run by `pnpm --filter @galaxia/platform test` and, with the
+  scratch home, tests/test_platform_ts.py in the Python job, which also holds the conformance suite's front, gate and
+  link scenarios on the bundle. The conformance suite against the TypeScript platform: front 8 scenarios, 0 differences
+  (9 exchanges not here yet: /api/home, /api/apps, the catalog, /api/seen, an instance opened); gate 5, 0 differences
+  (every call of the page's connection made with no arguments refused in the Python server's words, but the 11 that need
+  none, not here yet; the rest opens instances); link 4, 0 differences (each reaches the agent layer through a route or
+  call of a part not here yet: its own rules are its tests'); every other part 0 differences, every exchange not here
+  yet. Against the Python server, every part as recorded. The suite's `compare` tells "not here yet" apart -- an
+  exchange that says it, the rest of a scenario once one raised so, a difference after one in its scenario, a map of
+  answers call by call -- and two scenarios say a refused stream's why where they raised (gate's home.watch, home's).
+  typecheck, lint (eslint covers galaxia/platform: its generated files' length and empty argument types let be),
+  format (120 columns, its generated files ignored), test_layers, test_rpc_ts (8), test_page_build.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
