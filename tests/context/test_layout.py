@@ -51,7 +51,7 @@ HALVES = {".py": ("adaptor.py", "hook.py"),
 SHARED = ("__init__.py", "base.py", "launching.py", "contract.py", "registry.py", "records.py",
           "session_files.py",
           "DESIGN.md", "stub", "event_types.gen.ts")   # (the agent layer's event types, pi's and opencode's copy)
-PLATFORM_COMMANDS = ("platform.py", "supervised.py", "attach.py")
+PLATFORM_COMMANDS = ("platform.py", "supervised.py", "attach.py", "restart.py")   # restart.py: the platform's restart worker (step 15.1)
 TS_IMPORT = re.compile(r"""(?:^|\n)\s*import\s([^;]*?)\sfrom\s+["']([^"']+)["']""")
 # The event types the policies expect: named in a harness's adaptor, never in its routing. ("context" is
 # left out: it is also pi's event's name.)
