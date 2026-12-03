@@ -115,24 +115,21 @@ export class Home {
 /** JSON written whole or not at all (a file beside it, renamed), indented by one as Python's json.dump(indent=1). */
 export function writeJson(file: string, value: unknown, sortKeys = false): void {
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, pyJson(value, sortKeys));
+  fs.writeFileSync(tmp, fileJson(value, sortKeys));
   fs.renameSync(tmp, file);
 }
 
-/** JSON as Python's json.dumps(value, indent=1) writes it: ", " and ": " (but at line ends), non-ASCII escaped. */
-export function pyJson(value: unknown, sortKeys = false): string {
+/** A home file's JSON: one space of indent, its objects' keys sorted where `sortKeys`. */
+export function fileJson(value: unknown, sortKeys = false): string {
   const replacer = sortKeys
     ? (_k: string, v: unknown) =>
         v && typeof v === "object" && !Array.isArray(v)
           ? Object.fromEntries(
-              Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+              Object.entries(v as Record<string, unknown>).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)),
             )
           : v
     : undefined;
-  return JSON.stringify(value, replacer, 1).replace(
-    /[\u007f-￿]/g,
-    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
+  return JSON.stringify(value, replacer, 1);
 }
 
 /** sun_path's size on macOS (Linux: 108), its NUL among them (galaxia/core/home.py's SOCKET_MAX). */

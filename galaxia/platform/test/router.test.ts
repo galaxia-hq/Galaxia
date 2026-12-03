@@ -48,8 +48,8 @@ describe("routes", () => {
       const a = await r.handle(req(m, p));
       return [a.status, a.body.toString()];
     };
-    assert.deepEqual(await got("GET", "/avatars/robots/ada.svg"), [200, '{"name": "robots/ada"}']);
-    assert.deepEqual(await got("POST", "/api/actors/folders/new"), [200, '{"op": "folders/new"}']);
+    assert.deepEqual(await got("GET", "/avatars/robots/ada.svg"), [200, '{"name":"robots/ada"}']);
+    assert.deepEqual(await got("POST", "/api/actors/folders/new"), [200, '{"op":"folders/new"}']);
     assert.deepEqual(await got("GET", "/icons/a/b"), [404, "not found"]);
     assert.deepEqual(await got("POST", "/icons/x"), [404, "not found"]); // (not for its method)
     assert.deepEqual(await got("GET", "/nope"), [404, "not found"]);
@@ -57,12 +57,9 @@ describe("routes", () => {
 });
 
 describe("answers as the page reads them", () => {
-  it("writes JSON as Python's json.dumps", () => {
-    assert.equal(
-      dumps({ a: [1, 2.5, null], é: "ü", t: true }),
-      '{"a": [1, 2.5, null], "\\u00e9": "\\u00fc", "t": true}',
-    );
-    assert.equal(dumps("😀"), '"\\ud83d\\ude00"');
+  it("writes JSON", () => {
+    assert.equal(dumps({ a: [1, 2.5, null, Infinity], é: "ü", t: true }), '{"a":[1,2.5,null,null],"é":"ü","t":true}');
+    assert.equal(dumps("😀"), '"😀"');
     assert.deepEqual(answer({}).headers, {
       "content-type": "application/json",
       "cache-control": "no-store",

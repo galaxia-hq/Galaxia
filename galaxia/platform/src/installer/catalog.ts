@@ -52,19 +52,10 @@ export function cpCompare(a: string, b: string): number {
 export const CHARS_PER_TOKEN = 3.6; // a tool's definition, as the model reads it: about this many characters a token
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** round(x), as Python rounds: half to even. */
-export function pyRound(x: number): number {
-  const f = Math.floor(x);
-  const d = x - f;
-  if (d > 0.5) return f + 1;
-  if (d < 0.5) return f;
-  return f % 2 === 0 ? f : f + 1;
-}
-
 /** About how many tokens an agent given the app's tools carries for them: their definitions and its instructions. */
 export function cost(m: Manifest): number {
   const tools = m.tools.map((t) => toolMcp(t, m.name, m.label));
-  return pyRound((dumps(tools).length + [...told(m)].length) / CHARS_PER_TOKEN);
+  return Math.round((dumps(tools).length + [...told(m)].length) / CHARS_PER_TOKEN);
 }
 
 /** A schedule in words: "every 30 min", "at 00:15, Mon–Fri". */

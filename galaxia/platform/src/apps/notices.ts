@@ -15,7 +15,7 @@ import {
 import { AppError } from "../protocols/dispatch.ts";
 import { dumps } from "../shared/http_answers.ts";
 
-/** `v` as json.dumps writes it; TypeError: not JSON (a function, a cycle). */
+/** `v` as JSON; TypeError: not JSON (a function, a cycle). */
 function jsonText(v: unknown): string {
   JSON.stringify(v);
   return dumps(v);

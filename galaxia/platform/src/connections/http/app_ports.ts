@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { pyJson } from "../../shared/home_folder.ts";
+import { fileJson } from "../../shared/home_folder.ts";
 
 /** where every app's port is: this machine only, as the origin names it */
 export const HOST = "127.0.0.1";
@@ -49,7 +49,7 @@ export class Ports {
     got[name] = port;
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, pyJson(got, true));
+    fs.writeFileSync(tmp, fileJson(got, true));
     fs.renameSync(tmp, this.file);
   }
 

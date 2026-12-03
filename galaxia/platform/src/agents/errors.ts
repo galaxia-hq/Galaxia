@@ -1,11 +1,11 @@
 // The agent layer's refusals as agents/ answers them (the Python server's apps/calls.py's `serve`: AgentAPIError's
 // kind its status -- not_found 404, refused 403, gone 410, invalid 400, any other 502; api/common.py's Errors: a
-// route's 400 {error, ...its details}), and Python's names of the errors it says in its words.
+// route's 400 {error, ...its details}), and Python's names of the errors it says in its messageOf.
 import { AppError, type Answer } from "../protocols/dispatch.ts";
 
 /** An error of the agent service's (connections/services/'s RpcError, or a Refused of the platform's own made as
  * AgentAPI's): its
- * kind, its words, its details; null for any other. */
+ * kind, its messageOf, its details; null for any other. */
 export function agentError(err: unknown): { kind: string; message: string; details: Record<string, unknown> } | null {
   const e = err as { name?: string; kind?: unknown; message?: string; details?: unknown };
   if (!e || typeof e !== "object" || (e.name !== "RpcError" && e.name !== "Refused") || typeof e.kind !== "string")
@@ -38,11 +38,11 @@ export function refusals(fn: Answer): Answer {
   };
 }
 
-/** The name of the class the Python server's error of that kind had (`type(exc).__name__`): the agent layer's by its
- * kind (errors.py; the client's own kinds AgentAPIError), sqlite3's, or its own. */
-export function pythonName(err: unknown): string {
+/** An error's name, as an answer says it before its words: the agent layer's by its kind (NotFound, Refused, Gone,
+ * Invalid), the database's (DatabaseError), or its own. */
+export function errorName(err: unknown): string {
   if (err && typeof err === "object") {
-    if ((err as { code?: unknown }).code === "ERR_SQLITE_ERROR") return "OperationalError";
+    if ((err as { code?: unknown }).code === "ERR_SQLITE_ERROR") return "DatabaseError";
     const e = agentError(err);
     if (e)
       return { not_found: "NotFound", refused: "Refused", gone: "Gone", invalid: "Invalid" }[e.kind] ?? "AgentAPIError";
@@ -51,8 +51,8 @@ export function pythonName(err: unknown): string {
   return "Exception";
 }
 
-/** The error's words, as Python's str(exc) says them. */
-export function words(err: unknown): string {
+/** The error's messageOf, as Python's str(exc) says them. */
+export function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 

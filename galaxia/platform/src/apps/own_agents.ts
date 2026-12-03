@@ -136,7 +136,8 @@ export class OwnAgentsTable implements OwnAgents {
   }
 }
 
-/** An app's agent's role as the page reads it: {"app": name, "key": instance}, as JSON (Python's json.dumps). */
+/** An app's agent's role as the page reads it: {"app": name, "key": instance}, as JSON -- the form every role an app's
+ * agent has is stored in with the agent layer, kept so (a role is read by JSON.parse, `roleOf`). */
 export const role = (app: string, key: string): string =>
   `{"app": ${JSON.stringify(app)}, "key": ${JSON.stringify(key)}}`;
 

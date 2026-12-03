@@ -12,7 +12,7 @@
 // Each takes AgentAPI (`agents`) as the caller has it; none keeps anything. (The History view's layout of a group's
 // history, its export and what its model is given are Chat's backend's: apps/chat/backend/src/history/.)
 import type { AgentCalls } from "../../protocols/services.ts";
-import { pythonName, words } from "../errors.ts";
+import { errorName, messageOf } from "../errors.ts";
 
 type Row = Record<string, unknown>;
 
@@ -25,7 +25,7 @@ export async function detailOf(agents: AgentCalls, group: string, channel: strin
     return (await agents.call("detail", { agent: channel, group })) as Row;
   } catch (err) {
     // the pane shows it; its stream stays up
-    return { error: `${pythonName(err)}: ${words(err)}` };
+    return { error: `${errorName(err)}: ${messageOf(err)}` };
   }
 }
 

@@ -1,8 +1,6 @@
 // Answers as the page reads them, for every part's routes (application_layer/server/api/common.py's `send`, `answer`,
 // `failure`, `not_found`, `_body`; its `Errors`: a route's failure as the page reads it -- HttpError):
-// a body, its type as given (no charset added), not kept by the browser unless said; JSON as Python's json.dumps
-// writes it (", " and ": ", every character past ASCII escaped, an integral float as JavaScript has it: a number is
-// compared by value).
+// a body, its type as given (no charset added), not kept by the browser unless said; JSON as JSON.stringify writes it.
 
 import type { Res } from "../protocols/http.ts";
 
@@ -38,32 +36,11 @@ export function notFound(body = "not found"): Res {
   return send(404, body, "text/plain");
 }
 
-/** `value` as Python's json.dumps(value) writes it: ", " between items, ": " after a key, ASCII (each other character
- * its \uXXXX escape, a surrogate pair two). */
+/** `value` as JSON (a number that is not finite: null). */
 export function dumps(value: unknown): string {
-  return write(value === undefined ? null : value);
-}
-
-function write(v: unknown): string {
-  if (v === null || v === undefined) return "null";
-  if (typeof v === "string") return ascii(JSON.stringify(v));
-  if (typeof v === "number")
-    return Number.isFinite(v) ? JSON.stringify(v) : v !== v ? "NaN" : v > 0 ? "Infinity" : "-Infinity";
-  if (typeof v === "boolean") return v ? "true" : "false";
-  if (Array.isArray(v)) return `[${v.map((x) => write(x === undefined ? null : x)).join(", ")}]`;
-  if (typeof v === "object") {
-    const parts: string[] = [];
-    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-      if (x === undefined) continue;
-      parts.push(`${ascii(JSON.stringify(k))}: ${write(x)}`);
-    }
-    return `{${parts.join(", ")}}`;
-  }
-  return "null";
-}
-
-function ascii(json: string): string {
-  return json.replace(/[\u007f-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return JSON.stringify(value === undefined ? null : value, (_k, v) =>
+    typeof v === "number" && !Number.isFinite(v) ? null : v,
+  );
 }
 
 /** A route's refusal: its status and its words, answered {"error": message, ...more} (common.py's Errors: a POST's

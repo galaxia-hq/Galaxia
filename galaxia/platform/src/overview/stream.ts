@@ -20,7 +20,7 @@
 import type { Handler, Req, Res } from "../protocols/http.ts";
 import { dumps, notFound } from "../shared/http_answers.ts";
 import type { Overview } from "./overview.ts";
-import { MAX_ALSO, notReadNow, pythonName } from "./overview.ts";
+import { MAX_ALSO, notReadNow, errorName } from "./overview.ts";
 import { quiet } from "./patch.ts";
 import type { Version } from "./versions.ts";
 
@@ -87,7 +87,7 @@ export async function detailOf(home: Overview, group: string, channel: string): 
   try {
     return await home.parts.agents.call("detail", { agent: channel, group });
   } catch (err) {
-    return { error: `${pythonName(err)}: ${(err as Error)?.message ?? err}` };
+    return { error: `${errorName(err)}: ${(err as Error)?.message ?? err}` };
   }
 }
 

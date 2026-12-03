@@ -19,7 +19,7 @@ import type { Change } from "./patch.ts";
 import { quiet } from "./patch.ts";
 import { changesOf, homeOf } from "./topics.ts";
 import type { Overview } from "./overview.ts";
-import { notReadNow, pythonName } from "./overview.ts";
+import { notReadNow, errorName } from "./overview.ts";
 import type { Version } from "./versions.ts";
 
 type Row = Record<string, unknown>;
@@ -140,7 +140,7 @@ const STATUS: Readonly<Record<string, number>> = { not_found: 404, refused: 403,
 function agentRefusal(err: unknown): AppError | null {
   if (err instanceof AppError || !err || typeof err !== "object") return null;
   const kind = (err as { kind?: unknown }).kind;
-  if (typeof kind !== "string" || pythonName(err) === (err as Error).name) return null;
+  if (typeof kind !== "string" || errorName(err) === (err as Error).name) return null;
   return new AppError((err as Error).message, STATUS[kind] ?? 502);
 }
 

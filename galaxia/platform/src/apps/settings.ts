@@ -30,7 +30,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ON_TASK, settingOf, settingValue, type Manifest } from "@galaxia/protocol";
 import { parse as parseToml } from "smol-toml";
-import { pyJson } from "../shared/home_folder.ts";
+import { fileJson } from "../shared/home_folder.ts";
 
 export const SETTINGS = "settings";
 /** (step 23) The Local executor's choice that gives every agent one of its own: relationships/' serving.ts reads it
@@ -87,7 +87,7 @@ export class Settings {
     if (!Object.keys(mine).length) delete got[name];
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    fs.writeFileSync(tmp, pyJson(got, true));
+    fs.writeFileSync(tmp, fileJson(got, true));
     fs.renameSync(tmp, this.file);
   }
 

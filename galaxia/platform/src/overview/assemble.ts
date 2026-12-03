@@ -25,7 +25,6 @@
 // (The Python's `open_notices`, a group's open notifications from its records read whole, is apps/' -- `Notices` keeps
 // them; its `snapshot`, for a page with no server, waits for `--out`.)
 import type { HomeParts } from "../protocols/overview.ts";
-import { dumps } from "../shared/http_answers.ts";
 
 type Row = Record<string, unknown>;
 
@@ -140,8 +139,8 @@ export function inHome(home: Row, rows: Map<string, [string, string]>): Row {
   return home;
 }
 
-/** An app's agent's role as the page reads it (app-actors.ts's `appRole`): {"app": name, "key": instance}, as JSON (as
- * Python's json.dumps writes it). */
+/** An app's agent's role as the page reads it (app-actors.ts's `appRole`): {"app": name, "key": instance}, as JSON --
+ * in the form the agents' roles are stored in (apps/own_agents.ts's `role`). */
 export function role(app: string, key: string): string {
-  return dumps({ app, key });
+  return `{"app": ${JSON.stringify(app)}, "key": ${JSON.stringify(key)}}`;
 }

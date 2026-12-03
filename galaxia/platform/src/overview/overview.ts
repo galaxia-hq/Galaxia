@@ -180,13 +180,13 @@ export class Overview implements HomeView {
     try {
       return answer(await this.read());
     } catch (err) {
-      return failure(500, `${pythonName(err)}: ${(err as Error)?.message ?? err}`);
+      return failure(500, `${errorName(err)}: ${(err as Error)?.message ?? err}`);
     }
   }
 }
 
 /** Whether a read failed for a moment, to be read again at the next wake: the platform's database locked past its wait
- * (sqlite3's OperationalError), or the agent layer's refusal (AgentAPI's Refused: its connection lost, another version
+ * (its database error), or the agent layer's refusal (AgentAPI's Refused: its connection lost, another version
  * of it). */
 export function notReadNow(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
@@ -197,11 +197,11 @@ export function notReadNow(err: unknown): boolean {
 
 const REFUSED = new Set(["refused", "lost", "unavailable", "mismatch"]);
 
-/** The name the Python server gave an error of that kind (its class's): the agent layer's by its kind (errors.py,
- * client.py), sqlite3's, or its own. */
-export function pythonName(err: unknown): string {
+/** An error's name, as an answer says it before its words: the agent layer's by its kind (NotFound, Refused, Gone,
+ * Invalid), the database's (DatabaseError), or its own. */
+export function errorName(err: unknown): string {
   if (err && typeof err === "object") {
-    if ((err as { code?: unknown }).code === "ERR_SQLITE_ERROR") return "OperationalError";
+    if ((err as { code?: unknown }).code === "ERR_SQLITE_ERROR") return "DatabaseError";
     const kind = (err as { kind?: unknown }).kind;
     if (typeof kind === "string" && (err as Error).name !== "AppError")
       return (

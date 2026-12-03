@@ -10,8 +10,7 @@ import { aboveGroups } from "../tree/walk.ts";
 
 type Row = Record<string, unknown>;
 
-/** JSON as Python's json.dumps(value, ensure_ascii=False) writes it: a string as JSON.stringify writes one (its
- * controls escaped, every other character itself); anything else as json.dumps does. */
+/** A value as JSON, as platform_ls shows it. */
 function json(value: unknown): string {
   return typeof value === "string" ? JSON.stringify(value) : dumps(value);
 }

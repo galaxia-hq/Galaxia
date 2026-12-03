@@ -441,7 +441,7 @@ describe("the patches' order", () => {
     titles = { g: "Lab" };
     home.hub.ring(null, null, "list");
     const patch = await text();
-    assert.match(patch, /^event: home-patch\ndata: \{"v": 1, "base": 0, "changes": \[\{"kind": "home"/);
+    assert.match(patch, /^event: home-patch\ndata: \{"v":1,"base":0,"changes":\[\{"kind":"home"/);
     res.stream!.close?.();
     assert.equal(home.hub.watches.size, 0);
     assert.equal((await it.next()).done, true);

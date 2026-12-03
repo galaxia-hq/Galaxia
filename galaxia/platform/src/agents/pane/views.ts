@@ -12,7 +12,7 @@ import { AppError, type CallContext, Streamed } from "../../protocols/dispatch.t
 import type { AgentsParts } from "../../protocols/agents.ts";
 import type { HomeWatch } from "../../protocols/overview.ts";
 import { detailOf, signature } from "./details.ts";
-import { notFound, words } from "../errors.ts";
+import { notFound, messageOf } from "../errors.ts";
 import type { Pane } from "./pane.ts";
 import { decimal, listOf, truthy, wholeOr, wholeOrNone } from "../../shared/arguments.ts";
 import { asText } from "../../shared/text.ts";
@@ -116,7 +116,7 @@ export class Views {
       home = await this.home.read(woken);
     } catch (err) {
       // as the page's stream: the record kept as it was sent, read again later
-      this.parts.say(`platform: agents.view's actor not read now (${words(err)})`);
+      this.parts.say(`platform: agents.view's actor not read now (${messageOf(err)})`);
       return [];
     }
     let record: unknown = null;
@@ -246,7 +246,7 @@ export class Views {
   }
 }
 
-/** The state's own code of a status in the page's words, for a record from before records carried it (`recordNow`). */
+/** The state's own code of a status in the page's messageOf, for a record from before records carried it (`recordNow`). */
 const CODES: Readonly<Record<string, string>> = {
   running: "running",
   background: "background",
@@ -259,7 +259,7 @@ const CODES: Readonly<Record<string, string>> = {
 const get = (o: Row, k: string): unknown => o[k] ?? null;
 
 /** An agent's record as the home lists it (AgentAPI's AgentRecord: its `status` and the rest, its `state` -- the
- * state's own words -- and its `session`, the runtime's row) as agents.now answers it: AgentAPI's AgentNow's fields. */
+ * state's own messageOf -- and its `session`, the runtime's row) as agents.now answers it: AgentAPI's AgentNow's fields. */
 export function recordNow(group: string, record: Row): Row {
   const state = (truthy(record.state) ? record.state : {}) as Row;
   const s = (truthy(record.session) ? record.session : {}) as Row;

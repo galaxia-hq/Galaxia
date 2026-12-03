@@ -26,7 +26,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { lastDue, nextDue, type Manifest } from "@galaxia/protocol";
-import { pyJson } from "../shared/home_folder.ts";
+import { fileJson } from "../shared/home_folder.ts";
 import type { Apps } from "./apps.ts";
 
 export const TICK = 30; // seconds between looks
@@ -217,7 +217,7 @@ export class Schedules {
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const tmp = `${this.file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, pyJson(this.state, true));
+      fs.writeFileSync(tmp, fileJson(this.state, true));
       fs.renameSync(tmp, this.file);
     } catch {
       // (kept in memory; written at the next change)
