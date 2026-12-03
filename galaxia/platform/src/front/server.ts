@@ -10,7 +10,7 @@ import http from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { Bound, Instances, Sockets } from "../protocols/gate.ts";
-import type { Req, Res, Routes } from "../protocols/http.ts";
+import type { AppApiRequest, Req, Res, Routes } from "../protocols/http.ts";
 import type { InstalledApps } from "../protocols/installer.ts";
 import type { Built } from "../shared/built.ts";
 import type { Home } from "../shared/home.ts";
@@ -22,10 +22,13 @@ import { APP_MAX_BODY, panelFiles, plain } from "./origins.ts";
 import { MAX_BODY, namedHere, ownPageSocket, refusal } from "./ownpage.ts";
 import { HOST, listenOn, Ports } from "./ports.ts";
 import { firstValues, Router } from "./router.ts";
+import { serveFile } from "./ranges.ts";
 import { notHereYetRoutes } from "./routes.ts";
 import { follow, SocketTransport } from "./sockets.ts";
 
 export const PATH = "/_galaxia/ws";
+/** a page on the host's own machine (the addresses a loopback request comes from) */
+export const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost", "::ffff:127.0.0.1"]);
 /** how long a connection is kept open with nothing asked: a terminal's keys reuse it */
 export const IDLE_SECONDS = 120;
 /** the largest request line and headers taken (a long query) */
@@ -43,17 +46,9 @@ export interface FrontOptions {
   /** the control routes are a test's (--test-control) */
   testControl?: boolean;
   native?: NativeLink;
+  /** an app's backend's routes, on its own origin (apps/'s): none, "not here yet" */
+  appApi?: (r: AppApiRequest) => Promise<Res>;
 }
-
-/** An app's backend's answer to its panel's request (apps/'s, step 15.5). */
-export type AppRequest = (
-  app: string,
-  instance: Bound | null,
-  method: string,
-  path: string,
-  query: Record<string, string>,
-  body: Buffer,
-) => Promise<Res>;
 
 export class Front implements Routes {
   readonly o: FrontOptions;
@@ -145,12 +140,58 @@ export class Front implements Routes {
     } catch (err) {
       answered = failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);
     }
+    if (answered.stream) return this.streamed(res, answered);
+    if (answered.file) {
+      try {
+        await serveFile(req, res, answered);
+      } catch (err) {
+        if (!res.headersSent) {
+          const failed = failure(500, `${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? err}`);
+          res.statusCode = failed.status;
+          for (const [k, v] of Object.entries(failed.headers)) res.setHeader(k, v);
+          res.end(failed.body);
+        } else res.destroy();
+      }
+      return;
+    }
     res.statusCode = answered.status;
     for (const [k, v] of Object.entries(answered.headers)) res.setHeader(k, v);
     res.setHeader("content-length", answered.body.length);
     if (answered.close) res.setHeader("connection", "close");
     res.end(answered.body);
     if (answered.close) res.once("finish", () => req.socket.destroy());
+  }
+
+  /** An answer sent piece by piece as each comes, until its pieces end or the other side goes; its `close()` once it is
+   * over however. */
+  private async streamed(res: http.ServerResponse, answered: Res): Promise<void> {
+    const s = answered.stream as NonNullable<Res["stream"]>;
+    res.statusCode = answered.status;
+    for (const [k, v] of Object.entries(answered.headers)) res.setHeader(k, v);
+    res.flushHeaders();
+    const it = s.pieces[Symbol.asyncIterator]();
+    let gone = false;
+    res.on("close", () => {
+      gone = true;
+      void it.return?.();
+    });
+    try {
+      for (;;) {
+        const got = await it.next();
+        if (got.done || gone) break;
+        if (!res.write(got.value))
+          await new Promise<void>((ok) => (res.writableNeedDrain ? res.once("drain", ok).once("close", ok) : ok()));
+      }
+    } catch {
+      // (its producer's failure: the body cut off where it was)
+    } finally {
+      try {
+        s.close?.();
+      } catch {
+        // (its own)
+      }
+      if (!gone) res.end();
+    }
   }
 
   private parts(req: http.IncomingMessage): {
@@ -216,12 +257,24 @@ export class Front implements Routes {
     const origin = this.ports.origin(app);
     if (path === "/api" || path.startsWith("/api/")) {
       if (method !== "GET" && headers.origin !== origin) return plain(403, "only the app's own panel may do that");
+      let body: Buffer;
       try {
-        await readBody(req, APP_MAX_BODY);
+        body = await readBody(req, APP_MAX_BODY);
       } catch {
         return plain(413, "too large a request");
       }
-      return failure(501, notHereYet(`${app}'s backend`, "apps"));
+      if (!this.o.appApi) return failure(501, notHereYet(`${app}'s backend`, "apps"));
+      const raw = req.url || "/";
+      return this.o.appApi({
+        app,
+        method,
+        path: path === "/api" ? "" : path.slice("/api/".length),
+        query: raw.includes("?") ? raw.slice(raw.indexOf("?") + 1) : "",
+        headers,
+        body,
+        client: req.socket.remoteAddress || "",
+        port: this.port,
+      });
     }
     req.resume();
     return panelFiles(m, method, path, this.o.built.kit, this.port);
@@ -258,7 +311,13 @@ export class Front implements Routes {
       const name = hostOf(headers.host) || "127.0.0.1";
       this.wss.handleUpgrade(req, socket, head, (ws) => {
         const t = new SocketTransport(ws);
-        const c = this.o.sockets.panel(app, instance, t, `http://${name}:${this.port}`);
+        const c = this.o.sockets.panel(
+          app,
+          instance,
+          t,
+          `http://${name}:${this.port}`,
+          LOOPBACK.has(req.socket.remoteAddress || ""),
+        );
         if (!c) return ws.close(1008);
         follow(ws, c);
       });

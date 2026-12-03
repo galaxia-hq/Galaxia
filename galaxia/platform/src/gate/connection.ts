@@ -19,7 +19,16 @@
 // answer's failure is its reply: an AppError's kind and words, any other "error" and `<call> failed: <its type>`.
 import { randomBytes } from "node:crypto";
 import { TYPED } from "@galaxia/protocol";
-import { AppError, Streamed, type Bound, type Connection, type Principal, type Transport } from "../protocols/gate.ts";
+import {
+  AppError,
+  Streamed,
+  type Bound,
+  type Connection,
+  type PanelLink,
+  type PanelSide,
+  type Principal,
+  type Transport,
+} from "../protocols/gate.ts";
 import { COMPOSITOR, Gate, kindOf, panelCalls, SERVED, VERSION } from "./gate.ts";
 import { notHereYet } from "./owners.ts";
 
@@ -224,7 +233,9 @@ export function pageConnection(gate: Gate, transport: Transport): ProtocolConnec
 /** One panel's connection (panel_socket.py's PanelSocket): an instance's, its app's -- or, `instance` null, an agent
  * pane's (its app's manifest's `[panel] slot = "agent"`, a first party app's), bound to no instance, its calls made as
  * the compositor's are, bound to one only where they name one. `origin`: the platform's own, as the panel names this
- * host (galaxia.origin). `system`: the system capabilities its app may use (gate.ts's systemOf). */
+ * host (galaxia.origin). `system`: the system capabilities its app may use (gate.ts's systemOf). `side`: what follows
+ * it besides the gate (apps/: its `ui.on_message` and `requests.stream`, what the instance's backend tells its panels);
+ * none, those two not here yet. `here`: its page on the host's own machine. */
 export function panelConnection(
   gate: Gate,
   transport: Transport,
@@ -234,9 +245,12 @@ export function panelConnection(
     instance: Bound | null;
     origin: string;
     system: readonly string[];
+    side?: PanelSide | null;
+    here?: boolean;
   },
 ): ProtocolConnection {
-  const messages: unknown[] = []; // its ui.on_message streams
+  const side = o.side ?? null;
+  let link: PanelLink | null = null;
   const hooks: Hooks = {
     what: "panel",
     who: o.who,
@@ -251,7 +265,15 @@ export function panelConnection(
             instance: { id: o.instance.id, gatherer: o.instance.gatherer },
           }
         : args,
-    answerHere: async (c, rid, call) => {
+    begin: (c) => {
+      link = linkOf(c, o.app, o.instance, !!o.here);
+      side?.begin(link);
+    },
+    end: () => {
+      if (link) side?.end(link);
+    },
+    answerHere: async (c, rid, call, args) => {
+      if (side && link) return side.answerHere(link, rid, call, args);
       if (call === "requests.stream") {
         await c.send({
           reply: rid,
@@ -261,7 +283,6 @@ export function panelConnection(
         return true;
       }
       if (call !== "ui.on_message") return false;
-      messages.push(rid); // (what its backend tells its panels: apps/, step 15.5 -- none until then)
       c.streams.set(rid, null);
       await c.send({ reply: rid, stream: true });
       return true;
@@ -270,4 +291,22 @@ export function panelConnection(
   const c = new ProtocolConnection(gate, transport, hooks);
   hooks.seat = `panel:${o.app}:${c.id}`;
   return c;
+}
+
+/** The connection as the part that follows it sees it (protocols/gate.ts's PanelLink). */
+function linkOf(c: ProtocolConnection, app: string, instance: Bound | null, here: boolean): PanelLink {
+  return {
+    id: c.id,
+    app,
+    instance,
+    here,
+    get over() {
+      return c.over;
+    },
+    send: (m) => c.send(m),
+    ask: (call, args) => c.ask(call, args),
+    stream: (rid, cancel) => void c.streams.set(rid, cancel),
+    wants: (rid) => c.streams.has(rid),
+    done: (rid) => void c.streams.delete(rid),
+  };
 }

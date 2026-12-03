@@ -101,6 +101,17 @@ export function panelCalls(system: readonly string[] = []): string[] {
   return [...out].sort();
 }
 
+/** The calls the platform serves an app's backend: what its hello lists (apps/process.py's `calls.served`) -- the
+ * definition's but those a panel alone makes (the page's, postMessage), and the system tier's (but the page's own) of
+ * the system capabilities `system` (systemOf), so that its `galaxia.has` says them. */
+export function backendCalls(system: readonly string[] = []): string[] {
+  const out = new Set<string>();
+  for (const [name, c] of Object.entries(TYPED.calls)) if (c.where !== "panel") out.add(name);
+  for (const [name, c] of Object.entries(TYPED.system))
+    if (c.where !== "panel" && c.capability && system.includes(c.capability)) out.add(name);
+  return [...out].sort();
+}
+
 /** Where no part finds instances yet (before places/, step 15.3): a call naming one is told so. */
 export const NO_INSTANCES: Instances = {
   named: () => {
@@ -142,6 +153,8 @@ export class Gate {
     o: {
       side?: "backend" | "panel";
       seat?: string;
+      /** an app's backend's connection's seat (calls.py's `backend_seat`): each instance a seat of it */
+      backendSeat?: string;
       panel?: string | null;
       signal?: AbortSignal;
     } = {},
@@ -153,7 +166,7 @@ export class Gate {
     const c: CallContext = {
       who,
       instance: inst,
-      seat: o.seat ?? `app:${who.name}`,
+      seat: o.seat ?? (o.backendSeat ? `${o.backendSeat}:${inst ? inst.id : ""}` : `app:${who.name}`),
       panel: o.panel ?? null,
       signal: o.signal ?? new AbortController().signal,
     };

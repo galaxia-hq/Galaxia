@@ -101,6 +101,9 @@ function platform(o: { rows?: Row[]; events?: Record<string, Row[]>; apps?: Mani
     firstParty: () => false,
     origin: () => "home",
   };
+  const apps = appsHost(
+    o.apps ?? [manifest("pad", { instances: "per-folder" }), manifest("board", { access: "group" })],
+  );
   const places = new Places({
     store,
     changes,
@@ -109,11 +112,8 @@ function platform(o: { rows?: Row[]; events?: Record<string, Row[]>; apps?: Mani
     installed,
     settingsFile: path.join(home, "app_settings.json"),
     now: () => 1000,
+    apps: apps.host,
   });
-  const apps = appsHost(
-    o.apps ?? [manifest("pad", { instances: "per-folder" }), manifest("board", { access: "group" })],
-  );
-  places.useApps(apps.host);
   return { home, store, changes, agents, reader, places, apps };
 }
 

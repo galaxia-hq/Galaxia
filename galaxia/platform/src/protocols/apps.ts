@@ -1,0 +1,193 @@
+// What apps/ offers the other parts, and what it asks of them (DESIGN.md, step 15, section 2: apps/ runs apps -- their
+// backends' processes and the protocol's end, an app's events, notices, schedules, settings, contributions, apps' own
+// agents, native views; its interface `Host`: an app's backend asked, told, its panels told; events; notices). The
+// shapes an app's instance, a tool's caller and its result have, as application_layer/server/app_backend.py has them.
+//
+// The Python server's AppHost kept the instances and their attachments beside the backends; the TypeScript platform
+// splits them: where an instance is, who is attached and who may use it are places/' (`AppPlaces`, which apps/ asks),
+// what runs for it and what it writes are apps/' (`Host`, which places/ asks) -- main.ts hands each the other's.
+import type { Manifest } from "@galaxia/protocol";
+
+/** The group of an instance of the home's own: no group's (app_host.py's HOME) -- an app that comes with Galaxia alone
+ * opens one; no agent is attached to it, no event of its kept. */
+export const HOME_GROUP = "";
+
+/** One opened copy of an app (app_backend.py's Instance): `id` the host's (16 hex digits), `gatherer` the group it is
+ * in now, `folder` what it works on (per-folder and per-checkout apps; null: none); `title` and `data` the app's;
+ * `name` the user's ("": not named). Its JSON is itself, in this order. */
+export interface Instance {
+  id: string;
+  app: string;
+  gatherer: string;
+  folder: string | null;
+  title: string;
+  data: Record<string, unknown>;
+  name: string;
+}
+
+/** An instance as its JSON says it (Instance.to_dict). */
+export function instanceDict(i: Instance): Record<string, unknown> {
+  return {
+    id: i.id,
+    app: i.app,
+    gatherer: i.gatherer,
+    folder: i.folder,
+    title: i.title,
+    data: i.data,
+    name: i.name,
+  };
+}
+
+/** An instance read back from its JSON (Instance.from_dict). TypeError: no id, app or gatherer. */
+export function instanceOf(d: Record<string, unknown>): Instance {
+  for (const k of ["id", "app", "gatherer"])
+    if (typeof d[k] !== "string") throw new TypeError(`an instance's ${k}: ${String(d[k])}`);
+  return {
+    id: d.id as string,
+    app: d.app as string,
+    gatherer: d.gatherer as string,
+    folder: typeof d.folder === "string" ? d.folder : null,
+    title: typeof d.title === "string" ? d.title : "",
+    data: d.data && typeof d.data === "object" && !Array.isArray(d.data) ? { ...(d.data as object) } : {},
+    name: typeof d.name === "string" ? d.name : "",
+  };
+}
+
+/** Who made a tool call (app_backend.py's Caller): an agent, by its channel (and its group, harness, and the folder
+ * it works in), or the user through the app's panel (`channel` null; `panel`, that panel's connection's id, where it
+ * says). */
+export interface Caller {
+  channel: string | null;
+  gatherer: string | null;
+  harness?: string | null;
+  folder?: string | null;
+  panel?: string | null;
+}
+
+/** A caller as its JSON says it (Caller.to_dict): `panel` left out where it says none. */
+export function callerDict(c: Caller): Record<string, unknown> {
+  return {
+    channel: c.channel ?? null,
+    gatherer: c.gatherer ?? null,
+    harness: c.harness ?? null,
+    folder: c.folder ?? null,
+    ...(c.panel ? { panel: c.panel } : {}),
+  };
+}
+
+/** A tool call's answer, as MCP's `tools/call` gives one (ToolResult.to_dict). */
+export interface ToolResult {
+  content: unknown[];
+  isError: boolean;
+}
+
+export const toolError = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
+
+/** An event type as the host declares it to the log before its events (app_events.py's EventTypeSpec). */
+export interface EventType {
+  name: string;
+  properties: { name: string; required: boolean; identifies: boolean }[];
+}
+
+/** What apps/ asks of places/ -- where instances are and who may use them (app_host.py's instances, attachments and
+ * `may_use`; task_links.py's and access.py's) -- handed it by main.ts. Each refusal an AppError of its status. */
+export interface AppPlaces {
+  /** the instance open now by its id, wherever its group is (null: none open) */
+  get(id: string): Instance | null;
+  /** group `gatherer`'s open instance `id` (of app `app`), the group's records read first: AppError 404 else */
+  find(gatherer: string, id: string, app?: string): Promise<Instance>;
+  /** every open instance of the groups read so far */
+  all(): Instance[];
+  /** the channels of the agents attached to instance `id`, sorted */
+  agentsOf(id: string): string[];
+  /** whether `caller` (an agent of the instance's group) may use it: every way in (access.py's `may_use`) */
+  mayUse(instance: Instance, caller: Caller): boolean | Promise<boolean>;
+  /** the instances agent `channel` of `gatherer` is attached to */
+  attachedTo(gatherer: string, channel: string): Promise<Instance[]>;
+  /** each group's records read, once */
+  load(groups: readonly string[]): Promise<void>;
+  /** GET /api/apps?gatherer=G's own: G's open instances, the agents attached to each, its tasks */
+  listed(gatherer: string): Promise<{
+    instances: Instance[];
+    attached: Record<string, string[]>;
+    tasks: unknown;
+  }>;
+  /** the instance and agent `agent` in one task, if either is in none (task_links.py's `link`): whether they are */
+  link(gatherer: string, instance: string, agent: string, move?: boolean): Promise<boolean>;
+  attach(gatherer: string, instance: string, channel: string, by: string): Promise<void>;
+  detach(gatherer: string, instance: string, channel: string, by: string): Promise<void>;
+  /** an instance an app's actor had before it was an app here, kept with that id, the actor attached (app_host.py's
+   * `adopt`) */
+  adopt(app: string, gatherer: string, id: string, folder: string | null, channel: string): Promise<Instance>;
+  /** the app instance `id` is now once its group is read (another, if one took it over); null: none open */
+  moved(gatherer: string, id: string): Promise<string | null>;
+  /** app `app`'s instance for `gatherer` and `folder`: the open one where there is one to be, else a new one, opened
+   * by its backend (app_host.py's `open`) */
+  open(
+    app: string,
+    gatherer: string,
+    folder: string | null,
+    args: Record<string, unknown>,
+    by: string,
+  ): Promise<Instance>;
+  /** the instance closed (`by`): its backend told, its agents detached (app_host.py's `close_instance`) */
+  close(gatherer: string, id: string, by: string): Promise<void>;
+}
+
+/** An app as apps/ hosts it: its manifest, and why its backend failed to start (null: it did not). */
+export interface HostedApp {
+  manifest: Manifest;
+  failed: string | null;
+}
+
+/** What apps/ offers (DESIGN.md's `Host`): the apps hosted and their backends asked and told -- what places/ asks as
+ * instances open, close, sleep, move and are attached -- the host's records written in order, the reader's choices
+ * of each app, each app's own agents. */
+export interface Host {
+  /** the app found of that name (null: none) */
+  hosted(app: string): HostedApp | null;
+  /** every app found, by name */
+  apps(): Map<string, HostedApp>;
+  /** whether the app has a backend (`[backend] command`) */
+  hasBackend(app: string): boolean;
+  /** a new instance opened by its backend (App.open) -> its title and data, as the app sets them; an app with no
+   * backend: as made */
+  opened(instance: Instance, args: Record<string, unknown>): Promise<{ title: string; data: Record<string, unknown> }>;
+  /** the instance closed (by `by`): its backend told (App.close), its panels told it closed and by whom, its badges
+   * taken off */
+  closed(instance: Instance, by: string): Promise<void>;
+  /** its backend lets go of what runs for it (App.sleep) */
+  sleep(instance: Instance): Promise<void>;
+  /** what the app keeps for group `was` carried into the instance's (App.folded): its failure said, never thrown */
+  folded(instance: Instance, was: string, title: string): Promise<void>;
+  /** an instance of an app gone that `app` replaces: how much its backend wants it (App.takes_over; 0 on failure) */
+  takesOver(app: string, instance: Instance): Promise<number>;
+  /** its backend told agent `channel` was attached to the instance (its backend started for it), or detached -- after,
+   * in order, on the app's own queue (app_host.py's `_tell_backend`) */
+  tellBackend(instance: Instance, channel: string, attached: boolean): void;
+  /** `message` to every open panel of the instance (and apps.watch's followers of it) */
+  tell(instance: Instance, message: unknown): void;
+  /** the host's record `kind` of the instance, written behind, in order (`_record`: a home's own instance, none) */
+  record(instance: Instance, kind: string, payload: Record<string, unknown>, channel?: string | null): void;
+  /** everything handed to be written so far, written */
+  flush(): Promise<void>;
+  /** {app: its value} of every app with a choice `key` kept (app_settings.py's `chosen`) */
+  chosen(key: string): Record<string, unknown>;
+  /** app `name`'s choice `key` kept as `value` (null: none kept) */
+  keep(name: string, key: string, value: unknown): void;
+  /** whether it opens with an agent of its own (app_settings.py's `opens_with_agent`) */
+  opensWithAgent(m: Manifest): boolean;
+  /** each app's own agents (own_agents.py) */
+  ownAgents: OwnAgents;
+}
+
+/** An app's own agents, galaxia.db's `own_agents` (own_agents.py): the agent an app started for one of its
+ * instances. */
+export interface OwnAgents {
+  every(): Map<string, [string, string]>;
+  of(agent: string): [string, string] | null;
+  ofInstance(instance: string): string[];
+  put(agent: string, app: string, instance: string): void;
+  repoint(instance: string, app: string, to: string): string[];
+  forget(agent: string): void;
+}

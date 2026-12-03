@@ -1,0 +1,116 @@
+// An app's tools called (application_layer/server/app_host.py's `call`, `ask_panel`, `answer_panel`): by an agent that
+// may use the instance (or the user, through the panel: `caller.channel` null; or, `reachesAll`, a group's own agent,
+// attached to none), kept as `app_call` -- to its backend, or, a tool its panel answers, to an open panel of the
+// instance: each told {"ag": "call", id, tool, args, caller}, the first answer the call's; a panel waited for PAGE_WAIT
+// seconds to be open, then TOOL_WAIT for its answer. A refusal is an error result, as the agent reads it.
+import { randomBytes } from "node:crypto";
+import { toolOf, type Manifest } from "@galaxia/protocol";
+import { callerDict, toolError, type Caller, type Instance, type ToolResult } from "../protocols/apps.ts";
+import { AppError } from "../protocols/gate.ts";
+import type { Backend } from "./backend.ts";
+import type { Live } from "./live.ts";
+import { g } from "./process.ts";
+
+export const PAGE_WAIT = 30; // seconds a tool its panel answers waits for a panel of the instance to be open
+export const TOOL_WAIT = 120; // and for the panel's answer
+
+/** What a tool call needs of the host. */
+export interface ToolHost {
+  need(name: string): { manifest: Manifest };
+  backend(name: string): Promise<Backend>;
+  mayUse(instance: Instance, caller: Caller): Promise<boolean>;
+  record(instance: Instance, kind: string, payload: Record<string, unknown>, channel?: string | null): void;
+}
+
+export class Tools {
+  pageWait = PAGE_WAIT;
+  toolWait = TOOL_WAIT;
+  readonly asked = new Map<string, { resolve: (r: ToolResult) => void; instance: string }>();
+  private host: ToolHost;
+  private live: Live;
+
+  constructor(host: ToolHost, live: Live) {
+    this.host = host;
+    this.live = live;
+  }
+
+  /** A call of app `name`'s tool (module doc). `pageWait`: seconds a panel is waited for (a test's). */
+  async call(
+    name: string,
+    instance: Instance,
+    tool: string,
+    args: Record<string, unknown>,
+    caller: Caller,
+    fromPanel = false,
+    reachesAll = false,
+    pageWait?: number,
+  ): Promise<ToolResult> {
+    const m = this.host.need(name).manifest;
+    const t = toolOf(m, tool);
+    if (instance.app !== name || !t) return toolError(`${tool}: not a tool of ${m.label}`);
+    if (t.handled_by === "panel" && fromPanel) return toolError(`${tool}: its panel answers it, not its backend`);
+    if (caller.channel && !reachesAll && !(await this.host.mayUse(instance, caller)))
+      return toolError(`you may not use this ${m.label}: it is not in your task`);
+    let got: ToolResult;
+    try {
+      got =
+        t.handled_by === "panel"
+          ? await this.askPanel(m.label, instance, tool, { ...args }, caller, pageWait ?? this.pageWait)
+          : await (await this.host.backend(name)).call(instance, tool, { ...args }, caller);
+    } catch (err) {
+      if (err instanceof AppError) got = toolError(err.message);
+      else got = toolError(`${tool} failed: ${(err as Error)?.name ?? "Error"}: ${(err as Error)?.message ?? err}`);
+    }
+    this.host.record(instance, "app_call", { tool, ok: !got.isError }, caller.channel ?? null);
+    return got;
+  }
+
+  /** A tool its panel answers, asked of the instance's open panels (module doc). */
+  private async askPanel(
+    label: string,
+    instance: Instance,
+    tool: string,
+    args: Record<string, unknown>,
+    caller: Caller,
+    pageWait: number,
+  ): Promise<ToolResult> {
+    const end = Date.now() + pageWait * 1000;
+    while (!this.live.panelsOf(instance)) {
+      if (Date.now() >= end)
+        return toolError(`${tool}: ${label}'s panel answers it, and none is open: ask the user to open ${label}`);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    const cid = randomBytes(8).toString("hex");
+    const toolWait = this.toolWait;
+    try {
+      return await new Promise<ToolResult>((resolve) => {
+        const timer = setTimeout(
+          () => resolve(toolError(`${tool}: ${label}'s panel did not answer within ${g(toolWait)} s`)),
+          toolWait * 1000,
+        );
+        this.asked.set(cid, {
+          resolve: (r) => {
+            clearTimeout(timer);
+            resolve(r);
+          },
+          instance: instance.id,
+        });
+        this.live.tell(instance, { ag: "call", id: cid, tool, args, caller: callerDict(caller) });
+      });
+    } finally {
+      this.asked.delete(cid);
+    }
+  }
+
+  /** A panel's answer to a call it was asked: MCP's result, {content, isError}. AppError: no such call waits. */
+  answerPanel(instance: Pick<Instance, "id">, cid: string, result: unknown): void {
+    const waiting = this.asked.get(cid);
+    if (!waiting || waiting.instance !== instance.id)
+      throw new AppError(`${cid}: no call of this instance waits for an answer`, 404);
+    const r = result as Record<string, unknown> | null;
+    if (!r || typeof r !== "object" || !Array.isArray(r.content))
+      throw new AppError("result: {content: [...], isError?}");
+    this.asked.delete(cid);
+    waiting.resolve({ content: [...r.content], isError: !!(r.isError ?? r.is_error ?? false) });
+  }
+}

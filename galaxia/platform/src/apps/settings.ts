@@ -1,0 +1,195 @@
+// What the reader chose for each app on the Apps page, each choice a key of the app's
+// (application_layer/server/app_settings.py, its rules):
+//
+//   "agent"     for an app that can have an agent of its own (its manifest's [agent] offered), whether opening it
+//               starts it with one (a new actor attached to it) or on its own
+//   "on_task"   what "+" on an actor or a task does with it (places/' app policy): its manifest's `on_task`, unless
+//               chosen
+//   "settings"  the app's own settings, as its manifest declares them ([[settings]]: protocol 1.2): {name: value},
+//               each set by the reader on the Apps page, the app reading them (settings.get) and told of a change (its
+//               settings_changed handler)
+//
+//   opensWithAgent(m)   True when it opens with an agent of its own -- the reader's choice, else yes (an app that offers
+//                       one is mostly used with it); False for an app that offers none
+//   chosen(key)         {app: its value} of every app that has a choice `key`
+//   keep(name, k, v)    app `name`'s choice `k` kept as `v` (null: none kept, the app's own followed)
+//   valuesOf(m, config) {name: value} of manifest `m`'s settings: each the reader's, else -- never set, and its
+//                       `from_config` naming a key of the home's config.toml that has a value it takes -- that value
+//                       (kept from then on as the reader's: config.toml no longer read for it), else its default.
+//                       `config`: AgentAPI's, the home's config.toml as the agent layer reads it
+//   setValues(m, values, config)   those of `values` kept, each checked against its declared type (an Error: a name it
+//                       does not declare, a value it does not take) -> valuesOf(m, config) now
+//
+// Kept in <home>/app_settings.json, {name: {"agent": bool, "on_task": str, "settings": {...}}}: a file of the
+// platform's own, not events or config.toml -- the choice is an app's, in no one gatherer, the agent layer never reads
+// it, and every page reads the same. This module alone reads and writes it. An app uninstalled keeps its line, for
+// when it is installed again.
+import fs from "node:fs";
+import path from "node:path";
+import { ON_TASK, settingOf, settingValue, type Manifest } from "@galaxia/protocol";
+import { parse as parseToml } from "smol-toml";
+import { pyJson } from "../shared/home.ts";
+
+export const SETTINGS = "settings";
+
+/** The home's config.toml as the agent layer has it (AgentAPI's `config`): {text}. */
+export type Config = () => Promise<Record<string, unknown>>;
+
+export class Settings {
+  readonly file: string;
+
+  constructor(file: string) {
+    this.file = file;
+  }
+
+  read(): Record<string, Record<string, unknown>> {
+    let got: unknown;
+    try {
+      got = JSON.parse(fs.readFileSync(this.file, "utf8"));
+    } catch {
+      return {};
+    }
+    if (!got || typeof got !== "object" || Array.isArray(got)) return {};
+    return Object.fromEntries(
+      Object.entries(got as Record<string, unknown>).filter(([, v]) => v && typeof v === "object" && !Array.isArray(v)),
+    ) as Record<string, Record<string, unknown>>;
+  }
+
+  /** Whether app manifest `m`, opened from a menu, starts with an agent of its own. */
+  opensWithAgent(m: Manifest): boolean {
+    if (!m.agent.offered) return false;
+    const agent = (this.read()[m.name] ?? {}).agent;
+    return typeof agent === "boolean" ? agent : true;
+  }
+
+  /** App `name` opened with an agent of its own (`agent`), or on its own, from now on -> {agent}. */
+  choose(name: string, agent: boolean): { agent: boolean } {
+    this.keep(name, "agent", !!agent);
+    return { agent: !!agent };
+  }
+
+  chosen(key: string): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [name, v] of Object.entries(this.read())) if (key in v) out[name] = v[key];
+    return out;
+  }
+
+  keep(name: string, key: string, value: unknown): void {
+    const got = this.read();
+    const mine = (got[name] ??= {});
+    if (value === null || value === undefined) delete mine[key];
+    else mine[key] = value;
+    if (!Object.keys(mine).length) delete got[name];
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    fs.writeFileSync(tmp, pyJson(got, true));
+    fs.renameSync(tmp, this.file);
+  }
+
+  async valuesOf(m: Manifest, config: Config): Promise<Record<string, unknown>> {
+    const keptRaw = (this.read()[m.name] ?? {})[SETTINGS];
+    const kept =
+      keptRaw && typeof keptRaw === "object" && !Array.isArray(keptRaw) ? (keptRaw as Record<string, unknown>) : {};
+    const out: Record<string, unknown> = {};
+    const carried: Record<string, unknown> = {};
+    for (const x of m.settings) {
+      if (x.name in kept) {
+        try {
+          out[x.name] = settingValue(x, kept[x.name]);
+          continue;
+        } catch {
+          // (a value its newer version no longer takes: its default)
+        }
+      } else if (x.from_config) {
+        try {
+          const got = await fromConfig(x.from_config, config);
+          if (got !== null && got !== undefined) {
+            out[x.name] = carried[x.name] = settingValue(x, got);
+            continue;
+          }
+        } catch {
+          // (one it does not take: its default)
+        }
+      }
+      out[x.name] = x.default;
+    }
+    if (Object.keys(carried).length) this.keep(m.name, SETTINGS, { ...kept, ...carried });
+    return out;
+  }
+
+  async setValues(m: Manifest, values: unknown, config: Config): Promise<Record<string, unknown>> {
+    if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("settings: {name: value}");
+    const checked: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(values as Record<string, unknown>)) {
+      const x = settingOf(m, name);
+      if (!x) throw new Error(`${name}: not a setting of ${m.label}`);
+      checked[name] = settingValue(x, value);
+    }
+    await this.valuesOf(m, config); // (config.toml's taken first, where it is the first time)
+    const keptRaw = (this.read()[m.name] ?? {})[SETTINGS];
+    const kept =
+      keptRaw && typeof keptRaw === "object" && !Array.isArray(keptRaw) ? (keptRaw as Record<string, unknown>) : {};
+    this.keep(m.name, SETTINGS, { ...kept, ...checked });
+    return this.valuesOf(m, config);
+  }
+}
+
+/** The home's config.toml's value at `key` ("<section>.<key>"), as `config` has its text; null: none there. */
+async function fromConfig(key: string, config: Config): Promise<unknown> {
+  const at = key.indexOf(".");
+  const section = at < 0 ? key : key.slice(0, at);
+  const name = at < 0 ? "" : key.slice(at + 1);
+  let got: unknown;
+  try {
+    got = (parseToml(String((await config()).text || "")) as Record<string, unknown>)[section];
+  } catch {
+    return null;
+  }
+  return got && typeof got === "object" && !Array.isArray(got)
+    ? ((got as Record<string, unknown>)[name] ?? null)
+    : null;
+}
+
+// What adding an app to an actor or a task does (application_layer/server/app_policy.py, the reader's choice of it):
+// "join", "folder" or "no" -- as the app's manifest says (`on_task`), unless the user chose otherwise for it on the
+// Apps page, app by app. A choice an app can't take (a group app's "join", a value not one of ON_TASK) is not used: the
+// manifest's then. Kept as the app's "on_task" beside its other choices.
+export const ON_TASK_KEY = "on_task";
+
+const allowedFor = (access: unknown, value: unknown): boolean =>
+  (ON_TASK as readonly unknown[]).includes(value) && !(value === "join" && access === "group");
+
+/** Whether app `m` may be given `value`: one of ON_TASK, and not "join" for an app in no task (a group app). */
+export const allowed = (m: Manifest, value: unknown): boolean => allowedFor(m.access, value);
+
+/** The user's choices, {app: value}. */
+export function chosenOnTask(settings: Settings): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(settings.chosen(ON_TASK_KEY)).filter(([, v]) => typeof v === "string"),
+  ) as Record<string, string>;
+}
+
+/** What adding app `m` to an actor or a task does: the user's choice, if it may take it, else its manifest's. */
+export function onTaskOf(settings: Settings, m: Manifest, choices: Record<string, string> | null = null): string {
+  const got = (choices ?? chosenOnTask(settings))[m.name];
+  return allowedFor(m.access, got) ? got : m.on_task;
+}
+
+/** Apps as the host lists them (each its manifest's dict): `on_task` what adding each does now. */
+export function listedWithOnTask(settings: Settings, apps: Record<string, unknown>[]): Record<string, unknown>[] {
+  const choices = chosenOnTask(settings);
+  return apps.map((a) =>
+    allowedFor(a.access, choices[a.name as string]) ? { ...a, on_task: choices[a.name as string] } : a,
+  );
+}
+
+/** The user's choice for app `m` kept -> what adding it does now. Its manifest's own value: no choice kept, so a later
+ * version of the app is followed. */
+export function chooseOnTask(settings: Settings, m: Manifest, value: string): string {
+  if (!allowed(m, value))
+    throw new Error(
+      `${JSON.stringify(value)}: one of ${ON_TASK.filter((v) => allowed(m, v)).join(", ")} for ${m.label}`,
+    );
+  settings.keep(m.name, ON_TASK_KEY, value === m.on_task ? null : value);
+  return onTaskOf(settings, m);
+}

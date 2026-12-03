@@ -187,6 +187,9 @@ export class Answers {
       adopt: (app: string, group: string, id: string, folder: string | null, channel: string) =>
         ins.adopt(app, group, id, folder, channel),
       moved: (group: string, id: string) => ins.moved(group, id),
+      open: (app: string, group: string, folder: string | null, args: Record<string, unknown>, by: string) =>
+        ins.open(app, group, folder, args, by),
+      close: (group: string, id: string, by: string) => ins.closeInstance(group, id, by),
     };
   }
 

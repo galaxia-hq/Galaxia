@@ -1,0 +1,359 @@
+// An app's own agents (application_layer/server/own_agents.py and app_agents.py, their rules): the agent an app started
+// for one of its instances -- DocWriter's, Paper news's picker, made by an app's own `start_agent` (agents.start) or as
+// an app is opened with an agent of its own -- the host's record of it, beside the instance's attachments (who may USE
+// an instance: places/'); this, whom it was STARTED FOR, at most one an instance. In the platform's own database
+// (galaxia.db), table `own_agents`, one row an agent, apps/' own:
+//
+//   agent      its id, as the agent layer started it
+//   app        the app it is the own agent of
+//   instance   that app's instance (its id: an instance's id is the home's, whatever group it is in)
+//
+// What reads it: the page, which shows an app's agent by its record's `role`, {"app": name, "key": instance} as JSON;
+// `galaxia actors`, which names an app's agent by its app; a move of agents between groups, which takes an app's own
+// agent with its instance; and a group's merge, whose instance closed for the other group's one of its app leaves its
+// own agent the other one's (`repoint`). Access is not this table's.
+//
+//   OwnAgentsTable      every(), of(agent), ofInstance(instance), put(agent, app, instance), repoint(instance, app,
+//                       to), forget(agent), takenIn(rows): the agent layer's rows from before, put in where none is kept
+//   role(app, key), roleOf(said)   an app's agent's role as the page reads it, and read back
+//   Messenger           an app's messages to its agents (`send`: AgentAPI's, the app its sender -- typed into the
+//                       agent's terminal as Chat sends a message, the terminal opened and the agent started if they are
+//                       not) and an agent of its own started with a message (`start`)
+//   adoptAll            each session an app started attached to that app's instance -- made, if it is not yet, on the
+//                       session's folder (places/' `adopt`), once each; one whose app is no longer found, whose instance
+//                       another app took over (its manifest `replaces` the one gone), recorded as that app's first
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { Manifest } from "@galaxia/protocol";
+import type { OwnAgents, Instance, AppPlaces } from "../protocols/apps.ts";
+import type { AgentCalls } from "../protocols/link.ts";
+import { AppError } from "../protocols/gate.ts";
+import type { Store } from "../shared/store.ts";
+import { format } from "./words.ts";
+
+export const OWNER = "apps";
+export const SCHEMA = `CREATE TABLE IF NOT EXISTS own_agents (
+    agent    TEXT PRIMARY KEY,
+    app      TEXT NOT NULL,
+    instance TEXT NOT NULL
+)`;
+export const NAME_WAIT = 600; // how long a new actor's first call is waited for, to name it (its gatherer has it then)
+export const NAME_EVERY = 2; // seconds between looks for it
+export const NOT_AT_BOX =
+  "the agent's terminal is showing a dialog or question, or has unsent text. Nothing was sent. Try again later.";
+
+export class OwnAgentsTable implements OwnAgents {
+  private store: Store;
+  private kept: Map<string, [string, string]> | null = null; // its rows, read once, kept as written
+
+  constructor(store: Store) {
+    this.store = store;
+    // (no group's: an agent's id and an instance's are the home's -- a discarded agent's row taken out by places/,
+    // as application_side.py's `forget`)
+    store.declare({ name: "own_agents", owner: OWNER, statements: [SCHEMA] });
+  }
+
+  private rows(): Map<string, [string, string]> {
+    if (this.kept) return this.kept;
+    const got = new Map<string, [string, string]>();
+    const db = this.store.read();
+    if (db) {
+      try {
+        const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'own_agents'").get();
+        if (has)
+          for (const r of db.prepare("SELECT agent, app, instance FROM own_agents").all() as {
+            agent: string;
+            app: string;
+            instance: string;
+          }[])
+            got.set(r.agent, [r.app, r.instance]);
+      } finally {
+        db.close();
+      }
+    }
+    this.kept = got;
+    return got;
+  }
+
+  every(): Map<string, [string, string]> {
+    return new Map(this.rows());
+  }
+
+  of(agent: string): [string, string] | null {
+    return this.rows().get(agent) ?? null;
+  }
+
+  ofInstance(instance: string): string[] {
+    return [...this.rows()]
+      .filter(([, [, i]]) => i === instance)
+      .map(([a]) => a)
+      .sort();
+  }
+
+  /** Each agent's row put in, or (null) taken out, in one transaction; then kept so. */
+  private write(rows: Map<string, [string, string] | null>): void {
+    if (!rows.size) return;
+    const current = this.rows();
+    this.store.transaction(OWNER, ["own_agents"], (db) => {
+      for (const [agent, made] of rows) {
+        if (made === null) db.prepare("DELETE FROM own_agents WHERE agent = ?").run(agent);
+        else
+          db.prepare(
+            "INSERT INTO own_agents (agent, app, instance) VALUES (?, ?, ?) " +
+              "ON CONFLICT (agent) DO UPDATE SET app = excluded.app, instance = excluded.instance",
+          ).run(agent, made[0], made[1]);
+      }
+    });
+    for (const [agent, made] of rows) {
+      if (made === null) current.delete(agent);
+      else current.set(agent, made);
+    }
+  }
+
+  put(agent: string, app: string, instance: string): void {
+    const was = this.of(agent);
+    if (!was || was[0] !== app || was[1] !== instance) this.write(new Map([[agent, [app, instance]]]));
+  }
+
+  /** The agents `instance` was started for, `to`'s (an instance of `app`) from now on -> them. */
+  repoint(instance: string, app: string, to: string): string[] {
+    const agents = this.ofInstance(instance);
+    this.write(new Map(agents.map((a) => [a, [app, to] as [string, string]])));
+    return agents;
+  }
+
+  forget(agent: string): void {
+    if (this.of(agent) !== null) this.write(new Map([[agent, null]]));
+  }
+
+  /** The agent layer's rows from before put in for each agent this table keeps none of -> how many. */
+  takenIn(rows: Map<string, [string, string]>): number {
+    const kept = this.rows();
+    const fresh = new Map([...rows].filter(([a]) => !kept.has(a)));
+    this.write(fresh);
+    return fresh.size;
+  }
+}
+
+/** An app's agent's role as the page reads it: {"app": name, "key": instance}, as JSON (Python's json.dumps). */
+export const role = (app: string, key: string): string =>
+  `{"app": ${JSON.stringify(app)}, "key": ${JSON.stringify(key)}}`;
+
+/** (app, instance id) a role names -- given as it is, or a session's (its `role`): {"app": name, "key": id}, or an
+ * app's own older form, {"<name>": key}; null for any other. */
+export function roleOf(said: unknown): [string, string] | null {
+  if (said && typeof said === "object") said = (said as Record<string, unknown>).role;
+  let got: unknown;
+  try {
+    got = JSON.parse(typeof said === "string" && said ? said : "null");
+  } catch {
+    return null;
+  }
+  if (!got || typeof got !== "object" || Array.isArray(got)) return null;
+  const d = got as Record<string, unknown>;
+  if (typeof d.app === "string" && typeof d.key === "string") return [d.app, d.key];
+  const keys = Object.keys(d);
+  if (keys.length === 1 && typeof d[keys[0]] === "string") return [keys[0], d[keys[0]] as string];
+  return null;
+}
+
+const kindOf = (err: unknown): string => String((err as { kind?: string })?.kind ?? "");
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    t.unref?.();
+  });
+
+/** An app's messages to its agents, and agents of its own started (module doc). */
+export class Messenger {
+  private agents: AgentCalls;
+  private own: OwnAgents;
+  private places: () => AppPlaces;
+
+  constructor(agents: AgentCalls, own: OwnAgents, places: () => AppPlaces) {
+    this.agents = agents;
+    this.own = own;
+    this.places = places;
+  }
+
+  /** Whether the agent is one of the sessions started from the platform (AgentAPI's transitional `session`). */
+  private async startedHere(channel: string): Promise<boolean> {
+    try {
+      await this.agents.call("session", { agent: channel });
+      return true;
+    } catch (err) {
+      if (kindOf(err) === "not_found") return false;
+      throw err;
+    }
+  }
+
+  /** The message to the agent, in its harness's own screen; one not started here taken in first (`send`'s `group`).
+   * Refused: 404, it could not be taken in; 409 ("busy"), its terminal could not take the message now. */
+  async send(gatherer: string, channel: string, text: string, sender: string | null = null): Promise<void> {
+    const group = (await this.startedHere(channel)) ? null : gatherer;
+    try {
+      await this.agents.call("send", { agent: channel, text, sender, group, fullscreen: null });
+    } catch (err) {
+      if (group !== null && !(await this.startedHere(channel)))
+        throw new AppError(`${channel}: ${(err as Error).message}`, 404);
+      const details = (err as { details?: Record<string, unknown> }).details ?? {};
+      throw new AppError("box" in details ? NOT_AT_BOX : (err as Error).message, 409, "busy");
+    }
+  }
+
+  /** A new agent of the app's own, attached to `instance` (in one task with it), started with `text` -> its
+   * channel. */
+  async start(
+    instance: Instance,
+    text: string,
+    name: string,
+    harness: string | null,
+    model: string | null,
+    cwd: string,
+  ): Promise<string> {
+    let agent: string;
+    try {
+      agent = await startAgent(this.agents, instance.gatherer, cwd, harness, model);
+    } catch (err) {
+      throw new AppError((err as Error).message);
+    }
+    this.own.put(agent, instance.app, instance.id); // the instance's own agent
+    const places = this.places();
+    if (await places.link(instance.gatherer, instance.id, agent))
+      await places.attach(instance.gatherer, instance.id, agent, "app"); // the app and its agent: one task
+    void named(this.agents, instance.gatherer, agent, name);
+    await this.send(instance.gatherer, agent, text, instance.app);
+    return agent;
+  }
+}
+
+/** A new agent started (AgentAPI's `start`, StartSpec's defaults but those given, its permission mode "auto") -> its
+ * id. */
+export async function startAgent(
+  agents: AgentCalls,
+  group: string,
+  cwd: string,
+  harness: string | null,
+  model: string | null,
+  name: string | null = null,
+): Promise<string> {
+  const spec = {
+    group,
+    cwd,
+    harness: harness || "claude",
+    model: model ?? null,
+    name,
+    permission_mode: "auto",
+    driver: "terminal",
+    message: null,
+    role: null,
+    alone: false,
+    contributions: null,
+  };
+  const got = (await agents.call("start", { spec })) as { agent: string };
+  return got.agent;
+}
+
+/** The new actor named `said` once its gatherer has it (its first call: AgentAPI's transitional `has_calls`) -- else
+ * the list shows it by its first message. */
+export async function named(agents: AgentCalls, gatherer: string, agent: string, said: string): Promise<void> {
+  const end = Date.now() + NAME_WAIT * 1000;
+  try {
+    while (Date.now() < end && !(await agents.call("has_calls", { agent, group: gatherer })))
+      await sleep(NAME_EVERY * 1000);
+    await agents.call("rename", { agent, name: said, group: gatherer });
+  } catch {
+    // (named by its first message, then)
+  }
+}
+
+/** Each app's agent attached to its instance (module doc): of the sessions `rows` (AgentAPI's `sessions`, or a test's
+ * rows), with the apps found now. */
+export async function adoptAll(
+  rows: Record<string, unknown>[],
+  own: OwnAgents,
+  found: (app: string) => boolean,
+  places: AppPlaces,
+): Promise<void> {
+  for (const s of rows) {
+    try {
+      const sid = String(s.session_id);
+      const gatherer = String(s.gatherer);
+      let got = own.of(sid);
+      if (got !== null && !found(got[0])) {
+        // its app gone: taken over by another, if one took it
+        let now: string | null = null;
+        try {
+          now = await places.moved(gatherer, got[1]);
+        } catch {
+          now = null;
+        }
+        if (now !== null && now !== got[0]) {
+          own.put(sid, now, got[1]);
+          got = [now, got[1]];
+        }
+      }
+      if (got === null || !found(got[0])) continue;
+      const [name, key] = got;
+      await places.adopt(name, gatherer, key, (s.cwd as string) || null, sid);
+      if (!(await places.link(gatherer, key, sid))) await places.detach(gatherer, key, sid, "access"); // not its to use
+    } catch {
+      // one actor's trouble is not the others'
+    }
+  }
+}
+
+/** The session (AgentAPI's `session`) with its role as the page reads it, where an app started it -- the agent layer's
+ * own role (a coordinator's) left as it is -> it, changed in place (own_agents.py's `said`). */
+export function said(own: OwnAgents, session: Record<string, unknown>): Record<string, unknown> {
+  const got = own.of(String(session.session_id || ""));
+  if (got !== null && !session.role) session.role = role(...got);
+  return session;
+}
+
+/** A new instance of `app` and a new actor working with it (app_agents.py's `start`, as the page's "+ ⋯" menu and
+ * apps.start ask it): the instance opened in `cwd` (places/'), a new agent there (AgentAPI's `start`), recorded as the
+ * instance's own and attached to it before its harness starts, so the tool gateway gives it the app's tools at launch
+ * -- named once its group has it (`name`, else the manifest's `[agent] name`) -> {instance, session}. */
+export async function startWithAgent(
+  o: { agents: AgentCalls; own: OwnAgents; places: AppPlaces; manifest: (app: string) => Manifest },
+  app: string,
+  gatherer: string,
+  cwd: string,
+  harness: string,
+  model: string | null = null,
+  name: string | null = null,
+): Promise<{ instance: Instance; session: Record<string, unknown> }> {
+  const m = o.manifest(app);
+  if (!m.agent.offered) throw new AppError(`${m.label} has no agent of its own. Open it and put an actor in its task.`);
+  const given = cwd.trim() || ".";
+  const at = path.resolve(given.startsWith("~") ? path.join(os.homedir(), given.slice(1)) : given);
+  let where = at;
+  try {
+    where = fs.realpathSync(at);
+  } catch {
+    // (as given: none there)
+  }
+  let isDir: boolean;
+  try {
+    isDir = fs.statSync(where).isDirectory();
+  } catch {
+    isDir = false;
+  }
+  if (!isDir) throw new AppError(`no directory ${where}`);
+  const inst = await o.places.open(app, gatherer, where, {}, "user");
+  let agent: string;
+  try {
+    agent = await startAgent(o.agents, gatherer, where, harness || null, model);
+  } catch (err) {
+    await o.places.close(gatherer, inst.id, "user");
+    throw new AppError((err as Error).message);
+  }
+  o.own.put(agent, app, inst.id); // the instance's own agent
+  if (await o.places.link(gatherer, inst.id, agent)) await o.places.attach(gatherer, inst.id, agent, "user"); // one task
+  const folder = path.basename(where.replace(/\/+$/, "")) || where;
+  void named(o.agents, gatherer, agent, name || format(m.agent.name, { app: m.label, folder }));
+  const session = (await o.agents.call("session", { agent })) as Record<string, unknown>;
+  return { instance: inst, session: said(o.own, session) };
+}

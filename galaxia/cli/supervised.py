@@ -160,7 +160,13 @@ def agents_spec(home: str, env: Dict[str, str], cwd: str, live_updates: bool = T
 
 def web_spec(home: str, env: Dict[str, str], cwd: str, host: str, port: int, passed: List[str],
              command: Optional[List[str]] = None) -> dict:
+    """The web service's spec, in the test's environment `env` -- less, for a platform not in Python (`command`), what
+    would tie it to an agent's session, as the Python platform takes it out of what its apps run in (process.py's
+    `environment`: galaxia.agents.service.environment's `without_agent`): its apps are started in its own."""
     from galaxia.core import services
+    if command:
+        from galaxia.agents.service import environment
+        env = environment.without_agent(dict(env))
     return services.spec(web(home, host, port, passed, cwd, env, command), home, env, cwd)
 
 

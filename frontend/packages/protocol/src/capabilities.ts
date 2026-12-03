@@ -11,6 +11,7 @@
 //                                                             party), or null
 import { TYPED, type TypedCall } from "./definition.ts";
 import { failure } from "./errors.ts";
+import { pyType } from "./py.ts";
 
 /** An app's manifest, as far as the check reads it: app.toml's data, as its TOML parses. */
 export interface CheckedManifest {
@@ -79,8 +80,8 @@ const OF_TYPE: Readonly<Record<string, (v: unknown) => boolean>> = {
   bytes: isBytes,
   null: (v) => v === null,
 };
-const typeName = (v: unknown): string =>
-  v === null ? "null" : Array.isArray(v) ? "array" : isBytes(v) ? "bytes" : typeof v;
+/** A value's type as Python names it (type(value).__name__), as the Python check says it. */
+const typeName = (v: unknown): string => (isBytes(v) ? "bytes" : pyType(v));
 
 /** Invalid unless `args` are the call's: each required one given, none it doesn't take, each of its type. */
 export function checkArguments(name: string, call: TypedCall, args: Readonly<Record<string, unknown>>): void {

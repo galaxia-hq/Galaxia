@@ -94,9 +94,42 @@ export interface Instances {
 }
 
 /** The connections front/ hands the gate (main.ts wires them): the page's own, and a panel's -- an instance's, or an
- * agent pane's (`instance` null) -- `origin` the platform's own as the panel names this host. */
+ * agent pane's (`instance` null) -- `origin` the platform's own as the panel names this host; `here`, the panel's page
+ * on the host's own machine (it came from a loopback address). */
 export interface Sockets {
   page(transport: Transport): Connection;
   /** null: no such app to hold a panel of */
-  panel(app: string, instance: Bound | null, transport: Transport, origin: string): Connection | null;
+  panel(app: string, instance: Bound | null, transport: Transport, origin: string, here?: boolean): Connection | null;
+}
+
+/** A panel's connection as the part that follows it besides the gate sees it (apps/: what the instance's backend tells
+ * its panels, a tool its panel answers, its backend's stream of frames, a handler's call the page hands it). */
+export interface PanelLink {
+  /** its id (`conn` in its hello) */
+  readonly id: string;
+  readonly app: string;
+  /** the instance it is bound to (null: an agent pane's) */
+  readonly instance: Bound | null;
+  /** its page on the host's own machine */
+  readonly here: boolean;
+  /** it is over */
+  readonly over: boolean;
+  send(message: Record<string, unknown>): Promise<void>;
+  /** a handler's call to the panel -> its reply ({value} or {error, message}; the panel gone: "gone") */
+  ask(call: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /** a stream it answers, kept with what cancels it (null: nothing to) until `done` or cancelled */
+  stream(rid: unknown, cancel: (() => void) | null): void;
+  /** whether stream `rid` is still answered */
+  wants(rid: unknown): boolean;
+  /** stream `rid` over */
+  done(rid: unknown): void;
+}
+
+/** What follows a panel's connection besides the gate (main.ts hands it apps/'): told as it begins (its hellos
+ * exchanged) and ends, and asked first of each call -- whether it answers it itself (`ui.on_message`,
+ * `requests.stream`). */
+export interface PanelSide {
+  begin(p: PanelLink): void;
+  end(p: PanelLink): void;
+  answerHere(p: PanelLink, rid: unknown, call: string, args: Record<string, unknown>): Promise<boolean>;
 }

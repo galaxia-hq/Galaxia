@@ -18,7 +18,7 @@ const CALLS: Readonly<Record<string, string>> = {
   "home.seen": "reader",
   "apps.list": "home",
   "apps.open": "places",
-  "apps.start": "places",
+  "apps.start": "apps", // (an app opened with an agent of its own: app_agents.py's, apps/')
   "apps.close": "places",
   "apps.rename": "places",
   "apps.sleep": "places",

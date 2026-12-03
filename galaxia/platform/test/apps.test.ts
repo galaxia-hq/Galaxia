@@ -1,0 +1,340 @@
+// apps/: an app's backend as a process of its own (apps/process.ts, apps/backend.ts) -- its hello, a call each way, a
+// backend ending mid-call (the call fails "gone", the process started again after its backoff and asked again), one
+// speaking another major refused and not started again; a panel's connection as apps/ follows it (apps/panels.ts over
+// gate/connection.ts) -- a tool its panel answers, the panel hanging up before it answers (the call's error "the panel
+// went"), what its backend tells its panels, a handler the page hands a panel gone. (What the host keeps and checks:
+// apps_kept.test.ts.)
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { parseManifest as parsed, type Manifest } from "@galaxia/protocol";
+import { parse as parseToml } from "smol-toml";
+import { Backend } from "../src/apps/backend.ts";
+import { Apps } from "../src/apps/host.ts";
+import { Panels } from "../src/apps/panels.ts";
+import { AppProcess, BACKOFF, environment, Log, refusal } from "../src/apps/process.ts";
+import { encode, LineReader } from "../src/apps/wire.ts";
+import { Gate } from "../src/gate/gate.ts";
+import { panelConnection } from "../src/gate/connection.ts";
+import type { AppPlaces, Instance } from "../src/protocols/apps.ts";
+import { AppError, type Bound, type Principal, type Transport } from "../src/protocols/gate.ts";
+import { Clock } from "../src/shared/clock.ts";
+import { Home } from "../src/shared/home.ts";
+import { Store } from "../src/shared/store.ts";
+
+const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
+/** A manifest from its TOML's text. */
+const parseManifest = (text: string): Manifest => parsed(parseToml(text));
+
+/** A backend speaking the protocol by hand, over its stdin and stdout: `tool` "echo" answers its args, "die" ends the
+ * process mid-call, "home" asks the platform's data.home first and answers what it said; "panels" asks panels.count. */
+const FAKE = `
+import readline from "node:readline";
+const rl = readline.createInterface({ input: process.stdin });
+const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
+send({ hello: { protocol: process.env.FAKE_PROTOCOL || "1.5", app: "fake", library: "fake 1" } });
+const waiting = new Map();
+let next = 1;
+const text = (t) => ({ content: [{ type: "text", text: t }], isError: false });
+rl.on("line", (line) => {
+  const m = JSON.parse(line);
+  if (m.hello) { process.stderr.write("calls: " + m.hello.calls.length + "\\n"); return; }
+  if (m.reply !== undefined) { const w = waiting.get(m.reply); waiting.delete(m.reply); return w(m); }
+  if (m.call === "open") return send({ reply: m.id, value: { title: "Fake " + m.args.instance.id.slice(0, 4), data: { n: 1 } } });
+  if (m.call === "tool") {
+    const tool = m.args.tool;
+    if (tool === "die") process.exit(3);
+    if (tool === "echo") return send({ reply: m.id, value: text(JSON.stringify(m.args.args)) });
+    if (tool === "home") {
+      const id = next; next += 2;
+      waiting.set(id, (r) => send({ reply: m.id, value: text(String(r.value ?? r.message)) }));
+      return send({ id, call: "data.home", args: {} });
+    }
+  }
+  if (m.call) send({ reply: m.id, value: null });
+});
+`;
+
+let dir = "";
+before(() => {
+  dir = fs.mkdtempSync(path.join(TMP, "gx-apps-"));
+  fs.writeFileSync(path.join(dir, "fake.mjs"), FAKE);
+});
+after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const inst = (id = "0123456789abcdef", app = "fake"): Instance => ({
+  id,
+  app,
+  gatherer: "g",
+  folder: null,
+  title: "",
+  data: {},
+  name: "",
+});
+
+function fakeProcess(env: NodeJS.ProcessEnv = {}, serve?: AppProcess["serve"]): AppProcess {
+  return new AppProcess({
+    name: "fake",
+    folder: dir,
+    command: [process.execPath, path.join(dir, "fake.mjs")],
+    serve: serve ?? (async (call) => (call === "data.home" ? "/the/home" : null)),
+    calls: ["data.home", "panels.count"],
+    log: new Log(path.join(dir, "log")),
+    env: { ...process.env, ...env },
+  });
+}
+
+describe("the wire", () => {
+  it("carries a message's bytes after its line, read back cut anywhere", () => {
+    const raw = encode({ id: 2, call: "x", args: { data: new Uint8Array([1, 2, 3]), more: "é" } });
+    const r = new LineReader();
+    const got = [...raw].flatMap((b) => r.push(new Uint8Array([b])));
+    assert.equal(got.length, 1);
+    assert.deepEqual([...(got[0].args as { data: Uint8Array }).data], [1, 2, 3]);
+    assert.equal((got[0].args as { more: string }).more, "é");
+  });
+  it("refuses what is not a message of the protocol", () => {
+    assert.throws(() => new LineReader().push(new TextEncoder().encode("[1]\n")), /not a message/);
+    assert.throws(() => new LineReader().push(new TextEncoder().encode("nope\n")), /not JSON/);
+  });
+});
+
+describe("an app's backend, a process of its own", () => {
+  it("says hello, answers a tool, and calls the platform back meanwhile", async () => {
+    const p = fakeProcess();
+    const b = new Backend("fake", p, () => {
+      throw new Error("no file");
+    });
+    try {
+      await b.start();
+      assert.ok(p.pid);
+      assert.deepEqual(await b.call(inst(), "echo", { a: 1 }, { channel: null, gatherer: "g" }), {
+        content: [{ type: "text", text: '{"a":1}' }],
+        isError: false,
+      });
+      const home = await b.call(inst(), "home", {}, { channel: null, gatherer: "g" });
+      assert.deepEqual(home.content, [{ type: "text", text: "/the/home" }]);
+      const opened = await b.open(inst(), {});
+      assert.equal(opened.title, "Fake 0123");
+      assert.deepEqual(opened.data, { n: 1 });
+      const log = fs.readFileSync(path.join(dir, "log"), "utf8");
+      assert.match(log, /started: .*fake\.mjs \(pid \d+\)/);
+      assert.match(log, /connected: fake 1, protocol 1\.5/);
+      assert.match(log, /calls: 2/); // (its stderr, its log)
+    } finally {
+      await b.stop();
+    }
+  });
+
+  it("ending mid-call: the call fails, gone (502); started again after its backoff, it answers again", async () => {
+    const p = fakeProcess();
+    const b = new Backend("fake", p, () => {
+      throw new Error("no file");
+    });
+    try {
+      await b.start();
+      const first = p.pid;
+      await assert.rejects(
+        b.call(inst(), "die", {}, { channel: null, gatherer: "g" }),
+        (err: AppError) =>
+          err instanceof AppError && err.status === 502 && /fake: the other side ended/.test(err.message),
+      );
+      const began = Date.now();
+      const again = await b.call(inst(), "echo", { b: 2 }, { channel: null, gatherer: "g" });
+      assert.deepEqual(again.content, [{ type: "text", text: '{"b":2}' }]);
+      assert.ok(Date.now() - began >= BACKOFF[0] * 1000 - 100, "after its backoff");
+      assert.notEqual(p.pid, first);
+      assert.equal(p.starts, 2);
+      const log = fs.readFileSync(path.join(dir, "log"), "utf8");
+      assert.match(log, /ended: exit status 3/);
+      assert.match(log, /restarting in 1 s/);
+    } finally {
+      await b.stop();
+    }
+  });
+
+  it("another major refused, said in its log, and not started again", async () => {
+    const p = fakeProcess({ FAKE_PROTOCOL: "2.0" });
+    const b = new Backend("fake", p, () => {
+      throw new Error("no file");
+    });
+    try {
+      await assert.rejects(
+        b.start(),
+        (err: AppError) => err.status === 403 && /a different major version/.test(err.message),
+      );
+      await assert.rejects(b.start(), (err: AppError) => err.status === 403);
+      assert.equal(p.starts, 1);
+      assert.equal(
+        refusal("1.5", "2.0", "fake (its galaxia_app)", "this Galaxia"),
+        "fake (its galaxia_app) speaks Galaxia's app protocol 2.0 and this Galaxia speaks 1.5: a different major version, so they refuse each other. Update whichever is older (the platform, or the app's galaxia_app).",
+      );
+      assert.equal(refusal("1.5", "1.9", "a", "b"), null);
+    } finally {
+      await b.stop();
+    }
+  });
+
+  it("is started on Galaxia's Python with this Galaxia's galaxia_app first on its path, or its own environment", () => {
+    const env = environment("notepad", dir, "/sdk", { PYTHONPATH: "/x", PATH: "/bin" });
+    assert.equal(env.GALAXIA_APP, "notepad");
+    assert.equal(env.PYTHONUNBUFFERED, "1");
+    assert.equal(env.PYTHONPATH, `/sdk${path.delimiter}/x`);
+    const own = path.join(dir, "own");
+    fs.mkdirSync(path.join(own, ".venv", "bin"), { recursive: true });
+    fs.writeFileSync(path.join(own, ".venv", "bin", "python"), "");
+    const venv = environment("notepad", own, "/sdk", { PYTHONPATH: "/x", PATH: "/bin" });
+    assert.equal(venv.PYTHONPATH, undefined);
+    assert.equal(venv.VIRTUAL_ENV, path.join(own, ".venv"));
+    assert.equal(venv.PATH, `${path.join(own, ".venv", "bin")}${path.delimiter}/bin`);
+  });
+});
+
+// -- a host of the test's: one app (its manifest parsed here), places/ a map of instances
+
+const MANIFEST = `
+name = "fake"
+label = "Fake"
+version = "1"
+description = "a fake"
+instances = "many"
+[backend]
+command = ["node", "fake.mjs"]
+[panel]
+entry = "panel/index.html"
+[[tools]]
+name = "picked"
+description = "what its panel has picked"
+handled_by = "panel"
+[[events]]
+name = "fake.kept"
+properties = ["by"]
+[capabilities]
+notify = true
+context = true
+`;
+
+class Transported implements Transport {
+  sent: Record<string, unknown>[] = [];
+  private waiters: (() => void)[] = [];
+  send(m: Record<string, unknown>): Promise<void> {
+    this.sent.push(m);
+    for (const w of this.waiters.splice(0)) w();
+    return Promise.resolve();
+  }
+  close(): void {}
+  async next(test: (m: Record<string, unknown>) => boolean): Promise<Record<string, unknown>> {
+    for (;;) {
+      const got = this.sent.find(test);
+      if (got) return got;
+      await new Promise<void>((ok) => this.waiters.push(ok));
+    }
+  }
+}
+
+function hostOf(home: string): { host: Apps; panels: Panels; m: Manifest; instances: Map<string, Instance> } {
+  const folder = path.join(home, "fake-app");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "fake.mjs"), FAKE);
+  const m = { ...parseManifest(MANIFEST), folder } as Manifest;
+  const instances = new Map<string, Instance>();
+  const host = new Apps({
+    home: new Home(home),
+    clock: new Clock(),
+    installed: {
+      found: () => ({ apps: new Map([["fake", m]]), broken: new Map() }),
+      firstParty: () => false,
+      origin: () => "path",
+    },
+    agents: {
+      call: async () => [],
+      feed: async () => ({ cancel() {}, [Symbol.asyncIterator]: async function* () {} }) as never,
+    },
+    log: { call: async () => ({ rows: [] }), feed: async () => ({}) as never },
+    store: new Store(path.join(home, "galaxia.db")),
+    serve: async () => null,
+    callsServed: () => [],
+    origin: () => null,
+  });
+  const places: Partial<AppPlaces> = {
+    get: (id) => instances.get(id) ?? null,
+    find: async (g, id) => {
+      const i = instances.get(id);
+      if (!i || i.gatherer !== g) throw new AppError(`${id}: no such instance in ${g}`, 404);
+      return i;
+    },
+    all: () => [...instances.values()],
+    agentsOf: () => [],
+    mayUse: () => false,
+  };
+  host.places = places as AppPlaces;
+  return { host, panels: new Panels(host), m, instances };
+}
+
+describe("a panel's connection, as apps/ follows it", () => {
+  it("a tool its panel answers: asked of the panel; the panel hanging up first, the call's error says it went", async () => {
+    const home = fs.mkdtempSync(path.join(TMP, "gx-apps-home-"));
+    const { host, panels, m, instances } = hostOf(home);
+    try {
+      const i = inst();
+      instances.set(i.id, i);
+      const t = new Transported();
+      const who: Principal = {
+        name: "fake",
+        manifest: { name: "fake", label: "Fake", capabilities: {} },
+        firstParty: false,
+        instanced: true,
+        serves: null,
+      };
+      const bound: Bound = { id: i.id, app: "fake", gatherer: "g" };
+      const c = panelConnection(new Gate(), t, {
+        app: "fake",
+        who,
+        instance: bound,
+        origin: "http://127.0.0.1:1",
+        system: [],
+        side: panels,
+        here: true,
+      });
+      c.receive({ hello: { protocol: "1.5" } });
+      await t.next((x) => "hello" in x);
+      assert.equal(host.panelsOf(i), 1);
+      // what its backend tells its panels comes on its ui.on_message stream
+      c.receive({ id: 1, call: "ui.on_message", args: {} });
+      await t.next((x) => x.reply === 1 && x.stream === true);
+      host.tell(i, { hi: "there" });
+      assert.deepEqual((await t.next((x) => x.stream === 1)).item, { hi: "there" });
+      // a tool its panel answers
+      const answered = host.call("fake", i, "picked", {}, { channel: null, gatherer: "g" }, false, false, 1);
+      const asked = await t.next((x) => x.call === "panel_tool");
+      assert.deepEqual(asked.args, {
+        tool: "picked",
+        args: {},
+        caller: { channel: null, gatherer: "g", harness: null, folder: null },
+      });
+      c.receive({ reply: asked.id, value: { content: [{ type: "text", text: "the third" }] } });
+      assert.deepEqual(await answered, { content: [{ type: "text", text: "the third" }], isError: false });
+      // asked again, and the panel hangs up before it answers
+      const second = host.call("fake", i, "picked", {}, { channel: null, gatherer: "g" }, false, false, 1);
+      await t.next((x) => x.call === "panel_tool" && x.id !== asked.id);
+      c.closed();
+      assert.deepEqual(await second, { content: [{ type: "text", text: "the panel went" }], isError: true });
+      assert.equal(host.panelsOf(i), 0);
+      assert.equal(panels.opened("fake", i.id, c.id), false);
+      await assert.rejects(panels.deliver(c.id, "fake", i.id, "intent", {}), /no such panel open/);
+      // no panel open now: the call says so, once its wait is over
+      assert.deepEqual(await host.call("fake", i, "picked", {}, { channel: null, gatherer: "g" }, false, false, 0.2), {
+        content: [
+          { type: "text", text: "picked: Fake's panel answers it, and none is open: ask the user to open Fake" },
+        ],
+        isError: true,
+      });
+      assert.equal(m.name, "fake");
+    } finally {
+      await host.close();
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+});

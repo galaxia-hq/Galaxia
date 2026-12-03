@@ -20,11 +20,32 @@ export interface Req {
   client: string;
 }
 
-/** An answer to a request: its status, its headers (lower case), its body. */
+/** An answer to a request: its status, its headers (lower case), its body -- or, `stream`, a body sent piece by piece
+ * as each comes (server-sent events, a chunked body), `close()` once it is over however (the other side gone too); or,
+ * `file`, a file on disk served as it is, its ranges as asked for (Starlette's FileResponse: front/ranges.ts). */
 export interface Res {
   status: number;
   headers: Record<string, string>;
   body: Buffer;
+  stream?: { pieces: AsyncIterable<Uint8Array>; close?: () => void };
+  file?: { path: string; mediaType: string; filename: string | null; disposition: "inline" | "attachment" };
+}
+
+/** A request to an app's backend's routes, on its own origin (/api/<path>, any method), as front/ hands it to apps/:
+ * its own-origin checks made (front/'s), its body read. */
+export interface AppApiRequest {
+  app: string;
+  method: string;
+  /** what follows /api/ (its path %-decoded) */
+  path: string;
+  /** the query as it came (undecoded) */
+  query: string;
+  headers: Record<string, string>;
+  body: Buffer;
+  /** the address it came from */
+  client: string;
+  /** the platform's own port (its answers framed by its page) */
+  port: number;
 }
 
 export type Handler = (req: Req) => Res | Promise<Res>;

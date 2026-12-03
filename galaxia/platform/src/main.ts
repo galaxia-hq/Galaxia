@@ -7,8 +7,9 @@
 // desktop link), gate/ (every call checked once and handed to its part), link/ (the agent service and the log service);
 // step 15.3: places/ (titles, folders, coordinators' scopes, tasks, the agent layer's asking) and reader/ (saved, seen,
 // hidden, avatars); step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests
-// to install). The other parts' calls and routes answer "not here yet" (shared/phases.ts); what the installer's catalog
-// shows that apps/ keeps is read, until it is here, by `standingIn` below.
+// to install); step 15.5: apps/ (the apps' backends, their events, notices, schedules, settings, contributions, own
+// agents, native views, the control routes). The other parts' calls and routes answer "not here yet"
+// (shared/phases.ts).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -29,24 +30,27 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { checkedOf, settingValue } from "@galaxia/protocol";
-import { parse as parseToml } from "smol-toml";
+import { checkedOf } from "@galaxia/protocol";
+import { answers as appAnswers } from "./apps/calls.ts";
+import { addControlRoutes } from "./apps/control.ts";
+import { Apps } from "./apps/host.ts";
+import { adoptAll } from "./apps/own_agents.ts";
+import { Panels } from "./apps/panels.ts";
+import { addRoutes as addAppRoutes, appApi } from "./apps/routes.ts";
+import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
 import { Front } from "./front/server.ts";
-import { Gate, systemOf } from "./gate/gate.ts";
+import { backendCalls, Gate, systemOf } from "./gate/gate.ts";
 import { pageConnection, panelConnection } from "./gate/connection.ts";
 import { Installer } from "./installer/installer.ts";
 import { AgentLink } from "./link/agents.ts";
 import { LogLink } from "./link/log.ts";
 import { Places } from "./places/places.ts";
-import type { Principal, Sockets } from "./protocols/gate.ts";
-import type { CatalogParts } from "./protocols/installer.ts";
-import type { AgentCalls } from "./protocols/link.ts";
+import { AppError, type Principal, type Sockets } from "./protocols/gate.ts";
 import { Reader } from "./reader/reader.ts";
 import { built, rootFrom } from "./shared/built.ts";
 import { Changes } from "./shared/changes.ts";
 import { Clock, CLOCK_ENV } from "./shared/clock.ts";
 import { Home, homeFolder } from "./shared/home.ts";
-import { notHereYet } from "./shared/phases.ts";
 import { Store } from "./shared/store.ts";
 
 const LIFELINE = "GALAXIA_SUPERVISOR_PID";
@@ -74,6 +78,7 @@ export async function build(o: {
   const gate = new Gate();
   const agents = new AgentLink({ home, say: o.say });
   const log = new LogLink(home);
+  let apps: Apps | null = null; // (built below, on what the installer found)
   const installer = new Installer({
     home: home.folder,
     built: at,
@@ -81,12 +86,27 @@ export async function build(o: {
     changes,
     agents,
     parts: {
-      ...standingIn(home, agents),
       onTask: (m): string => places.policy.of(m), // places/' rule
       onTaskAllowed: (m, value): boolean => places.policy.allowed(m, value),
       open: (): Promise<Record<string, Record<string, number>>> => places.windows(),
+      failed: (name) => apps?.hosted(name)?.failed ?? null, // apps/': its backend's failure, the reader's choices
+      opensWithAgent: (m) => (apps ? apps.settings.opensWithAgent(m) : false),
+      settingsOf: async (m) => {
+        const values = apps ? await apps.settings.valuesOf(m, config) : {};
+        return m.settings.map((x) => ({
+          name: x.name,
+          label: x.label,
+          type: x.type,
+          default: x.default,
+          description: x.description,
+          choices: [...x.choices],
+          value: x.name in values ? values[x.name] : x.default,
+        }));
+      },
+      tellAgent: async (group, channel, text, record) => apps?.tellAgent(group, channel, text, record),
     },
   });
+  const config = async () => (await agents.call("config", {})) as Record<string, unknown>;
   gate.answer("installer", installer.answers());
   const reader = new Reader({
     store,
@@ -94,6 +114,28 @@ export async function build(o: {
     avatars: path.join(at.static, "avatars"),
     agents,
     now: () => clock.now(),
+  });
+  // apps/: the apps' backends and what they keep -- each backend's calls served by the gate as its app's
+  let front: Front | null = null;
+  apps = new Apps({
+    home,
+    clock,
+    installed: installer,
+    agents,
+    log,
+    store,
+    serve: (app, call, args, seat, signal) => {
+      const who = principal(app, true);
+      if (!who) return Promise.reject(new AppError(`${app}: no such app`, 404));
+      return gate.serve(who, call, args, { side: "backend", backendSeat: seat, signal });
+    },
+    callsServed: (app) => {
+      const who = principal(app, true);
+      return backendCalls(who ? systemOf(who.manifest, who.firstParty) : []);
+    },
+    origin: (app) => (front ? front.origin(app) : null),
+    sdk: at.sdk ?? null,
+    say: o.say,
   });
   const places = new Places({
     store,
@@ -103,8 +145,10 @@ export async function build(o: {
     installed: installer,
     settingsFile: home.settingsFile,
     now: () => clock.now(),
+    apps, // what runs for an instance, its records, its own agents: apps/'
   });
   gate.instances = places.instanceAnswers.gateInstances(); // the instance a call names: places/'s
+  apps.places = places.instanceAnswers.appPlaces(); // where instances are, who may use them: places/'
   const principal = (app: string, instanced: boolean): Principal | null => {
     const m = installer.found().apps.get(app);
     if (!m) return null;
@@ -117,9 +161,14 @@ export async function build(o: {
       serves: null,
     };
   };
+  const panels = new Panels(apps);
+  gate.answer("apps", appAnswers(apps, panels, agents, home.folder));
+  apps.told = (group) => void changes.ring(group, "list"); // the home read again: an app's notifications, its word
+  apps.appsChanged = () => void changes.ring(null, "list");
+  changes.listen((c) => apps.rung(c.group)); // its subscriptions read again, on every change rung (the hub's listener)
   const sockets: Sockets = {
     page: (t) => pageConnection(gate, t),
-    panel: (app, instance, t, origin) => {
+    panel: (app, instance, t, origin, here) => {
       const who = principal(app, instance !== null);
       if (!who) return null;
       return panelConnection(gate, t, {
@@ -128,10 +177,12 @@ export async function build(o: {
         instance,
         origin,
         system: systemOf(who.manifest, who.firstParty),
+        side: panels,
+        here,
       });
     },
   };
-  const front = new Front({
+  front = new Front({
     host: o.host,
     port: o.port,
     home,
@@ -140,11 +191,28 @@ export async function build(o: {
     sockets,
     instances: gate.instances,
     testControl: o.testControl,
+    appApi: appApi(apps, panels),
+    native: (send) => {
+      // the desktop app's link handed to the apps that ask `native_view`, once their backends are up
+      let take: ((text: string | null) => void) | null = null;
+      const held: (string | null)[] = [];
+      void apps.nativeLink(send).then((t) => {
+        take = t;
+        for (const m of held.splice(0)) t(m);
+      });
+      return (text) => (take ? take(text) : void held.push(text));
+    },
   });
+
   reader.register(gate, front, agents);
   places.register(gate, front, agents);
   installer.routes(front);
-  installer.follow(() => void front.listenApps(installer.found().apps.keys())); // (an app installed: its port)
+  installer.follow(() => {
+    void front.listenApps(installer.found().apps.keys()); // (an app installed: its port)
+    apps.find(); // (its backend stopped where it is gone or changed)
+  });
+  addAppRoutes(front, apps, panels, agents, clock);
+  if (o.testControl) addControlRoutes(front, apps, home);
   return {
     home,
     at,
@@ -155,9 +223,81 @@ export async function build(o: {
     gate,
     agents,
     log,
+    apps,
+    panels,
     front,
     reader,
     places,
+  };
+}
+
+/** The apps' backends started with the platform (server.py's STARTED_WITH: Chat's, the Monitor's), so the first pane
+ * after a restart waits for no process to start; each one's failure said, then started on first need. */
+export const STARTED_WITH: readonly [string, string][] = [
+  ["chat", "Chat"],
+  ["monitor", "the Monitor"],
+];
+
+/** What the platform does as it starts (server.py): the log service's feed followed (each commit's group told on the
+ * bus: what an app's subscriptions read again: hub.py's LogChanges); and, with live updates, Chat's and the Monitor's
+ * backends started, each app's actors from before it was an app attached to it (own_agents.ts's `adoptAll`), the
+ * apps' [[schedules]] run as they come due. -> what stops it. */
+function liveStart(parts: Awaited<ReturnType<typeof build>>, say: (line: string) => void, live: boolean): () => void {
+  let following = true;
+  let feed: { cancel(): void } | null = null;
+  void (async () => {
+    let lost = false;
+    while (following) {
+      try {
+        const f = await parts.log.feed("follow", {});
+        feed = f;
+        if (lost) parts.changes.ring(null, "log");
+        lost = false;
+        for await (const c of f as AsyncIterable<Record<string, unknown>>) {
+          if (["rows", "revived", "withdrawn"].includes(String(c.kind))) {
+            const tag = c.tag && typeof c.tag === "object" ? (c.tag as Record<string, unknown>) : {};
+            parts.changes.ring(typeof tag.gatherer === "string" ? tag.gatherer : null, "log");
+          }
+        }
+      } catch (err) {
+        if (!lost && following)
+          say(`platform: the log service's feed ended (${(err as Error).message}): followed again as it answers`);
+        lost = true;
+      }
+      if (following) await new Promise((r) => setTimeout(r, 1000));
+    }
+  })();
+  if (!live)
+    return () => {
+      following = false;
+      feed?.cancel();
+    };
+  void (async () => {
+    for (const [name, label] of STARTED_WITH) {
+      try {
+        if (parts.apps.hosted(name)) await parts.apps.backend(name);
+      } catch (err) {
+        say(`platform: ${label}'s backend not started with the platform (${(err as Error).message})`);
+      }
+    }
+  })();
+  void (async () => {
+    try {
+      const rows = (await parts.agents.call("sessions", {})) as Record<string, unknown>[];
+      await adoptAll(rows, parts.apps.ownAgents, (app) => parts.apps.hosted(app) !== null, parts.apps.places);
+    } catch {
+      // (none adopted now: each attached as its app is next opened)
+    }
+  })();
+  const schedules = new Schedules({
+    host: scheduleHostOf(parts.apps),
+    file: parts.home.schedulesFile,
+    clock: () => parts.clock.now(),
+  }).start();
+  return () => {
+    following = false;
+    feed?.cancel();
+    schedules.close();
   };
 }
 
@@ -232,6 +372,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     parts.agents.close();
     return 1;
   }
+  const stopLive = liveStart(parts, say, live);
   let addressFile: string | null = null;
   if (live) {
     await parts.agents.serveAt(url).catch((err: Error) => say(`platform: serve_at: ${err.message}`));
@@ -242,8 +383,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     if (stopping) return;
     stopping = true;
     if (addressFile) parts.home.forgetAddress(addressFile, url);
+    stopLive();
     await Promise.race([parts.front.close(), new Promise((ok) => setTimeout(ok, 2000))]);
     parts.reader.rest.close();
+    await Promise.race([parts.apps.close(), new Promise((ok) => setTimeout(ok, 20_000))]); // its backends stopped, its writes written
     parts.agents.close();
     parts.log.close();
     process.exit(0);
@@ -264,82 +407,6 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   if (a["first-run"]) parts.installer.startFirstRun(); // (the index's defaults, in the background)
   if (a.open) say(`galaxia: open ${url}/ yourself (--open is not here yet in the TypeScript platform)`);
   return -1; // serving: the process goes on until stopped
-}
-
-/** What the installer's catalog shows that apps/ (step 15.5) keeps, until it is here: its rules read only, as the
- * Python server's app_settings.py reads <home>/app_settings.json -- none of its writes (a setting's first value taken
- * from config.toml is shown, not kept); no backend runs yet, so none failed; an answer to an agent's request is not
- * told in its conversation (its `galaxia apps` reads it). Each replaced by its part's as it lands; what adding an app
- * to a task does, what it may be given, and the instances open are places/' already (main's `onTask`, `onTaskAllowed`,
- * `open`). */
-function standingIn(home: Home, agents: AgentCalls): Omit<CatalogParts, "onTask" | "onTaskAllowed" | "open"> {
-  const chosen = (): Record<string, Record<string, unknown>> => {
-    try {
-      const got: unknown = JSON.parse(fs.readFileSync(home.settingsFile, "utf8"));
-      if (!got || typeof got !== "object" || Array.isArray(got)) return {};
-      return Object.fromEntries(
-        Object.entries(got).filter(([, v]) => v && typeof v === "object" && !Array.isArray(v)),
-      ) as Record<string, Record<string, unknown>>;
-    } catch {
-      return {};
-    }
-  };
-  const config = async (key: string): Promise<unknown> => {
-    const dot = key.indexOf("."); // (key.partition("."))
-    const [section, name] = dot < 0 ? [key, ""] : [key.slice(0, dot), key.slice(dot + 1)];
-    try {
-      const text = String(((await agents.call("config")) as Record<string, unknown>)?.text || "");
-      const got = (parseToml(text) as Record<string, unknown>)[section];
-      return got && typeof got === "object" && !Array.isArray(got) ? (got as Record<string, unknown>)[name] : undefined;
-    } catch {
-      return undefined;
-    }
-  };
-  return {
-    failed: () => null,
-    opensWithAgent: (m) => {
-      if (!m.agent.offered) return false;
-      const agent = chosen()[m.name]?.agent;
-      return typeof agent === "boolean" ? agent : true;
-    },
-    settingsOf: async (m) => {
-      const kept = chosen()[m.name]?.settings;
-      const values: Record<string, unknown> = {};
-      for (const x of m.settings) {
-        if (kept && typeof kept === "object" && !Array.isArray(kept) && Object.hasOwn(kept, x.name)) {
-          try {
-            values[x.name] = settingValue(x, (kept as Record<string, unknown>)[x.name]);
-            continue;
-          } catch {
-            // (a value its newer version no longer takes: its default)
-          }
-        } else if (x.from_config) {
-          try {
-            const got = await config(x.from_config);
-            if (got !== undefined && got !== null) {
-              values[x.name] = settingValue(x, got);
-              continue;
-            }
-          } catch {
-            // (its default)
-          }
-        }
-        values[x.name] = x.default;
-      }
-      return m.settings.map((x) => ({
-        name: x.name,
-        label: x.label,
-        type: x.type,
-        default: x.default,
-        description: x.description,
-        choices: [...x.choices],
-        value: x.name in values ? values[x.name] : x.default,
-      }));
-    },
-    tellAgent: async () => {
-      throw new Error(notHereYet("an agent told", "apps"));
-    },
-  };
 }
 
 /** Stopped, as a SIGTERM stops it, once its parent is no longer the supervisor that started it (galaxia/core/

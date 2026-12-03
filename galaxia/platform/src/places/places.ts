@@ -45,7 +45,6 @@ import { OfGroups } from "./folders/of_groups.ts";
 import type { OwnAgents } from "./host.ts";
 import { Instances } from "./instances.ts";
 import { Lock } from "./lock.ts";
-import { noApps } from "./no_apps.ts";
 import { Answers as InstanceAnswers } from "./open.ts";
 import { TaskLinks } from "./task_links.ts";
 import { Tasks } from "./tasks.ts";
@@ -86,6 +85,8 @@ export class Places implements Offered {
     installed: InstalledApps;
     settingsFile: string;
     now: () => number;
+    /** apps/' Host: what runs for an instance, its records, its own agents */
+    apps: AppsHost;
     own?: OwnAgents;
   }) {
     this.changesBus = o.changes;
@@ -102,7 +103,7 @@ export class Places implements Offered {
     this.groups = new Groups(this.agents, this.kept, this.inGroups, this.ofGroups, this.over);
     this.whole = new Whole(new Lock());
     this.policy = new AppPolicy(o.settingsFile);
-    this.instances = new Instances(o.store, this.agents, noApps(o.installed, o.store, this.policy), {
+    this.instances = new Instances(o.store, this.agents, o.apps, {
       loaded: (g) => this.links.onLoad(g),
       changed: (g) => this.access.settle(g),
       told: (g) => this.changesBus.ring(g, "list"),
@@ -179,11 +180,6 @@ export class Places implements Offered {
       policy: this.policy,
       now: o.now,
     });
-  }
-
-  /** apps/' Host in place of `noApps` (main.ts, once apps/ is built): its backends, its records, its own agents. */
-  useApps(apps: AppsHost): void {
-    this.instances.apps = apps;
   }
 
   /** Every open page's list told to read the home again (the Python server's lists_changed). */

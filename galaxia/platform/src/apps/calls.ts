@@ -1,0 +1,244 @@
+// The calls of the apps' contract apps/ answers (application_layer/server/apps/calls.py's table, its apps/ rows;
+// apps/layout.py's apps.watch and apps.handle; apps/notifications.py's notify.settle), each registered with the gate
+// (gate/owners.ts names apps/ their part), which checks every call first -- the one capability check -- and hands each
+// the instance it is bound to:
+//
+//   events.read, events.subscribe, events.insert     the host's read (its writes flushed first), a subscription's
+//                                                    events as they are stored, an app's events put in
+//   tools.call                                       one of the app's own tools, by the user from its panel or its
+//                                                    backend (the caller's panel named, where a panel made it)
+//   notices.send, notices.clear                      a notification to the user; one of its own cleared
+//   panels.tell, panels.count                        a message to the instance's open panels; how many are open
+//   data.folder, data.home                           the app's own folder of the home (made); the home's folder
+//   settings.get                                     the app's settings, as the user set them (settings.ts)
+//   badges.set, status.set                           (1.4) a badge on an agent attached -- or, the app asking `actors`,
+//                                                    any of its group's -- a status item's text (contributions.ts)
+//   contributions.watch, commands.run                (system tier) what the apps found contribute, as it changes; a
+//                                                    command the user picked run by its app's backend, once its target
+//                                                    is of its point's shape and its app offers it there
+//   apps.start                                       (system tier) an app opened with an agent of its own: a new
+//                                                    instance in `cwd` and a new actor there attached to it
+//                                                    (own_agents.ts's `startWithAgent`) -> {instance, session}
+//   apps.choose                                      (system tier) the user's choices of an app -- agent, on_task,
+//                                                    settings -- each checked before any is kept (routes.ts's
+//                                                    `choose`, as POST /api/apps/settings)
+//   notify.settle                                    (system tier) a notification dismissed by the user
+//   apps.watch                                       (system tier) the instance's word as the host tells its panels --
+//                                                    {name, attached} first and as it changes, {closed: by} last as it
+//                                                    is closed: told as the host tells it, not after a read of the
+//                                                    whole home, and saying who closed it ("group": a merge's)
+//   apps.handle                                      (system tier) a handler's call -- intent, link, notice_opened,
+//                                                    drop -- handed to one of the instance's panels -> {value}: a
+//                                                    drop's, whether the panel took it, else none
+//
+// Every refusal is an AppError with its status.
+import { commandOf, offers, targetOf, type GalaxiaError } from "@galaxia/protocol";
+import { instanceDict, type Instance } from "../protocols/apps.ts";
+import { AppError, Streamed, type Answer, type Bound, type CallContext } from "../protocols/gate.ts";
+import type { AgentCalls } from "../protocols/link.ts";
+import type { Apps } from "./host.ts";
+import type { Panels } from "./panels.ts";
+import { startWithAgent } from "./own_agents.ts";
+import { EMPTY } from "./queue.ts";
+import { choose } from "./routes.ts";
+
+export const TELL_WAIT = 1; // seconds a wait on the instance's word lasts, its cancel looked at between
+
+/** The instance a call is bound to, as places/ holds it (all of it: its name, title and data). */
+export function full(host: Apps, b: Bound | null): Instance {
+  if (!b) throw new AppError("which instance: {id, gatherer}", 400);
+  return (
+    host.places.get(b.id) ?? {
+      id: b.id,
+      app: b.app,
+      gatherer: b.gatherer,
+      folder: b.folder ?? null,
+      title: "",
+      data: {},
+      name: "",
+    }
+  );
+}
+
+/** The group's agents' channels as the home lists them (calls.py's `_summaries`): the agent layer's home's. */
+async function groupChannels(agents: AgentCalls, group: string): Promise<Set<string>> {
+  try {
+    const home = (await agents.call("home_agents", {})) as {
+      gatherers?: { name?: string; agents?: { channel?: string }[] }[];
+    };
+    const g = (home.gatherers ?? []).find((x) => x.name === group);
+    return new Set((g?.agents ?? []).map((a) => a.channel).filter((c): c is string => !!c));
+  } catch {
+    return new Set();
+  }
+}
+
+/** Each call's answer (module doc), registered with the gate by main.ts. */
+export function answers(host: Apps, panels: Panels, agents: AgentCalls, homeFolder: string): Record<string, Answer> {
+  const app = (c: CallContext) => c.who.name;
+  const config = async () => (await agents.call("config", {})) as Record<string, unknown>;
+  const str = (v: unknown) => String(v);
+  return {
+    "events.read": async (c, a) => {
+      await host.flush(); // what it inserted, readable
+      return host.read(
+        app(c),
+        full(host, c.instance),
+        (a.types as unknown[]).map(str),
+        Number(a.after || 0),
+        (a.channel as string | undefined) ?? null,
+        Number(a.limit || 500),
+      );
+    },
+    "events.subscribe": async (c, a) => {
+      const [sub, leave] = await host.subscribe(
+        app(c),
+        full(host, c.instance),
+        (a.types as unknown[]).map(str),
+        Number(a.after || 0),
+        false,
+        (a.channel as string | undefined) ?? null,
+      );
+      async function* items() {
+        try {
+          while (!c.signal.aborted) {
+            const got = await sub.queue.take(1000);
+            if (got === EMPTY) continue;
+            if (got === null || got[0] === "end") return;
+            if (got[0] === "event") yield got[1];
+          }
+        } finally {
+          leave();
+        }
+      }
+      return new Streamed(items(), () => sub.queue.put(["end", null]));
+    },
+    "events.insert": async (c, a) => {
+      await host.insert(app(c), full(host, c.instance), a.events, (a.channel as string | undefined) ?? null);
+      return null;
+    },
+    "tools.call": async (c, a) => {
+      const inst = full(host, c.instance);
+      const args =
+        a.args && typeof a.args === "object" && !Array.isArray(a.args) ? (a.args as Record<string, unknown>) : {};
+      return host.call(app(c), inst, str(a.tool), args, { channel: null, gatherer: inst.gatherer, panel: c.panel });
+    },
+    "notices.send": (c, a) =>
+      host.notify(
+        app(c),
+        full(host, c.instance),
+        a.title,
+        a.text || "",
+        a.key ?? null,
+        a.show === undefined || a.show === null ? ["ag"] : a.show,
+        a.where ?? null,
+      ),
+    "notices.clear": async (c, a) => {
+      const inst = full(host, c.instance);
+      await host.settleNotice(inst.gatherer, inst.id, a.which, "app", app(c));
+      return null;
+    },
+    "panels.tell": (c, a) => {
+      host.tell(full(host, c.instance), a.message);
+      return null;
+    },
+    "panels.count": (c) => host.panelsOf(full(host, c.instance)),
+    "data.folder": (c) => host.dataFolder(app(c)),
+    "data.home": () => homeFolder,
+    "settings.get": (c) =>
+      host.settings.valuesOf(
+        host.need(app(c)).manifest,
+        async () => (await agents.call("config", {})) as Record<string, unknown>,
+      ),
+    "badges.set": async (c, a) => {
+      const inst = full(host, c.instance);
+      const channel = str(a.channel);
+      if (
+        !host.places.agentsOf(inst.id).includes(channel) &&
+        !(await groupChannels(agents, inst.gatherer)).has(channel)
+      )
+        throw new AppError(`${channel}: no agent of ${inst.gatherer}`, 404);
+      host.contributions.setBadge(
+        app(c),
+        inst,
+        str(a.badge),
+        channel,
+        a.value ? str(a.value) : "",
+        a.tip ? str(a.tip) : "",
+      );
+      return null;
+    },
+    "status.set": (c, a) => {
+      host.contributions.setStatus(app(c), str(a.item), a.text ? str(a.text) : "", a.tip ? str(a.tip) : "");
+      return null;
+    },
+    "contributions.watch": (c) => new Streamed(host.contributions.watch(c.signal), () => host.contributions.wake()),
+    "commands.run": async (_c, a) => {
+      const name = str(a.command);
+      const target = a.target as Record<string, unknown>;
+      const m = host.need(str(a.app)).manifest; // (404: no such app)
+      const point = str((target && target.point) || "");
+      let given: Record<string, unknown>;
+      try {
+        given = targetOf(point, target);
+      } catch (err) {
+        throw new AppError((err as GalaxiaError).message, 400);
+      }
+      if (!offers(m, name, point))
+        throw new AppError(`${name}: not a command ${m.label} offers at ${point}`, commandOf(m, name) ? 403 : 404);
+      if (point === "status" && !m.status.some((x) => x.name === given.item && x.command === name))
+        throw new AppError(`${String(given.item)}: not a status item of ${m.label}'s running ${name}`, 403);
+      return (await host.backend(m.name)).command(name, given);
+    },
+    "apps.start": async (_c, a) => {
+      const got = await startWithAgent(
+        { agents, own: host.ownAgents, places: host.places, manifest: (name) => host.need(name).manifest },
+        str(a.app),
+        str(a.group),
+        a.cwd ? str(a.cwd) : "",
+        a.harness ? str(a.harness) : "",
+        a.model ? str(a.model) : null,
+      );
+      return { instance: instanceDict(got.instance), session: got.session };
+    },
+    "apps.choose": (_c, a) =>
+      choose(host, panels, config, str(a.app), Object.fromEntries(Object.entries(a).filter(([k]) => k !== "app"))),
+    "notify.settle": async (_c, a) => {
+      await host.settleNotice(str(a.group), str(a.id), a.which, "user");
+      return null;
+    },
+    "apps.watch": async (c, a) => {
+      const inst = await host.places.find(str(a.group), str(a.id));
+      const [sub, leave] = await host.subscribe(inst.app, inst, [], 0, true);
+      async function* items() {
+        try {
+          yield { name: inst.name, attached: host.places.agentsOf(inst.id) };
+          while (!c.signal.aborted) {
+            const got = await sub.queue.take(TELL_WAIT * 1000);
+            if (got === EMPTY) continue;
+            if (got === null) return;
+            const [name, value] = got;
+            const v = value as Record<string, unknown>;
+            if (name !== "message" || !v || typeof v !== "object" || v.ag !== "instance") continue;
+            const word = Object.fromEntries(Object.entries(v).filter(([k]) => k !== "ag"));
+            if (word.closed) {
+              yield { closed: word.closed };
+              return;
+            }
+            yield { name: word.name || "", attached: Array.isArray(word.attached) ? [...word.attached] : [] };
+          }
+        } finally {
+          leave();
+        }
+      }
+      return new Streamed(items(), () => sub.queue.put(null));
+    },
+    "apps.handle": async (_c, a) => {
+      const inst = await host.places.find(str(a.group), str(a.id));
+      const args =
+        a.args && typeof a.args === "object" && !Array.isArray(a.args) ? (a.args as Record<string, unknown>) : {};
+      const got = await panels.deliver(str(a.panel), inst.app, inst.id, str(a.handler), args);
+      return str(a.handler) === "drop" ? { value: got } : {};
+    },
+  };
+}
