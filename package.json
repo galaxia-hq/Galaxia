@@ -30,7 +30,7 @@
     "themes": []
   },
   "scripts": {
-    "lint": "eslint frontend apps && node --test frontend/lint/imports.test.mjs",
+    "lint": "eslint frontend apps galaxia/platform && node --test frontend/lint/imports.test.mjs",
     "lint:panels": "node application_layer/testing/lint_panels.mjs --kit --apps-in tests/apps --apps-in tests/platform_apps --apps-in tests/first_party_apps",
     "test:build": "node --test build.test.mjs"
   },

@@ -6,7 +6,8 @@
 # Notifications', Groups', the Launcher's, the Sidebar's) and the TypeScript backends (Chat's, the Monitor's) of apps
 # Galaxia ships (apps/), built with the page (build.mjs); tests/apps/memo the test app of the backends' SDK
 # (@galaxia/app); frontend/packages/turns an agent's turns made of its events, which Chat's and the Monitor's backends
-# use. The package.json beside this holds the tools they share and the scripts CI runs.
+# use; galaxia/platform the platform in TypeScript (DESIGN.md, "Step 15"), its bundle built with the page. The
+# package.json beside this holds the tools they share and the scripts CI runs.
 packages:
   - frontend/compositor
   - frontend/desktop
@@ -21,6 +22,7 @@ packages:
   - apps/groups/panel
   - apps/sidebar/panel
   - tests/apps/memo
+  - galaxia/platform
 
 # A project's peers are not installed for it: the root's package.json is also the pi extension's manifest (ag's), whose
 # peer, pi itself, is pi's to give it -- not the workspace's to install. Every package names what it needs.

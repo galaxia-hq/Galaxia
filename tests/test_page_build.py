@@ -233,6 +233,12 @@ class SameRulesTest(Base):
         out = os.path.join(backend, "dist", "backend.mjs")
         self.write(out, "")
         os.utime(out, (time.time() + 60, time.time() + 60))
+        state()                                                          # no TypeScript platform (none asked)
+        self.write(os.path.join(self.root, "galaxia", "platform", "package.json"), "{}")
+        state()                                                          # its package: not built
+        bundle = os.path.join(self.root, "galaxia", "platform", "dist", "platform.mjs")
+        self.write(bundle, "")
+        os.utime(bundle, (time.time() + 60, time.time() + 60))
         state()                                                          # built
         installed = os.path.join(self.root, "frontend", "packages", "ui", "node_modules", "x.js")
         self.write(installed, "")
@@ -242,7 +248,7 @@ class SameRulesTest(Base):
         state()                                                          # older than its source
         os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))
         state()                                                          # outside a checkout
-        self.assertEqual(len(set(states)), 6, states)
+        self.assertEqual(len(set(states)), 7, states)
 
 
 class BuildTest(Base):

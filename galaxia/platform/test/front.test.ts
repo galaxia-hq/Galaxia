@@ -1,0 +1,273 @@
+// front/ over real HTTP and WebSockets (front/server.ts), on built files of the test's own: the page with its vendored
+// scripts inside it, its files' types and caching, the own-page rules as a browser meets them (a body too large: its
+// connection closed), the routes a part registers before those not here yet, each app's origin (its panel's files
+// framed, the kit, a write from elsewhere refused, its backend not here yet), and the sockets' handshakes -- the
+// page's from its own origin alone, an agent pane's panel's from its app's origin, the desktop link with the home's
+// token alone.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { WebSocket } from "ws";
+import { appToken } from "../src/front/desktop.ts";
+import { Front } from "../src/front/server.ts";
+import { Gate } from "../src/gate/gate.ts";
+import { pageConnection, panelConnection } from "../src/gate/connection.ts";
+import type { Manifest } from "@galaxia/protocol";
+import type { Found, InstalledApps } from "../src/protocols/installer.ts";
+import { Home } from "../src/shared/home.ts";
+import { answer } from "../src/shared/http.ts";
+
+const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "gxf-"));
+const write = (rel: string, text: string) => {
+  fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
+  fs.writeFileSync(path.join(tmp, rel), text);
+};
+write("static/index.html", "<!doctype html><html><head><!--VENDOR--></head></html>");
+for (const n of ["marked.min.js", "purify.min.js", "xterm.js", "addon-fit.js", "addon-webgl.js"])
+  write(`static/vendor/${n}`, `/* ${n} */ var s = "</script>";`);
+write("static/vendor/xterm.css", ".x{}");
+write("static/manifest.webmanifest", '{"id": "/"}');
+write("static/avatars/robots/ada.svg", '<svg><circle cx="32" cy="32" r="32" fill="red"/><g/></svg>');
+write("kit/galaxia.js", "/* The panel kit */");
+write("apps/pane/panel/index.html", "<!doctype html><p>pane</p>");
+write("apps/pane/panel/a.css", "p{}");
+write("apps/pane/secret.txt", "not the panel's");
+
+const pane = {
+  name: "pane",
+  label: "Pane",
+  folder: path.join(tmp, "apps", "pane"),
+  slot: "agent",
+  mark: null,
+  capabilities: { chat: true },
+  panel: "panel/index.html",
+} as unknown as Manifest;
+const installed: InstalledApps = {
+  found: (): Found => ({ apps: new Map([["pane", pane]]), broken: new Map() }),
+  firstParty: () => true,
+  origin: () => "galaxia",
+};
+
+let front: Front;
+let base = "";
+before(async () => {
+  const gate = new Gate();
+  gate.answer("agents", { "agents.harnesses": () => [] });
+  const home = new Home(path.join(tmp, "home"));
+  front = new Front({
+    host: "127.0.0.1",
+    port: 0,
+    home,
+    built: {
+      root: tmp,
+      static: path.join(tmp, "static"),
+      index: path.join(tmp, "static", "index.html"),
+      kit: path.join(tmp, "kit"),
+      shipped: path.join(tmp, "apps"),
+    },
+    installed,
+    sockets: {
+      page: (t) => pageConnection(gate, t),
+      panel: (app, instance, t, origin) =>
+        panelConnection(gate, t, {
+          app,
+          who: {
+            name: app,
+            manifest: { name: app, label: "Pane", capabilities: { chat: true } },
+            firstParty: true,
+            instanced: false,
+            serves: null,
+          },
+          instance,
+          origin,
+          system: ["chat"],
+        }),
+    },
+    instances: gate.instances,
+  });
+  front.add("POST", "/api/echo", (req) => answer({ got: JSON.parse(req.body.toString()) }), "test");
+  base = await front.start();
+});
+after(async () => {
+  await front.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+function ask(method: string, url: string, body?: string, headers: Record<string, string> = {}, port?: number) {
+  const u = url.startsWith("//") ? Object.assign(new URL(base), { pathname: url }) : new URL(url, base);
+  return new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }>((resolve, reject) => {
+    const r = http.request(
+      {
+        host: "127.0.0.1",
+        port: port ?? Number(u.port),
+        path: u.pathname + u.search,
+        method,
+        headers: { host: `127.0.0.1:${port ?? u.port}`, ...headers },
+      },
+      (res) => {
+        let text = "";
+        res.on("data", (c) => (text += c));
+        res.on("end", () => resolve({ status: res.statusCode as number, headers: res.headers, body: text }));
+      },
+    );
+    r.on("error", reject);
+    r.end(body);
+  });
+}
+
+describe("the platform's own origin", () => {
+  it("serves the page, its scripts inside it, and its files with their types", async () => {
+    const page = await ask("GET", "/");
+    assert.equal(page.status, 200);
+    assert.equal(page.headers["content-type"], "text/html; charset=utf-8");
+    assert.match(page.body, /<script>\/\* marked.min.js \*\/ var s = "<\\\/script>";<\/script>/);
+    assert.match(page.body, /<style>.x\{\}<\/style>/);
+    const manifest = await ask("GET", "/manifest.webmanifest");
+    assert.deepEqual(
+      [manifest.status, manifest.headers["content-type"], manifest.headers["cache-control"]],
+      [200, "application/manifest+json", "max-age=3600"],
+    );
+    assert.equal((await ask("GET", "/vendor/xterm.js")).headers["content-type"], "text/javascript; charset=utf-8");
+    assert.deepEqual(
+      [(await ask("GET", "/vendor/nope.js")).status, (await ask("GET", "/vendor/nope.js")).body],
+      [404, "not found"],
+    );
+    const avatar = await ask("GET", "/avatars/robots/ada.svg?bare=1");
+    assert.equal(avatar.body, "<svg><g/></svg>");
+    assert.equal(avatar.headers["content-security-policy"], "default-src 'none'; style-src 'unsafe-inline'");
+    assert.equal((await ask("GET", "/avatars/../x.svg")).status, 404);
+  });
+
+  it("holds every request to the own-page rules, a part's route answered, one not here yet said so", async () => {
+    const json = { "content-type": "application/json" };
+    assert.deepEqual(JSON.parse((await ask("POST", "/api/echo", '{"a": 1}', json)).body), { got: { a: 1 } });
+    assert.equal((await ask("POST", "/api/echo", "{}", { ...json, origin: "https://evil.example" })).status, 403);
+    assert.equal((await ask("GET", "/", undefined, { host: "rebound.example:80" })).status, 403);
+    const options = await ask("OPTIONS", "/api/home");
+    assert.deepEqual([options.status, options.body], [501, "Unsupported method ('OPTIONS')"]);
+    const later = await ask("GET", "/api/home");
+    assert.equal(later.status, 501);
+    assert.match(
+      JSON.parse(later.body).error,
+      /^GET \/api\/home: not here yet \(the TypeScript platform's home\/, step 15.4\)$/,
+    );
+    const bad = await ask("POST", "/api/seen", "{nope", json);
+    assert.equal(bad.status, 400); // (its body read as the route would read it)
+    assert.deepEqual(JSON.parse((await ask("POST", "/api/seen", "[1]", json)).body), {
+      error: "a JSON object, please",
+    });
+    assert.equal((await ask("GET", "//api/nope")).body, "not found");
+  });
+
+  it("closes a connection whose body is too large, unread", async () => {
+    const sock = net.createConnection(front.port, "127.0.0.1");
+    sock.write(
+      `POST /api/seen HTTP/1.1\r\nHost: 127.0.0.1:${front.port}\r\nContent-Type: application/json\r\nContent-Length: 30000001\r\n\r\n`,
+    );
+    let got = "";
+    await new Promise<void>((ok) => {
+      sock.on("data", (c) => (got += c));
+      sock.on("close", () => ok());
+    });
+    assert.match(got, /^HTTP\/1.1 400 /);
+    assert.match(got, /connection: close/i);
+  });
+});
+
+function socket(url: string, origin?: string): Promise<{ ws: WebSocket; first: Record<string, unknown> } | string> {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(url, origin ? { origin } : {});
+    ws.on("unexpected-response", (_req, res) => resolve(`refused ${res.statusCode}`));
+    ws.on("error", () => resolve("error"));
+    ws.on("open", () => {
+      ws.once("message", (data) => resolve({ ws, first: JSON.parse(String(data)) }));
+      ws.send(JSON.stringify({ hello: { protocol: "1.5", library: "test" } }));
+    });
+  });
+}
+
+describe("the sockets", () => {
+  it("the page's: from its own origin alone, its hello the compositor's calls", async () => {
+    const ws = base.replace("http", "ws") + "/_galaxia/ws";
+    const got = await socket(ws, base);
+    assert.ok(typeof got !== "string");
+    const hello = got.first.hello as { calls: string[]; protocol: string };
+    assert.equal(hello.protocol, "1.5");
+    assert.ok(hello.calls.includes("home.read"));
+    got.ws.send(JSON.stringify({ id: 1, call: "agents.harnesses", args: {} }));
+    assert.deepEqual(await new Promise((ok) => got.ws.once("message", (d) => ok(JSON.parse(String(d))))), {
+      reply: 1,
+      value: [],
+    });
+    got.ws.close();
+    assert.equal(await socket(ws, "https://evil.example"), "refused 403");
+    assert.equal(await socket(ws), "refused 403");
+  });
+
+  it("an agent pane's panel: on its app's port, from its app's origin alone", async () => {
+    const origin = front.origin("pane") as string;
+    const ws = origin.replace("http", "ws") + "/_galaxia/ws";
+    const got = await socket(ws, origin);
+    assert.ok(typeof got !== "string");
+    assert.equal((got.first.hello as { origin: string }).origin, base);
+    got.ws.close();
+    assert.equal(await socket(ws, base), "refused 403");
+    assert.equal(await socket(`${ws}?gatherer=g&instance=0123456789abcdef`, origin), "refused 403"); // (no instances yet)
+  });
+
+  it("the desktop link: no Origin, then the home's token -- another token closed 1008", async () => {
+    const ws = base.replace("http", "ws") + "/api/desktop";
+    assert.equal(await socket(ws, "http://127.0.0.1:1"), "refused 403");
+    const token = appToken(front.o.home.tokenFile); // (as the desktop app reads it, made if none is yet)
+    const closeOf = (given: string) =>
+      new Promise<string>((ok) => {
+        const s = new WebSocket(ws);
+        s.on("open", () => {
+          s.send(given);
+          setTimeout(() => {
+            ok("open");
+            s.close();
+          }, 300);
+        });
+        s.on("close", (code) => ok(`closed ${code}`));
+      });
+    assert.equal(await closeOf("nope"), "closed 1008");
+    assert.equal(await closeOf(token), "open");
+  });
+});
+
+describe("an app's origin", () => {
+  it("serves its panel's files and the kit framed, refuses what is not its, and says its backend is not here yet", async () => {
+    const port = Number(new URL(front.origin("pane") as string).port);
+    const entry = await ask("GET", "/", undefined, {}, port);
+    assert.equal(entry.status, 200);
+    assert.equal(entry.headers["content-type"], "text/html; charset=utf-8");
+    assert.equal(
+      entry.headers["content-security-policy"],
+      `frame-ancestors 'self' http://127.0.0.1:${front.port} http://localhost:${front.port}`,
+    );
+    assert.equal(entry.headers["x-content-type-options"], "nosniff");
+    assert.equal(entry.headers["origin-agent-cluster"], "?1");
+    assert.equal((await ask("GET", "/a.css", undefined, {}, port)).headers["content-type"], "text/css; charset=utf-8");
+    assert.equal(
+      (await ask("GET", "/_galaxia/galaxia.js", undefined, {}, port)).headers["content-type"],
+      "text/javascript; charset=utf-8",
+    );
+    assert.equal((await ask("GET", "/../secret.txt", undefined, {}, port)).status, 404);
+    assert.equal((await ask("POST", "/x", "", {}, port)).body, "its panel's files are read only");
+    assert.equal(
+      (await ask("POST", "/api/x", "{}", { origin: "https://evil.example" }, port)).body,
+      "only the app's own panel may do that",
+    );
+    assert.match(
+      (await ask("GET", "/api/count", undefined, {}, port)).body,
+      /pane's backend: not here yet .*apps\/, step 15.5/,
+    );
+    assert.equal((await ask("GET", "/", undefined, { host: "rebound.example" }, port)).status, 403);
+    assert.ok(fs.readFileSync(front.o.home.portsFile, "utf8").includes(`"pane": ${port}`));
+  });
+});

@@ -26,12 +26,18 @@ const PANELS = "apps/*/panel";
 /** What the full lint covers: the page, the packages and the first party apps' panels (the desktop app has its own
  * checks: the boundaries alone), and the backends of the apps Galaxia ships (apps/chat/backend). */
 const BACKENDS = "apps/*/backend/**/*.{ts,mjs}";
+/** The platform in TypeScript (galaxia/platform: DESIGN.md, "Step 15"): its own import rules are its test's
+ * (galaxia/platform/test/imports.test.ts), not the packages' boundaries -- it imports utils/rpc's client and the
+ * contracts' data by their paths, as the generated clients do. */
+const PLATFORM = "galaxia/platform/{src,test}/**/*.{ts,mjs}";
 const LINTED = [
   `${PAGE}/**/*.{ts,tsx,js,mjs}`,
   "frontend/packages/**/*.{ts,tsx,js,mjs}",
   `${PANELS}/**/*.{ts,tsx,js,mjs}`,
   "frontend/lint/**/*.mjs",
   BACKENDS,
+  PLATFORM,
+  "galaxia/platform/build.mjs",
 ];
 /** The packages that run in Node as in a browser: their code, less their tests. */
 const NEUTRAL = [
@@ -61,7 +67,10 @@ export default tseslint.config(
       `${PAGE}/src/core/model/schema.gen.ts`,
       "frontend/packages/ui/src/home/types.gen.ts",
       "frontend/packages/vendor/",
-      "{ag,tests/context,agent_layer,application_layer,galaxia,tests}/",
+      "{ag,tests/context,agent_layer,application_layer,tests}/",
+      "galaxia/*",
+      "!galaxia/platform/",
+      "galaxia/platform/dist/",
     ],
   },
   {
@@ -88,7 +97,12 @@ export default tseslint.config(
   },
   // what is generated (a *.gen.ts: the protocol's definition.gen.ts, from the interface's definition; @galaxia/turns'
   // agent_api.gen.ts, from AgentAPI's data) is as long as what it is made from
-  { files: ["frontend/**/*.gen.ts", "apps/*/backend/src/**/*.gen.ts"], rules: { "max-lines": "off" } },
+  {
+    files: ["frontend/**/*.gen.ts", "apps/*/backend/src/**/*.gen.ts", "galaxia/platform/src/**/*.gen.ts"],
+    rules: { "max-lines": "off" },
+  },
+  // (an op of no arguments has its arguments' type all the same: an empty interface, in the generated clients)
+  { files: ["galaxia/platform/src/**/*.gen.ts"], rules: { "@typescript-eslint/no-empty-object-type": "off" } },
   // the boundaries between the packages: every one's modules, the desktop app's and the apps' panels' and backends' too
   {
     files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", `${PANELS}/**/*.{ts,tsx,cts,mts,js,mjs,cjs}`, BACKENDS],

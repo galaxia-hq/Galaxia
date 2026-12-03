@@ -24,6 +24,9 @@ def scenario_home_watch_whole_then_a_change(s):
     """home.watch: its first item (the home whole), then a change's (a title given)."""
     page = s.system()
     got = page.call("home.watch", {})
+    if "stream" not in got:                                  # (refused: why, in its place)
+        s.saw("its first item's keys", got)
+        return
     first = page.item(got["stream"])
     s.saw("its first item's keys", sorted(first))
     page2 = s.system()

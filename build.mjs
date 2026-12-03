@@ -4,7 +4,9 @@
 // frontend/packages/kit/ into application_layer/server/panel_kit/ -- and the panels and TypeScript backends of the apps
 // Galaxia ships: each apps/<name>/panel/ (a package of the workspace: Vite) into its dist/, the page its manifest's
 // [panel] entry names (Chat's: every agent's pane; Settings'; the Monitor's), and each apps/<name>/backend/ (laid out as
-// tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command runs on Node -- in a checkout of
+// tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command runs on Node; and the platform in
+// TypeScript, galaxia/platform/ (DESIGN.md, "Step 15"), into its dist/platform.mjs, which the home's web service runs
+// once it is switched to (step 15.11; until then nothing but a test runs it) -- in a checkout of
 // the repository only, as Galaxia from a wheel comes with them built. Run by the platform as it starts, when the page, a
 // panel or a backend is missing or older than its source (the first start, a pull: page_build.py's `ensure`), so only
 // those who use the platform need Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the
@@ -40,8 +42,11 @@ export const ROOT = import.meta.dirname;
 export const COMMAND = "node build.mjs";
 /** The apps Galaxia ships, under the root (the installer's SHIPPED). */
 export const APPS = "apps";
+/** The platform in TypeScript, under the root: its package, built into its dist/platform.mjs. */
+export const PLATFORM = "galaxia/platform";
 /** What the build is made from, under the root: the page's own files, the packages it, the panel kit and the backends
- * are built of, the shipped apps (their backends' sources), the workspace's manifest and lockfile. */
+ * are built of, the shipped apps (their backends' sources), the TypeScript platform's package, the workspace's
+ * manifest and lockfile. */
 export const SOURCES = [
   "frontend/compositor/src",
   "frontend/compositor/index.html",
@@ -49,6 +54,7 @@ export const SOURCES = [
   "frontend/compositor/vite.config.ts",
   "frontend/packages",
   APPS,
+  PLATFORM,
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
@@ -65,11 +71,22 @@ export const NODE_SAID = "Node.js 22.12 or newer";
 export const TAIL = 30;
 /** The build's steps, run at the workspace's root: its packages installed as its lockfile has them -- no package's
  * own install script run, so not the desktop app's, which fetches Electron -- then the panel kit's `build` (into
- * panel_kit/), the page's (into static/) and each shipped app's package's (apps/: its backend's dist/backend.mjs, its
- * panel's dist/). */
+ * panel_kit/), the page's (into static/), each shipped app's package's (apps/: its backend's dist/backend.mjs, its
+ * panel's dist/) and the TypeScript platform's (its dist/platform.mjs). */
 export const STEPS = [
   ["install", "--frozen-lockfile", "--ignore-scripts"],
-  ["--filter", "@galaxia/kit", "--filter", "@galaxia/compositor", "--filter", `./${APPS}/**`, "run", "build"],
+  [
+    "--filter",
+    "@galaxia/kit",
+    "--filter",
+    "@galaxia/compositor",
+    "--filter",
+    `./${APPS}/**`,
+    "--filter",
+    "@galaxia/platform",
+    "run",
+    "build",
+  ],
 ];
 
 /** The build could not be made: why, said for a person. */
@@ -165,6 +182,13 @@ export function backends(root = ROOT) {
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** The TypeScript platform's bundle, in a checkout where its package is: [galaxia/platform/dist/platform.mjs]; []
+ * outside a checkout (a wheel comes with it built). */
+export function platform(root = ROOT) {
+  if (!checkout(root) || !isFile(path.join(root, PLATFORM, "package.json"))) return [];
+  return [path.join(root, PLATFORM, "dist", "platform.mjs")];
+}
+
 /** When the page's source last changed (its packages' node_modules aside: what the lockfile installs; and what they
  * are built into). */
 function newest(root) {
@@ -197,7 +221,8 @@ function newest(root) {
   return most;
 }
 
-/** What is wrong with the build -- the page's, the panel kit's, or a shipped app's panel's or backend's: null, nothing
+/** What is wrong with the build -- the page's, the panel kit's, a shipped app's panel's or backend's, or the TypeScript
+ * platform's: null, nothing
  * (or, outside a checkout, nothing to compare it with). */
 export function wrong(root = ROOT) {
   const at = places(root);
@@ -205,10 +230,11 @@ export function wrong(root = ROOT) {
   if (!fs.existsSync(at.kitIndex)) return "the platform's panel kit is not built";
   for (const out of panels(root))
     if (!fs.existsSync(out)) return `a shipped app's panel, ${panelOf(out, root)}/, is not built`;
-  const built = [...panels(root), ...backends(root)];
+  const built = [...panels(root), ...backends(root), ...platform(root)];
   for (const out of backends(root))
     if (!fs.existsSync(out))
       return `a shipped app's backend, ${path.relative(root, path.dirname(path.dirname(out)))}/, is not built`;
+  for (const out of platform(root)) if (!fs.existsSync(out)) return `the TypeScript platform, ${PLATFORM}/, is not built`;
   if (checkout(root) && newest(root) > Math.min(...[at.index, at.kitIndex, ...built].map(mtime)))
     return "the platform's page is older than its source in frontend/ or apps/";
   return null;
@@ -380,7 +406,7 @@ export function main(argv = process.argv.slice(2), o = {}) {
   const at = places(root);
   print(
     `built the platform's page into ${at.static}, its panel kit into ${at.kit}` +
-      [...panels(root), ...backends(root)].map((out) => `, ${path.relative(root, out)}`).join(""),
+      [...panels(root), ...backends(root), ...platform(root)].map((out) => `, ${path.relative(root, out)}`).join(""),
   );
   return 0;
 }

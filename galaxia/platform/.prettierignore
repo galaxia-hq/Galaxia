@@ -1,0 +1,4 @@
+# generated from the contracts' data (python -m galaxia.utils.rpc.generate galaxia/agents/protocols/agent_api.json
+# galaxia/core/log/log.json): their own --check keeps them
+src/**/*.gen.ts
+dist/

@@ -36,6 +36,17 @@ STOP_WAIT = 60.0            # how long a stop of everything is waited for
 FOREGROUND = ("--out", "--routes", "--openapi", "--ready-file", "--watch-stdin", "--test-control")
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"     # a test's: everything ends with its platform
 WEB = "web"
+#: The platform in TypeScript (DESIGN.md, "Step 15"): its bundle (galaxia/platform's build: build.mjs), run on Node with
+#: the Python server's flags -- what the web service's `command` names to run it in the Python server's place: the
+#: harness's GALAXIA_TEST_SERVER (`ts_command`), the conformance suite's --platform ts; `galaxia start --platform ts`
+#: from step 15.10. Inert until then: nothing runs it but a test.
+TS_PLATFORM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "platform", "dist",
+                           "platform.mjs")
+
+
+def ts_command(node: str = "node") -> List[str]:
+    """The TypeScript platform's command, before the flags the web service gives it (`web`'s `command`)."""
+    return [node, "--disable-warning=ExperimentalWarning", TS_PLATFORM]     # (node:sqlite is, in Node 22)
 
 
 def say(text: str) -> None:

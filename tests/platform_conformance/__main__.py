@@ -10,7 +10,9 @@ for a change of behaviour that is meant, the recording's diff read before it is 
     --record                what is seen written to recorded/<part>.json (the Python server alone)
     --list                  the parts' scenarios, each with the first line of what it holds
 
-Exit 0: every part's scenarios saw what was recorded; 1: a difference (each said); 2: not run (the server not built)."""
+Exit 0: every part's scenarios saw what was recorded; 1: a difference (each said); 2: not run (the server not built).
+On the TypeScript platform, built part by part, an answer saying its part is "not here yet" is no difference: each is
+listed after the differences, with the part and phase that bring it."""
 
 import argparse
 import os
@@ -60,11 +62,17 @@ def main(argv=None) -> int:
             print(f"{part}: {len(got)} scenarios recorded in {time.time() - start:.1f} s -> {path}"
                   + (f"; raised: {', '.join(raised)}" if raised else ""))
             continue
-        diffs = compare(part, got) if not a.scenario else \
-            [d for d in compare(part, got) if d.split("/", 1)[1].split(":", 1)[0] in a.scenario]
-        print(f"{part}: {len(got)} scenarios, {len(diffs)} differences ({time.time() - start:.1f} s)")
+        later: list = [] if a.platform != "python" else None     # (the Python server: every part is there)
+        diffs = compare(part, got, not_here_yet=later)
+        if a.scenario:
+            diffs = [d for d in diffs if d.split("/", 1)[1].split(":", 1)[0] in a.scenario]
+            later = [d for d in later or [] if d.split("/", 1)[1].split(":", 1)[0] in a.scenario]
+        print(f"{part}: {len(got)} scenarios, {len(diffs)} differences"
+              + (f", {len(later)} not here yet" if later else "") + f" ({time.time() - start:.1f} s)")
         for d in diffs:
             print(f"  {d}")
+        for d in later or []:
+            print(f"  not here yet: {d}")
         failed += bool(diffs)
     return 1 if failed else 0
 

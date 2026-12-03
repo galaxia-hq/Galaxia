@@ -28,9 +28,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))        # the repository's root, in
 SCRIPT = "build.mjs"                                 # the build, at ROOT
 COMMAND = "node build.mjs"                           # what a person runs to build it, at the repository's root
 APPS = "apps"                                        # the apps Galaxia ships, under ROOT (the installer's SHIPPED)
+PLATFORM = "galaxia/platform"                        # the platform in TypeScript, under ROOT (built: dist/platform.mjs)
 #: What the build is made from, under ROOT, and what in it is not (build.mjs's SOURCES and NOT_SOURCES).
 SOURCES = ("frontend/compositor/src", "frontend/compositor/index.html", "frontend/compositor/package.json",
-           "frontend/compositor/vite.config.ts", "frontend/packages", APPS, "package.json", "pnpm-lock.yaml",
+           "frontend/compositor/vite.config.ts", "frontend/packages", APPS, PLATFORM, "package.json", "pnpm-lock.yaml",
            "pnpm-workspace.yaml")
 NOT_SOURCES = ("node_modules", "dist")
 NODE_SAID = "Node.js 22.12 or newer"                 # (build.mjs's NODE: Vite's)
@@ -93,6 +94,14 @@ def backends() -> List[str]:
                   if os.path.isfile(os.path.join(apps, name, "backend", "package.json")))
 
 
+def platform() -> List[str]:
+    """The TypeScript platform's bundle, in a checkout where its package is (build.mjs's `platform`):
+    [galaxia/platform/dist/platform.mjs]; [] outside a checkout."""
+    if not checkout() or not os.path.isfile(os.path.join(ROOT, PLATFORM, "package.json")):
+        return []
+    return [os.path.join(ROOT, PLATFORM, "dist", "platform.mjs")]
+
+
 def _newest() -> float:
     newest = 0.0
     for name in SOURCES:
@@ -111,8 +120,9 @@ def _newest() -> float:
 
 
 def wrong() -> Optional[str]:
-    """What is wrong with the build -- the page's, the panel kit's, or a shipped app's panel's or backend's (build.mjs's
-    `wrong`, --check): None, nothing (or, outside a checkout, nothing to compare it with)."""
+    """What is wrong with the build -- the page's, the panel kit's, a shipped app's panel's or backend's, or the
+    TypeScript platform's (build.mjs's `wrong`, --check): None, nothing (or, outside a checkout, nothing to compare it
+    with)."""
     if not os.path.exists(INDEX):
         return "the platform's page is not built"
     if not os.path.exists(KIT_INDEX):
@@ -120,10 +130,13 @@ def wrong() -> Optional[str]:
     for out in panels():
         if not os.path.exists(out):
             return f"a shipped app's panel, {_panel_of(out)}/, is not built"
-    built = [*panels(), *backends()]
+    built = [*panels(), *backends(), *platform()]
     for out in backends():
         if not os.path.exists(out):
             return f"a shipped app's backend, {os.path.relpath(os.path.dirname(os.path.dirname(out)), ROOT)}/, is not built"
+    for out in platform():
+        if not os.path.exists(out):
+            return f"the TypeScript platform, {PLATFORM}/, is not built"
     if checkout() and _newest() > min(os.path.getmtime(p) for p in (INDEX, KIT_INDEX, *built)):
         return "the platform's page is older than its source in frontend/ or apps/"
     return None

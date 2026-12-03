@@ -1,0 +1,86 @@
+"""The platform in TypeScript (galaxia/platform/, DESIGN.md "Step 15"): its own tests (galaxia/platform/test/*.test.ts:
+the router and the own-page rules, the gate's check and a connection's protocol, the import rules, the link to the
+agent service -- a fake's, then the real agent and log services on a scratch home this test builds, the agent service
+killed and started again under a feed) in Node's own test runner, their types stripped, as `pnpm --filter
+@galaxia/platform test` runs them but with the home. Skipped where no Node 22 is on PATH, or the front end's workspace is
+not installed (`node build.mjs` installs it). And the conformance suite's scenarios of the parts the platform's frame
+built (step 15.2: front, gate, link) on its bundle, held as the Python job's own: every answer the Python server's,
+but those of a part not here yet (the CI leg python-platform-ts runs every part's)."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(TESTS)
+sys.path.insert(0, ROOT)
+sys.path.insert(0, TESTS)
+
+from test_rpc_ts import node  # noqa: E402
+
+PLATFORM = os.path.join(ROOT, "galaxia", "platform")
+
+
+class PlatformTest(unittest.TestCase):
+    def test_the_typescript_platform_s_own_tests(self):
+        found = node()
+        if not found:
+            self.skipTest("no Node 22 on PATH")
+        if not os.path.isdir(os.path.join(PLATFORM, "node_modules")):
+            self.skipTest("the front end's workspace is not installed (node build.mjs)")
+        tmp = tempfile.mkdtemp(prefix="gx-ts-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        home = os.path.join(tmp, "home")
+        from application_layer.testing import home as homes
+        from galaxia.agents.context.store import paths
+        from galaxia.agents.service import where
+        was = paths.TRACE_DIR, paths.HOME, where.home()
+        try:
+            homes.build(home, "g", homes.TEST_ACTORS, cwd=tmp)
+        finally:
+            paths.TRACE_DIR, paths.HOME, back = was
+            where.point_at(back)
+        env = {k: v for k, v in os.environ.items() if k not in (
+            "GALAXIA_HOME", "GALAXIA_LOG_SOCKET", "GALAXIA_CONTEXT_SOCKET", "GALAXIA_AGENT", "GALAXIA_PLATFORM",
+            "GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUPERVISOR_PID")}
+        env.update(PLATFORM_TEST_HOME=home, GALAXIA_TEST_PYTHON=sys.executable, GALAXIA_STUB_HARNESS="1",
+                   GALAXIA_APPS_INDEX="", PYTHONPATH=os.pathsep.join([ROOT, env.get("PYTHONPATH", "")]).rstrip(os.pathsep))
+        tests = sorted(os.path.join("test", n) for n in os.listdir(os.path.join(PLATFORM, "test")) if n.endswith(".test.ts"))
+        run = subprocess.run([found, "--test", "--experimental-strip-types", "--no-warnings", *tests], cwd=PLATFORM,
+                             env=env, capture_output=True, text=True, timeout=600)
+        self.assertEqual(run.returncode, 0, run.stdout[-6000:] + run.stderr[-3000:])
+        self.assertIn("# fail 0", run.stdout)
+        self.assertNotIn("# pass 0\n", run.stdout)
+
+
+class FrameConformanceTest(unittest.TestCase):
+    """The conformance suite's front, gate and link scenarios on the TypeScript platform (its bundle: `node build.mjs`
+    builds it with the page)."""
+
+    def check(self, part: str) -> None:
+        from platform_conformance.session import compare, platform_named, run
+        if not node():
+            self.skipTest("no Node 22 on PATH")
+        why = platform_named("ts")
+        if why:
+            self.skipTest(why)
+        later: list = []
+        diffs = compare(part, run(part, "ts"), not_here_yet=later)
+        self.assertFalse(diffs, f"{part}: what the TypeScript platform answers is not what was recorded:\n  "
+                         + "\n  ".join(diffs))
+
+    def test_front(self):
+        self.check("front")
+
+    def test_gate(self):
+        self.check("gate")
+
+    def test_link(self):
+        self.check("link")
+
+
+if __name__ == "__main__":
+    unittest.main()

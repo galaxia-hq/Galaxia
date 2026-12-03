@@ -38,7 +38,7 @@ def scenario_what_a_caller_may_not_make(s):
 def scenario_a_stream_until_cancelled(s):
     """home.watch: its first item; ui.theme on a panel: its first; each cancelled."""
     got = s.system().panel.call("home.watch", {})
-    s.saw("home.watch answered", sorted(got))
+    s.saw("home.watch answered", sorted(got) if "stream" in got else got)     # (refused: why)
     s.stream("contributions.watch", {}, items=1)
     inst = s.d.open("notepad", "g", s.work)
     s.stream("ui.theme", {}, items=1, on=s.panel("notepad", inst), label="a panel's ui.theme")

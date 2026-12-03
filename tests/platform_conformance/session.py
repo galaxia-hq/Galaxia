@@ -33,10 +33,15 @@ ROOT = os.path.dirname(TESTS)
 APPS = [os.path.join(TESTS, "apps", "notepad"), os.path.join(TESTS, "apps", "scribe"),
         os.path.join(TESTS, "apps", "shelf"), os.path.join(TESTS, "platform_apps", "beacon")]
 #: The servers a run may be asked of: the command the harness starts as the home's web service (None: its default).
+from galaxia.cli.supervised import ts_command  # noqa: E402
+
 PLATFORMS: Dict[str, Optional[List[str]]] = {
     "python": None,
-    "ts": ["node", os.path.join(ROOT, "galaxia", "platform", "dist", "platform.mjs")],
+    "ts": ts_command(),
 }
+#: What an answer of the TypeScript platform says of a part not ported yet (its shared/phases.ts's words): an exchange
+#: that says it is told apart from a difference (`compare`'s `not_here_yet`).
+NOT_HERE_YET = "not here yet"
 PARTS = ("front", "gate", "link", "apps", "places", "reader", "home", "agents", "docs", "gateway", "installer")
 RECORDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recorded")
 
@@ -254,8 +259,18 @@ def record(part: str, got: Dict[str, Any]) -> str:
     return path
 
 
-def compare(part: str, got: Dict[str, Any], was: Optional[Dict[str, Any]] = None) -> List[str]:
-    """Each difference between what the part's scenarios saw now and what was recorded."""
+def says_not_here_yet(value: Any) -> bool:
+    """Whether what was seen holds the TypeScript platform's word for a part not ported yet."""
+    return NOT_HERE_YET in json.dumps(value, ensure_ascii=False)
+
+
+def compare(part: str, got: Dict[str, Any], was: Optional[Dict[str, Any]] = None,
+            not_here_yet: Optional[List[str]] = None) -> List[str]:
+    """Each difference between what the part's scenarios saw now and what was recorded. `not_here_yet`, a list: an
+    exchange whose answer says its part is not here yet (the TypeScript platform's, built part by part) is put there,
+    not among the differences -- and so is the rest of its scenario once one has raised so, and any difference after
+    one in its scenario (what came after saw a platform that could not do what it asked), each said with the first
+    words of why; a map of answers, call by call, apart."""
     from .normalise import same
     was = recorded(part) if was is None else was
     out = []
@@ -267,21 +282,62 @@ def compare(part: str, got: Dict[str, Any], was: Optional[Dict[str, Any]] = None
             out.append(f"{part}/{name}: not run")
             continue
         a, b = was[name], got[name]
+        found: List[str] = []                                   # (this scenario's differences)
+        since, before = None, 0                                 # the first "not here yet" of the scenario's, and
+                                                                # how many differences came before it
         for i in range(max(len(a), len(b))):
+            if since is None and not_here_yet is not None and i < len(b) and says_not_here_yet(b[i][1]) and not (
+                    i < len(a) and _per_call(a[i][1], b[i][1])):
+                since, before = b[i][0], len(found)
+            if not_here_yet is not None and i < len(b) and says_not_here_yet(b[i][1]) and not (
+                    i < len(a) and a[i][0] == b[i][0] and _per_call(a[i][1], b[i][1])):
+                why = b[i][1] if isinstance(b[i][1], str) else json.dumps(b[i][1], ensure_ascii=False)
+                if b[i][0] == "raised":
+                    not_here_yet.append(f"{part}/{name}: the rest, from {a[i][0] if i < len(a) else 'its end'!r}: "
+                                        f"{_why(why)}")
+                    break
+                not_here_yet.append(f"{part}/{name}: {b[i][0]}: {_why(why)}")
+                continue
             if i >= len(a):
-                out.append(f"{part}/{name}: more seen than recorded: {b[i][0]}")
+                found.append(f"{part}/{name}: more seen than recorded: {b[i][0]}")
                 break
             if i >= len(b):
-                out.append(f"{part}/{name}: {a[i][0]}: recorded, not seen")
+                found.append(f"{part}/{name}: {a[i][0]}: recorded, not seen")
                 break
             if a[i][0] != b[i][0]:
-                out.append(f"{part}/{name}: seen {b[i][0]!r} where {a[i][0]!r} was recorded")
+                found.append(f"{part}/{name}: seen {b[i][0]!r} where {a[i][0]!r} was recorded")
                 break
+            if not_here_yet is not None and _per_call(a[i][1], b[i][1]) and says_not_here_yet(b[i][1]):
+                for key in a[i][1]:                       # a map of answers (every call's): each apart
+                    if says_not_here_yet(b[i][1][key]):
+                        not_here_yet.append(f"{part}/{name}: {a[i][0]}: {key}: {_why(json.dumps(b[i][1][key]))}")
+                        continue
+                    diff = same(a[i][1][key], b[i][1][key])
+                    if diff:
+                        found.append(f"{part}/{name}: {a[i][0]}: {key}: {diff}")
+                continue
             diff = same(a[i][1], b[i][1])
             if diff:
-                out.append(f"{part}/{name}: {a[i][0]}: {diff}")
+                found.append(f"{part}/{name}: {a[i][0]}: {diff}")
+        out.extend(found[:before] if since is not None else found)
+        if since is not None and not_here_yet is not None:     # what differs after a part not here yet: its doing
+            not_here_yet.extend(f"{d} (after {since!r}, not here yet)" for d in found[before:])
     return out
 
 
+def _per_call(a: Any, b: Any) -> bool:
+    """Whether what was seen is a map of answers, call by call (gate's every call made with no arguments: each
+    "answers", "streams" or its [kind, message]) -- the same calls both sides: compared call by call."""
+    return isinstance(a, dict) and isinstance(b, dict) and bool(a) and set(a) == set(b) \
+        and all(isinstance(v, (str, list)) for v in a.values())
+
+
+def _why(text: str) -> str:
+    """A "not here yet" answer's own words: what it names, to the part and phase that bring it."""
+    import re
+    m = re.search(r"[^\"{}\[\]]*not here yet[^\"]*?\)", text)
+    return (m.group(0) if m else text[:200]).strip()
+
+
 __all__ = ["Session", "PARTS", "PLATFORMS", "APPS", "run", "record", "recorded", "compare", "scenarios",
-           "platform_named"]
+           "platform_named", "NOT_HERE_YET", "says_not_here_yet"]

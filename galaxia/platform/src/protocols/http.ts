@@ -1,0 +1,35 @@
+// What a part's routes are made of (front/ serves them: DESIGN.md, step 15, section 2's `Front`): a request as a
+// route reads it, its answer, and the routes a part registers.
+
+/** A request as a route reads it. */
+export interface Req {
+  method: string;
+  /** its path, %-decoded as ASGI's `path` is, its leading slashes made one */
+  path: string;
+  /** the query as the page's routes read it: the first value of each name, a value left blank no value */
+  query: Record<string, string>;
+  /** its headers, lower case, one value each */
+  headers: Record<string, string>;
+  /** the path's named pieces */
+  params: Record<string, string>;
+  /** its body, read (a write's alone; GET: empty) */
+  body: Buffer;
+  /** the port it came in on */
+  port: number;
+  /** the address it came from */
+  client: string;
+}
+
+/** An answer to a request: its status, its headers (lower case), its body. */
+export interface Res {
+  status: number;
+  headers: Record<string, string>;
+  body: Buffer;
+}
+
+export type Handler = (req: Req) => Res | Promise<Res>;
+
+/** The routes of the platform's own origin, which a part adds its own to: each its owner's. */
+export interface Routes {
+  add(methods: string | readonly string[], path: string, handler: Handler, owner: string): void;
+}

@@ -1,0 +1,147 @@
+// The page and the files it loads (application_layer/server/api/page.py, server.py's `page`, `asset`; avatars.py's
+// `path`, `bare`; api/apps.py's `apps_mark`): its build (static/), the vendored scripts, the avatars, an app's mark, and
+// what a browser installs it as an app with (its manifest, its icons) -- each where the page's build puts it beside
+// the page (the front end's: frontend/packages/vendor, frontend/packages/ui/avatars, frontend/compositor/public).
+//
+//   /, /index.html           the page: static/index.html, the vendored scripts inside it (VENDOR, TERMINAL); not
+//                            built, a page saying how
+//   /assets/<name>           what the page's build made, kept by the browser for good (named by their content)
+//   /vendor/<name>           a vendored script or stylesheet the page has inside it, on its own (the page in
+//                            development)
+//   /manifest.webmanifest    the page as an app; /icons/<name> its icons (APP_ICONS, Safari's TOUCH_ICON)
+//   /avatars/<kind>/<name>.svg   an avatar's picture; ?bare=1 without its circle; its scripts never run
+//   /apps/mark/<name>.svg    an app's mark (its manifest's `mark`): the badge on an agent it started
+import fs from "node:fs";
+import path from "node:path";
+import type { Built } from "../shared/built.ts";
+import type { InstalledApps } from "../protocols/installer.ts";
+import { notFound, send, type Res } from "../shared/http.ts";
+import type { Router } from "./router.ts";
+
+export const COMMAND = "node build.mjs";
+export const ASSET_TYPES: Record<string, string> = {
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".map": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+};
+const VENDOR = ["marked.min.js", "purify.min.js"];
+const TERMINAL = ["xterm.js", "addon-fit.js", "addon-webgl.js", "xterm.css"];
+const APP_ICONS = ["galaxia-192.png", "galaxia-512.png", "galaxia-maskable-192.png", "galaxia-maskable-512.png"];
+const TOUCH_ICON = "apple-touch-icon.png";
+const AVATAR_NAME = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
+const CIRCLE = /<circle cx="32" cy="32" r="32"[^>]*\/>/;
+const FRAME = /<g data-frame="1">[\s\S]*?<\/g>/;
+
+function read(file: string): Buffer | null {
+  try {
+    return fs.statSync(file).isFile() ? fs.readFileSync(file) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** JavaScript to go inside a <script> of a page (server.py's `_in_script`): nothing in it ends that script early -- a
+ * "</script" -- nor keeps the parser from ending it where it ends -- a "<!--", then a "<script" -- each written as
+ * JavaScript reads the same characters. */
+export function inScript(code: string): string {
+  return code.replace(/<\/script/g, "<\\/script").replace(/<(?=!--|script)/gi, "\\x3C");
+}
+
+/** The page (server.py's `page()`, with no snapshot): its build's index.html, the vendored scripts and stylesheet in
+ * it. Not built: a page saying how. */
+export function page(at: Built): string {
+  let text: string;
+  try {
+    text = fs.readFileSync(at.index, "utf8");
+  } catch {
+    return (
+      '<!doctype html><meta charset=utf-8><title>Galaxia</title><p style="font: 14px system-ui; margin: 40px">' +
+      `Galaxia's page is not built here. In the repository, run <code>${COMMAND}</code>, then reload. ` +
+      "(A Galaxia wheel comes with it built.)</p>"
+    );
+  }
+  const scripts: string[] = [];
+  for (const name of [...VENDOR, ...TERMINAL]) {
+    const code = fs.readFileSync(path.join(at.static, "vendor", name), "utf8");
+    scripts.push(
+      name.endsWith(".css")
+        ? `<style>${code.replace(/<\/style/g, "<\\/style")}</style>`
+        : `<script>${inScript(code)}</script>`,
+    );
+  }
+  return text.replace("<!--VENDOR-->", () => scripts.join("\n"));
+}
+
+/** An avatar's picture's file ("<kind>/<name>"), or null: no such picture (avatars.py's `path`). */
+export function avatarFile(at: Built, name: string): string | null {
+  if (!AVATAR_NAME.test(name || "")) return null;
+  const file = path.join(at.static, "avatars", `${name}.svg`);
+  return read(file) ? file : null;
+}
+
+/** The picture without the circle it is drawn on -- or a role's without its badge -- its character alone. */
+export function bare(svg: Buffer): Buffer {
+  return Buffer.from(svg.toString("latin1").replace(FRAME, "").replace(CIRCLE, ""), "latin1");
+}
+
+/** The page's files' routes (module doc), on the router of the page's own origin. */
+export function addPageFiles(router: Router, at: Built, apps: InstalledApps): void {
+  router.add("GET", "/manifest.webmanifest", () => {
+    const body = read(path.join(at.static, "manifest.webmanifest"));
+    return body ? send(200, body, "application/manifest+json", "max-age=3600") : notFound();
+  });
+  router.add("GET", "/icons/{name}", (req) => {
+    const name = req.params.name;
+    if (!APP_ICONS.includes(name) && name !== TOUCH_ICON) return notFound();
+    const body = read(path.join(at.static, "icons", name));
+    return body ? send(200, body, "image/png", "max-age=3600") : notFound();
+  });
+  const thePage = (): Res => send(200, page(at), "text/html; charset=utf-8");
+  router.add("GET", "/index.html", thePage);
+  router.add("GET", "/", thePage);
+  router.add("GET", "/assets/{name:path}", (req) => {
+    const name = req.params.name;
+    if (!/^[\w.-]+$/.test(name) || name.startsWith(".")) return notFound();
+    const body = read(path.join(at.static, "assets", name));
+    if (!body) return notFound();
+    return send(
+      200,
+      body,
+      ASSET_TYPES[path.extname(name)] ?? "application/octet-stream",
+      "public, max-age=31536000, immutable",
+    );
+  });
+  router.add("GET", "/vendor/{name}", (req) => {
+    const name = req.params.name;
+    if (![...VENDOR, ...TERMINAL].includes(name)) return notFound();
+    const body = read(path.join(at.static, "vendor", name));
+    return body ? send(200, body, ASSET_TYPES[path.extname(name)] ?? "text/plain") : notFound();
+  });
+  router.add("GET", "/avatars/{name:path}.svg", (req) => {
+    const file = avatarFile(at, req.params.name);
+    if (!file) return notFound();
+    let body: Buffer = fs.readFileSync(file);
+    if (req.query.bare) body = bare(body);
+    return send(200, body, "image/svg+xml", "max-age=3600", {
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+    });
+  });
+  router.add("GET", "/apps/mark/{name}.svg", (req) => {
+    const m = apps.found().apps.get(req.params.name);
+    if (!m || !m.mark || !m.folder) return notFound();
+    const body = read(path.join(m.folder, m.mark));
+    if (!body) return notFound();
+    return {
+      status: 200,
+      headers: {
+        "content-type": "image/svg+xml",
+        "cache-control": "max-age=300",
+        "content-security-policy": "script-src 'none'",
+      },
+      body,
+    };
+  });
+}

@@ -1,0 +1,22 @@
+{
+  // The platform: it runs in Node 22 (its tests too, their types stripped: erasable syntax alone), bundled by build.mjs
+  // (rolldown) -- so modules as a bundler resolves them, every one an ES module (utils/rpc's client.ts among them,
+  // which is imported by its path from outside the package).
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "types": ["node"]
+  },
+  "include": ["src", "test", "build.mjs"]
+}
