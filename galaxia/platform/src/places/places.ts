@@ -1,0 +1,364 @@
+// PLACES (DESIGN.md, step 15, section 2): where things are -- groups' titles (titles.ts), the list's folders and the
+// folders of groups and the coordinator agents over them (folders/), tasks (tasks.ts) and what attachment follows from
+// them (task_links.ts), who may use what (access.ts) -- the only part that writes galaxia.db's `titles`, the folders'
+// tables, `coordinator_over`, `tasks`, `tasked`, `tasks_grouped`, and the one that tells the store what the agent
+// layer's changes of groups do to every part's rows (application.ts). Its answers (the Python server's
+// apps/organize.py, folders/calls.py, folders/actors.py, folders/manage.py, api/home.py's and api/sessions.py's
+// routes, application_side.py):
+//
+//     groups.create, title, move_plan, move, merge_plan, merge, own, split, alone, place      the list's groups
+//     folders.create, rename, move, delete, file, close, reopen   a group's folders (`group`), else the folders of
+//                                                                  groups
+//     tasks.add, out, rename                                       a group's tasks, attachment following
+//     POST /api/folders, /api/gatherer-folders, /api/tasks         the same, by a body {gatherer, do, ...}
+//     POST /api/actors/<op>                                        `galaxia actors`' folders (actors.ts)
+//     POST /api/groups/manage                                      `galaxia groups` (manage.ts)
+//     application.*                                                the agent layer's asking (application.ts)
+//
+// A call's mistake (a ValueError's) is "invalid" (400); the list's refusal (FolderError) "refused" (403); the agent
+// layer's refusal its kind. A route's: 400 {error} for either, with the agent layer's details; any other failure 500.
+import type { Calls, CallContext } from "../protocols/gate.ts";
+import { AppError } from "../protocols/gate.ts";
+import type { Req, Routes } from "../protocols/http.ts";
+import type { InstalledApps } from "../protocols/installer.ts";
+import type { AgentCalls, Callbacks } from "../protocols/link.ts";
+import type { Places as Offered } from "../protocols/places.ts";
+import type { Reader } from "../protocols/reader.ts";
+import type { Changes } from "../shared/changes.ts";
+import { answer, HttpError, jsonBody } from "../shared/http.ts";
+import { pyStr, str } from "../shared/habits.ts";
+import type { Store } from "../shared/store.ts";
+import { Access } from "./access.ts";
+import { Agents, type Row } from "./agents.ts";
+import { AppPolicy } from "./app_policy.ts";
+import { Application } from "./application.ts";
+import { agentError, FolderError, Mistake, mistaken } from "./errors.ts";
+import { ActorCalls } from "./folders/actors.ts";
+import { FolderCalls, Whole } from "./folders/calls.ts";
+import { Coordinators } from "./folders/coordinators.ts";
+import { Groups } from "./folders/groups.ts";
+import { join } from "./folders/home.ts";
+import { InGroups } from "./folders/in_groups.ts";
+import { Kept } from "./folders/kept.ts";
+import { Manage } from "./folders/manage.ts";
+import { OfGroups } from "./folders/of_groups.ts";
+import type { Host, OwnAgents } from "./host.ts";
+import { Lock } from "./lock.ts";
+import { OwnAgentsRead } from "./own_agents.ts";
+import { TaskLinks } from "./task_links.ts";
+import { Tasks } from "./tasks.ts";
+import { CoordinatorOver, Titles } from "./titles.ts";
+
+export const PART = "places";
+
+export class Places implements Offered {
+  readonly agents: Agents;
+  readonly kept: Kept;
+  readonly titlesKept: Titles;
+  readonly over: CoordinatorOver;
+  readonly tasksKept: Tasks;
+  readonly inGroups: InGroups;
+  readonly ofGroups: OfGroups;
+  readonly coordinators: Coordinators;
+  readonly groups: Groups;
+  readonly whole: Whole;
+  readonly folderCalls: FolderCalls;
+  readonly actors: ActorCalls;
+  readonly manage: Manage;
+  readonly access: Access;
+  readonly policy: AppPolicy;
+  readonly links: TaskLinks;
+  readonly application: Application;
+  readonly own: OwnAgents;
+  /** the apps' instances (instances.ts): none until a host is handed in */
+  host: Host | null = null;
+  private changesBus: Changes;
+  private now: () => number;
+
+  constructor(o: {
+    store: Store;
+    changes: Changes;
+    agents: AgentCalls;
+    reader: Reader;
+    installed: InstalledApps;
+    settingsFile: string;
+    now: () => number;
+    own?: OwnAgents;
+  }) {
+    this.changesBus = o.changes;
+    this.now = o.now;
+    const ring = () => this.ring();
+    this.agents = new Agents(o.agents);
+    this.tasksKept = new Tasks(o.store, o.now);
+    this.titlesKept = new Titles(o.store);
+    this.over = new CoordinatorOver(o.store);
+    this.kept = new Kept(o.store, o.now);
+    this.inGroups = new InGroups(this.kept);
+    this.ofGroups = new OfGroups(this.kept);
+    this.coordinators = new Coordinators(this.agents, this.inGroups, this.ofGroups, this.titlesKept, this.over);
+    this.groups = new Groups(this.agents, this.kept, this.inGroups, this.ofGroups, this.over);
+    this.whole = new Whole(new Lock());
+    this.own = o.own ?? new OwnAgentsRead(o.store);
+    const hostNow = () => this.host;
+    this.access = new Access(hostNow, this.tasksKept, this.agents);
+    this.policy = new AppPolicy(o.settingsFile);
+    this.links = new TaskLinks(hostNow, this.tasksKept, this.access, this.policy, this.agents, ring);
+    this.folderCalls = new FolderCalls({
+      agents: this.agents,
+      groups: this.groups,
+      inGroups: this.inGroups,
+      ofGroups: this.ofGroups,
+      coordinators: this.coordinators,
+      titles: this.titlesKept,
+      tasks: this.tasksKept,
+      over: this.over,
+      reader: o.reader,
+      whole: this.whole,
+      ring,
+    });
+    this.actors = new ActorCalls({
+      agents: this.agents,
+      inGroups: this.inGroups,
+      groups: this.groups,
+      coordinators: this.coordinators,
+      tasks: this.tasksKept,
+      over: this.over,
+      reader: o.reader,
+      whole: this.whole,
+      ring,
+      appInstances: (g) => this.application.heldInstances(g),
+    });
+    this.manage = new Manage({
+      agents: this.agents,
+      inGroups: this.inGroups,
+      groups: this.groups,
+      coordinators: this.coordinators,
+      tasks: this.tasksKept,
+      titles: this.titlesKept,
+      whole: this.whole,
+      ring,
+      ownAgentOf: (agent) => this.own.of(agent),
+    });
+    this.application = new Application({
+      store: o.store,
+      titles: this.titlesKept,
+      tasks: this.tasksKept,
+      inGroups: this.inGroups,
+      actors: this.actors,
+      access: this.access,
+      links: this.links,
+      host: hostNow,
+      own: this.own,
+      installed: o.installed,
+    });
+  }
+
+  /** Every open page's list told to read the home again (the Python server's lists_changed). */
+  ring(): void {
+    this.changesBus.ring(null, "list");
+  }
+
+  // -- what it offers the other parts
+
+  join(home: Row): Row {
+    return join(home, { kept: this.kept, inGroups: this.inGroups, ofGroups: this.ofGroups, over: this.over });
+  }
+
+  changes(): number {
+    return this.whole.count;
+  }
+
+  changesTold(): number {
+    return this.application.changesTold;
+  }
+
+  tasks() {
+    return this.tasksKept.stored();
+  }
+
+  titles(): Record<string, string> {
+    return this.titlesKept.stored();
+  }
+
+  startCoordinator(node: string, cwd: string | null = null, harness: string | null = null): Promise<Row> {
+    return this.coordinators.start(node, cwd, harness);
+  }
+
+  withOver(row: Row): Row {
+    return this.coordinators.withOver(row);
+  }
+
+  treeText(actor: string, where = ""): Promise<string> {
+    return this.actors.treeText(actor, where);
+  }
+
+  // -- its answers
+
+  /** {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place -> every title. */
+  title(body: Row): Record<string, string> {
+    const kept = this.titlesKept.give(str(body.gatherer), str(body.title));
+    this.ring();
+    return kept;
+  }
+
+  /** {gatherer, do, ...}: the gatherer's tasks changed -> {tasks: every gatherer's, now, task?, attached?}. An item
+   * is an actor, by its channel, or an app's instance, "app:<its id>"; attachment follows (task_links.ts): every agent
+   * of a task attached to every app of it, one leaving detached from them.
+   *
+   * add {to, items, name?} (the items put in the task the item `to` is in -- in none, one made of them all, called
+   * `name`, none: named by what is in it -- each agent among them attached to the task's apps before its agent starts,
+   * so it is given their tools as it starts: `attached`, {channel: [instance ids]}), out {items} (taken out of their
+   * tasks), rename {id, to} ("": named by what is in it again). `channels` is `items`, as it was called before apps
+   * were items. An app among `items` is put in the task only if that is what adding it to an actor or a task does. */
+  async taskChange(body: Row): Promise<Row> {
+    const g = str(body.gatherer);
+    const doing = str(body.do);
+    const items = "items" in body ? body.items : body.channels;
+    if ((doing === "add" || doing === "out") && !Array.isArray(items))
+      throw new Mistake("which actors or apps? `items`, a list");
+    let got: Row = {};
+    const { links, tasksKept } = this;
+    if (doing === "add") {
+      const added = (items as unknown[]).map(pyStr);
+      const to = str(body.to);
+      for (const c of [to, ...added])
+        if (await links.coordinator(c)) throw new Mistake("the coordinator agent can't be in a task");
+      if ((await links.untaskable(g, [to, ...added])).length)
+        throw new Mistake("an app every agent of the group can use isn't put in a task");
+      const out = links.keptOut(g, added); // an app added to an actor or a task: only one that joins it
+      if (out.length)
+        throw new Mistake(`${out.join(", ")} isn't added to a task: the Apps page says what adding it does`);
+      const [tid, attached] = await links.change(g, () => tasksKept.add(g, to, added, body.name ?? null));
+      got = { task: tid, attached };
+    } else if (doing === "out") await links.change(g, () => tasksKept.takeOut(g, (items as unknown[]).map(pyStr)));
+    else if (doing === "rename") {
+      tasksKept.rename(g, body.id, str(body.to));
+      this.ring();
+    } else throw new Mistake("do what? One of add, out, rename");
+    return { tasks: tasksKept.stored(), now: this.now(), ...got };
+  }
+
+  /** The calls it answers, registered with the gate; its routes, with front/; its calls back, with link/. */
+  register(gate: Calls, routes: Routes, callbacks: Callbacks): void {
+    const fc = this.folderCalls;
+    const group = (doing: string) => call((a) => fc.groupChange({ do: doing, ...renamed(a, { group: "gatherer" }) }));
+    const task = (doing: string) => call((a) => this.taskChange({ do: doing, ...renamed(a, { group: "gatherer" }) }));
+    const folders = (doing: string) =>
+      call((a) => {
+        const body: Row = { do: doing, ...renamed(a, {}) };
+        if (a.group) {
+          body.gatherer = body.group;
+          delete body.group;
+          if (doing === "file") {
+            body.channels = body.items;
+            delete body.items;
+          }
+          return fc.folderChange(body);
+        }
+        if (doing === "close" || doing === "reopen")
+          throw new Mistake(`folders.${doing}: a group's folder (name its group)`);
+        if (doing === "file") {
+          body.gatherers = body.items;
+          delete body.items;
+        }
+        return fc.groupsFolderChange(body);
+      });
+    gate.answer(PART, {
+      "groups.create": call((a) => fc.groupChange({ do: "new", ...a })),
+      "groups.title": call((a) => this.title(renamed(a, { group: "gatherer" }))),
+      "groups.move_plan": group("plan"),
+      "groups.move": group("move"),
+      "groups.merge_plan": group("merge_plan"),
+      "groups.merge": group("merge"),
+      "groups.own": group("own"),
+      "groups.split": group("split"),
+      "groups.alone": group("alone"),
+      "groups.place": group("place"),
+      "folders.create": folders("new"),
+      "folders.rename": folders("rename"),
+      "folders.move": folders("move"),
+      "folders.delete": folders("delete"),
+      "folders.file": folders("file"),
+      "folders.close": folders("close"),
+      "folders.reopen": folders("reopen"),
+      "tasks.add": task("add"),
+      "tasks.out": task("out"),
+      "tasks.rename": task("rename"),
+    });
+    routes.add(
+      "POST",
+      "/api/folders",
+      route((body) => fc.folderChange(body)),
+      PART,
+    );
+    routes.add(
+      "POST",
+      "/api/gatherer-folders",
+      route((body) => fc.groupsFolderChange(body)),
+      PART,
+    );
+    routes.add(
+      "POST",
+      "/api/tasks",
+      route((body) => this.taskChange(body)),
+      PART,
+    );
+    routes.add(
+      "POST",
+      "/api/groups/manage",
+      route((body) => this.manage.answer(body)),
+      PART,
+    );
+    routes.add(
+      "POST",
+      "/api/actors/{op:path}",
+      route((body, req) => this.actors.answer(str(body.actor), req.params.op, body)),
+      PART,
+    );
+    this.application.register(callbacks);
+  }
+}
+
+/** A call's arguments as its route's body: each given, under the route's name where it has another (organize.py's
+ * `_set`). */
+function renamed(a: Row, names: Record<string, string>): Row {
+  const out: Row = {};
+  for (const [k, v] of Object.entries(a)) if (v !== null && v !== undefined) out[names[k] ?? k] = v;
+  return out;
+}
+
+/** What the agent service refused, as a call says it (calls.py's `serve`): its kind's status. */
+const AGENT_STATUS: Readonly<Record<string, number>> = { not_found: 404, refused: 403, gone: 410, invalid: 400 };
+
+/** A call of the system tier (organize.py's `_call`): the list's refusal (FolderError) refused, 403; a caller's
+ * mistake (a ValueError's) invalid, 400; the agent layer's refusal by its kind. */
+function call(fn: (a: Row) => unknown) {
+  return async (_c: CallContext, a: Row) => {
+    try {
+      return await fn(a);
+    } catch (err) {
+      if (err instanceof FolderError) throw new AppError(err.message, 403);
+      if (mistaken(err)) throw new AppError((err as Error).message, 400);
+      const e = agentError(err);
+      if (e) throw new AppError(e.message, AGENT_STATUS[e.kind] ?? 502);
+      throw err;
+    }
+  };
+}
+
+/** A route of the platform's own origin (api/common.py's Errors): its body a JSON object, its answer JSON; the agent
+ * layer's refusal 400 {error, ...its details}; a caller's mistake (a ValueError's: the list's refusals among them) 400
+ * {error}; any other failure 500. */
+function route(fn: (body: Row, req: Req) => unknown) {
+  return async (req: Req) => {
+    const body = jsonBody(req.body);
+    try {
+      return answer(await fn(body, req));
+    } catch (err) {
+      const e = agentError(err);
+      if (e) throw new HttpError(400, e.message, e.details);
+      if (mistaken(err)) throw new HttpError(400, (err as Error).message);
+      throw err;
+    }
+  };
+}

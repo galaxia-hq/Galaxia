@@ -5,7 +5,9 @@
 //
 // Built so far (step 15.2, the frame): front/ (HTTP and WebSockets, the page's files, each app's origin, the desktop
 // link), gate/ (every call checked once and handed to its part), link/ (the agent service and the log service),
-// installer/'s finding (read only). The other parts' calls and routes answer "not here yet" (shared/phases.ts).
+// installer/'s finding (read only); step 15.3: places/ (titles, folders, coordinators' scopes, tasks, the agent
+// layer's asking) and reader/ (saved, seen, hidden, avatars). The other parts' calls and routes answer "not here yet"
+// (shared/phases.ts).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -31,7 +33,9 @@ import { pageConnection, panelConnection } from "./gate/connection.ts";
 import { Finding } from "./installer/finding.ts";
 import { AgentLink } from "./link/agents.ts";
 import { LogLink } from "./link/log.ts";
+import { Places } from "./places/places.ts";
 import type { Principal, Sockets } from "./protocols/gate.ts";
+import { Reader } from "./reader/reader.ts";
 import { built, rootFrom } from "./shared/built.ts";
 import { Changes } from "./shared/changes.ts";
 import { Clock, CLOCK_ENV } from "./shared/clock.ts";
@@ -64,6 +68,22 @@ export async function build(o: {
   const gate = new Gate();
   const agents = new AgentLink({ home, say: o.say });
   const log = new LogLink(home);
+  const reader = new Reader({
+    store,
+    changes,
+    avatars: path.join(at.static, "avatars"),
+    agents,
+    now: () => clock.now(),
+  });
+  const places = new Places({
+    store,
+    changes,
+    agents,
+    reader,
+    installed: installer,
+    settingsFile: home.settingsFile,
+    now: () => clock.now(),
+  });
   const principal = (app: string, instanced: boolean): Principal | null => {
     const m = installer.found().apps.get(app);
     if (!m) return null;
@@ -100,6 +120,8 @@ export async function build(o: {
     instances: gate.instances,
     testControl: o.testControl,
   });
+  reader.register(gate, front, agents);
+  places.register(gate, front, agents);
   return {
     home,
     at,
@@ -111,6 +133,8 @@ export async function build(o: {
     agents,
     log,
     front,
+    reader,
+    places,
   };
 }
 
@@ -175,6 +199,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     say(`galaxia: ${(err as Error).message}`);
     return 1;
   }
+  parts.reader.rest.start(); // saved actors' processes put away when left unused
+  parts.places.coordinators.followAtStart(); // every coordinator agent's scope set: the folders have it now
   let url: string;
   try {
     url = await parts.front.start();
@@ -194,6 +220,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     stopping = true;
     if (addressFile) parts.home.forgetAddress(addressFile, url);
     await Promise.race([parts.front.close(), new Promise((ok) => setTimeout(ok, 2000))]);
+    parts.reader.rest.close();
     parts.agents.close();
     parts.log.close();
     process.exit(0);
