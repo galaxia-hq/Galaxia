@@ -9,9 +9,10 @@
 // hidden, avatars); step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests
 // to install); step 15.5: apps/ (the apps' backends, their events, notices, schedules, settings, contributions, own
 // agents, native views, the control routes); step 15.4: home/ (the home assembled, its shared read, patches by topic,
-// home.watch, /api/home, /api/stream); step 15.7: docs/ (files shared live, around @galaxia/livedocs' merge; the
-// edit guard's answer); step 15.8: gateway/ (agents' way to the apps' tools: /mcp/<actor>, `galaxia apps`, agapps,
-// what an agent is given at launch). The other parts' calls and routes answer "not here yet" (shared/phases.ts).
+// home.watch, /api/home, /api/stream); step 15.6: agents/ (an agent's pane, the public agents.* calls, starts,
+// `config`); step 15.7: docs/ (files shared live, around @galaxia/livedocs' merge; the edit guard's answer); step 15.8:
+// gateway/ (agents' way to the apps' tools: /mcp/<actor>, `galaxia apps`, agapps, what an agent is given at launch).
+// The other parts' calls and routes answer "not here yet" (shared/phases.ts).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -34,7 +35,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { isMainThread } from "node:worker_threads";
 import { checkedOf } from "@galaxia/protocol";
-import { answers as appAnswers, callbacks as appCallbacks } from "./apps/calls.ts";
+import { Agents } from "./agents/agents.ts";
+import { answers as appAnswers, callbacks as appCallbacks, full } from "./apps/calls.ts";
 import { addControlRoutes } from "./apps/control.ts";
 import { Apps } from "./apps/host.ts";
 import { adoptAll } from "./apps/own_agents.ts";
@@ -60,10 +62,9 @@ import { Reader } from "./reader/reader.ts";
 import { built, rootFrom } from "./shared/built.ts";
 import { Changes } from "./shared/changes.ts";
 import { Clock, CLOCK_ENV } from "./shared/clock.ts";
-import { Home, homeFolder } from "./shared/home.ts";
+import { Home, homeFolder, UPLOADS } from "./shared/home.ts";
+import { lifeline } from "./shared/lifeline.ts";
 import { Store } from "./shared/store.ts";
-
-const LIFELINE = "GALAXIA_SUPERVISOR_PID";
 
 function say(line: string): void {
   process.stderr.write(`${line}\n`);
@@ -272,6 +273,18 @@ export async function build(o: {
 
   // docs/: files shared live -- a service no part imports, what it needs of apps/ handed in
   const docs = new Docs({ apps, agents, now: () => clock.now() });
+  // agents/: what apps ask of agents -- an agent's pane, the public agents.* calls, starts, ag's settings
+  const agentsPart = new Agents({
+    agents,
+    home: theHome,
+    coordinator: (node, cwd, harness) => places.startCoordinator(node, cwd, harness),
+    attached: (instance) => places.instances.agentsOf(instance.id),
+    instance: (bound) => full(apps, bound),
+    apps,
+    uploads: path.join(home.folder, UPLOADS),
+    now: () => clock.now(),
+    say: o.say ?? say,
+  });
 
   reader.register(gate, front, agents);
   places.register(gate, front, agents);
@@ -298,6 +311,7 @@ export async function build(o: {
   });
   gateway.register(front, agents, (url, at) => agents.tell("listed", { url, at }, { key: url }));
   docs.register(gate, front);
+  agentsPart.register(gate, front);
   installer.routes(front);
   installer.follow(() => {
     void front.listenApps(installer.found().apps.keys()); // (an app installed: its port)
@@ -323,6 +337,7 @@ export async function build(o: {
     homeView: theHome,
     gateway,
     docs,
+    agentsPart,
   };
 }
 
@@ -459,7 +474,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     return 0;
   }
   if (a.build) ensureBuilt(parts.at.root);
-  if (a.agents === "supervised") lifeline();
+  if (a.agents === "supervised") lifeline(say);
   try {
     await parts.agents.open(); // the agent service waited for, as the Python platform waits before it binds
   } catch (err) {
@@ -515,21 +530,6 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   if (a["first-run"]) parts.installer.startFirstRun(); // (the index's defaults, in the background)
   if (a.open) say(`galaxia: open ${url}/ yourself (--open is not here yet in the TypeScript platform)`);
   return -1; // serving: the process goes on until stopped
-}
-
-/** Stopped, as a SIGTERM stops it, once its parent is no longer the supervisor that started it (galaxia/core/
- * lifeline.py): where this process is the supervisor's child. */
-function lifeline(): void {
-  const parent = Number(process.env[LIFELINE] || 0);
-  if (!parent || process.ppid !== parent) return;
-  const timer = setInterval(() => {
-    if (process.ppid === parent) return;
-    clearInterval(timer);
-    say(`pid ${process.pid}: its supervisor (${parent}) is gone: ending`);
-    process.kill(process.pid, "SIGTERM");
-    setTimeout(() => process.exit(1), 15_000).unref();
-  }, 1000);
-  timer.unref();
 }
 
 /** In a checkout, the page built where it is missing or older than its source (build.mjs --ensure), said as the

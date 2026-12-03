@@ -44,6 +44,9 @@ export interface HomeView {
   drop(watch: HomeWatch): void;
   /** the actors the open streams show: [group, channel] each once (reader/'s Rest leaves them alone) */
   shown(): [string, string][];
+  /** the times a stream waits, in seconds: the most it stays silent (`keepalive`: the server's KEEPALIVE), and after a
+   * wake, for the rest of a burst (`coalesce`: COALESCE) */
+  readonly timing: { readonly keepalive: number; readonly coalesce: number };
 }
 
 /** The apps' open notifications, kept between reads of the home and brought up to date from what was written since

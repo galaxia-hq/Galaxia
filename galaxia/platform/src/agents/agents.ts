@@ -1,0 +1,45 @@
+// AGENTS (DESIGN.md, step 15, section 2): what apps ask of agents -- an agent's pane (the `chat` capability: its
+// views, a message sent, Esc, a question answered, its terminal, a file pasted, its history), the public contract's
+// agents.* (list, state, send, start, ...), starts (an actor, a coordinator), settings (`config`), the harnesses and
+// models offered. It writes no table: every answer is the agent layer's (AgentAPI, through link/), the home's (home/'s
+// shared read, the hub a pane's stream waits on), places/' (who is attached, a coordinator started) or apps/' (an
+// app's messages and agents of its own) -- handed in by main.ts (protocols/agents.ts). What it keeps: the files pasted
+// into a message, `<home>/uploads`.
+//
+//     pane.ts      the system tier's `chat` calls (apps/pane.py, agent_pane.py: agent_pane.ts)
+//     calls.ts     the public contract's agents.* (apps/calls.py's rows of them)
+//     starts.ts    agents.create, agents.coordinator; POST /api/sessions, /api/discard (apps/organize.py's start and
+//                  coordinator, api/sessions.py)
+//     config.ts    the system tier's `config` calls (apps/config.py)
+import type { AgentsParts } from "../protocols/agents.ts";
+import type { Calls as Gate } from "../protocols/gate.ts";
+import type { Routes } from "../protocols/http.ts";
+import { Calls } from "./calls.ts";
+import { answers as configAnswers } from "./config.ts";
+import { Pane } from "./pane.ts";
+import { addRoutes, answers as startAnswers } from "./starts.ts";
+
+export const PART = "agents";
+
+export class Agents {
+  readonly parts: AgentsParts;
+  readonly pane: Pane;
+  readonly calls: Calls;
+
+  constructor(parts: AgentsParts) {
+    this.parts = parts;
+    this.pane = new Pane(parts);
+    this.calls = new Calls(parts, this.pane);
+  }
+
+  /** Its answers registered with the gate, its routes with front/. */
+  register(gate: Gate, routes: Routes): void {
+    gate.answer(PART, {
+      ...this.calls.answers(),
+      ...this.pane.answers(),
+      ...startAnswers(this.parts),
+      ...configAnswers(this.parts.agents),
+    });
+    addRoutes(this.parts, routes, PART);
+  }
+}

@@ -1,0 +1,295 @@
+// An agent's pane's streams, as it changes (the Python server's application_layer/server/apps/pane.py's `view`,
+// `watch_events`, `now` and what they read, rule by rule): each woken by home/'s hub as the page's stream is -- a
+// change of the home, or of the agent (`watch(group, channel)`) -- and looked at every KEEPALIVE besides, a ring lost
+// or time alone changing what it shows (Running, Idle); after a wake, the rest of a burst waited for (COALESCE: a call
+// stores many events).
+//
+//     agents.view           {detail} (agent_pane's detailOf) and {actor}, {harnesses} (`listed`: home/'s shared
+//                           read), each as it changes
+//     agents.watch_events   {page}: the agent's events as they are stored, a page at a time from a cursor
+//     agents.now            {now}: what is its own now and not an event, as the home lists it (`recordNow`)
+import { AppError, type CallContext, Streamed } from "../protocols/gate.ts";
+import type { AgentsParts } from "../protocols/agents.ts";
+import type { HomeWatch } from "../protocols/home.ts";
+import { detailOf, signature } from "./agent_pane.ts";
+import { notFound, words } from "./errors.ts";
+import type { Pane } from "./pane.ts";
+import { intOr, intOrNone, pyFloat, pyList, pyStr, truthy } from "./values.ts";
+
+type Row = Record<string, unknown>;
+
+const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+export class Views {
+  readonly parts: AgentsParts;
+  readonly pane: Pane;
+
+  constructor(parts: AgentsParts, pane: Pane) {
+    this.parts = parts;
+    this.pane = pane;
+  }
+
+  private get home() {
+    return this.parts.home;
+  }
+
+  /** A stream of `items` on a watch of the hub (of the agent `channel` of `group`): the watch woken as it is cancelled
+   * -- its wait ends -- and let go once the stream ends. */
+  private watched(
+    c: CallContext,
+    group: string,
+    channel: string,
+    items: (watch: HomeWatch, cancelled: () => boolean) => AsyncGenerator<Row>,
+  ): Streamed {
+    const held: HomeWatch[] = []; // its watch on the hub, once the stream runs: woken to cancel
+    const home = this.home;
+    const cancelled = () => c.signal.aborted;
+    async function* run(): AsyncGenerator<Row> {
+      const watch = home.watch(group, channel);
+      held.push(watch);
+      try {
+        yield* items(watch, cancelled);
+      } finally {
+        home.drop(watch);
+      }
+    }
+    const wake = () => held.forEach((w) => w.wake());
+    c.signal.addEventListener("abort", wake, { once: true });
+    return new Streamed(run(), wake);
+  }
+
+  /** The agent as it changes (module doc): `detail`, {detail} at once and each time the agent changes; and, `actor`,
+   * {actor} (the agent as the home lists it: `listed`) and {harnesses} at once and each time the home does, or time
+   * alone changes it (Running, Idle), looked at every KEEPALIVE. Refused asking neither. */
+  async view(c: CallContext, a: Row): Promise<Streamed> {
+    const channel = pyStr(a.channel);
+    const group = await this.pane.groupOf(c, a);
+    const detail = truthy(a.detail);
+    const actor = truthy(a.actor);
+    if (!(detail || actor)) throw new AppError("agents.view: neither `detail` nor `actor` asked for", 400);
+    return this.watched(c, group, channel, (watch, cancelled) =>
+      this.viewItems(watch, cancelled, group, channel, detail, actor),
+    );
+  }
+
+  private async *viewItems(
+    watch: HomeWatch,
+    cancelled: () => boolean,
+    group: string,
+    channel: string,
+    detail: boolean,
+    actor: boolean,
+  ): AsyncGenerator<Row> {
+    const sent = new Map<string, string>();
+    while (!cancelled()) {
+      // woken by the hub, as the page's stream is; or KEEPALIVE on
+      const woken = await watch.wait(this.home.timing.keepalive * 1000);
+      if (cancelled()) return;
+      if (woken && sent.size) await sleep(this.home.timing.coalesce * 1000); // the rest of a burst
+      const [homeChanged, changed] = watch.take();
+      const reads: (() => Promise<[string, unknown][]>)[] = [];
+      // the agent as the home lists it first: what says it can be messaged (Chat's message box), a read of the home
+      // every stream shares
+      if (actor && (homeChanged || !woken)) reads.push(() => this.listed(group, channel, woken));
+      if (detail && changed) reads.push(async () => [["detail", await detailOf(this.parts.agents, group, channel)]]);
+      for (const read of reads) {
+        for (const [name, value] of await read()) {
+          const sig = signature(value);
+          if (sent.get(name) !== sig) {
+            sent.set(name, sig);
+            yield { [name]: value };
+          }
+        }
+      }
+    }
+  }
+
+  /** The agent as the home lists it -- the page's stream's `home`, the same read (home/'s, one for every stream a change
+   * woke) -- its session, state, what it asks and what Esc took back among it: [["actor", its record, or null: the
+   * home lists no such agent of the group], ["harnesses", {info, default, terminals}: the harnesses' facts as the home
+   * has them -- their labels, what each says it asks and stopped with -- and whether the platform runs agents'
+   * terminals, the home's `terminals`, where it says]]. The home not read now: nothing, read again next time. */
+  async listed(group: string, channel: string, woken = false): Promise<[string, unknown][]> {
+    let home: Row;
+    try {
+      home = await this.home.read(woken);
+    } catch (err) {
+      // as the page's stream: the record kept as it was sent, read again later
+      this.parts.say(`platform: agents.view's actor not read now (${words(err)})`);
+      return [];
+    }
+    let record: unknown = null;
+    for (const g of (home.gatherers as Row[] | undefined) ?? []) {
+      if (g.name !== group) continue;
+      const found = ((g.agents as Row[] | undefined) ?? []).find((x) => x.channel === channel);
+      if (found) {
+        record = found;
+        break;
+      }
+    }
+    return [
+      ["actor", record],
+      [
+        "harnesses",
+        {
+          info: truthy(home.harness_info) ? home.harness_info : {},
+          default: home.harness_default ?? null,
+          ...("terminals" in home ? { terminals: home.terminals } : {}),
+        },
+      ],
+    ];
+  }
+
+  /** The agent's events as they are stored (module doc): items {page} -- the pages from `after` (or its latest
+   * `turns`) to the newest at once, the first even when empty; then, each time the hub wakes the stream for the agent
+   * (and every KEEPALIVE, a ring lost), the pages read on from the last one's `next` (and `reads_next`) that bring
+   * events or reads, or whose withdrawn events changed. A page `remade` (its database made again) is sent, then the
+   * agent's events read again from the start. */
+  async watchEvents(c: CallContext, a: Row): Promise<Streamed> {
+    const channel = pyStr(a.channel);
+    const group = await this.pane.groupOf(c, a);
+    return this.watched(c, group, channel, (watch, cancelled) => this.eventItems(watch, cancelled, a, group, channel));
+  }
+
+  private async *eventItems(
+    watch: HomeWatch,
+    cancelled: () => boolean,
+    a: Row,
+    group: string,
+    channel: string,
+  ): AsyncGenerator<Row> {
+    let after = intOr(a, "after", 0);
+    let turns = intOrNone(a, "turns");
+    let readsAfter = intOrNone(a, "reads_after");
+    let withdrawn: unknown = null;
+    let first = true;
+    while (!cancelled()) {
+      if (!first) {
+        const woken = await watch.wait(this.home.timing.keepalive * 1000);
+        if (cancelled()) return;
+        if (woken) await sleep(this.home.timing.coalesce * 1000); // the rest of a burst
+        watch.take();
+      }
+      for (;;) {
+        // to the newest, a page at a time
+        const page = await this.pane.eventsPage(a, channel, group, after, turns, readsAfter);
+        turns = null;
+        if (
+          first ||
+          truthy(page.remade) ||
+          truthy(page.events) ||
+          truthy(page.reads) ||
+          signature(page.withdrawn) !== signature(withdrawn)
+        )
+          yield { page };
+        first = false;
+        withdrawn = page.withdrawn;
+        if (truthy(page.remade)) {
+          // its database made again: from the start
+          after = 0;
+          readsAfter = readsAfter !== null ? -1 : null;
+          continue;
+        }
+        after = page.next as number;
+        if (readsAfter !== null) readsAfter = page.reads_next as number;
+        if (!(truthy(page.more) || truthy(page.reads_more)) || cancelled()) break;
+      }
+    }
+  }
+
+  /** What is the agent's own now (agents.now's): its record in home/'s read -- the one home.watch carries to the
+   * Sidebar (`listed`) -- as an AgentNow, JSON; a home not read now, AgentAPI's agent_now. null: the home lists no such
+   * agent. */
+  async nowOf(group: string, channel: string, woken = false): Promise<Row | null> {
+    const got = new Map(await this.listed(group, channel, woken));
+    if (got.has("actor")) {
+      const actor = got.get("actor") as Row | null;
+      return actor !== null ? recordNow(group, actor) : null;
+    }
+    try {
+      return (await this.parts.agents.call("agent_now", { agent: channel, group })) as Row;
+    } catch (err) {
+      if (notFound(err)) return null;
+      throw err;
+    }
+  }
+
+  /** What is the agent's own now and not an event (module doc): items {now} at once, and each time it changes -- the
+   * home changed, or time alone changed it (looked at every KEEPALIVE). */
+  async now(c: CallContext, a: Row): Promise<Streamed> {
+    const channel = pyStr(a.channel);
+    const group = await this.pane.groupOf(c, a);
+    return this.watched(c, group, channel, (watch, cancelled) => this.nowItems(watch, cancelled, group, channel));
+  }
+
+  private async *nowItems(
+    watch: HomeWatch,
+    cancelled: () => boolean,
+    group: string,
+    channel: string,
+  ): AsyncGenerator<Row> {
+    let sent: string | null = null;
+    while (!cancelled()) {
+      const woken = await watch.wait(this.home.timing.keepalive * 1000);
+      if (cancelled()) return;
+      if (woken && sent !== null) await sleep(this.home.timing.coalesce * 1000);
+      const [homeChanged, changed] = watch.take();
+      if (woken && !(homeChanged || changed)) continue;
+      const value = await this.nowOf(group, channel, woken);
+      const sig = signature(value);
+      if (sig !== sent) {
+        sent = sig;
+        yield { now: value };
+      }
+    }
+  }
+}
+
+/** The state's own code of a status in the page's words, for a record from before records carried it (`recordNow`). */
+const CODES: Readonly<Record<string, string>> = {
+  running: "running",
+  background: "background",
+  asking: "asking",
+  idle: "idle",
+  error: "error",
+  closed: "closed",
+};
+
+const get = (o: Row, k: string): unknown => o[k] ?? null;
+
+/** An agent's record as the home lists it (AgentAPI's AgentRecord: its `status` and the rest, its `state` -- the
+ * state's own words -- and its `session`, the runtime's row) as agents.now answers it: AgentAPI's AgentNow's fields. */
+export function recordNow(group: string, record: Row): Row {
+  const state = (truthy(record.state) ? record.state : {}) as Row;
+  const s = (truthy(record.session) ? record.session : {}) as Row;
+  const status = truthy(record.status) ? pyStr(record.status) : "idle";
+  return {
+    agent: pyStr(record.channel),
+    group,
+    status,
+    code: truthy(state.code) ? pyStr(state.code) : (CODES[status] ?? "idle"),
+    turn_over: truthy("turn_over" in record ? record.turn_over : true),
+    running: truthy(record.running),
+    stopped: get(record, "stopped"),
+    cut_off: get(state, "cut_off"),
+    cut: get(state, "cut"),
+    stop: get(state, "stop"),
+    failing: get(record, "failing"),
+    asking: get(record, "asking"),
+    background: truthy(record.background) ? pyList(record.background) : [],
+    taken_back: get(record, "taken_back"),
+    queued: truthy(s.queued) ? pyList(s.queued).map(pyStr) : [],
+    sent: truthy(s.sent) ? pyList(s.sent) : [],
+    ended: truthy(s.ended) ? pyFloat(s.ended) : 0.0,
+    terminal: {
+      open: truthy(s.terminal),
+      shown: get(s, "shown"),
+      box: get(s, "box"),
+      stopped_at: get(s, "stopped_at"),
+      typed: get(s, "typed"),
+    },
+    harness: truthy(record.harness) ? record.harness : null,
+    esc_takes_back: truthy(state.takes_back),
+    queue_ends_with_process: truthy(state.queue_ends),
+  };
+}

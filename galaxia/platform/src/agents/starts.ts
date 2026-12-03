@@ -1,0 +1,115 @@
+// Agents started from the platform, and one never started forgotten -- each through AgentAPI, answered as the page
+// reads it: a session's row as the agent layer's table has it (the Python server's application_layer/server/apps/
+// organize.py's `start` and `coordinator`, api/sessions.py's routes, rule by rule):
+//
+//     agents.create, POST /api/sessions   {group | gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new
+//                                         actor (AgentAPI's start) -> its session
+//     agents.coordinator                  {over | gatherer, cwd?, harness?}: the coordinator agent over a node of the
+//                                         list, started (with no message yet) if it has none (places/' coordinators)
+//                                         -> its session
+//     POST /api/discard                   {session_id}: one that never started -- no process of it running, no
+//                                         conversation of it in its gatherer -- forgotten (AgentAPI's discard) -> {}
+//
+// A call's mistake (a ValueError's) is invalid (400); the list's refusal (a FolderError's) refused (403); the agent
+// layer's refusal by its kind (organize.py's `_call`, calls.py's `serve`). A route's: the agent layer's refusal 400
+// {error, ...its details}, a ValueError's 400 {error} (api/common.py's Errors).
+import { AppError, type Answer } from "../protocols/gate.ts";
+import type { AgentsParts } from "../protocols/agents.ts";
+import type { Req, Routes } from "../protocols/http.ts";
+import { answer, HttpError, jsonBody } from "../shared/http.ts";
+import { AGENT_STATUS, agentError } from "./errors.ts";
+import { pyStr, textOrNone, truthy } from "./values.ts";
+
+type Row = Record<string, unknown>;
+
+/** {gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session (harness claude, the default, or
+ * codex) -> the session. `alone`: an actor on its own from its start, run under `gatherer`. */
+export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
+  const spec = {
+    group: truthy(body.gatherer) ? pyStr(body.gatherer) : "",
+    cwd: truthy(body.cwd) ? pyStr(body.cwd) : "",
+    harness: truthy(body.harness) ? pyStr(body.harness) : "claude", // (none named: StartSpec's default)
+    model: textOrNone(body, "model"),
+    name: null,
+    permission_mode: truthy(body.permission_mode) ? pyStr(body.permission_mode) : "auto",
+    driver: "terminal",
+    message: null,
+    role: null,
+    alone: truthy(body.alone),
+    contributions: null,
+  };
+  const agent = ((await parts.agents.call("start", { spec })) as Row).agent;
+  return parts.agents.call("session", { agent });
+}
+
+/** {over | gatherer, cwd?, harness?}: the coordinator agent over the node `over` ("all", "groups:<id>",
+ * "group:<name>", "folder:<id>"; `gatherer`, a group's name: that group), started (with no message yet) if it has none
+ * -> the session. */
+export function coordinator(parts: AgentsParts, body: Row): Promise<Row> {
+  const over = truthy(body.over) ? body.over : truthy(body.gatherer) ? body.gatherer : "";
+  return parts.coordinator(pyStr(over), textOrNone(body, "cwd"), textOrNone(body, "harness"));
+}
+
+/** A route's body from a call's arguments: each given, under its route's name where it has another (`_set`). */
+function renamed(a: Row, names: Record<string, string>): Row {
+  const out: Row = {};
+  for (const [k, v] of Object.entries(a)) if (v !== null && v !== undefined) out[names[k] ?? k] = v;
+  return out;
+}
+
+/** A call of the system tier (organize.py's `_call`): a caller's mistake (a ValueError's) invalid, 400; the agent
+ * layer's refusal -- and the list's, places/' coordinators' (a Refused of the agent layer's kind) -- by its kind. */
+function call(fn: (a: Row) => unknown): Answer {
+  return async (_c, a) => {
+    try {
+      return await fn(a);
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      const e = agentError(err);
+      if (e) throw new AppError(e.message, AGENT_STATUS[e.kind] ?? 502);
+      if ((err as Error)?.name === "ValueError") throw new AppError((err as Error).message, 400);
+      throw err;
+    }
+  };
+}
+
+/** A route of the platform's own origin (api/common.py's Errors): its body a JSON object, its answer JSON; the agent
+ * layer's refusal 400 {error, ...its details}; a caller's mistake (a ValueError's) 400 {error}; any other failure 500. */
+function route(fn: (body: Row) => unknown) {
+  return async (req: Req) => {
+    const body = jsonBody(req.body);
+    try {
+      return answer(await fn(body));
+    } catch (err) {
+      const e = agentError(err);
+      if (e) throw new HttpError(400, e.message, e.details);
+      if ((err as Error)?.name === "ValueError") throw new HttpError(400, (err as Error).message);
+      throw err;
+    }
+  };
+}
+
+export function answers(parts: AgentsParts): Record<string, Answer> {
+  return {
+    "agents.create": call((a) => start(parts, renamed(a, { group: "gatherer" }))),
+    "agents.coordinator": call((a) => coordinator(parts, a)),
+  };
+}
+
+export function addRoutes(parts: AgentsParts, routes: Routes, owner: string): void {
+  routes.add(
+    "POST",
+    "/api/sessions",
+    route((body) => start(parts, body)),
+    owner,
+  );
+  routes.add(
+    "POST",
+    "/api/discard",
+    route(async (body) => {
+      await parts.agents.call("discard", { agent: truthy(body.session_id) ? pyStr(body.session_id) : "" });
+      return {};
+    }),
+    owner,
+  );
+}
