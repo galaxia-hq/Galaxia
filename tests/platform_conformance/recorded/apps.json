@@ -2390,7 +2390,7 @@
    "its events",
    [
     {
-     "row_id": 168,
+     "row_id": 0,
      "type": "notepad.added",
      "payload": {
       "text": "milk"
@@ -2404,7 +2404,7 @@
      }
     },
     {
-     "row_id": 174,
+     "row_id": 1,
      "type": "notepad.added",
      "payload": {
       "text": "eggs"
@@ -2423,7 +2423,7 @@
    "after the first",
    [
     {
-     "row_id": 174,
+     "row_id": 1,
      "type": "notepad.added",
      "payload": {
       "text": "eggs"

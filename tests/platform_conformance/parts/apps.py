@@ -23,7 +23,10 @@ def scenario_the_apps_found(s):
 
 
 def scenario_a_tool_and_its_events(s):
-    """Notepad's tool `add` by the user, and by agent c1 once attached; its route; its events, after a row."""
+    """Notepad's tool `add` by the user, and by agent c1 once attached; its route; its events, after a row. (Each
+    event's row said as its place among the scenario's own events, the first 0: the rows between are other writers' --
+    the scenarios before it, and Notepad's backend telling c1 what the notepad holds as it is attached, which comes
+    before or after c1's own event as its process gets to it.)"""
     inst = s.d.open("notepad", "g", s.work)
     s.saw("by the user", s.d.tool("notepad", inst, "add", {"text": "milk"}, caller=None))
     s.saw("by c1, not attached", s.d.tool("notepad", inst, "add", {"text": "eggs"}, caller="c1"))
@@ -32,8 +35,13 @@ def scenario_a_tool_and_its_events(s):
     s.saw("a tool not there", s.d.tool("notepad", inst, "nope", {}, caller=None))
     s.saw("its route", s.d.app_get("notepad", inst, "count"))
     events = s.d.events("notepad", inst, ["notepad.added"])
-    s.saw("its events", events)
-    s.saw("after the first", s.d.events("notepad", inst, ["notepad.added"], after=events[0]["row_id"] if events else 0))
+    place = {e["row_id"]: i for i, e in enumerate(sorted(events, key=lambda e: e["row_id"]))}
+
+    def placed(got):
+        return [{**e, "row_id": place.get(e["row_id"], "not the scenario's")} for e in got]
+    s.saw("its events", placed(events))
+    after = s.d.events("notepad", inst, ["notepad.added"], after=events[0]["row_id"] if events else 0)
+    s.saw("after the first", placed(after))
 
 
 def scenario_a_panel_follows_its_events(s):
