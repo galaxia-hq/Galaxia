@@ -111,21 +111,43 @@ export function onNewTab(fn: () => void): () => void {
 export function setNewTabDraft(text: string): void {
   if (workPlacer && ntShown()) workPlacer.tabs.setDraft(text, drawnFor);
 }
+/** The Launcher's frame whose page has started (slots.ts says: launcherStarted); what had the keyboard when the new
+ * tab asked for it before then (undefined: it has not). */
+let startedFrame: HTMLIFrameElement | null = null;
+let askedFrom: Element | null | undefined;
 /** The keyboard given the new tab's page: the Launcher's frame focused, and told to focus its box (told the tab
- * shown, whatever is in sight). */
+ * shown, whatever is in sight) -- once its page has started: a frame given the keyboard before its page has come has a
+ * claim on it that its page makes as it comes (Chromium), after the reader may have put it elsewhere -- a box opened in
+ * the list -- so till then it is asked for, and given as the page starts if still nothing else has it
+ * (launcherStarted). */
 export function ntFocus(): void {
   const node = newTabSlot();
   if (node && ntShown()) {
     focus++;
-    node.querySelector<HTMLIFrameElement>("iframe")?.focus({ preventScroll: true });
+    const frame = node.querySelector<HTMLIFrameElement>("iframe");
+    if (frame && frame === startedFrame) frame.focus({ preventScroll: true });
+    else askedFrom = document.activeElement;
   }
   tell();
 }
+/** The Launcher's page started in `frame` (slots.ts): the new tab drawn again, if one is in sight, and given the
+ * keyboard it asked for meanwhile -- where the keyboard is as it was then, or nowhere (the page's own body); where
+ * the reader has put it since, theirs to keep. */
+export function launcherStarted(frame: HTMLIFrameElement): void {
+  startedFrame = frame;
+  const now = document.activeElement;
+  const free =
+    askedFrom !== undefined &&
+    (!now || now === document.body || now === document.documentElement || now === frame || now === askedFrom);
+  askedFrom = undefined;
+  placeNewTab(free);
+}
 
 /** A tab showing nothing (`tab`, its id), drawn into the work area's box for one (`into`): Settings' page, for the tab
- * showing it (settings-page.ts); else the Launcher's frame, given the keyboard -- each frame put in the box once and
- * kept there, hidden while the other shows (a frame moved loads its page again: settings-page.ts's `keepIn`). */
-export function drawNewTab(into: HTMLElement, tab: string): void {
+ * showing it (settings-page.ts); else the Launcher's frame, given the keyboard (`keys`: not when the reader has put it
+ * elsewhere since: placeNewTab) -- each frame put in the box once and kept there, hidden while the other shows (a frame
+ * moved loads its page again: settings-page.ts's `keepIn`). */
+export function drawNewTab(into: HTMLElement, tab: string, keys = true): void {
   if (snap() || !workPlacer) return;
   box = into;
   if (workPlacer.tabs.shownTab().page === SETTINGS) {
@@ -150,12 +172,14 @@ export function drawNewTab(into: HTMLElement, tab: string): void {
         }),
     );
   }
-  ntFocus(); // (its box given the keyboard as it comes in sight: told the Launcher with the tab)
+  if (keys)
+    ntFocus(); // (its box given the keyboard as it comes in sight: told the Launcher with the tab)
+  else tell();
 }
 /** The new tab's page drawn again, if a tab showing nothing is in sight: the Launcher's frame placed (slots.ts, as the
- * apps found change). */
-export function placeNewTab(): void {
-  if (box && workPlacer && !box.hidden && box.isConnected) drawNewTab(box, workPlacer.tabs.shownTab().id);
+ * apps found change), given the keyboard unless `keys` is false. */
+export function placeNewTab(keys = true): void {
+  if (box && workPlacer && !box.hidden && box.isConnected) drawNewTab(box, workPlacer.tabs.shownTab().id, keys);
   else tell();
 }
 /** The Launcher told the new tab again, if it changed (the list drawn again: the actor selected). */

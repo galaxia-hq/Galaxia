@@ -1813,7 +1813,11 @@ opened there closed (every time, with that process busy as it starts: e2e/focus-
 later has the platform's blank page on its origin (`/_galaxia/blank.html`: no script, framed as the app's own pages)
 loaded at once in a frame out of sight, before anything can be pressed, and taken away once its panel has started: its
 panel joins a process that knows where the keyboard is. No panel's own script took it (none calls focus() as it
-starts). Measured (Chrome, 9 rounds
+starts). **A new tab's Launcher** the same way: a frame focused before its page has come has a claim on the keyboard
+that its page makes as it comes, so the page gives the Launcher's frame the keyboard once its page has started
+(new-tab.ts's ntFocus, `launcherStarted`) -- and then only where the keyboard is as it was when the tab asked, or
+nowhere; the Launcher focuses its box only while its frame has the keyboard (`document.hasFocus()`): a box opened in
+the list meanwhile keeps it. Measured (Chrome, 9 rounds
 each a browser that loaded the page before, medians (p90), ms from the navigation; main -> connect pipelined -> each
 app a process -> out of sight later; the machine's load ~6):
 

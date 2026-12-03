@@ -4,7 +4,8 @@
 // Chromium each app's origin is a process of its own, and a process that starts as the reader presses something in
 // the list -- its frame come before the browser knows the press gave the list the keyboard -- gave the keyboard back
 // to the page itself once it got to it: the row pressed lost it, a box or a menu just opened there closed. The page
-// starts those processes as it starts, on a blank page of the platform's, before anything can be pressed.
+// starts those processes as it starts, on a blank page of the platform's, before anything can be pressed. And a new
+// tab's Launcher, starting after its tab came, takes no keyboard the reader has put in the list meanwhile.
 //
 // Each test opens the page with those apps held (their `apps.open`, which places them) till the list is drawn, each of
 // their pages slow to start (its process busy for a second as it comes, as on a busy machine), lets them go, and
@@ -12,8 +13,9 @@
 // the frames coming), elsewhere by Playwright's mouse (one process: nothing to take). Once they have all started, the
 // keyboard is still where the press put it, the box or menu still open.
 import type { Locator, Page } from "@playwright/test";
-import { engine, expect, galaxiaHeld, test } from "./test";
+import { appOrigin, engine, expect, galaxiaHeld, test } from "./test";
 import { LATER_SLOTS, open, settled } from "./home";
+import { launcher, newTabBox } from "./launcher";
 import { popupPage, side } from "./sidebar";
 
 /** How long each later app's page keeps its process busy as it comes. */
@@ -135,4 +137,51 @@ test("a row's menu opened as they load stays open, with the keys", async ({ page
   expect(await focused(page)).toBe("sidebar");
   // (left open: Esc in a popup's frame of another process, which goes as it takes the key, can leave Playwright's press
   // never done -- e2e/test.ts's oneProcess -- and nothing of the home changed)
+});
+
+// A tab showing nothing has the Launcher's page in sight, given the keyboard as it comes in sight -- once that page has
+// started, if it comes later (new-tab.ts's ntFocus: a frame focused before its page has come has a claim on the
+// keyboard that the page makes as it comes); then only where nothing else has had it since (launcherStarted).
+/** The page opened with the Launcher's page held till `go()`: placed out of sight, then in sight as a new tab is made. */
+async function newTabHeld(page: Page): Promise<() => void> {
+  let go = () => {};
+  const held = new Promise<void>((r) => (go = r));
+  const origin = appOrigin("launcher");
+  await page.route(
+    (u) => u.origin === origin && u.pathname === "/",
+    async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    },
+  );
+  await open(page);
+  await expect(page.locator(".work > .lay-empty .app-pane[data-app=launcher]")).toHaveCount(1); // placed: its page held
+  await page.locator(".lay-tab-add").click(); // a tab showing nothing: the Launcher's frame in sight
+  await expect(newTabBox(page)).toBeVisible();
+  return go;
+}
+
+test("a new tab's Launcher, starting after the tab came, takes no keyboard the reader has put in the list since", async ({
+  page,
+}) => {
+  const go = await newTabHeld(page);
+  await side(page).locator("#agents .aside-head .gf-new").click(); // the keyboard put in the list's box
+  const box = side(page).locator("#agents .folder-box");
+  await expect(box).toBeFocused();
+  go(); // its page comes, and it starts
+  await expect(launcher(page).locator("textarea")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(box).toBeFocused();
+  expect(await focused(page)).toBe("sidebar");
+  await page.keyboard.press("Escape"); // (no folder made)
+  await expect(box).toHaveCount(0);
+});
+
+test("a new tab's Launcher, starting after the tab came, has the keyboard as it starts where nothing else took it", async ({
+  page,
+}) => {
+  const go = await newTabHeld(page);
+  go();
+  await expect(launcher(page).locator("textarea")).toBeFocused();
+  expect(await focused(page)).toBe("launcher");
 });

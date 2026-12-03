@@ -22,7 +22,7 @@ import { firstLine } from "@galaxia/ui/format";
 import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
 import { snap } from "./common";
-import { placeNewTab } from "./new-tab";
+import { launcherStarted, placeNewTab } from "./new-tab";
 import { HIDE_CORNER, listShape, setListShape } from "./side";
 import type { AppFrame, AppManifest, Instance } from "./types";
 import * as appHost from "../apps/host";
@@ -290,8 +290,9 @@ function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise
   if (slot === "new_tab") {
     placeNewTab();
     // drawn again once started, if a tab showing nothing is in sight -- one made as it came in sight (newTabNow): its
-    // frame given the keyboard again, which it may not have kept as its page came, and its box told so
-    void pane.started.then(() => placeNewTab());
+    // frame given the keyboard it asked for meanwhile, unless the reader has put it elsewhere since (new-tab.ts's
+    // ntFocus), and its box told so
+    void pane.started.then(() => launcherStarted(pane.frame));
   }
   return p;
 }

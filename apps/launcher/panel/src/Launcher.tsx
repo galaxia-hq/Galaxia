@@ -44,9 +44,11 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** The page's message box, if it is drawn. */
 let box: HTMLTextAreaElement | null = null;
-/** The message box in focus (not while something is started from the page). */
+/** The message box in focus (not while something is started from the page) -- while this frame has the keyboard (the
+ * page gave it: the tab came in sight, the new-tab key) alone: told late, as the panel starts after the tab came, it
+ * takes none from where the reader has put it since (a box opened in the list: the page's slots.ts, keysFree). */
 export function focusBox(): void {
-  if (box && !box.disabled) box.focus({ preventScroll: true });
+  if (box && !box.disabled && document.hasFocus()) box.focus({ preventScroll: true });
 }
 
 /** The message box as tall as what is in it, two lines to eight (its CSS's min and max). */
