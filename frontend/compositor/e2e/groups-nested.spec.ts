@@ -7,7 +7,7 @@
 // each asking first.
 import type { Page } from "@playwright/test";
 import { expect, homeRouted, homeStill, test } from "./test";
-import { CLAUDE, GATHERER, open, openSettled } from "./home";
+import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question, type Asked } from "./manage";
 import { drag, side } from "./sidebar";
@@ -87,7 +87,7 @@ test("the list's head makes a folder, with no Folder only switch: at the top, a 
   page,
 }) => {
   await home(page, {});
-  await openSettled(page); // (its box keeps the keys: nothing loading out of sight takes them)
+  await open(page);
   const button = side(page).locator("#agents .aside-head .gf-new");
   await expect(button).toHaveAttribute("title", "New folder");
   await button.click();

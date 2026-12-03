@@ -13,7 +13,10 @@ const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
-  await settled(page); // (the row's menu keeps the keys: nothing loading out of sight takes them)
+  // (not for the keyboard -- the panels out of sight take it from no frame now: features/layout/slots.ts -- but a moment
+  // for the hover card of the row openActor pressed, on its way as Playwright's pointer rests there, to have come: a
+  // row's menu pressed as that card comes is not opened, 2 of 220 under six workers without this wait)
+  await settled(page);
   const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover(); // its buttons shown while hovered
   await row.locator("button.new-more").click();

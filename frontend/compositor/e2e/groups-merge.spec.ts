@@ -5,7 +5,7 @@
 // list, asked first in Manage groups.
 import type { Page } from "@playwright/test";
 import { expect, homeRouted, pageHomeRouted, test } from "./test";
-import { CLAUDE, CODEX, GATHERER, open, openSettled } from "./home";
+import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
 import { drag, side } from "./sidebar";
@@ -71,7 +71,7 @@ test("a folder made at the list's top is a group of its own, named as typed", as
     },
     /^groups\./,
   );
-  await openSettled(page); // (its box keeps the keys: nothing loading out of sight takes them)
+  await open(page);
   const button = side(page).locator("#agents .aside-head .gf-new");
   await expect(button).toHaveAttribute("title", "New folder");
   await expect(side(page).locator(".aside-head").getByRole("button", { name: "+ New group" })).toHaveCount(0); // the button is it
