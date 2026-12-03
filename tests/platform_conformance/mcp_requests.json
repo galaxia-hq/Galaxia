@@ -1,0 +1,110 @@
+{
+ "claude": {
+  "version": "2.1.335",
+  "requests": [
+   {
+    "method": "POST",
+    "headers": {
+     "accept": "application/json, text/event-stream",
+     "content-type": "application/json",
+     "user-agent": "claude-code/2.1.335 (sdk-cli)",
+     "mcp-method": "server/discover",
+     "mcp-protocol-version": "2026-07-28"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":\"server-discover-probe-1\",\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientInfo\":{\"name\":\"claude-code\",\"title\":\"Claude Code\",\"version\":\"2.1.335\",\"description\":\"Anthropic's agentic coding tool\",\"websiteUrl\":\"https://claude.com/claude-code\"},\"io.modelcontextprotocol/clientCapabilities\":{\"roots\":{\"listChanged\":true},\"elicitation\":{\"form\":{},\"url\":{}}}}}}"
+   },
+   {
+    "method": "POST",
+    "headers": {
+     "accept": "application/json, text/event-stream",
+     "content-type": "application/json",
+     "user-agent": "claude-code/2.1.335 (sdk-cli)"
+    },
+    "body": "{\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{\"roots\":{\"listChanged\":true},\"elicitation\":{\"form\":{},\"url\":{}}},\"clientInfo\":{\"name\":\"claude-code\",\"title\":\"Claude Code\",\"version\":\"2.1.335\",\"description\":\"Anthropic's agentic coding tool\",\"websiteUrl\":\"https://claude.com/claude-code\"}},\"jsonrpc\":\"2.0\",\"id\":0}"
+   },
+   {
+    "method": "POST",
+    "headers": {
+     "accept": "application/json, text/event-stream",
+     "content-type": "application/json",
+     "user-agent": "claude-code/2.1.335 (sdk-cli)",
+     "mcp-protocol-version": "2025-11-25"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"
+   },
+   {
+    "method": "GET",
+    "headers": {
+     "accept": "text/event-stream",
+     "user-agent": "claude-code/2.1.335 (sdk-cli)",
+     "mcp-protocol-version": "2025-11-25"
+    },
+    "body": ""
+   },
+   {
+    "method": "POST",
+    "headers": {
+     "accept": "application/json, text/event-stream",
+     "content-type": "application/json",
+     "user-agent": "claude-code/2.1.335 (sdk-cli)",
+     "mcp-protocol-version": "2025-11-25"
+    },
+    "body": "{\"method\":\"tools/list\",\"jsonrpc\":\"2.0\",\"id\":1}"
+   },
+   {
+    "method": "POST",
+    "headers": {
+     "accept": "application/json, text/event-stream",
+     "content-type": "application/json",
+     "user-agent": "claude-code/2.1.335 (sdk-cli)",
+     "mcp-protocol-version": "2025-11-25"
+    },
+    "body": "{\"method\":\"tools/call\",\"params\":{\"name\":\"apps_mine\",\"arguments\":{},\"_meta\":{\"claudecode/toolUseId\":\"toolu_capture\",\"progressToken\":2}},\"jsonrpc\":\"2.0\",\"id\":2}"
+   }
+  ]
+ },
+ "codex": {
+  "version": "0.169.1",
+  "requests": [
+   {
+    "method": "POST",
+    "headers": {
+     "user-agent": "codex-mcp-client/0.169.1",
+     "accept": "text/event-stream, application/json",
+     "content-type": "application/json"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"elicitation\":{\"form\":{},\"url\":{}}},\"clientInfo\":{\"name\":\"codex-mcp-client\",\"title\":\"Codex\",\"version\":\"0.169.1\"}}}"
+   },
+   {
+    "method": "POST",
+    "headers": {
+     "user-agent": "codex-mcp-client/0.169.1",
+     "mcp-protocol-version": "2025-06-18",
+     "accept": "text/event-stream, application/json",
+     "content-type": "application/json"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"
+   },
+   {
+    "method": "POST",
+    "headers": {
+     "user-agent": "codex-mcp-client/0.169.1",
+     "mcp-protocol-version": "2025-06-18",
+     "accept": "text/event-stream, application/json",
+     "content-type": "application/json"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"progressToken\":0}}}"
+   },
+   {
+    "method": "POST",
+    "headers": {
+     "user-agent": "codex-mcp-client/0.169.1",
+     "mcp-protocol-version": "2025-06-18",
+     "accept": "text/event-stream, application/json",
+     "content-type": "application/json"
+    },
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"_meta\":{\"callId\":\"call_capture\",\"x-codex-turn-metadata\":{\"session_id\":\"01a23c1a-bae4-73c2-848a-e4ff74233d68\",\"thread_id\":\"01a23c1a-bae4-73c2-848a-e4ff74233d68\",\"model\":\"gpt-5.1-codex\",\"turn_id\":\"01a23c1a-be2b-7c80-97e2-7f7b36eaa002\",\"turn_started_at_unix_ms\":1796304715315,\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seatbelt\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"codex_version\":\"0.169.1\"},\"threadId\":\"01a23c1a-bae4-73c2-848a-e4ff74233d68\",\"sessionId\":\"01a23c1a-bae4-73c2-848a-e4ff74233d68\",\"windowId\":\"01a23c1a-bae4-73c2-848a-e4ff74233d68:0\",\"itemId\":\"fc_capture\",\"progressToken\":1},\"name\":\"apps_mine\",\"arguments\":{}}}"
+   }
+  ]
+ }
+}

@@ -8,6 +8,9 @@ normalised (normalise.py) -- to be recorded or compared.
         s.stream("home.watch", {}, items=1)            # a stream's first items, then cancelled
         s.panel(app, inst) / s.panel_call(p, call, a)  # an app panel's connection, and a call on it
         s.mcp("c1", {...})                             # an agent's MCP endpoint
+        s.actor_new("hi", harness="codex")             # an actor made as c1's `galaxia actors new` makes one
+        s.actors("send", actor, "hi")                  # any `galaxia actors` op, as c1 asks it
+        s.launched(actor)                              # what the stub standing in for its harness was started with
         s.saw("label", value)                          # anything else a scenario finds
     run(part, platform) -> {scenario: [[label, value], ...]}
 
@@ -42,6 +45,8 @@ PLATFORMS: Dict[str, Optional[List[str]]] = {
 #: What an answer of the TypeScript platform says of a part not ported yet (its shared/phases.ts's words): an exchange
 #: that says it is told apart from a difference (`compare`'s `not_here_yet`).
 NOT_HERE_YET = "not here yet"
+#: Where the stub standing in for every harness says what it was started with (galaxia/agents/execution/harnesses/stub/)
+STUB_LOG = "GALAXIA_STUB_LOG"
 PARTS = ("front", "gate", "link", "apps", "places", "reader", "home", "agents", "docs", "gateway", "installer")
 RECORDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recorded")
 
@@ -69,7 +74,9 @@ class Session:
         self.work = os.path.join(self.tmp, "work")
         os.makedirs(self.work)
         self._env = {k: os.environ.get(k) for k in ("GALAXIA_HOME", "GALAXIA_TEST_SERVER", "GALAXIA_AGENT",
-                                                     "GALAXIA_PLATFORM", "GALAXIA_APPS_INDEX")}
+                                                     "GALAXIA_PLATFORM", "GALAXIA_APPS_INDEX", STUB_LOG)}
+        self.stub_log = os.path.join(self.tmp, "stub.log")                 # each harness's stand-in says here what
+        os.environ[STUB_LOG] = self.stub_log                                # it was started with (`launched`)
         if index is not None:                                               # Galaxia's index of apps: the part's
             self.index = os.path.join(self.tmp, "index.toml")              # (its text's {tmp} this run's folder)
             with open(self.index, "w", encoding="utf-8") as fh:
@@ -186,6 +193,43 @@ class Session:
     def mcp(self, actor: str, message: dict, headers: Optional[dict] = None, label: Optional[str] = None) -> Any:
         return self.http("POST", f"/mcp/{actor}", message, {"Accept": "application/json, text/event-stream",
                                                             **(headers or {})}, label=label or f"mcp {message.get('method')}")[1]
+
+    # -- the agent layer, as an actor asks it
+
+    def actors(self, op: str, *args: Any, asker: str = "c1", **opts: Any) -> dict:
+        """`galaxia actors <op>` as the agent `asker` runs it: the agent service's actors_<op>, asked as that agent
+        (galaxia/cli/actors.py) -> its answer."""
+        from galaxia.agents.protocols import agent_api
+        from galaxia.core import home as homes
+        from galaxia.utils import rpc
+        link = rpc.Client(homes.agents_socket(self.home), interface=agent_api.INTERFACE, version=agent_api.VERSION,
+                          caller=f"agent:{asker}", timeout=60, connect_wait=10, reconnect=False, name="conformance")
+        try:
+            return dict(getattr(agent_api.Client(link), f"actors_{op}")(*args, **opts))
+        finally:
+            link.close()
+
+    def actor_new(self, text: str = "hello", asker: str = "c1", **opts: Any) -> dict:
+        """A new actor, as `asker`'s `galaxia actors new` makes one -- the platform asked back where it goes (places/')
+        and what its agent is given at launch (gateway/'s `contributions`) -> its answer ({started, actor: {id,
+        ...}})."""
+        return self.actors("new", text, asker=asker, **opts)
+
+    def launched(self, actor: str, wait: float = 20.0) -> Optional[dict]:
+        """What the stub standing in for `actor`'s harness was started with -- its log's line naming the actor
+        ({argv, harness, group, channel, cwd, at}) -- waited for; None: not started in `wait` seconds."""
+        import time
+        end = time.time() + wait
+        while True:
+            try:
+                with open(self.stub_log, encoding="utf-8") as fh:
+                    lines = [json.loads(line) for line in fh if line.strip()]
+            except (OSError, ValueError):
+                lines = []
+            found = next((x for x in lines if "argv" in x and actor in json.dumps(x["argv"])), None)
+            if found is not None or time.time() >= end:
+                return found
+            time.sleep(0.1)
 
     # -- the end
 
@@ -347,5 +391,5 @@ def _why(text: str) -> str:
     return (m.group(0) if m else text[:200]).strip()
 
 
-__all__ = ["Session", "PARTS", "PLATFORMS", "APPS", "run", "record", "recorded", "compare", "scenarios",
+__all__ = ["Session", "STUB_LOG", "PARTS", "PLATFORMS", "APPS", "run", "record", "recorded", "compare", "scenarios",
            "platform_named", "NOT_HERE_YET", "says_not_here_yet"]

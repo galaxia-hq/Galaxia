@@ -1,38 +1,118 @@
 """gateway/: agents' way to the apps' tools -- /mcp/<actor> (the apps' tools and the platform's own, their
-instructions, each call to the instance it names), `galaxia apps` for an agent (/api/apps/agent, /agent/call),
-agapps, what an agent is given at launch, an agent's asking to install (application_layer/server/tool_gateway.py,
-mcp.py, app_requests.py, contributions.py's launch).
+instructions, each call to the instance it may use), `galaxia apps` and `galaxia tasks` for an agent (/api/apps/agent,
+/agent/call), agapps from its Python, what an agent is given at launch, and when its MCP server listed its tools
+(application_layer/server/tool_gateway.py, mcp.py, api/apps.py's apps_mcp, apps_agent and apps_agent_call).
 
-Rules held: MCP's initialize answered with the protocol version asked (Claude Code's and codex's), its server's
-name and instructions; ping; tools/list the actor's group's apps' tools and the platform's five; tools/call of a tool
-of an instance the actor may use, and of one it may not (an error result, not a protocol error); a method no one
-answers -32601; a notification answered nothing; a body not JSON refused; `galaxia apps` listing an actor's apps and
-calling one; the requests waiting for the user."""
+Rules held: MCP as real harnesses ask it -- Claude Code's and codex's requests as each sent them (mcp_requests.json,
+captured by capture_mcp.py): a method no one answers (Claude Code's server/discover probe) -32601; initialize answered
+with the protocol version asked, its server's name and instructions; a notification answered nothing (202); GET
+refused (404); tools/list the actor's group's apps' tools and the platform's five; tools/call, its `_meta` let be. An
+actor the platform does not run refused (-32001, 404); a tool of an instance the actor may not use refused as a
+result, not a protocol error; a body not JSON, params not an object, a message not JSON-RPC 2.0, a batch. The tools for
+the apps themselves -- apps_list, apps_help, apps_mine, apps_call, platform_ls -- and a group's app opened for the
+agent's folder on first use, a task's app refused with where one is, several to choose from. `galaxia apps`'s routes
+and their refusals; the `galaxia` command and agapps run as an agent runs them. What each harness's agent is given at
+launch (codex, Claude Code, Antigravity -- the stub's arguments): the apps' server, or how to reach the apps without
+one; an app's own agent its app's instructions and the edit guard. The first message typed once its tools are listed
+(the agent layer told each listing). (Found, and kept as the Python server does it: a group's "many" app is opened
+anew at each call of an agent in no task with one -- `resolve` counts the instances it may use as a group's only
+through a task.)"""
 
-CLAUDE = {"protocolVersion": "2025-06-18", "capabilities": {"roots": {}},
-          "clientInfo": {"name": "claude-code", "version": "2.1.314"}}
-CODEX = {"protocolVersion": "2025-03-26", "capabilities": {"elicitation": {}},
-         "clientInfo": {"name": "codex-mcp-client", "title": "Codex", "version": "0.164.0"}}
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+#: What Claude Code and codex sent an actor's apps' server, each request as it came (capture_mcp.py).
+with open(os.path.join(HERE, "mcp_requests.json"), encoding="utf-8") as _fh:
+    REQUESTS = json.load(_fh)
+PING = {"jsonrpc": "2.0", "id": 0, "method": "ping"}
+KEEP = ("cache-control",)
 
 
-def _actor(s, harness: str = "codex") -> str:
-    """An actor the platform runs (MCP serves those alone): one made now, as the page makes one."""
-    got = s.system().value("agents.create", {"group": "g", "cwd": s.work, "harness": harness})
-    return got["session_id"]
+def _actor(s, harness: str = "codex", **opts) -> str:
+    """An actor the platform runs (MCP serves those alone): one made now, as an actor's `galaxia actors new` makes
+    one."""
+    return s.actor_new("hello", harness=harness, cwd=s.work, **opts)["actor"]["id"]
 
 
 def _tools(got) -> list:
     return sorted(t.get("name") for t in (((got or {}).get("result") or {}).get("tools") or []))
 
 
+def _text(got) -> str:
+    """A tool's result's text, as the agent reads it (or the protocol's error)."""
+    if isinstance(got, dict) and "error" in got:
+        return f"error: {got['error']}"
+    result = (got or {}).get("result", got) or {}
+    said = "\n".join(c.get("text", "") for c in result.get("content") or [] if isinstance(c, dict))
+    return ("(an error) " if result.get("isError") else "") + said
+
+
+def _replay(s, actor: str, harness: str) -> None:
+    """Each request `harness` sent an actor's server, sent again as it came, to `actor`'s: what each was answered."""
+    for r in REQUESTS[harness]["requests"]:
+        body = json.loads(r["body"]) if r["body"] else None
+        what = body.get("method") if isinstance(body, dict) else r["method"]
+        s.http(r["method"], f"/mcp/{actor}", r["body"].encode("utf-8") if r["method"] != "GET" else None,
+               r["headers"], label=f"{harness}: {what}", keep=KEEP)
+
+
+def _call(s, actor: str, name: str, args: dict) -> str:
+    """A tool called through the actor's MCP server: what it said, error or not (platform_ls's actors' statuses made
+    one placeholder: `_listed`)."""
+    message = {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": name, "arguments": args}}
+    if name == "platform_ls":
+        status, got = _quietly(s, "POST", f"/mcp/{actor}", json.dumps(message).encode())
+        return _listed(f"{status} " + _text(got))
+    got = s.http("POST", f"/mcp/{actor}", message, {"Accept": "application/json, text/event-stream"},
+                 label=f"tools/call {name}")[1]
+    return _text(got)
+
+
+_STATUS = re.compile(r"^(\s*actor [^\n]*? -- )[a-z_]+( · )", re.M)
+
+
+def _listed(text: str) -> str:
+    """A place of the list as an agent reads it, each actor's status a placeholder: a stub's turns run on its own
+    clock (its first message typed once its tools are listed, or after TOOLS_WAIT), not the platform's."""
+    return _STATUS.sub(r"\1<status>\2", text)
+
+
+def _task_of(s, actor: str) -> int:
+    """The id of the task `actor` is in (GET /api/apps's tasks). (platform_ls is asked of a task, not a folder: a
+    folder lists its actors latest first, by when each last did something -- the stubs' timing, not the platform's.)"""
+    return s.d.get("/api/apps?gatherer=g")["tasks"]["tasked"][actor]
+
+
+def _made(path: str) -> str:
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def scenario_as_claude_code_asks_it(s):
+    """Claude Code's requests, as it sent them (its server/discover probe, initialize, initialized, the GET of a
+    stream, tools/list, tools/call)."""
+    _replay(s, _actor(s, "claude"), "claude")
+
+
+def scenario_as_codex_asks_it(s):
+    """codex's requests, as it sent them (initialize, initialized, tools/list and tools/call with their `_meta`)."""
+    _replay(s, _actor(s, "codex"), "codex")
+
+
 def scenario_initialize_as_each_harness_asks(s):
-    """initialize as Claude Code and as codex send it; the initialized notification; ping; an actor not run here."""
-    c1, c2 = _actor(s), _actor(s, "claude")
-    s.mcp("c1", {"jsonrpc": "2.0", "id": 0, "method": "ping"}, label="an actor not run here")
-    s.mcp(c2, {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": CLAUDE}, label="initialize, Claude Code")
-    s.mcp(c1, {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": CODEX},
-          {"mcp-protocol-version": "2025-03-26"}, label="initialize, codex")
-    s.mcp(c1, {"jsonrpc": "2.0", "method": "notifications/initialized"}, label="initialized")
+    """An actor not run here; initialize with no version asked, and with one; ping."""
+    c1 = _actor(s)
+    s.mcp("c1", PING, label="an actor not run here")
+    s.mcp("nobody", PING, label="no actor at all")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": "a", "method": "initialize", "params": {}}, label="initialize, no version")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+          label="initialize, an older version")
     s.mcp(c1, {"jsonrpc": "2.0", "id": 1, "method": "ping"})
 
 
@@ -57,7 +137,8 @@ def scenario_tools_listed_and_called(s):
 
 
 def scenario_what_it_refuses(s):
-    """A method no one answers; a tool not there; a body not JSON; GET."""
+    """A method no one answers; a tool not there; a body not JSON; GET; a batch; params not an object; arguments not
+    an object; a message not JSON-RPC 2.0; an empty body; notifications alone."""
     c1 = _actor(s)
     s.mcp(c1, {"jsonrpc": "2.0", "id": 1, "method": "resources/list"}, label="a method no one answers")
     s.mcp(c1, {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "nope", "arguments": {}}},
@@ -65,15 +146,187 @@ def scenario_what_it_refuses(s):
     s.http("POST", f"/mcp/{c1}", b"{nope", label="not JSON")
     s.http("POST", f"/mcp/{c1}", [{"jsonrpc": "2.0", "id": 9, "method": "ping"}], label="a batch")
     s.http("GET", f"/mcp/{c1}", label="GET")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": [1]}, label="params a list")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": 4, "method": "ping", "params": [1]}, label="params a list, a ping")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "apps_list", "arguments": [1]}},
+          label="arguments a list")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "apps_list", "arguments": 0}},
+          label="arguments none")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": 5}}, label="a name not a string")
+    s.mcp(c1, {"jsonrpc": "1.0", "id": 7, "method": "ping"}, label="not JSON-RPC 2.0")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": None, "method": "ping"}, label="its id null")
+    s.mcp(c1, {"jsonrpc": "2.0", "id": 8}, label="no method")
+    s.http("POST", f"/mcp/{c1}", b"", {"Accept": "application/json"}, label="an empty body")
+    s.http("POST", f"/mcp/{c1}", [{"jsonrpc": "2.0", "method": "notifications/initialized"},
+                                  {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {}}],
+           label="a batch of notifications")
+    s.http("POST", f"/mcp/{c1}", [], label="an empty batch")
+    s.http("POST", f"/mcp/{c1}", [1, {"jsonrpc": "2.0", "id": 9, "method": "ping"}], label="a batch, one not a message")
+
+
+def scenario_the_tools_for_the_apps_themselves(s):
+    """apps_list, apps_help (by name, by label, none such), apps_mine (nothing open; Notepad in its task with another
+    actor), apps_call (its arguments, beside them, an instance not there), platform_ls (its task, none such); a
+    group's app opened for its folder on first use; a task's app with none of its; two in its task."""
+    c1, c2 = _actor(s), _actor(s)
+    here = _made(os.path.join(s.work, "tools"))
+    s.saw("apps_list", _call(s, c1, "apps_list", {}))
+    s.saw("apps_help notepad", _call(s, c1, "apps_help", {"app": "notepad"}))
+    s.saw("apps_help Shelf", _call(s, c1, "apps_help", {"app": "SHELF"}))
+    s.saw("apps_help nope", _call(s, c1, "apps_help", {"app": "nope"}))
+    s.saw("apps_help none", _call(s, c1, "apps_help", {}))
+    s.saw("apps_mine, nothing open", _call(s, c1, "apps_mine", {}))
+    s.saw("scribe, none of its", _call(s, c1, "apps_call", {"app": "scribe", "tool": "write", "text": "x"}))
+    note = s.d.open("notepad", "g", here)
+    s.saw("notepad, none of its", _call(s, c1, "apps_call", {"app": "notepad", "tool": "add",
+                                                               "arguments": {"text": "x"}}))
+    s.d.in_task(note, c1)
+    s.d.in_task(note, c2)
+    s.saw("apps_mine, Notepad in its task", _call(s, c1, "apps_mine", {}))
+    s.saw("apps_call, its arguments", _call(s, c1, "apps_call", {"app": "notepad", "tool": "add",
+                                                                   "arguments": {"text": "a"}}))
+    s.saw("apps_call, beside them", _call(s, c1, "apps_call", {"app": "notepad", "tool": "notepad_add", "text": "b"}))
+    s.saw("apps_call, an instance not there", _call(s, c1, "apps_call", {"app": "notepad", "tool": "add",
+                                                                           "arguments": {"text": "c"},
+                                                                           "instance": "0123456789abcdef"}))
+    s.saw("apps_call, no tool", _call(s, c1, "apps_call", {"app": "notepad"}))
+    s.saw("apps_call, a tool not there", _call(s, c1, "apps_call", {"app": "notepad", "tool": "nope"}))
+    s.saw("shelf, opened on first use", _call(s, c1, "shelf_show", {"path": os.path.join(s.work, "a.txt")}))
+    s.saw("shelf, the same one", _call(s, c2, "apps_call", {"app": "shelf", "tool": "show",
+                                                             "arguments": {"path": "b.txt"}}))
+    s.saw("shelf, again", _call(s, c1, "shelf_show", {"path": "c.txt"}))
+    s.saw("shelf instances", [i.folder for i in s.d.instances("g", "shelf")])
+    other = s.d.open("notepad", "g", _made(os.path.join(here, "sub")))
+    s.d.in_task(other, c1)
+    s.saw("notepad, two of its", _call(s, c1, "notepad_add", {"text": "d"}))
+    s.saw("notepad, the one named", _call(s, c1, "notepad_add", {"text": "e", "instance": other.id}))
+    s.saw("notepad, one not its", _call(s, c2, "notepad_add", {"text": "f", "instance": other.id}))
+    s.saw("platform_ls its task", _call(s, c1, "platform_ls", {"path": f"task:{_task_of(s, c1)}"}))
+    s.saw("platform_ls none such", _call(s, c1, "platform_ls", {"path": "nope/deeper"}))
 
 
 def scenario_galaxia_apps_for_an_agent(s):
-    """/api/apps/agent (`galaxia apps` of an actor), /api/apps/agent/call (a tool), /api/apps/requests."""
+    """/api/apps/agent (`galaxia apps` of an actor), /api/apps/agent/call (a tool), their refusals;
+    /api/apps/requests."""
     c1 = _actor(s)
-    inst = s.d.open("notepad", "g", s.work)
+    inst = s.d.open("notepad", "g", _made(os.path.join(s.work, "routes")))
     s.d.in_task(inst, c1)
     s.http("POST", "/api/apps/agent", {"actor": c1})
     s.http("POST", "/api/apps/agent/call", {"actor": c1, "tool": "notepad_add", "args": {"text": "y"}})
+    s.http("POST", "/api/apps/agent/call", {"actor": c1, "tool": "apps_mine", "args": [1]}, label="args a list")
+    s.http("POST", "/api/apps/agent/call", {"actor": c1, "tool": "nope"}, label="a tool not there")
+    s.http("POST", "/api/apps/agent/call", {"actor": "nobody", "tool": "apps_list"}, label="call, no such actor")
+    s.http("POST", "/api/apps/agent/call", {"actor": c1}, label="call, no tool")
     s.http("POST", "/api/apps/agent", {"actor": "nobody"}, label="no such actor")
+    s.http("POST", "/api/apps/agent", {"actor": ""}, label="no actor")
+    s.http("POST", "/api/apps/agent", {}, label="nothing")
+    s.http("POST", "/api/apps/agent", b"[1]", label="not an object")
+    status, said = _quietly(s, "POST", "/api/apps/agent", b"{nope")
+    s.saw("not JSON", {"status": status, "error": bool(said.get("error"))})   # (its words the JSON reader's own)
     s.http("GET", "/api/apps/requests")
     s.http("GET", "/api/apps/requests/nope", label="no such request")
+
+
+def _quietly(s, method: str, path: str, body: bytes):
+    """A request whose answer is not said as it is: (its status, its JSON)."""
+    import http.client
+    conn = http.client.HTTPConnection("127.0.0.1", s.d.port, timeout=60)
+    conn.request(method, path, body, {"Host": f"127.0.0.1:{s.d.port}", "Content-Type": "application/json"})
+    r = conn.getresponse()
+    data = r.read()
+    conn.close()
+    try:
+        return r.status, json.loads(data or b"{}")
+    except ValueError:
+        return r.status, {}
+
+
+def _run(s, argv, actor: str, label: str, script: bool = False, args=()) -> None:
+    """The `galaxia` command (or, `script`, a Python script) run as the actor's shell runs it: its exit status, what
+    it printed."""
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")}
+    env.update({"GALAXIA_HOME": s.home, "GALAXIA_PLATFORM": s.d.url, "GALAXIA_AGENT": actor,
+                "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "galaxia", "cli", "pylib"), ROOT])})
+    cmd = [sys.executable, "-c", argv, *args] if script else [sys.executable, "-m", "galaxia.cli", *argv]
+    done = subprocess.run(cmd, env=env, cwd=s.work, capture_output=True, text=True, timeout=120)
+    s.saw(label, {"status": done.returncode, "out": _listed(done.stdout), "err": done.stderr.strip().splitlines()[-1:]})
+
+
+def scenario_the_galaxia_command_and_agapps(s):
+    """`galaxia apps list|help|mine|call` and `galaxia tasks` in an actor's shell; agapps from its Python."""
+    c1 = _actor(s)
+    inst = s.d.open("notepad", "g", _made(os.path.join(s.work, "shell")))
+    s.d.in_task(inst, c1)
+    _run(s, ["apps", "list"], c1, "galaxia apps list")
+    _run(s, ["apps", "--json", "list"], c1, "galaxia apps --json list")
+    _run(s, ["apps", "help", "notepad"], c1, "galaxia apps help notepad")
+    _run(s, ["apps", "mine"], c1, "galaxia apps mine")
+    _run(s, ["apps", "call", "notepad_add", '{"text": "from the shell"}'], c1, "galaxia apps call")
+    _run(s, ["apps", "call", "notepad_add", '{"text": "x"}', "--instance", "0123456789abcdef"], c1,
+         "galaxia apps call --instance, not its")
+    _run(s, ["apps", "call", "scribe_write", "{}"], c1, "galaxia apps call, none of its")
+    _run(s, ["apps", "mine"], "nobody", "galaxia apps mine, no such actor")
+    task = f"task:{_task_of(s, c1)}"
+    _run(s, ["tasks", task], c1, "galaxia tasks <its task>")
+    _run(s, ["tasks", "nope"], c1, "galaxia tasks nope")
+    _run(s, "import agapps, sys\n"
+            "print(agapps.app('notepad').add(text='from python'))\n"
+            "print(agapps.call('notepad_add', {'text': 'raw'}, raw=True))\n"
+            "print(agapps.mine())\nprint(agapps.installed())\nprint(agapps.about('notepad'))\n"
+            "print(agapps.tasks(sys.argv[1]))\n"
+            "for f in (lambda: agapps.app('scribe').write(text='x'), lambda: agapps.app('notepad').nope()):\n"
+            "    try:\n        f()\n    except agapps.AppError as e:\n        print('refused:', e)\n",
+         c1, "agapps", script=True, args=[task])
+
+
+_GUARD = re.compile(r"\S+ \S*/edit_guard\.py")
+
+
+def _given(launch) -> list:
+    """What a launch's arguments say, after its harness's name (the edit guard's command made a placeholder: the
+    agent service's Python)."""
+    if launch is None:
+        return ["not launched"]
+    argv = launch["argv"]
+    at = next((i for i, a in enumerate(argv) if a == launch.get("harness")), -1)
+    return [_GUARD.sub("<python> <edit_guard.py>", a) for a in argv[at + 1:]]
+
+
+def scenario_what_an_agent_is_given_at_launch(s):
+    """The stub's arguments for a codex, a Claude Code and an Antigravity actor (no MCP server: how to reach the apps
+    from its shell instead); Scribe's own agent (apps.start) on Claude Code and on codex: its app's instructions, the
+    edit guard on its own edits; what `galaxia apps` lists for it."""
+    for harness in ("codex", "claude", "antigravity"):
+        actor = _actor(s, harness)
+        s.saw(f"{harness}: given", _given(s.launched(actor)))
+    for harness in ("claude", "codex"):
+        got = s.system().value("apps.start", {"app": "scribe", "group": "g", "harness": harness,
+                                              "cwd": _made(os.path.join(s.work, harness))})
+        row = got.get("session") or {}
+        actor = row.get("session_id") or ""
+        s.actors("send", actor, "hello")                        # its first message: its terminal started
+        s.saw(f"Scribe's own agent, {harness}: given", _given(s.launched(row.get("started_as") or actor)))
+        s.http("POST", "/api/apps/agent", {"actor": actor}, label=f"Scribe's own agent, {harness}: galaxia apps")
+
+
+def scenario_its_first_message_waits_for_its_tools(s):
+    """A Claude Code actor's first message typed once its MCP server has listed its tools: the agent layer told of
+    the listing (its `listed`), not waiting out its TOOLS_WAIT."""
+    from galaxia.core import home as homes
+    actor = _actor(s, "claude")
+    s.saw("launched", s.launched(actor) is not None)
+    listing = next(r for r in REQUESTS["claude"]["requests"] if '"tools/list"' in r["body"])
+    s.http("POST", f"/mcp/{actor}", listing["body"].encode("utf-8"), listing["headers"], label="tools/list")
+    log = os.path.join(homes.agent_folder(s.home), homes.AGENT_LOGS, f"{actor}.log")
+    end = time.time() + 30
+    said = ""
+    while time.time() < end and not said:
+        try:
+            with open(log, encoding="utf-8", errors="replace") as fh:
+                said = next((line for line in fh if "its tools listed" in line or "its tools not listed" in line), "")
+        except OSError:
+            said = ""
+        if not said:
+            time.sleep(0.1)
+    s.saw("its first message", "sent once its tools were listed" if "its tools listed" in said else
+          "sent without them" if said else "not sent")
