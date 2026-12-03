@@ -8625,10 +8625,10 @@ of anyone's runs the bundle.
 
 ##### As built (15.10)
 
-Side by side on the user's home, and the switch rehearsed -- landed 2026-12-03 in seven pieces (9884a9c5, 16186a5f,
-f4319558, 3ac141bd, eca75445, 1d14b88e, 99e2a546) and this paragraph. Live with nothing until a trial is wanted
-(nothing the Python server answers changed; the `galaxia` command's `--platform` is new): after update-platform.sh,
-`galaxia restart --web --platform ts`, and back with `--platform python`.
+Side by side on the user's home, and the switch rehearsed -- landed 2026-12-03 in nine pieces (9884a9c5, 16186a5f,
+f4319558, 3ac141bd, eca75445, 1d14b88e, 99e2a546, 3477b156, cccfbbe1) and this paragraph. Live with nothing until a
+trial is wanted (nothing the Python server answers changed; the `galaxia` command's `--platform` is new): after
+update-platform.sh, `galaxia restart --web --platform ts`, and back with `--platform python`.
 
 - **Loose ends.** (1) apps/a_tool_and_its_events: its events said by their place among the scenario's own, not by
   their rows -- Notepad's backend tells an agent attached what the notepad holds, a write of its own landing before
@@ -8729,14 +8729,23 @@ f4319558, 3ac141bd, eca75445, 1d14b88e, 99e2a546) and this paragraph. Live with 
   the TypeScript platform's process (`platform.mjs`) among the home's processes it looks for, the web server checked
   to be this checkout's bundle. Live: update-platform.sh, then `galaxia restart --web`; reload the page and the
   desktop window.
+- **CI**: the Tests workflow, run by hand on main (its first run since step 15 began), failed where what one machine
+  recorded is another's: the conformance recordings named the user's home folder (docs.listing's `home`, the home's
+  `home_dir`) and a folder's size in a listing (64 a name on macOS's file system, 4096 on Linux's) -- both now
+  placeholders (normalise.py, session.py), those four scenarios recorded again from the Python server, nothing else
+  changed; the harnesses a session can run on are those whose command is on the PATH, which CI's runner has none of --
+  a Session puts stand-ins for Claude Code's and codex's commands first on it (never run: the stub stands in at launch),
+  and the harness's no-app test asks agents.harnesses for a list; two variables read but not listed in `galaxia
+  config`'s reference (GALAXIA_PLATFORM_PYTHON, GALAXIA_TEST_PYTHON); a test file of @galaxia/protocol not formatted
+  (cccfbbe1).
 - **Left**: the event loop's longest stalls are a large answer's JSON, written or parsed whole (about 110 ms at the
   largest seen; streaming such answers, or parsing them off the loop, would cut them -- not needed for the switch);
   the gate's other instance lookups stay synchronous (a call naming an instance of a group the platform has not read:
-  the page names only what its home listed, which reads the groups first); the Tests workflow runs on pull requests and
-  by hand, not on a push to main, so the CI legs' state is the last pull request's (the suites above were run here);
-  two failures seen once each and not again -- the switch test, once in about twenty runs, and the Python job's agents
-  conformance part, once in a run of every module touched here (then 9 runs clean) -- their causes not found; the
-  in-process modules sorted in 15.0 still run against the Python server.
+  the page names only what its home listed, which reads the groups first); the Tests workflow runs on pull requests
+  and by hand, not on a push to main -- a run by hand after each phase lands would have caught the above; two failures
+  seen once each and not again -- the switch test, once in about twenty runs, and the Python job's agents conformance
+  part, once in a run of every module touched here (then 9 runs clean) -- their causes not found; the in-process
+  modules sorted in 15.0 still run against the Python server.
 
 ### Apps: the contract (protocol 1.3)
 
