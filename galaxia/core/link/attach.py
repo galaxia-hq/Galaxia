@@ -1,0 +1,185 @@
+"""The link's far end, on a machine (DESIGN.md, "Step 23", 5): over its standard input and output, the pipe to the
+home's near end; the machine's supervisor started if none runs; each channel the near end opens connected to what it
+names here -- the supervisor's socket, a port on 127.0.0.1, a Unix socket. Standard library alone (with channels.py):
+it runs where Galaxia is not installed, three ways --
+
+    from the bundle the machines service sends (galaxia/core/machines/loader.py writes it into the machine's home and
+    calls `serve`), the home's owner token given for a supervisor it starts;
+    galaxia attach --link [--home DIR]            where Galaxia is installed;
+    python3 attach.py --home DIR [--owner-token-file F]   as a script, its checkout's (or bundle's) root put on sys.path
+                                                  by itself, as the supervisor's is.
+
+Its first message is its hello, {"hello": {version, home, pid, protocol, started, token, python, machine}}: the
+supervisor's pid and protocol, whether it was started now, and its owner's token (read from its run/supervisor.token --
+the one the near end says hello with there, acting as a home's client: galaxia/core/machines). Then channels
+(channels.py) until the pipe is gone, when it ends: its connections close, and what runs in the supervisor runs on.
+
+    serve(home, token, rfd, wfd, leftover, version)   the far end, until the pipe is gone -> why it ended
+    supervisor(home, token)       the machine's supervisor, started if none runs -> ({pid, socket, ...}, started now)
+    running(home)                 the pid of the home's supervisor, if one runs (it holds run/supervisor.lock)
+    main(argv)                    `galaxia attach --link`, or the script
+"""
+
+import argparse
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import time
+
+if not __package__:              # run as a script: <root>/galaxia/core/link/this file
+    _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    if _ROOT not in sys.path:
+        sys.path.insert(0, _ROOT)
+from galaxia.core.link import channels  # noqa: E402 - the frames and the loop (standard library only)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+SUPERVISOR = os.path.join(ROOT, "galaxia", "core", "supervisor", "supervisor.py")
+DEFAULT_HOME = "~/.galaxia-node"
+START_WAIT = 20.0               # how long a supervisor started here has to listen
+RUN, LOGS = "run", "logs"
+
+
+def say(text):
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} attach {os.getpid()}: {text}", file=sys.stderr, flush=True)
+
+
+def running(home):
+    """The pid of `home`'s supervisor, if one runs (it holds run/supervisor.lock; its pid file names it); else None."""
+    try:
+        fd = os.open(os.path.join(home, RUN, "supervisor.lock"), os.O_RDONLY)
+    except OSError:
+        return None
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pass
+        else:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            return None
+    finally:
+        os.close(fd)
+    info = _pid_file(home)
+    return int(info["pid"]) if info.get("pid") else -1
+
+
+def _pid_file(home):
+    try:
+        with open(os.path.join(home, RUN, "supervisor.pid"), encoding="utf-8") as fh:
+            said = json.load(fh)
+        return said if isinstance(said, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def supervisor(home, token=None, wait=START_WAIT):
+    """`home`'s supervisor: the one that runs, else one started now -- detached (a session of its own: the pipe's end
+    is not its), its owner's token `token` where given, its log logs/supervisor.log -> (its pid file's {pid, socket,
+    protocol, ...}, whether it was started now). RuntimeError where it does not start."""
+    pid = running(home)
+    if pid is not None and pid > 0 and os.path.exists(_pid_file(home).get("socket") or ""):
+        return _pid_file(home), False
+    run = os.path.join(home, RUN)
+    os.makedirs(run, mode=0o700, exist_ok=True)
+    os.makedirs(os.path.join(home, LOGS), exist_ok=True)
+    token_file = None
+    if token:
+        token_file = os.path.join(run, f"owner.token.{os.getpid()}")
+        fd = os.open(token_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(token)
+    try:
+        with open(os.path.join(home, LOGS, "supervisor.log"), "ab") as log:
+            proc = subprocess.Popen([sys.executable, "-I", "-S", SUPERVISOR, "--home", home]
+                                    + (["--owner-token-file", token_file] if token_file else []),
+                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=home,
+                                    start_new_session=True, close_fds=True)
+        end = time.time() + wait
+        while time.time() < end:
+            if proc.poll() is not None:
+                if proc.returncode == 3 and running(home):
+                    return _pid_file(home), False        # another started meanwhile: that one serves
+                raise RuntimeError(f"the supervisor ended ({proc.returncode}) before it listened; see "
+                                   f"{os.path.join(home, LOGS, 'supervisor.log')}")
+            info = _pid_file(home)
+            if running(home) == proc.pid and info.get("pid") == proc.pid and os.path.exists(info.get("socket") or ""):
+                return info, True
+            time.sleep(0.02)
+        raise RuntimeError(f"the supervisor did not listen in {wait:g} s")
+    finally:
+        if token_file:
+            try:
+                os.unlink(token_file)
+            except OSError:
+                pass
+
+
+def _owner_token(home):
+    try:
+        with open(os.path.join(home, RUN, "supervisor.token"), encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return None
+
+
+class FarEnd:
+    """What `serve` runs: the supervisor kept, the channels connected."""
+
+    def __init__(self, home, token=None):
+        self.home, self.token = home, token
+
+    def supervisor_socket(self):
+        """The supervisor's socket -- one started again if it has ended meanwhile, with the owner's token it had."""
+        info, started = supervisor(self.home, self.token)
+        if started:
+            say(f"started the supervisor again (pid {info.get('pid')})")
+        return info.get("socket") or ""
+
+    def opener(self, to):
+        return channels.connect(to, supervisor=self.supervisor_socket)
+
+
+def serve(home, token=None, rfd=0, wfd=1, leftover=b"", version=None, ping=channels.PING, dead=channels.DEAD):
+    """The far end (module doc), until the pipe is gone -> why it ended."""
+    home = os.path.abspath(os.path.expanduser(home))
+    os.makedirs(home, mode=0o700, exist_ok=True)
+    info, started = supervisor(home, token)
+    owner = _owner_token(home)
+    far = FarEnd(home, owner or token)
+    hello = {"version": version, "home": home, "pid": info.get("pid"), "protocol": info.get("protocol"),
+             "started": started, "token": owner, "python": list(sys.version_info[:3]),
+             "machine": os.uname().nodename}
+    data = channels.frame({"hello": hello})
+    while data:
+        data = data[os.write(wfd, data):]
+    say(f"serving the link for {home}: its supervisor pid {info.get('pid')}" + (" (started now)" if started else ""))
+    mux = channels.Mux(rfd, wfd, opener=far.opener, leftover=leftover, ping=ping, dead=dead, first=2, name="attach")
+    mux.run()
+    say(f"the link ended: {mux.why}")
+    return mux.why
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="galaxia attach --link",
+                                 description="The far end of a link to this machine, on standard input and output: "
+                                             "its supervisor started if none runs, each channel connected here.")
+    ap.add_argument("--link", action="store_true", help="(what `galaxia attach` is given for this)")
+    ap.add_argument("--home", default=DEFAULT_HOME, help=f"this machine's Galaxia folder (default {DEFAULT_HOME})")
+    ap.add_argument("--owner-token-file", help="the owner's token, for a supervisor started here")
+    args = ap.parse_args(argv)
+    token = None
+    if args.owner_token_file:
+        with open(args.owner_token_file, encoding="utf-8") as fh:
+            token = fh.read().strip() or None
+    try:
+        serve(args.home, token)
+    except (OSError, RuntimeError) as exc:
+        say(str(exc))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

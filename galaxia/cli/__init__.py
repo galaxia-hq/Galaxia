@@ -15,6 +15,8 @@ harness's agent attached to your terminal. Every command is on one home: GALAXIA
                                            it, what it prints comes here; closing the terminal detaches, the agent
                                            goes on (the Sidebar, Chat)
     galaxia attach <agent>                 this terminal attached to an agent that runs
+    galaxia attach --link [--home DIR]     a link's far end on this machine, on standard input and output (what
+                                           another machine's home reaches this one by: galaxia/core/link)
     galaxia actors ...                     from an agent's shell or yours: the other agents, and how to message them
                                            and the coordinators over you (galaxia actors --help)
     galaxia apps | tasks | groups ...      the apps and their tools, the tasks, the groups (each its --help)

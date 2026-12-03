@@ -243,6 +243,10 @@ deps = ["contract.log", "core", "core.services", "utils.rpc"]
 paths = ["galaxia/core/supervisor/"]
 deps = ["utils.terminal"]
 
+[parts."core.link"]
+# the link to another machine (step 23): the standard library alone, sent to the machine as it is
+paths = ["galaxia/core/link/"]
+
 [parts."utils"]
 paths = ["galaxia/utils/"]
 
@@ -262,7 +266,7 @@ paths = ["galaxia/utils/terminal/"]
 paths = ["galaxia/cli/"]
 deps = [
   "agents.context", "agents.harnesses", "agents.model", "agents.model_calls", "agents.protocols", "agents.service",
-  "agents.settings", "core", "core.log", "core.services", "py.server", "utils.processes", "utils.rpc",
+  "agents.settings", "core", "core.link", "core.log", "core.services", "py.server", "utils.processes", "utils.rpc",
 ]
 
 # ---------------------------------------------------------------------------------------------------- the platform (TypeScript)

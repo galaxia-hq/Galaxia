@@ -508,6 +508,8 @@ SUPERVISOR = os.path.join("galaxia", "core", "supervisor")
 #: The one request protocol (step 22.1), and core's declared services, pools and jobs over it
 RPC = os.path.join("galaxia", "utils", "rpc")
 SERVICES = os.path.join("galaxia", "core", "services")
+#: The link to another machine (step 23): run there by a Python with nothing else
+LINK = os.path.join("galaxia", "core", "link")
 #: A module left at a utility's old place, for the processes started before it moved, which import it lazily (a module
 #: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
 #: each is deleted once the live platform has restarted what imports it (the entry's note).
@@ -797,6 +799,17 @@ class UtilsTest(unittest.TestCase):
                  if _top(module) not in stdlib and module != own and not module.startswith(own + ".")}
         self.assertEqual(found, set())
         self.assertTrue(os.path.isfile(os.path.join(ROOT, RPC, "__init__.py")))
+
+    def test_the_link_imports_the_standard_library_alone(self):
+        """galaxia/core/link (step 23): sent to another machine as it is and run there by a Python with nothing else --
+        of Galaxia, only the link itself."""
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        own = "galaxia.core.link"
+        found = {(os.path.relpath(path, ROOT), module) for path in _files(LINK) for module in _imported_relative_too(path)
+                 if _top(module) not in stdlib and module != own and not module.startswith(own + ".")}
+        self.assertEqual(found, set())
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, LINK, "attach.py")))
 
     def test_core_s_services_import_of_galaxia_only_core_and_the_utilities(self):
         """galaxia/core/services (step 22.1): what runs every layer's processes knows none of them."""

@@ -19,7 +19,9 @@ again. It detaches when:
     attach(agent, detach)         this terminal attached to the agent -> 0 when detached
     start(harness, args, group)   the agent started through AgentAPI -> its id
     detach_key()                  [start] detach_key, as the settings give it: "ctrl-\\" (the default) or "none"
-    main(argv)                    `galaxia attach <agent>`
+    main(argv)                    `galaxia attach <agent>`; `galaxia attach --link [--home DIR]` is another thing: a
+                                  link's far end on this machine, on its standard input and output (galaxia/core/link/
+                                  attach.py: what another machine's home reaches this one by)
 """
 
 import os
@@ -201,7 +203,10 @@ def attach(agent: str, detach: Optional[str] = None, api=None) -> int:
 
 
 def main(argv: List[str]) -> int:
+    if "--link" in argv:                     # a link's far end on this machine (galaxia/core/link/attach.py)
+        from galaxia.core.link import attach as far
+        return far.main(argv)
     if len(argv) != 1 or argv[0].startswith("-"):
-        print("usage: galaxia attach <agent>", file=sys.stderr)
+        print("usage: galaxia attach <agent> | galaxia attach --link [--home DIR]", file=sys.stderr)
         return 2
     return attach(argv[0])
