@@ -149,7 +149,7 @@ class PanelKitTest(unittest.TestCase):
         self.assertTrue(served)
         for path in served:
             with self.subTest(file=os.path.relpath(path, self.ROOT)):
-                self.assertTrue(os.path.exists(path), "not built: python -m application_layer.server.page_build")
+                self.assertTrue(os.path.exists(path), "not built: node build.mjs")
                 self.assertTrue(path in shipped, "not in pyproject.toml's package-data")
 
     def test_el_sets_what_it_is_given_and_leaves_out_what_is_not(self):

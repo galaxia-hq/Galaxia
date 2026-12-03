@@ -4,7 +4,7 @@
 # apps/settings/panel, apps/monitor/panel, apps/notifications/panel, apps/groups/panel, apps/launcher/panel,
 # apps/sidebar/panel and apps/chat/backend the panels (Chat's, Settings', the Monitor's, Notifications', Groups', the
 # Launcher's, the Sidebar's) and the TypeScript backend (Chat's) of apps Galaxia ships (apps/), built with the page
-# (page_build.py); tests/apps/memo the test app of the backends' SDK (@galaxia/app). The package.json beside this holds
+# (build.mjs); tests/apps/memo the test app of the backends' SDK (@galaxia/app). The package.json beside this holds
 # the tools they share and the scripts CI runs.
 packages:
   - frontend/compositor

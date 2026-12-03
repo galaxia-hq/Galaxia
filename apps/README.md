@@ -20,7 +20,7 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
 Each is a folder of its own, `apps/<name>/`, as any app is: its manifest (`app.toml`), its panel, and -- Chat -- its
 backend. A panel is a package of the front end's workspace (`apps/<name>/panel/`, pnpm-workspace.yaml): its source in
 `src/`, built (vite) into `dist/` -- which its manifest's `[panel] entry` names, built with the page
-(application_layer/server/page_build.py's `panels()`), never committed -- linted, typechecked and tested with the
+(build.mjs's `panels()`), never committed -- linted, typechecked and tested with the
 workspace, on the workspace's packages alone (@galaxia/kit, ui, tokens, protocol). Galaxia finds them last
 (the installer's finding.py: none is taken over by an app of the same name); none can be uninstalled; the page keeps
 them out of its menus of apps and its list's rows (the listing's `first_party`), and agents are told of one only if it
@@ -42,7 +42,7 @@ installer finds it once installed.
 
 An app here whose backend is written in TypeScript keeps it as a package of the front end's workspace,
 `apps/<name>/backend/` (listed in pnpm-workspace.yaml; laid out as tests/apps/memo is), its manifest's command `node
-backend/dist/backend.mjs`. Its `build` runs with the page's (application_layer/server/page_build.py): `galaxia` in
+backend/dist/backend.mjs`. Its `build` runs with the page's (build.mjs, at the repository's root): `galaxia` in
 a checkout builds it when it is missing or older than its source, and a wheel's build before it copies this folder in --
 so the wheel carries it built, and its `node_modules` stay behind. Chat's is the first (apps/chat/backend). So with a
 panel built (Vite, as the page is): `apps/<name>/panel/`, a package too, built into its `dist/`, which its manifest's

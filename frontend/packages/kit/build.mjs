@@ -7,7 +7,7 @@
 //   kit.css        the theme's colours, from the tokens (@galaxia/tokens: theme.css's panelCss)
 //   galaxia.d.ts, galaxia-system.d.ts, kit.d.ts   the declarations (gen-kit.mjs writes the first two)
 //
-// The page's build (application_layer/server/page_build.py) runs it, beside the page's own.
+// The page's build (build.mjs, at the repository's root) runs it, beside the page's own.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

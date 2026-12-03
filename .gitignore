@@ -12,7 +12,7 @@ node_modules/
 build/
 dist/
 # the platform's built front end (frontend/, application_layer/server/DESIGN.md): the page and the panel kit it serves
-# apps' panels, made by `python -m application_layer.server.page_build`, shipped in the package
+# apps' panels, made by `node build.mjs`, shipped in the package
 application_layer/server/static/
 application_layer/server/panel_kit/
 # Playwright's runs (frontend/compositor/e2e)
@@ -23,6 +23,6 @@ frontend/compositor/playwright-report/
 frontend/desktop/out/
 frontend/desktop/test-results/
 frontend/desktop/playwright-report/
-# the first party apps' panels, built (apps/*/panel: vite into dist/, application_layer/server/page_build.py), shipped in
+# the first party apps' panels, built (apps/*/panel: vite into dist/, build.mjs), shipped in
 # the package
 apps/*/panel/dist/

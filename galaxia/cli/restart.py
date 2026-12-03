@@ -41,7 +41,7 @@ from application_layer.server import galaxia_home
 LOG = "restart.log"                                         # in Galaxia's logs folder of the home
 STOP_WAIT = 30.0            # seconds the old platform is given to close its terminals and end, before it is killed
 KILL_WAIT = 5.0
-START_WAIT = 120.0          # a checkout's platform builds its page first (page_build.ensure), as the app allows for
+START_WAIT = 120.0          # a checkout's platform builds its page first (build.mjs --ensure), as the app allows for
 MARK = "restart:"
 
 

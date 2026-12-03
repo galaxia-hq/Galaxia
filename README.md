@@ -58,7 +58,7 @@ tests/context/            ag's and the harnesses' own tests, a suite of their ow
 
 ```
 python3 -m venv .venv && .venv/bin/pip install -e ".[platform]"   # Galaxia, ag and the harnesses with it
-.venv/bin/python -m application_layer.server.page_build             # the workspace installed, the page built
+node build.mjs                                                       # the workspace installed, the page built
 ```
 
 `galaxia` is the platform's command, on Galaxia's home -- `GALAXIA_HOME`, else `~/.galaxia`, or `--home DIR`; ag's home

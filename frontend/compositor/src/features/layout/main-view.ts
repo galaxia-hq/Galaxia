@@ -22,7 +22,7 @@ export function renderPane(p: Pane): void {
       ? "Loading…"
       : !p.c
         ? "No actors yet. Run a harness through Galaxia and it appears here."
-        : "Chat isn't here: its panel is not built (python -m application_layer.server.page_build).";
+        : "Chat isn't here: its panel is not built (node build.mjs, in the repository).";
   const said = p.main.firstElementChild;
   if (p.main.childNodes.length === 1 && said?.className === "empty" && said.textContent === why) return; // (as it is)
   p.main.replaceChildren(el("div", { class: "empty", text: why }));

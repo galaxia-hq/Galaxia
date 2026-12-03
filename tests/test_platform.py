@@ -511,7 +511,7 @@ def snapshot() -> dict:
     return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))
 
 
-@unittest.skipUnless(os.path.exists(server.INDEX), "the page is not built: python -m application_layer.server.page_build")
+@unittest.skipUnless(os.path.exists(server.INDEX), "the page is not built: node build.mjs")
 class PageTest(HomeBase):
     def test_a_snapshot_stands_alone(self):
         text = server.page(snapshot())

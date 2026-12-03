@@ -43,7 +43,7 @@ jobs:
       - name: Galaxia installed, with the platform's dependencies and the checks' (pyright, tests/test_types.py)
         run: pip install -e ".[platform,dev]"
       - name: Build the platform's page (its tests serve it)
-        run: python -m application_layer.server.page_build
+        run: node build.mjs
       - working-directory: tests
         run: PYTHONPATH=.. python -m unittest discover -s .
 
@@ -99,9 +99,10 @@ jobs:
         run: pnpm --filter @galaxia/app check:app
       - run: pnpm -r --if-present typecheck
       - run: pnpm lint # every package, and the imports between them (eslint.config.mjs)
+      - run: pnpm test:build # the page's build script (build.mjs) and its rules
       - run: pnpm -r --if-present format:check
       - run: pnpm -r --if-present --filter "!@galaxia/desktop" test # (the desktop app's: its own job)
-      - run: pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter "./apps/**" build # the panel kit, the page and the shipped apps' panels and backends, as page_build.py builds them
+      - run: pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter "./apps/**" build # the panel kit, the page and the shipped apps' panels and backends, as build.mjs builds them
       - run: pnpm lint:panels # the apps' panels and the kit's plain scripts, as served (application_layer/testing/lint_panels.mjs)
 
   desktop:

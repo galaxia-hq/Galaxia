@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 export const DEFAULT_PORT = 4200;
-export const START_WAIT = 120_000; // ms: a checkout's platform builds its page first (page_build.ensure)
+export const START_WAIT = 120_000; // ms: a checkout's platform builds its page first (build.mjs --ensure)
 
 /** Galaxia's home: the one given, else GALAXIA_HOME, else ~/.galaxia -- made absolute as galaxia/agents/store/home.py makes it. */
 export function homeOf(env: NodeJS.ProcessEnv, given?: string): string {

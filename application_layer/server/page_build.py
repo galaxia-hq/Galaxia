@@ -1,37 +1,23 @@
-"""The platform's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, and the
-panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/ -- and the panels and
-TypeScript backends of the apps Galaxia ships: each apps/<name>/panel/ (a package of the workspace: Vite) into its
-dist/, the page its manifest's [panel] entry names (Chat's: every agent's pane; Settings'; the Monitor's), and each
-apps/<name>/backend/ (laid out as tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command
-runs on Node -- in a checkout of the repository only, as ag from PyPI comes with them built. Built by `galaxia`
-when it starts and the page, a panel or a backend is missing or older than its source (the first start, a pull), so
-only those who use the platform need Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the
-package: the wheel carries each built);
-and by hand: `python -m application_layer.server.page_build`.
-
-The shipped apps' panels and backends are built here, with the page, rather than by the installer or kept built in the
-repository: a first party app is versioned and tested with Galaxia itself, so its build is the front end's -- the
-same workspace, lockfile and Node -- done where the page's is, at the two moments a checkout or a wheel needs it.
-
-The front end is one pnpm workspace at the repository's root (pnpm-workspace.yaml): its packages installed there, as
-its one lockfile has them, then the page built (STEPS).
+"""The Python platform's way to the page's build, which is a Node script at the workspace's root (build.mjs: DESIGN.md,
+step 15, section 3): the script builds the page from frontend/compositor/ into static/, the panel kit into panel_kit/,
+and the shipped apps' panels and TypeScript backends into their dist/ -- pnpm found and run, the steps, one build at a
+time, what a failure tells. Here, for the Python server until the TypeScript platform takes its place: where the
+build's outputs are, which the server serves (STATIC, INDEX, KIT); what is wrong with them (`wrong`, said as the server
+starts: server.py's `built`) -- build.mjs's own rules, kept here too so that a platform's start asks no process of its
+own when nothing is to be built (tests/test_page_build.py holds the two the same); the build run as the platform starts
+(`ensure`, in a checkout) and by a wheel built from a checkout (setup.py's `build_page`: `build`); and `python -m
+application_layer.server.page_build [--if-needed]`, the command it was, which runs `node build.mjs` with what it is
+given (kept for a release).
 
 The standard library only, and nothing of the package: setup.py loads this file by its path, before anything is
 installed."""
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from typing import Callable, List, Optional
-
-try:
-    import fcntl
-except ImportError:                                  # (Windows: one build at a time is not kept)
-    fcntl = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")                # the page's build (its vite.config.ts's outDir), which the package ships
@@ -39,17 +25,16 @@ INDEX = os.path.join(STATIC, "index.html")
 KIT = os.path.join(HERE, "panel_kit")                # the panel kit's build (frontend/packages/kit/build.mjs's OUT), shipped too
 KIT_INDEX = os.path.join(KIT, "galaxia.js")
 ROOT = os.path.dirname(os.path.dirname(HERE))        # the repository's root, in a checkout: the front end's workspace
-COMMAND = "python -m application_layer.server.page_build"        # what a person runs to build it
+SCRIPT = "build.mjs"                                 # the build, at ROOT
+COMMAND = "node build.mjs"                           # what a person runs to build it, at the repository's root
 APPS = "apps"                                        # the apps Galaxia ships, under ROOT (the installer's SHIPPED)
-#: What the build is made from, under ROOT: the page's own files, the packages it, the panel kit and the backends are
-#: built of, the shipped apps (their backends' sources), the workspace's manifest and lockfile.
+#: What the build is made from, under ROOT, and what in it is not (build.mjs's SOURCES and NOT_SOURCES).
 SOURCES = ("frontend/compositor/src", "frontend/compositor/index.html", "frontend/compositor/package.json",
            "frontend/compositor/vite.config.ts", "frontend/packages", APPS, "package.json", "pnpm-lock.yaml",
            "pnpm-workspace.yaml")
-NOT_SOURCES = ("node_modules", "dist")                # what a package installs, and what it is built into
-NODE = ((20, 19), (22, 12))                          # Vite's: ^20.19 || >=22.12
-NODE_SAID = "Node.js 22.12 or newer"
-TAIL = 30                                            # the lines of a failed step's output told
+NOT_SOURCES = ("node_modules", "dist")
+NODE_SAID = "Node.js 22.12 or newer"                 # (build.mjs's NODE: Vite's)
+NO_TOOLS = 2                                         # build.mjs's exit where there are no tools to build with
 
 
 class BuildError(Exception):
@@ -66,10 +51,9 @@ def checkout() -> bool:
 
 
 def panels() -> List[str]:
-    """The built pages of the shipped apps' panels, in a checkout: apps/<name>/panel/dist/index.html for each
-    apps/<name>/panel/ that is a package (its package.json: Chat's, every agent's pane; the Monitor's) -- and, one its
-    `build` builds for a snapshot too (`--mode snapshot`: the Sidebar's), dist/snapshot/snapshot.html, the panel a
-    snapshot carries (server.py's side_snapshot); [] outside a checkout."""
+    """The built pages of the shipped apps' panels, in a checkout (build.mjs's `panels`): apps/<name>/panel/dist/index.html
+    for each apps/<name>/panel/ that is a package -- and, one its `build` builds for a snapshot too (`--mode
+    snapshot`: the Sidebar's), dist/snapshot/snapshot.html; [] outside a checkout."""
     apps = os.path.join(ROOT, APPS)
     if not checkout() or not os.path.isdir(apps):
         return []
@@ -85,7 +69,6 @@ def panels() -> List[str]:
 
 
 def _builds_snapshot(panel: str) -> bool:
-    """Whether a panel's package builds it for a snapshot too (its `build`: `vite build --mode snapshot`)."""
     try:
         with open(os.path.join(panel, "package.json"), encoding="utf-8") as fh:
             build = (json.load(fh).get("scripts") or {}).get("build") or ""
@@ -95,15 +78,14 @@ def _builds_snapshot(panel: str) -> bool:
 
 
 def _panel_of(out: str) -> str:
-    """The panel a built page is of (apps/<name>/panel/), for a person."""
     while os.path.basename(out) != "panel" and os.path.dirname(out) != out:
         out = os.path.dirname(out)
     return os.path.relpath(out, ROOT)
 
 
 def backends() -> List[str]:
-    """The built files of the shipped apps' TypeScript backends, in a checkout: apps/<name>/backend/dist/backend.mjs for
-    each apps/<name>/backend/ that is a package (its package.json); [] outside a checkout."""
+    """The built files of the shipped apps' TypeScript backends, in a checkout (build.mjs's `backends`):
+    apps/<name>/backend/dist/backend.mjs for each apps/<name>/backend/ that is a package; [] outside a checkout."""
     apps = os.path.join(ROOT, APPS)
     if not checkout() or not os.path.isdir(apps):
         return []
@@ -112,8 +94,6 @@ def backends() -> List[str]:
 
 
 def _newest() -> float:
-    """When the page's source last changed (its packages' node_modules aside: what the lockfile installs; and what they
-    are built into)."""
     newest = 0.0
     for name in SOURCES:
         path = os.path.join(ROOT, name)
@@ -121,15 +101,18 @@ def _newest() -> float:
             for d, dirs, files in os.walk(path):
                 dirs[:] = [x for x in dirs if x not in NOT_SOURCES]
                 for f in files:
-                    newest = max(newest, os.path.getmtime(os.path.join(d, f)))
+                    try:
+                        newest = max(newest, os.path.getmtime(os.path.join(d, f)))
+                    except OSError:
+                        pass                          # (gone meanwhile, or a link to nothing: no time to count)
         elif os.path.exists(path):
             newest = max(newest, os.path.getmtime(path))
     return newest
 
 
 def wrong() -> Optional[str]:
-    """What is wrong with the build -- the page's, the panel kit's, or a shipped app's panel's or backend's: None,
-    nothing (or, outside a checkout, nothing to compare it with)."""
+    """What is wrong with the build -- the page's, the panel kit's, or a shipped app's panel's or backend's (build.mjs's
+    `wrong`, --check): None, nothing (or, outside a checkout, nothing to compare it with)."""
     if not os.path.exists(INDEX):
         return "the platform's page is not built"
     if not os.path.exists(KIT_INDEX):
@@ -146,80 +129,35 @@ def wrong() -> Optional[str]:
     return None
 
 
-def _node_ok(text: str) -> bool:
-    m = re.match(r"v?(\d+)\.(\d+)", text.strip())
-    if not m:
-        return False
-    have = (int(m.group(1)), int(m.group(2)))
-    return any(have[0] == want[0] and have >= want for want in NODE) or have[0] > NODE[-1][0]
-
-
-def pnpm() -> List[str]:
-    """How pnpm is run here: Node's corepack (the version the workspace's package.json names), a pnpm of one's own,
-    else npx fetching that version."""
+def _node() -> str:
+    """Node, by its full path (on Windows a program can't be started by its bare name): NoTools where there is none."""
     node = shutil.which("node")
     if not node:
         raise NoTools(f"building the platform's page from source needs {NODE_SAID} (https://nodejs.org, or "
-                         "`brew install node`), and none is on PATH. (`pip install actor-gatherer` installs ag with "
-                         "its page built, no Node needed.)")
-    try:
-        version = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=30).stdout
-    except (OSError, subprocess.SubprocessError):
-        version = ""
-    if not _node_ok(version):
-        raise NoTools(f"building the platform's page needs {NODE_SAID}; this one is {version.strip() or 'unknown'}")
-    # Each by its full path: on Windows these are .cmd files, which subprocess can't start by a bare name
-    if shutil.which("corepack"):
-        return [shutil.which("corepack"), "pnpm"]
-    if shutil.which("pnpm"):
-        return [shutil.which("pnpm")]
-    if shutil.which("npx"):
-        with open(os.path.join(ROOT, "package.json"), encoding="utf-8") as fh:
-            named = json.load(fh).get("packageManager") or "pnpm"
-        return [shutil.which("npx"), "--yes", named.split("+")[0]]
-    raise NoTools("building the platform's page needs pnpm: Node's corepack, pnpm or npx, and none is on PATH")
-
-
-#: The build's steps, run at the workspace's root: its packages installed as its lockfile has them -- no package's own
-#: install script run, so not the desktop app's, which fetches Electron -- then the panel kit's `build` (into KIT), the
-#: page's (into STATIC) and each shipped app's package's (apps/: its backend's dist/backend.mjs, its panel's dist/).
-STEPS = (["install", "--frozen-lockfile", "--ignore-scripts"],
-         ["--filter", "@galaxia/kit", "--filter", "@galaxia/compositor", "--filter", f"./{APPS}/**", "run", "build"])
+                      "`brew install node`), and none is on PATH. (A Galaxia wheel comes with its page built, no Node "
+                      "needed.)")
+    return node
 
 
 def build(quiet: bool = False) -> None:
-    """Builds it: the workspace's packages installed, then built (STEPS). `quiet`: what the steps print kept back, and
-    told only if one fails. One build at a time, for every process."""
-    if not checkout():
+    """Builds it (build.mjs): the workspace's packages installed, then built, the steps' output on this process's
+    stderr. `quiet`: what the steps print kept back, and told only if one fails. BuildError where it failed, NoTools
+    where there was nothing to build it with."""
+    if not checkout() or not os.path.isfile(os.path.join(ROOT, SCRIPT)):
         raise BuildError(f"there is no front end around {HERE} to build the page from (frontend/, pnpm-workspace.yaml)")
-    run = pnpm()
-    env = dict(os.environ, COREPACK_ENABLE_DOWNLOAD_PROMPT="0")
-    with _one_at_a_time():
-        for step in STEPS:
-            out = subprocess.run(run + step, cwd=ROOT, env=env, text=True, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE if quiet else None,
-                                 stderr=subprocess.STDOUT if quiet else None)
-            if out.returncode:
-                said = "\n".join((out.stdout or "").rstrip().splitlines()[-TAIL:])
-                raise BuildError(f"`{' '.join(run + step)}` in {ROOT} failed (exit {out.returncode})"
-                                 + (f":\n{said}" if said else ""))
-
-
-class _one_at_a_time:
-    """A lock on this checkout's build, so two platforms starting at once don't build into static/ together."""
-
-    def __enter__(self):
-        self.fh = None
-        if fcntl is not None:
-            name = "ag-page-build-" + re.sub(r"\W", "_", os.path.realpath(ROOT))[-120:] + ".lock"
-            self.fh = open(os.path.join(tempfile.gettempdir(), name), "w")
-            fcntl.flock(self.fh, fcntl.LOCK_EX)
-        return self
-
-    def __exit__(self, *exc):
-        if self.fh is not None:
-            fcntl.flock(self.fh, fcntl.LOCK_UN)
-            self.fh.close()
+    lines: List[str] = []
+    with subprocess.Popen([_node(), os.path.join(ROOT, SCRIPT), *(["--quiet"] if quiet else [])], cwd=ROOT,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) as proc:
+        assert proc.stderr is not None
+        for line in proc.stderr:                          # the steps' output (not quiet), then its failure's
+            lines.append(line)
+            if not quiet:
+                sys.stderr.write(line)
+    if proc.returncode:
+        ends = [i for i, line in enumerate(lines) if line.startswith("error: ")]
+        said = "".join(lines[ends[-1]:])[len("error: "):].rstrip("\n") if ends else ""
+        raise (NoTools if proc.returncode == NO_TOOLS else BuildError)(
+            said or f"`{COMMAND}` in {ROOT} failed (exit {proc.returncode})")
 
 
 def ensure(say: Callable[[str], None]) -> None:
@@ -238,20 +176,14 @@ def ensure(say: Callable[[str], None]) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """`python -m application_layer.server.page_build [--if-needed]`: builds the page (with --if-needed, only if it is missing or
-    older than its source)."""
+    """`python -m application_layer.server.page_build [--if-needed]`: `node build.mjs` with what it is given."""
     args = sys.argv[1:] if argv is None else argv
-    if "--if-needed" in args and not wrong():
-        print("the platform's page is built and up to date")
-        return 0
     try:
-        build()
-    except BuildError as exc:
+        node = _node()
+    except NoTools as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(f"built the platform's page into {STATIC}, its panel kit into {KIT}"
-          + "".join(f", {os.path.relpath(out, ROOT)}" for out in [*panels(), *backends()]))
-    return 0
+    return subprocess.run([node, os.path.join(ROOT, SCRIPT), *args], cwd=ROOT).returncode
 
 
 if __name__ == "__main__":

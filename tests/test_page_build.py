@@ -1,7 +1,9 @@
-"""application_layer/server/page_build.py: when the platform's page -- and a shipped app's backend (apps/<name>/backend)
--- counts as built, how pnpm is found, the build's two steps and what a failed one tells, and that it needs nothing but
-the standard library (setup.py loads it before anything is installed). Node, corepack, pnpm and npx are stand-ins on a
-PATH of the test's own."""
+"""application_layer/server/page_build.py: the Python platform's way to the page's build, build.mjs at the repository's
+root (whose own rules -- how pnpm is found, the steps and what a failed one tells, --ensure, --check -- are
+build.test.mjs's): when the page -- and a shipped app's panel or backend -- counts as built, which it says as the
+platform starts without asking a process, by the same rules as build.mjs's (SameRulesTest, where a Node is on PATH);
+the build asked of the script, and what it tells passed on; and that it needs nothing but the standard library (setup.py
+loads it before anything is installed). Node is a stand-in on a PATH of the test's own, but in SameRulesTest."""
 
 import ast
 import contextlib
@@ -10,6 +12,7 @@ import json
 import os
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -19,6 +22,9 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from application_layer.server import page_build  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REAL_NODE = shutil.which("node")
 
 
 class Base(unittest.TestCase):
@@ -33,11 +39,13 @@ class Base(unittest.TestCase):
         self.kit_index = os.path.join(self.kit, "galaxia.js")
         self.bin = os.path.join(root, "bin")
         self.fakes = os.path.join(root, "fakes")
+        self.log = os.path.join(root, "log")
         for d in (os.path.join(self.root, "frontend", "compositor", "src"), self.bin, self.fakes):
             os.makedirs(d)
         self.write(os.path.join(self.root, "package.json"), json.dumps({"packageManager": "pnpm@12.16.1+sha512.ab"}))
         self.write(os.path.join(self.root, "pnpm-workspace.yaml"), "packages:\n  - frontend/compositor\n")
         self.write(os.path.join(self.root, "frontend", "compositor", "src", "main.ts"), "")
+        self.write(os.path.join(self.root, "build.mjs"), "")
         for name, value in (("ROOT", self.root), ("STATIC", self.static), ("INDEX", self.index), ("KIT", self.kit),
                             ("KIT_INDEX", self.kit_index)):
             patch = mock.patch.object(page_build, name, value)
@@ -52,24 +60,29 @@ class Base(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
 
-    def tool(self, name, body=""):
-        """A stand-in for a program, on the test's PATH. `body` is Python, with `args` its arguments, the same on every
-        OS; what starts it is the OS's own: a .cmd on Windows, a shell script elsewhere."""
-        fake = os.path.join(self.fakes, name + ".py")
-        self.write(fake, "import os, sys\nargs = sys.argv[1:]\n" + body + "\n")
-        if os.name == "nt":
-            self.write(os.path.join(self.bin, name + ".cmd"), f'@"{sys.executable}" "{fake}" %*\n')
-            return
-        path = os.path.join(self.bin, name)
-        self.write(path, f'#!/bin/sh\nexec "{sys.executable}" "{fake}" "$@"\n')
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
-
     def built_at(self, when, kit=True):
         self.write(self.index, "<!doctype html>")
         os.utime(self.index, (when, when))
         if kit:
             self.write(self.kit_index, "(function () {})();")
             os.utime(self.kit_index, (when, when))
+
+    def node(self, body=""):
+        """A stand-in for Node on the test's PATH: each run logged (its arguments), then `body` (Python, with `args` its
+        arguments)."""
+        fake = os.path.join(self.fakes, "node.py")
+        self.write(fake, f"import os, sys, json\nargs = sys.argv[1:]\nwith open({self.log!r}, 'a') as fh:\n"
+                         "    print(json.dumps(args), file=fh)\n" + body + "\n")
+        if os.name == "nt":
+            self.write(os.path.join(self.bin, "node.cmd"), f'@"{sys.executable}" "{fake}" %*\n')
+            return
+        path = os.path.join(self.bin, "node")
+        self.write(path, f'#!/bin/sh\nexec "{sys.executable}" "{fake}" "$@"\n')
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+
+    def ran(self):
+        with open(self.log, encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh]
 
 
 class WrongTest(Base):
@@ -135,14 +148,12 @@ class WrongTest(Base):
 
     def test_a_shipped_app_s_panel_built_with_it(self):
         """apps/<name>/panel/, a package: its dist/index.html (the page its manifest's [panel] entry names: Chat's, every
-        agent's pane; Settings') is part of the build -- missing, or older than its source, it is wrong; built with the
-        page (STEPS: every package of apps/)."""
+        agent's pane; Settings') is part of the build -- missing, or older than its source, it is wrong."""
         panel = os.path.join(self.root, "apps", "settings", "panel")
         self.write(os.path.join(panel, "package.json"), "{}")
         self.write(os.path.join(panel, "src", "main.tsx"), "")
         built = os.path.join(panel, "dist", "index.html")
         self.assertEqual(page_build.panels(), [built])
-        self.assertIn("./apps/**", page_build.STEPS[1])
         self.built_at(time.time() + 60)
         self.assertEqual(page_build.wrong(), "a shipped app's panel, apps/settings/panel/, is not built")
         self.write(built, "<!doctype html>")
@@ -179,114 +190,134 @@ class WrongTest(Base):
         self.assertIsNone(page_build.wrong())
 
 
-class PnpmTest(Base):
-    def test_no_node(self):
-        with self.assertRaises(page_build.BuildError) as got:
-            page_build.pnpm()
-        self.assertIn("Node.js 22.12", str(got.exception))
-        self.assertIn("pip install actor-gatherer", str(got.exception))
+@unittest.skipUnless(REAL_NODE, "no Node on PATH")
+class SameRulesTest(Base):
+    """What counts as built is build.mjs's rule, kept here too (a platform's start asks no process): the two the same --
+    the sources, and what each says of a checkout in each state (build.mjs --check)."""
 
-    def test_a_node_too_old(self):
-        for version in ("v18.20.0", "v20.18.3", "v21.7.0", "v22.11.0"):
-            self.tool("node", f"print({version!r})")
-            self.tool("corepack")
-            with self.assertRaises(page_build.BuildError, msg=version) as got:
-                page_build.pnpm()
-            self.assertIn(version, str(got.exception))
+    def check(self):
+        out = subprocess.run([REAL_NODE, os.path.join(self.root, "build.mjs"), "--check"], capture_output=True,
+                             text=True, check=True)
+        return out.stdout.strip() or None
 
-    def test_corepack_first(self):
-        self.tool("node", 'print("v22.12.0")')
-        for name in ("corepack", "pnpm", "npx"):
-            self.tool(name)
-        self.assertEqual(page_build.pnpm(), [shutil.which("corepack"), "pnpm"])
+    def test_the_same_sources(self):
+        got = subprocess.run([REAL_NODE, "--input-type=module", "-e",
+                              f"import * as b from {json.dumps(os.path.join(REPO, 'build.mjs'))};"
+                              "console.log(JSON.stringify([b.SOURCES, b.NOT_SOURCES, b.APPS, b.COMMAND]))"],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(got), [list(page_build.SOURCES), list(page_build.NOT_SOURCES), page_build.APPS,
+                                           page_build.COMMAND])
 
-    def test_a_pnpm_of_ones_own(self):
-        self.tool("node", 'print("v20.19.1")')
-        for name in ("pnpm", "npx"):
-            self.tool(name)
-        self.assertEqual(page_build.pnpm(), [shutil.which("pnpm")])
+    def test_the_same_answers(self):
+        shutil.copy(os.path.join(REPO, "build.mjs"), os.path.join(self.root, "build.mjs"))
+        panel = os.path.join(self.root, "apps", "sidebar", "panel")
+        backend = os.path.join(self.root, "apps", "chat", "backend")
+        self.write(os.path.join(panel, "package.json"), '{"scripts": {"build": "vite build --mode snapshot"}}')
+        self.write(os.path.join(backend, "package.json"), "{}")
+        states = []
 
-    def test_npx_fetches_the_version_named(self):
-        self.tool("node", 'print("v25.1.0")')                  # Node 25 comes without corepack
-        self.tool("npx")
-        self.assertEqual(page_build.pnpm(), [shutil.which("npx"), "--yes", "pnpm@12.16.1"])
+        def state():
+            states.append(page_build.wrong())
+            self.assertEqual(page_build.wrong(), self.check(), len(states))
 
-    def test_node_alone(self):
-        self.tool("node", 'print("v22.12.0")')
-        with self.assertRaises(page_build.BuildError) as got:
-            page_build.pnpm()
-        self.assertIn("corepack, pnpm or npx", str(got.exception))
+        state()                                                          # not built
+        self.built_at(time.time() + 60, kit=False)
+        state()                                                          # no kit
+        self.built_at(time.time() + 60)
+        state()                                                          # no panel
+        for out in (os.path.join(panel, "dist", "index.html"), os.path.join(panel, "dist", "snapshot", "snapshot.html")):
+            self.write(out, "")
+            os.utime(out, (time.time() + 60, time.time() + 60))
+            state()                                                      # no snapshot; no backend
+        out = os.path.join(backend, "dist", "backend.mjs")
+        self.write(out, "")
+        os.utime(out, (time.time() + 60, time.time() + 60))
+        state()                                                          # built
+        installed = os.path.join(self.root, "frontend", "packages", "ui", "node_modules", "x.js")
+        self.write(installed, "")
+        os.utime(installed, (time.time() + 120, time.time() + 120))
+        state()                                                          # what a package installs: not a source
+        os.utime(out, (time.time() - 60, time.time() - 60))
+        state()                                                          # older than its source
+        os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))
+        state()                                                          # outside a checkout
+        self.assertEqual(len(set(states)), 6, states)
 
 
 class BuildTest(Base):
-    def setUp(self):
-        super().setUp()
-        self.tool("node", 'print("v22.12.0")')
-        self.log = os.path.join(self.tmp.name, "log")
-
-    def corepack(self, then=""):
-        self.tool("corepack", f'with open({self.log!r}, "a") as fh:\n'
-                              '    print(os.getcwd(), " ".join(args + [os.environ["COREPACK_ENABLE_DOWNLOAD_PROMPT"]]), '
-                              'sep="\\t", file=fh)\n' + then)
-
-    def builds(self):
-        return (f'if args[-1] == "build":\n'
-                f'    for out in ({self.index!r}, {self.kit_index!r}):\n'
-                f'        os.makedirs(os.path.dirname(out), exist_ok=True)\n'
-                f'        with open(out, "w") as fh:\n            fh.write("built")')
-
-    def test_installed_then_built(self):
-        self.corepack(self.builds())
+    def test_built_by_the_script(self):
+        self.node("")
         page_build.build(quiet=True)
-        with open(self.log, encoding="utf-8") as fh:
-            lines = fh.read().splitlines()
-        self.assertEqual([line.split("\t")[1] for line in lines],
-                         ["pnpm install --frozen-lockfile --ignore-scripts 0",
-                          "pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter ./apps/** run build 0"])
-        self.assertEqual({os.path.realpath(line.split("\t")[0]) for line in lines}, {os.path.realpath(self.root)})
-        self.assertIsNone(page_build.wrong())
+        self.assertEqual(self.ran(), [[os.path.join(self.root, "build.mjs"), "--quiet"]])
 
-    def test_a_failed_step_told_with_its_output(self):
-        self.corepack('print("ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with frozen-lockfile")\nsys.exit(3)')
-        with self.assertRaises(page_build.BuildError) as got:
+    def test_a_failure_told_with_its_output(self):
+        self.node('print("step output", file=sys.stderr)\n'
+                  'print("error: `corepack pnpm install` in /r failed (exit 3):\\nERR_PNPM", file=sys.stderr)\n'
+                  'sys.exit(1)')
+        err = io.StringIO()
+        with self.assertRaises(page_build.BuildError) as got, contextlib.redirect_stderr(err):
+            page_build.build()
+        self.assertNotIsInstance(got.exception, page_build.NoTools)
+        self.assertEqual(str(got.exception), "`corepack pnpm install` in /r failed (exit 3):\nERR_PNPM")
+        self.assertIn("step output", err.getvalue())         # not quiet: the steps' output shown
+
+    def test_no_tools(self):
+        self.node('print("error: building the platform\'s page needs pnpm", file=sys.stderr)\nsys.exit(2)')
+        with self.assertRaises(page_build.NoTools) as got:
             page_build.build(quiet=True)
-        said = str(got.exception)
-        self.assertIn(shutil.which("corepack") + " pnpm install --frozen-lockfile --ignore-scripts", said)
-        self.assertIn("exit 3", said)
-        self.assertIn("ERR_PNPM_OUTDATED_LOCKFILE", said)
-        with open(self.log, encoding="utf-8") as fh:
-            self.assertEqual(len(fh.read().splitlines()), 1)   # no build after a failed install
+        self.assertEqual(str(got.exception), "building the platform's page needs pnpm")
+
+    def test_no_node(self):
+        with self.assertRaises(page_build.NoTools) as got:
+            page_build.build()
+        self.assertIn("Node.js 22.12", str(got.exception))
+        self.assertIn("Galaxia wheel", str(got.exception))
+
+    def test_by_hand_the_script_run(self):
+        self.node('print("the platform\'s page is built and up to date")\nsys.exit(0)')
+        self.assertEqual(page_build.main(["--if-needed"]), 0)
+        self.assertEqual(self.ran(), [[os.path.join(self.root, "build.mjs"), "--if-needed"]])
+
+
+class EnsureTest(Base):
+    def builds(self):
+        return (f'for out in ({self.index!r}, {self.kit_index!r}):\n'
+                f'    os.makedirs(os.path.dirname(out), exist_ok=True)\n'
+                f'    with open(out, "w") as fh:\n        fh.write("built")')
 
     def test_ensure_builds_what_is_out_of_date(self):
-        self.corepack(self.builds())
+        self.node(self.builds())
         said = []
         page_build.ensure(said.append)
         self.assertEqual(said, ["the platform's page is not built: building it (the first time: the front end's "
                                 "packages are installed first)"])
+        self.assertEqual(self.ran(), [[os.path.join(self.root, "build.mjs")]])   # the first time: its steps shown
         self.assertIsNone(page_build.wrong())
         page_build.ensure(said.append)                     # up to date: nothing done, nothing said
         self.assertEqual(len(said), 1)
+        self.assertEqual(len(self.ran()), 1)
 
     def test_ensure_tells_a_failed_build(self):
-        self.corepack('print("boom")\nsys.exit(1)')
+        self.node('print("error: `pnpm install` failed (exit 1):\\nboom", file=sys.stderr)\nsys.exit(1)')
         self.built_at(time.time() - 60)                    # built again (after a pull): quiet, its output told
         said = []
         page_build.ensure(said.append)
         self.assertEqual(said[0], "the platform's page is older than its source in frontend/ or apps/: building it")
         self.assertIn("boom", said[1])
+        self.assertEqual(self.ran(), [[os.path.join(self.root, "build.mjs"), "--quiet"]])
+
+    def test_ensure_with_no_node(self):
+        said = []
+        page_build.ensure(said.append)
+        self.assertEqual(said[0], "the platform's page is not built: building it (the first time: the front end's "
+                                  "packages are installed first)")
+        self.assertIn("needs Node.js 22.12 or newer", said[1])
 
     def test_ensure_leaves_a_package_without_its_source(self):
         os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))
         said = []
         page_build.ensure(said.append)
         self.assertEqual(said, [])
-
-    def test_by_hand_if_needed(self):
-        self.built_at(time.time() + 60)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.assertEqual(page_build.main(["--if-needed"]), 0)
-        self.assertIn("up to date", out.getvalue())
 
 
 class StandaloneTest(unittest.TestCase):

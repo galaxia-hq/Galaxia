@@ -42,7 +42,7 @@ const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 // apps/chat; Settings', apps/settings; every actor full screen the Monitor's, apps/monitor; the corner Notifications',
 // apps/notifications; Manage groups Groups', apps/groups; a new tab's page the Launcher's, apps/launcher: each
 // apps/*/panel, scripts/panels.mjs), and the TypeScript backends: the test app's (Memo's, which the test home installs:
-// tests/node_apps.py) and Chat's (apps/chat, Galaxia's own: page_build.py builds it with the page), once for every run
+// tests/node_apps.py) and Chat's (apps/chat, Galaxia's own: build.mjs builds it with the page), once for every run
 for (const [step, cwd] of [
   [["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], HERE],
   [["../packages/kit/build.mjs"], HERE],

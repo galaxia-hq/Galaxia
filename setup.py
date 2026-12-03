@@ -3,7 +3,7 @@
 The platform's page and the panel kit it serves, built from frontend/ into application_layer/server/static/ and
 panel_kit/, and the shipped apps' panels and TypeScript backends (apps/<name>/panel/ into its dist/,
 apps/<name>/backend/ into its dist/backend.mjs: Chat's, Settings' and the Monitor's panels, Chat's backend)
-(application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install
+(build.mjs, at the repository's root, through application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install
 git+...`), so the wheel carries them. With no Node to build them, the wheel goes without them: the agent layer alone needs no Node.
 An editable install (`pip install -e .`) builds nothing: the platform builds them when it first starts. From an sdist
 (PyPI's) they come built, and nothing runs.
@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 def _page_build():
-    """application_layer/server/page_build.py, loaded by its path: nothing is installed yet."""
+    """application_layer/server/page_build.py (the way to build.mjs), loaded by its path: nothing is installed yet."""
     path = os.path.join(ROOT, "application_layer", "server", "page_build.py")
     spec = importlib.util.spec_from_file_location("_ag_page_build", path)
     module = importlib.util.module_from_spec(spec)

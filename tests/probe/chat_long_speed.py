@@ -10,7 +10,7 @@ default), with this one's driver, Chrome and Playwright:
     GALAXIA=/path/to/other/checkout python tests/probe/chat_long_speed.py /tmp/long before.json [--port 32050]
     python tests/probe/chat_long_speed.py /tmp/long after.json
 
-The checkout's page must be built (`python -m application_layer.server.page_build`)."""
+The checkout's page must be built (`node build.mjs`)."""
 import argparse
 import json
 import os

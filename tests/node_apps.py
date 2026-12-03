@@ -3,9 +3,9 @@
 Each is laid out as a TypeScript app's repository is -- its source in src/, built by its own build.mjs into one file
 with the SDK in it, dist/backend.mjs, which its manifest's command runs on Node -- so a test builds it before a
 platform runs it (`built`), unless what is built is newer than its source and the SDK's. (Chat's is built with the
-page too, page_build.py: `galaxia` in a checkout, a wheel's build; a test builds it all the same, as it runs with
+page too, build.mjs: `galaxia` in a checkout, a wheel's build; a test builds it all the same, as it runs with
 --no-build.) The build needs the front end's workspace installed (`corepack pnpm install` at the repository's root,
-which page_build.py runs too): its bundler is a dev dependency of the app's."""
+which build.mjs runs too): its bundler is a dev dependency of the app's."""
 
 import os
 import shutil

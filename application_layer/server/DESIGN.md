@@ -55,7 +55,7 @@ platform to the tools most web front ends and Python APIs are built with now, in
   dev server or a build.
 - **A build after a pull.** The built front end goes to `application_layer/server/static/`, which is not in git. `publish.yml`
   builds it before `python -m build`, so the PyPI package carries it. From a checkout, `galaxia` builds it
-  when it starts and the build is missing or older than `frontend/` (`application_layer/server/page_build.py`), so a pull
+  when it starts and the build is missing or older than `frontend/` (`build.mjs` at the repository's root), so a pull
   needs nothing more than a restart.
 - **The platform stops being standard-library only:** it adds fastapi, uvicorn, pydantic and sse-starlette.
   ag itself doesn't change.
@@ -194,7 +194,7 @@ moved into `state`. A3's script checks the same at its finer cuts, where a secti
   `test_harness_untouched`) read it through `tests/page_source.py`, which puts `page.html`'s text back together.
   `split.test.ts` checks the split and the port.
 - **Installing and pulling.** The platform is an extra, `galaxia[platform]` (its Python packages), so
-  the agent layer alone needs neither them nor Node. `application_layer/server/page_build.py` builds the page (pnpm through Node's
+  the agent layer alone needs neither them nor Node. `build.mjs` (at the repository's root) builds the page (pnpm through Node's
   corepack, a pnpm of one's own, or npx), and `galaxia` runs it when it starts and the build is missing or
   older than `frontend/`: the first start in an editable install, and the first after a pull. So only those who
   use the platform need Node, and after a pull a restart is enough. A wheel built from a checkout builds it too

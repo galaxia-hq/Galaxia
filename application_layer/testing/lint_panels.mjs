@@ -23,7 +23,7 @@
 // ESLint, @eslint/js and globals are loaded from where it runs (the working directory's node_modules -- an app's own, or
 // Galaxia's frontend's -- or GALAXIA_LINT_FROM's), as e2e/pw.ts loads Playwright: an installed Galaxia has no
 // node_modules of its own. The panel kit's files are beside this one, as installed (the platform's panel_kit/, built
-// with its page: application_layer/server/page_build.py).
+// with its page: build.mjs, at the repository's root).
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
