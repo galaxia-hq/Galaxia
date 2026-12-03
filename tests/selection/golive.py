@@ -39,6 +39,11 @@ def _git(*args: str, cwd: str) -> str:
     return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
+def _common_dir(checkout: str) -> str:
+    """Its repository's own folder (a worktree's is its repository's), as an absolute path."""
+    return os.path.realpath(os.path.join(checkout, _git("rev-parse", "--git-common-dir", cwd=checkout)))
+
+
 def _digest(root: str, files: List[str]) -> str:
     h = hashlib.sha256()
     for f in files:
@@ -99,8 +104,7 @@ def golive(repo: str, base: str, head: str, worktree: Optional[str] = None, logs
         head_sha = _git("rev-parse", "--verify", head + "^{commit}", cwd=repo)
         # the worktree: made once, then checked out at each target; only ever this one (never the live checkout)
         if os.path.isdir(worktree):
-            if os.path.realpath(_git("rev-parse", "--git-common-dir", cwd=worktree)) != \
-                    os.path.realpath(_git("rev-parse", "--git-common-dir", cwd=repo)):
+            if _common_dir(worktree) != _common_dir(repo):
                 _say(f"golive: {worktree} is no worktree of {repo}; not run")
                 return 2
             _git("checkout", "-q", "--detach", "--force", head_sha, cwd=worktree)
