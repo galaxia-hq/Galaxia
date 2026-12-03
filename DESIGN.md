@@ -600,7 +600,41 @@ its tests the rest. Measured on the last full run: the Python suite 28.5 minutes
 Python tests 4.6, the context side 1.5 (macOS 2.5-15 wall, 30-150 billed), the front end's checks 4.8, the desktop app
 0.4, the browser tests in Chromium 28 on the TypeScript platform (about 26 per engine).
 
-REPLAY_AND_BUDGET
+Main's last 200 commits through the selector (`replay -n 200`; 2026-11-30 to 12-03, steps 15 and 22: restructures
+that moved every part), the share of each suite a commit's change selects:
+
+| suite | mean | median | p90 | selects none | selects all |
+|---|---|---|---|---|---|
+| python | 58% | 81% | 100% | 0 | 63 |
+| context | 51% | 28% | 100% | 41 | 87 |
+| node (packages) | 37% | 5% | 100% | 84 | 63 |
+| checks | 46% | 29% | 100% | 67 | 68 |
+| playwright (the page) | 59% | 100% | 100% | 64 | 106 |
+| all tests | 56% | 66% | 100% | 0 | 63 |
+
+63 select everything: 32 a change to the shared base (the harness 10, the workflow 7, pyproject.toml 5, the lockfile
+3, ...), 31 files that are no longer there (step 22's ag/, agent_layer/, galaxia/agents/api/: no part maps a path gone).
+The other 137 select 35% of the tests (median 31%, p90 77%). No commit selects nothing: a docs change selects the test
+reading DESIGN.md. The page's browser tests are the least divisible: every one loads the compositor, the Sidebar and
+the platform's frame, so a change to any of them -- or to `@galaxia/ui`, `kit`, `tokens`, `protocol` under them, or
+`utils/rpc` under the link -- selects all 80.
+
+Billed minutes (estimated from the selections, each job's tests counted evenly; GitHub rounds each job up):
+
+- **A selected run** of one commit's change: 46 on average over the 200 (median 58), 40 without the 31 whose paths are
+  gone, 32 for the 137 that select less than everything (p90 66); everything selected on Linux, 77. Measured: a change
+  to Settings' panel alone, 16 (54 browser tests, 73 Python tests, the front end's checks of it).
+- **The weekly full run**: about 187 -- the browser tests in three engines on the TypeScript platform 82, in Chromium
+  on the Python server 28, the Python suite 30, macOS's context tests 30 (15 wall minutes, as on 2026-12-03, make it
+  150: then about 310), the rest 17. About 810 a month.
+- **A month at 1.5 go-lives a day**: main had about 67 commits a day (12-01 to 12-03), so a go-live's range is about 45
+  commits -- and each of the 150 such ranges replayed (`replay --window 45`) selected everything (each held a change
+  to the shared base or to a part everything depends on): 77 a go-live, about 3,500 a month, 4,300 with the weekly
+  runs. That is over twice the free plan's 2,000: at this pace, the plan's minutes buy the weekly runs and about 15
+  go-live checks a month (one every second day). What would bring it under: fewer, larger go-lives cost the same per
+  go-live (the range selects everything either way) -- so fewer go-lives a day; faster suites (the Python suite in
+  parallel processes; the browser tests in isolated parallel workers); a smaller shared base (the harness and the
+  workflow select everything today); and a quieter month than steps 15 and 22's.
 
 ## Plan
 
