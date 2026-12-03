@@ -241,6 +241,12 @@
    {
     "value": null
    }
+  ],
+  [
+   "open after",
+   [
+    "scribe"
+   ]
   ]
  ],
  "every_call_s_arguments_checked": [

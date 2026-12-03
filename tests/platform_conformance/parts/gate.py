@@ -45,10 +45,12 @@ def scenario_a_stream_until_cancelled(s):
 
 
 def scenario_an_instance_of_another_app(s):
-    """A panel naming another app's instance in a call: refused."""
+    """A panel's instances.close naming another app's instance: its own closed, the other's left open (a panel's call
+    is bound to its own instance)."""
     mine, other = s.d.open("notepad", "g", s.work), s.d.open("scribe", "g", s.work)
     p = s.panel("notepad", mine)
     s.panel_call(p, "instances.close", {"instance": {"id": other.id, "gatherer": "g"}}, label="another app's instance")
+    s.saw("open after", sorted(i.app for i in s.d.instances("g")))
 
 
 def _each(conn, calls) -> dict:

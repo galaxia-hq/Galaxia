@@ -47,6 +47,83 @@ jobs:
       - working-directory: tests
         run: PYTHONPATH=.. python -m unittest discover -s .
 
+  python-platform-ts:
+    # The TypeScript platform (DESIGN.md, "Step 15"), held to what the Python one answers: the black-box suites again
+    # with the server under test the TypeScript platform's bundle (GALAXIA_TEST_SERVER; the conformance suite's
+    # GALAXIA_TEST_PLATFORM=ts) -- the platform conformance suite (tests/platform_conformance/) and the harness's tests
+    # that start a platform. Until the bundle is built (step 15.2) there is nothing to run, so the job says so and
+    # passes; until every part is ported (15.9) a part not yet there fails, so the job may fail without failing the
+    # run (continue-on-error), each part made required as it lands; 15.11 makes the whole leg required.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      GALAXIA_TEST_PLATFORM: ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Galaxia installed, with the platform's dependencies (its harness, the agent service)
+        run: pip install -e ".[platform,dev]"
+      - name: Build the platform's page and, once there is one, the TypeScript platform
+        id: built
+        run: |
+          node build.mjs
+          if [ -f galaxia/platform/package.json ]; then
+            corepack enable
+            pnpm --filter @galaxia/platform build
+          fi
+          if [ -f galaxia/platform/dist/platform.mjs ]; then echo "ts=yes" >> "$GITHUB_OUTPUT"; else echo "no TypeScript platform built yet (step 15.2): nothing to run"; fi
+      - name: The conformance suite and the harness's black-box tests, on the TypeScript platform
+        if: steps.built.outputs.ts == 'yes'
+        working-directory: tests
+        env:
+          GALAXIA_TEST_SERVER: node ${{ github.workspace }}/galaxia/platform/dist/platform.mjs
+        run: |
+          PYTHONPATH=.. python -m unittest test_platform_conformance test_testing_harness test_app_chat \
+            test_app_contributions test_app_launcher test_app_node test_app_notifications test_app_process \
+            test_galaxia_dx_platform test_galaxia_instances_close test_galaxia_pane test_galaxia_program \
+            test_galaxia_settings test_galaxia_shell test_home_instances test_page_socket test_platform_editor
+
+  browser-platform-ts:
+    # The browser tests on the TypeScript platform (their webServers' serve.py runs it as the home's web service:
+    # GALAXIA_TEST_SERVER), Chromium alone until the switch (15.11); as python-platform-ts, nothing until it is built.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: frontend/compositor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Galaxia installed, with the platform's dependencies
+        run: pip install -e "../..[platform]"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: The TypeScript platform, once there is one
+        id: built
+        working-directory: .
+        run: |
+          if [ -f galaxia/platform/package.json ]; then pnpm --filter @galaxia/platform build; fi
+          if [ -f galaxia/platform/dist/platform.mjs ]; then echo "ts=yes" >> "$GITHUB_OUTPUT"; else echo "no TypeScript platform built yet (step 15.2): nothing to run"; fi
+      - if: steps.built.outputs.ts == 'yes'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Browser tests (Chromium)
+        if: steps.built.outputs.ts == 'yes'
+        env:
+          GALAXIA_PYTHON: python
+          GALAXIA_TEST_SERVER: node ${{ github.workspace }}/galaxia/platform/dist/platform.mjs
+          E2E_SERIAL: "1"
+        run: pnpm e2e --project=chromium --project=chromium-bare --project=chromium-platform --project=chromium-fresh --ignore-snapshots
+
   context:
     # The context side's tests (tests/context/: ag's own suite until step 21), on Linux and macOS, and the TypeScript
     # plugins' tests (tests/context/ts/, in Node's own test runner, their types stripped). Galaxia installed without the
