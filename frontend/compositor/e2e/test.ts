@@ -9,6 +9,7 @@ import {
   pageHome,
   pageRouted,
   routeSocket,
+  test as shipped,
   type Args,
   type CallGo,
   type Item,
@@ -21,6 +22,27 @@ import type { HomeChange } from "../src/core/model/types";
 
 export * from "../../../application_layer/testing/e2e/test";
 import { panelRouted } from "./panel-as";
+import { startPlatform, type HomeKind, type Platform } from "./platforms";
+
+/** Galaxia's shipped `test`, each worker on a platform of its own (platforms.ts): started as the worker starts, on a
+ * fresh home of the project's kind (`homeKind`, playwright.config.ts), at ports of its own, and stopped with it --
+ * every test's page and requests at its address (`baseURL`). */
+export const test = shipped.extend<object, { homeKind: HomeKind; platform: Platform }>({
+  homeKind: ["host", { scope: "worker", option: true }],
+  platform: [
+    async ({ homeKind }, use, worker) => {
+      const log = `${worker.project.outputDir}/platform-w${worker.workerIndex}.log`;
+      const platform = await startPlatform(homeKind, log);
+      try {
+        await use(platform);
+      } finally {
+        await platform.stop();
+      }
+    },
+    { scope: "worker", timeout: 240_000 },
+  ],
+  baseURL: async ({ platform }, use) => use(platform.url),
+});
 
 // What Chat follows of each actor comes on its panel's own connection -- every agent pane is Chat's panel (apps/chat), in
 // a frame of its own, each with its connection (/_galaxia/ws?gatherer=&instance=: an agent pane's, bound to no

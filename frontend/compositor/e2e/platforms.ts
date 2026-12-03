@@ -1,0 +1,138 @@
+// Each Playwright worker's own platform (DESIGN.md, "Browser tests in parallel"): started as the worker starts -- on a
+// fresh home of its own, built in a temporary folder, at ports of its own (the page's any free one, each app's the
+// system's: app_ports.json), its clock held at the tests' (home.NOW) -- and stopped with it. So workers run side by
+// side and what one worker's tests change (panes, settings, tasks, apps opened) never reaches another's; within a
+// worker the tests go one at a time on its home, as every test did on the run's one home before.
+//
+// Four kinds of home, one per kind of project (playwright.config.ts's `homeKind`):
+//   host       the host's own tests: tests/web_home.py's home, the test apps installed (tests/apps/)
+//   bare       no app at all (GALAXIA_APPS_PATH empty): no-apps.spec
+//   platform   Beacon installed (tests/platform_apps/), the screen's first party apps found where they are
+//              (tests/first_party_apps/): platform-*.spec
+//   fresh      a home as a first run finds it: no group, no actor, no model set: fresh-*.spec
+//
+// The server under test: the TypeScript platform (galaxia/platform/dist/platform.mjs, on this Node) -- the one
+// `galaxia start` runs since step 15.11 -- unless GALAXIA_E2E_PLATFORM=python (scripts/e2e.mjs --platform python):
+// the Python one; or, GALAXIA_E2E_PLATFORM unset, the command GALAXIA_TEST_SERVER names (CI's TypeScript leg).
+// Each platform's output goes to <the project's output folder>/platform-w<worker>.log.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export type HomeKind = "host" | "bare" | "platform" | "fresh";
+
+export const ROOT = path.resolve(import.meta.dirname, "../../..");
+const FIRST_PARTY = path.join(ROOT, "tests", "first_party_apps");
+/** The TypeScript platform's bundle (galaxia/platform/build.mjs builds it). */
+export const TS_PLATFORM = path.join(ROOT, "galaxia", "platform", "dist", "platform.mjs");
+const START_WAIT = 150_000; // ms a platform has to answer (a loaded machine's)
+const STOP_WAIT = 45_000; // and to stop, its apps with it (serve.py's own wait is 30 s), before it is killed
+
+/** What would tie a test's platform to the session it was started from (an agent's shell: the live platform's
+ * sockets, its supervisor, its agent): never passed on. */
+const NOT_PASSED = [
+  "GALAXIA_HOME",
+  "GALAXIA_LOG_SOCKET",
+  "GALAXIA_CONTEXT_SOCKET",
+  "GALAXIA_AGENT",
+  "GALAXIA_PLATFORM",
+  "GALAXIA_SUPERVISOR",
+  "GALAXIA_SUPERVISOR_TOKEN",
+  "ANTHROPIC_BASE_URL",
+  "CLAUDE_CODE_SESSION_ID",
+  "CODEX_THREAD_ID",
+];
+
+/** Shell words for a path (GALAXIA_TEST_SERVER is split as a shell splits it). */
+const quoted = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
+
+/** Which platform the tests run on: "ts" or "python" -- and, for "ts", the command that starts it. */
+export function chosenPlatform(): { name: "ts" | "python" | "command"; command: string } {
+  const said = process.env.GALAXIA_E2E_PLATFORM;
+  const ts = `${quoted(process.execPath)} ${quoted(TS_PLATFORM)}`;
+  if (said === "python") return { name: "python", command: "" };
+  if (said === "ts") return { name: "ts", command: ts };
+  if (said) throw new Error(`GALAXIA_E2E_PLATFORM=${said}: "ts" or "python"`);
+  const given = process.env.GALAXIA_TEST_SERVER;
+  if (given === undefined) return { name: "ts", command: ts };
+  return given.trim() ? { name: "command", command: given } : { name: "python", command: "" };
+}
+
+/** How a home of `kind` is served: serve.py's arguments (or web_home.py's) and what its environment adds. */
+function served(kind: HomeKind): { args: string[]; env: Record<string, string> } {
+  const serve = ["-m", "application_layer.testing.serve", "--port", "0"];
+  switch (kind) {
+    case "host":
+      return { args: ["tests/web_home.py", "--serve", "0"], env: {} };
+    case "bare":
+      return { args: serve, env: { GALAXIA_APPS_PATH: "" } };
+    case "platform":
+      return {
+        args: [...serve, "--app", "tests/platform_apps/beacon"],
+        env: { GALAXIA_APPS_PATH: FIRST_PARTY, GALAXIA_FIRST_PARTY_APPS: FIRST_PARTY },
+      };
+    case "fresh":
+      return { args: [...serve, "--empty"], env: { GALAXIA_APPS_PATH: "" } };
+  }
+}
+
+export type Platform = { url: string; stop: () => Promise<void> };
+
+/** A platform on a fresh home of `kind`, answering at its `url`; `stop()` stops it and removes its home. Its output
+ * written to `log`. */
+export async function startPlatform(kind: HomeKind, log: string): Promise<Platform> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-e2e-worker-"));
+  const ready = path.join(dir, "address");
+  const { args, env: added } = served(kind);
+  const env: Record<string, string | undefined> = { ...process.env };
+  for (const name of NOT_PASSED) delete env[name];
+  const server = chosenPlatform();
+  if (server.command) env.GALAXIA_TEST_SERVER = server.command;
+  else delete env.GALAXIA_TEST_SERVER;
+  Object.assign(env, { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" }, added);
+  fs.mkdirSync(path.dirname(log), { recursive: true });
+  const out = fs.openSync(log, "w");
+  const python = process.env.GALAXIA_PYTHON || "python3";
+  // its standard input a pipe of this worker's: closed -- by stop(), or by this process's end, however it ends --
+  // the platform stops (--watch-stdin)
+  const child = spawn(python, [...args, "--ready-file", ready, "--watch-stdin"], {
+    cwd: ROOT,
+    env,
+    stdio: ["pipe", out, out],
+  });
+  fs.closeSync(out);
+  let exited: string | null = null;
+  const gone = new Promise<void>((done) =>
+    child.on("exit", (code, signal) => {
+      exited = signal ? `signal ${signal}` : `exit ${code}`;
+      done();
+    }),
+  );
+  child.on("error", (err) => (exited = String(err)));
+  const stop = async () => {
+    if (exited === null) {
+      child.stdin?.end();
+      const killed = setTimeout(() => child.kill("SIGKILL"), STOP_WAIT);
+      await gone;
+      clearTimeout(killed);
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  const end = Date.now() + START_WAIT;
+  for (;;) {
+    try {
+      const url = fs.readFileSync(ready, "utf8").trim().replace(/\/$/, "");
+      if (url) return { url, stop };
+    } catch {
+      // (not yet)
+    }
+    if (exited !== null || Date.now() > end) {
+      const why = exited !== null ? `ended (${exited})` : `did not answer in ${START_WAIT / 1000} s`;
+      await stop();
+      const tail = fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").slice(-30).join("\n") : "";
+      throw new Error(`the ${kind} platform (${python} ${args.join(" ")}) ${why}; its output, ${log}:\n${tail}`);
+    }
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+}

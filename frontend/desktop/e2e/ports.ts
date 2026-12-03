@@ -1,4 +1,4 @@
-// The ports the app's end-to-end tests listen on. AG_E2E_PORT given (as the page's browser tests take it), each spec
+// The ports the app's end-to-end tests listen on. AG_E2E_PORT given, each spec
 // has a block of its own from there -- its platforms', its test site's, and its homes' apps' panels' (app_ports.json:
 // application_layer/server/app_ports.py) -- so a run keeps to the range it was given, and a spec's ports are free of
 // the one before it's (a platform it left stopping); none given, free ones the system gives.

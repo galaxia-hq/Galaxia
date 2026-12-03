@@ -1,136 +1,132 @@
-// `pnpm e2e`: the browser tests (playwright.config.ts) in each engine -- Chromium, Firefox, WebKit -- all three at once:
-// each engine's run is the host's tests, the host's with no app, the platform's own and a first run's (four projects),
-// on platforms of its own, started for it on fresh homes (the config's webServer) at ports of its own (AG_E2E_PORT,
-// default 47913, + 0, 10, 20), so what one engine's run marks seen or opens does not reach another, and each starts at
-// the clock the tests hold the page at. Within a run the tests go one at a time, as its platforms' home is shared
-// (the config's workers: 1). The page and the panel kit are built once, first, for all of them (AG_E2E_BUILT: the
-// config's webServer then serves that build rather than building again).
+// `pnpm e2e`: the browser tests (playwright.config.ts) -- in each engine, Chromium, Firefox and WebKit, each engine's
+// four projects (the host's tests, the host's with no app, the platform's own and a first run's) -- as one Playwright
+// run: what the platforms serve built first, once (scripts/e2e-build.mjs; AG_E2E_BUILT tells the config's globalSetup
+// it is), then every test spread over the run's workers, each worker on a platform of its own, started for it on a
+// fresh home at ports of its own (e2e/platforms.ts), so what one worker's tests mark seen or open reaches no other's.
+// At the end, each engine's count of tests passed, failed, flaky and skipped, and the title of each that failed (from
+// playwright-report/e2e.json); the HTML report, where there is one (the config's, on CI), in playwright-report/html/.
 //
-// Every engine runs, whether another failed; the exit is a failure if any did. Arguments go to each `playwright test`;
-// one naming a project (`--project=webkit`) runs that one alone, its output here. Of runs going at once, each one's
-// output goes to playwright-report/<engine>.log, its HTML report (where there is one: the config's, on CI) to
-// playwright-report/<engine>/; at the end, each engine's count of tests passed, failed, flaky and skipped, and the
-// title of each that failed (from playwright-report/<engine>.json).
+//   --workers N, -j N        that many workers at once (default: the config's -- E2E_WORKERS, else 2 on CI, else
+//                            min(4, cores / 2)); each is a browser and a platform
+//   --engine E               that engine's four projects alone (chromium, firefox, webkit; again for another)
+//   --platform ts|python     the platform the tests run on (GALAXIA_E2E_PLATFORM; default the TypeScript one, or the
+//                            command GALAXIA_TEST_SERVER names if set)
+//   e2e/list.spec.ts ...     those spec files alone (Playwright's file filters: a path, or part of one)
 //
-//   E2E_SERIAL=1     one engine after the other, each one's output here as it goes (as before 2026-11-25; CI's)
-//   E2E_AT_ONCE=2    at most two engines at once (1: as E2E_SERIAL)
-import { spawn, spawnSync } from "node:child_process";
+// Everything else goes to `playwright test` as it is (--project=webkit, --update-snapshots=changed, --grep ...).
+// E2E_SERIAL and E2E_AT_ONCE (engines one after the other, or so many at once, each a run of its own with one worker)
+// are gone: the engines share the one run's workers.
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { buildForE2E } from "./e2e-build.mjs";
 
 const ENGINES = ["chromium", "firefox", "webkit"];
+const KINDS = ["", "-bare", "-platform", "-fresh"];
 const HERE = path.resolve(import.meta.dirname, ".."); // frontend/compositor
 const REPORT = path.join(HERE, "playwright-report");
-const args = process.argv.slice(2);
-const named = args.some((a) => a === "--project" || a.startsWith("--project="));
-const port = Number(process.env.AG_E2E_PORT || 47913);
-const atOnce = process.env.E2E_SERIAL === "1" ? 1 : Math.max(1, Number(process.env.E2E_AT_ONCE) || ENGINES.length);
-// the host's tests, the host's with no app at all, the platform's own (1.4: contributions, drags, slots) and a first
-// run's (no group, no model set); each engine's platforms 10 ports after the one before's (the config's four: its
-// AG_E2E_PORT, + 2, + 4, + 6)
-const runs = named
-  ? [{ name: "chosen", projects: [], port }]
-  : ENGINES.map((e, i) => ({
-      name: e,
-      projects: [`--project=${e}`, `--project=${e}-bare`, `--project=${e}-platform`, `--project=${e}-fresh`],
-      port: port + 10 * i,
-    }));
-const toLogs = runs.length > 1 && atOnce > 1;
-const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 
-// the page's build, the panel kit's and the shipped apps' panels (what the platforms serve: every agent pane is Chat's,
-// apps/chat; Settings', apps/settings; every actor full screen the Monitor's, apps/monitor; the corner Notifications',
-// apps/notifications; Manage groups Groups', apps/groups; a new tab's page the Launcher's, apps/launcher: each
-// apps/*/panel, scripts/panels.mjs), and the TypeScript backends: the test app's (Memo's, which the test home installs:
-// tests/node_apps.py), Chat's and the Monitor's (apps/chat, apps/monitor, Galaxia's own: build.mjs builds them with the
-// page), once for every run
-for (const [step, cwd] of [
-  [["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], HERE],
-  [["../packages/kit/build.mjs"], HERE],
-  [["scripts/panels.mjs"], HERE],
-  [["../../tests/apps/memo/build.mjs"], HERE],
-  [["../../apps/chat/backend/build.mjs"], HERE],
-  [["../../apps/monitor/backend/build.mjs"], HERE],
-]) {
-  if (spawnSync(process.execPath, step, { cwd, stdio: "inherit" }).status !== 0) process.exit(1);
+/** The command line: what is ours taken out (--engine, --platform), the rest Playwright's. */
+function parsed(argv) {
+  const engines = [];
+  let platform = null;
+  const rest = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const eq = a.startsWith("--") ? a.indexOf("=") : -1;
+    const [flag, inline] = eq > 0 ? [a.slice(0, eq), a.slice(eq + 1)] : [a, null];
+    if (flag !== "--engine" && flag !== "--platform") {
+      rest.push(a);
+      continue;
+    }
+    const value = inline ?? argv[++i];
+    if (!value) throw new Error(`${flag}: a value`);
+    if (flag === "--engine") {
+      if (!ENGINES.includes(value)) throw new Error(`--engine ${value}: one of ${ENGINES.join(", ")}`);
+      engines.push(value);
+    } else {
+      if (value !== "ts" && value !== "python") throw new Error(`--platform ${value}: ts or python`);
+      platform = value;
+    }
+  }
+  return { engines, platform, rest };
 }
 
+let args;
+try {
+  args = parsed(process.argv.slice(2));
+} catch (err) {
+  console.error(`e2e: ${err.message}`);
+  process.exit(2);
+}
+if (args.platform) process.env.GALAXIA_E2E_PLATFORM = args.platform;
+
+if (!buildForE2E()) process.exit(1);
 fs.mkdirSync(REPORT, { recursive: true });
+const json = path.join(REPORT, "e2e.json");
+fs.rmSync(json, { force: true });
 
-/** One engine's run -> its exit status, and how long it took. */
-function run({ name, projects, port }) {
-  const json = path.join(REPORT, `${name}.json`);
-  fs.rmSync(json, { force: true });
-  const log = toLogs ? fs.openSync(path.join(REPORT, `${name}.log`), "w") : null;
-  console.log(
-    toLogs
-      ? `==== ${name}: started, output in ${path.relative(process.cwd(), path.join(REPORT, `${name}.log`))}`
-      : `\n==== ${name}`,
-  );
-  const start = Date.now();
-  const child = spawn(process.execPath, [cli, "test", ...projects, ...args], {
-    cwd: HERE,
-    stdio: log === null ? "inherit" : ["ignore", log, log],
-    env: {
-      ...process.env,
-      AG_E2E_PORT: String(port),
-      AG_E2E_BUILT: "1",
-      AG_E2E_JSON: json,
-      PLAYWRIGHT_HTML_OUTPUT_DIR: path.join(REPORT, name),
-    },
-  });
-  return new Promise((resolve) => {
-    child.on("close", (status, signal) => {
-      if (log !== null) fs.closeSync(log);
-      const took = Date.now() - start;
-      if (toLogs) console.log(`==== ${name}: ${status === 0 ? "passed" : "FAILED"} (${minutes(took)})`);
-      resolve({ name, json, ok: status === 0, why: signal || `exit ${status}`, took });
-    });
-  });
-}
+const projects = args.engines.flatMap((e) => KINDS.map((k) => `--project=${e}${k}`));
+const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
+const start = Date.now();
+const child = spawn(process.execPath, [cli, "test", ...projects, ...args.rest], {
+  cwd: HERE,
+  stdio: "inherit",
+  env: {
+    ...process.env,
+    AG_E2E_BUILT: "1",
+    AG_E2E_JSON: json,
+    PLAYWRIGHT_HTML_OUTPUT_DIR: path.join(REPORT, "html"),
+  },
+});
+// (a Ctrl-C reaches Playwright as the terminal's: it stops its workers, and each its platform; a SIGTERM is passed on)
+process.on("SIGINT", () => {});
+process.on("SIGTERM", () => child.kill("SIGTERM"));
+const [status, signal] = await new Promise((done) => child.on("close", (...got) => done(got)));
+const took = Date.now() - start;
 
 const minutes = (ms) => `${Math.floor(Math.round(ms / 1000) / 60)}m ${Math.round(ms / 1000) % 60}s`;
 
-/** What a run's JSON report says: its counts, and the title of each test that failed (or passed only on a retry). */
-function summary({ name, json, ok, why, took }) {
-  const head = `${name} (${minutes(took)}):`;
+/** What the run's JSON report says, by engine: its counts, and the title of each test that failed (or passed only on
+ * a retry). */
+function summary() {
   let report;
   try {
     report = JSON.parse(fs.readFileSync(json, "utf8"));
   } catch {
-    return [`${head} ${ok ? "passed" : `failed, ${why}`}; no report of its tests`];
+    return [`${status === 0 ? "passed" : `failed, ${signal || `exit ${status}`}`}; no report of its tests`];
   }
-  const failed = [];
-  const flaky = [];
+  const by = new Map();
+  const of = (project) => {
+    const engine = project.split("-")[0];
+    if (!by.has(engine)) by.set(engine, { passed: 0, failed: [], flaky: [], skipped: 0 });
+    return by.get(engine);
+  };
   const walk = (suite, titles) => {
     for (const spec of suite.specs || [])
       for (const t of spec.tests) {
         const title = `[${t.projectName}] ${spec.file}:${spec.line} › ${[...titles, spec.title].join(" › ")}`;
-        if (t.status === "unexpected") failed.push(title);
-        else if (t.status === "flaky") flaky.push(title);
+        const e = of(t.projectName);
+        if (t.status === "expected") e.passed++;
+        else if (t.status === "unexpected") e.failed.push(title);
+        else if (t.status === "flaky") e.flaky.push(title);
+        else if (t.status === "skipped") e.skipped++;
       }
     for (const s of suite.suites || []) walk(s, [...titles, s.title]);
   };
   for (const file of report.suites || []) walk(file, []);
-  const s = report.stats || {};
-  const lines = [
-    `${head} ${s.expected ?? 0} passed, ${s.unexpected ?? 0} failed, ${s.flaky ?? 0} flaky, ${s.skipped ?? 0} skipped`,
-    ...failed.map((t) => `  failed  ${t}`),
-    ...flaky.map((t) => `  flaky   ${t}`),
-    ...(report.errors || []).map((e) => `  error   ${(e.message || "").split("\n")[0]}`),
-  ];
-  if (!ok && !failed.length && !(report.errors || []).length) lines.push(`  failed, ${why}`);
+  const lines = [];
+  for (const [engine, e] of [...by].sort(([a], [b]) => ENGINES.indexOf(a) - ENGINES.indexOf(b)))
+    lines.push(
+      `${engine}: ${e.passed} passed, ${e.failed.length} failed, ${e.flaky.length} flaky, ${e.skipped} skipped`,
+      ...e.failed.map((t) => `  failed  ${t}`),
+      ...e.flaky.map((t) => `  flaky   ${t}`),
+    );
+  lines.push(...(report.errors || []).map((e) => `  error   ${(e.message || "").split("\n")[0]}`));
+  if (status !== 0 && !lines.some((l) => l.startsWith("  "))) lines.push(`  failed, ${signal || `exit ${status}`}`);
   return lines;
 }
 
-const done = [];
-const waiting = [...runs];
-await Promise.all(
-  Array.from({ length: Math.min(atOnce, runs.length) }, async () => {
-    for (let next; (next = waiting.shift());) done.push(await run(next));
-  }),
-);
-done.sort((a, b) => runs.findIndex((r) => r.name === a.name) - runs.findIndex((r) => r.name === b.name));
-console.log("\n==== summary");
-for (const d of done) console.log(summary(d).join("\n"));
-process.exit(done.every((d) => d.ok) ? 0 : 1);
+console.log(`\n==== summary (${minutes(took)}, ${status === 0 ? "passed" : "FAILED"})`);
+console.log(summary().join("\n"));
+process.exit(status === 0 ? 0 : 1);
