@@ -4,10 +4,13 @@ the plan", 3.2 and 3.3; choice 6). Standard library only, and of Galaxia only it
 (galaxia/utils/terminal/ptys.py: a terminal started and sized), which is standard library only too: it is run as a
 script,
 
-    python -I -S supervisor.py --home <Galaxia's home> [--watch-stdin]
+    python -I -S supervisor.py --home <Galaxia's home> [--watch-stdin] [--owner-token-file <path>]
 
 its checkout's root put on sys.path by itself (after the standard library's, which nothing there shadows), and stays
 small and rarely changed -- changing it, or a library it imports, ends every agent, since their terminals are its own.
+Every machine runs the same one (DESIGN.md, "Step 23", 5): the home's runs the home's services; another machine's,
+started there by the link's far end (galaxia/core/link/attach.py) from a bundle of these files, runs what is placed
+there. --owner-token-file: its owner's token read from that file (the home's, for another machine's), not made anew.
 
 WHAT IT DOES
   runs processes from specs: a command, its environment (given whole: nothing of the supervisor's own is added), its
@@ -32,7 +35,7 @@ It knows nothing of harnesses, screens or what a process is for: a spec's `label
 WHERE (in the home's run/, made 0700; a home whose path is too long for a socket has it in the temporary folder, named
 by a hash of the home's real path, as `socket_path` says -- the clients compute the same)
     run/supervisor.sock    its socket (0600)
-    run/supervisor.pid     {"pid", "started", "protocol", "socket"}
+    run/supervisor.pid     {"pid", "started", "protocol", "socket", "home", "script"}
     run/supervisor.lock    held (flock) while it runs: one per home
     run/supervisor.token   the owner's token (0600): the `galaxia` command's
 
@@ -40,21 +43,31 @@ THE PROTOCOL (version PROTOCOL): over the socket, each message a line of JSON, t
 {"bytes": n}; a `start` may carry file descriptors (SCM_RIGHTS), counted by its "fds". Each request has an "id", its
 answer the same: {"id", "ok": true, ...} or {"id", "error": "..."}. The first request is
 
-    hello {token}                -> {client, pid, protocol, home}
+    hello {token, as?, connect?} -> {client, pid, protocol, home, copy}
 
 and every token is a client's own: the owner's (run/supervisor.token) reaches every process; a process started with
 "client": true is given one of its own (GALAXIA_SUPERVISOR_TOKEN in its environment, beside GALAXIA_SUPERVISOR, the
-socket) and reaches only the processes it started. Every process is told GALAXIA_SUPERVISOR_PID, its lifeline: one
-that should not outlive the supervisor ends once its parent is no longer that process. Then:
+socket) and reaches only the processes it started. The owner may say hello `as` a client named so (any name but
+"owner"): the connection is then that client's -- what it starts is that client's, it reaches only that client's, and
+it may `connect` where the owner's hello says `connect: true` -- what the link's near end does for a client of the home
+on another machine's supervisor (galaxia/core/machines: the home's supervisor asked `whois` first). Every process is
+told GALAXIA_SUPERVISOR_PID, its lifeline: one that should not outlive the supervisor ends once its parent is no
+longer that process. Then:
 
     start {spec}                 -> {pid, seq, name}     spec: name? (else one is made), argv, env, cwd,
-                                    terminal? {cols, rows}, stdin? "pipe" | "null", output? "ring" | "log",
+                                    terminal? {cols, rows}, stdin? "pipe" | "null", output? "ring" | "log" | "stream",
                                     log? (a file, appended to: output "log"'s, and stderr's of pipes), keep?,
-                                    restart? "never" | "always" | "on-failure", labels?, client?, ends_all?,
-                                    stop_signal? ("TERM"; a terminal's "HUP"), stop_wait? (5 s, then SIGKILL),
-                                    fds? [{"at": n}] (the descriptors sent with it, each at fd n in the process)
+                                    restart? "never" | "always" | "on-failure", labels?, client?, connect?,
+                                    ends_all?, stop_signal? ("TERM"; a terminal's "HUP"), stop_wait? (5 s, then
+                                    SIGKILL), fds? [{"at": n}] (the descriptors sent with it, each at fd n in the
+                                    process). output "stream": its stdout goes to the connection attached by `stream`,
+                                    if any (none: dropped), its stderr to its log (none: dropped), its stdin a pipe
+                                    unless "null" is said. connect: its client token may `connect` -- given only by
+                                    a client that may itself (the owner, or one whose spec said so)
     list {}                      -> {processes: [{name, pid, owner, state, code, started, seq, labels, terminal,
-                                    restarts}]}         state: running | stopping | waiting (to be restarted) | exited
+                                    restarts, restart, output, stream}]}
+                                                        state: running | stopping | waiting (to be restarted) | exited;
+                                                        stream: whether a connection is attached as its stream
     output {name, after, wait?, max?}
                                  -> {start, end, reset, code, bytes}   what it printed after `after` (from `start`,
                                     to `end`; `reset`: from the ring's start, what was after `after` gone), waiting up to
@@ -71,6 +84,24 @@ that should not outlive the supervisor ends once its parent is no longer that pr
     collect {name}               -> {code}  an exited process forgotten, its ring with it
     shutdown {}                  -> {}      the owner's: every process stopped, then the supervisor ends
     ping {}                      -> {pid}
+    whois {token}                -> {client, connect}   the owner's (not acting as another): whose token it is --
+                                    "owner", a process's name, or null for none -- and whether that client may connect
+
+Two requests turn the connection into a raw stream of bytes, once answered (anything the client sent after the request
+goes the same way; nothing more is read as a request):
+
+    stream {name}                -> {pid}   the connection is the process's (output "stream") stdin and stdout: what
+                                    the client writes goes to its stdin, what it prints to the client. A new stream
+                                    replaces the one before, which is closed; a stream that closes leaves the process
+                                    running (its output dropped until another is attached). The process's end closes
+                                    it, once its output is drained
+    connect {port} | {path}      -> {}      the connection is a stream to 127.0.0.1:<port>, or to the Unix socket at
+                                    <path>, on this machine (answered once connected, or the error). The owner's, and
+                                    a client's that may (`connect: true`, its spec's or its hello's). Either end's
+                                    close closes both, once what the other was sent has gone on
+
+Neither side of a stream is read while what it sent waits unwritten beyond HIGH bytes (a process not reading its
+stdin, a client not reading its connection): no buffer grows without end.
 """
 
 import argparse
@@ -93,7 +124,7 @@ if not __package__:              # run as a script (`python -I -S supervisor.py`
         sys.path.append(_ROOT)
 from galaxia.utils.terminal import ptys  # noqa: E402 - its terminals' start and size (standard library only)
 
-PROTOCOL = 1
+PROTOCOL = 2                       # 2: output "stream", `stream`, `connect`, hello's `as`, `whois` (step 23)
 RUN = "run"
 SOCKET, PID, LOCK, TOKEN = "supervisor.sock", "supervisor.pid", "supervisor.lock", "supervisor.token"
 COPY_MARK = "copy.json"            # in the home: it is a copy of another (DESIGN.md: the copied-home switch)
@@ -107,6 +138,9 @@ DRAIN_WAIT = 2.0                   # a process reaped: how long its terminal or 
 HOME_CHECK = 2.0                   # how often it looks that its home and its socket are still there
 RESTART_BACKOFF = (0.5, 30.0)      # the first restart's delay, and the most; doubled while a process dies young
 YOUNG = 10.0                       # a process that ran less than this died young
+HIGH = 1024 * 1024                 # a stream's side not read while this much it sent waits unwritten (module doc) ...
+LOW = 256 * 1024                   # ... and read again once no more than this waits
+CONNECT_WAIT = 10.0                # how long a `connect` waits to be connected
 SIGNALS = {"HUP": signal.SIGHUP, "TERM": signal.SIGTERM, "KILL": signal.SIGKILL, "INT": signal.SIGINT,
            "CONT": signal.SIGCONT, "QUIT": signal.SIGQUIT, "WINCH": signal.SIGWINCH, "USR1": signal.SIGUSR1,
            "USR2": signal.SIGUSR2, "STOP": signal.SIGSTOP}
@@ -157,10 +191,16 @@ class Proc:
         self.young = 0                   # how many runs in a row died young
         self.cols, self.rows = 0, 0
         self.replacement = None          # `restart`'s spec, started once this has stopped
+        self.stream = None               # the Client attached as its stream (output "stream")
+        self.out_paused = False          # its output's pipe not read: its stream has HIGH bytes unsent
 
     @property
     def terminal(self):
         return bool(self.spec.get("terminal"))
+
+    @property
+    def streamed(self):
+        return self.spec.get("output") == "stream"
 
     def drained(self):
         return self.master is None and self.out is None
@@ -175,7 +215,19 @@ class Proc:
     def listed(self):
         return {"name": self.name, "pid": self.pid, "owner": self.owner, "state": self.state, "code": self.code,
                 "started": self.started, "seq": self.end, "labels": self.labels, "terminal": self.terminal,
-                "restarts": self.restarts, "restart": self.spec.get("restart") or "never"}
+                "restarts": self.restarts, "restart": self.spec.get("restart") or "never",
+                "output": "terminal" if self.terminal else (self.spec.get("output") or "log"),
+                "stream": self.stream is not None}
+
+
+class Peer:
+    """What a `connect` reached: its socket, and what the client sent it not written yet."""
+
+    def __init__(self, sock):
+        self.sock = sock
+        self.outbuf = bytearray()
+        self.paused = False              # not read: its client has HIGH bytes unsent
+        self.eof = False                 # it closed its end: its client is closed once what it was sent has gone
 
 
 class Client:
@@ -184,9 +236,20 @@ class Client:
         self.inbuf = bytearray()
         self.outbuf = bytearray()
         self.fds = []                    # descriptors received, not yet taken by a request
-        self.name = None                 # once its hello is accepted: "owner", or the process it is
+        self.name = None                 # once its hello is accepted: "owner", or the client it is (a process's
+        #                                  name, or the one the owner acts as)
+        self.may_connect = False         # it may `connect`
         self.need = None                 # a request read, its `bytes` still coming: (request, n)
         self.closed = False
+        self.mode = "requests"           # "requests"; "stream", "connect": a raw stream (module doc); "pending": a
+        #                                  `connect` not answered yet (what it sends meanwhile kept for the peer)
+        self.switch = None               # an op's answer sent: the raw stream it turns into, ("stream", Proc) or
+        #                                  ("connect", socket)
+        self.proc = None                 # its process, as its stream
+        self.peer = None                 # what it reached, as a `connect`
+        self.paused = False              # not read: what it sent waits unwritten beyond HIGH
+        self.eof = False                 # it closed its end: dropped once what it sent has gone on
+        self.closing = False             # dropped once what it is sent has gone (its process ended, its peer closed)
 
 
 class Refused(Exception):
@@ -194,8 +257,10 @@ class Refused(Exception):
 
 
 class Supervisor:
-    def __init__(self, home, watch_stdin=False):
+    def __init__(self, home, watch_stdin=False, owner_token=None):
         self.home = os.path.abspath(home)
+        self.given_token = owner_token   # --owner-token-file's: its owner's, else one made at its start
+        self.connecting = {}             # a `connect`'s socket, not connected yet -> (client, id, deadline)
         self.run_dir = os.path.join(self.home, RUN)
         self.sock_path = socket_path(self.home)
         self.watch_stdin = watch_stdin
@@ -219,7 +284,7 @@ class Supervisor:
         os.chmod(self.run_dir, 0o700)
         self.home_ino = os.stat(self.home).st_ino
         self.copy = os.path.exists(os.path.join(self.home, COPY_MARK))
-        self.owner_token = secrets.token_hex(24)
+        self.owner_token = self.given_token or secrets.token_hex(24)
         token_path = os.path.join(self.run_dir, TOKEN)
         fd = os.open(token_path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as fh:
@@ -255,7 +320,7 @@ class Supervisor:
             self.sel.register(0, selectors.EVENT_READ, ("stdin", None))
         with open(os.path.join(self.run_dir, PID) + ".tmp", "w") as fh:
             json.dump({"pid": os.getpid(), "started": time.time(), "protocol": PROTOCOL, "socket": self.sock_path,
-                       "home": self.home}, fh)
+                       "home": self.home, "script": os.path.abspath(__file__)}, fh)
         os.replace(os.path.join(self.run_dir, PID) + ".tmp", os.path.join(self.run_dir, PID))
         say(f"serving {self.sock_path} for {self.home}" + (" (a copy of a home: every harness the stub)"
                                                             if self.copy else ""))
@@ -294,10 +359,18 @@ class Supervisor:
                     elif kind == "stdin":
                         self._stdin()
                     elif kind == "client":
-                        if mask & selectors.EVENT_READ:
+                        if mask & selectors.EVENT_READ and not what.closed:
                             self._read_client(what)
                         if mask & selectors.EVENT_WRITE and not what.closed:
                             self._flush(what)
+                    elif kind == "peer":
+                        if mask & selectors.EVENT_READ and what.peer is not None:
+                            self._read_peer(what)
+                        if mask & selectors.EVENT_WRITE and what.peer is not None:
+                            self._flush_peer(what)
+                    elif kind == "connecting":
+                        if what in self.connecting:
+                            self._connected(what)
                     elif kind == "master":
                         if mask & selectors.EVENT_READ:
                             self._read_output(what, what.master)
@@ -325,6 +398,7 @@ class Supervisor:
                     out.append(t - now)
             out += [w[4] - now for w in p.waiters if w[4] is not None]
             out += [w[2] - now for w in p.exit_waiters if w[2] is not None]
+        out += [deadline - now for _, _, deadline in self.connecting.values()]
         return out
 
     def _check_home(self):
@@ -438,14 +512,14 @@ class Supervisor:
                 os.makedirs(os.path.dirname(os.path.abspath(spec["log"])), exist_ok=True)
                 log_fd = os.open(spec["log"], os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
             in_r = in_w = out_r = out_w = None
-            if spec.get("stdin") == "pipe":
+            if (spec.get("stdin") or ("pipe" if p.streamed else "null")) == "pipe":
                 in_r, in_w = os.pipe()
-            if (spec.get("output") or "log") == "ring":
+            if (spec.get("output") or "log") in ("ring", "stream"):
                 out_r, out_w = os.pipe()
             null = os.open(os.devnull, os.O_RDWR)
             stdio = (in_r if in_r is not None else null,
                      out_w if out_w is not None else (log_fd if log_fd is not None else null),
-                     log_fd if log_fd is not None else (out_w if out_w is not None else null))
+                     log_fd if log_fd is not None else (out_w if out_w is not None and not p.streamed else null))
             pid = os.fork()
             if pid == 0:
                 for i, fd in enumerate(stdio):
@@ -460,7 +534,7 @@ class Supervisor:
                 p.stdin = in_w
             if out_r is not None:
                 os.set_blocking(out_r, False)
-                p.out = out_r
+                p.out, p.out_paused = out_r, False
                 self.sel.register(out_r, selectors.EVENT_READ, ("out", p))
         p.pid, p.started, p.state, p.code, p.reaped = pid, time.time(), "running", None, None
         p.stopping, p.kill_at, p.restart_at = False, None, None
@@ -546,11 +620,16 @@ class Supervisor:
             if not p.drained():
                 p.drain_at = time.monotonic() + DRAIN_WAIT
             if p.stdin is not None:
+                if p.stdin in self.sel.get_map():
+                    self.sel.unregister(p.stdin)
                 try:
                     os.close(p.stdin)
                 except OSError:
                     pass
                 p.stdin = None
+                if not p.terminal:
+                    p.pending = bytearray()
+                    self._input_room(p)
             self._maybe_exited(p)
 
     def _maybe_exited(self, p):
@@ -580,6 +659,10 @@ class Supervisor:
         for client, rid, _ in p.exit_waiters:
             self._send(client, {"id": rid, "ok": True, "code": p.code})
         p.exit_waiters = []
+        if p.stream is not None:                     # its stream closed, once what it printed has gone
+            c, p.stream = p.stream, None
+            c.closing = True
+            self._flush(c)
         if p.spec.get("ends_all") and not again and not self.ending:
             self.why, self.ending = f"{p.name} ended, and ends everything with it", True
 
@@ -589,6 +672,8 @@ class Supervisor:
             if p.kill_at is not None and now >= p.kill_at and p.state == "stopping":
                 p.kill_at = None
                 self._signal(p, signal.SIGKILL, True)
+            if p.drain_at is not None and now >= p.drain_at and p.out_paused:
+                p.drain_at = now + DRAIN_WAIT            # (its stream not read: what is left in its pipe waits)
             if p.drain_at is not None and now >= p.drain_at:
                 p.drain_at = None                        # its process ended DRAIN_WAIT ago; what it left holds its
                 for fd in (p.master, p.out):             # terminal or its pipe: its output over all the same
@@ -616,6 +701,9 @@ class Supervisor:
                     p.exit_waiters = [w for w in p.exit_waiters if w not in due]
                     for client, rid, _ in due:
                         self._send(client, {"id": rid, "ok": True, "code": None})
+        for sock, (c, rid, deadline) in list(self.connecting.items()):
+            if now >= deadline:
+                self._connected(sock, timed_out=True)
 
     # -- terminals and pipes
 
@@ -629,8 +717,23 @@ class Supervisor:
         if not chunk:
             self._close_output(p, fd)
             return
+        if fd == p.out and p.streamed:               # to its stream, if one is attached; else dropped
+            c = p.stream
+            if c is not None and not c.closed:
+                c.outbuf += chunk
+                self._flush(c)
+                if len(c.outbuf) > HIGH and not c.closed and p.out is not None and not p.out_paused:
+                    self.sel.unregister(p.out)
+                    p.out_paused = True
+            return
         p.keep(chunk)
         self._answer_waiters(p)
+
+    def _out_again(self, p):
+        """`p`'s output's pipe read again (its stream caught up, or gone)."""
+        if p.out_paused and p.out is not None:
+            self.sel.register(p.out, selectors.EVENT_READ, ("out", p))
+        p.out_paused = False
 
     def _close_output(self, p, fd):
         try:
@@ -644,7 +747,7 @@ class Supervisor:
         if fd == p.master:
             p.master, p.pending = None, bytearray()
         if fd == p.out:
-            p.out = None
+            p.out, p.out_paused = None, False
         self._maybe_exited(p)
         self._answer_waiters(p)
 
@@ -652,6 +755,7 @@ class Supervisor:
         fd = p.master if p.terminal else p.stdin
         if fd is None:
             p.pending = bytearray()
+            self._input_room(p)
             return
         while p.pending:
             try:
@@ -663,6 +767,14 @@ class Supervisor:
                 break
             del p.pending[:n]
         self._want_write(p, fd, bool(p.pending))
+        self._input_room(p)
+
+    def _input_room(self, p):
+        """`p`'s stream read again, once what it sent has gone into its stdin (or been dropped) to LOW bytes."""
+        c = p.stream
+        if c is not None and c.paused and len(p.pending) <= LOW:
+            c.paused = False
+            self._interest(c)
 
     def _want_write(self, p, fd, want):
         if p.terminal:
@@ -731,9 +843,55 @@ class Supervisor:
                 pass
         if c in self.clients:
             self.clients.remove(c)
+        self._unpark(c)
+        if c.peer is not None:
+            peer, c.peer = c.peer, None
+            try:
+                self.sel.unregister(peer.sock)
+            except (KeyError, ValueError):
+                pass
+            try:
+                peer.sock.close()
+            except OSError:
+                pass
+        for sock, (who, _, _) in list(self.connecting.items()):
+            if who is c:
+                del self.connecting[sock]
+                try:
+                    self.sel.unregister(sock)
+                except (KeyError, ValueError):
+                    pass
+                sock.close()
+        p = c.proc
+        if p is not None and p.stream is c:          # its process runs on, its output dropped until another comes
+            p.stream = None
+            self._out_again(p)
+
+    def _unpark(self, c):
+        """`c`'s parked requests forgotten (it is gone, or its connection is a stream now)."""
         for p in self.procs.values():
             p.waiters = [w for w in p.waiters if w[0] is not c]
             p.exit_waiters = [w for w in p.exit_waiters if w[0] is not c]
+
+    def _interest(self, c):
+        """What `c`'s socket is watched for: reading, unless it is paused or has closed its end; writing, while what
+        it is sent waits."""
+        if c.closed:
+            return
+        events = (0 if c.paused or c.eof else selectors.EVENT_READ) | (selectors.EVENT_WRITE if c.outbuf else 0)
+        self._watch(c.sock, events, ("client", c))
+
+    def _watch(self, sock, events, data):
+        try:
+            known = sock in self.sel.get_map()
+        except (KeyError, ValueError):
+            return
+        if events and known:
+            self.sel.modify(sock, events, data)
+        elif events:
+            self.sel.register(sock, events, data)
+        elif known:
+            self.sel.unregister(sock)
 
     def _read_client(self, c):
         try:
@@ -744,10 +902,22 @@ class Supervisor:
             data, fds = b"", []
         c.fds += fds
         if not data:
+            if c.mode == "connect" and c.peer is not None and c.peer.outbuf:
+                c.eof = True                             # what it sent goes on to its peer first
+                self._interest(c)
+                return
             self._drop(c)
             return
-        c.inbuf += data
-        while not c.closed:
+        if c.mode == "requests":
+            c.inbuf += data
+            self._requests(c)
+        else:
+            self._raw_in(c, data)
+
+    def _requests(self, c):
+        """`c`'s requests read from what it sent, each handled in turn -- until its connection turns into a stream:
+        what it sent after that request is the stream's."""
+        while not c.closed and c.mode == "requests":
             if c.need is not None:
                 request, n = c.need
                 if len(c.inbuf) < n:
@@ -776,6 +946,32 @@ class Supervisor:
                 c.need = (request, n)
                 continue
             self._handle(c, request, b"")
+        if not c.closed and c.mode in ("stream", "connect") and c.inbuf:
+            rest, c.inbuf = bytes(c.inbuf), bytearray()
+            self._raw_in(c, rest)
+
+    def _raw_in(self, c, data):
+        """What a stream's client sent: to its process's stdin (dropped where it has none), or its peer; kept for
+        its peer while its `connect` waits. Its connection not read while HIGH bytes of it wait."""
+        if c.mode == "stream":
+            p = c.proc
+            if p is None or p.stdin is None or p.state not in ("running", "stopping"):
+                return
+            p.pending += data
+            self._write_input(p)
+            waiting = len(p.pending)
+        elif c.mode == "connect":
+            if c.peer is None:
+                return
+            c.peer.outbuf += data
+            self._flush_peer(c)
+            waiting = len(c.peer.outbuf) if c.peer is not None else 0
+        else:                                            # "pending"
+            c.inbuf += data
+            waiting = len(c.inbuf)
+        if waiting > HIGH and not c.closed and not c.paused:
+            c.paused = True
+            self._interest(c)
 
     def _send(self, c, answer, data=b""):
         if c.closed:
@@ -795,10 +991,109 @@ class Supervisor:
                 self._drop(c)
                 return
             del c.outbuf[:n]
+        if c.closing and not c.outbuf:
+            self._drop(c)
+            return
+        if len(c.outbuf) <= LOW:                          # what fills it read again
+            if c.mode == "stream" and c.proc is not None and c.proc.stream is c and c.proc.out_paused:
+                self._out_again(c.proc)
+            elif c.mode == "connect" and c.peer is not None and c.peer.paused:
+                c.peer.paused = False
+                self._interest_peer(c)
+        self._interest(c)
+
+    # -- a `connect`'s peer
+
+    def _interest_peer(self, c):
+        peer = c.peer
+        if peer is None:
+            return
+        events = (0 if peer.paused or peer.eof else selectors.EVENT_READ) | \
+            (selectors.EVENT_WRITE if peer.outbuf else 0)
+        self._watch(peer.sock, events, ("peer", c))
+
+    def _read_peer(self, c):
+        peer = c.peer
         try:
-            self.sel.modify(c.sock, selectors.EVENT_READ | (selectors.EVENT_WRITE if c.outbuf else 0), ("client", c))
+            data = peer.sock.recv(READ_SIZE)
+        except (BlockingIOError, InterruptedError):
+            return
+        except OSError:
+            data = b""
+        if not data:                                     # its end closed: its client closed once it has it all
+            peer.eof = True
+            if c.outbuf:
+                c.closing = True
+                self._interest_peer(c)
+            else:
+                self._drop(c)
+            return
+        c.outbuf += data
+        self._flush(c)
+        if len(c.outbuf) > HIGH and not c.closed and c.peer is not None:
+            peer.paused = True
+            self._interest_peer(c)
+
+    def _flush_peer(self, c):
+        peer = c.peer
+        while peer.outbuf:
+            try:
+                n = peer.sock.send(peer.outbuf)
+            except (BlockingIOError, InterruptedError):
+                break
+            except OSError:
+                self._drop(c)
+                return
+            del peer.outbuf[:n]
+        if c.eof and not peer.outbuf:                    # its client had closed: all it sent has gone on
+            self._drop(c)
+            return
+        if c.paused and len(peer.outbuf) <= LOW:
+            c.paused = False
+            self._interest(c)
+        self._interest_peer(c)
+
+    def _connected(self, sock, timed_out=False):
+        """A `connect` waited for: answered, connected or not."""
+        c, rid, _ = self.connecting.pop(sock)
+        try:
+            self.sel.unregister(sock)
         except (KeyError, ValueError):
             pass
+        err = errno.ETIMEDOUT if timed_out else sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+        if err:
+            sock.close()
+            c.mode = "requests"                          # (what it sent meanwhile: requests after all)
+            self._send(c, {"id": rid, "error": f"connect: {os.strerror(err)}"})
+            if c.paused:
+                c.paused = False
+                self._interest(c)
+            self._requests(c)
+            return
+        self._send(c, {"id": rid, "ok": True})
+        self._switch(c, "connect", sock)
+
+    def _switch(self, c, kind, what):
+        """`c`'s connection, its answer sent, turned into a stream: its process's stdin and stdout, or its peer."""
+        self._unpark(c)
+        c.mode = kind
+        if kind == "stream":
+            p = what
+            old, p.stream, c.proc = p.stream, c, p
+            if old is not None and old is not c:
+                self._drop(old)                          # (a new stream replaces the one before)
+            self._out_again(p)
+        else:
+            c.peer = Peer(what)
+            if c.inbuf:                                  # what it sent while its connect waited
+                c.peer.outbuf += c.inbuf
+                c.inbuf = bytearray()
+            self._interest_peer(c)
+            if c.peer.outbuf:
+                self._flush_peer(c)
+        if c.paused:
+            c.paused = False
+            self._interest(c)
 
     def _handle(self, c, request, raw):
         rid, op = request.get("id"), request.get("op")
@@ -826,20 +1121,31 @@ class Supervisor:
                     os.close(fd)                         # (the child has its own copies)
                 except OSError:
                     pass
+        switch, c.switch = c.switch, None
         if answer is None:                               # parked: answered later
             return
         data = answer.pop("_bytes", b"") if isinstance(answer, dict) else b""
         self._send(c, {"id": rid, **({"ok": True} if "error" not in answer else {}), **answer}, data)
+        if switch is not None and "error" not in answer and not c.closed:
+            self._switch(c, *switch)
 
     def _hello(self, c, request):
         token = str(request.get("token") or "")
+        acting = request.get("as")
         if token and secrets.compare_digest(token, self.owner_token):
-            c.name = "owner"
+            if acting is None:
+                c.name, c.may_connect = "owner", True
+            else:
+                if not isinstance(acting, str) or not acting or acting == "owner":
+                    raise Refused("hello's `as`: a client's name (not \"owner\")")
+                c.name, c.may_connect = acting, request.get("connect") is True
         else:
             p = next((p for p in self.procs.values() if p.token and secrets.compare_digest(token, p.token)), None)
             if p is None:
                 raise Refused("not a token of this supervisor's")
-            c.name = p.name
+            if acting is not None:
+                raise Refused("only the owner says hello as another client")
+            c.name, c.may_connect = p.name, p.spec.get("connect") is True
         return {"client": c.name, "pid": os.getpid(), "protocol": PROTOCOL, "home": self.home, "copy": self.copy}
 
     def _mine(self, c, name):
@@ -861,6 +1167,10 @@ class Supervisor:
             raise Refused("a spec's argv: a list")
         if len(fds) != len(spec.get("fds") or []):
             raise Refused(f"the spec names {len(spec.get('fds') or [])} descriptors; {len(fds)} came with it")
+        if spec.get("connect") and not c.may_connect:
+            raise Refused("`connect: true` is given only by a client that may connect itself")
+        if spec.get("output") == "stream" and spec.get("terminal"):
+            raise Refused("a terminal's output is its terminal, not a stream")
         name = self._name(spec)
         old = self.procs.get(name)
         if old is not None:
@@ -988,6 +1298,55 @@ class Supervisor:
             self.why, self.ending = f"asked by {c.name}", True
         return {}
 
+    def op_whois(self, c, request, raw):
+        if c.name != "owner":
+            raise Refused("only the owner asks whose a token is")
+        token = str(request.get("token") or "")
+        if token and secrets.compare_digest(token, self.owner_token):
+            return {"client": "owner", "connect": True}
+        p = next((p for p in self.procs.values() if token and p.token and secrets.compare_digest(token, p.token)),
+                 None)
+        return {"client": p.name if p is not None else None, "connect": p is not None and p.spec.get("connect") is True}
+
+    def op_stream(self, c, request, raw):
+        p = self._mine(c, request.get("name"))
+        if not p.streamed:
+            raise Refused(f"{p.name}'s output is not a stream (its spec's output: \"stream\")")
+        if p.state not in ("running", "stopping") or p.out is None:
+            raise Refused(f"{p.name} is not running")
+        c.switch = ("stream", p)
+        return {"pid": p.pid}
+
+    def op_connect(self, c, request, raw):
+        if not c.may_connect:
+            raise Refused("this client may not connect (the owner may, and a client whose spec said `connect: true`)")
+        port, path = request.get("port"), request.get("path")
+        if (port is None) == (path is None):
+            raise Refused("connect: a port, or a path")
+        if port is not None:
+            port = int(port)
+            if not 0 < port < 65536:
+                raise Refused(f"connect: no port {port}")
+            sock, where = socket.socket(socket.AF_INET, socket.SOCK_STREAM), ("127.0.0.1", port)
+        else:
+            sock, where = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM), str(path)
+        sock.setblocking(False)
+        try:
+            err = sock.connect_ex(where)
+        except OSError as exc:
+            sock.close()
+            raise Refused(f"connect to {where}: {exc.strerror or exc}") from None
+        if err == 0:
+            c.switch = ("connect", sock)
+            return {}
+        if err in (errno.EINPROGRESS, errno.EALREADY) or (port is not None and err == errno.EWOULDBLOCK):
+            c.mode = "pending"                           # answered once connected (`_connected`)
+            self.connecting[sock] = (c, request.get("id"), time.monotonic() + CONNECT_WAIT)
+            self.sel.register(sock, selectors.EVENT_WRITE, ("connecting", sock))
+            return None
+        sock.close()
+        raise Refused(f"connect to {where}: {os.strerror(err)}")
+
 
 def _locked(path):
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
@@ -1003,18 +1362,31 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="supervisor.py", description="The supervisor of a Galaxia home (its doc).")
     ap.add_argument("--home", required=True, help="Galaxia's home")
     ap.add_argument("--watch-stdin", action="store_true", help="end once standard input closes (a test's)")
+    ap.add_argument("--owner-token-file", help="its owner's token, read from this file (else one made anew)")
     args = ap.parse_args(argv)
     home = os.path.abspath(os.path.expanduser(args.home))
     if not os.path.isdir(home):
         print(f"supervisor: no home at {home}", file=sys.stderr)
         return 2
+    token = None
+    if args.owner_token_file:
+        try:
+            with open(args.owner_token_file, encoding="utf-8") as fh:
+                token = fh.read().strip()
+        except OSError as exc:
+            print(f"supervisor: its owner's token: {exc}", file=sys.stderr)
+            return 2
+        if len(token) < 16 or any(ch.isspace() for ch in token):
+            print(f"supervisor: no token in {args.owner_token_file} (16 characters at least, no spaces)",
+                  file=sys.stderr)
+            return 2
     run_dir = os.path.join(home, RUN)
     os.makedirs(run_dir, mode=0o700, exist_ok=True)
     lock = _locked(os.path.join(run_dir, LOCK))
     if lock is None:
         print(f"supervisor: one runs already for {home}", file=sys.stderr)
         return 3
-    sup = Supervisor(home, watch_stdin=args.watch_stdin)
+    sup = Supervisor(home, watch_stdin=args.watch_stdin, owner_token=token)
     try:
         sup.start()
         sup.loop()
