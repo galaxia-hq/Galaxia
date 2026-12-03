@@ -9191,6 +9191,35 @@ opens the connection each channel names on its machine.
   (`whois`), and says hello to the machine's supervisor as the owner acting as that client (`hello {as}`). So the
   platform reaches on another machine exactly what it started there, as on the home.
 
+**As built (23.1)**, where it differs from the above:
+- **The reach and the loader.** `python3 -` reads its whole program, to the pipe's end, before it runs any of it: a
+  pipe that is to stay the link's cannot be its program. So `reach` is the command that runs a Python 3 there, its
+  program to follow (`["ssh", "vm", "python3"]`; a trailing `-` is dropped), and the service adds `-I -S -q -i`: in
+  interactive mode Python runs each line of its standard input as it comes (its prompts on stderr). The loader is that
+  first line (`exec` of itself, compressed); the service waits for its answer before it sends more, so nothing is read
+  ahead into Python's own buffer. The bundle -- with `link/channels.py`, the frames and the loop both ends run --
+  is kept in `<home>/bundle/<version>/` there; another version is removed but the one the running supervisor was
+  started from. A machine needs Python 3.9 or newer (checked on 3.9 and 3.13).
+- **The owner's token there.** The far end starts the machine's supervisor with the home's owner token
+  (`--owner-token-file`); but the home's changes with each start of its supervisor while the machine's runs on, so the
+  far end reads the token the machine's supervisor has and says it in its hello, and the near end says hello there with
+  that one (over the link alone; a client never sees it). A supervisor there that has ended is started again by the far
+  end, with the same token.
+- **`connect` for a client acted as**: `whois` says too whether the token's client may connect (its spec's `connect:
+  true`), and the near end passes it on (`hello {as, connect}`). A client gives `connect: true` to what it starts only
+  where it may connect itself.
+- **The frames** add `{"ack": n, "count": k}` (a window of 1 MiB per channel: a connection that does not read stalls
+  its channel alone), `{"close": n, "error"}` (a channel the far end could not connect: the client's hello answered with
+  the error), `{"ping"}` / `{"pong"}` (nothing heard for 35 s: the link is down), and the far end's `{"hello"}` first.
+- **`galaxia attach`** was already this terminal attached to an agent: the far end is `galaxia attach --link [--home
+  DIR]` (or `python3 attach.py` as a script). `galaxia machines add NAME [--home DIR] REACH...`, `remove`, `list`,
+  `watch`, through the service (started where the supervisor runs; machines.json itself where none does).
+- **The service** is declared with the others and started by `galaxia start` on every home (with no machine listed it
+  holds its socket alone); its interface `galaxia/core/machines/machines.json` generates its Python client alone until
+  the platform's (23.4).
+- **Not yet**: a container as the other machine (Docker did not answer here); the stand-in is a local Python with a
+  Galaxia folder of its own (tests/test_machines.py), as `[python, "-"]`.
+
 ##### 6. The platform (TypeScript; against the `relationships/` layout, today's file in brackets)
 
 | Change | Where |

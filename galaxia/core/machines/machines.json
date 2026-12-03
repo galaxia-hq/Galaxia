@@ -1,0 +1,78 @@
+{
+ "interface": "machines",
+ "version": "1.0",
+ "doc": "The machines service (galaxia/core/machines/service.py): the machines other than the home, as <home>/machines.json lists them, and a link kept up to each (DESIGN.md, \"Step 23\", 5). A machine's supervisor is reached at run/machines/<name>/supervisor.sock (core's home.py's `machine_socket`), through its link, as the client one is of the home's supervisor. The home itself is `local`, never listed.",
+ "types": {
+  "Machine": {
+   "doc": "a machine, as machines.json lists it",
+   "fields": [
+    {"name": "name", "type": "string", "doc": "its name: letters, digits, '.', '_', '-' (not 'local')"},
+    {"name": "reach", "type": {"list": "string"}, "doc": "the command that runs a Python 3 on it, its program to follow: [\"ssh\", \"vm\", \"python3\"], [\"ssh\", \"vm\", \"docker\", \"exec\", \"-i\", \"sbx-7\", \"python3\"] (a trailing \"-\" dropped)"},
+    {"name": "home", "type": "string", "doc": "its Galaxia folder there (~ its user's home): the bundle, its supervisor's run/ and logs/"}
+   ]
+  },
+  "Reach": {
+   "doc": "how a machine is reached now",
+   "enum": [
+    {"value": "connecting", "doc": "its first link not made yet"},
+    {"value": "reachable", "doc": "its link up"},
+    {"value": "unreachable", "doc": "its link down, tried again with backoff"}
+   ]
+  },
+  "State": {
+   "doc": "a machine as its link is now",
+   "fields": [
+    {"name": "name", "type": "string"},
+    {"name": "state", "type": "Reach"},
+    {"name": "since", "type": "number", "doc": "since when (time.time())"},
+    {"name": "why", "type": {"optional": "string"}, "doc": "why it is unreachable: how its last link ended, or its last try failed"},
+    {"name": "tries", "type": "integer", "doc": "links tried since the service started"},
+    {"name": "pid", "type": {"optional": "integer"}, "doc": "its supervisor's pid there (its last link's)"},
+    {"name": "started", "type": {"optional": "boolean"}, "doc": "whether its last link started its supervisor"},
+    {"name": "version", "type": {"optional": "string"}, "doc": "the bundle its far end runs"},
+    {"name": "sent", "type": {"optional": "boolean"}, "doc": "whether its last link sent the bundle (it had not that version)"},
+    {"name": "python", "type": {"optional": {"list": "integer"}}, "doc": "its Python's version"},
+    {"name": "there", "type": {"optional": "string"}, "doc": "its Galaxia folder's real path there"},
+    {"name": "machine", "type": {"optional": "string"}, "doc": "its host name, as it says"}
+   ]
+  }
+ },
+ "ops": {
+  "add": {
+   "doc": "A machine listed and a link kept up to it from now on. Refused: a name not one, or taken, or a reach not a command.",
+   "params": [
+    {"name": "name", "type": "string"},
+    {"name": "reach", "type": {"list": "string"}},
+    {"name": "home", "type": "string", "default": "~/.galaxia-node"}
+   ],
+   "returns": "Machine",
+   "errors": ["refused"]
+  },
+  "remove": {
+   "doc": "A machine no longer listed: its link closed, its socket on the home removed. What runs in its supervisor there runs on. Whether there was one.",
+   "params": [{"name": "name", "type": "string"}],
+   "returns": "boolean"
+  },
+  "list": {
+   "doc": "The machines listed, as machines.json says.",
+   "params": [],
+   "returns": {"list": "Machine"},
+   "ordered": false
+  },
+  "state": {
+   "doc": "Each machine's link as it is now (`name`: that one's alone; not_found where it is not listed).",
+   "params": [{"name": "name", "type": {"optional": "string"}, "default": null}],
+   "returns": {"list": "State"},
+   "errors": ["not_found"],
+   "ordered": false
+  },
+  "watch": {
+   "doc": "Each machine's State, then each again as it changes (a machine removed: its last State, `unreachable`, its `why` saying so), until the watcher hangs up.",
+   "params": [],
+   "returns": "State",
+   "feed": true,
+   "ordered": false
+  }
+ },
+ "generated": {"python": "machines_client.py"}
+}

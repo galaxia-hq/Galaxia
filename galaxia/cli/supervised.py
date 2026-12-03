@@ -1,12 +1,13 @@
 """`galaxia start`, `stop`, `restart` and `status` on a home the supervisor runs (DESIGN.md, "Steps 16-21", 3.3; "Step
 22", "How it runs"): the supervisor (galaxia/core/supervisor/), started once for the home, runs its processes, each
 declared by its layer as core/services runs it (`declared`) and started again if it dies -- core's log service (`log`,
-the home's one writer of events, galaxia/core/log/service.py), the agent layer's agent service (`agents`, which holds
+the home's one writer of events, galaxia/core/log/service.py), core's machines service (`machines`, a link kept up to
+each machine listed: galaxia/core/machines/service.py), the agent layer's agent service (`agents`, which holds
 the agents' terminals there and ensures the hook relays and context sources as they are wanted) and context service
 (`context`, a pool's front and its workers), and the application's platform (`web`, the web server).
 
-    declared(home, ...)  the home's services, as each layer declares them: log; agents and context, each needing log;
-                         web, needing agents
+    declared(home, ...)  the home's services, as each layer declares them: log; machines; agents and context, each
+                         needing log; web, needing agents
     start(home, args)    the supervisor started if none runs, then the declared services in the order of their `needs`
                          (core/services' `start_all`: each unless it runs, one of before replaced); returns once the
                          platform answers (its URL said; --open: the browser opened on it)
@@ -248,7 +249,8 @@ def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port
     from galaxia.agents.service import process as agents
     from galaxia.agents.context import service as context
     from galaxia.core.log import service as log
-    return [log.declared(), agents.declared(live_updates), context.declared(home=home),
+    from galaxia.core.machines import service as machines
+    return [log.declared(), machines.declared(), agents.declared(live_updates), context.declared(home=home),
             web(home, host, port, list(passed or []), cwd or os.getcwd(), env, platform=platform,
                 platform_by=platform_by)]
 

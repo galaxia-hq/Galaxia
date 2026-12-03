@@ -1,0 +1,107 @@
+"""The list of machines (DESIGN.md, "Step 23", 5): <home>/machines.json (0600), {"machines": [{name, reach, home}]} --
+each machine but the home itself (`local`, never listed). Read and written under its lock (machines.json.lock): the
+machines service writes it, and `galaxia machines` where the service does not run. Standard library and galaxia.core
+alone.
+
+    NAME, LOCAL, DEFAULT_HOME   what a machine's name may be; the home's own name; a machine's Galaxia folder where
+                                none is said
+    check(name, reach, there)   a machine as it is listed -> {name, reach, home}; ValueError: what is wrong
+    load(home)                  the machines listed, in the order they were added ([] for no file)
+    add(home, name, reach, there) -> the machine listed; ValueError: not one, or its name taken
+    remove(home, name)          whether it was listed (it is not now)
+"""
+
+import fcntl
+import json
+import os
+import re
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, List, Sequence
+
+from galaxia.core import home as homes
+
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
+LOCAL = "local"
+DEFAULT_HOME = "~/.galaxia-node"
+
+Entry = Dict[str, Any]
+
+
+def check(name: Any, reach: Any, there: Any = DEFAULT_HOME) -> Entry:
+    if not isinstance(name, str) or not NAME.match(name) or name == LOCAL:
+        raise ValueError(f"a machine's name: letters, digits, '.', '_' and '-', not '{LOCAL}' (not {name!r})")
+    if not isinstance(reach, (list, tuple)) or not reach or not all(isinstance(a, str) and a for a in reach) \
+            or list(reach) == ["-"]:
+        raise ValueError(f"a machine's reach: the command that runs a Python 3 on it, as a list of words "
+                         f"(['ssh', 'vm', 'python3']), not {reach!r}")
+    if not isinstance(there, str) or not there.strip():
+        raise ValueError(f"a machine's home: its Galaxia folder there, not {there!r}")
+    return {"name": name, "reach": [str(a) for a in reach], "home": there}
+
+
+@contextmanager
+def _locked(home: str) -> Iterator[None]:
+    os.makedirs(home, exist_ok=True)
+    fd = os.open(homes.machines_file(home) + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
+def _read(home: str) -> List[Entry]:
+    try:
+        with open(homes.machines_file(home), encoding="utf-8") as fh:
+            said = json.load(fh)
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{homes.machines_file(home)} is not a list of machines: {exc}") from None
+    listed = said.get("machines") if isinstance(said, dict) else None
+    if not isinstance(listed, list):
+        raise ValueError(f"{homes.machines_file(home)} is not a list of machines: no \"machines\"")
+    out = []
+    for entry in listed:
+        if isinstance(entry, dict):
+            try:
+                out.append(check(entry.get("name"), entry.get("reach"), entry.get("home", DEFAULT_HOME)))
+            except ValueError:
+                continue                                 # (one not right is passed over, the rest kept)
+    return out
+
+
+def _write(home: str, entries: Sequence[Entry]) -> None:
+    path = homes.machines_file(home)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump({"machines": list(entries)}, fh, indent=1)
+        fh.write("\n")
+    os.replace(tmp, path)
+
+
+def load(home: str) -> List[Entry]:
+    with _locked(home):
+        return _read(home)
+
+
+def add(home: str, name: str, reach: Sequence[str], there: str = DEFAULT_HOME) -> Entry:
+    entry = check(name, list(reach), there)
+    with _locked(home):
+        entries = _read(home)
+        if any(e["name"] == name for e in entries):
+            raise ValueError(f"a machine named {name} is listed already (galaxia machines remove {name} first)")
+        _write(home, entries + [entry])
+    return entry
+
+
+def remove(home: str, name: str) -> bool:
+    with _locked(home):
+        entries = _read(home)
+        kept = [e for e in entries if e["name"] != name]
+        if len(kept) == len(entries):
+            return False
+        _write(home, kept)
+    return True

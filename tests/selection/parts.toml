@@ -101,6 +101,10 @@ paths = [
   "galaxia/core/log/log.json", "galaxia/platform/src/protocols/log.gen.ts", "galaxia/platform/src/connections/services/log_service_client.gen.ts",
 ]
 
+[parts."contract.machines"]
+# the machines service's interface (its Python client, machines_client.py, is core.machines': it imports rpc)
+paths = ["galaxia/core/machines/machines.json"]
+
 [parts."contract.interface"]
 paths = [
   "application_layer/interface/galaxia_interface/data/", "application_layer/interface/galaxia_interface/vectors/",
@@ -247,6 +251,12 @@ deps = ["utils.terminal"]
 # the link to another machine (step 23): the standard library alone, sent to the machine as it is
 paths = ["galaxia/core/link/"]
 
+[parts."core.machines"]
+# the machines, their links kept up, and the bundle a machine is sent -- the supervisor, its terminal library and the
+# link's far end, read as files (not imported): a change to them is the bundle's
+paths = ["galaxia/core/machines/"]
+deps = ["contract.machines", "core", "core.link", "core.services", "core.supervisor", "utils.rpc", "utils.terminal"]
+
 [parts."utils"]
 paths = ["galaxia/utils/"]
 
@@ -266,7 +276,8 @@ paths = ["galaxia/utils/terminal/"]
 paths = ["galaxia/cli/"]
 deps = [
   "agents.context", "agents.harnesses", "agents.model", "agents.model_calls", "agents.protocols", "agents.service",
-  "agents.settings", "core", "core.link", "core.log", "core.services", "py.server", "utils.processes", "utils.rpc",
+  "agents.settings", "core", "core.link", "core.log", "core.machines", "core.services", "py.server", "utils.processes",
+  "utils.rpc",
 ]
 
 # ---------------------------------------------------------------------------------------------------- the platform (TypeScript)

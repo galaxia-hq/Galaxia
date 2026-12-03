@@ -177,7 +177,8 @@ class SupervisedTest(Supervised):
         self.start()
         procs = self.held()
         self.assertEqual({n for n in procs if not n.startswith("p")},
-                         {"log", "agents", "web", "context", "source-file_activity"} |   # (File activity's: step 20)
+                         {"log", "agents", "web", "context", "source-file_activity",     # (File activity's: step 20)
+                          "machines"} |                                                   # (core's machines: 23.1)
                          {f"context.{n}" for n in range(1, 5)})                      # (the context pool's: 22.2)
         self.assertTrue(all(procs[n]["state"] == "running" for n in ("log", "agents", "web", "context")))
         self.assertTrue(os.path.exists(homes.context_socket(self.home)))

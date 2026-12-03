@@ -101,6 +101,7 @@ exclude = ["*.src", "*.src.*",
 "galaxia.agents.execution.model_calls" = ["*.ts"]
 "galaxia.agents.protocols" = ["*.json", "*.ts"]
 "galaxia.core.log" = ["*.json"]
+"galaxia.core.machines" = ["*.json"]
 "galaxia.agents.execution.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/service/coordinator.md) (AgentAPI as data is the contracts':
 # galaxia/agents/protocols/agent_api.json, read at run time by api/declared.py); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: build.mjs), with what the build puts beside the page -- the vendored scripts, its actors' avatars and what they say, its icons as an app and its manifest

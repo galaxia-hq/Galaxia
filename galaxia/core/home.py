@@ -5,6 +5,7 @@ what the platform keeps in the home is its own (application_layer/server/galaxia
 
     <home>/
       config.toml           the settings (the agent layer's: galaxia/agents/settings/)
+      machines.json         the machines other than this one, each reached by a link (0600: galaxia/core/machines)
       groups/<group>.toml   each group's settings
       plugins/              the user's own policies and harnesses, named in the settings by file
       log.db                the log: events, their types and properties, the withdrawn (core's log service writes it)
@@ -22,6 +23,12 @@ what the platform keeps in the home is its own (application_layer/server/galaxia
     context_socket_named()  the context service's socket GALAXIA_CONTEXT_SOCKET names (CONTEXT_ENV), where it is the one
                             of GALAXIA_HOME's home
     log_socket(home)        the log service's socket: run/log.sock, or a temporary file where too long
+    machines_file(home)     <home>/machines.json: the machines other than this one (galaxia/core/machines)
+    machines_socket(home)   the machines service's socket: run/machines.sock, or a temporary file where too long
+    machine_run(home, name) run/machines/<name>/ (0700): where another machine is reached from the home
+    machine_socket(home, name)
+                            another machine's supervisor as the home reaches it, through its link:
+                            run/machines/<name>/supervisor.sock, or a temporary file where too long
     agents_socket(home)     AgentAPI's, the agent service's: run/galaxia.sock, or a temporary file where too long
     agents_lock(home), agents_pid(home)   run/agents.lock, run/agents.pid: the agent service's, one a home
     address_file(home)      run/address.json: where the platform serving the home listens ({url, pid, host, cwd})
@@ -114,6 +121,35 @@ def log_socket(home: str) -> str:
 
 def log_lock(home: str) -> str:
     return os.path.join(home, RUN, LOG_LOCK)
+
+
+MACHINES_FILE, MACHINES_SOCKET, MACHINES_RUN = "machines.json", "machines.sock", "machines"
+
+
+def machines_file(home: str) -> str:
+    return os.path.join(home, MACHINES_FILE)
+
+
+def machines_socket(home: str) -> str:
+    return socket_path(home, MACHINES_SOCKET)
+
+
+def machine_run(home: str, name: str) -> str:
+    return os.path.join(home, RUN, MACHINES_RUN, name)
+
+
+def machine_socket(home: str, name: str) -> str:
+    """Machine `name`'s supervisor, as the home reaches it through its link (step 23): run/machines/<name>/
+    supervisor.sock, or -- where that path is too long for a socket -- a file in the temporary folder named by a hash
+    of the home's real path and the machine's name, galaxia-<hash>-machine.sock (`socket_path`'s rule, a machine's)."""
+    sock = os.path.join(machine_run(home, name), SUPERVISOR_SOCKET)
+    real = os.path.join(os.path.realpath(home), RUN, MACHINES_RUN, name, SUPERVISOR_SOCKET)
+    if len(os.fsencode(real)) >= SOCKET_MAX:
+        key = hashlib.sha256(os.fsencode(os.path.realpath(home)) + b"\0" + os.fsencode(name)).hexdigest()[:16]
+        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-machine.sock")
+    if len(os.fsencode(sock)) >= SOCKET_MAX:
+        return real
+    return sock
 
 
 AGENTS_SOCKET, AGENTS_LOCK, AGENTS_PID = "galaxia.sock", "agents.lock", "agents.pid"

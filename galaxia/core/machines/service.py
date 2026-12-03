@@ -1,0 +1,408 @@
+"""The machines service (DESIGN.md, "Step 23", 5): the machines other than the home (<home>/machines.json: store.py),
+and a link kept up to each. Standard library, galaxia.core and galaxia.utils alone.
+
+    python -P -m galaxia.core.machines.service --home <Galaxia's home> --socket <path>
+
+DECLARED (`declared()`): core's service "machines", needing none, restarted if it dies; `galaxia start` starts it with
+the rest (galaxia/cli/supervised.py). With no machine listed it holds nothing but its socket.
+
+ITS INTERFACE: utils/rpc's, machines.json (its client generated beside it, machines_client.py): add, remove, list,
+state, watch (a feed: each machine's State, then each change).
+
+A MACHINE'S LINK. For each machine listed it keeps a link up (Machine): runs its `reach` -- the command that runs a
+Python 3 there, given -I -S -q -i so that it runs each line as it comes --, sends the loader and, where the machine has
+not this version, the bundle (bundle.py, loader.py), whose far end starts the machine's supervisor if none runs (with
+the home's owner token) and says hello; then carries every connection to run/machines/<name>/supervisor.sock over the
+pipe (galaxia/core/link). A link that ends -- its pipe closed, nothing heard for a while, its reach failed -- is tried
+again with backoff (BACKOFF: 1 s, doubling to 60, from 1 s again after a link that held STEADY s); meanwhile the
+machine is `unreachable` since then, and its supervisor there and what it runs run on. Its reach's standard error, and
+what its far end says, go to the home's logs/machines/<name>.log.
+
+WHO MAY DO WHAT THERE. A connection to a machine's socket says hello as it would to the home's supervisor, with its
+token; the near end asks the home's supervisor whose that is (`whois`) and says hello to the machine's supervisor as its
+owner acting as that client (`hello {as, connect}`) -- with the owner's token there, which its far end read -- so a
+client reaches there what it started there, and no more, as on the home; the home's owner, everything. A token the
+home's supervisor does not know is refused, as one that is not a token, before anything reaches the machine.
+"""
+
+import json
+import os
+import queue
+import shutil
+import subprocess
+import threading
+import time
+from typing import Any, Dict, Iterator, List, Optional, Sequence
+
+from galaxia.core import home as homes
+from galaxia.core.clients import supervisor as sv
+from galaxia.core.link import link as near
+from galaxia.core.services import Service as Declared
+from galaxia.core.services import process
+from galaxia.utils import rpc
+
+from . import bundle, store
+
+NAME = "machines"                   # its name in the supervisor
+SOCKET = homes.MACHINES_SOCKET      # in the home's run/
+LOG = "machines.log"                # in the home's logs/
+INTERFACE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "machines.json")
+BACKOFF = (1.0, 60.0)               # a link tried again after the first, doubling to the second
+STEADY = 60.0                       # a link that held this long: the next tried after BACKOFF's first again
+START_WAIT = 10.0                   # how long `ensure` waits for it to answer
+STOP_WAIT = 10.0
+HELLO_WAIT = 10.0                   # how long a connection to a machine's socket has to say hello
+END_WAIT = 3.0                      # a reach told to end (its stdin closed, then SIGTERM): how long before SIGKILL
+
+
+def say(text: str) -> None:
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} machines {os.getpid()}: {text}", flush=True)
+
+
+def _line(obj: Dict[str, Any]) -> bytes:
+    return json.dumps(obj, separators=(",", ":")).encode() + b"\n"
+
+
+class Machine:
+    """One machine listed: its socket on the home, its link kept up, its state (module doc)."""
+
+    def __init__(self, owner: "Machines", entry: store.Entry):
+        self.owner, self.entry, self.name = owner, entry, entry["name"]
+        self.stopped = threading.Event()
+        self.lock = threading.Lock()
+        self.link: Optional[near.Link] = None
+        self.proc: Optional[subprocess.Popen] = None
+        self.token: Optional[str] = None             # its supervisor's owner's token, as its far end said
+        self.state: Dict[str, Any] = {"name": self.name, "state": "connecting", "since": time.time(), "why": None,
+                                      "tries": 0, "pid": None, "started": None, "version": None, "sent": None,
+                                      "python": None, "there": None, "machine": None}
+        home = owner.home
+        folder = homes.machine_run(home, self.name)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        os.chmod(folder, 0o700)
+        self.socket = homes.machine_socket(home, self.name)
+        self.listener = near.Listener(self.socket, self.admit, name=f"machine-{self.name}")
+        self.thread = threading.Thread(target=self.keep, name=f"machine-{self.name}", daemon=True)
+        self.thread.start()
+
+    # -- its state
+
+    def _set(self, **changed: Any) -> None:
+        with self.lock:
+            self.state.update(changed)
+            now = dict(self.state)
+        self.owner.changed(now)
+
+    def current(self) -> Dict[str, Any]:
+        with self.lock:
+            return dict(self.state)
+
+    # -- its link, kept up
+
+    def keep(self) -> None:
+        delay = BACKOFF[0]
+        while not self.stopped.is_set():
+            began = time.monotonic()
+            try:
+                why = self.once()
+            except Exception as exc:  # noqa: BLE001 - one try's trouble, said; tried again
+                why = f"{type(exc).__name__}: {exc}"
+            if self.stopped.is_set():
+                break
+            held = time.monotonic() - began
+            if held >= STEADY:
+                delay = BACKOFF[0]
+            was = self.current()
+            if was["state"] != "unreachable":
+                self._set(state="unreachable", since=time.time(), why=why)
+            else:
+                self._set(why=why)
+            say(f"{self.name}: unreachable ({why}); tried again in {delay:g} s")
+            if self.stopped.wait(delay):
+                break
+            delay = min(BACKOFF[1], delay * 2)
+
+    def once(self) -> str:
+        """One link: its reach started, the far end started through it, its connections carried until it ends ->
+        why it ended."""
+        self._set(tries=self.current()["tries"] + 1)
+        logs = os.path.join(homes.logs(self.owner.home), "machines")
+        os.makedirs(logs, exist_ok=True)
+        argv = bundle.command(self.entry["reach"])
+        with open(os.path.join(logs, f"{self.name}.log"), "ab") as log:
+            log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} machines: {' '.join(argv[:-4])} ...\n".encode())
+            log.flush()
+            try:
+                proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                                        close_fds=True, cwd=self.owner.home)
+            except OSError as exc:
+                return f"its reach did not start: {exc}"
+        self.proc = proc
+        assert proc.stdin is not None and proc.stdout is not None
+        try:
+            hello, leftover, done = bundle.start(proc.stdin.fileno(), proc.stdout.fileno(), self.entry["home"],
+                                                 self.owner.owner_token())
+        except bundle.Failed as exc:
+            self._end(proc)
+            code = proc.poll()
+            return f"its far end did not start: {exc}" + (f" (its reach ended: {code})" if code else "")
+        link = near.Link(proc.stdout.fileno(), proc.stdin.fileno(), leftover, name=f"machine-{self.name}")
+        with self.lock:
+            self.link, self.token = link, str(hello["token"])
+        link.start()
+        self._set(state="reachable", since=time.time(), why=None, pid=hello.get("pid"),
+                  started=bool(hello.get("started")), version=done["version"], sent=done["sent"],
+                  python=done["python"], there=done["home"], machine=hello.get("machine"))
+        say(f"{self.name}: reachable -- its supervisor pid {hello.get('pid')} "
+            f"({'started now' if hello.get('started') else 'running'}), bundle {done['version']}"
+            f" ({'sent' if done['sent'] else 'there already'})")
+        while not link.wait(0.5):
+            if self.stopped.is_set():
+                link.stop("its machine was removed")
+                link.wait(5.0)
+                break
+        why = link.why or "the link ended"
+        with self.lock:
+            self.link = None
+        self._end(proc)
+        if proc.poll():
+            why += f" (its reach ended: {proc.poll()})"
+        return why
+
+    def _end(self, proc: subprocess.Popen) -> None:
+        """Its reach ended: its stdin closed (the far end's pipe's end), then SIGTERM, then SIGKILL."""
+        for pipe in (proc.stdin, proc.stdout):
+            try:
+                if pipe is not None:
+                    pipe.close()
+            except OSError:
+                pass
+        for step in (None, proc.terminate, proc.kill):
+            if step is not None:
+                try:
+                    step()
+                except OSError:
+                    pass
+            try:
+                proc.wait(END_WAIT)
+                return
+            except subprocess.TimeoutExpired:
+                continue
+
+    def close(self) -> None:
+        """Its link closed and its socket on the home removed (removed, or the service's end)."""
+        self.stopped.set()
+        with self.lock:
+            link, proc = self.link, self.proc
+        if link is not None:
+            link.stop("its machine was removed")
+        self.listener.close()
+        self.thread.join(15.0)
+        if proc is not None and proc.poll() is None:
+            self._end(proc)
+
+    # -- who may do what there
+
+    def admit(self, conn: Any) -> None:
+        """A connection to its socket: its hello read, its token's client asked of the home's supervisor, and said
+        hello to the machine's supervisor as that client, through the link (module doc) -- or refused."""
+        try:
+            line, rest = near.read_line(conn, HELLO_WAIT)
+        except EOFError:
+            conn.close()
+            return
+        try:
+            hello = json.loads(line)
+        except ValueError:
+            hello = None
+        rid = hello.get("id") if isinstance(hello, dict) else None
+
+        def refuse(words: str) -> None:
+            try:
+                conn.sendall(_line({"id": rid, "error": words}))
+            except OSError:
+                pass
+            conn.close()
+        if not isinstance(hello, dict) or hello.get("op") != "hello":
+            return refuse("say hello first, with a token")
+        try:
+            who = self.owner.whois(str(hello.get("token") or ""))
+        except (sv.Refused, OSError) as exc:
+            return refuse(f"the home's supervisor did not say whose the token is: {exc}")
+        if who["client"] is None:
+            return refuse("not a token of the home's supervisor's")
+        acting = hello.get("as")
+        if who["client"] == "owner":
+            as_client, may_connect = acting, hello.get("connect") is True
+        elif acting is not None:
+            return refuse("only the owner says hello as another client")
+        else:
+            as_client, may_connect = who["client"], bool(who["connect"])
+        with self.lock:
+            link, token, state = self.link, self.token, dict(self.state)
+        if link is None or link.ended.is_set() or not token:
+            since = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(state["since"]))
+            return refuse(f"machine {self.name} is {state['state']} since {since}"
+                          + (f": {state['why']}" if state.get("why") else ""))
+        said: Dict[str, Any] = {"id": rid, "op": "hello", "token": token}
+        if as_client is not None:
+            said.update({"as": as_client, "connect": may_connect})
+
+        def refusal(error: str) -> bytes:
+            return _line({"id": rid, "error": f"machine {self.name}'s supervisor: {error}"})
+        link.channel(conn, "supervisor", _line(said) + rest, refusal)
+
+
+class Machines:
+    """machines.json's ops (machines_client.Handlers), and each machine listed kept (module doc)."""
+
+    def __init__(self, home: str):
+        self.home = home
+        self.lock = threading.Lock()
+        self.machines: Dict[str, Machine] = {}
+        self.watchers: List["queue.Queue[Dict[str, Any]]"] = []
+        self.client_lock = threading.Lock()
+        self._client: Optional[sv.Client] = None
+        folder = os.path.dirname(homes.machine_run(home, "x"))
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        os.chmod(folder, 0o700)
+        try:
+            listed = store.load(home)
+        except ValueError as exc:
+            say(f"no machine kept: {exc}")
+            listed = []
+        for entry in listed:
+            try:
+                self._keep(entry)
+            except OSError as exc:                   # (its socket not made: said, the others kept)
+                say(f"{entry['name']} not kept: {exc}")
+        say(f"keeping {len(listed)} machine{'s' if len(listed) != 1 else ''}"
+            + (f": {', '.join(e['name'] for e in listed)}" if listed else ""))
+
+    def _keep(self, entry: store.Entry) -> Machine:
+        m = Machine(self, entry)
+        with self.lock:
+            self.machines[entry["name"]] = m
+        self.changed(m.current())
+        return m
+
+    def owner_token(self) -> Optional[str]:
+        try:
+            with open(homes.supervisor_token(self.home), encoding="utf-8") as fh:
+                return fh.read().strip() or None
+        except OSError:
+            return None
+
+    def whois(self, token: str) -> Dict[str, Any]:
+        """Whose `token` is, as the home's supervisor says (its owner's client, connected again if lost)."""
+        with self.client_lock:
+            client = self._client
+            if client is None or client.lost is not None:
+                client = self._client = sv.connect(self.home)
+        return client.whois(token)
+
+    def changed(self, state: Dict[str, Any]) -> None:
+        with self.lock:
+            watchers = list(self.watchers)
+        for q in watchers:
+            q.put(dict(state))
+
+    # -- the ops (machines.json)
+
+    def add(self, name: str, reach: Sequence[str], home: str = store.DEFAULT_HOME) -> store.Entry:
+        try:
+            entry = store.add(self.home, name, list(reach), home)
+        except ValueError as exc:
+            raise rpc.Refused(str(exc)) from None
+        try:
+            self._keep(entry)
+        except OSError as exc:
+            store.remove(self.home, name)
+            raise rpc.Refused(f"{name}'s socket on the home: {exc}") from None
+        say(f"{name} added: {' '.join(entry['reach'])}, its home there {entry['home']}")
+        return entry
+
+    def remove(self, name: str) -> bool:
+        listed = store.remove(self.home, name)
+        with self.lock:
+            m = self.machines.pop(name, None)
+        if m is not None:
+            m.close()
+            shutil.rmtree(homes.machine_run(self.home, name), ignore_errors=True)
+            self.changed(dict(m.current(), state="unreachable", since=time.time(), why="removed"))
+            say(f"{name} removed: what runs there runs on")
+        return listed or m is not None
+
+    def list(self) -> List[store.Entry]:
+        return store.load(self.home)
+
+    def state(self, name: Optional[str] = None) -> List[Dict[str, Any]]:
+        with self.lock:
+            kept = list(self.machines.values())
+        if name is not None:
+            kept = [m for m in kept if m.name == name]
+            if not kept:
+                raise rpc.NotFound(f"no machine {name} is listed")
+        return [m.current() for m in kept]
+
+    def watch(self) -> Iterator[Dict[str, Any]]:
+        request = rpc.current()
+        q: "queue.Queue[Dict[str, Any]]" = queue.Queue()
+        with self.lock:
+            self.watchers.append(q)
+            kept = list(self.machines.values())
+        try:
+            for m in kept:
+                yield m.current()
+            while request is None or not request.stopped():
+                try:
+                    yield q.get(timeout=1.0)
+                except queue.Empty:
+                    continue
+        finally:
+            with self.lock:
+                if q in self.watchers:
+                    self.watchers.remove(q)
+
+    def close(self) -> None:
+        with self.lock:
+            kept, self.machines = list(self.machines.values()), {}
+        for m in kept:
+            m.close()
+        with self.client_lock:
+            if self._client is not None:
+                self._client.close()
+
+
+_interface: Optional[rpc.Interface] = None
+
+
+def interface() -> rpc.Interface:
+    global _interface
+    if _interface is None:
+        _interface = rpc.Interface.load(INTERFACE_FILE)
+    return _interface
+
+
+def declared() -> Declared:
+    """The machines service as core/services runs it: needing none, restarted if it dies."""
+    return Declared(NAME, "galaxia.core.machines.service", SOCKET, needs=(), restart="always", stop_wait=STOP_WAIT,
+                    log=LOG, labels={"kind": "machines"}, start_wait=START_WAIT)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    made: List[Machines] = []
+
+    def handlers(started: process.Started) -> Machines:
+        made.append(Machines(started.home))
+        return made[-1]
+    try:
+        return process.main(interface(), handlers, argv, name=NAME, stop_wait=STOP_WAIT)
+    finally:
+        for m in made:
+            m.close()
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main())

@@ -15,6 +15,9 @@ harness's agent attached to your terminal. Every command is on one home: GALAXIA
                                            it, what it prints comes here; closing the terminal detaches, the agent
                                            goes on (the Sidebar, Chat)
     galaxia attach <agent>                 this terminal attached to an agent that runs
+    galaxia machines [list] | add NAME [--home DIR] REACH... | remove NAME | watch
+                                           the machines other than this one, each a supervisor reached through a link
+                                           (REACH: the command that runs a Python 3 there, as ssh vm python3)
     galaxia attach --link [--home DIR]     a link's far end on this machine, on standard input and output (what
                                            another machine's home reaches this one by: galaxia/core/link)
     galaxia actors ...                     from an agent's shell or yours: the other agents, and how to message them

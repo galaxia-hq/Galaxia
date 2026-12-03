@@ -1,0 +1,351 @@
+"""Machines (galaxia/core/machines, galaxia/core/link: step 23.1) against a local stand-in for another machine -- its
+reach `[python, "-"]`, its Galaxia folder one of the test's own: the loader and the bundle sent and its supervisor
+started there; a process started through run/machines/<name>/supervisor.sock runs there, under that folder; `stream`
+carries a process's stdio both ways and `connect` reaches a port there, through the link; the link's pipe killed, what
+runs there runs on, and once the link is made again its output is all kept; a client of the home reaches there what it
+started there and no more (`whois`, hello `as`); the service run by the supervisor and `galaxia machines`;
+`galaxia attach --link`. Each test's supervisors (the home's, the machine's) ended with it."""
+
+import json
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from galaxia.core import home as homes  # noqa: E402
+from galaxia.core import services  # noqa: E402
+from galaxia.core.clients import supervisor as sv  # noqa: E402
+from galaxia.core.link import channels  # noqa: E402
+from galaxia.core.link import link as near  # noqa: E402
+from galaxia.core.machines import bundle, machines_client, service, store  # noqa: E402
+
+PY = sys.executable
+ENV = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8"}
+
+
+def until(test, wait=20.0):
+    end = time.time() + wait
+    while time.time() < end:
+        got = test()
+        if got:
+            return got
+        time.sleep(0.05)
+    return test()
+
+
+def read_exactly(sock, n, wait=20.0):
+    sock.settimeout(wait)
+    got = bytearray()
+    while len(got) < n:
+        chunk = sock.recv(min(65536, n - len(got)))
+        if not chunk:
+            break
+        got += chunk
+    return bytes(got)
+
+
+def free_port():
+    for port in range(47000, 47100):
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    raise unittest.SkipTest("no free port in 47000-47099")
+
+
+class Home(unittest.TestCase):
+    """A home (its supervisor) and a machine's Galaxia folder, both the test's own; each test's ended with it."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="gx-m-")              # (short: its sockets are in its folders)
+        self.home = os.path.join(self.tmp, "h")
+        self.there = os.path.join(self.tmp, "m")
+        os.makedirs(self.home)
+        self.proc = sv.start(self.home, watch_stdin=True, env=dict(os.environ))
+        self.client = sv.connect(self.home)
+        self.closing = []
+
+    def tearDown(self):
+        for close in reversed(self.closing):
+            try:
+                close()
+            except Exception:  # noqa: BLE001
+                pass
+        if sv.running(self.there):                                  # the machine's supervisor, and all it runs
+            try:
+                sv.connect(self.there).shutdown()
+                until(lambda: sv.running(self.there) is None, 15)
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            self.client.close()
+        except Exception:  # noqa: BLE001
+            pass
+        if self.proc.poll() is None:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(15)
+            except (OSError, subprocess.TimeoutExpired):
+                os.killpg(self.proc.pid, signal.SIGKILL)
+                self.proc.wait()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def owner_token(self):
+        with open(homes.supervisor_token(self.home)) as fh:
+            return fh.read().strip()
+
+
+class StandInTest(Home):
+    """The machines service's handlers in the test's own process (its reach's process at hand), a machine `vm` whose
+    reach is this Python."""
+
+    def setUp(self):
+        super().setUp()
+        self.machines = service.Machines(self.home)
+        self.closing.append(self.machines.close)
+        self.machines.add("vm", [PY, "-"], self.there)
+        self.assertTrue(until(lambda: self.state()["state"] == "reachable", 60), self.state())
+        self.vm = self.reach()
+
+    def state(self):
+        return self.machines.state("vm")[0]
+
+    def reach(self, token=None, **options):
+        client = sv.Client(homes.machine_socket(self.home, "vm"), token or self.owner_token(), **options)
+        self.closing.append(client.close)
+        return client
+
+    def read_until(self, client, name, needle, after=0, wait=20.0):
+        got, end = b"", time.time() + wait
+        while needle not in got and time.time() < end:
+            data, start, after, reset, code = client.output(name, after, wait=1.0)
+            got += data
+            if code is not None:
+                break
+        return got, after
+
+    def test_the_bundle_is_sent_and_starts_the_machine_s_supervisor(self):
+        state = self.state()
+        self.assertEqual((state["started"], state["sent"], state["version"], state["tries"]),
+                         (True, True, bundle.version(), 1))
+        version_folder = os.path.join(self.there, "bundle", bundle.version())
+        self.assertTrue(os.path.isfile(os.path.join(version_folder, "complete")))
+        with open(os.path.join(self.there, "run", "supervisor.pid")) as fh:
+            said = json.load(fh)
+        self.assertEqual(said["pid"], state["pid"])
+        self.assertTrue(said["script"].startswith(os.path.realpath(version_folder) + os.sep)
+                        or said["script"].startswith(version_folder + os.sep), said["script"])
+        self.assertEqual(sv.running(self.there), state["pid"])
+        self.assertEqual(self.vm.hello["client"], "owner")
+        self.assertEqual(os.path.realpath(self.vm.hello["home"]), os.path.realpath(self.there))
+        self.assertEqual(oct(os.stat(homes.machines_file(self.home)).st_mode & 0o777), "0o600")
+        self.assertEqual(oct(os.stat(homes.machine_run(self.home, "vm")).st_mode & 0o777), "0o700")
+        self.assertEqual(store.load(self.home), [{"name": "vm", "reach": [PY, "-"], "home": self.there}])
+
+    def test_a_process_started_through_its_socket_runs_there_under_its_home(self):
+        code = "import os\nprint(os.getcwd()); print(os.environ.get('GALAXIA_SUPERVISOR'))"
+        self.vm.start({"name": "where", "argv": [PY, "-c", code], "env": ENV, "output": "ring", "client": True})
+        self.assertEqual(self.vm.wait("where", 20), 0)
+        cwd, socket_there = self.vm.output("where", 0)[0].decode().split()
+        self.assertEqual(os.path.realpath(cwd), os.path.realpath(self.there))
+        with open(os.path.join(self.there, "run", "supervisor.pid")) as fh:
+            self.assertEqual(socket_there, json.load(fh)["socket"])
+        self.assertNotIn("where", [p["name"] for p in self.client.list()])      # not the home's
+
+    def test_a_stream_carries_a_process_s_stdio_both_ways(self):
+        self.vm.start({"name": "cat", "argv": ["cat"], "env": ENV, "output": "stream"})
+        s = self.vm.stream("cat")
+        self.closing.append(s.close)
+        s.sendall(b"hello there\n")
+        self.assertEqual(read_exactly(s, 12), b"hello there\n")
+        big = os.urandom(3 * channels.WINDOW)                    # many of the link's windows, both ways
+        threading.Thread(target=s.sendall, args=(big,), daemon=True).start()
+        self.assertEqual(read_exactly(s, len(big), wait=60), big)
+
+    def test_connect_reaches_a_port_there(self):
+        listener = socket.socket()
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        port = free_port()
+        listener.bind(("127.0.0.1", port))
+        listener.listen(1)
+        self.closing.append(listener.close)
+        s = self.vm.connect(port=port)
+        self.closing.append(s.close)
+        conn, _ = listener.accept()
+        self.closing.append(conn.close)
+        s.sendall(b"over the link")
+        self.assertEqual(read_exactly(conn, 13), b"over the link")
+        conn.sendall(b"and back")
+        self.assertEqual(read_exactly(s, 8), b"and back")
+
+    def test_a_killed_link_leaves_what_runs_there_running_and_comes_back(self):
+        count = "import time\nn = 0\nwhile True:\n    print(n, flush=True); n += 1; time.sleep(0.05)"
+        got = self.vm.start({"name": "count", "argv": [PY, "-c", count], "env": ENV, "output": "ring"})
+        self.vm.start({"name": "cat", "argv": ["cat"], "env": ENV, "output": "stream"})
+        out, seq = self.read_until(self.vm, "count", b"\n20\n")
+        machine = self.machines.machines["vm"]
+        machine.proc.kill()                                        # the link's pipe: its reach killed
+        self.assertTrue(until(lambda: self.state()["state"] == "unreachable", 20))
+        self.assertIn("pipe", self.state()["why"])
+        with self.assertRaises(sv.Gone):
+            self.vm.call("ping", _wait=5)
+        with self.assertRaises(sv.Refused) as refused:                 # (tried again after a second)
+            sv.Client(homes.machine_socket(self.home, "vm"), self.owner_token())
+        self.assertIn("unreachable since", str(refused.exception))
+        os.kill(got["pid"], 0)                                         # it runs on
+        self.assertTrue(until(lambda: self.state()["state"] == "reachable", 60), self.state())
+        state = self.state()
+        self.assertEqual((state["tries"], state["started"], state["sent"], state["pid"]),
+                         (2, False, False, sv.running(self.there)))
+        again = self.reach()
+        more, _ = self.read_until(again, "count", b"\n%d\n" % (int(out.split()[-1]) + 40), after=seq)
+        numbers = [int(n) for n in (out + more).split()]
+        self.assertEqual(numbers, list(range(len(numbers))))          # nothing printed meanwhile lost
+        s = again.stream("cat")
+        self.closing.append(s.close)
+        s.sendall(b"still there\n")
+        self.assertEqual(read_exactly(s, 12), b"still there\n")
+
+    def test_a_client_of_the_home_reaches_there_only_what_it_started(self):
+        listener = socket.socket()
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        port = free_port()
+        listener.bind(("127.0.0.1", port))
+        listener.listen(4)
+        self.closing.append(listener.close)
+        code = ("import json, os, sys\nsys.path.insert(0, sys.argv[1])\n"
+                "from galaxia.core.clients import supervisor as sv\n"
+                "me, other, port = sys.argv[2], sys.argv[3], int(sys.argv[4])\n"
+                "c = sv.Client(sys.argv[5], os.environ['GALAXIA_SUPERVISOR_TOKEN'])\n"
+                "c.start({'name': me + '-job', 'argv': ['sleep', '60'], 'env': {}})\n"
+                "said = {'client': c.hello['client'], 'seen': sorted(p['name'] for p in c.list())}\n"
+                "try:\n    c.stop(other + '-job'); said['stopped_other'] = True\n"
+                "except sv.Refused:\n    said['stopped_other'] = False\n"
+                "try:\n    c.connect(port=port).close(); said['connected'] = True\n"
+                "except sv.Refused:\n    said['connected'] = False\n"
+                "try:\n    sv.Client(sys.argv[5], os.environ['GALAXIA_SUPERVISOR_TOKEN'], acting=other); said['acted'] = True\n"
+                "except sv.Refused:\n    said['acted'] = False\n"
+                "print(json.dumps(said), flush=True)\nimport time; time.sleep(60)\n")
+        said = {}
+        for me, other, connect in (("a", "b", False), ("b", "a", True)):
+            self.client.start({"name": me, "argv": [PY, "-c", code, ROOT, me, other, str(port),
+                                                     homes.machine_socket(self.home, "vm")],
+                               "env": ENV, "cwd": self.home, "client": True, "connect": connect, "output": "ring"})
+            out = until(lambda: self.client.output(me, 0)[0].strip().endswith(b"}") and self.client.output(me, 0)[0])
+            said[me] = json.loads(out)
+        self.assertEqual(said["a"], {"client": "a", "seen": ["a-job"], "stopped_other": False, "connected": False,
+                                     "acted": False})
+        self.assertEqual(said["b"], {"client": "b", "seen": ["b-job"], "stopped_other": False, "connected": True,
+                                     "acted": False})
+        self.assertEqual({p["name"]: p["owner"] for p in self.vm.list()}, {"a-job": "a", "b-job": "b"})
+        with self.assertRaises(sv.Refused) as refused:
+            sv.Client(homes.machine_socket(self.home, "vm"), "not a token of anyone's")
+        self.assertIn("not a token of the home's supervisor's", str(refused.exception))
+        with self.assertRaises(sv.Refused):
+            sv.Client(homes.machine_socket(self.home, "vm"), self.owner_token(), acting="owner")
+        acting = self.reach(acting="b")                                # the home's owner may act as a client there
+        self.assertEqual([p["name"] for p in acting.list()], ["b-job"])
+
+    def test_a_machine_removed_is_no_longer_reached(self):
+        self.vm.start({"name": "stays", "argv": ["sleep", "60"], "env": ENV})
+        self.assertTrue(self.machines.remove("vm"))
+        self.assertEqual(store.load(self.home), [])
+        self.assertFalse(os.path.exists(homes.machine_socket(self.home, "vm")))
+        self.assertEqual([p["state"] for p in sv.connect(self.there).list() if p["name"] == "stays"], ["running"])
+        self.assertFalse(self.machines.remove("vm"))
+
+
+def other_python():
+    """A Python 3.9 or newer other than this one (the system's), to stand in for a machine's own, or None."""
+    for path in ("/usr/bin/python3",):
+        if os.access(path, os.X_OK) and os.path.realpath(path) != os.path.realpath(PY):
+            said = subprocess.run([path, "-I", "-c", "import sys; print(sys.version_info >= (3, 9))"],
+                                  capture_output=True, text=True, timeout=30)
+            if said.stdout.strip() == "True":
+                return path
+    return None
+
+
+class OtherPythonTest(Home):
+    def test_the_bundle_runs_on_the_machine_s_own_python(self):
+        other = other_python()
+        if other is None:
+            self.skipTest("no other Python 3.9 or newer here")
+        machines = service.Machines(self.home)
+        self.closing.append(machines.close)
+        machines.add("old", [other, "-"], self.there)
+        self.assertTrue(until(lambda: machines.state("old")[0]["state"] == "reachable", 60), machines.state("old"))
+        said = subprocess.run([other, "-c", "import sys; print(list(sys.version_info[:3]))"], capture_output=True,
+                              text=True, timeout=30).stdout.strip()
+        self.assertEqual(json.loads(said), machines.state("old")[0]["python"])
+        old = sv.Client(homes.machine_socket(self.home, "old"), self.owner_token())
+        self.closing.append(old.close)
+        old.start({"name": "cat", "argv": ["cat"], "env": ENV, "output": "stream"})
+        s = old.stream("cat")
+        self.closing.append(s.close)
+        s.sendall(b"on its own Python\n")
+        self.assertEqual(read_exactly(s, 18), b"on its own Python\n")
+
+
+class ServiceTest(Home):
+    """The machines service as `galaxia start` runs it, and `galaxia machines` through it."""
+
+    def galaxia(self, *args, wait=90):
+        env = dict(os.environ, GALAXIA_HOME=self.home, PYTHONPATH=ROOT)
+        return subprocess.run([PY, "-m", "galaxia.cli", *args], cwd=self.tmp, env=env, capture_output=True,
+                              text=True, timeout=wait)
+
+    def test_galaxia_machines_through_the_service(self):
+        got = self.galaxia("machines", "list")
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertIn("no machine but this one", got.stdout)
+        got = self.galaxia("machines", "add", "vm", "--home", self.there, PY, "-")
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertIn("vm added: reachable", got.stderr)
+        listed = next(p for p in self.client.list() if p["name"] == service.NAME)    # started through the supervisor
+        self.assertEqual((listed["state"], listed["labels"].get("kind")), ("running", "machines"))
+        client = machines_client.connect(homes.machines_socket(self.home))
+        try:
+            feed = client.watch()
+            first = next(iter(feed))
+            self.assertEqual((first["name"], first["state"]), ("vm", "reachable"))
+            feed.close()
+        finally:
+            client.rpc.close()
+        got = self.galaxia("machines", "list", "--json")
+        self.assertEqual(json.loads(got.stdout)[0]["link"]["state"], "reachable")
+        vm = sv.Client(homes.machine_socket(self.home, "vm"), self.owner_token())
+        self.assertEqual(os.path.realpath(vm.hello["home"]), os.path.realpath(self.there))
+        vm.close()
+        self.assertNotEqual(self.galaxia("machines", "add", "vm", PY).returncode, 0)          # its name taken
+        self.assertNotEqual(self.galaxia("machines", "add", "local", PY).returncode, 0)
+        got = self.galaxia("machines", "remove", "vm")
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(store.load(self.home), [])
+
+    def test_the_service_keeps_the_machines_listed_as_it_starts(self):
+        store.add(self.home, "vm", [PY, "-"], self.there)
+        got = services.ensure(service.declared(), self.home, self.client, services.environment(self.home))
+        self.assertTrue(got.answers, got.said)
+        client = machines_client.connect(homes.machines_socket(self.home))
+        try:
+            self.assertTrue(until(lambda: client.state("vm")[0]["state"] == "reachable", 60))
+        finally:
+            client.rpc.close()
+        services.stop(service.declared(), self.client)                 # its links closed: what runs there runs on
+        self.assertTrue(sv.running(self.there))
+
+
+if __name__ == "__main__":
+    unittest.main()
