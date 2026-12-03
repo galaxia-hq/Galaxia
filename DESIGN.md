@@ -8361,6 +8361,72 @@ anyone's runs the bundle.
   (test_platform, test_platform_live, test_platform_views_home) still run against the Python server in its own
   process -- their rules the scenarios' and home.test.ts' above where those reach them.
 
+##### As built (15.8)
+
+gateway/, landed 2026-12-03 in two pieces (a17ec9a9, the conformance suite's part, recorded from the Python server;
+55972705, the part) and this paragraph. Live with nothing: no platform of anyone's runs the bundle.
+
+- **gateway/** (`galaxia/platform/src/gateway/`), each module's docstring carried over as its comments, rule by rule:
+  `mcp.ts` (mcp.py, by hand on the MCP SDK's types alone -- choice 3: `@modelcontextprotocol/sdk` a dev dependency,
+  imported as types, so the bundle carries none of it -- initialize with the version asked or 2025-06-18, ping,
+  tools/list with each endpoint's listing kept and told, tools/call, a notification or a batch of them 202 with no
+  body, every refusal in the Python's words: -32700 400, -32600, -32601, -32602, a tool not listed now a result the
+  model reads, a call's failure "<its type>: <its words>", params not an object where they are read Python's
+  AttributeError, 500), `tools.ts` (tool_gateway.py: the apps on, offered and their tools as MCP lists them; the
+  instructions, with `galaxia apps` for a harness given no MCP server and LEAD for a coordinator agent; what a session
+  is given at launch -- the apps' server at /mcp/<the id it started as>, a "task" app's words, its edit guard's hook
+  at /api/apps/guard, the query as urlencode writes it; a call resolved to the one instance it may use, a "group" app
+  opened, refusals naming where one is; apps_list, apps_help, apps_mine, apps_call, platform_ls; what `galaxia apps`
+  lists), `gateway.ts` (the part: POST /mcp/<actor> -- an actor it does not run -32001, 404 -- POST /api/apps/agent
+  and /api/apps/agent/call, as api/apps.py's apps_mcp, apps_agent, apps_agent_call answered them, the agent layer's
+  refusal 400 with its details; the calls back `contributions.launch` and `listed`; each listing of an agent's apps'
+  server told the agent service as its op `listed`, by the url it was given, which types a session's first message once
+  its tools are listed).
+- **Between the parts**: `protocols/gateway.ts` -- what gateway/ asks (`GatewayParts`, handed in by main.ts): AgentAPI's
+  sessions (link/), the apps found and which are first party (apps/, the installer), who may use what and the
+  instances (places/' access, instances, tasks, app policy, platform_ls), a tool called (apps/'). Its origin is set once
+  front/ listens (`http://127.0.0.1:<port>`, as the Python's ORIGIN); until then a launch is given nothing. link/'s
+  AgentLink gains `tell` (client.py's `_tell`: an op answered by nothing, while connected, dropped while not), and its
+  hello now names the service `contributions`: the agent service asks the TypeScript platform what an agent is given at
+  launch, where before it treated the platform as away for it and launched every agent with no apps' tools.
+- **MCP as harnesses really ask it** (15.0 built its requests from their shapes): `tests/platform_conformance/
+  capture_mcp.py` runs the installed `claude` and `codex` against a scratch test home's platform, a recording proxy
+  before an actor's apps' server, each harness's model a fake on this machine that calls apps_mine once (each harness
+  with a configuration folder of its own and a made-up key: no credentials, nothing leaves the machine), and keeps
+  every request as sent (mcp_requests.json). Found: Claude Code 2.1.335 first probes `server/discover` (MCP's
+  2026-07-28 draft, its headers `mcp-method` and `mcp-protocol-version`), takes -32601 and initializes at 2025-11-25,
+  then opens a GET stream (404 here, and it goes on without one), and sends tools/call with a `_meta` of its own; codex
+  0.169.1 initializes at 2025-06-18, sends tools/list and tools/call with `_meta` (its progress token, its turn's
+  metadata) and gives the model an MCP server's tools in a namespace of their own. Both harnesses, run through the proxy
+  against the TypeScript platform as against the Python one, got the same answers, status, type and cache headers.
+- **Deviations**: none known in what is answered. Where a body is not JSON, JSON.parse refuses what Python's json
+  reads (NaN, Infinity, a body in UTF-16): "not JSON" here; a route's body not JSON is said in the JSON reader's own
+  words (front's `jsonBody`, every part's routes alike -- the scenario holds its status alone); an integral float in a
+  tool's schema is printed by apps_help as an integer (the manifest reader's, 15.2). `on()` and `instructions(cli,
+  head)` take no group: the Python's took one it never read.
+- **Found, left as the Python server does it** (the freeze; each a fix for both servers, choice 7, not made here):
+  a "group" app with any number of instances (Shelf) is opened anew at each call of an agent in no task with one --
+  `resolve` reuses only an instance it may use through a task, so a group's own instance never counts (the scenario
+  pins it: three calls, three Shelves); and `application.start_app_agent` (`galaxia actors new --<app>`, apps/' since
+  15.5) is not answered by the TypeScript platform: "not here yet" -- the scenarios start an app's own agent with
+  apps.start and message it with `galaxia actors send`.
+- **Checks**: the platform's tests (gateway.test.ts, 15: MCP's answers to what no harness sends; on fake parts, a
+  coordinator agent's every app, an edit guard given at launch, `instance` taken or refused, a group's app opened,
+  `galaxia apps`' listing, the listings told, the calls back; 98 of the platform's 99 pass, one skipped). The
+  conformance suite's gateway part grew from 4 scenarios to 10 (the Session now makes actors as an actor's `galaxia
+  actors new` does, over the agent service as agent c1, so the part waits for no agents/ call, and reads what each
+  harness's stand-in was started with, GALAXIA_STUB_LOG): recorded from the Python server, the same on five runs of
+  each server; on the TypeScript platform 0 differences, nothing not here yet; every other part 0 differences; on the
+  Python server every part as recorded. Among them `galaxia apps list|help|mine|call`, `galaxia tasks` and agapps run
+  as an actor's shell runs them, and what a codex, a Claude Code and an Antigravity actor and Scribe's own agent on
+  Claude Code and codex are given at launch -- the same arguments from both servers. test_platform_ts.py holds the
+  gateway's scenarios in the Python job. The python-platform-ts leg's modules on the TypeScript platform: 226 tests,
+  the 35 that do not pass all stopped at agents/ (30 saying so) or docs/ calls not here yet. Typecheck, lint, format,
+  the import rules, test_layers, test_platform_conformance.
+- **Left**: the in-process tests of the Python server's gateway -- test_platform_app_host's GatewayTest and
+  GatewayServedTest (sorted as apps/'), test_platform_apps' listing record (the Python server's own) -- still run
+  against it in its own process: their rules the scenarios' and gateway.test.ts' above.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
