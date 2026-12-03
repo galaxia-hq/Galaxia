@@ -6,7 +6,14 @@ apps.list, home.seen).
 Rules held: /api/home and home.read the same home -- every group and its actors, each its state, session, avatar; what
 the reader keeps; the harnesses; where a new actor starts; the apps' groups -- home.watch's first item the home whole,
 then a change's item; /api/stream's events (`agent`, `home`) for an actor; apps.list the apps as listed; ui.all_actors
-every group's actors, now first."""
+every group's actors, now first. Past the first item: each read's changes from the one sent before, `base` the `v`
+before it, the records each change names (a folder, an actor saved, a task, a group hidden, a title, actors looked at
+carried by the next change, an app's instance and its notifications), which applied to the home sent whole make the
+home read now; home.watch's and home.read's `topics` (a change of another field sends nothing; a string's characters,
+an object's keys, as Python iterated them; refusals); /api/stream's other actors (`also`: what is no pair left out),
+their order -- the agent, the actors, the home -- and its home-patch; an `agent` that is no yes or no not found."""
+
+import json
 
 
 def _home(s) -> dict:
@@ -49,3 +56,172 @@ def scenario_apps_listed_and_every_actor(s):
     """apps.list; ui.all_actors' first item."""
     s.page("apps.list", {})
     s.stream("ui.all_actors", {}, items=1)
+
+
+# -- the home's patches, past the first item (DESIGN.md, step 15.4: the patches' order and the shared read)
+
+#: The home's records by kind (sync/records.py's HOME): the field each kind is held in, how each is keyed (None: a map's
+#: keys), and the kinds it holds -- for `_applied`, the page's way of making a patch's home (home-patch.ts).
+_KINDS = {"gatherers": ("name", {"agents": ("channel", {}), "apps": (None, {"notices": ("id", {})})}),
+          "folders": (None, {"folders": ("id", {})}), "tasks": (None, {"tasks": ("id", {})}), "saved": (None, {}),
+          "seen": (None, {}), "harness_info": (None, {}), "app_groups": (None, {}), "instances": (None, {}),
+          "app_requests": ("id", {})}
+_PATHS = {"home": [], "group": ["gatherers"], "agent": ["gatherers", "agents"], "app": ["gatherers", "apps"],
+          "notice": ["gatherers", "apps", "notices"], "folders": ["folders"], "folder": ["folders", "folders"],
+          "tasks": ["tasks"], "task": ["tasks", "tasks"], "saved": ["saved"], "seen": ["seen"],
+          "harness": ["harness_info"], "app_group": ["app_groups"], "instance": ["instances"],
+          "app_request": ["app_requests"]}
+
+
+def _applied(home: dict, changes: list) -> dict:
+    """`home` with a patch's `changes` made, as the page makes them (@galaxia/protocol's applyHomePatch: the changes
+    taken as the platform made them, unchecked)."""
+    top: dict = {"change": None, "under": {}}
+    for c in changes:
+        node = top
+        for field, key in zip(_PATHS[c["kind"]], c["id"]):
+            node = node["under"].setdefault(field, {}).setdefault(key, {"change": None, "under": {}})
+        node["change"] = c
+
+    def rebuilt(holds: dict, value, node: dict):
+        change = node["change"] or {}
+        if "put" in change:
+            return change["put"]
+        if not change and not node["under"]:
+            return value
+        setting, unsetting = change.get("set", {}), change.get("unset", [])
+        out = {f: v for f, v in value.items() if f not in unsetting}
+        out.update(setting)
+        for field, (key, inner) in holds.items():
+            under = node["under"].get(field, {})
+            if field not in setting and not under or field in unsetting or setting.get(field, 0) is None:
+                continue
+            held = value.get(field)
+            olds = {} if held is None else dict(held) if key is None else {item[key]: item for item in held}
+            keys = setting[field] if field in setting else [
+                k for k in olds if not (k in under and (under[k]["change"] or {}).get("delete"))]
+            items = [(k, rebuilt(inner, olds.get(k), under[k]) if k in under else olds[k]) for k in keys]
+            out[field] = dict(items) if key is None else [item for _, item in items]
+        return out
+    return rebuilt(_KINDS, home, top)
+
+
+def _without_now(changes: list) -> list:
+    """The changes, the time the home was read at (`now`) left out: it is any."""
+    out = []
+    for c in changes:
+        if c.get("kind") == "home" and "set" in c:
+            c = {**c, "set": {k: v for k, v in c["set"].items() if k != "now"}}
+            if not c["set"]:
+                del c["set"]
+            if set(c) == {"kind", "id"}:
+                continue
+        out.append(c)
+    return out
+
+
+def _now_aside(home: dict) -> dict:
+    return {k: v for k, v in home.items() if k not in ("now", "v")}
+
+
+def scenario_home_watch_patches_make_the_home(s):
+    """home.watch past its first item: a folder made, an actor saved, a task made, a group hidden, actors looked at
+    (home.seen: not rung, so carried by the next change's read, a title) -- each item's changes from the one sent
+    before (`base`, the `v` before it; its own `v` later), which applied to the home sent whole make the home read
+    now (`now` aside)."""
+    page = s.system()
+    got = page.call("home.watch", {})
+    first = page.item(got["stream"])
+    home, v = first["home"], first["v"]
+    other = s.system()
+    steps = [[("folders.create", {"group": "g", "name": "Bench"})],
+             [("agents.save", {"group": "g", "channel": "c2", "saved": True})],
+             [("tasks.add", {"group": "g", "to": "c1", "items": ["c2"], "name": "Pair"})],
+             [("groups.hide", {"group": "g", "choice": "hidden"})],
+             [("home.seen", {"seen": [["g", "c1", 1700000000.5]]}), ("groups.title", {"group": "g", "title": "Desk"})]]
+    for calls in steps:
+        for call, args in calls:
+            other.value(call, args)
+        item = page.item(got["stream"])
+        s.saw(" then ".join(call for call, _ in calls), {
+            "base is the v before": item["base"] == v, "v later": item["v"] > v,
+            "changes": _without_now(item["changes"])})
+        home, v = _applied(home, item["changes"]), item["v"]
+    now = s.d.get("/api/home")
+    s.saw("the patches make the home now", _now_aside(home) == _now_aside(now))
+    page.panel.say({"cancel": got["stream"]})
+
+
+def scenario_home_watch_by_topics(s):
+    """home.watch {topics}: the home of those fields and `now`; a change of another field sends nothing, one of
+    theirs its changes alone (sync/topics.py's changes_of). home.read {topics}: those fields; a string's characters,
+    an object's keys, as Python iterated them; topics refused (no name, not text, not a list)."""
+    page = s.system()
+    got = page.call("home.watch", {"topics": ["titles", "hiding"]})
+    first = page.item(got["stream"])
+    s.saw("its first item", {"keys": sorted(first["home"]), "titles": first["home"].get("titles"),
+                             "hiding": first["home"].get("hiding")})
+    other = s.system()
+    other.value("agents.save", {"group": "g", "channel": "c1", "saved": True})     # not followed: nothing sent
+    other.value("groups.title", {"group": "g", "title": "Shelf"})                  # followed
+    item = page.item(got["stream"])
+    s.saw("then", {"base is the first": item["base"] == first["v"], "changes": _without_now(item["changes"])})
+    page.panel.say({"cancel": got["stream"]})
+    for topics in (["titles"], ["nope"], "titles", {"hiding": 1}):
+        s.page("home.read", {"topics": topics}, label=f"home.read {topics!r}")
+    for topics in ([""], [1], 5):
+        s.page("home.read", {"topics": topics}, label=f"refused {topics!r}")
+        s.stream("home.watch", {"topics": topics}, label=f"home.watch refused {topics!r}")
+
+
+def scenario_the_page_s_stream_past_its_first(s):
+    """/api/stream with `also`: the agent picked, each other actor (what is not a [gatherer, channel] pair left out),
+    the home -- in that order -- then a change's home-patch, its base the v sent; with nothing named, the home alone;
+    `agent` that is no yes or no: not found."""
+    import urllib.parse
+    also = urllib.parse.quote(json.dumps([["g", "c2"], ["g", "nope"], "not a pair", ["", "c1"]]))
+    with s.d.stream(f"/api/stream?gatherer=g&channel=c1&also={also}") as st:
+        got = [st.next() for _ in range(4)]
+        s.saw("its first events", [n for n, _ in got])
+        s.saw("the other actors", [[v["gatherer"], v["channel"], sorted(v["agent"])] for n, v in got if n == "actor"])
+        home = next(v for n, v in got if n == "home")
+        s.system().value("groups.title", {"group": "g", "title": "Desk"})
+        _, patch = st.next("home-patch")
+        s.saw("then", {"base is the v sent": patch["base"] == home["v"], "changes": _without_now(patch["changes"])})
+    with s.d.stream("/api/stream") as st:
+        s.saw("with nothing named", st.next()[0])
+    s.http("GET", "/api/stream?agent=maybe", label="agent maybe")
+
+
+def scenario_an_app_in_the_home(s):
+    """An app's instance opened, and a notification it sends then settles: the home's app_groups and instances, its
+    group's open notifications -- as home.watch's patches bring them, and home.read and /api/home have them; apps.list
+    of the group (its instances, the agents attached, its tasks)."""
+    page = s.system()
+    got = page.call("home.watch", {"topics": ["gatherers", "app_groups", "instances"]})
+    home = page.item(got["stream"])["home"]
+    inst = s.d.open("notepad", "g", s.work)
+    s.http("POST", "/api/apps/notify", {"app": "notepad", "gatherer": "g", "instance": inst.id, "title": "Tea",
+                                        "text": "is  ready", "key": "tea"})
+
+    def group_apps(h):
+        return next((g.get("apps") for g in h["gatherers"] if g["name"] == "g"), None)
+    for _ in range(10):                                    # (the open and the notice: one patch or two)
+        item = page.item(got["stream"])
+        home = _applied(home, item["changes"])
+        if inst.id in (home.get("instances") or {}) and inst.id in (group_apps(home) or {}):
+            break
+    s.saw("the home's", {"app_groups": home.get("app_groups"), "instances": home.get("instances"),
+                         "apps": group_apps(home)})
+    s.saw("/api/home's notifications", group_apps(s.d.get("/api/home")))
+    s.http("POST", "/api/apps/notices/settle", {"gatherer": "g", "instance": inst.id, "which": "tea", "by": "user"})
+    for _ in range(10):
+        item = page.item(got["stream"])
+        home = _applied(home, item["changes"])
+        if not (group_apps(home) or {}).get(inst.id):
+            break
+    s.saw("settled", group_apps(home))
+    page.panel.say({"cancel": got["stream"]})
+    s.saw("/api/home's", {k: v for k, v in s.d.get("/api/home").items() if k in ("app_groups", "instances")})
+    s.page("home.read", {"topics": ["app_groups", "instances"]})
+    s.page("apps.list", {"group": "g"}, label="apps.list of g")
