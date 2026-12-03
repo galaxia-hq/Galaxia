@@ -8536,6 +8536,92 @@ nothing: no platform of anyone's runs the bundle.
   LargeMergeTest (the home read); test_livedocs_parity; the docs tests made async (65). Live with nothing: no
   platform of anyone's runs the bundle.
 
+##### As built (15.6)
+
+agents/, landed 2026-12-03 in three pieces (5fde1046, the two fixes its checks found; d72fc438, the conformance
+suite's part, recorded from the Python server; 33af0a98, the part) and this paragraph. Live with nothing: no platform
+of anyone's runs the bundle.
+
+- **agents/** (`galaxia/platform/src/agents/`), each module's docstring carried over as its comments, rule by rule:
+  `pane.ts` (apps/pane.py: the system tier's `chat` calls -- an agent's group the call's, else its session's, else the
+  instance's, else refused; Chat's send, refused `busy` where its box cannot take it; a pasted picture kept in
+  `<home>/uploads` (`uploads.ts`: galaxia_home.py's save_upload, with mimetypes' guess of a picture's name); the
+  terminal opened or resized, then what it prints from all that is kept (`agent_pane.ts`: agent_pane.py's
+  terminal_output, detail_of, signature); type, resize, image, history, context, rename, close, reopen, discard; the
+  History view's reads; history.build, complete, job, stop, save), `views.ts` (its three streams: agents.view -- the
+  agent as the home lists it, then the harnesses' facts, then its detail, each sent only as it changes --,
+  agents.watch_events, agents.now with `recordNow`; each woken by home/'s hub as the page's stream is, after a wake
+  COALESCE for the rest of a burst, KEEPALIVE without one), `calls.ts` (apps/calls.py's agents.* of the public
+  contract: list, harnesses, state and states with `asking` and `failing`, send -- to an attached agent apps/'
+  sendAgent, to any other apps/' Messenger, "gatherer" the group's coordinator agent started by places/ --, answer,
+  interrupt -- Esc only while it works or asks, or a message sent within OPENING_SECONDS opens its turn, on the
+  platform's one clock --, transcript, start), `starts.ts` (organize.py's `start` and `coordinator`: agents.create and
+  agents.coordinator; api/sessions.py's POST /api/sessions and /api/discard), `config.ts` (apps/config.py: config.read,
+  model, defaults, save), `errors.ts` (calls.py's `serve`: the agent layer's refusal by its kind), `values.ts` (an
+  argument read as Python's str(), int(), float(), bytes(), list() read it, refused in Python's words). The 43 calls
+  owners.ts gives agents/ are answered: every agents.*, history.* and config.* call but config.look (the page's),
+  agents.attached, attach and detach (places/') and agents.save (reader/'s). "Models" are config.model's.
+- **Between the parts**: `protocols/agents.ts` -- what agents/ asks (`AgentsParts`, handed in by main.ts): AgentAPI
+  (link/); home/'s shared read, a watch on its hub and its times (`HomeView` gains `timing`); places/' coordinator
+  agent, the agents attached to an instance and the instance whole; apps/' Host as `AppsForAgents` (sendAgent,
+  startAgent, its Messenger's send); the uploads' folder; the clock. main.ts's lifeline is `shared/lifeline.ts`
+  (main.ts at its 500 lines).
+- **Fixed on the way** (two differences of the TypeScript platform's from the Python's that this phase's checks found;
+  their own commit): a call of an app's backend answered by a stream -- agents.now, agents.watch_events, but
+  events.subscribe too -- went out as a value (apps/' Host handed @galaxia/protocol's Peer the gate's Streamed, a class
+  the Peer does not know): Chat's backend waited on every view for good. `apps/streamed.ts`'s peerAnswer makes it the
+  protocol's stream, an item's refusal a failure of its kind. And the capability check's refusal (@galaxia/protocol's
+  `check`, and apps/' served.ts) said the capability's name alone, where galaxia_interface's `_asks` says what it is for
+  first ("Scribe does not ask for seeing the gatherer's actors as its list shows them: ... (capabilities.actors)").
+- **Deviations**: none known. (As 15.2's connection, a failure inside a stream that is not a refusal ends the stream
+  with an error; the Python's thread ended it with nothing sent.)
+- **Checks**:
+  - *The conformance suite*: agents 14 scenarios (9 added, recorded from the Python server and the same on three runs:
+    an agent's pane's view and its changes, its own now, its events -- a page, stored whole, a body, a type,
+    watch_events past its first page, rows counted from the scenario's own --, its terminal -- opened, typed, resized,
+    Esc refused while idle, followed again from all that is kept, its exit, none --, the group's history -- the History
+    view's reads, a model's job, what it made saved, history.build --, a pasted file, reopened and closed, a
+    coordinator agent, and the public agents.* calls of Scribe's and Beacon's panels): 0 differences on the TypeScript
+    platform, nothing not here yet; every other part 0 differences and nothing not here yet anywhere (gate's, link's,
+    places', reader's and gateway's waits on agents/ gone, docs.changes through Chat's backend answered); on the Python
+    server every part as recorded. test_platform_ts.py holds agents' scenarios in the Python job.
+  - *test_galaxia_pane* (29 tests) passes on both servers; it no longer reaches into the Python server -- the one
+    check through galaxia_interface's `check`, what is served through the panels' hellos, agents.now's rule written in
+    the test -- and leaves sorted.py's list. The python-platform-ts leg's modules on the TypeScript platform: 226
+    tests, every one passing (1 skipped) -- the 33 that stopped at agents/ in 15.7's run among them.
+  - *Playwright on the TypeScript platform (Chromium)*: the chat, chat-data, chat-esc, chat-frame-page, chat-place,
+    chat-place-shown, terminal, turns, views, panes, panes-shown-placed, pane-close, pane-home, mini-history and
+    coordinator-folders, -tabs, -totals specs, 69 tests; and 15.4's list, folders, groups, tasks, tabs and layout specs,
+    143 tests -- the 15 that waited on agents/ among them: every one passing, each list run alone; run as one, on the
+    final tree, beside the harness's tests, 211 of 212, groups-app's "the frame that has them keeps them" (a key's
+    focus) passing again run alone.
+  - *Chat's views through each server, on clones of the shared copy of the user's home*
+    (`tests/platform_conformance/chat_views.py`: Chat's backend's driver, @galaxia/turns, its pages and bodies asked
+    of the server under test through the system tier, each agent's own now its agents.now's; the 8 longest sessions
+    and 32 at random): 80 of 80 views the same, each made cold and kept (352 turns in the 40 cold views, 1,111 pages
+    and bodies asked each side). Cold views 29.8 s in all on the Python server, 23.0 s on the TypeScript (medians
+    151 / 173 ms); kept 0.36 / 0.28 s; every session's agents.now at once, each its own read of this home -- the agent
+    layer's cold cost, live updates off -- 573 / 552 s.
+  - *No slower*, each server on a scratch test home of its own, interleaved, 3 runs a side, medians of the runs'
+    medians (ms, Python / TypeScript): typing in an agent's terminal (tests/probe/terminal_speed.py, Chrome, 5 rounds of
+    50 keys a run, each key to its echo drawn) 1.2 / 1.0 (p95 1.5 / 1.3), 8 MB printed 7.2 / 7.2 MB/s; a pane's calls
+    on the page's connection, 40 each a run (a scratch script, `bench.py`): Chat's send to a stub agent's terminal
+    233.6 / 235.7 (the agent layer's typing into the box is all but 2 ms of it), Esc after it 4.6 / 4.7, an events page
+    of a turn 3.5 / 3.4, of 200 events 15.6 / 13.4, a body whole 0.95 / 0.93, the detail 1.45 / 1.32, agents.now's first
+    item 4.3 / 4.2, agents.watch_events' first page 1.3 / 1.0, agents.state 0.79 / 0.62, agents.view's first item
+    (the agent as the home lists it) 0.53 / 0.21.
+  - The platform's tests (agents.test.ts, 16: what agents.state says an agent asks and why it fails; an agent's record
+    as agents.now answers it; a terminal's output as it comes; a stream's signature; an agent's group; busy; the
+    refusals by kind; a pasted picture; agents.view's order and a change; agents.now; Esc's rules; the public
+    agents.send's ways; Python's float() and bytes(); and apps_kept's backend's stream relayed): 188 of 189 pass, one
+    skipped. Typecheck, lint, format, the import rules, @galaxia/protocol's tests, test_layers,
+    test_platform_conformance.
+- **Left**: `tests/probe/chat_speed.mjs` and `views_speed.mjs` (a first pane, a switch, Esc in the page) are stale on
+  main against either server -- they read the page's own list (`#agents`), the Sidebar's frame since it is an app,
+  and views_speed the dropped GET /api/chat -- so not run (monitor_speed.mjs was brought up to date in 15.1; these two
+  are to be, the same way); the in-process modules sorted the agent layer's (test_local_api_*, test_platform_sessions,
+  ...) still run against the Python server in its own process; docs.changes still asks Chat's backend (15.7's Left).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
