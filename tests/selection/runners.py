@@ -317,7 +317,9 @@ def _run_plan(plan: Plan, r: Runner, suites: Optional[List[str]], failfast: bool
         engines_args = [a for e in (engines or ["chromium"]) for a in ("--engine", e)]
         specs = [] if jobs["browser"] == "all" else jobs["browser"].split()
         comp = os.path.join(ROOT, "frontend", "compositor")
-        step("playwright", [*pnpm, "e2e", *engines_args, "--platform", platform, *(["-x"] if failfast else []), *specs],
+        # (screenshots ignored, as CI's job on the TypeScript platform: they are checked on the Python server's leg)
+        step("playwright", [*pnpm, "e2e", *engines_args, "--platform", platform, "--ignore-snapshots",
+                            *(["-x"] if failfast else []), *specs],
              comp, {"GALAXIA_PYTHON": py, "GALAXIA_E2E_PLATFORM": platform}, count=n["playwright"],
              judged=lambda: judge(sorted(glob.glob(os.path.join(comp, "playwright-report", "*.json")))))
     if plan.chosen("desktop-e2e") and "desktop-e2e" not in want:

@@ -138,7 +138,9 @@ def _ready(worktree: str, env: dict, out) -> str:
     venv = os.path.join(worktree, ".venv")
     digest = _digest(worktree, ["pyproject.toml", "setup.py", "requirements.txt"])
     if not os.path.exists(os.path.join(venv, "bin", "python")):
-        python = shutil.which("python3.13") or shutil.which("python3.12") or shutil.which("python3.11") or sys.executable
+        # (the interpreter itself, not a venv's link to it: the live checkout's .venv may come first on PATH)
+        python = os.path.realpath(shutil.which("python3.13") or shutil.which("python3.12") or shutil.which("python3.11")
+                                  or sys.executable)
         _say(f"golive: a .venv for {worktree} ({python})")
         if subprocess.run([python, "-m", "venv", venv], stdout=out, stderr=subprocess.STDOUT).returncode != 0:
             return "python -m venv"
