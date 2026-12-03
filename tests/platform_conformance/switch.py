@@ -325,8 +325,27 @@ print(HookServers({self.home!r}).start("galaxia.agents.execution.harnesses.codex
     # -- the rehearsal
 
     def run(self) -> int:
-        from application_layer.testing.home import build
+        """The rehearsal (module doc) -> 0 where every check held; its supervisor shut down whatever happened."""
         from galaxia.core.clients import supervisor as sv
+        try:
+            return self.rehearse()
+        except Exception as exc:  # noqa: BLE001 - said, as a check that failed
+            self.check(f"the rehearsal went on ({type(exc).__name__}: {exc})", False)
+            return 1
+        finally:
+            self.stop.set()
+            if sv.running(self.home) is not None:
+                try:
+                    c = sv.connect(self.home)
+                    c.shutdown()
+                    c.close()
+                except Exception:  # noqa: BLE001
+                    pass
+            self.say("the scratch supervisor shut down"
+                     + (f"; FAILED: {self.failed}" if self.failed else "; every check held"))
+
+    def rehearse(self) -> int:
+        from application_layer.testing.home import build
         sys.path.insert(0, ROOT)
         build(self.home, "g", cwd=self.work)
         t = time.time()
@@ -375,13 +394,6 @@ print(HookServers({self.home!r}).start("galaxia.agents.execution.harnesses.codex
                    not missing and len(self.typed) > 10,
                    f"{len(self.typed)} typed" + (f"; not echoed: {missing[:5]}" if missing else ""))
         self.say(f"the page unanswered: {', '.join(f'{g:.1f} s' for g in self.gaps) or 'never'}")
-        c = sv.connect(self.home)
-        try:
-            c.shutdown()
-        except Exception:  # noqa: BLE001
-            pass
-        self.say("the scratch supervisor shut down"
-                 + (f"; FAILED: {self.failed}" if self.failed else "; every check held"))
         return 1 if self.failed else 0
 
     def switch(self, platform: str, word: str, sid: str, inst: dict, agent_pid: int, ports: Dict[str, int],
