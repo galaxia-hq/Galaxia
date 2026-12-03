@@ -62,8 +62,11 @@ longer that process. Then:
                                     SIGKILL), fds? [{"at": n}] (the descriptors sent with it, each at fd n in the
                                     process). output "stream": its stdout goes to the connection attached by `stream`,
                                     if any (none: dropped), its stderr to its log (none: dropped), its stdin a pipe
-                                    unless "null" is said. connect: its client token may `connect` -- given only by
-                                    a client that may itself (the owner, or one whose spec said so)
+                                    unless "null" is said; with framing? "messages", that output and that input are
+                                    the messages of the framing every Galaxia protocol shares (a JSON header line, then
+                                    the `"bytes": n` raw bytes it says), and a stream changes only between two of them
+                                    (`stream`). connect: its client token may `connect` -- given only by a client that
+                                    may itself (the owner, or one whose spec said so)
     list {}                      -> {processes: [{name, pid, owner, state, code, started, seq, labels, terminal,
                                     restarts, restart, output, stream}]}
                                                         state: running | stopping | waiting (to be restarted) | exited;
@@ -94,7 +97,11 @@ goes the same way; nothing more is read as a request):
                                     the client writes goes to its stdin, what it prints to the client. A new stream
                                     replaces the one before, which is closed; a stream that closes leaves the process
                                     running (its output dropped until another is attached). The process's end closes
-                                    it, once its output is drained
+                                    it, once its output is drained. Framed ("messages"): what a stream sends goes to
+                                    its stdin a whole message at a time -- one not whole when it closes (or is replaced)
+                                    is dropped, never half given -- and a stream attached while a message of its
+                                    output is under way is given its output from the next message's start; `input`'s
+                                    bytes are refused unless they are whole messages
     connect {port} | {path}      -> {}      the connection is a stream to 127.0.0.1:<port>, or to the Unix socket at
                                     <path>, on this machine (answered once connected, or the error). The owner's, and
                                     a client's that may (`connect: true`, its spec's or its hello's). Either end's
@@ -138,6 +145,8 @@ DRAIN_WAIT = 2.0                   # a process reaped: how long its terminal or 
 HOME_CHECK = 2.0                   # how often it looks that its home and its socket are still there
 RESTART_BACKOFF = (0.5, 30.0)      # the first restart's delay, and the most; doubled while a process dies young
 YOUNG = 10.0                       # a process that ran less than this died young
+FRAME_HEADER = 1024 * 1024         # framing "messages": a header line longer than this has no payload read after it
+FRAME_MOST = 256 * 1024 * 1024     # ... and a stream's message under way longer than this closes its stream
 HIGH = 1024 * 1024                 # a stream's side not read while this much it sent waits unwritten (module doc) ...
 LOW = 256 * 1024                   # ... and read again once no more than this waits
 CONNECT_WAIT = 10.0                # how long a `connect` waits to be connected
@@ -160,6 +169,55 @@ def socket_path(home):
     if len(os.fsencode(sock)) >= SOCKET_MAX:
         return os.path.join(real, RUN, SOCKET)
     return sock
+
+
+class Framing:
+    """The framing every Galaxia protocol shares (framing "messages"), followed as its bytes pass: each message a JSON
+    header line, then exactly the `"bytes": n` raw bytes it says (none where it says none, or is no JSON object). What
+    it keeps is the header line under way alone (at most FRAME_HEADER bytes of it) and how much of a payload is left."""
+
+    __slots__ = ("head", "left", "long")
+
+    def __init__(self):
+        self.head = bytearray()          # the header line read so far
+        self.left = 0                    # its payload's bytes still to come
+        self.long = False                # the header line under way is longer than FRAME_HEADER: no payload is read
+
+    @property
+    def between(self):
+        """Whether it is between two messages."""
+        return not self.head and not self.left and not self.long
+
+    def scan(self, data):
+        """`data` followed -> the offsets in it just after each message it ends."""
+        ends, at, n = [], 0, len(data)
+        while at < n:
+            if self.left:
+                step = min(self.left, n - at)
+                self.left -= step
+                at += step
+                if not self.left:
+                    ends.append(at)
+                continue
+            nl = data.find(b"\n", at)
+            if nl < 0:
+                if not self.long:
+                    self.head += data[at:]
+                    if len(self.head) > FRAME_HEADER:
+                        self.head, self.long = bytearray(), True
+                return ends
+            line = b"" if self.long else bytes(self.head) + bytes(data[at:nl])
+            self.head, self.long = bytearray(), False
+            at = nl + 1
+            try:
+                header = json.loads(line)
+                k = header.get("bytes") if isinstance(header, dict) else 0
+            except ValueError:
+                k = 0
+            self.left = k if isinstance(k, int) and not isinstance(k, bool) and k > 0 else 0
+            if not self.left:
+                ends.append(at)
+        return ends
 
 
 class Proc:
@@ -193,6 +251,9 @@ class Proc:
         self.replacement = None          # `restart`'s spec, started once this has stopped
         self.stream = None               # the Client attached as its stream (output "stream")
         self.out_paused = False          # its output's pipe not read: its stream has HIGH bytes unsent
+        self.out_frame = Framing()       # its output's messages as they pass (framing "messages")
+        self.synced = True               # its stream is given its output from a message's start (framing "messages":
+        #                                  one attached in a message's midst is given nothing until the next starts)
 
     @property
     def terminal(self):
@@ -201,6 +262,10 @@ class Proc:
     @property
     def streamed(self):
         return self.spec.get("output") == "stream"
+
+    @property
+    def framed(self):
+        return self.spec.get("framing") == "messages"
 
     def drained(self):
         return self.master is None and self.out is None
@@ -250,6 +315,8 @@ class Client:
         self.paused = False              # not read: what it sent waits unwritten beyond HIGH
         self.eof = False                 # it closed its end: dropped once what it sent has gone on
         self.closing = False             # dropped once what it is sent has gone (its process ended, its peer closed)
+        self.in_frame = None             # framing "messages": what it sends as a stream, followed (a Framing) ...
+        self.partial = bytearray()       # ... and the message under way, not passed on until whole
 
 
 class Refused(Exception):
@@ -534,7 +601,7 @@ class Supervisor:
                 p.stdin = in_w
             if out_r is not None:
                 os.set_blocking(out_r, False)
-                p.out, p.out_paused = out_r, False
+                p.out, p.out_paused, p.out_frame = out_r, False, Framing()
                 self.sel.register(out_r, selectors.EVENT_READ, ("out", p))
         p.pid, p.started, p.state, p.code, p.reaped = pid, time.time(), "running", None, None
         p.stopping, p.kill_at, p.restart_at = False, None, None
@@ -718,8 +785,15 @@ class Supervisor:
             self._close_output(p, fd)
             return
         if fd == p.out and p.streamed:               # to its stream, if one is attached; else dropped
+            ends = p.out_frame.scan(chunk) if p.framed else None
             c = p.stream
             if c is not None and not c.closed:
+                if not p.synced:                     # (framed: a stream attached in a message's midst starts at the
+                    if not ends:                     # next message)
+                        return
+                    chunk, p.synced = chunk[ends[0]:], True
+                    if not chunk:
+                        return
                 c.outbuf += chunk
                 self._flush(c)
                 if len(c.outbuf) > HIGH and not c.closed and p.out is not None and not p.out_paused:
@@ -957,6 +1031,19 @@ class Supervisor:
             p = c.proc
             if p is None or p.stdin is None or p.state not in ("running", "stopping"):
                 return
+            if c.in_frame is not None:               # framed: a message passed on once it is whole
+                ends = c.in_frame.scan(data)
+                base = len(c.partial)
+                c.partial += data
+                if ends:
+                    cut = base + ends[-1]
+                    data = bytes(c.partial[:cut])
+                    del c.partial[:cut]
+                else:
+                    data = b""
+                if len(c.partial) > FRAME_MOST:
+                    self._drop(c)                    # (no message is that long)
+                    return
             p.pending += data
             self._write_input(p)
             waiting = len(p.pending)
@@ -1081,7 +1168,10 @@ class Supervisor:
             p = what
             old, p.stream, c.proc = p.stream, c, p
             if old is not None and old is not c:
-                self._drop(old)                          # (a new stream replaces the one before)
+                self._drop(old)                          # (a new stream replaces the one before: the message it was
+            #                                              sending, not whole, dropped with it)
+            if p.framed:
+                c.in_frame, p.synced = Framing(), p.out_frame.between
             self._out_again(p)
         else:
             c.peer = Peer(what)
@@ -1171,6 +1261,8 @@ class Supervisor:
             raise Refused("`connect: true` is given only by a client that may connect itself")
         if spec.get("output") == "stream" and spec.get("terminal"):
             raise Refused("a terminal's output is its terminal, not a stream")
+        if spec.get("framing") not in (None, "messages") or (spec.get("framing") and spec.get("output") != "stream"):
+            raise Refused("framing: \"messages\", and only for output \"stream\"")
         name = self._name(spec)
         old = self.procs.get(name)
         if old is not None:
@@ -1202,6 +1294,10 @@ class Supervisor:
 
     def op_input(self, c, request, raw):
         p = self._mine(c, request.get("name"))
+        if p.framed and raw:
+            ends = Framing().scan(raw)
+            if not ends or ends[-1] != len(raw):
+                raise Refused(f"{p.name} is framed: its input whole messages")
         fd = p.master if p.terminal else p.stdin
         if fd is None or p.state not in ("running", "stopping"):
             raise Refused("its terminal is gone" if p.terminal else "its input is closed")

@@ -2,8 +2,8 @@
 from specs, a terminal's ring read after a number, input, size, signals, exit statuses kept until collected, restart
 rules, tokens of their own, fds passed on, the order processes end in, and its own end -- asked, its home removed, its
 socket unlinked, its standard input closed -- each test's supervisor ended with it, its process group killed; and step
-23's additions: a process's stdin and stdout as a stream, `connect`, the owner acting as a client, `whois`, a given
-owner's token."""
+23's additions: a process's stdin and stdout as a stream (framed: changed only between two messages), `connect`, the
+owner acting as a client, `whois`, a given owner's token."""
 
 import json
 import os
@@ -418,6 +418,69 @@ class StreamTest(Base):
         with self.assertRaises(sv.Refused):
             self.client.start({"argv": ["sleep", "1"], "env": ENV, "cwd": self.home, "output": "stream",
                                "terminal": {"cols": 80, "rows": 24}})
+
+
+FRAMED_ECHO = ("import json, sys\nr, w = sys.stdin.buffer, sys.stdout.buffer\nwhile True:\n    line = r.readline()\n"
+               "    if not line:\n        break\n    h = json.loads(line)\n"
+               "    data = r.read(h['bytes']) if h.get('bytes') else b''\n"
+               "    w.write(json.dumps({'got': h.get('n'), 'len': len(data)}).encode() + b'\\n'); w.flush()\n")
+
+
+def message(n, payload=b""):
+    return json.dumps({"n": n, **({"bytes": len(payload)} if payload else {})}).encode() + b"\n" + payload
+
+
+class FramedStreamTest(Base):
+    """framing "messages" (step 23): a stream changes only between two messages, both ways."""
+
+    def test_a_stream_s_message_not_whole_when_it_closes_is_never_given(self):
+        self.client.start({"name": "echo", "argv": [PY, "-c", FRAMED_ECHO], "env": ENV, "cwd": self.home,
+                           "output": "stream", "framing": "messages"})
+        first = self.client.stream("echo")
+        first.sendall(message(1, b"0123456789")[:5])
+        first.sendall(message(1, b"0123456789")[5:])            # (whole, sent in two pieces)
+        self.assertEqual(json.loads(read_line(first)), {"got": 1, "len": 10})
+        cut = message(2, b"abcdefghij")
+        first.sendall(cut[:-5])                                  # its header and half its payload, then gone
+        time.sleep(0.2)
+        first.close()
+        second = self.client.stream("echo")
+        second.sendall(message(3, b"0123456789") + message(4))
+        self.assertEqual(json.loads(read_line(second)), {"got": 3, "len": 10})
+        self.assertEqual(json.loads(read_line(second)), {"got": 4, "len": 0})
+        second.close()
+
+    def test_a_stream_is_given_its_output_from_a_message_s_start(self):
+        half, go = os.path.join(self.tmp, "half"), os.path.join(self.tmp, "go")
+        code = ("import json, os, sys, time\nw = sys.stdout.buffer\n"
+                "def wait(path):\n    while not os.path.exists(path):\n        time.sleep(0.02)\n"
+                "w.write(json.dumps({'n': 0, 'bytes': 8}).encode() + b'\\n' + b'AAAA'); w.flush()\n"
+                f"open({half!r}, 'w').close()\nwait({go!r})\n"
+                "w.write(b'AAAA' + json.dumps({'n': 1, 'bytes': 8}).encode() + b'\\n' + b'BBBBBBBB'); w.flush()\n"
+                "time.sleep(30)\n")
+        self.client.start({"name": "talks", "argv": [PY, "-c", code], "env": ENV, "cwd": self.home,
+                           "output": "stream", "framing": "messages"})
+        first = self.client.stream("talks")
+        self.assertTrue(until(lambda: os.path.exists(half)))
+        head = read_line(first)
+        self.assertEqual(json.loads(head)["n"], 0)
+        self.assertEqual(read_exactly(first, 4), b"AAAA")        # a message under way ...
+        second = self.client.stream("talks")                     # ... when another stream takes its place
+        open(go, "w").close()
+        self.assertEqual(json.loads(read_line(second)), {"n": 1, "bytes": 8})     # the next message, from its start
+        self.assertEqual(read_exactly(second, 8), b"BBBBBBBB")
+        first.close()
+        second.close()
+
+    def test_a_framed_process_s_input_is_whole_messages(self):
+        self.client.start({"name": "echo", "argv": [PY, "-c", FRAMED_ECHO], "env": ENV, "cwd": self.home,
+                           "output": "stream", "framing": "messages"})
+        with self.assertRaises(sv.Refused):
+            self.client.input("echo", message(1, b"abc")[:-1])
+        self.client.input("echo", message(1, b"abc"))
+        with self.assertRaises(sv.Refused):
+            self.client.start({"argv": ["sleep", "1"], "env": ENV, "cwd": self.home, "output": "ring",
+                               "framing": "messages"})
 
 
 def free_port():

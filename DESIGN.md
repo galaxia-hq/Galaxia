@@ -9165,6 +9165,7 @@ live with a full restart, on the user's word):
 | Addition | What |
 |---|---|
 | spec `output: "stream"` | stdout goes to the stream attached, if any (none attached: dropped); stderr to its log |
+| spec `framing: "messages"` (with `output: "stream"`) | its stdin and stdout are messages of the framing every Galaxia protocol shares (a JSON header line, then the `"bytes": n` raw bytes it says), and a stream changes only between two: its stdin is given a stream's messages whole -- one cut off by the stream's close is dropped --, and a stream attached in a message's midst is given stdout from the next message's start. So a backend reattached after a dropped link never reads half a message, nor does the platform |
 | `stream {name}` | answered, then the connection is the process's stdin and stdout, raw. A new stream replaces the one before (closed). The process's end closes it, once drained |
 | `connect {port}` / `connect {path}` | answered, then the connection is a raw stream to `127.0.0.1:<port>` or a Unix socket on its machine. The owner's, and a client's started with `connect: true` |
 | `hello {token, as}` | the owner acting as a named client: what it starts is that client's, and it reaches only that client's |
