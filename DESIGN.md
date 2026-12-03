@@ -8621,6 +8621,122 @@ of anyone's runs the bundle.
   and views_speed the dropped GET /api/chat -- so not run (monitor_speed.mjs was brought up to date in 15.1; these two
   are to be, the same way); the in-process modules sorted the agent layer's (test_local_api_*, test_platform_sessions,
   ...) still run against the Python server in its own process; docs.changes still asks Chat's backend (15.7's Left).
+  (The two probes: brought up to date in 15.10.)
+
+##### As built (15.10)
+
+Side by side on the user's home, and the switch rehearsed -- landed 2026-12-03 in seven pieces (9884a9c5, 16186a5f,
+f4319558, 3ac141bd, eca75445, 1d14b88e, 99e2a546) and this paragraph. Live with nothing until a trial is wanted
+(nothing the Python server answers changed; the `galaxia` command's `--platform` is new): after update-platform.sh,
+`galaxia restart --web --platform ts`, and back with `--platform python`.
+
+- **Loose ends.** (1) apps/a_tool_and_its_events: its events said by their place among the scenario's own, not by
+  their rows -- Notepad's backend tells an agent attached what the notepad holds, a write of its own landing before
+  or after the agent's next event as its process gets to it (the flake: 173 or 174); recorded again from the Python
+  server, 10 runs a server, 0 differences. (2) Keys named as numbers: a plain object lists a key that reads as an array
+  index ("10") first, so the home's titles, saved, seen, hiding, folders, places and tasks of groups "10", "9" and "g"
+  came out "9", "10", "g" where Python answers "10", "9", "g" (rows ORDER BY group_name), and the home's patches in
+  that order. `shared/keyed.ts`: `keyed()`, a plain object to every reader (a Proxy whose ownKeys is the order put in,
+  as a dict's), used by every producer of an object keyed by groups', actors' or instances' names; `copied`, JSON's
+  deep copy keeping it (the home's versions); `packed`, @galaxia/protocol's pack keeping it (the sockets' and the apps'
+  pipes). Conformance home/groups_and_an_instance_named_as_numbers (groups "10" and "9" beside "g", each with actors, a
+  folder, a task, a title, a save, a look, hidden, filed, placed; an instance named "2" with a notification keyed "2";
+  every object with a key named as a number said with its keys' order, through /api/home, home.read, home.watch and
+  its next patch, apps.list, GET /api/apps, `galaxia groups`, an actor's folders, apps and platform_ls): recorded from
+  the Python server, 0 differences on either (3 on the TypeScript before). (3) `--out` on the TypeScript platform:
+  home/'s `snapshot` (AgentAPI's `snapshot`, the parts' records and notifications folded in, each actor's avatar as
+  kept and none given) and front/'s page with it (server.py's `page(snapshot)`, `side_snapshot`, `_inlined`); where the
+  Python server reads the log itself, the TypeScript one asks the agent service as a client (link/'s `openClient`: its
+  hello names no service, so a platform running on the home is called back as before). test_platform_ts's OutTest:
+  both servers' pages of a test home, the page around its data the same bytes, its data the same but its read time,
+  galaxia.db untouched. (4) The probes chat_speed and views_speed on the page as it is (the Sidebar's frame for the
+  list, #pane-here's for Chat, log.db, the Launcher's new tab, an actor's latest message by agents.events; MODES=page
+  for a checkout before step 4c), every measure taken on both servers -- run twice a server, interleaved, in Chrome
+  (ms, medians, Python / TypeScript): views_speed's open 29.2, 28.3 / 28.1, 28.4, switch 12.6, 11.3 / 11.1, 12.6,
+  Details 26.3, 27.5 / 27.7, 26.2, History 29.6, 29.2 / 28.6, 29.6, Transcript and Messages 30 / 30; chat_speed's
+  first open 177, 92 / 117, 92, a switch to an actor not shown 31.5, 29.7 / 25.6, 30.1 and to one shown 11.7, 14.6 /
+  16.4, 17.7, a message shown 3.0, 5.3 / 4.1, 7.1 and in the server's view 46 / 39, Esc 3.7, 5.4 / 6.1, 7.4, an answer
+  2.8, 4.9 / 2.5, 4.0, typing 9.1, 10.6 / 9.9, 9.7 (a key to its frame), four panes' renderers 822, 770 / 756, 775 MB.
+- **Which platform runs** (galaxia/cli/supervised.py, choice 12): `galaxia start|restart --platform python|ts`, else
+  config.toml's `[platform] server` (settings/agents.py's `platform_server`), else the one the supervisor ran last where
+  `--platform` named it -- a trial, kept through `galaxia restart --web` (an update's) and a stop and start until the
+  supervisor ends -- else DEFAULT_PLATFORM ("python" until 15.11). The web service's labels keep which and why
+  (`platform`, `platform_by`); `galaxia status` names it; a start beside the other platform says how to switch; a wrong
+  name refused; the TypeScript one checks Node 22.13 or newer and its bundle (built first in a checkout). The foreground
+  `galaxia start` (--out, --routes, a test's) runs either. test_galaxia_supervised's PlatformChoiceTest.
+- **The whole comparison** (tests/platform_conformance/side_by_side.py; the harness's Platform gains `agents_live`):
+  each server on an APFS clone of the shared copy of the user's home (547 actors in 12 groups, 6 app instances open, a
+  3.5 GB log), under a supervisor of its own, its agent service with live updates (warm, following the log, as
+  anyone's) and the server without them (nothing of its own started), the stub in every harness's place; the reads
+  made three passes over in one order -- clones.py's (the home, home.read, home.watch per field, apps.list, the
+  catalog, the requests, config.read; each group's apps, events and tasks; 40 sampled agents' state, detail,
+  transcript, history, events, tasks, platform_ls and `galaxia actors folders`) and beside them the page's and panels'
+  calls (ui.all_actors; each sampled agent's agents.view -- its first three items -- agents.now and
+  agents.watch_events, its MCP tools/list, docs.listing of its folder; the Monitor's cards of the sample through its
+  backend, six a request; each open instance's panel calls) -- 598 reads a pass. Three rounds, the sides' order
+  swapped in one (the first two asked agents.view with neither part, a refusal both sides gave alike; the third as
+  the page asks it): **every answer the same**, 1,794 a side a round, 0 differences in any. Times (ms, the median of a
+  kind's warm reads, Python / TypeScript, the three rounds): what is the platform's own, faster -- home.watch's first
+  item 0.48 / 0.19, 0.63 / 0.17, 0.43 / 0.17; docs.listing 0.42 / 0.26, 0.42 / 0.24, 0.43 / 0.25; apps.list 1.10 /
+  0.83, 1.49 / 0.72, 1.00 / 0.73; a panel's calls 1.33 / 0.86, 1.46 / 0.83, 1.50 / 0.96; MCP tools/list 19.6 / 16.4,
+  19.3 / 15.3, 19.2 / 16.5; what the agent layer's reads make most of, the same within their own spread --
+  agents.view (round 3) 15.5 / 17.3, agents.state 1.6 / 1.4, 2.3 / 1.2, 1.6 / 1.4; agents.detail 17 / 16, 22 / 16,
+  16 / 16; agents.events 27 / 20, 29 / 20, 24 / 20; platform_ls 530 / 533, 568 / 515, 519 / 523; `galaxia actors
+  folders` 515 / 495, 549 / 494, 500 / 508; the Monitor's cards 225 / 198, 222 / 173, 291 / 221; /api/home 91 / 62,
+  56 / 56, 85 / 86; home.read 100 / 79, 113 / 66, 99 / 77 (a group's events of the largest group 1.8 to 9.8 s on
+  either side, round to round: the agent layer's). A pass whole, Python 103, 59, 58 s / 74, 65, 66 / 92, 59, 58;
+  TypeScript 93, 64, 58 / 79, 52, 56 / 78, 59, 59; listening after its start 1.0 to 1.25 s, 0.66 s. **Busy**, eight
+  pages at once for 60 s (home.read, apps.list and a sampled agent's state and events, over and over): calls answered
+  3,407, 3,480, 3,445 (Python) and 3,788, 3,605, 3,776 (TypeScript), none failed; medians (round 3) home.read 267 /
+  251, agents.state 213 / 195, agents.events 50 / 39, apps.list 1.7 / 0.8. **Chat's views** (chat_views.py, now with
+  `--agents-live`): the 8 longest sessions and 32 at random, Chat's backend's driver asking each server -- 80 of 80
+  views the same (cold and kept); cold 26.1 / 25.4 s in all (medians 118 / 117 ms), kept 0.25 / 0.25 s, every
+  session's agents.now at once 0.05 / 0.09 s.
+- **Memory and the event loop**, under that load (the home's 547 actors, 12 groups, its open instances; the passes,
+  then busy): the server's resident memory (ps, each second), medians by phase -- Python 48 to 85 MB, at most 235,
+  busy 145 to 164 (at most 233); TypeScript 80 to 123 MB, at most 220, busy 156 to 170 (at most 230), its heap used
+  18 to 51 MB. The TypeScript platform's event loop (its timer's lateness: GET /_test/process, a control route,
+  --test-control alone): p99 3 to 12 ms in every phase; its longest stalls 21 to 58 ms, and twice about 110 ms (a
+  first pass, a start) -- an answer written or parsed whole on the loop, about 4 ms a MB each way (dumps of a 5 MB
+  events page: 20 ms), the largest the agent layer's answers about the biggest group. A page's wait meanwhile (GET
+  /manifest.webmanifest every 200 ms): median 0.7 to 0.9 ms (TypeScript) against 1.1 to 1.2 (Python) in the passes;
+  busy 0.9 to 1.5 against 2.1 to 2.5, p95 20 to 24 against 28 to 30, at most 28 to 80 against 35 to 45.
+- **The switch rehearsed** (tests/platform_conformance/switch.py), on a scratch home under its own supervisor as
+  `galaxia start` runs one (live updates on): Python to TypeScript and back, each by `galaxia restart --web --platform`,
+  while a stub agent was typed into in its terminal every 0.3 s on the page's own connection, a hook relay of the agent
+  layer's took a codex stand-in's calls every 0.5 s to a provider's stand-in, Chat's, the Monitor's and Notepad's
+  backends ran (Notepad installed by `galaxia apps install`, an instance in the agent's task, its tool called by the
+  agent through /mcp/<agent>), a panel of the instance and the desktop link were connected. At each switch, every check
+  held: the restart answered in 0.5-0.6 s, the page unanswered 0.3 and 0.4 s; the agent's process the same, and every
+  key typed (69, through both switches) echoed in its terminal; the relay's calls all answered (42 of 42); every app's
+  port the same (app_ports.json), the desktop app's token the same and taken; a panel connected again on Notepad's port
+  (the one before closed with its platform, as at any restart); Chat's and the Monitor's backends started again with
+  the platform, Notepad's at its next call with its notes kept and the panel counted; the agent's view read; events
+  stored; `galaxia status` naming the platform. Nothing of a live document was tried: its unsaved typing is what any
+  platform restart loses. **Found by it, and fixed** (1d14b88e): a panel of an instance whose group the TypeScript
+  platform had not read yet was refused (403) -- its instance lookup is synchronous, and a page reloaded after a restart
+  opens its panels before anything asks of their groups; the Python host's `instance` read the group first. The gate's
+  Instances gain `found`, the named group read first, and a panel's socket waits on it (places.test.ts; the switch test
+  in test_galaxia_supervised connects such a panel at once).
+- **For 15.11** (the switch, on the user's word): DEFAULT_PLATFORM "ts" (galaxia/cli/supervised.py) -- a web service
+  whose labels say no `--platform` (every one started before 15.10, or by default) takes it at its next `galaxia
+  restart --web`, a trial's choice and config.toml's kept; the harness's server stays the Python one unless
+  GALAXIA_TEST_SERVER says, the Python job as it is; the CI legs python-platform-ts and browser-platform-ts made
+  required (their `continue-on-error` gone); update-platform.sh: the build by `node build.mjs` (the page, the shipped
+  apps and the platform's bundle; page_build.py's forwarder until 15.12), Node 22.13 checked before anything changes
+  where the TypeScript platform is to run, `--platform ts|python` passed to `galaxia restart --web`, which platform
+  answers said at the end; full-restart-22.sh: `node build.mjs` in place of page_build, Node 22.13 among its checks,
+  the TypeScript platform's process (`platform.mjs`) among the home's processes it looks for, the web server checked
+  to be this checkout's bundle. Live: update-platform.sh, then `galaxia restart --web`; reload the page and the
+  desktop window.
+- **Left**: the event loop's longest stalls are a large answer's JSON, written or parsed whole (about 110 ms at the
+  largest seen; streaming such answers, or parsing them off the loop, would cut them -- not needed for the switch);
+  the gate's other instance lookups stay synchronous (a call naming an instance of a group the platform has not read:
+  the page names only what its home listed, which reads the groups first); the Tests workflow runs on pull requests and
+  by hand, not on a push to main, so the CI legs' state is the last pull request's (the suites above were run here);
+  two failures seen once each and not again -- the switch test, once in about twenty runs, and the Python job's agents
+  conformance part, once in a run of every module touched here (then 9 runs clean) -- their causes not found; the
+  in-process modules sorted in 15.0 still run against the Python server.
 
 ### Apps: the contract (protocol 1.3)
 

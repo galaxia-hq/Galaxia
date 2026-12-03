@@ -197,7 +197,7 @@ class OutTest(unittest.TestCase):
     its data the same but the time it was read; galaxia.db not written."""
 
     def test_the_page_with_its_data_is_the_python_server_s(self):
-        from platform_conformance.session import Session, platform_named
+        from platform_conformance.session import PLATFORMS, Session, platform_named
         from galaxia.cli import supervised
         if not node():
             self.skipTest("no Node 22 on PATH")
@@ -212,8 +212,8 @@ class OutTest(unittest.TestCase):
             db = os.path.join(s.home, "galaxia.db")
             before = os.stat(db).st_mtime_ns
             pages = {}
-            for name, cmd in (("python", [sys.executable, "-m", "application_layer.server"]),
-                              ("ts", supervised.ts_command(node()))):
+            python = [sys.executable, "-P", "-m", supervised.web(s.home, "127.0.0.1", 0, [], s.work).run]
+            for name, cmd in (("python", PLATFORMS["python"] or python), ("ts", supervised.ts_command(node()))):
                 out = os.path.join(s.tmp, f"{name}.html")
                 done = subprocess.run([*cmd, "--home", s.home, "--out", out, "--no-build"], env=env, cwd=ROOT,
                                       capture_output=True, text=True, timeout=300)
