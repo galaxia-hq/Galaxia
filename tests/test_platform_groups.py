@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents.context.store import paths  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
 from galaxia.agents.knowledge.agents import placement  # noqa: E402
-from application_layer.server import app_agents, app_host, application_side, own_agents, saved, server, tasks, titles, tool_gateway  # noqa: E402
+from application_layer.server import access, app_agents, app_host, application_side, own_agents, saved, server, task_links, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.organization import groups, names as naming, roles
 from galaxia.agents.service import actors as coordination  # noqa: E402
@@ -1053,6 +1053,91 @@ class GroupAppsTest(GroupsTest):
         self.addCleanup(again.close)
         self.assertEqual([i.id for i in again.instances_of("b")], [page.id])
         self.assertEqual(again.agents_of(again.instance("b", page.id)), ["c1"])
+
+    def as_the_server(self):
+        """The app host wired as the server wires it (server.py): what follows a group's first read (task_links.py's
+        `on_load`: once, its items sharing an app made one task) and a change of its instances (access.py's `settle`),
+        every agent one that has had a call -> what the agents are told, [(channel, text)], as it is told."""
+        told = []
+        self.host.loaded_then, self.host.attachable = task_links.on_load, task_links.attachable
+        self.host.may_use, self.host.changed = access.may_use, access.settle
+        for patch in (unittest.mock.patch.object(access, "STARTED", lambda g, c: True),
+                      unittest.mock.patch.object(self.host, "tell_agent",
+                                                 side_effect=lambda g, c, text, record: told.append((c, text)))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        access.forget()
+        self.addCleanup(access.forget)
+        return told
+
+    def assert_in_task(self, group, items, task=None):
+        """The items in one task, `task` if given, under `group` only -- as the list shows tasks (the home's `tasks`) --
+        each agent among them attached to each app among them, listed in `group`."""
+        got = tasks.stored()
+        self.assertEqual(list(got), [group])
+        [made] = got[group]["tasks"]
+        self.assertEqual(got[group]["tasked"], {x: made["id"] for x in items})
+        if task is not None:
+            self.assertEqual(made["id"], task)
+        apps = sorted(tasks.app_of(x) for x in items if tasks.app_of(x))
+        self.assertEqual({i: g for i, g in self.host.groups().items() if i in apps}, {i: group for i in apps})
+        for i in apps:
+            self.assertEqual(self.host.agents_of(self.host.instance(group, i)),
+                             sorted(x for x in items if not tasks.app_of(x)))
+
+    def test_an_agent_and_its_task_s_app_move_to_a_group_not_read_yet_and_back(self):
+        """Under the host as the server wires it, an agent with the app of its task moved to a group whose apps were not
+        read yet -- the app's move reads them first, which makes the group's items sharing an app one task -- and back:
+        each time its task, whole, under the group it went to only, the app listed there, the agent attached to it and
+        told nothing of losing it."""
+        told = self.as_the_server()
+        page = self.host.open("pages", "a", self.folder)
+        self.assertTrue(task_links.link("a", page.id, "c1"))          # opened for c1 (api/apps.py): one task of the two
+        task = tasks.task_of("a", "c1")
+        items = ["app:" + page.id, "c1"]
+        self.assert_in_task("a", items, task)
+        told.clear()                                                    # (c1 told it may use it: its task's now)
+        got = self.groups.move("a", "b", ["c1"])
+        self.assertEqual((got["actors"], got["apps"]), (["c1"], [page.id]))
+        self.assertEqual((self.members("a"), self.members("b")), (["c3"], ["c1", "c2"]))
+        self.assert_in_task("b", items, task)
+        self.groups.move("b", "a", ["c1"])
+        self.assertEqual((self.members("a"), self.members("b")), (["c1", "c3"], ["c2"]))
+        self.assert_in_task("a", items, task)
+        self.assertEqual(told, [])
+        self.host.flush()
+        again = app_host.AppHost(0, write=insert_here)                    # read back from the one database
+        self.addCleanup(again.close)
+        self.assertEqual([i.id for i in again.instances_of("a")], [page.id])
+        self.assertEqual(again.agents_of(again.instance("a", page.id)), ["c1"])
+
+    def test_a_task_of_agents_and_its_app_moves_whole_to_a_group_not_read_yet(self):
+        told = self.as_the_server()
+        page = self.host.open("pages", "a", self.folder)
+        task_links.link("a", page.id, "c1")
+        task_links.change("a", lambda: tasks.add("a", "c1", ["c3"]))   # c3 joins: attached to the task's app
+        items = ["app:" + page.id, "c1", "c3"]
+        self.assert_in_task("a", items)
+        told.clear()
+        got = self.groups.move("a", "b", ["c3"])
+        self.assertEqual((got["actors"], got["apps"]), (["c1", "c3"], [page.id]))
+        self.assertEqual((self.members("a"), self.members("b")), ([], ["c1", "c2", "c3"]))
+        self.assert_in_task("b", items)
+        self.groups.move("b", "a", ["app:" + page.id])                 # dragged back by its app
+        self.assert_in_task("a", items)
+        self.assertEqual(told, [])
+
+    def test_a_group_with_a_task_s_app_merged_into_one_not_read_yet(self):
+        told = self.as_the_server()
+        page = self.host.open("pages", "a", self.folder)
+        task_links.link("a", page.id, "c1")
+        task = tasks.task_of("a", "c1")
+        told.clear()
+        got = self.groups.merge("a", "b")
+        self.assertEqual(got["apps"], [page.id])
+        self.assertEqual((self.members("a"), self.members("b")), ([], ["c1", "c2", "c3"]))
+        self.assert_in_task("b", ["app:" + page.id, "c1"], task)
+        self.assertEqual(told, [])
 
     def test_a_group_s_only_one_of_an_app_stays_and_a_move_taking_it_is_refused(self):
         board = self.host.open("board", "a", self.folder)

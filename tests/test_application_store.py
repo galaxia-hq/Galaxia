@@ -111,6 +111,26 @@ class FollowTest(StoreBase):
         self.assertEqual(self.rows("tasked", "group_name", "channel"), [("b", "app:notes"), ("b", "c1")])   # c2: in none
         self.assertEqual(self.rows("tasks", "group_name"), [("b",)])
 
+    def test_what_moves_replaces_what_the_other_group_has_of_it_already(self):
+        """Rows the group moved to has made of what moves meanwhile -- its first read's task of an app that got there
+        first and the agent attached to it (tasks.py's `group`), a seen mark -- replaced by the moved ones, on a move and
+        on a merge: neither refused halfway, nothing there twice, the task the other group made left empty gone."""
+        for move in (lambda conn: store.move_actors(conn, "a", "b", ["c1", "app:notes"]),
+                     lambda conn: store.merge_group(conn, "a", "b")):
+            with self.subTest(move=move), store.transaction() as conn:
+                for table in ("tasks", "tasked", "tasks_grouped", "seen"):
+                    if store.has(conn, table):
+                        conn.execute(f"DELETE FROM {table}")
+            mine = tasks.add("a", "c1", ["app:notes"])
+            seen.look([["a", "c1", 2.0], ["b", "c1", 1.0]])
+            theirs = tasks.group("b", [["app:notes", "c1"]])
+            self.assertNotIn(mine, theirs)
+            with store.transaction() as conn:
+                move(conn)
+            self.assertEqual(tasks.stored(), {"b": {"tasks": [{"id": mine, "name": ""}],
+                                                    "tasked": {"c1": mine, "app:notes": mine}}})
+            self.assertEqual(seen.stored(), {"b": {"c1": 2.0}})
+
     def test_a_group_merged_into_another_is_followed_as_each_table_says(self):
         saved.choose("a", "c1", True)
         hiding.choose("a", "hidden")

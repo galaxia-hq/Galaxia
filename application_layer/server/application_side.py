@@ -9,14 +9,21 @@ then: ag's records, the agents' sessions.
 
     GroupMade      the new group given the user's title, where ag named it otherwise
     AgentsMoved    of what moved: the attachments it leaves across groups let go (a moved agent of an app that stays,
-                   an agent that stays of an app that moves), its apps' instances regrouped, those replaced by the
-                   other group's own one of their app closed (and out of their tasks); then the application's own
-                   rows of what moved under the group's name, in one transaction (store.py's `move_actors`: saved
-                   marks, seen marks, avatars, tasks); then each agent that used a closed instance attached to the one
-                   that replaces it, in its task (task_links.py's `link`)
-    GroupMerged    the same of a group merged away -- every instance regrouped or closed -- its rows merged into the
-                   other's (`merge_group`: saved, seen, avatars, tasks moved; its title and hiding dropped); and what
-                   each app keeps for the group carried into the other's (the host's `folded`)
+                   an agent that stays of an app that moves), the instances replaced by the other group's own one of
+                   their app closed (and out of their tasks); then the application's own rows of what moved under the
+                   group's name, in one transaction (store.py's `move_actors`: saved marks, seen marks, avatars,
+                   tasks); then its apps' instances regrouped (`_regroup`); then each agent that used a closed instance
+                   attached to the one that replaces it, in its task (task_links.py's `link`)
+    GroupMerged    the same of a group merged away -- every instance closed or regrouped -- its rows merged into the
+                   other's (`merge_group`: saved, seen, avatars, tasks moved; its title and hiding dropped) before its
+                   instances are regrouped; and what each app keeps for the group carried into the other's (the host's
+                   `folded`)
+
+The rows go before the instances: an instance regrouped is the other group's to whoever reads that group's apps next
+-- its first read among them, which, once, makes each instance there and the agents attached to it one task
+(task_links.py's `on_load`): its rows already there, it finds the instance and its agents in their task, and makes none
+of its own of them (made before, the rows moved after would have been there twice). An agent moving with the instance of
+its task, and keeping it, is told nothing of it (access.py's `moved`).
 
 Told an agent was discarded (`agent_discarded`: one that never started, forgotten), it lets go of its own rows of it --
 its saved mark, seen mark, avatar, its place in a task (store.py's `discard_actor`) -- as the agent layer did of its own.
@@ -169,12 +176,12 @@ class ApplicationSide:
         users: Dict[str, List[str]] = {}
         if host is not None:
             _let_go(host, change.source, change.agents, [*change.apps, *change.replaced])
-            for instance in change.apps:
-                host.regroup(change.source, instance, change.group)
             users = {i: _close(host, change.source, i, change.agents) for i in change.replaced}
         if change.items:
             with store.transaction() as conn:
                 store.move_actors(conn, change.source, change.group, list(change.items))
+        if host is not None:
+            _regroup(host, change.source, change.group, change.apps, change.agents)
         for closed, agents in users.items():
             _join(host, change.group, change.replaced[closed], agents, closed)
 
@@ -182,11 +189,11 @@ class ApplicationSide:
         host = _host()
         users: Dict[str, List[str]] = {}
         if host is not None:
-            for instance in change.apps:
-                host.regroup(change.source, instance, change.group)
             users = {i: _close(host, change.source, i, change.agents) for i in change.replaced}
         with store.transaction() as conn:
             store.merge_group(conn, change.source, change.group)
+        if host is not None:
+            _regroup(host, change.source, change.group, change.apps, change.agents)
         for closed, agents in users.items():
             _join(host, change.group, change.replaced[closed], agents, closed)
         if host is None:
@@ -215,6 +222,23 @@ def _let_go(host, group: str, moving: Iterable[str], moved_apps: Iterable[str]) 
         for channel in host.agents_of(instance):
             if (channel in gone) == stays:
                 host.detach(group, instance.id, channel, by="group")
+
+
+def _regroup(host, group: str, to: str, instances: Iterable[str], agents: Iterable[str]) -> None:
+    """The instances moved from `group` to `to` (the host's `regroup`) -- their rows, and their tasks', `to`'s already
+    (module doc) -- what the agents moving with them were told they may use carried along first (access.py's `moved`),
+    so each is told only what changed for it. One closed meanwhile (the reader's ×, its app's own close) has nothing to
+    move: out of its task, `to`'s now (task_links.py's `closed`), the rest moved all the same."""
+    access.moved(group, to, agents)
+    for instance in instances:
+        try:
+            host.regroup(group, instance, to)
+        except AppError:
+            with host.lock:
+                gone = instance not in host.instances
+            if not gone:
+                raise
+            task_links.closed(to, instance)
 
 
 def _close(host, group: str, instance_id: str, moving: Iterable[str]) -> List[str]:

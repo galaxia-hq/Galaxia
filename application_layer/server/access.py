@@ -24,7 +24,7 @@ model call yet (`STARTED`), which is given what it may use as it starts. The fir
 platform starts only takes note."""
 
 import threading
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from . import tasks
 
@@ -234,6 +234,23 @@ def _tell(channel: str, text: str, record: dict) -> None:
     host = _host()
     if host is not None:
         host.tell_agent(record["group"], channel, text, record)
+
+
+def moved(gatherer: str, to: str, channels: Iterable[str]) -> None:
+    """The agents `channels` moved from the group `gatherer` to `to`, their tasks with them (application_side.py): what
+    each was told it may use carried along -- `to`'s from now on, where `to` has been settled (its first settle only
+    takes note) -- so a settle of either group after tells each only what changed for it, not the instances of its task,
+    which moved with it, lost and found again. Each by every channel its session is known by."""
+    gone = set(channels)
+    for row in ROWS() if ROWS is not None else []:
+        if gone & set(channels_of(row)):
+            gone.update(channels_of(row))
+    with _lock:
+        was, now = _told.get(gatherer), _told.get(to)
+        for c in sorted(gone) if was is not None else ():
+            mine = was.pop(c, None)
+            if mine is not None and now is not None:
+                now[c] = mine
 
 
 def forget() -> None:

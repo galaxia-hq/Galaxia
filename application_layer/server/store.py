@@ -6,9 +6,11 @@ Each table is declared once, by the module that keeps it (`table`): its statemen
 becomes of its rows when what they name changes, as the agent layer tells the application (application_side.py):
 
     an actor moves to another group     a table with `actor` (the column naming an actor: its channel) has that actor's
-                                        rows moved; `on_move`, a function of the table's own, does instead what it needs
-    a group is merged into another      `merged`: MOVE (its rows to the other group's name), DROP (the group is gone:
-                                        so are they), or a function of its own
+                                        rows moved, each replacing the one the other group has of it already, if any
+                                        (one made there meanwhile: never the move refused halfway, nor a row twice);
+                                        `on_move`, a function of the table's own, does instead what it needs
+    a group is merged into another      `merged`: MOVE (its rows to the other group's name, replacing as a move does),
+                                        DROP (the group is gone: so are they), or a function of its own
     an actor is discarded               a table with `actor` loses its rows
 
 and `tidy`, run after any of those has changed it. A table that names a group (a `group_name` column) must say what a
@@ -194,7 +196,8 @@ def _present(conn: sqlite3.Connection) -> List[Table]:
 
 def move_actors(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequence[str]) -> None:
     """The rows of `actors` (channels, and app instances as "app:<id>") moved from the group `gatherer` to `to`, in every
-    table that keeps any (module doc)."""
+    table that keeps any, each replacing the one `to` has of it already (module doc); then each changed table's `tidy`
+    of both groups (a task `to` had made of them, left with none: gone)."""
     if not actors:
         return
     marks = ", ".join("?" * len(actors))
@@ -203,8 +206,8 @@ def move_actors(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequen
         if t.on_move:
             t.on_move(conn, gatherer, to, actors)
         elif t.actor:
-            conn.execute(f"UPDATE {t.name} SET group_name = ? WHERE group_name = ? AND {t.actor} IN ({marks})",
-                         (to, gatherer, *actors))
+            conn.execute(f"UPDATE OR REPLACE {t.name} SET group_name = ? WHERE group_name = ? AND {t.actor} IN "
+                         f"({marks})", (to, gatherer, *actors))
         else:
             continue
         changed.append(t)
@@ -216,7 +219,7 @@ def merge_group(conn: sqlite3.Connection, gatherer: str, to: str) -> None:
     changed = []
     for t in _present(conn):
         if t.merged == MOVE:
-            conn.execute(f"UPDATE {t.name} SET group_name = ? WHERE group_name = ?", (to, gatherer))
+            conn.execute(f"UPDATE OR REPLACE {t.name} SET group_name = ? WHERE group_name = ?", (to, gatherer))
         elif t.merged == DROP:
             conn.execute(f"DELETE FROM {t.name} WHERE group_name = ?", (gatherer,))
         elif callable(t.merged):
