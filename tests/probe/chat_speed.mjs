@@ -1,5 +1,6 @@
 // chat_speed.py's driver: the platform's page in Chrome, its agent pane drawn by the page itself (a checkout before step
-// 4c) or by Chat's panel in a frame of its own (after: every agent pane) -- found as the page is loaded. Each measure
+// 4c) or by Chat's panel in a frame of its own (after: every agent pane, #pane-here's) -- found as the page is loaded;
+// its list of actors the Sidebar's frame since the list is an app (the page's own #agents before). Each measure
 // taken where the pane draws -- the page, or Chat's frame -- on a clock both share (performance.timeOrigin + now: the
 // same moment in either document): an init script, run in every frame, wraps WebSocket (a frame of the page's stream,
 // /api/ws, its own connection and the panel's, /_galaxia/ws, timed as it goes out or comes in) and notes each moment the
@@ -77,23 +78,31 @@ await context.addInitScript(() => {
 });
 const page = await context.newPage();
 
+/** The Sidebar's frame: the list of actors, since it is an app (application_layer/testing/e2e/sidebar.ts's SIDEBAR). */
+const SIDEBAR = "#slot-side > .app-pane[data-app=sidebar] > iframe";
+/** Where the list is: the Sidebar's frame, else the page (a checkout before the list was an app). */
+const list = async () => {
+  await page
+    .locator(`${SIDEBAR}, #agents`)
+    .first()
+    .waitFor({ state: "attached" });
+  return (await page.locator(SIDEBAR).count())
+    ? page.frameLocator(SIDEBAR)
+    : page;
+};
 /** Where the pane draws: Chat's frame (its panel's, in the page's own pane), else the page (a checkout before 4c). */
-function where() {
-  const chat = page
-    .frames()
-    .find(
-      (f) =>
-        f !== page.mainFrame() &&
-        /[?&]host=/.test(f.url()) &&
-        !/popup=1/.test(f.url()),
-    );
+async function where() {
+  const frame = page.locator("#pane-here iframe.app-frame").first();
+  const chat = (await frame.count())
+    ? await (await frame.elementHandle()).contentFrame()
+    : null;
   return chat || page.mainFrame();
 }
 /** When the pane was drawn for actor `k` (any, null) after `t0`, waited for: its moment, or null. */
 async function drawnAfter(k, t0) {
   const end = Date.now() + 20000;
   for (;;) {
-    const ctx = where();
+    const ctx = await where().catch(() => null);
     const got = ctx
       ? await ctx
           .evaluate(
@@ -138,13 +147,18 @@ const results = {
   focusShown: [],
 };
 
-/** When (epoch ms) the group's log stored the platform's own event of `type` whose payload holds `word` -- ag's time of
- * it, `inserted_at` -- waited for 10 s at most; null then. */
+/** When (epoch ms) the home's log stored the platform's own event of `type` whose payload holds `word` -- ag's time of
+ * it, `inserted_at` -- waited for 10 s at most; null then. (The home's log.db since step 21; a checkout before: the
+ * context.db of the home, or of its group.) */
 async function keptAt(type, word) {
-  const home = path.join(GALAXIA_HOME, "context.db");
-  const file = fs.existsSync(home)
-    ? home
-    : path.join(GALAXIA_HOME, "gatherers", "g", "context.db");
+  const file = [
+    "log.db",
+    "context.db",
+    path.join("gatherers", "g", "context.db"),
+  ]
+    .map((f) => path.join(GALAXIA_HOME, f))
+    .find((f) => fs.existsSync(f));
+  if (!file) return null;
   const end = Date.now() + 10000;
   while (Date.now() < end) {
     const db = new DatabaseSync(file, { readOnly: true });
@@ -188,13 +202,13 @@ const ask = (how, call) =>
     stdio: "inherit",
   });
 /** Actor `c`'s row in the list (its data-key: its group and channel). */
-const rowOf = (c) => page.locator(`#agents [data-key="g/${c}"]`).first();
-/** A click on actor `c`'s row, at a moment noted -> that moment. */
+const rowOf = async (c) =>
+  (await list()).locator(`#agents [data-key="g/${c}"]`).first();
+/** A click on actor `c`'s row, at a moment noted (in the list's document: the clock is the same) -> that moment. */
 async function pick(c) {
-  await rowOf(c).evaluate((n) => (window.__probeRow = n));
-  return page.evaluate(() => {
+  return (await rowOf(c)).evaluate((n) => {
     const t0 = window.__now();
-    (window.__probeRow.querySelector(".a-main") || window.__probeRow).click();
+    (n.querySelector(".a-main") || n).click();
     return t0;
   });
 }
@@ -203,9 +217,9 @@ for (let i = 0; i < ROUNDS; i++) {
   const r = results;
   r.firstOpen.push(await load());
   await page.waitForTimeout(800);
-  const shownAt = await where().evaluate(
-    () => window.__drawn.at(-1)?.key || "",
-  );
+  const shownAt = await (
+    await where()
+  ).evaluate(() => window.__drawn.at(-1)?.key || "");
   const steps = [
     [A, shownAt === key(A) ? r.switchKept : r.switchNew],
     [B, shownAt === key(B) ? r.switchKept : r.switchNew],
@@ -222,7 +236,7 @@ for (let i = 0; i < ROUNDS; i++) {
   const t0 = await pick(SID);
   await drawnAfter(key(SID), t0);
   await page.waitForTimeout(500);
-  const ctx = where();
+  const ctx = await where();
   const word = `probe-${Date.now()}-${i}`;
   await ctx.locator("#composer-text").fill(word);
   const sent = await ctx.evaluate(async (word) => {
@@ -389,7 +403,9 @@ for (let i = 0; i < ROUNDS; i++) {
       .waitForFunction(
         () =>
           !!document.querySelector(
-            ".nt-page:not([hidden]), .new-tab:not([hidden])",
+            ".nt-page:not([hidden]), .new-tab:not([hidden]), " +
+              // (the Launcher's frame: a new tab's page since step 9)
+              ".work > .lay-empty.slotted:not([hidden]) > .app-pane[data-app=launcher]:not([hidden])",
           ) && window.__now(),
         null,
         {
@@ -436,7 +452,15 @@ const renderersMB = async () => {
   });
   const p2 = await ctx2.newPage();
   await p2.goto(DASH);
-  const row = (c) => p2.locator(`#agents .agent[data-key$="${c}"]`).first();
+  await p2
+    .locator(`${SIDEBAR}, #agents`)
+    .first()
+    .waitFor({ state: "attached" });
+  const side = (await p2.locator(SIDEBAR).count())
+    ? p2.frameLocator(SIDEBAR)
+    : p2;
+  await side.locator("#agents .agent").first().waitFor();
+  const row = (c) => side.locator(`#agents .agent[data-key$="${c}"]`).first();
   await row(A).click();
   await p2.waitForTimeout(1500);
   const beside = process.platform === "darwin" ? "Meta" : "Control";

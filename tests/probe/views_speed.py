@@ -9,6 +9,11 @@ where the pane draws. Needs the page built and Chrome; run by hand, not by the s
 
     python tests/probe/views_speed.py out.json [--rounds N] [--port P]
 
+Each actor's latest message -- what says its pane is drawn -- read on the page's own connection (agents.events of its
+user messages; GET /api/history before step 15.0 dropped it); the list in the Sidebar's frame, Chat's pane in its own
+(the page drawing neither since). GALAXIA_TEST_SERVER: another platform's command (the TypeScript one's,
+galaxia/cli/supervised.py's `ts_command`), as the harness takes it.
+
 Measured 2026-11-25 (step 4a, two checkouts) and 2026-11-26 (step 4c, page and frame): DESIGN.md, "The end", step 4."""
 import argparse
 import json
@@ -41,6 +46,29 @@ def serve(checkout: str, port: int) -> subprocess.Popen:
     raise SystemExit(f"{checkout}: no platform at {port}")
 
 
+def latest_asks(port: int) -> dict:
+    """{channel: the first words (30 characters of its first line) of its latest message}, of each actor of the
+    platform at `port`: what Chat shows of it."""
+    sys.path.insert(0, W)
+    from application_layer.testing.system import System
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/home", timeout=30) as answer:
+        home = json.load(answer)
+    page = System(port, f"http://127.0.0.1:{port}", timeout=60)
+    out = {}
+    try:
+        for g in home["gatherers"]:
+            for a in g["agents"]:
+                got = page.call("agents.events", {"channel": a["channel"], "group": g["name"],
+                                                  "types": ["user_message"], "limit": 50, "preview": 0})
+                words = [((e.get("properties") or {}).get("words") or e.get("text") or "").strip()
+                         for e in (got.get("value") or {}).get("events") or []]
+                words = [w for w in words if w]
+                out[a["channel"]] = words[-1].split("\n")[0][:30] if words else ""
+    finally:
+        page.close()
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -49,7 +77,8 @@ def main() -> int:
     a = ap.parse_args()
     proc = serve(W, a.port)
     try:
-        env = {**os.environ, "DASH": f"http://127.0.0.1:{a.port}/", "OUT": a.out, "ROUNDS": str(a.rounds)}
+        env = {**os.environ, "DASH": f"http://127.0.0.1:{a.port}/", "OUT": a.out, "ROUNDS": str(a.rounds),
+               "ASKS": json.dumps(latest_asks(a.port))}
         return subprocess.run(["node", os.path.join(HERE, "views_speed.mjs")], cwd=os.path.join(W, "frontend/compositor"),
                               env=env).returncode
     finally:

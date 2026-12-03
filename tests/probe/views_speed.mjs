@@ -1,5 +1,6 @@
-// views_speed.py's driver: the pane's views on one platform in Chrome, drawn by the page itself ("page") or by Chat's
-// panel in a frame of its own ("frame": ?chat-frame), a round of each in turn, from a fresh page load. Each timed from
+// views_speed.py's driver: the pane's views on one platform in Chrome, drawn by the page itself ("page", a checkout
+// before step 4c) or by Chat's panel in a frame of its own ("frame": every pane since, the default), a round of each in
+// turn, from a fresh page load; the list the Sidebar's frame (the page's own #agents before the list was an app). Each timed from
 // the press (its pointerdown, in whichever document it landed: the page's list, or the frame's controls) to the first
 // frame that shows it, where the pane draws -- on a clock both documents share (performance.timeOrigin + now). Run
 // from frontend/compositor (its Playwright).
@@ -13,7 +14,9 @@ const { chromium } = createRequire(path.join(process.cwd(), "package.json"))(
 
 const { DASH, OUT } = process.env;
 const ROUNDS = Number(process.env.ROUNDS || 7);
-const MODES = (process.env.MODES || "page,frame").split(",");
+const MODES = (process.env.MODES || "frame").split(",");
+/** The Sidebar's frame: the list of actors, since it is an app (application_layer/testing/e2e/sidebar.ts's SIDEBAR). */
+const SIDEBAR = "#slot-side > .app-pane[data-app=sidebar] > iframe";
 // the browser tests' actors: as the list names them, and their channels
 const CLAUDE = "Parser fixes",
   CODEX = "Spawn one subagent";
@@ -23,28 +26,16 @@ const CHANNELS = {
 };
 const browser = await chromium.launch({ channel: "chrome" });
 
-/** Each actor's latest user message, as History and Chat show it (its first words): what says its pane is drawn. */
-async function latestAsks(url) {
-  const home = await (await fetch(url + "api/home")).json();
-  const out = {};
-  for (const g of home.gatherers)
-    for (const a of g.agents) {
-      const o = await (
-        await fetch(
-          `${url}api/history?gatherer=${encodeURIComponent(g.name)}&channel=${encodeURIComponent(a.channel)}&from=1`,
-        )
-      ).json();
-      const asks = (o.items || []).filter(
-        (e) => e.name === "user_message" && e.text && e.text.trim(),
-      );
-      out[
-        Object.keys(CHANNELS).find((n) => CHANNELS[n] === a.channel) ||
-          a.channel
-      ] = asks.length
-        ? asks[asks.length - 1].text.trim().split("\n")[0].slice(0, 30)
-        : "";
-    }
-  return out;
+/** Each actor's latest user message, as Chat shows it (its first words): what says its pane is drawn -- views_speed.py's
+ * (ASKS: {channel: words}), by the list's names. */
+function latestAsks() {
+  const byChannel = JSON.parse(process.env.ASKS || "{}");
+  return Object.fromEntries(
+    Object.entries(byChannel).map(([c, w]) => [
+      Object.keys(CHANNELS).find((n) => CHANNELS[n] === c) || c,
+      w,
+    ]),
+  );
 }
 
 async function round(mode, asks) {
@@ -61,26 +52,36 @@ async function round(mode, asks) {
   });
   const page = await context.newPage();
   await page.goto(DASH + (mode === "frame" ? "?chat-frame" : ""));
-  await page.locator("#agents .agent", { hasText: CLAUDE }).waitFor();
+  await page
+    .locator(`${SIDEBAR}, #agents`)
+    .first()
+    .waitFor({ state: "attached" });
+  const sided = (await page.locator(SIDEBAR).count()) > 0;
+  const list = sided ? page.frameLocator(SIDEBAR) : page;
+  await list.locator("#agents .agent", { hasText: CLAUDE }).waitFor();
   await page.waitForTimeout(800); // (the page settled: its first draws over)
-  const drawer = () =>
-    mode === "page"
-      ? page.mainFrame()
-      : page
-          .frames()
-          .find(
-            (f) =>
-              f !== page.mainFrame() &&
-              /[?&]host=/.test(f.url()) &&
-              !/popup=1/.test(f.url()),
-          );
+  const sideFrame = sided
+    ? await (await page.locator(SIDEBAR).elementHandle()).contentFrame()
+    : null;
+  let chat = null; // Chat's frame, in the page's own pane: found once its first pane is open
+  const drawer = () => {
+    if (mode === "page") return page.mainFrame();
+    if (chat && !chat.isDetached()) return chat;
+    return null;
+  };
+  const findChat = async () => {
+    const at = page.locator("#pane-here iframe.app-frame").first();
+    if (mode !== "page" && (await at.count()))
+      chat = await (await at.elementHandle()).contentFrame();
+  };
   const pane = () =>
     mode === "page"
       ? page.locator("body")
       : page.frameLocator("#pane-here iframe.app-frame").locator("body");
   /** From a press on what `press` finds to the first frame where `shown()` (run where the pane draws) holds: ms. */
+  await findChat(); // (the page opens on an actor's pane: Chat's frame is there before the first press)
   async function timed(press, shown) {
-    const ctxs = [page.mainFrame(), drawer()].filter(Boolean);
+    const ctxs = [page.mainFrame(), sideFrame, drawer()].filter(Boolean);
     for (const c of ctxs) await c.evaluate(() => (window.__t0 = null));
     const d = drawer();
     await d.evaluate((src) => {
@@ -106,7 +107,7 @@ async function round(mode, asks) {
     `() => (document.querySelector("#main")?.innerText || "").includes(${JSON.stringify(text)})`;
   const fn = (src) => new Function(`return ${src}`)();
   const row = (name) => () =>
-    page.locator("#agents .agent", { hasText: name }).click();
+    list.locator("#agents .agent", { hasText: name }).click();
   const button = (name) => () =>
     pane()
       .locator("#controls")
@@ -159,7 +160,7 @@ async function round(mode, asks) {
   return got;
 }
 
-const asks = await latestAsks(DASH);
+const asks = latestAsks();
 const runs = Object.fromEntries(MODES.map((m) => [m, []]));
 for (const m of MODES) await round(m, asks); // (each warmed once)
 for (let i = 0; i < ROUNDS; i++)
