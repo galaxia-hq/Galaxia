@@ -121,6 +121,37 @@ EOF"""
         self.assertEqual(readings.writes(part("x", shape="edit")), [])   # an edit's view names its own
 
 
+class CallKindTest(unittest.TestCase):
+    """What Chat's backend reads the kind of work a call does from (apps/chat/backend/src/view/work.ts: its work.test.ts
+    holds the kinds to these): each harness's rules' `action` and view's `shape` of its tools -- and for a shell
+    command, its command and the part's `writes`."""
+
+    @staticmethod
+    def read(harness, name, inp=None):
+        from galaxia.agents import harnesses
+        if harness == "claude":
+            item = {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": name, "input": inp or {}}]}
+        elif harness == "codex":
+            item = {"type": "function_call", "call_id": "t", "name": name, "arguments": "{}"}
+        else:
+            item = {"role": "model", "parts": [{"functionCall": {"id": "t", "name": name, "args": inp or {}}}]}
+        [p] = harnesses.get(harness).read_one(item)
+        return p.tool.action, (p.tool.view or {}).get("shape")
+
+    def test_each_tool_s_action_and_shape(self):
+        self.assertEqual([self.read("claude", n) for n in ("Read", "Grep", "WebFetch", "Edit", "Agent", "Monitor",
+                                                          "TodoWrite", "Artifact", "mcp__x__y")],
+                         [("read", "read"), ("search", "search"), ("web", "web"), ("edit", "edit"),
+                          ("delegate", "agent"), ("task", "other"), ("other", "todo"), ("publish", "other"),
+                          ("other", "other")])
+        self.assertEqual([self.read("codex", n) for n in ("apply_patch", "spawn_agent", "update_plan", "view_image",
+                                                         "web_search")],
+                         [("edit", "patch"), ("delegate", "agent"), ("other", "todo"), ("read", "read"), ("web", "web")])
+        self.assertEqual([self.read("antigravity", n) for n in ("read_file", "edit_file", "invoke_subagent", "search_web")],
+                         [("read", "read"), ("edit", "edit"), ("delegate", "agent"), ("web", "web")])
+        self.assertEqual(self.read("antigravity", "run_command", {"CommandLine": "npm test"}), ("shell", "shell"))
+
+
 def call(cid, name, inp):
     return ("tool_call", {"role": "assistant", "content": [{"type": "tool_use", "id": cid, "name": name, "input": inp}]})
 

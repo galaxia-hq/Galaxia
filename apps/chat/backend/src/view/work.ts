@@ -18,7 +18,7 @@
 // A shell command that runs several is the first of these it does: test, ship, run, edit, wait, search, read
 // (`grep x f | head` searches; `sed -i ... && python -m unittest` tests).
 import { simpleCommands, SPACE, WORD } from "./shell.ts";
-import type { Part } from "./types.ts";
+import type { Event, Part, Source } from "./types.ts";
 
 /** What a test run's output says when some failed: unittest's, pytest's, jest's, go's, cargo's (work.py's). */
 export const TESTS_FAILED =
@@ -139,6 +139,56 @@ export function doing(action: unknown, view: Record<string, unknown> | null | un
  * whole. */
 export const doingOf = (p: Part, command?: unknown): string =>
   doing(p.action, command === undefined ? p.view : { ...p.view, command }, !!p.writes?.length);
+
+/** Where a call's shell command was cut by the page's preview: its part's index in the event, of each such. */
+const cutCommands = (e: Event): number[] =>
+  (e.cut || [])
+    .filter((c) => c.path.length === 4 && c.path[0] === "parts" && c.path[2] === "view" && c.path[3] === "command")
+    .map((c) => c.path[1] as number)
+    .filter((i) => e.parts[i]?.kind === "call" && e.parts[i].doing === undefined);
+
+const COMMAND = (i: number) => ["parts", i, "view", "command"];
+
+/** Each call's kind of work (`doing`) put in its part, of `parts` (the event `e`'s): its shell command read whole where
+ * the page's preview cut it (`source`). A part of an agent service before step 22.4c carries its own. */
+export async function doings(e: Event, parts: Part[], source: Source): Promise<void> {
+  const cut = new Set(cutCommands(e));
+  for (let i = 0; i < parts.length; i++) {
+    const x = parts[i];
+    if (x.kind !== "call" || x.doing !== undefined) continue;
+    x.doing = doingOf(x, cut.has(i) ? await source.body(e.row, COMMAND(i)) : undefined);
+  }
+}
+
+/** How many shell commands read ahead are kept for the events to come (`commandsFirst`). */
+const KEPT_COMMANDS = 1024;
+
+/** `source`, reading with each page of events the shell commands its preview cut, side by side -- each one round trip
+ * among them, where `doings` would ask them one after another as the events are taken in; any other body read as
+ * `source` reads it. */
+export function commandsFirst(source: Source): Source {
+  const ahead = new Map<string, Promise<unknown>>();
+  return {
+    events: async (ask) => {
+      const page = await source.events(ask);
+      for (const e of page.events)
+        for (const i of cutCommands(e)) {
+          const key = `${e.row}/${i}`;
+          if (ahead.has(key)) continue;
+          const got = source.body(e.row, COMMAND(i));
+          got.catch(() => undefined); // (one never asked for fails unseen; the asker sees its failure)
+          ahead.set(key, got);
+        }
+      while (ahead.size > KEPT_COMMANDS) ahead.delete(ahead.keys().next().value!);
+      return page;
+    },
+    body: (row, path) => {
+      const key = `${row}/${path[1]}`;
+      const command = path.length === 4 && path[2] === "view" && path[3] === "command";
+      return command && ahead.has(key) ? ahead.get(key)! : source.body(row, path);
+    },
+  };
+}
 
 export interface Act {
   id: string | null;

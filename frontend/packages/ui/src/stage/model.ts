@@ -30,7 +30,7 @@ import {
  * avatar, hue and motion, whether its model's calls are failing (any record of it), when it last did something. */
 export type StageActor = Pick<Actor, "channel" | "avatar" | "avatar_hue" | "avatar_motion" | "failing" | "last">;
 
-/** What its turn does (work.py's summary: step.ts's Work): the call under way (its kind), the one before, the last
+/** What its turn does (Chat's backend's work.ts `summary`: step.ts's Work): the call under way (its kind), the one before, the last
  * that ended (its kind, whether it went well, when), the calls failed in a row, how many helpers it runs -- as much of it
  * as the stage is given (a turn not drawn yet: none). */
 export type Work = Partial<Summary>;

@@ -130,7 +130,7 @@ class KeptTest(unittest.TestCase):
     """The open notifications the server keeps between reads of the home (app_notices.py's `Kept`): each group's the
     same as its records read whole (`open_notices` of the group's instances', placed as their records say), from what
     was written since -- one call a read of the home's one database, from the newest row read -- and read again from
-    the start once the database was made again. Its homes: two, each with a log (`/h`, `/another`)."""
+    the start once the database was made again. Its homes: two folders of its own, each with a log."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

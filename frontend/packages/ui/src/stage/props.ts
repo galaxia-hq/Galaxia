@@ -55,7 +55,7 @@ export interface Prop {
   front?: string;
 }
 
-// each of work.py's kinds, and thinking alone: its tool, behind and before the character
+// each of the kinds of work a call does (Chat's backend's work.ts), and thinking alone: its tool, behind and before the character
 const PROPS: Record<string, (src: string, n: number) => Prop> = {
   think: () => ({}),
   read: () => ({
@@ -122,7 +122,8 @@ const PROPS: Record<string, (src: string, n: number) => Prop> = {
   }),
 };
 
-/** The tool of a look (one of work.py's kinds; "team1".."team3", that many little copies of the character, `src`). */
+/** The tool of a look (one of the kinds of work, Chat's backend's work.ts; "team1".."team3", that many little
+ * copies of the character, `src`). */
 export const propsOf = (look: string, src: string): Prop =>
   look.startsWith("team") ? PROPS.team(src, +look.slice(4) || 1) : (PROPS[look] || PROPS.think)(src, 0);
 

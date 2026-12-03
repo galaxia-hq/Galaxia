@@ -9,7 +9,8 @@ export type At = [string, string];
 /** A session the page started or keeps (sessions.py's). */
 export type PageSession = api.Session;
 
-/** What an actor's turn does now (work.py's summary): what it runs, what it ran last, how its last call ended. */
+/** What an actor's turn does now (Chat's backend's work.ts `summary`): what it runs, what it ran last, how its last
+ * call ended. */
 export type Work = api.Work;
 
 /** An actor of a gatherer (data.py's), as the home has it -- and the page's key for it, its gatherer and channel

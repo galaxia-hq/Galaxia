@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { simpleCommands } from "./view/shell.ts";
-import { doing, doingOf, ok, summary, TESTS_FAILED, type Act } from "./view/work.ts";
+import { commandsFirst, doing, doingOf, doings, ok, summary, TESTS_FAILED, type Act } from "./view/work.ts";
+import type { Event, Page } from "./view/types.ts";
 
 /** A shell call's kind: its command, and the files the agent layer read it to change (a part's `writes`). */
 const shell = (command: string, writes: string[] = []) =>
@@ -66,6 +67,41 @@ describe("an agent at work", () => {
     // its command whole, where a page's preview cut the part's
     const cut = { kind: "call", action: "shell", view: { shape: "shell", command: "ls" } };
     assert.equal(doingOf(cut, "ls && npm test"), "test");
+  });
+
+  it("reads a command a page's preview cut whole -- read ahead with the page, side by side -- for its kind", async () => {
+    const cut = (row: number, command: string): Event =>
+      ({
+        row,
+        type: "tool_call",
+        at: 1,
+        agent: "a",
+        text: null,
+        payload: null,
+        properties: {},
+        parts: [
+          { kind: "call", id: `c${row}`, action: "shell", view: { shape: "shell", command: command.slice(0, 9) } },
+        ],
+        cut: [{ path: ["parts", 0, "view", "command"], size: command.length, kept: 9 }],
+      }) as unknown as Event;
+    const whole: Record<number, string> = { 1: "cat a.py && npm test", 2: "ls -la && git push" };
+    const asked: number[] = [];
+    const read = commandsFirst({
+      events: async () => ({ events: [cut(1, whole[1]), cut(2, whole[2]), cut(3, "x")] }) as unknown as Page,
+      body: async (row) => {
+        asked.push(row);
+        if (row === 3) throw new Error("gone"); // (asked ahead, never awaited: no unhandled rejection)
+        return whole[row];
+      },
+    });
+    const page = await read.events({});
+    assert.deepEqual(asked, [1, 2, 3]); // all three asked at once, with the page
+    for (const e of page.events.slice(0, 2)) await doings(e, e.parts, read);
+    assert.deepEqual(asked, [1, 2, 3]); // none asked again
+    assert.deepEqual(
+      page.events.slice(0, 2).map((e) => e.parts[0].doing),
+      ["test", "ship"],
+    );
   });
 
   it("reads a command's simple commands as Python's shlex does", () => {

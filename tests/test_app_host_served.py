@@ -244,7 +244,8 @@ class OwnAgentsTest(StartTest):
                     self.assertEqual(access.why(row, inst), access.GROUP_WHY)
                 self.assertIsNone(row["role"])                   # never through a role
                 self.assertEqual(json.loads(own_agents.said(dict(row))["role"]), {"app": inst.app, "key": inst.id})
-        home = views_home.assembled(self.agents.home_agents())
+        got = self.agents.home_agents()
+        home = views_home.assembled(got, views_home.notices_of(self.agents, got))
         roles = {a["channel"]: a.get("role") for g in home["gatherers"] for a in g["agents"]}
         self.assertEqual(roles, {"c1": own_agents.role("scribe", scribe.id), "c2": own_agents.role("shelf", quill.id)})
         app_agents.adopt_all(self.agents, self.host)                     # again, as at the next start: nothing new

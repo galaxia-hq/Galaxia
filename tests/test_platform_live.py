@@ -1,7 +1,7 @@
-"""The platform, live: a stream (`/api/stream`) sends the home and the selected agent at once,
-then again each time they change -- woken by the platform's hub (hub.py), which the agent layer's changes ring: ag's
-notifications (feed.LogFollower, feed.ContextFollower), or, without them, a check of the files (feed.Fallback). The home is sent whole once, then as the changes
-to it (application_layer/server/sync)."""
+"""The platform, live: a stream (`/api/stream`) sends the home and the selected agent at once, then again each time
+they change -- woken by the platform's hub (hub.py), which the agent layer's changes ring: ag's notifications
+(feed.LogFollower, feed.ContextFollower), or, without them, a check of the files (feed.Fallback). The home is sent whole
+once, then as the changes to it (application_layer/server/sync)."""
 import json
 import os
 import socket

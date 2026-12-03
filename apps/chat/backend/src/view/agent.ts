@@ -26,7 +26,7 @@ import { leftOutRows, recordOf, stops as stopsOf, AGENTS_OWN } from "./esc.ts";
 import { meanwhile, unstored, view, WINDOW, type ViewAsk } from "./chat.ts";
 import { FACT_TYPES, Store, type Fact, type UserMessage } from "./store.ts";
 import { strip } from "./text.ts";
-import { doingOf, TESTS_FAILED } from "./work.ts";
+import { doings, TESTS_FAILED } from "./work.ts";
 import type { FilesPlan } from "./files-read.ts";
 import { Kind, type Event, type Obj, type Page, type PageAsk, type Part, type Source } from "./types.ts";
 import { lighter } from "./disk.ts";
@@ -42,24 +42,6 @@ export const MOST = 20000;
 /** What is kept on disk changes in a way nothing else would tell (3: a message's sender, step 22.4b -- what was kept
  * before is read again, so that every message another agent sent says who it is from). */
 export const FORMAT = 3;
-
-/** Each call's kind of work (work.ts's `doing`) put in its part, of `parts` (the event `e`'s): its shell command read
- * whole where the page's preview cut it (`source`). A part of an agent service before step 22.4c carries its own. */
-async function doings(e: Event, parts: Part[], source: Source): Promise<void> {
-  for (let i = 0; i < parts.length; i++) {
-    const x = parts[i];
-    if (x.kind !== "call" || x.doing !== undefined) continue;
-    const cut = (e.cut || []).some(
-      (c) =>
-        c.path.length === 4 &&
-        c.path[0] === "parts" &&
-        c.path[1] === i &&
-        c.path[2] === "view" &&
-        c.path[3] === "command",
-    );
-    x.doing = doingOf(x, cut ? await source.body(e.row, ["parts", i, "view", "command"]) : undefined);
-  }
-}
 
 /** What is kept no longer holds: the session's events are to be read again from its start (`refill`). */
 export class NeedsRefill extends Error {}

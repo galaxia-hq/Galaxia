@@ -704,8 +704,8 @@ class WorkEnded(Model):
 
 
 class Work(Model):
-    """What an actor's turn is doing, from its calls (work.py's `summary`): the kind of its newest call running, of its
-    newest call, its subagents running, its newest call ended, the calls that failed in a row."""
+    """What an actor's turn is doing, from its calls (Chat's backend's work.ts `summary`): the kind of its newest call
+    running, of its newest call, its subagents running, its newest call ended, the calls that failed in a row."""
 
     doing: Optional[str]
     last: Optional[str]

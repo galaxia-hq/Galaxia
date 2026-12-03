@@ -144,7 +144,7 @@ class FoldersCallsTest(unittest.TestCase):
             {"channel": "c2", "status": "idle", "session": None}]}]}               # not the platform's
         with mock.patch.object(view_home, 'home', return_value=home) as read:
             got = self.rung(lambda: self.folder(gatherer="g", do="close", id=paper))
-        read.assert_called_once_with(rows, None, (), mock.ANY)                 # read afresh: its sessions, its records
+        read.assert_called_once_with(rows, None, mock.ANY)                     # read afresh: its sessions
         self.started.stop.assert_called_once_with("c1")                          # through AgentAPI
         self.assertEqual((got["left"], got["saved"]), ([{"channel": "c2", "why": "the platform isn't running it"}], {}))
         self.assertIsNotNone(folders.of("g")["folders"][0]["closed"])

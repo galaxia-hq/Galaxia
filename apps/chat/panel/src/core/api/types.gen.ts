@@ -397,7 +397,8 @@ export interface paths {
      *     (data.agent(G, C)) at once -- each sent as soon as it is read -- then again each time they change. What Chat shows
      *     of an actor's conversation is not here: Chat's backend makes it (`chat/<agent>/watch`, apps/chat).
      *
-     *     Woken by ag's notifications or the fallback check (view/feed.py) -- what the harness's own record of a session says (the
+     *     Woken by the platform's hub (hub.py), which the agent layer's changes ring -- ag's notifications or its fallback check
+     *     (its knowledge/feed.py), as AgentAPI's `rings` brings them -- what the harness's own record of a session says (the
      *     user writing to it as it works, a question answered in its terminal, Esc) among them, as ag's hook records it --
      *     and every KEEPALIVE seconds a comment, or `home` if the time alone changed it (Running/Idle). `also` (JSON
      *     [[G2, C2], ...]): the page's other actors, its other panes, each sent the same way as `actor` {gatherer, channel,
@@ -2548,9 +2549,9 @@ export interface components {
      *     what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result"
      *     (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
      *     `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
-     *     of it says beside, where asked (`events`): a call's `label` and `doing`, a result's `spawned`, a skill's call that
-     *     loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first part of the user's
-     *     words).
+     *     of it says beside, where asked (`events`): a call's `label`, a shell command's `writes`, a result's `spawned`, a
+     *     skill's call that loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first
+     *     part of the user's words).
      */
     Part: {
       kind: string;
@@ -2570,7 +2571,11 @@ export interface components {
       took?: unknown;
       said?: components["schemas"]["PartSaid"];
       label?: string;
-      doing?: string;
+      /**
+       * @description a shell command's: the files it says it changes (galaxia/utils/files' `says_writes`), read from no directory --
+       *     each as the command names it, a relative one from where it runs; none where it says none
+       */
+      writes?: string[];
       spawned?: components["schemas"]["Spawned"];
       loaded_by?: string;
       files?: {
@@ -3175,8 +3180,8 @@ export interface components {
     };
     /**
      * Work
-     * @description What an actor's turn is doing, from its calls (work.py's `summary`): the kind of its newest call running, of its
-     *     newest call, its subagents running, its newest call ended, the calls that failed in a row.
+     * @description What an actor's turn is doing, from its calls (Chat's backend's work.ts `summary`): the kind of its newest call
+     *     running, of its newest call, its subagents running, its newest call ended, the calls that failed in a row.
      */
     Work: {
       doing: string | null;

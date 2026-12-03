@@ -97,7 +97,7 @@ function Stage({ info, work, src }: { info: StageActor; work: Work; src: string 
   );
 }
 
-/** The actor at work in the Chat view: its avatar acting out its turn (`work`, work.py's summary) on the stage; or, the
+/** The actor at work in the Chat view: its avatar acting out its turn (`work`, Chat's backend's work.ts `summary`) on the stage; or, the
  * setting "Simple" (`mode`), its one motion. An actor with no avatar has the turning glyph. */
 export function AtWork({ info, work, mode }: { info: StageActor; work: Work | null | undefined; mode: string }) {
   const src = bareAvatar(info);

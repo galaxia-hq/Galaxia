@@ -19,8 +19,9 @@ again in the harness's own format, sent only where asked (`stored`); a record's 
 but an answer's piece recorded as it came (`reply_part`), whose parts are that piece's. With them what the harness's
 rules and the agent layer say of them besides (`_read`), so that a reader of the events reads neither a harness's
 format nor its rules: a call's line (`label`) and, a shell command's, the files it says it changes (`writes`: what
-tells Chat's backend a script that writes files), the subagent a result says its call started (`spawned`), a user's message stored before ag kept its kind and words, those (its `kind` and
-`words` properties) as its harness's rules read its text, and a message another agent sent or a watch's news, who it is
+tells Chat's backend a script that writes files), the subagent a result says its call started (`spawned`), a user's
+message stored before ag kept its kind and words, those (its `kind` and `words` properties) as its harness's rules
+read its text, and a message another agent sent or a watch's news, who it is
 from (its first part of the user's words' `sender`: senders.py's -- the runtime's record of its delivery, or, delivered
 before step 22.4b, its envelope read).
 A body is any string longer than the preview, or a list whose strings come to more (a file's lines, a long detail):
@@ -222,7 +223,7 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
     """What the harness's rules (and the agent layer's reading of a call) say of an event beside its parts, put in them,
     so that a reader of the events (Chat's backend) reads neither a harness's format nor its rules: each call's line
     (`label`, readings.py's, from no directory) and a shell command's files it says it changes (`writes`, calls.py's,
-    from no directory: none, none put in); a result, the
+    from no directory; none said, none put in); a result, the
     subagent its call started (`spawned` {id, name, later}: the harness's `spawned`); a user's message stored before ag
     kept its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if
     stored); a message another agent sent, or a watch's news, who it is from (its first part of the user's words'

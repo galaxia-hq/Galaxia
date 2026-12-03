@@ -27,6 +27,7 @@ import { AgentView } from "./agent.ts";
 import { steps } from "./heads.ts";
 import { fileChanges, turnFiles, type Read } from "./files-read.ts";
 import { windowed } from "./chat.ts";
+import { commandsFirst } from "./work.ts";
 import os from "node:os";
 import type { AgentNow, Obj, Page, PageAsk, Source } from "./types.ts";
 
@@ -55,10 +56,10 @@ function ask(call: string, args: unknown): Promise<unknown> {
 }
 
 const ask_ = (call: string, args: unknown) => ask(call, args);
-const source: Source = {
+const source: Source = commandsFirst({
   events: (a: PageAsk) => ask("events", a) as Promise<Page>,
   body: (row, path) => ask("body", { row, path }),
-};
+});
 
 async function handle(m: Obj): Promise<unknown> {
   const agent = String(m.agent || "");

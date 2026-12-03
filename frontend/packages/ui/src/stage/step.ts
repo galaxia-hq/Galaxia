@@ -2,7 +2,7 @@
 // reacts to and for how long, what it does and holds, how it moves from one tool to the next, how its action winds down
 // as a call ends -- each from the actor's work, what the stage showed before and the time, given, so the same moment
 // always draws the same.
-/** What an actor's turn does, as the home sums it up (work.py's summary: the page's core/model/types.ts's Work): the call
+/** What an actor's turn does, as the home sums it up (Chat's backend's work.ts `summary`: the page's core/model/types.ts's Work): the call
  * under way (its kind), the one before, the last that ended (its kind, whether it went well, when), how many helpers it
  * runs, the calls failed in a row. */
 export interface Work {

@@ -1,6 +1,7 @@
 """The agent layer's hub, each change it rings kept for the `rings` feed (DESIGN.md, "Transitional calls"): what the
-application's own hub is rung with, so that nothing live -- the hub, its watches -- crosses to the application. The
-agent layer's own waits (the state follower, the call log, the agents kept between reads) keep using the hub inside.
+application's own hub is rung with (the only one with streams: application_layer/server/hub.py), so that nothing live
+crosses to the application. The agent layer's own waits (the state follower, the call log, the agents kept between
+reads) keep using the hub inside.
 
     RingsHub         feed.py's Hub, its count of changes kept here, each change kept with it (KEPT at most)
     RingsHub.rings(since)

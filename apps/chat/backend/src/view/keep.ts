@@ -20,6 +20,7 @@ import os from "node:os";
 
 import { AgentView, SKIP_FOLLOW } from "./agent.ts";
 import { windowed } from "./chat.ts";
+import { commandsFirst } from "./work.ts";
 import { fileChanges, turnFiles, type Read } from "./files-read.ts";
 import type { AgentNow, Obj, Page, Source } from "./types.ts";
 
@@ -96,10 +97,10 @@ export class Chats {
 
   source(agent: string, group: string): Source {
     const agents = this.#agents;
-    return {
+    return commandsFirst({
       events: async (ask) => (await agents.events(agent, { group, ...ask })) as unknown as Page,
       body: async (row, at) => ((await agents.eventBody(agent, row, at, { group })) as { value?: unknown }).value,
-    };
+    });
   }
 
   async #file(e: Entry): Promise<string> {
