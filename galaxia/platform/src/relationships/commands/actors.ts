@@ -30,7 +30,8 @@
 //                                agent layer's: the command asks the agent service itself)
 //     treeText(actor, where)     platform_ls (the gateway's tool), `galaxia tasks`: one place of the list
 import type { Marks } from "../../protocols/relationships.ts";
-import { lower, pyStr, str, strip, truthy } from "../../shared/habits.ts";
+import { asText, textOf } from "../../shared/text.ts";
+import { truthy } from "../../shared/arguments.ts";
 import { folders, treeText } from "./ls.ts";
 import type { Agents, Row } from "../agent_calls.ts";
 import { FolderError } from "../errors.ts";
@@ -139,8 +140,8 @@ export class Asker {
    * coordinator agent's, from the group's top; a folder's coordinator agent's, from its folder down ("" or `top`: its
    * folder); one above groups', starting with the group's name (or in `group`). */
   where(path: string, group: string | null = null): [string, string] {
-    const p = trimSlashes(strip(String(path || "")));
-    const top = TOP.includes(lower(p));
+    const p = trimSlashes(String(path || "").trim());
+    const top = TOP.includes(p.toLowerCase());
     const k = kind(this.node);
     if (this.node === null || k === "group") {
       const g = (this.node ? this.tree.groupOf(this.node) : null) || this.g;
@@ -168,7 +169,7 @@ export class Asker {
         "which group? Above groups a folder's path starts with its group's name: one of " +
           (reads.join(", ") || "none"),
       );
-    return [g, TOP.includes(lower(rest.replace(/^\/+|\/+$/g, ""))) ? "" : rest];
+    return [g, TOP.includes(rest.replace(/^\/+|\/+$/g, "").toLowerCase()) ? "" : rest];
   }
 
   /** A folder's path in `g` as the asker names it (`where`'s reverse); null for its top. */
@@ -177,7 +178,7 @@ export class Asker {
     const k = kind(this.node);
     if (k === "folder") {
       const base = folderPath(this.foldersOf(g), this.tree.folderId(this.node as string)) ?? "";
-      if (lower(path).startsWith(`${lower(base)}/`)) return path.slice(base.length + 1) || null;
+      if (path.toLowerCase().startsWith(`${base.toLowerCase()}/`)) return path.slice(base.length + 1) || null;
       return path === base ? null : path;
     }
     if (aboveGroups(this.node)) return `${g}/${path}`;
@@ -345,7 +346,7 @@ export class ActorCalls {
         done = { done: doing, name: shownName, group: made.group };
       } else {
         const target =
-          (await this.d.agents.groupNames()).includes(group as string) && !TOP.includes(lower(strip(to || "")))
+          (await this.d.agents.groupNames()).includes(group as string) && !TOP.includes((to || "").trim().toLowerCase())
             ? inGroups.findOrMake(group as string, to || "")
             : null;
         await groups.move(g, group as string, [], fid, target);
@@ -400,7 +401,7 @@ export class ActorCalls {
   /** The answer to one `galaxia actors <op>` of the list's folders' (module doc), the platform's own. The rest are the
    * agent layer's: `galaxia actors` asks the agent service itself. */
   async answer(actor: string, op: string, body: Row): Promise<Row> {
-    const text = (k: string) => str(body[k]);
+    const text = (k: string) => textOf(body[k]);
     const given = (k: string) => text(k) || null;
     if (op === "folders") return this.folders(await Asker.of(this.d, actor));
     if (OWN.includes(op)) {
@@ -413,7 +414,7 @@ export class ActorCalls {
           out = await this.folder(sc, actor, text("do"), text("name"), text("to"), given("group"));
         else if (op === "move") {
           const refs = body.refs;
-          out = await this.move(sc, actor, Array.isArray(refs) ? refs.map(pyStr) : [], text("folder"), given("group"));
+          out = await this.move(sc, actor, Array.isArray(refs) ? refs.map(asText) : [], text("folder"), given("group"));
         } else out = await this.alone(sc, actor, text("ref"));
         await this.d.coordinators.follow();
         return out;

@@ -29,7 +29,9 @@
 // A task left with one item, or none, is gone: its last item a task of its own again.
 import type { DatabaseSync } from "node:sqlite";
 import { DROP, has, MOVE, type Store } from "../shared/store.ts";
-import { cut, isoUtc, oneLine, repr, sortedStrings, str, strip } from "../shared/habits.ts";
+import { cut, oneLine, quoted, textOf } from "../shared/text.ts";
+import { isoUtc } from "../shared/clock.ts";
+import { sortedStrings } from "../shared/order.ts";
 import { TaskError } from "./errors.ts";
 import { keyed } from "../shared/keyed.ts";
 
@@ -73,7 +75,7 @@ export type GroupTasks = { tasks: { id: number; name: string }[]; tasked: Record
 /** `text` as a task's name: its spaces made one, trimmed, at most TASK_CHARS long. TaskError for none -- but with
  * `none`, "": named by what is in it. */
 export function taskName(text: unknown, none = false): string {
-  const name = strip(cut(oneLine(str(text)), TASK_CHARS));
+  const name = cut(oneLine(textOf(text)), TASK_CHARS).trim();
   if (!name && !none) throw new TaskError("a task needs a name");
   return name;
 }
@@ -92,7 +94,7 @@ export function tidy(db: DatabaseSync, gatherer: string): void {
 }
 
 function channelsOf(channels: Iterable<unknown>): string[] {
-  return [...new Set([...channels].map((c) => strip(str(c))))].filter((c) => c);
+  return [...new Set([...channels].map((c) => textOf(c).trim()))].filter((c) => c);
 }
 
 export class Tasks {
@@ -166,7 +168,7 @@ export class Tasks {
   /** The items `channels` put in the task the item `to` is in (each out of any other it was in) -> its id. `to` in
    * none: a task made of it and them, called `name` (none: named by what is in it). TaskError for no item to add. */
   add(gatherer: string, to: unknown, channels: Iterable<unknown>, name: unknown = null): number {
-    const lead = strip(str(to));
+    const lead = textOf(to).trim();
     const items = channelsOf(channels).filter((c) => c !== lead);
     if (!lead || !items.length)
       throw new TaskError("which actors or apps? `to`, one, and `items`, those to put in its task");
@@ -308,5 +310,5 @@ export class Tasks {
 /** A task's id as a refusal names it (Python's f-string of what was given). */
 function shown(tid: unknown): string {
   if (tid === null || tid === undefined) return "None";
-  return typeof tid === "string" ? tid : repr(tid);
+  return typeof tid === "string" ? tid : quoted(tid);
 }

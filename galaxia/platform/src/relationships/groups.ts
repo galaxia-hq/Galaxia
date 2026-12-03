@@ -32,7 +32,8 @@
 // Each is made whole (calls.ts's `made`: places.ts's `changing`), and the coordinator agents' scopes set after it
 // (coordinators.ts's `follow`). A refusal of the list's (no such folder, a name taken) is a FolderError, thrown before
 // anything changes; one of the agent layer's is AgentAPI's Refused, thrown as it gives it.
-import { lower, repr, sortedStrings } from "../shared/habits.ts";
+import { quoted } from "../shared/text.ts";
+import { sortedStrings } from "../shared/order.ts";
 import type { Agents, Row } from "./agent_calls.ts";
 import { FolderError, PartlyDone } from "./errors.ts";
 import type { CoordinatorOver } from "./titles.ts";
@@ -109,7 +110,7 @@ export class Groups {
 
   private async check(gatherer: string, to: string): Promise<void> {
     if (to === gatherer) throw new FolderError(`already in ${to}`);
-    if (!(await this.agents.groupNames()).includes(to)) throw new FolderError(`no group ${repr(to)}`);
+    if (!(await this.agents.groupNames()).includes(to)) throw new FolderError(`no group ${quoted(to)}`);
   }
 
   /** What a move names: the actors given, and -- `folder` -- every actor and app filed in it or a folder in it, and the
@@ -169,10 +170,10 @@ export class Groups {
   async place(gatherer: string, to: string | null, into: number | null = null): Promise<Row> {
     const names = await this.agents.groupNames();
     if (!names.includes(gatherer) && (!isAlone(gatherer) || !(await this.aloneNames()).includes(gatherer)))
-      throw new FolderError(`no group ${repr(gatherer)}`);
+      throw new FolderError(`no group ${quoted(gatherer)}`);
     const target = String(to || "");
     if (target) {
-      if (isAlone(target) || !names.includes(target)) throw new FolderError(`no group ${repr(target)} to put it in`);
+      if (isAlone(target) || !names.includes(target)) throw new FolderError(`no group ${quoted(target)} to put it in`);
       if (this.inside(target, gatherer)) throw new FolderError("a group can't go inside itself or a group inside it");
       if (into !== null && !this.inGroups.of(target).folders.some((f) => f.id === into))
         throw new FolderError(`${target} has no folder ${into}`);
@@ -220,7 +221,7 @@ export class Groups {
       throw new FolderError(`${to} has no folder ${into}`);
     if (folder !== null && !dissolve) {
       const name = (this.inGroups.of(gatherer).folders.find((f) => f.id === folder) as { name: string }).name;
-      if (target.folders.some((f) => f.parent === into && lower(f.name) === lower(name)))
+      if (target.folders.some((f) => f.parent === into && f.name.toLowerCase() === name.toLowerCase()))
         throw new FolderError(`${to} already has a folder named "${name}" there`);
     }
     const tree = this.inGroups.of(gatherer); // where each was: before the agent layer's records move it
@@ -317,10 +318,10 @@ export class Groups {
     if (into !== null && !target.folders.some((f) => f.id === into))
       throw new FolderError(`${to} has no folder ${into}`);
     const base = folderName((titles[gatherer] || gatherer).replaceAll("/", "-"));
-    const beside = new Set(target.folders.filter((f) => f.parent === into).map((f) => lower(f.name)));
+    const beside = new Set(target.folders.filter((f) => f.parent === into).map((f) => f.name.toLowerCase()));
     let name = base;
     let n = 1;
-    while (beside.has(lower(name))) {
+    while (beside.has(name.toLowerCase())) {
       n += 1;
       name = `${base} ${n}`;
     }

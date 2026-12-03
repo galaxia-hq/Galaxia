@@ -19,7 +19,8 @@
 // another is gone from them (kept.ts's `mergedAway`). Each change in one transaction of its own (BEGIN IMMEDIATE),
 // rolled back if it throws.
 import type { DatabaseSync } from "node:sqlite";
-import { isoNow, repr, str, strip } from "../../shared/habits.ts";
+import { isoNow } from "../../shared/clock.ts";
+import { quoted, textOf } from "../../shared/text.ts";
 import { FolderError } from "../errors.ts";
 import { folderName } from "./group_folders.ts";
 import type { GroupsTree, Kept } from "./storage.ts";
@@ -28,7 +29,7 @@ function asId(fid: unknown): number {
   if (typeof fid === "number" && Number.isFinite(fid)) return Math.trunc(fid);
   if (typeof fid === "boolean") return fid ? 1 : 0;
   if (typeof fid === "string" && /^\s*[+-]?\d+(_\d+)*\s*$/.test(fid)) return Number(fid.trim().replace(/_/g, ""));
-  throw new FolderError(`no folder ${repr(fid)}`);
+  throw new FolderError(`no folder ${quoted(fid)}`);
 }
 
 export class OfGroups {
@@ -139,7 +140,7 @@ export class OfGroups {
 
   /** The groups (by name) put in `folder` (null: the list's top). FolderError for none named, or no such folder. */
   file(groups: Iterable<unknown>, folder: unknown): void {
-    const names = [...new Set([...groups].map((g) => strip(str(g))))].filter((g) => g);
+    const names = [...new Set([...groups].map((g) => textOf(g).trim()))].filter((g) => g);
     if (!names.length) throw new FolderError("which gatherers?");
     this.kept.changeOfGroups((db) => {
       if (folder === null || folder === undefined) {

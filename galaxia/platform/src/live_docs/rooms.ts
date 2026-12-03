@@ -19,7 +19,7 @@
 import { Room, putBy, DocError, Changing, answered, type Answer, type Conn } from "@galaxia/livedocs/room";
 import fs from "node:fs";
 import type { AgentCalls } from "../protocols/services.ts";
-import { cmpKeys, lower } from "../shared/habits.ts";
+import { compareKeys } from "../shared/order.ts";
 import { Merges } from "./merges.ts";
 import {
   abspath,
@@ -318,12 +318,12 @@ export class Rooms {
     for (const e of entries) {
       e.writers = latest(byEntry.get(e.name as string) ?? []);
       e.waiting = [...(waiting.get(e.name as string) ?? new Map()).values()]
-        .sort((p, q) => cmpKeys(p, q))
+        .sort((p, q) => compareKeys(p, q))
         .map(([g, c]) => ({ gatherer: g, channel: c }));
     }
     const sorted = entries
-      .map((e) => ({ e, k: [!e.dir, lower(e.name as string)] }))
-      .sort((p, q) => cmpKeys(p.k, q.k))
+      .map((e) => ({ e, k: [!e.dir, (e.name as string).toLowerCase()] }))
+      .sort((p, q) => compareKeys(p.k, q.k))
       .map((p) => p.e);
     return { dir: directory, entries: sorted, more, now: this.now(), user: user(), home: home() };
   }

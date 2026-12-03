@@ -25,7 +25,9 @@
 // The groups and their agents are read through AgentAPI (`home_agents`), and changed through it (groups.ts); the
 // groups' titles are the platform's own (titles.ts). A change done sets the coordinator agents' scopes after it
 // (coordinators.ts's `follow`), and rings every open page's list.
-import { cut, lower, repr, sortedBy, sortedStrings, splitlines, str, strip, truthy } from "../../shared/habits.ts";
+import { cut, linesOf, quoted, textOf } from "../../shared/text.ts";
+import { sortedBy, sortedStrings } from "../../shared/order.ts";
+import { truthy } from "../../shared/arguments.ts";
 import type { Agents, Row } from "../agent_calls.ts";
 import { FolderError } from "../errors.ts";
 import type { Tasks } from "../tasks.ts";
@@ -46,8 +48,8 @@ const COORDINATOR = "coordinator";
 function actorTitle(a: Row): string {
   const named = a.name;
   const text = named && typeof named === "object" ? (named as Row).text : named;
-  const said = strip(String(a.last_user_message || ""));
-  const first = splitlines(said);
+  const said = String(a.last_user_message || "").trim();
+  const first = linesOf(said);
   return String(text || (first.length ? cut(first[0], 60) : "") || "");
 }
 
@@ -140,13 +142,13 @@ class Home {
 
   /** The group `ref` names, by its name or title (not an actor's on its own). */
   group(ref: string): string {
-    const r = strip(String(ref || ""));
+    const r = String(ref || "").trim();
     const names = [...this.groups.keys()].filter((n) => !isAlone(n));
     let found = names.filter((n) => n === r);
-    if (!found.length) found = names.filter((n) => lower(n) === lower(r));
-    if (!found.length) found = names.filter((n) => lower(this.title(n)) === lower(r));
-    if (!found.length) throw new GroupError(`no group ${repr(r)}: \`galaxia groups\` lists them`);
-    if (found.length > 1) throw new GroupError(`${repr(r)} names several groups: ${found.join(", ")}`);
+    if (!found.length) found = names.filter((n) => n.toLowerCase() === r.toLowerCase());
+    if (!found.length) found = names.filter((n) => this.title(n).toLowerCase() === r.toLowerCase());
+    if (!found.length) throw new GroupError(`no group ${quoted(r)}: \`galaxia groups\` lists them`);
+    if (found.length > 1) throw new GroupError(`${quoted(r)} names several groups: ${found.join(", ")}`);
     return found[0];
   }
 
@@ -172,7 +174,7 @@ class Home {
       Object.entries(this.places)
         .filter(([g, p]) => p.in === group && p.folder === fid && this.groups.has(g))
         .map(([g]) => g),
-      (g) => [lower(this.title(g))],
+      (g) => [this.title(g).toLowerCase()],
     );
   }
 
@@ -180,7 +182,7 @@ class Home {
   path(ref: string): [string, number | null, boolean] {
     const parts = String(ref || "")
       .split("/")
-      .map(strip)
+      .map((s: string) => s.trim())
       .filter((p) => p);
     if (!parts.length)
       throw new GroupError("which folder? A path: the group's name, then its folders' (`making_ag/Work`)");
@@ -188,16 +190,16 @@ class Home {
     let fid: number | null = null;
     let isGroup = true;
     for (const name of parts.slice(1)) {
-      const kid = this.tree(group).folders.find((f) => f.parent === fid && lower(f.name) === lower(name));
+      const kid = this.tree(group).folders.find((f) => f.parent === fid && f.name.toLowerCase() === name.toLowerCase());
       if (kid) {
         fid = kid.id;
         isGroup = false;
         continue;
       }
       const inside: string[] = this.placedIn(group, fid).filter(
-        (g) => !isAlone(g) && [lower(g), lower(this.title(g))].includes(lower(name)),
+        (g) => !isAlone(g) && [g.toLowerCase(), this.title(g).toLowerCase()].includes(name.toLowerCase()),
       );
-      if (!inside.length) throw new GroupError(`${this.folderPath(group, fid)} has no folder or group ${repr(name)}`);
+      if (!inside.length) throw new GroupError(`${this.folderPath(group, fid)} has no folder or group ${quoted(name)}`);
       [group, fid, isGroup] = [inside[0], null, true];
     }
     return [group, fid, isGroup];
@@ -205,16 +207,17 @@ class Home {
 
   /** [its group, the actor] that `ref` names: its id, its first characters, or its name. */
   actor(ref: string): [string, Row] {
-    const r = strip(String(ref || ""));
+    const r = String(ref || "").trim();
     const every: [string, Row][] = [];
     for (const [g, x] of this.groups) for (const a of (x.agents ?? []) as Row[]) every.push([g, a]);
     let found = every.filter(([, a]) => a.channel === r);
     if (!found.length && r.length >= 4) found = every.filter(([, a]) => String(a.channel).startsWith(r));
-    if (!found.length) found = every.filter(([, a]) => r && lower(actorTitle(a)) === lower(r));
-    if (!found.length) throw new GroupError(`no actor ${repr(r)}: give its id (four characters at least) or its name`);
+    if (!found.length) found = every.filter(([, a]) => r && actorTitle(a).toLowerCase() === r.toLowerCase());
+    if (!found.length)
+      throw new GroupError(`no actor ${quoted(r)}: give its id (four characters at least) or its name`);
     if (found.length > 1)
       throw new GroupError(
-        `${repr(r)} names several actors: ` +
+        `${quoted(r)} names several actors: ` +
           found
             .slice(0, 6)
             .map(([, a]) => who(a))
@@ -251,7 +254,7 @@ function listing(h: Home): Row {
   const top = [...h.groups.keys()].filter((g) => !(g in h.places));
   for (const g of sortedBy(
     top.filter((x) => !isAlone(x)),
-    (x) => [lower(h.title(x))],
+    (x) => [h.title(x).toLowerCase()],
   )) {
     lines.push(`- ${h.title(g)}` + (h.title(g) !== g ? ` (${g})` : "") + `: ${plural(h.actors(g).length, "actor")}`);
     tree(g, 1);
@@ -385,7 +388,7 @@ export class Manage {
   ): Promise<Row> {
     const g = h.group(ref);
     const [to, fid, isGroup] = h.path(at ? `${into}/${at}` : into);
-    if (isGroup && at) throw new GroupError(`${repr(at)} is a group inside ${h.title(into)}: name a folder`);
+    if (isGroup && at) throw new GroupError(`${quoted(at)} is a group inside ${h.title(into)}: name a folder`);
     const where = h.folderPath(to, fid);
     if (keep) {
       const said = [
@@ -417,24 +420,24 @@ export class Manage {
 
   /** The answer to one `galaxia groups` command (module doc). */
   async manage(body: Row): Promise<Row> {
-    const op = str(body.op) || "list";
+    const op = textOf(body.op) || "list";
     const dry = truthy(body.dry_run);
     const h = await Home.of(this.d);
     if (op === "list") return listing(h);
-    if (op === "show") return show(h, str(body.group));
-    if (op === "folder") return this.folder(h, str(body.path), str(body.to), dry);
-    if (op === "actor") return this.actor(h, str(body.actor), str(body.to), dry);
+    if (op === "show") return show(h, textOf(body.group));
+    if (op === "folder") return this.folder(h, textOf(body.path), textOf(body.to), dry);
+    if (op === "actor") return this.actor(h, textOf(body.actor), textOf(body.to), dry);
     if (op === "merge")
       return this.merge(
         h,
-        str(body.group),
-        str(body.into),
-        truthy(body.folder) ? str(body.folder) : null,
+        textOf(body.group),
+        textOf(body.into),
+        truthy(body.folder) ? textOf(body.folder) : null,
         truthy(body.keep),
         dry,
       );
-    if (op === "rename") return this.rename(h, str(body.group), str(body.title), dry);
-    throw new GroupError(`no command ${repr(op)}: one of list, show, folder, actor, merge, rename`);
+    if (op === "rename") return this.rename(h, textOf(body.group), textOf(body.title), dry);
+    throw new GroupError(`no command ${quoted(op)}: one of list, show, folder, actor, merge, rename`);
   }
 
   /** `manage`, made whole: once something was done, the coordinator agents' scopes set after it and every open page's

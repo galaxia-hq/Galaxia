@@ -29,7 +29,7 @@ import { AppError } from "../../protocols/dispatch.ts";
 import type { Req, Routes } from "../../protocols/http.ts";
 import type { Instance } from "../../protocols/relationships.ts";
 import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
-import { str } from "../../shared/habits.ts";
+import { textOf } from "../../shared/text.ts";
 import type { Access } from "./access.ts";
 import type { Row } from "../agent_calls.ts";
 import type { AppPolicy } from "./placing.ts";
@@ -65,7 +65,7 @@ export class Answers {
   /** {app, gatherer, folder?, args?, channel?, reuse?} (module doc) -> the instance. */
   async open(body: Row): Promise<Row> {
     const [name] = need(body, "app");
-    const group = str(body.gatherer);
+    const group = textOf(body.gatherer);
     const folder = (body.folder as string) || null;
     let i: Instance | null = body.reuse && folder ? await this.reusable(group, name, folder) : null;
     if (i === null)
@@ -97,7 +97,7 @@ export class Answers {
   /** {gatherer, instance}: the instance closed and out of its task; `gatherer` "": the home's own, in no task. */
   async close(body: Row): Promise<void> {
     const [instance] = need(body, "instance");
-    const group = str(body.gatherer);
+    const group = textOf(body.gatherer);
     await this.d.instances.closeInstance(group, instance);
     if (group) this.d.links.closed(group, instance);
   }
@@ -147,7 +147,7 @@ export class Answers {
       throw new AppError("which instance: {id, gatherer}", 400);
     const id = (d as Row).id as string;
     const got = this.d.instances.get(id);
-    if (!got) throw new AppError(`${id}: no such instance of ${app} in ${str((d as Row).gatherer)}`, 404);
+    if (!got) throw new AppError(`${id}: no such instance of ${app} in ${textOf((d as Row).gatherer)}`, 404);
     if (got.app !== app) throw new AppError(`${got.id}: not an instance of ${app}`, 403);
     return got;
   }

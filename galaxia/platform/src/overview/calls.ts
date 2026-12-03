@@ -14,7 +14,7 @@
 // layer's refusal of a call answers by its kind (calls.py's `serve`: not_found 404, refused 403, gone 410, invalid
 // 400, else 502).
 import { AppError, type Answer, type CallContext, Streamed } from "../protocols/dispatch.ts";
-import { str } from "../shared/habits.ts";
+import { textOf } from "../shared/text.ts";
 import type { Change } from "./patch.ts";
 import { quiet } from "./patch.ts";
 import { changesOf, homeOf } from "./topics.ts";
@@ -117,7 +117,7 @@ function watch(home: Overview, c: CallContext, a: Row): Streamed {
 /** The apps found, those broken, and -- `group` named -- its open instances, the agents attached to each, its tasks
  * and when they were read (GET /api/apps: apps/' list, each app's on_task as the user chose it). */
 async function appsList(home: Overview, a: Row): Promise<Row> {
-  const group = str(a.group);
+  const group = textOf(a.group);
   const got = await home.parts.listed(group || null);
   if (!group) return got;
   const now = home.parts.now(); // (taken before the tasks are read: no later than they are)

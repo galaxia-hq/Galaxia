@@ -29,7 +29,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { AgentCalls } from "../../protocols/services.ts";
 import type { Marks } from "../../protocols/relationships.ts";
-import { cut, lower, oneLine, repr, str, strip } from "../../shared/habits.ts";
+import { cut, oneLine, quoted, textOf } from "../../shared/text.ts";
 import { agentError, FolderError } from "../errors.ts";
 import { APP, type GroupTree, type Kept, PLACED } from "./storage.ts";
 import { keyed } from "../../shared/keyed.ts";
@@ -42,7 +42,7 @@ const COORDINATOR = "coordinator";
 
 /** A folder's name as given, its spaces made one and its ends trimmed; FolderError for none, or one with "/". */
 export function folderName(text: unknown): string {
-  const name = strip(cut(oneLine(str(text)), FOLDER_CHARS));
+  const name = cut(oneLine(textOf(text)), FOLDER_CHARS).trim();
   if (!name) throw new FolderError("a folder needs a name");
   if (name.includes("/")) throw new FolderError(`"${name}": folder names can't contain "/"`);
   return name;
@@ -53,7 +53,7 @@ function asId(fid: unknown): number {
   if (typeof fid === "number" && Number.isFinite(fid)) return Math.trunc(fid);
   if (typeof fid === "boolean") return fid ? 1 : 0;
   if (typeof fid === "string" && /^\s*[+-]?\d+(_\d+)*\s*$/.test(fid)) return Number(fid.trim().replace(/_/g, ""));
-  throw new FolderError(`no folder ${repr(fid)}`);
+  throw new FolderError(`no folder ${quoted(fid)}`);
 }
 
 export type Place = { in: string; folder: number | null };
@@ -228,7 +228,7 @@ export class InGroups {
   /** The actors (by the channels they are filed as, or would be) put in `folder` (null: the group's top). FolderError
    * for no such folder. */
   file(group: string, channels: Iterable<unknown>, folder: unknown): void {
-    const named = [...new Set([...channels].map((c) => strip(str(c))))].filter((c) => c);
+    const named = [...new Set([...channels].map((c) => textOf(c).trim()))].filter((c) => c);
     if (!named.length) throw new FolderError("which actors?");
     this.change(group, (db) => {
       if (folder === null || folder === undefined) {
@@ -283,7 +283,7 @@ export class InGroups {
     try {
       want = asId(fid);
     } catch {
-      throw new FolderError(`no folder ${repr(fid)}`);
+      throw new FolderError(`no folder ${quoted(fid)}`);
     }
     if (!tree.folders.some((f) => f.id === want)) throw new FolderError(`no folder ${want} in ${group}`);
     const ids = new Set([want]);
@@ -327,12 +327,19 @@ export class InGroups {
   /** The folder of `group` at the path `where` (its names, whatever their case), null for the top (TOP); FolderError
    * for no such folder. */
   find(group: string, where: string): number | null {
-    if (TOP.includes(lower(strip(String(where || ""))))) return null;
+    if (
+      TOP.includes(
+        String(where || "")
+          .trim()
+          .toLowerCase(),
+      )
+    )
+      return null;
     const tree = this.of(group);
     let parent: number | null = null;
     for (const part of pathNames(where)) {
-      const hit = tree.folders.find((f) => f.parent === parent && lower(f.name) === lower(part));
-      if (!hit) throw new FolderError(`no folder "${trimSlashes(strip(where))}" in ${group}`);
+      const hit = tree.folders.find((f) => f.parent === parent && f.name.toLowerCase() === part.toLowerCase());
+      if (!hit) throw new FolderError(`no folder "${trimSlashes(where.trim())}" in ${group}`);
       parent = hit.id;
     }
     return parent;
@@ -340,11 +347,18 @@ export class InGroups {
 
   /** `find`, the folders of the path that are not there made: the folder's id (null: the top). */
   findOrMake(group: string, where: string): number | null {
-    if (TOP.includes(lower(strip(String(where || ""))))) return null;
+    if (
+      TOP.includes(
+        String(where || "")
+          .trim()
+          .toLowerCase(),
+      )
+    )
+      return null;
     let parent: number | null = null;
     for (const part of pathNames(where)) {
       const tree = this.of(group);
-      const hit = tree.folders.find((f) => f.parent === parent && lower(f.name) === lower(part));
+      const hit = tree.folders.find((f) => f.parent === parent && f.name.toLowerCase() === part.toLowerCase());
       parent = hit ? hit.id : this.make(group, part, parent);
     }
     return parent;
@@ -386,7 +400,7 @@ export function trimSlashes(text: string): string {
 }
 
 export function pathNames(text: string): string[] {
-  return trimSlashes(strip(String(text || "")))
+  return trimSlashes(String(text || "").trim())
     .split("/")
     .map(folderName);
 }

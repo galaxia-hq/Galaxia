@@ -27,7 +27,8 @@ import type {
   Result,
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import { pyStr, repr, truthy } from "../shared/habits.ts";
+import { asText, quoted } from "../shared/text.ts";
+import { truthy } from "../shared/arguments.ts";
 
 export const PROTOCOL = "2025-06-18"; // the version answered to a client that names none
 /** a server's name, where none is given (`handle`): its tools' names, as harnesses show them, carry it -- the apps'
@@ -177,8 +178,8 @@ async function one(message: unknown, served: Served, listings: Listings): Promis
     const given = get(params, "arguments");
     const args = truthy(given) ? given : {};
     if (!served.tools.some((t) => t.name === name) && !(typeof name === "string" && served.unlisted?.(name))) {
-      if (served.unknown) return ok(mid, result(served.unknown(pyStr(name)), true));
-      return error(mid, -32602, `no tool ${repr(name)}`);
+      if (served.unknown) return ok(mid, result(served.unknown(asText(name)), true));
+      return error(mid, -32602, `no tool ${quoted(name)}`);
     }
     if (!isDict(args)) return error(mid, -32602, "arguments: an object, please");
     try {
@@ -188,7 +189,7 @@ async function one(message: unknown, served: Served, listings: Listings): Promis
       return ok(mid, result(`${(err as Error)?.name || "Error"}: ${(err as Error)?.message ?? String(err)}`, true));
     }
   }
-  return error(mid, -32601, `no method ${repr(method)}`);
+  return error(mid, -32601, `no method ${quoted(method)}`);
 }
 
 function ok(mid: RequestId, value: Result): Answer {

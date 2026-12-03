@@ -19,7 +19,8 @@ import type { AgentsParts } from "../protocols/agents.ts";
 import type { Req, Routes } from "../protocols/http.ts";
 import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
 import { AGENT_STATUS, agentError } from "./errors.ts";
-import { pyStr, textOrNone, truthy } from "./values.ts";
+import { asText } from "../shared/text.ts";
+import { textOrNone, truthy } from "../shared/arguments.ts";
 
 type Row = Record<string, unknown>;
 
@@ -27,12 +28,12 @@ type Row = Record<string, unknown>;
  * codex) -> the session. `alone`: an actor on its own from its start, run under `gatherer`. */
 export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
   const spec = {
-    group: truthy(body.gatherer) ? pyStr(body.gatherer) : "",
-    cwd: truthy(body.cwd) ? pyStr(body.cwd) : "",
-    harness: truthy(body.harness) ? pyStr(body.harness) : "claude", // (none named: StartSpec's default)
+    group: truthy(body.gatherer) ? asText(body.gatherer) : "",
+    cwd: truthy(body.cwd) ? asText(body.cwd) : "",
+    harness: truthy(body.harness) ? asText(body.harness) : "claude", // (none named: StartSpec's default)
     model: textOrNone(body, "model"),
     name: null,
-    permission_mode: truthy(body.permission_mode) ? pyStr(body.permission_mode) : "auto",
+    permission_mode: truthy(body.permission_mode) ? asText(body.permission_mode) : "auto",
     driver: "terminal",
     message: null,
     role: null,
@@ -55,7 +56,7 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
  * -> the session. */
 export function coordinator(parts: AgentsParts, body: Row): Promise<Row> {
   const over = truthy(body.over) ? body.over : truthy(body.gatherer) ? body.gatherer : "";
-  return parts.coordinator(pyStr(over), textOrNone(body, "cwd"), textOrNone(body, "harness"));
+  return parts.coordinator(asText(over), textOrNone(body, "cwd"), textOrNone(body, "harness"));
 }
 
 /** A route's body from a call's arguments: each given, under its route's name where it has another (`_set`). */
@@ -117,7 +118,7 @@ export function addRoutes(parts: AgentsParts, routes: Routes, owner: string): vo
     "POST",
     "/api/discard",
     route(async (body) => {
-      await parts.agents.call("discard", { agent: truthy(body.session_id) ? pyStr(body.session_id) : "" });
+      await parts.agents.call("discard", { agent: truthy(body.session_id) ? asText(body.session_id) : "" });
       return {};
     }),
     owner,

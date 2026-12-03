@@ -3,7 +3,7 @@
 // its bytes are served as.
 import fs from "node:fs";
 import { DocError } from "@galaxia/livedocs/room";
-import { lower } from "../shared/habits.ts";
+
 import { MAX_BYTES, resolve } from "./files.ts";
 import { basename, code, mtimeOf, osError } from "./paths.ts";
 
@@ -135,7 +135,7 @@ export function about(file: string, root: string, max = MAX_BYTES): Record<strin
     throw osError(err, real);
   }
   const name = basename(file.replace(/\/+$/, "")) || basename(real);
-  const ext = lower(extOf(name).slice(1));
+  const ext = extOf(name).slice(1).toLowerCase();
   const starts = (magic: number[]) => magic.every((b, i) => head[i] === b);
   let sniffed: string | null = MAGIC.find(([magic]) => starts(magic))?.[1] ?? null;
   if (

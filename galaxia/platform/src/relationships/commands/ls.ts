@@ -1,7 +1,7 @@
 // platform_ls (application_layer/server/folders/actors.py's `tree_text`): what is in one place of the list, as text an
 // agent reads -- the gateway's tool (step 15.8), `galaxia tasks`.
 import { dumps } from "../../shared/http_answers.ts";
-import { repr, strip } from "../../shared/habits.ts";
+import { quoted } from "../../shared/text.ts";
 import { FolderError } from "../errors.ts";
 import { type AppInstance, Asker, CLOSED, type Deps, keptAs } from "./actors.ts";
 import { APP } from "../groups.ts";
@@ -101,7 +101,7 @@ function nameOf(a: Row | undefined): string | null {
 export async function treeText(d: Deps, actor: string, at = ""): Promise<string> {
   const sc = await Asker.of(d, actor);
   const groupsShown = aboveGroups(sc.node) ? sc.tree.reads(sc.node) : [sc.g];
-  const where = strip(at || "");
+  const where = (at || "").trim();
   if ((where === "/" || where === "") && groupsShown.length > 1)
     return ["/ (the groups you coordinate)", ...groupsShown.map((g) => `  ${g}/   group`)].join("\n");
   let g = sc.g;
@@ -110,7 +110,7 @@ export async function treeText(d: Deps, actor: string, at = ""): Promise<string>
     const i = rest.indexOf("/");
     const [first, more] = i < 0 ? [rest, ""] : [rest.slice(0, i), rest.slice(i + 1)];
     if (!groupsShown.includes(first))
-      throw new FolderError(`${where}: no group of yours named ${repr(first)} (${groupsShown.join(", ")})`);
+      throw new FolderError(`${where}: no group of yours named ${quoted(first)} (${groupsShown.join(", ")})`);
     [g, rest] = [first, more];
   }
   const tree = d.inGroups.of(g);

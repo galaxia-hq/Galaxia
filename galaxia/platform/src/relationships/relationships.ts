@@ -25,7 +25,7 @@ import type { AgentCalls, Callbacks } from "../protocols/services.ts";
 import type { AppsHost, Relationships as Offered } from "../protocols/relationships.ts";
 import type { Changes } from "../shared/changes.ts";
 import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
-import { pyStr, str } from "../shared/habits.ts";
+import { asText, textOf } from "../shared/text.ts";
 import type { Store } from "../shared/store.ts";
 import { Access } from "./access/access.ts";
 import { Agents, type Row } from "./agent_calls.ts";
@@ -275,7 +275,7 @@ export class Relationships implements Offered {
 
   /** {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place -> every title. */
   title(body: Row): Record<string, string> {
-    const kept = this.titlesKept.give(str(body.gatherer), str(body.title));
+    const kept = this.titlesKept.give(textOf(body.gatherer), textOf(body.title));
     this.ring();
     return kept;
   }
@@ -290,16 +290,16 @@ export class Relationships implements Offered {
    * tasks), rename {id, to} ("": named by what is in it again). `channels` is `items`, as it was called before apps
    * were items. An app among `items` is put in the task only if that is what adding it to an actor or a task does. */
   async taskChange(body: Row): Promise<Row> {
-    const g = str(body.gatherer);
-    const doing = str(body.do);
+    const g = textOf(body.gatherer);
+    const doing = textOf(body.do);
     const items = "items" in body ? body.items : body.channels;
     if ((doing === "add" || doing === "out") && !Array.isArray(items))
       throw new Mistake("which actors or apps? `items`, a list");
     let got: Row = {};
     const { links, tasksKept } = this;
     if (doing === "add") {
-      const added = (items as unknown[]).map(pyStr);
-      const to = str(body.to);
+      const added = (items as unknown[]).map(asText);
+      const to = textOf(body.to);
       for (const c of [to, ...added])
         if (await links.coordinator(c)) throw new Mistake("the coordinator agent can't be in a task");
       if ((await links.untaskable(g, [to, ...added])).length)
@@ -309,9 +309,9 @@ export class Relationships implements Offered {
         throw new Mistake(`${out.join(", ")} isn't added to a task: the Apps page says what adding it does`);
       const [tid, attached] = await links.change(g, () => tasksKept.add(g, to, added, body.name ?? null));
       got = { task: tid, attached };
-    } else if (doing === "out") await links.change(g, () => tasksKept.takeOut(g, (items as unknown[]).map(pyStr)));
+    } else if (doing === "out") await links.change(g, () => tasksKept.takeOut(g, (items as unknown[]).map(asText)));
     else if (doing === "rename") {
-      tasksKept.rename(g, body.id, str(body.to));
+      tasksKept.rename(g, body.id, textOf(body.to));
       this.ring();
     } else throw new Mistake("do what? One of add, out, rename");
     return { tasks: tasksKept.stored(), now: this.now(), ...got };
@@ -393,7 +393,7 @@ export class Relationships implements Offered {
     routes.add(
       "POST",
       "/api/actors/{op:path}",
-      route((body, req) => this.actors.answer(str(body.actor), req.params.op, body)),
+      route((body, req) => this.actors.answer(textOf(body.actor), req.params.op, body)),
       PART,
     );
     this.application.register(callbacks);

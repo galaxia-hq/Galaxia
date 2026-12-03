@@ -15,13 +15,14 @@
 import type { Answer } from "../protocols/dispatch.ts";
 import type { AgentCalls } from "../protocols/services.ts";
 import { refusals } from "./errors.ts";
-import { pyList, pyStr } from "./values.ts";
+import { listOf } from "../shared/arguments.ts";
+import { asText } from "../shared/text.ts";
 
 type Row = Record<string, unknown>;
 
 /** An optional parameter as AgentAPI takes it: null, not given (left as it is); else its text. */
 function text(a: Row, name: string): string | null {
-  return a[name] === null || a[name] === undefined ? null : pyStr(a[name]);
+  return a[name] === null || a[name] === undefined ? null : asText(a[name]);
 }
 
 export function answers(agents: AgentCalls): Record<string, Answer> {
@@ -31,22 +32,22 @@ export function answers(agents: AgentCalls): Record<string, Answer> {
     /** The Gatherer's model set, as `ag model` sets it -> the settings, and what it runs on (`said`). */
     "config.model": async (_c, a) => {
       const got = (await agents.call("set_model", {
-        model: pyStr(a.model),
+        model: asText(a.model),
         api_base: text(a, "api_base"),
         key_env: text(a, "key_env"),
       })) as Row;
       return { ...(await config()), said: got.said ?? "" };
     },
     "config.defaults": async (_c, a) => {
-      const pollers = a.pollers === null || a.pollers === undefined ? null : pyList(a.pollers).map(pyStr);
+      const pollers = a.pollers === null || a.pollers === undefined ? null : listOf(a.pollers).map(asText);
       return agents.call("set_defaults", {
-        version: pyStr(a.version),
+        version: asText(a.version),
         policy: text(a, "policy"),
         pollers,
         gatherer: text(a, "group"),
       });
     },
-    "config.save": async (_c, a) => agents.call("save_config", { text: pyStr(a.text), version: pyStr(a.version) }),
+    "config.save": async (_c, a) => agents.call("save_config", { text: asText(a.text), version: asText(a.version) }),
   };
   return Object.fromEntries(Object.entries(table).map(([k, fn]) => [k, refusals(fn)]));
 }

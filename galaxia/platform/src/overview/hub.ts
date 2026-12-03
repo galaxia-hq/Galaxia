@@ -18,14 +18,13 @@
 // changes told those listeners nothing (`tell=not follows_log`): here they ring the hub alone, never the bus.
 import type { HomeWatch } from "../protocols/overview.ts";
 import type { Change, Changes } from "../shared/changes.ts";
-import { strip } from "../shared/habits.ts";
 
 const UNSAFE = /[^A-Za-z0-9._-]/g;
 
 /** The gatherer's directory name, as the agent layer names it (a change names the gatherer as it was given): unsafe
  * characters `_`, none "unknown" (galaxia/core/home.py's `group_key`). */
 export function gathererKey(gatherer: string | null | undefined): string {
-  const key = strip(gatherer || "").replace(UNSAFE, "_");
+  const key = (gatherer || "").trim().replace(UNSAFE, "_");
   return key === "" || key === "." || key === ".." ? "unknown" : key;
 }
 

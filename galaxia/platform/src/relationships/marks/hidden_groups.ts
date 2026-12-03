@@ -11,7 +11,7 @@
 // is gone, and so is its choice (DROP).
 import type { Store } from "../../shared/store.ts";
 import { DROP } from "../../shared/store.ts";
-import { isoNow } from "../../shared/habits.ts";
+import { isoNow } from "../../shared/clock.ts";
 import { MarkError } from "../errors.ts";
 import { hasTable, OWNER } from "./saved.ts";
 import { keyed } from "../../shared/keyed.ts";

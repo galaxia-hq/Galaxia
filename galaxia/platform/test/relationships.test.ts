@@ -16,7 +16,10 @@ import { Tree } from "../src/relationships/tree/walk.ts";
 import type { AppsHost, Instance } from "../src/protocols/relationships.ts";
 import { Avatars } from "../src/agents/avatars.ts";
 import { Changes } from "../src/shared/changes.ts";
-import { cmp, isoMicros, oneLine, pyInt, repr, splitlines } from "../src/shared/habits.ts";
+import { compare } from "../src/shared/order.ts";
+import { isoMicros } from "../src/shared/clock.ts";
+import { linesOf, oneLine, quoted } from "../src/shared/text.ts";
+import { whole } from "../src/shared/arguments.ts";
 import { Store } from "../src/shared/store.ts";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gxp-")));
@@ -352,16 +355,16 @@ describe("the marks (relationships/marks/) and the avatars (agents/avatars.ts)",
   });
 });
 
-describe("Python's habits", () => {
-  it("as the Python server wrote them", () => {
-    assert.equal(oneLine("  a   b\x1c\n"), "a b");
-    assert.equal(repr("it's"), `"it's"`);
-    assert.equal(repr(["a", null, true]), "['a', None, True]");
-    assert.equal(pyInt(" 12 "), 12);
-    assert.throws(() => pyInt("x"), /invalid literal for int\(\) with base 10: 'x'/);
-    assert.ok(cmp("\u{1F600}", "￿") > 0, "code points, not UTF-16 units");
+describe("the shared helpers: text, arguments, order, times", () => {
+  it("say and read values plainly", () => {
+    assert.equal(oneLine("  a   b\t\n"), "a b");
+    assert.equal(quoted("it's"), `"it's"`);
+    assert.equal(quoted(["a", null, true]), '["a",null,true]');
+    assert.equal(whole(" 12 "), 12);
+    assert.throws(() => whole("x"), { name: "ValueError", message: 'not a whole number: "x"' });
+    assert.ok(compare("a", "b") < 0 && compare("b", "a") > 0 && compare("a", "a") === 0);
     assert.equal(isoMicros(1_700_000_000_000_000), "2023-11-14T22:13:20+00:00");
     assert.equal(isoMicros(1_700_000_000_000_001), "2023-11-14T22:13:20.000001+00:00");
-    assert.deepEqual(splitlines("a\r\nb\n\nc\n"), ["a", "b", "", "c"]);
+    assert.deepEqual(linesOf("a\r\nb\n\nc\n"), ["a", "b", "", "c"]);
   });
 });

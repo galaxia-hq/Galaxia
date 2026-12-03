@@ -3,7 +3,7 @@
 // did.
 import fs from "node:fs";
 import os from "node:os";
-import { repr } from "../shared/habits.ts";
+import { quoted } from "../shared/text.ts";
 
 // -------------------------------------------------------------------------------- Python's words for an OS error
 
@@ -55,7 +55,7 @@ export function osError(err: unknown, file?: string): Error {
   const errno = Math.abs(e.errno);
   const words = STRERROR[e.code] ?? (e.message.split(", ")[0].split(": ")[1] || e.code);
   const at = file ?? e.path;
-  return new PyOSError(e.code, `[Errno ${errno}] ${words}${at !== undefined ? `: ${repr(at)}` : ""}`);
+  return new PyOSError(e.code, `[Errno ${errno}] ${words}${at !== undefined ? `: ${quoted(at)}` : ""}`);
 }
 
 /** `f()`, its OS error as Python's. */

@@ -32,7 +32,7 @@
 // layer's role record): it is shown the group's work. One above groups -- over a folder of groups, or everything -- is
 // in a group of its own, `self:<channel>`, like an actor on its own, and reads the groups its scope covers: the policy
 // shows it their work, and none of them its.
-import { cmp, sortedStrings } from "../../shared/habits.ts";
+import { compare, sortedStrings } from "../../shared/order.ts";
 import { folderPath, type InGroups, type Place } from "./group_folders.ts";
 import type { GroupsTree, GroupTree } from "./storage.ts";
 import type { OfGroups } from "./folders_of_groups.ts";
@@ -341,7 +341,7 @@ export class Tree {
         ),
       );
     }
-    for (const [c, n] of Object.entries(crews).sort((a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]))) {
+    for (const [c, n] of Object.entries(crews).sort((a, b) => compare(a[0], b[0]) || compare(a[1], b[1]))) {
       // the coordinator agents over the nodes under it, and its own
       if ((c === mine || (n !== node && (this.path(n) ?? []).includes(node))) && !held.has(member[c])) agents.push(c);
     }

@@ -12,7 +12,7 @@
 // A saved actor's process is PUT AWAY once it has been left unused (rest.ts).
 import type { Store } from "../../shared/store.ts";
 import { MOVE } from "../../shared/store.ts";
-import { isoNow } from "../../shared/habits.ts";
+import { isoNow } from "../../shared/clock.ts";
 import { MarkError } from "../errors.ts";
 import type { SavedMarks } from "../../protocols/relationships.ts";
 import { keyed } from "../../shared/keyed.ts";

@@ -32,7 +32,8 @@ import type { AppInstances } from "../protocols/apps.ts";
 import type { AgentCalls } from "../protocols/services.ts";
 import type { AppSeen, AppsHost, Instance, InstanceHooks } from "../protocols/relationships.ts";
 import { AppError } from "../protocols/dispatch.ts";
-import { cut, isoNow, oneLine, strip } from "../shared/habits.ts";
+import { cut, oneLine } from "../shared/text.ts";
+import { isoNow } from "../shared/clock.ts";
 import { has, type Store } from "../shared/store.ts";
 
 export const HOME = ""; // the group of an instance of the home's own
@@ -310,7 +311,7 @@ export class Instances implements AppInstances {
    * shown again (`app_named`) -> it, renamed. Its panels told. */
   async rename(group: string, id: string, name: unknown, by = "user"): Promise<Instance> {
     let i = await this.instance(group, id);
-    const text = strip(cut(oneLine(typeof name === "string" ? name : name ? String(name) : ""), NAME_CHARS));
+    const text = cut(oneLine(typeof name === "string" ? name : name ? String(name) : ""), NAME_CHARS).trim();
     if (text === i.name) return i;
     i = { ...(this.byId.get(i.id) ?? i), name: text };
     this.byId.set(i.id, i);

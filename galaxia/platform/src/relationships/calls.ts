@@ -10,7 +10,8 @@
 //
 // A Mistake (a ValueError's) is the caller's mistake; a FolderError the list's refusal, as AgentAPI's Refused is the
 // agent layer's.
-import { pyInt, pyStr, str, truthy } from "../shared/habits.ts";
+import { truthy, whole } from "../shared/arguments.ts";
+import { asText, textOf } from "../shared/text.ts";
 import type { Marks } from "../protocols/relationships.ts";
 import type { Agents, Row } from "./agent_calls.ts";
 import { Mistake, PartlyDone } from "./errors.ts";
@@ -49,9 +50,9 @@ export class Whole {
 /** A folder's id as the page gives it: a number where it is one (else left as given: refused as no folder). */
 function asId(value: unknown): unknown {
   try {
-    return pyInt(value);
+    return whole(value);
   } catch {
-    return pyStr(value);
+    return asText(value);
   }
 }
 
@@ -124,14 +125,14 @@ export class FolderCalls {
    * group of its own where it is -> {own, ...}. above {gatherer}: a group placed in another's folder merged into that
    * group -> {merged, ...}. alone's `here`: the actor stays in its folder, on its own there. */
   async groupChange(body: Row): Promise<Row> {
-    const g = str(body.gatherer);
-    const to = str(body.to);
-    const doing = str(body.do);
+    const g = textOf(body.gatherer);
+    const to = textOf(body.to);
+    const doing = textOf(body.do);
     const channels = truthy(body.channels) ? body.channels : [];
     if (!Array.isArray(channels)) throw new Mistake("which actors? `channels`, a list");
-    const given = channels.map(pyStr);
-    const folder = body.folder === null || body.folder === undefined || body.folder === "" ? null : pyInt(body.folder);
-    const into = body.into === null || body.into === undefined || body.into === "" ? null : pyInt(body.into);
+    const given = channels.map(asText);
+    const folder = body.folder === null || body.folder === undefined || body.folder === "" ? null : whole(body.folder);
+    const into = body.into === null || body.into === undefined || body.into === "" ? null : whole(body.into);
     const names = this.d.titles.stored();
     const { groups } = this.d;
     if (doing === "plan") return groups.plan(g, to, given, folder);
@@ -141,7 +142,7 @@ export class FolderCalls {
     if ((doing === "own" || doing === "split") && folder === null) throw new Mistake("which folder?");
     return this.made(async () => {
       if (doing === "new") {
-        const made = await groups.make(str(body.name), folder);
+        const made = await groups.make(textOf(body.name), folder);
         return { made, titles: this.d.titles.stored(), gatherer_folders: this.d.ofGroups.stored() };
       }
       if (doing === "merge") {
@@ -149,7 +150,7 @@ export class FolderCalls {
         return { merged, folders: this.d.inGroups.stored(), tasks: this.d.tasks.stored() };
       }
       if (doing === "alone") {
-        const alone = await groups.alone(g, str(body.channel), !!body.here);
+        const alone = await groups.alone(g, textOf(body.channel), !!body.here);
         return {
           alone,
           folders: this.d.inGroups.stored(),
@@ -201,8 +202,8 @@ export class FolderCalls {
    * close {id} (every actor in it closed, its bookmark off, its terminals ended, then it marked closed, with the
    * folders in it: `left`, the actors in it left open, and `saved`, every one saved after), reopen {id}. */
   async folderChange(body: Row): Promise<Row> {
-    const g = str(body.gatherer);
-    const doing = str(body.do);
+    const g = textOf(body.gatherer);
+    const doing = textOf(body.do);
     const parent = optional(body.parent);
     if (!["new", "rename", "move", "delete", "close", "reopen", "file"].includes(doing))
       throw new Mistake("do what? One of new, rename, move, delete, file, close, reopen");
@@ -214,8 +215,8 @@ export class FolderCalls {
     const { inGroups } = this.d;
     await this.made(
       async () => {
-        if (doing === "new") made = inGroups.make(g, str(body.name), parent);
-        else if (doing === "rename") inGroups.rename(g, asId(body.id), str(body.to));
+        if (doing === "new") made = inGroups.make(g, textOf(body.name), parent);
+        else if (doing === "rename") inGroups.rename(g, asId(body.id), textOf(body.to));
         else if (doing === "move") inGroups.move(g, asId(body.id), parent);
         else if (doing === "delete") inGroups.delete(g, asId(body.id));
         else if (doing === "close") {
@@ -230,7 +231,7 @@ export class FolderCalls {
           );
           closing = { left, saved: this.d.marks.saved() };
         } else if (doing === "reopen") inGroups.reopen(g, asId(body.id));
-        else inGroups.file(g, channels.map(pyStr), optional(body.folder));
+        else inGroups.file(g, channels.map(asText), optional(body.folder));
       },
       placing || this.scopedInside(g),
     );
@@ -243,7 +244,7 @@ export class FolderCalls {
    * top), delete {id} (what was in it moved up), file {gatherers, folder?} (gatherers put in a folder; none: at the
    * top), each out of another group's folder it was placed in. */
   async groupsFolderChange(body: Row): Promise<Row> {
-    const doing = str(body.do);
+    const doing = textOf(body.do);
     const parent = optional(body.parent);
     if (!["new", "rename", "move", "delete", "file"].includes(doing))
       throw new Mistake("do what? One of new, rename, move, delete, file");
@@ -252,12 +253,12 @@ export class FolderCalls {
     let made: number | null = null;
     const { ofGroups, groups } = this.d;
     await this.made(async () => {
-      if (doing === "new") made = ofGroups.make(str(body.name), parent);
-      else if (doing === "rename") ofGroups.rename(asId(body.id), str(body.to));
+      if (doing === "new") made = ofGroups.make(textOf(body.name), parent);
+      else if (doing === "rename") ofGroups.rename(asId(body.id), textOf(body.to));
       else if (doing === "move") ofGroups.move(asId(body.id), parent);
       else if (doing === "delete") ofGroups.delete(asId(body.id));
       else {
-        const list = (names as unknown[]).map(pyStr);
+        const list = (names as unknown[]).map(asText);
         ofGroups.file(list, optional(body.folder));
         for (const name of list) if (name in (await groups.places())) await groups.place(name, null); // out of a group's folder too
       }

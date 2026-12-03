@@ -46,7 +46,9 @@ import {
 import type { Instance, ToolResult } from "../protocols/apps.ts";
 import { AppError } from "../protocols/dispatch.ts";
 import type { ToolGatewayParts, Row } from "../protocols/tool_gateway.ts";
-import { lower, pyStr, sortedStrings, str, strip, truthy } from "../shared/habits.ts";
+import { asText, textOf } from "../shared/text.ts";
+import { sortedStrings } from "../shared/order.ts";
+import { truthy } from "../shared/arguments.ts";
 import type { ListedTool } from "./mcp.ts";
 
 /** the MCP server's name: harnesses show its tools as mcp__ag-apps__<app>_<tool> */
@@ -217,7 +219,7 @@ export class AgentTools {
       const m = apps.get(name) as Manifest;
       const firstParty = this.p.firstParty(m);
       if ((SYSTEM_SLOTS as readonly string[]).includes(m.slot) && firstParty) continue; // (the page's own)
-      if (firstParty && !m.tools.length && !strip(m.instructions)) continue;
+      if (firstParty && !m.tools.length && !m.instructions.trim()) continue;
       if (m.executor) continue; // (an executor's tools: its translations', no agent's by name)
       out.push(m);
     }
@@ -295,7 +297,7 @@ export class AgentTools {
     ];
     for (const m of apps)
       if (m.access === GROUP || head) {
-        const about = strip(told(m) || m.description);
+        const about = (told(m) || m.description).trim();
         parts.push(about ? `## ${m.label} (${m.name})\n${about}` : `## ${m.label} (${m.name})`);
       }
     return parts.join("\n\n");
@@ -309,7 +311,7 @@ export class AgentTools {
    * harness takes one. Nothing when no app is installed. (What a harness takes of it -- none of it, for one the agent
    * layer has no rules for -- is the agent layer's to say.) */
   async contributions(s: Row): Promise<Contributions> {
-    const gatherer = str(s.gatherer);
+    const gatherer = textOf(s.gatherer);
     if (!this.origin || !gatherer) return NONE();
     const executor = await this.executor(s);
     if (!this.on().length && executor === null) return NONE();
@@ -330,7 +332,7 @@ export class AgentTools {
       tools: [server],
       hooks,
       instructions: mine
-        .map((m) => strip(told(m)))
+        .map((m) => told(m).trim())
         .filter((t) => t)
         .join("\n\n"),
       pollers: [],
@@ -391,7 +393,7 @@ export class AgentTools {
       channel: String(row.session_id),
       gatherer: String(row.gatherer),
       harness: (row.harness as string | undefined) ?? null,
-      folder: str(row.cwd) || null,
+      folder: textOf(row.cwd) || null,
     };
     return this.p.call(app, inst, tool, own, caller, lead(row));
   }
@@ -399,11 +401,11 @@ export class AgentTools {
   /** One of AG_TOOLS, for the actor of `row`. */
   private async agTool(row: Row, name: string, args: Record<string, unknown>): Promise<ToolResult> {
     if (name === "apps_list") return text(this.appsList());
-    if (name === "apps_help") return text(this.appsHelp(str(args.app)));
+    if (name === "apps_help") return text(this.appsHelp(textOf(args.app)));
     if (name === "apps_mine") return text(await this.appsMine(row));
     if (name === "platform_ls") {
       try {
-        return text(await this.p.treeText(actorOf(row), str(args.path)));
+        return text(await this.p.treeText(actorOf(row), textOf(args.path)));
       } catch (err) {
         // (the list's refusal -- a ValueError's -- or the agent layer's: the tool's refusal)
         const e = err as { name?: string; kind?: unknown; message?: string };
@@ -412,8 +414,8 @@ export class AgentTools {
         throw err;
       }
     }
-    const app = strip(str(args.app));
-    let tool = strip(str(args.tool));
+    const app = textOf(args.app).trim();
+    let tool = textOf(args.tool).trim();
     if (!app || !tool) throw new AppError("apps_call: `app` and `tool` (apps_help lists an app's tools)");
     if (!tool.startsWith(app + "_")) tool = toolName(app, tool);
     const said = args.arguments;
@@ -421,7 +423,7 @@ export class AgentTools {
     let given: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(args)) if (!["app", "tool", "arguments", "instance"].includes(k)) given[k] = v;
     given = { ...given, ...inner };
-    if (truthy(args.instance)) given = { ...given, [INSTANCE_ARG]: pyStr(args.instance) };
+    if (truthy(args.instance)) given = { ...given, [INSTANCE_ARG]: asText(args.instance) };
     const [a, t, inst, own] = await this.resolve(row, tool, given);
     return this.callApp(row, a, t, inst, own);
   }
@@ -441,7 +443,7 @@ export class AgentTools {
   }
 
   appsHelp(name: string): string {
-    const m = this.on().find((x) => x.name === name || lower(x.label) === lower(name));
+    const m = this.on().find((x) => x.name === name || x.label.toLowerCase() === name.toLowerCase());
     if (m === undefined)
       throw new AppError(
         `${name || "(none)"}: no such app installed (${
@@ -455,7 +457,7 @@ export class AgentTools {
       description: t.description,
       arguments: t.input_schema,
     }));
-    const about = strip(told(m) || m.description);
+    const about = (told(m) || m.description).trim();
     return (
       `# ${m.label} (${m.name})\nUsed by ${WHO[m.access]}.\n\n${about}\n\n## Tools\n` +
       JSON.stringify(tools, null, 1) +

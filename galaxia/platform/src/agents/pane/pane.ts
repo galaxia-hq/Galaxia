@@ -50,19 +50,19 @@ import { agentError, notFound, refusals } from "../errors.ts";
 import { guessType, saveUpload } from "../uploads.ts";
 import { Views } from "./views.ts";
 import {
-  intOr,
-  intOrNone,
-  number,
+  bytesOf,
+  decimal,
+  listOf,
+  numberOr,
+  objectOf,
   optional,
-  pyBytes,
-  pyDict,
-  pyFloat,
-  pyInt,
-  pyList,
-  pyStr,
   textOrNone,
   truthy,
-} from "../values.ts";
+  whole,
+  wholeOr,
+  wholeOrNone,
+} from "../../shared/arguments.ts";
+import { asText } from "../../shared/text.ts";
 
 type Row = Record<string, unknown>;
 
@@ -80,7 +80,7 @@ export function isChat(c: CallContext): boolean {
   return truthy(caps?.chat) && c.who.firstParty;
 }
 
-const channelOf = (a: Row): string => pyStr(a.channel);
+const channelOf = (a: Row): string => asText(a.channel);
 
 export class Pane {
   readonly parts: AgentsParts;
@@ -99,19 +99,19 @@ export class Pane {
   /** The group of the agent (or the read) a call names: its `group`; else its session's (one started from the
    * platform); else the instance's -- with none (the compositor's call), refused (400): name its group. */
   async groupOf(c: { instance: Bound | null }, a: Row): Promise<string> {
-    if (truthy(a.group)) return pyStr(a.group);
+    if (truthy(a.group)) return asText(a.group);
     const channel = a.channel;
     if (truthy(channel)) {
       try {
-        const got = ((await this.agents.call("session", { agent: pyStr(channel) })) as Row).gatherer;
-        if (truthy(got)) return pyStr(got);
+        const got = ((await this.agents.call("session", { agent: asText(channel) })) as Row).gatherer;
+        if (truthy(got)) return asText(got);
       } catch (err) {
         if (!agentError(err)) throw err;
       }
     }
     if (c.instance === null)
       throw new AppError(
-        `${truthy(channel) ? pyStr(channel) : "its group"}: no session of the platform's, and no group named`,
+        `${truthy(channel) ? asText(channel) : "its group"}: no session of the platform's, and no group named`,
         400,
       );
     return c.instance.gatherer;
@@ -131,7 +131,7 @@ export class Pane {
   private async terminalOf(channel: string): Promise<string> {
     const row = await this.session(channel);
     if (row === null) throw new AppError(`${channel}: no terminal of the platform's`, 404);
-    return pyStr(row.session_id);
+    return asText(row.session_id);
   }
 
   // ---------------------------------------------------------------- Chat
@@ -142,7 +142,7 @@ export class Pane {
    * it (busy: try again). */
   async send(c: CallContext, a: Row): Promise<Row> {
     const channel = channelOf(a);
-    const text = pyStr(a.text);
+    const text = asText(a.text);
     const group = (await this.session(channel)) !== null ? null : await this.groupOf(c, a);
     let sent: Row;
     try {
@@ -151,8 +151,8 @@ export class Pane {
         text,
         cid: textOrNone(a, "cid"),
         group,
-        cols: intOr(a, "cols", 120),
-        rows: intOr(a, "rows", 32),
+        cols: wholeOr(a, "cols", 120),
+        rows: wholeOr(a, "rows", 32),
         fullscreen: truthy(a.fullscreen),
       })) as Row;
     } catch (err) {
@@ -167,8 +167,8 @@ export class Pane {
   /** A file pasted into a message, kept in the home for its agent to read -> {path}. Its media type `type`, else
    * guessed from `name`. */
   upload(_c: CallContext, a: Row): Row {
-    const kind = (truthy(a.type) ? pyStr(a.type) : "") || guessType(truthy(a.name) ? pyStr(a.name) : "") || "";
-    const data = pyBytes(a.data);
+    const kind = (truthy(a.type) ? asText(a.type) : "") || guessType(truthy(a.name) ? asText(a.name) : "") || "";
+    const data = bytesOf(a.data);
     try {
       return saveUpload(this.parts.uploads, kind, data);
     } catch (err) {
@@ -185,12 +185,12 @@ export class Pane {
    * code} once its process ends ({exit: null, none: true}: it had none). */
   async terminal(c: CallContext, a: Row): Promise<Streamed> {
     const channel = channelOf(a);
-    const cols = pyInt(a.cols);
-    const rows = pyInt(a.rows);
+    const cols = whole(a.cols);
+    const rows = whole(a.rows);
     let sid: string;
     if (truthy(a.open)) {
       const group = (await this.session(channel)) !== null ? null : await this.groupOf(c, a);
-      sid = pyStr(
+      sid = asText(
         await this.agents.call("open_terminal", {
           agent: channel,
           cols,
@@ -201,7 +201,7 @@ export class Pane {
       );
     } else {
       const row = await this.session(channel);
-      sid = row !== null ? pyStr(row.session_id) : channel;
+      sid = row !== null ? asText(row.session_id) : channel;
       if (row !== null && truthy(row.terminal) && cols > 0 && rows > 0)
         await this.agents.call("resize", { terminal: sid, cols, rows }); // one opened elsewhere: at the size drawn here
     }
@@ -226,13 +226,13 @@ export class Pane {
   /** What was typed in the agent's terminal, as typed (AgentAPI's type). */
   async type(_c: CallContext, a: Row): Promise<null> {
     const terminal = await this.terminalOf(channelOf(a));
-    await this.agents.call("type", { terminal, data: pyBytes(a.data).toString("base64") });
+    await this.agents.call("type", { terminal, data: bytesOf(a.data).toString("base64") });
     return null;
   }
 
   async resize(_c: CallContext, a: Row): Promise<null> {
     const terminal = await this.terminalOf(channelOf(a));
-    await this.agents.call("resize", { terminal, cols: pyInt(a.cols), rows: pyInt(a.rows) });
+    await this.agents.call("resize", { terminal, cols: whole(a.cols), rows: whole(a.rows) });
     return null;
   }
 
@@ -240,8 +240,8 @@ export class Pane {
 
   /** The image call `call`'s result holds, as stored in event `row`: {type, data}. */
   async image(c: CallContext, a: Row): Promise<Row> {
-    const row = pyInt(a.row);
-    const call = pyStr(a.call);
+    const row = whole(a.row);
+    const call = asText(a.call);
     const group = await this.groupOf(c, a);
     const [mediaType, body] = (await this.agents.call("image", { row, call_id: call, group })) as [string, string];
     return { type: mediaType, data: Buffer.from(body ?? "", "base64") };
@@ -256,8 +256,8 @@ export class Pane {
     const group = (await this.session(channel)) !== null ? null : await this.groupOf(c, a);
     await this.agents.call("open_terminal", {
       agent: channel,
-      cols: intOr(a, "cols", 120),
-      rows: intOr(a, "rows", 32),
+      cols: wholeOr(a, "cols", 120),
+      rows: wholeOr(a, "rows", 32),
       fullscreen: truthy(a.fullscreen),
       group,
     });
@@ -267,7 +267,7 @@ export class Pane {
   /** The reader's name for the agent ("": none) (AgentAPI's rename) -> {name, store, error, terminal}. */
   async rename(c: CallContext, a: Row): Promise<Row> {
     const channel = channelOf(a);
-    const name = pyStr(a.name);
+    const name = asText(a.name);
     const group = await this.groupOf(c, a);
     const got = (await this.agents.call("rename", {
       agent: channel,
@@ -286,28 +286,28 @@ export class Pane {
     const group = await this.groupOf(c, a);
     const job = await this.agents.call("complete", {
       group,
-      prompt: pyStr(a.prompt),
-      instruction: pyStr(a.instruction),
-      purpose: truthy(a.purpose) ? pyStr(a.purpose) : "complete",
+      prompt: asText(a.prompt),
+      instruction: asText(a.instruction),
+      purpose: truthy(a.purpose) ? asText(a.purpose) : "complete",
       agent: optional(a, "channel"),
     });
     return this.agents.call("job", { job_id: job, wait: 0 });
   }
 
   async job(_c: CallContext, a: Row): Promise<unknown> {
-    const job = pyStr(a.job);
-    const wait = Math.max(0.0, Math.min(pyFloat(truthy(a.wait) ? a.wait : 0), JOB_WAIT));
+    const job = asText(a.job);
+    const wait = Math.max(0.0, Math.min(decimal(truthy(a.wait) ? a.wait : 0), JOB_WAIT));
     return this.agents.call("job", { job_id: job, wait }, { timeoutMs: (wait + 30) * 1000 });
   }
 
   async save(_c: CallContext, a: Row): Promise<unknown> {
-    const named = truthy(a.harness) ? { harness: pyStr(a.harness) } : {}; // (none named: AgentAPI's default)
+    const named = truthy(a.harness) ? { harness: asText(a.harness) } : {}; // (none named: AgentAPI's default)
     return this.agents.call("save_for_harness", {
-      kind: pyStr(a.kind),
-      made: pyDict(a.made),
-      target: pyStr(a.target),
-      directory: truthy(a.directory) ? pyStr(a.directory) : "",
-      version: truthy(a.version) ? pyStr(a.version) : "",
+      kind: asText(a.kind),
+      made: objectOf(a.made),
+      target: asText(a.target),
+      directory: truthy(a.directory) ? asText(a.directory) : "",
+      version: truthy(a.version) ? asText(a.version) : "",
       ...named,
     });
   }
@@ -330,15 +330,15 @@ export class Pane {
       group,
       after,
       before,
-      types: a.types !== null && a.types !== undefined ? pyList(a.types).map(pyStr) : null,
-      skip: a.skip !== null && a.skip !== undefined ? pyList(a.skip).map(pyStr) : null,
+      types: a.types !== null && a.types !== undefined ? listOf(a.types).map(asText) : null,
+      skip: a.skip !== null && a.skip !== undefined ? listOf(a.skip).map(asText) : null,
       turns,
-      limit: intOr(a, "limit", EVENTS_LIMIT),
-      preview: preview === null || preview === undefined ? PREVIEW : Math.max(0, pyInt(preview)) || null,
+      limit: wholeOr(a, "limit", EVENTS_LIMIT),
+      preview: preview === null || preview === undefined ? PREVIEW : Math.max(0, whole(preview)) || null,
       stored: truthy(a.stored),
       reads_after: readsAfter,
-      cwd: a.cwd !== null && a.cwd !== undefined ? pyStr(a.cwd) : null,
-      calls: a.calls !== null && a.calls !== undefined ? pyList(a.calls).map(pyStr) : null,
+      cwd: a.cwd !== null && a.cwd !== undefined ? asText(a.cwd) : null,
+      calls: a.calls !== null && a.calls !== undefined ? listOf(a.calls).map(asText) : null,
     })) as Row;
   }
 
@@ -350,18 +350,18 @@ export class Pane {
       a,
       channel,
       group,
-      intOr(a, "after", 0),
-      intOrNone(a, "turns"),
-      intOrNone(a, "reads_after"),
-      intOrNone(a, "before"),
+      wholeOr(a, "after", 0),
+      wholeOrNone(a, "turns"),
+      wholeOrNone(a, "reads_after"),
+      wholeOrNone(a, "before"),
     );
   }
 
   /** One body of an event, whole (AgentAPI's `event_body`): {value}. */
   async eventBody(c: CallContext, a: Row): Promise<Row> {
     const channel = channelOf(a);
-    const row = pyInt(a.row);
-    const path = pyList(a.path);
+    const row = whole(a.row);
+    const path = listOf(a.path);
     const group = await this.groupOf(c, a);
     return { value: await this.agents.call("event_body", { agent: channel, row, path, group }) };
   }
@@ -387,12 +387,12 @@ export class Pane {
       "agents.image": (c, a) => this.image(c, a),
       "agents.history": async (c, a) => {
         const channel = channelOf(a);
-        const first = pyInt(a.first);
+        const first = whole(a.first);
         const last = a.last ?? null;
         return ag.call("agent_history", { agent: channel, first_row: first, last_row: last, group: await g(c, a) });
       },
       "agents.context": async (c, a) => {
-        const read = pyInt(a.read);
+        const read = whole(a.read);
         return ag.call("read", { read_id: read, group: await g(c, a) });
       },
       "agents.rename": (c, a) => this.rename(c, a),
@@ -409,27 +409,27 @@ export class Pane {
         ag.call("group_events", {
           group: await g(c, a),
           agent: a.channel ?? null,
-          after: intOr(a, "after", 0),
-          limit: number(a, "limit", 5000),
-          preview: number(a, "preview", 300),
+          after: wholeOr(a, "after", 0),
+          limit: numberOr(a, "limit", 5000),
+          preview: numberOr(a, "preview", 300),
         }),
       "agents.tasks": async (c, a) => ag.call("tasks", { group: await g(c, a), agent: a.channel ?? null }),
       "agents.find": async (c, a) => {
         const group = await g(c, a);
         return ag.call("find", {
           group,
-          query: pyStr(a.q),
+          query: asText(a.q),
           agent: a.channel ?? null,
-          around: number(a, "around", 90),
-          limit: number(a, "limit", 2000),
+          around: numberOr(a, "around", 90),
+          limit: numberOr(a, "limit", 2000),
         });
       },
-      "agents.picked_events": async (c, a) => ag.call("picked_events", { group: await g(c, a), rows: pyList(a.rows) }),
+      "agents.picked_events": async (c, a) => ag.call("picked_events", { group: await g(c, a), rows: listOf(a.rows) }),
       "agents.stored_events": async (c, a) => ({
-        events: await ag.call("stored_events", { group: await g(c, a), rows: pyList(a.rows) }),
+        events: await ag.call("stored_events", { group: await g(c, a), rows: listOf(a.rows) }),
       }),
       "agents.event_parts": async (c, a) => {
-        const row = pyInt(a.row);
+        const row = whole(a.row);
         return ag.call("event_parts", { row, group: await g(c, a) });
       },
       "history.build": async (c, a) => {
@@ -439,7 +439,7 @@ export class Pane {
       "history.complete": (c, a) => this.complete(c, a),
       "history.job": (c, a) => this.job(c, a),
       "history.stop": async (_c, a) => {
-        await ag.call("stop_job", { job_id: pyStr(a.job) });
+        await ag.call("stop_job", { job_id: asText(a.job) });
         return null;
       },
       "history.save": (c, a) => this.save(c, a),

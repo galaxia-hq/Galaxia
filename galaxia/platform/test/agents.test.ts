@@ -15,7 +15,7 @@ import { asking, Calls, failing, stateOf } from "../src/agents/calls.ts";
 import { refusals } from "../src/agents/errors.ts";
 import { Pane } from "../src/agents/pane/pane.ts";
 import { guessType, saveUpload } from "../src/agents/uploads.ts";
-import { pyBytes, pyFloat } from "../src/agents/values.ts";
+import { bytesOf, decimal } from "../src/shared/arguments.ts";
 import { recordNow } from "../src/agents/pane/views.ts";
 import type { AgentsParts } from "../src/protocols/agents.ts";
 import { AppError, type Bound, type CallContext, type Streamed } from "../src/protocols/dispatch.ts";
@@ -421,15 +421,14 @@ describe("the public agents.* calls", () => {
   });
 });
 
-describe("an argument read as Python reads it", () => {
-  it("float() and bytes()", () => {
-    assert.equal(pyFloat("2.5"), 2.5);
-    assert.equal(pyFloat(true), 1);
-    assert.throws(() => pyFloat("x"), { message: "could not convert string to float: 'x'" });
-    assert.deepEqual([...pyBytes([1, 2])], [1, 2]);
-    assert.deepEqual([...pyBytes(2)], [0, 0]);
-    assert.throws(() => pyBytes("x"), { name: "TypeError", message: "string argument without an encoding" });
-    assert.throws(() => pyBytes([300]), { name: "ValueError" });
+describe("an argument read", () => {
+  it("a number and bytes: what is not one refused, a caller's mistake", () => {
+    assert.equal(decimal("2.5"), 2.5);
+    assert.equal(decimal(true), 1);
+    assert.throws(() => decimal("x"), { name: "ValueError", message: 'not a number: "x"' });
+    assert.deepEqual([...bytesOf([1, 2])], [1, 2]);
+    assert.throws(() => bytesOf("x"), { name: "ValueError", message: 'not bytes: "x"' });
+    assert.throws(() => bytesOf([300]), { name: "ValueError" });
   });
 });
 

@@ -28,7 +28,8 @@ import path from "node:path";
 import { parse as parseToml } from "smol-toml";
 import type { Store } from "../shared/store.ts";
 import { has as hasTable, MOVE } from "../shared/store.ts";
-import { cmp, cmpKeys, isoMicros, nowMicros, strip } from "../shared/habits.ts";
+import { compare, compareKeys } from "../shared/order.ts";
+import { isoMicros, nowMicros } from "../shared/clock.ts";
 import type { AvatarsOffered } from "../protocols/agents.ts";
 
 /** the part that keeps the table (DESIGN.md, step 15, section 2, rule 4) */
@@ -110,10 +111,10 @@ export class Avatars implements AvatarsOffered {
   /** {"<kind>/<name>": its hue}, every picture in DIR. One whose root names no hue is a hue of its own. */
   pictures(): Map<string, string> {
     const found = new Map<string, string>();
-    for (const kind of folder(this.dir) ? fs.readdirSync(this.dir).sort(cmp) : []) {
+    for (const kind of folder(this.dir) ? fs.readdirSync(this.dir).sort(compare) : []) {
       const at = path.join(this.dir, kind);
       if (!folder(at) || kind === ROLE_KIND) continue;
-      for (const entry of fs.readdirSync(at).sort(cmp)) {
+      for (const entry of fs.readdirSync(at).sort(compare)) {
         const name = `${kind}/${entry.slice(0, -4)}`;
         if (!entry.endsWith(".svg") || !NAME.test(name)) continue;
         found.set(name, this.readPicture(path.join(at, entry), name)[1]);
@@ -154,7 +155,7 @@ export class Avatars implements AvatarsOffered {
       table = {};
       for (const [k, v] of Object.entries(got))
         if (Array.isArray(v))
-          table[k] = v.filter((t): t is string => typeof t === "string" && strip(t) !== "").map((t) => strip(t));
+          table[k] = v.filter((t): t is string => typeof t === "string" && t.trim() !== "").map((t) => t.trim());
     } catch (e) {
       process.stderr.write(`galaxia: ${p} does not read (${(e as Error).message}); its lines as they last read\n`);
       table = was ? was[1] : {};
@@ -325,7 +326,7 @@ export class Avatars implements AvatarsOffered {
         let best: unknown[] | null = null;
         for (const n of pool.keys()) {
           const k = [taken.has(pool.get(n)), held.has(n), last.get(n) ?? "", Avatars.order(n)];
-          if (best === null || cmpKeys(k, best) < 0) {
+          if (best === null || compareKeys(k, best) < 0) {
             best = k;
             pick = n;
           }

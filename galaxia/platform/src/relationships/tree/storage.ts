@@ -31,7 +31,8 @@
 // merge, makes them the other group's, under a folder of their own, as it made the records.
 import { DatabaseSync } from "node:sqlite";
 import { DROP, has, type Store } from "../../shared/store.ts";
-import { cmp, isoUtc, lower, sortedBy } from "../../shared/habits.ts";
+import { compare, sortedBy } from "../../shared/order.ts";
+import { isoUtc } from "../../shared/clock.ts";
 import { FolderError } from "../errors.ts";
 import { keyed } from "../../shared/keyed.ts";
 
@@ -245,7 +246,7 @@ export class Kept {
           "INSERT INTO folders_changed (group_name, at) VALUES (?, ?) " +
             "ON CONFLICT (group_name) DO UPDATE SET at = max(at, excluded.at)",
         );
-        for (const g of [...touched].sort(cmp)) if (g) put.run(g, now);
+        for (const g of [...touched].sort(compare)) if (g) put.run(g, now);
       });
     } catch (err) {
       if (err instanceof FolderError) throw err;
@@ -312,7 +313,11 @@ export class Kept {
   inGroups(): Record<string, GroupTree> {
     const r = this.records();
     const found: Record<string, GroupTree> = keyed();
-    const folders = sortedBy(r.folders.values(), (f) => [String(f.group), lower(String(f.name)), String(f.name)]);
+    const folders = sortedBy(r.folders.values(), (f) => [
+      String(f.group),
+      String(f.name).toLowerCase(),
+      String(f.name),
+    ]);
     for (const f of folders)
       (found[String(f.group)] ??= { folders: [], filed: keyed() }).folders.push({
         id: f.id,

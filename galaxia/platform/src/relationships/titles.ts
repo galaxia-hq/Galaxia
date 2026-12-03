@@ -8,7 +8,8 @@
 // Only what the page shows: the gatherer itself, its directory and its actors keep its name. A group merged into
 // another is gone: the other keeps its own name (DROP).
 import { DROP, has, type Store } from "../shared/store.ts";
-import { cut, isoNow, oneLine, strip } from "../shared/habits.ts";
+import { cut, oneLine } from "../shared/text.ts";
+import { isoNow } from "../shared/clock.ts";
 import { Mistake } from "./errors.ts";
 import { keyed } from "../shared/keyed.ts";
 
@@ -45,7 +46,7 @@ export class Titles {
   /** `title` (one line, its spaces single; "" takes it back) for `gatherer`: every title, after. */
   give(gatherer: string, title: string): Record<string, string> {
     if (!gatherer) throw new Mistake("which gatherer?");
-    const named = strip(cut(oneLine(title || ""), TITLE_CHARS));
+    const named = cut(oneLine(title || ""), TITLE_CHARS).trim();
     this.store.transaction(OWNER, ["titles"], (db) => {
       if (named && named !== gatherer)
         db.prepare(

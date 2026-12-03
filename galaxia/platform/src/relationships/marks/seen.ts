@@ -12,7 +12,7 @@
 // platform on this home has kept a look, and the page takes every actor as seen.
 import type { Store } from "../../shared/store.ts";
 import { MOVE } from "../../shared/store.ts";
-import { isoNow } from "../../shared/habits.ts";
+import { isoNow } from "../../shared/clock.ts";
 import { MarkError } from "../errors.ts";
 import { hasTable, OWNER } from "./saved.ts";
 import { keyed } from "../../shared/keyed.ts";

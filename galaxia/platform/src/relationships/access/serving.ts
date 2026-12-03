@@ -16,7 +16,9 @@ import path from "node:path";
 import { INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
 import type { Instance } from "../../protocols/apps.ts";
 import { AppError } from "../../protocols/dispatch.ts";
-import { pyStr, sortedStrings, str, truthy } from "../../shared/habits.ts";
+import { asText, textOf } from "../../shared/text.ts";
+import { sortedStrings } from "../../shared/order.ts";
+import { truthy } from "../../shared/arguments.ts";
 import type { Host } from "../apps_seen.ts";
 import { appOf, type GroupTasks } from "../tasks.ts";
 import { channelsOf, GROUP, GROUP_WHY, lead } from "./access.ts";
@@ -163,7 +165,7 @@ export class Serving {
     const mine = await this.p.usable(row, app);
     if (truthy(named)) {
       const inst = mine.find(([i]) => i.id === named)?.[0];
-      if (inst === undefined) throw new AppError(await this.notYours(row, m, pyStr(named), mine), 403);
+      if (inst === undefined) throw new AppError(await this.notYours(row, m, asText(named), mine), 403);
       return [app, tool, inst, args];
     }
     const through = mine.filter(([, w]) => w !== GROUP_WHY).map(([i]) => i);
@@ -177,7 +179,7 @@ export class Serving {
           ")",
       );
     if (head)
-      return [app, tool, await this.p.open(app, gatherer, str(row.cwd) || null, {}, String(row.session_id)), args];
+      return [app, tool, await this.p.open(app, gatherer, textOf(row.cwd) || null, {}, String(row.session_id)), args];
     throw new AppError(await this.noneYours(gatherer, m), 403);
   }
 
@@ -188,7 +190,7 @@ export class Serving {
    * it may use, every one of the group's), before a new one is opened there. */
   private async groupS(row: Row, m: Manifest, mine: [Instance, string][]): Promise<Instance> {
     const gatherer = String(row.gatherer);
-    const folder = str(row.cwd) || null;
+    const folder = textOf(row.cwd) || null;
     if (m.instances === "many") {
       const kept = (await this.p.reusable(gatherer, m.name, folder)) ?? (mine.length === 1 ? mine[0][0] : null);
       if (kept !== null) return kept;

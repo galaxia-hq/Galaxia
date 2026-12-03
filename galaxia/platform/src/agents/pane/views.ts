@@ -14,7 +14,8 @@ import type { HomeWatch } from "../../protocols/overview.ts";
 import { detailOf, signature } from "./details.ts";
 import { notFound, words } from "../errors.ts";
 import type { Pane } from "./pane.ts";
-import { intOr, intOrNone, pyFloat, pyList, pyStr, truthy } from "../values.ts";
+import { decimal, listOf, truthy, wholeOr, wholeOrNone } from "../../shared/arguments.ts";
+import { asText } from "../../shared/text.ts";
 
 type Row = Record<string, unknown>;
 
@@ -62,7 +63,7 @@ export class Views {
    * {actor} (the agent as the home lists it: `listed`) and {harnesses} at once and each time the home does, or time
    * alone changes it (Running, Idle), looked at every KEEPALIVE. Refused asking neither. */
   async view(c: CallContext, a: Row): Promise<Streamed> {
-    const channel = pyStr(a.channel);
+    const channel = asText(a.channel);
     const group = await this.pane.groupOf(c, a);
     const detail = truthy(a.detail);
     const actor = truthy(a.actor);
@@ -146,7 +147,7 @@ export class Views {
    * events or reads, or whose withdrawn events changed. A page `remade` (its database made again) is sent, then the
    * agent's events read again from the start. */
   async watchEvents(c: CallContext, a: Row): Promise<Streamed> {
-    const channel = pyStr(a.channel);
+    const channel = asText(a.channel);
     const group = await this.pane.groupOf(c, a);
     return this.watched(c, group, channel, (watch, cancelled) => this.eventItems(watch, cancelled, a, group, channel));
   }
@@ -158,9 +159,9 @@ export class Views {
     group: string,
     channel: string,
   ): AsyncGenerator<Row> {
-    let after = intOr(a, "after", 0);
-    let turns = intOrNone(a, "turns");
-    let readsAfter = intOrNone(a, "reads_after");
+    let after = wholeOr(a, "after", 0);
+    let turns = wholeOrNone(a, "turns");
+    let readsAfter = wholeOrNone(a, "reads_after");
     let withdrawn: unknown = null;
     let first = true;
     while (!cancelled()) {
@@ -217,7 +218,7 @@ export class Views {
   /** What is the agent's own now and not an event (module doc): items {now} at once, and each time it changes -- the
    * home changed, or time alone changed it (looked at every KEEPALIVE). */
   async now(c: CallContext, a: Row): Promise<Streamed> {
-    const channel = pyStr(a.channel);
+    const channel = asText(a.channel);
     const group = await this.pane.groupOf(c, a);
     return this.watched(c, group, channel, (watch, cancelled) => this.nowItems(watch, cancelled, group, channel));
   }
@@ -262,12 +263,12 @@ const get = (o: Row, k: string): unknown => o[k] ?? null;
 export function recordNow(group: string, record: Row): Row {
   const state = (truthy(record.state) ? record.state : {}) as Row;
   const s = (truthy(record.session) ? record.session : {}) as Row;
-  const status = truthy(record.status) ? pyStr(record.status) : "idle";
+  const status = truthy(record.status) ? asText(record.status) : "idle";
   return {
-    agent: pyStr(record.channel),
+    agent: asText(record.channel),
     group,
     status,
-    code: truthy(state.code) ? pyStr(state.code) : (CODES[status] ?? "idle"),
+    code: truthy(state.code) ? asText(state.code) : (CODES[status] ?? "idle"),
     turn_over: truthy("turn_over" in record ? record.turn_over : true),
     running: truthy(record.running),
     stopped: get(record, "stopped"),
@@ -276,11 +277,11 @@ export function recordNow(group: string, record: Row): Row {
     stop: get(state, "stop"),
     failing: get(record, "failing"),
     asking: get(record, "asking"),
-    background: truthy(record.background) ? pyList(record.background) : [],
+    background: truthy(record.background) ? listOf(record.background) : [],
     taken_back: get(record, "taken_back"),
-    queued: truthy(s.queued) ? pyList(s.queued).map(pyStr) : [],
-    sent: truthy(s.sent) ? pyList(s.sent) : [],
-    ended: truthy(s.ended) ? pyFloat(s.ended) : 0.0,
+    queued: truthy(s.queued) ? listOf(s.queued).map(asText) : [],
+    sent: truthy(s.sent) ? listOf(s.sent) : [],
+    ended: truthy(s.ended) ? decimal(s.ended) : 0.0,
     terminal: {
       open: truthy(s.terminal),
       shown: get(s, "shown"),

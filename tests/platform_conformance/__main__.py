@@ -1,13 +1,15 @@
 """`python -m platform_conformance` (from tests/, PYTHONPATH the repository): the conformance suite's scenarios run
-against a platform and compared with what was recorded -- or, --record, recorded anew (the Python server's answers:
-for a change of behaviour that is meant, the recording's diff read before it is committed).
+against a platform and compared with what was recorded -- or, --record, recorded anew (the TypeScript platform's
+answers since step 15b's step 3: for a change of behaviour that is meant, the recording's diff read before it is
+committed).
 
     --platform python|ts    the server under test (default: GALAXIA_TEST_PLATFORM, else python)
     --part P                only that part (front, gate, link, apps, places, reader, home, agents, docs, gateway,
                             installer); again for more
     --scenario S            only that scenario's result of the part(s) (every scenario is run: a scenario sees the
                             platform as those before it left it)
-    --record                what is seen written to recorded/<part>.json (the Python server alone)
+    --record                what is seen written to recorded/<part>.json (since step 15b's step 3, the TypeScript
+                            platform's: the Python server's answers are no longer the reference)
     --list                  the parts' scenarios, each with the first line of what it holds
 
 Exit 0: every part's scenarios saw what was recorded; 1: a difference (each said); 2: not run (the server not built).
@@ -41,9 +43,6 @@ def main(argv=None) -> int:
     why = platform_named(a.platform)
     if why:
         print(why, file=sys.stderr)
-        return 2
-    if a.record and a.platform != "python":
-        print("--record: the Python server's answers alone are recorded", file=sys.stderr)
         return 2
     failed = 0
     for part in parts:

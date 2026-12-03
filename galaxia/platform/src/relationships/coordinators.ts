@@ -16,7 +16,7 @@
 //                                     once, then kept as they are set); one whose node is gone (its folder deleted)
 //                                     closed, once a platform's run -- it is over nothing now, and no message goes to it
 //     withOver(row)                   a session's row as the page reads it: its node beside it (`over`)
-import { cmp, sortedBy } from "../shared/habits.ts";
+import { compare, sortedBy } from "../shared/order.ts";
 import type { Agents, Row } from "./agent_calls.ts";
 import { agentError, Refused } from "./errors.ts";
 import { Lock } from "./lock.ts";
@@ -115,7 +115,7 @@ export class Coordinators {
         const latest = rows
           .filter((r) => reads.includes(String(r.gatherer)) && r.role !== COORDINATOR)
           .map((r, i) => ({ r, i }))
-          .sort((a, b) => cmp(String(b.r.created_at || ""), String(a.r.created_at || "")) || a.i - b.i)
+          .sort((a, b) => compare(String(b.r.created_at || ""), String(a.r.created_at || "")) || a.i - b.i)
           .map((x) => x.r); // (Python's sorted(reverse=True): equal keys kept in their order)
         const under = latest.length ? String(latest[0].gatherer) : (reads[0] ?? t.groups[0] ?? ""); // latest at work
         if (!under) throw new Refused("no group in this home to run a coordinator agent under");
@@ -180,7 +180,7 @@ export class Coordinators {
   private async had(): Promise<Map<string, Scope>> {
     if (this.known === null) {
       const got = await this.agents.scopes();
-      this.known = new Map(Object.entries(got ?? {}).sort((a, b) => cmp(a[0], b[0])));
+      this.known = new Map(Object.entries(got ?? {}).sort((a, b) => compare(a[0], b[0])));
     }
     return this.known;
   }

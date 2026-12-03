@@ -21,7 +21,8 @@ import type { Callbacks } from "../../protocols/services.ts";
 import type { Marks as Offered, SavedMarks } from "../../protocols/relationships.ts";
 import type { Changes } from "../../shared/changes.ts";
 import { answer, HttpError, jsonBody } from "../../shared/http_answers.ts";
-import { str, truthy } from "../../shared/habits.ts";
+import { textOf } from "../../shared/text.ts";
+import { truthy } from "../../shared/arguments.ts";
 import type { Store } from "../../shared/store.ts";
 import { MarkError } from "../errors.ts";
 import { Hiding } from "./hidden_groups.ts";
@@ -69,14 +70,14 @@ export class Marks implements Offered {
 
   /** {gatherer, channel, saved}: the actor saved for later, or no longer -> every one saved (organize.py's `save`). */
   save(body: Record<string, unknown>): SavedMarks {
-    const kept = this.savedMarks.choose(str(body.gatherer), str(body.channel), truthy(body.saved));
+    const kept = this.savedMarks.choose(textOf(body.gatherer), textOf(body.channel), truthy(body.saved));
     this.ring();
     return kept;
   }
 
   /** {gatherer, choice}: keep "hidden" / "shown" / "" for it -> every choice (organize.py's `hide`). */
   hide(body: Record<string, unknown>): Record<string, string> {
-    const kept = this.hidden.choose(str(body.gatherer), str(body.choice));
+    const kept = this.hidden.choose(textOf(body.gatherer), textOf(body.choice));
     this.ring();
     return kept;
   }

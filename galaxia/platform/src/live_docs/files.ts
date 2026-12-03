@@ -9,7 +9,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { randomBytes } from "node:crypto";
 import { Changing, DocError, type Disk, type Signature } from "@galaxia/livedocs/room";
-import { cmpKeys, lower } from "../shared/habits.ts";
+import { compareKeys } from "../shared/order.ts";
 import { basename, code, dirname, isAbs, join, lexists, os_, osError, PyOSError, realpath, split } from "./paths.ts";
 
 export { abspath, home, mtimeOf, osError, PyOSError, realpath, user } from "./paths.ts";
@@ -228,8 +228,8 @@ export async function fileList(directory: string, root: string, max = FILES_MAX)
   if (got !== null) {
     const listed = got.filter((f) => !f.endsWith(TEMP) && !f.split("/").some((part) => SKIPPED.has(part)));
     const sorted = listed
-      .map((f) => ({ f, k: [f.split("/").length - 1, lower(f)] }))
-      .sort((p, q) => cmpKeys(p.k, q.k))
+      .map((f) => ({ f, k: [f.split("/").length - 1, f.toLowerCase()] }))
+      .sort((p, q) => compareKeys(p.k, q.k))
       .map((p) => p.f);
     const kept = sorted.slice(0, max).filter((f) => {
       try {
@@ -253,8 +253,8 @@ export async function fileList(directory: string, root: string, max = FILES_MAX)
       continue; // unreadable: left out
     }
     const named = entries
-      .map((e) => ({ e, k: [lower(e.name)] }))
-      .sort((p, q) => cmpKeys(p.k, q.k))
+      .map((e) => ({ e, k: [e.name.toLowerCase()] }))
+      .sort((p, q) => compareKeys(p.k, q.k))
       .map((p) => p.e);
     for (const entry of named) {
       if (SKIPPED.has(entry.name) || entry.name.endsWith(TEMP)) continue;

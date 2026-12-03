@@ -25,7 +25,7 @@
 // channel. A group's app is never told: every agent of the group may use it, always; nor is an agent that has had no
 // model call yet (`started`), which is given what it may use as it starts. The first settle of a group after the
 // platform starts only takes note.
-import { sortedStrings } from "../../shared/habits.ts";
+import { sortedStrings } from "../../shared/order.ts";
 import type { Agents, Row } from "../agent_calls.ts";
 import type { Host, Instance } from "../apps_seen.ts";
 import { appItem, appOf, type GroupTasks, type Tasks } from "../tasks.ts";

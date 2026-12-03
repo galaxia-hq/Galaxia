@@ -20,10 +20,11 @@
 import fs from "node:fs";
 import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../protocols/dispatch.ts";
 import type { AgentsParts } from "../protocols/agents.ts";
-import { cut, strip } from "../shared/habits.ts";
+import { cut } from "../shared/text.ts";
 import { agentError, notReadNow, refusals } from "./errors.ts";
 import { isChat, type Pane } from "./pane/pane.ts";
-import { pyDict, pyStr, truthy } from "./values.ts";
+import { objectOf, truthy } from "../shared/arguments.ts";
+import { asText } from "../shared/text.ts";
 
 type Row = Record<string, unknown>;
 
@@ -74,7 +75,7 @@ function nameOf(a: Row | null | undefined): unknown {
 /** What agents.list says of an agent. */
 function said(channel: string, a: Row | null | undefined, inst: Bound): Row {
   const r = a ?? {};
-  const first = strip(truthy(r.last_user_message) ? pyStr(r.last_user_message) : "").split("\n", 1)[0];
+  const first = (truthy(r.last_user_message) ? asText(r.last_user_message) : "").trim().split("\n", 1)[0];
   const words = cut(first, 200);
   return {
     channel,
@@ -99,13 +100,13 @@ export function stateOf(now: Row): Row {
     status,
     turn_over: !(status === "running" || status === "starting"),
     asking: asking(now.asking as Row | null),
-    failing: failing(pyStr(status), now.failing as Row | null, now.stop as Row | null),
+    failing: failing(asText(status), now.failing as Row | null, now.stop as Row | null),
     stopped: now.cut_off ?? null,
   };
 }
 
 function clip(v: unknown, chars: number): string {
-  const text = typeof v === "string" ? v : v === null || v === undefined ? "" : pyStr(v);
+  const text = typeof v === "string" ? v : v === null || v === undefined ? "" : asText(v);
   return Array.from(text).length <= chars ? text : `${cut(text, chars)}…`;
 }
 
@@ -118,12 +119,12 @@ export function asking(view: Row | null | undefined): Row | null {
   if (!truthy(view)) return null;
   const v = view as Row;
   let kind = v.kind;
-  const id = truthy(v.id) ? pyStr(v.id) : "";
+  const id = truthy(v.id) ? asText(v.id) : "";
   if (kind === "dialog") {
     const options = ((truthy(v.options) ? v.options : []) as unknown[]).map((o) =>
       typeof o === "string"
         ? o
-        : pyStr(o && typeof o === "object" && !Array.isArray(o) ? ((o as Row).label ?? null) : o),
+        : asText(o && typeof o === "object" && !Array.isArray(o) ? ((o as Row).label ?? null) : o),
     );
     return {
       id,
@@ -139,7 +140,7 @@ export function asking(view: Row | null | undefined): Row | null {
   else {
     const first = ((truthy(v.questions) ? v.questions : [{}]) as Row[])[0] ?? {};
     words = truthy(first.question) ? first.question : "";
-    options = ((truthy(first.options) ? first.options : []) as Row[]).map((o) => pyStr(o.label ?? null)).slice(0, 20);
+    options = ((truthy(first.options) ? first.options : []) as Row[]).map((o) => asText(o.label ?? null)).slice(0, 20);
     kind = ASK_KINDS.includes(kind as string) ? kind : "question";
   }
   return {
@@ -158,7 +159,7 @@ export function failing(status: string, failed: Row | null | undefined, stop: Ro
   else if (status === "error")
     error = (truthy(stop) ? (stop as Row).error : null) || (truthy(failed) ? (failed as Row).error : null) || null;
   else return null;
-  return { error: truthy(error) ? pyStr(error) : "", retry_at: null };
+  return { error: truthy(error) ? asText(error) : "", retry_at: null };
 }
 
 export class Calls {
@@ -278,17 +279,17 @@ export class Calls {
 
   private async send(c: CallContext, a: Row): Promise<Row> {
     if (isChat(c)) return this.pane.send(c, a); // the system tier's: the user's own, as Chat sends it
-    let channel = pyStr(a.channel);
+    let channel = asText(a.channel);
     const text = a.text;
     const inst = c.instance as Bound;
     const caps = c.who.manifest.capabilities as Record<string, unknown> | undefined;
     if (this.mine(c).includes(channel) && truthy(caps?.message_agents))
       await this.parts.apps.sendAgent(c.who.name, this.parts.instance(inst), channel, text);
     else {
-      if (!truthy(typeof text === "string" ? strip(text) : text)) throw new AppError("agents.send: what to say?", 400);
+      if (!truthy(typeof text === "string" ? text.trim() : text)) throw new AppError("agents.send: what to say?", 400);
       if (channel === GROUP_AGENT)
         // the group's coordinator agent, started if it has none
-        channel = pyStr((await this.parts.coordinator(inst.gatherer, null, null)).session_id);
+        channel = asText((await this.parts.coordinator(inst.gatherer, null, null)).session_id);
       await this.parts.apps.messenger.send(inst.gatherer, channel, text as string, c.who.name);
     }
     return { channel };
@@ -301,7 +302,7 @@ export class Calls {
    * Code takes Esc twice for its rewind). Refused: no terminal of the platform's (an agent run headless has none to
    * stop it in); nothing to stop. */
   private async interrupt(_c: CallContext, a: Row): Promise<null> {
-    const channel = pyStr(a.channel);
+    const channel = asText(a.channel);
     const row = (await this.agents.call("session", { agent: channel })) as Row | null;
     const sid = (row ?? {}).session_id;
     if (!truthy(sid) || !truthy((row as Row).terminal))
@@ -343,7 +344,7 @@ export class Calls {
         model: a.model ?? null,
         folder: a.folder ?? null,
       });
-    if (!truthy(typeof text === "string" ? strip(text) : text))
+    if (!truthy(typeof text === "string" ? text.trim() : text))
       throw new AppError("agents.start: its first message?", 400);
     const where = truthy(a.folder) ? (a.folder as string) : inst.folder;
     if (!where || !isDirectory(where))
@@ -361,7 +362,7 @@ export class Calls {
       alone: false,
       contributions: null,
     };
-    const agent = pyStr(((await this.agents.call("start", { spec })) as Row).agent);
+    const agent = asText(((await this.agents.call("start", { spec })) as Row).agent);
     await this.parts.apps.messenger.send(inst.gatherer, agent, text as string, c.who.name);
     return agent;
   }
@@ -371,17 +372,21 @@ export class Calls {
     const table: Record<string, Answer> = {
       "agents.list": (c, a) => this.list(c, a),
       "agents.harnesses": () => this.harnesses(),
-      "agents.state": (c, a) => this.state(c, pyStr(a.channel)),
+      "agents.state": (c, a) => this.state(c, asText(a.channel)),
       "agents.states": (c, a) => this.states(c, a),
       "agents.send": (c, a) => this.send(c, a),
       "agents.answer": async (_c, a) => {
-        await this.agents.call("answer", { agent: pyStr(a.channel), ask_id: pyStr(a.call), choice: pyDict(a.choice) });
+        await this.agents.call("answer", {
+          agent: asText(a.channel),
+          ask_id: asText(a.call),
+          choice: objectOf(a.choice),
+        });
         return null;
       },
       "agents.interrupt": (c, a) => this.interrupt(c, a),
       "agents.transcript": async (c, a) =>
         this.agents.call("transcript", {
-          agent: pyStr(a.channel),
+          agent: asText(a.channel),
           after: a.after ?? null,
           before: a.before ?? null,
           group: isChat(c) ? await this.pane.groupOf(c, a) : (c.instance as Bound).gatherer,
