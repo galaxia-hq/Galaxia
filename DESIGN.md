@@ -9013,14 +9013,15 @@ capabilities. The edit guard is asked by the executor before a write (section 4)
 
 ##### 3. The harnesses
 
-- **Claude Code.** Started with `--tools` naming its built-in tools but the machine ones (subagents, todos, questions,
-  plan mode, skills, web search and fetch stay its own), and one more MCP server, the relay's `/x/<agent>/mcp`, serving
-  stand-ins in Claude Code's own names, schemas and descriptions (read from its requests, which the relay sees; checked
-  per version as other harness facts are). The stand-ins keep its quirks: line-numbered reads with offset and limit,
-  the read-before-edit check and "changed since read", cut long output, background commands and their output and stop.
-  The model sees `mcp__<server>__Bash`; if 23.0 shows that costs quality, the relay renames them both ways (requests
-  and streamed answers) so the model sees `Bash` -- and then Chat and file activity, reading recorded calls, need no
-  change either.
+- **Claude Code.** Started with `--tools` naming its built-in tools but the machine ones (subagents, skills, web search
+  and fetch stay its own), and one more MCP server, the relay's `/x/<agent>/mcp`, serving stand-ins in Claude Code's own
+  names, schemas and descriptions (read from its requests, which the relay sees; checked per version as other harness
+  facts are). Its machine tools, 2.1.336: Bash, Read, Edit, Write, NotebookEdit, and its background tasks' Monitor and
+  TaskStop (no Grep or Glob: it searches with `rg` through Bash). The stand-ins keep its quirks: line-numbered reads with
+  offset and limit, the read-before-edit check and "changed since read", cut long output, background commands. A
+  background command's end, which Claude Code tells its model of itself, is told by the platform (the executor's
+  `executor.ran`, put in the agent's context). The model sees `mcp__<server>__Bash` (23.0: renaming them gains
+  nothing), so Chat and file activity learn the stand-ins' names as Claude Code's own (`files.py`'s TOOLS).
 - **Codex.** `CODEX_EXEC_SERVER_URL` pointed at the relay's `/x/<agent>/exec`, which speaks Codex's exec-server
   protocol (JSON-RPC: `process/start`, `process/read`, `process/write`, `process/terminate`; the file system calls)
   and makes each an executor call. Codex keeps its own tools; the model sees no change. The protocol is marked
@@ -9029,9 +9030,10 @@ capabilities. The edit guard is asked by the executor before a write (section 4)
 - **Pi**: its `ExecutionEnv` is the executor. **Antigravity, OpenCode**: no way in -- their agents keep their own tools,
   and cannot run in a sandbox.
 - **What stays the harness's**: the loop, subagents, plans, questions, web search; its configuration and instruction
-  files (CLAUDE.md, AGENTS.md, skills), read on the home (for an agent whose executor is elsewhere, its repository's
-  instruction files are mirrored to a local folder: 23.7); its own stdio MCP servers and hooks, run on the home unless
-  a server is marked to run through the executor (a stand-in passing its stdio on).
+  files (CLAUDE.md, skills), read on the home (for a Claude Code agent whose executor is elsewhere, its repository's
+  instruction files are mirrored to a local folder: 23.7; Codex reads AGENTS.md through its exec-server, 23.0); its
+  own stdio MCP servers and hooks, run on the home unless a server is marked to run through the executor (a stand-in
+  passing its stdio on).
 
 ##### 4. The executor app
 
@@ -9147,12 +9149,47 @@ library predates 1.6 is restarted instead. Both libraries: `galaxia_app` (Python
 | 23.6 | The Sandboxes app | after 23.4 |
 | 23.7 | Section 7: files and ports on other machines, instances on a machine, instruction files mirrored | after 23.6 |
 
+##### As built (23.0, 2026-12-03)
+
+Run outside Galaxia (scratch folders; harnesses started with a clean environment, their API reached directly, so
+nothing was recorded on the user's home).
+
+**Codex** (0.169.1) with `CODEX_EXEC_SERVER_URL` at a `codex exec-server` behind a logging proxy, the server started
+with a marker variable Codex's own process lacked: every command ran in the server's process (the marker printed),
+as `process/start` / `process/terminate`; `apply_patch` went as `fs/readFile` and `fs/writeFile` (the second carrying
+Codex's sandbox permissions); so did its look for and read of AGENTS.md, `.git`, `.agents/skills` (`fs/getMetadata`,
+`fs/readFile`), and its environment's MCP configuration (`environmentConfig/read`). So the whole machine side of a
+Codex agent goes through the exec-server: its translation is that protocol's calls one to one, and no instruction file
+needs mirroring for it. The variable works for `codex exec` as is; the interactive and app-server modes are 23.3's to
+check.
+
+**Claude Code** (2.1.336, its default model claude-opus-5-5): three small tasks (fix two bugs a failing test shows;
+rename a function across files and a README; add a CLI option with a test and its documentation), each run twice in
+three ways -- its own tools; `--tools` without the machine ones and MCP stand-ins in its own schemas and descriptions;
+the same with a relay renaming the stand-ins so the model saw `Bash`, `Read`, `Edit`, `Write`:
+
+| | Passed | Turns | Cost | Time | Tool errors |
+|---|---|---|---|---|---|
+| its own tools | 6 / 6 | 26 | $1.09 | 107 s | 1 |
+| stand-ins | 6 / 6 | 51 | $1.37 | 130 s | 5 |
+| stand-ins, renamed | 6 / 6 | 50 | $1.17 | 128 s | 7 |
+
+- Its system prompt is the same either way (captured: 7,560 characters, no difference).
+- With its own tools the model did nearly everything through Bash (`cat` of several files at once, edits by heredoc
+  or a Python one-liner); with the stand-ins it used Read, Edit and Write, one file a call: twice the turns on the two
+  editing tasks, the same on the rename. Most errors were the read-before-write check refusing a Write to a file the
+  model had read with `cat`.
+- Renaming changed nothing measurable, so the stand-ins keep MCP's names (choice 2).
+- So: no task failed, at about a quarter more cost on editing-heavy work. Worth trying in 23.3, measured the same way:
+  the read-before-write check counting a file the agent's commands read (the executor sees it), and the stand-ins'
+  results in Claude Code's own words.
+
 ##### 9. Open choices
 
 1. **An executor per task** (recommended): an agent's executor is its task's executor window, else its own Local one.
    Or one per agent.
-2. **Claude Code's stand-ins' names**: MCP's (`mcp__...__Bash`), or renamed by the relay so the model sees `Bash`.
-   23.0 decides.
+2. **Claude Code's stand-ins' names**: MCP's (`mcp__...__Bash`) -- *decided by 23.0*: renaming them in the relay
+   changed nothing measurable.
 3. **The executor's backend in Python** (recommended: nothing but Python on a machine), or TypeScript (Node on every
    machine).
 4. **The list of machines in `machines.json`** (recommended: the home's own small file), or a table of `agents.db`.
