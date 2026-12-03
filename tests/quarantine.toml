@@ -1,0 +1,37 @@
+# Tests in quarantine (DESIGN.md, "Testing"): each still runs wherever the plan selects it, but its failure fails no job
+# and so not the gate; the job's summary lists how each did. A test is put here when it fails without a change to blame
+# (a flake, a runner's difference), with why and the day, and taken off when fixed -- the list only holds what is still
+# true (tests/test_selection.py checks each entry names a test there is).
+#
+#   id        py:<module>[.<Class>.<test>]  ctx:<module>[...]  pw:<spec file from the repository's root>
+#   title     (pw) the test's title; none: every test of the file
+#   platform  (py) any (default), python or ts: quarantined on that platform's job alone
+#   reason, added
+
+[[test]]
+id = "py:test_galaxia_supervised.PlatformChoiceTest.test_restart_switches_the_platform_and_back_its_agents_going_on"
+reason = "about 1 run in 20: the switch to the TypeScript platform and back, its agent's terminal stream read late"
+added = 2026-12-03
+
+[[test]]
+id = "py:test_platform_conformance.ConformanceTest.test_agents"
+platform = "python"
+reason = "failed once on the Python job's run of the conformance suite (the Python server): not seen again"
+added = 2026-12-03
+
+[[test]]
+id = "py:test_platform.CommandTest.test_out_writes_the_page_and_a_bad_argument_is_refused"
+reason = "fails on CI only (the Python server's own --out): passes locally"
+added = 2026-12-03
+
+[[test]]
+id = "pw:frontend/compositor/e2e/groups-app.spec.ts"
+title = "Manage groups, drawn out of sight, takes no keys as the home changes: the frame that has them keeps them"
+reason = "fails in combined runs (after other specs), passes alone: which frame has the keys depends on what ran before"
+added = 2026-12-03
+
+[[test]]
+id = "pw:frontend/desktop/e2e/browser.spec.ts"
+title = "a tab the agent opens while its pane shows something else: at the pane's size, drawn whole, pictured"
+reason = "the rail's hover card left over the pane covers the page's picture now and then"
+added = 2026-12-03

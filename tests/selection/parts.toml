@@ -1,0 +1,818 @@
+# The map of Galaxia's parts, for choosing the tests a change can affect (DESIGN.md, "Testing"; tests/selection/).
+#
+# A part: its source paths and the parts it depends on. A path ending in "/" is a folder and everything under it; one
+# with * ? [ a glob (fnmatch: * crosses "/"); else one file. A file is the part's whose pattern is the most specific
+# (the longest literal start; a file named exactly wins over any folder). What a part depends on:
+#
+#   Python   `deps`, declared: tests/test_selection.py fails on an import from one part into another not declared here
+#            (and every Python file of the repository is a part's, the shared base's or a test's)
+#   TypeScript  derived: the workspace dependencies of the part's package (package.json) and the imports of its files
+#            (`deps` adds what neither says, such as a contract read as data)
+#   contract  a file two processes or two languages share (agent_api.json, context.json, log.json, the apps' interface
+#            data, their generated clients): a part of its own, which its providers and consumers depend on -- so a
+#            change to it selects their tests, and a change behind it (the agent service's internals) does not reach
+#            the platform's
+#
+# A change selects the parts it touches and every part depending on them, at any depth; then the tests tagged with any
+# of those. A test's parts: a unit test's by what it imports (its imports, and those of the test modules and helpers it
+# imports, resolved to files); a black-box test's -- a browser test, one starting a platform, a conformance scenario --
+# by the [[tag]] entries below, globs over test ids (python: py:<module>[.<Class>.<test>]; context: ctx:<module>;
+# packages' unit tests and checks: node:<package>; repository checks: check:<name>; browser tests: pw:<path>). A test
+# crossing parts (a send through the platform to the agent layer) is tagged with each.
+#
+# `@name` in a tag or `deps` is the group of that name ([groups]).
+
+[base]
+# The shared base: a change to one of these selects every test.
+everything = [
+  ".github/", "pyproject.toml", "setup.py", "requirements.txt", "MANIFEST.in", ".gitignore",
+  "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "build.mjs",
+  "eslint.config.mjs", "frontend/lint/", "**/.prettierrc.json", "**/.prettierignore",
+  "galaxia/__init__.py", "application_layer/__init__.py",
+  # the test harness and the runners: every test of every suite runs on them
+  "application_layer/testing/",
+  "tests/selection/", "tests/quarantine.toml",
+]
+
+[base.suites]
+# A change to one of these selects every test of those suites.
+playwright = [
+  "frontend/compositor/playwright.config.ts", "frontend/compositor/scripts/e2e.mjs", "frontend/compositor/e2e/test.ts",
+  "frontend/compositor/tsconfig.json",
+]
+desktop-e2e = ["frontend/desktop/playwright.config.ts", "frontend/desktop/tsconfig.e2e.json"]
+app-e2e = ["tests/apps/notepad/playwright.config.ts", "tests/apps/notepad/package.json"]
+
+[docs]
+# Read by people, run by nothing: a change to one alone selects nothing -- but where a test reads one (checked_by).
+paths = ["*.md", "**/*.md", "LICENSE"]
+
+[docs.checked_by]
+"DESIGN.md" = ["py:test_agent_api"]          # its section of AgentAPI's calls, held to the data
+
+# ---------------------------------------------------------------------------------------------------- groups
+
+[groups]
+# the TypeScript platform's frame: every request and socket goes through it, the agent service's client, the home
+platform-core = ["platform.front", "platform.gate", "platform.link", "platform.home", "platform.shared", "platform.main"]
+platform-all = [
+  "@platform-core", "platform.apps", "platform.places", "platform.reader", "platform.agents", "platform.docs",
+  "platform.gateway", "platform.installer",
+]
+# the page as every browser test loads it: the compositor, the Sidebar (the list), the platform's frame -- on the
+# TypeScript platform (the Python server's browser leg runs in full runs alone, every test)
+page = ["compositor", "app.sidebar", "@platform-core"]
+# a platform started for a test (the harness's Platform, its serve): the command, the supervisor and services, the
+# agent service and the log service, and the server -- the Python one on the python job, the TypeScript one on
+# python-ts (the conformance suite's two legs)
+stack = [
+  "cli", "core", "core.services", "core.supervisor", "core.log", "agents.service", "py.server", "py.installer",
+  "@platform-core",
+]
+# an agent's pane shown: Chat's panel and backend, the platform's agents part (a test that also sends, types or starts
+# an agent is tagged with the agent layer's runtime besides: @agent)
+pane = ["app.chat", "platform.agents"]
+# a message through the platform to the agent layer and back: the runtime that types it, the stub harness the test
+# homes' agents run, the service, what is known of the agent's turns after
+agent = ["@pane", "agents.runtime", "agents.harness.stub", "agents.service", "agents.knowledge"]
+
+# ---------------------------------------------------------------------------------------------------- contracts
+
+[parts."contract.agent_api"]
+paths = ["galaxia/agents/protocols/agent_api.json", "galaxia/platform/src/protocols/agent_api.gen.ts"]
+
+[parts."contract.context"]
+paths = [
+  "galaxia/agents/protocols/context.json", "galaxia/agents/protocols/context_client.py",
+  "galaxia/agents/protocols/context_client.ts",
+]
+deps = ["utils.rpc"]
+
+[parts."contract.log"]
+paths = ["galaxia/core/log/log.json", "galaxia/core/log/log_client.py", "galaxia/platform/src/protocols/log.gen.ts"]
+deps = ["core", "utils.rpc"]
+
+[parts."contract.interface"]
+paths = [
+  "application_layer/interface/galaxia_interface/data/", "application_layer/interface/galaxia_interface/vectors/",
+]
+
+# ---------------------------------------------------------------------------------------------------- the agent layer
+
+[parts."agents.model"]
+paths = ["galaxia/agents/model/"]
+
+[parts."agents.protocols"]
+paths = ["galaxia/agents/protocols/"]
+deps = ["agents.model", "contract.agent_api", "contract.context", "utils.rpc", "utils.terminal"]
+
+[parts."agents.settings"]
+paths = ["galaxia/agents/settings/"]
+deps = ["agents.model"]
+
+[parts."agents.shared"]
+paths = ["galaxia/agents/__init__.py", "galaxia/agents/db.py", "galaxia/agents/log.py"]
+deps = ["agents.model", "core", "core.log"]
+
+[parts."agents.organization"]
+paths = ["galaxia/agents/organization/"]
+deps = ["agents.model", "agents.protocols", "agents.settings", "agents.shared", "core", "core.log"]
+
+[parts."agents.knowledge"]
+paths = ["galaxia/agents/knowledge/"]
+deps = [
+  "agents.context", "agents.harnesses", "agents.model", "agents.organization", "agents.protocols", "agents.settings",
+  "agents.shared", "contract.context", "core", "core.log", "utils.files", "utils.processes", "utils.rpc",
+]
+
+[parts."agents.runtime"]
+paths = ["galaxia/agents/execution/__init__.py", "galaxia/agents/execution/runtime/"]
+deps = [
+  "agents.context", "agents.context.sources", "agents.context.store", "agents.harness.stub", "agents.harnesses",
+  "agents.knowledge", "agents.model", "agents.organization", "agents.protocols", "agents.settings", "agents.shared",
+  "contract.context", "core", "core.log", "utils.processes", "utils.rpc", "utils.terminal",
+]
+
+[parts."agents.model_calls"]
+paths = ["galaxia/agents/execution/model_calls/"]
+deps = [
+  "agents.harnesses", "agents.model", "contract.context", "core", "core.services", "utils", "utils.processes",
+  "utils.rpc",
+]
+
+[parts."agents.harnesses"]
+paths = ["galaxia/agents/execution/harnesses/"]
+# the harnesses' classes find each harness's folder by name (registry.py)
+deps = [
+  "agents.context", "agents.context.store", "agents.harness.agy", "agents.harness.claude", "agents.harness.codex",
+  "agents.harness.opencode", "agents.harness.pi", "agents.harness.stub", "agents.model", "agents.model_calls",
+  "agents.runtime", "agents.settings", "core", "utils", "utils.processes", "utils.terminal",
+]
+
+[parts."agents.harness.claude"]
+paths = ["galaxia/agents/execution/harnesses/claude/"]
+deps = ["agents.harnesses", "agents.model", "agents.model_calls", "agents.runtime"]
+
+[parts."agents.harness.codex"]
+paths = ["galaxia/agents/execution/harnesses/codex/"]
+deps = ["agents.harnesses", "agents.model", "agents.model_calls", "utils.files"]
+
+[parts."agents.harness.pi"]
+paths = ["galaxia/agents/execution/harnesses/pi/"]
+deps = ["agents.harnesses"]
+
+[parts."agents.harness.opencode"]
+paths = ["galaxia/agents/execution/harnesses/opencode/"]
+deps = ["agents.harnesses"]
+
+[parts."agents.harness.agy"]
+paths = ["galaxia/agents/execution/harnesses/agy/"]
+deps = ["agents.harnesses", "agents.model", "agents.model_calls", "utils.processes"]
+
+[parts."agents.harness.stub"]
+paths = ["galaxia/agents/execution/harnesses/stub/"]
+deps = ["agents.harnesses", "core"]
+
+[parts."agents.context"]
+paths = ["galaxia/agents/context/"]
+deps = [
+  "agents.context.interface", "agents.context.models", "agents.context.sources", "agents.context.store",
+  "agents.settings", "agents.shared", "contract.context", "core", "core.log", "core.services", "utils", "utils.rpc",
+]
+
+[parts."agents.context.store"]
+paths = ["galaxia/agents/context/store/"]
+deps = ["agents.context", "agents.context.interface", "core", "core.log"]
+
+[parts."agents.context.policies"]
+paths = ["galaxia/agents/context/policies/"]
+deps = ["agents.context.interface"]
+
+[parts."agents.context.sources"]
+paths = ["galaxia/agents/context/sources/"]
+deps = [
+  "agents.context", "agents.context.interface", "agents.context.store", "agents.model", "agents.settings", "core",
+  "core.log", "core.services",
+]
+
+[parts."agents.context.models"]
+paths = ["galaxia/agents/context/models/"]
+deps = ["agents.context", "agents.context.interface", "core"]
+
+[parts."agents.context.interface"]
+paths = ["galaxia/agents/context/interface/"]
+deps = ["agents.model"]
+
+[parts."agents.context.home"]
+paths = ["galaxia/agents/context/home/"]
+deps = ["agents.context", "agents.context.interface", "agents.context.store", "agents.settings"]
+
+[parts."agents.service"]
+paths = ["galaxia/agents/service/", "galaxia/agents/service/coordinator.md"]   # (what a coordinator is told: no doc)
+# the service makes every part and hands them to one another (its process.py)
+deps = [
+  "agents.context", "agents.context.sources", "agents.harnesses", "agents.knowledge", "agents.model",
+  "agents.organization", "agents.protocols", "agents.runtime", "agents.shared", "contract.agent_api", "core",
+  "core.log", "core.services", "utils.processes", "utils.rpc", "utils.terminal",
+]
+
+# ---------------------------------------------------------------------------------------------------- core, utils, command
+
+[parts."core"]
+paths = ["galaxia/core/"]
+deps = ["utils.processes", "utils.rpc"]
+
+[parts."core.services"]
+paths = ["galaxia/core/services/"]
+deps = ["core", "utils.rpc"]
+
+[parts."core.log"]
+paths = ["galaxia/core/log/"]
+deps = ["contract.log", "core", "core.services", "utils.rpc"]
+
+[parts."core.supervisor"]
+paths = ["galaxia/core/supervisor/"]
+deps = ["utils.terminal"]
+
+[parts."utils"]
+paths = ["galaxia/utils/"]
+
+[parts."utils.files"]
+paths = ["galaxia/utils/files/"]
+
+[parts."utils.processes"]
+paths = ["galaxia/utils/processes/"]
+
+[parts."utils.rpc"]
+paths = ["galaxia/utils/rpc/"]
+
+[parts."utils.terminal"]
+paths = ["galaxia/utils/terminal/"]
+
+[parts."cli"]
+paths = ["galaxia/cli/"]
+deps = [
+  "agents.context", "agents.harnesses", "agents.model", "agents.model_calls", "agents.protocols", "agents.service",
+  "agents.settings", "core", "core.log", "core.services", "py.server", "utils.processes", "utils.rpc",
+]
+
+# ---------------------------------------------------------------------------------------------------- the platform (TypeScript)
+
+[parts."platform.main"]
+# main.ts alone imports the parts, builds them in order and hands each what it needs (DESIGN.md, "Step 15", 2): a
+# composition root. A part's change selects the tests of that part -- the parts import nothing of one another -- not
+# every test of the platform through main.ts; a change to main.ts itself selects every test of the platform.
+wires = true
+paths = [
+  "galaxia/platform/src/main.ts", "galaxia/platform/package.json", "galaxia/platform/build.mjs",
+  "galaxia/platform/tsconfig.json",
+]
+
+[parts."platform.shared"]
+paths = ["galaxia/platform/src/shared/", "galaxia/platform/src/protocols/"]
+
+[parts."platform.front"]
+paths = ["galaxia/platform/src/front/"]
+
+[parts."platform.gate"]
+paths = ["galaxia/platform/src/gate/"]
+deps = ["contract.interface"]
+
+[parts."platform.link"]
+paths = ["galaxia/platform/src/link/"]
+deps = ["contract.agent_api", "contract.log"]
+
+[parts."platform.apps"]
+paths = ["galaxia/platform/src/apps/"]
+
+[parts."platform.places"]
+paths = ["galaxia/platform/src/places/"]
+
+[parts."platform.reader"]
+paths = ["galaxia/platform/src/reader/"]
+
+[parts."platform.home"]
+paths = ["galaxia/platform/src/home/"]
+
+[parts."platform.agents"]
+paths = ["galaxia/platform/src/agents/"]
+
+[parts."platform.docs"]
+paths = ["galaxia/platform/src/docs/"]
+
+[parts."platform.gateway"]
+paths = ["galaxia/platform/src/gateway/"]
+
+[parts."platform.installer"]
+paths = ["galaxia/platform/src/installer/"]
+
+# ---------------------------------------------------------------------------------------------------- the Python platform
+# application_layer/: the Python server, frozen since step 15 and deleted at 15.12 (its tests go with it), and what
+# stays Python -- the interface's readers, the SDK, the installer the command uses. (application_layer/testing, the
+# harness: the shared base.)
+
+[parts."py.server"]
+paths = ["application_layer/server/"]
+deps = [
+  "agents.model", "agents.protocols", "agents.service", "contract.agent_api", "contract.log", "core", "core.log",
+  "py.installer", "py.interface", "py.sdk",
+]
+
+[parts."py.installer"]
+paths = ["application_layer/installer/"]
+deps = ["py.interface", "py.sdk"]
+
+[parts."py.interface"]
+paths = ["application_layer/interface/"]
+deps = ["contract.interface"]
+
+[parts."py.sdk"]
+paths = ["application_layer/sdk/"]
+deps = ["py.interface"]
+
+# ---------------------------------------------------------------------------------------------------- the front end
+
+[parts."compositor"]
+paths = ["frontend/compositor/"]
+
+[parts."desktop"]
+paths = ["frontend/desktop/"]
+
+[parts."fe.app"]
+paths = ["frontend/packages/app/"]
+deps = ["contract.interface"]
+
+[parts."fe.kit"]
+paths = ["frontend/packages/kit/"]
+deps = ["contract.interface"]
+
+[parts."fe.livedocs"]
+paths = ["frontend/packages/livedocs/"]
+
+[parts."fe.protocol"]
+paths = ["frontend/packages/protocol/"]
+deps = ["contract.interface"]
+
+[parts."fe.tokens"]
+paths = ["frontend/packages/tokens/"]
+
+[parts."fe.turns"]
+paths = ["frontend/packages/turns/"]
+
+[parts."fe.ui"]
+paths = ["frontend/packages/ui/"]
+
+[parts."fe.vendor"]
+paths = ["frontend/packages/vendor/"]
+
+# ---------------------------------------------------------------------------------------------------- the shipped apps
+# Each app: its manifest and what is not a package (app.<name>), depending on its panel's and backend's packages.
+
+[parts."app.chat"]
+paths = ["apps/chat/"]
+deps = ["app.chat.backend", "app.chat.panel"]
+
+[parts."app.chat.panel"]
+paths = ["apps/chat/panel/"]
+
+[parts."app.chat.backend"]
+paths = ["apps/chat/backend/"]
+
+[parts."app.file_activity"]
+paths = ["apps/file_activity/"]
+deps = ["py.sdk", "utils.files"]
+
+[parts."app.groups"]
+paths = ["apps/groups/"]
+deps = ["app.groups.panel"]
+
+[parts."app.groups.panel"]
+paths = ["apps/groups/panel/"]
+
+[parts."app.launcher"]
+paths = ["apps/launcher/"]
+deps = ["app.launcher.panel"]
+
+[parts."app.launcher.panel"]
+paths = ["apps/launcher/panel/"]
+
+[parts."app.monitor"]
+paths = ["apps/monitor/"]
+deps = ["app.monitor.backend", "app.monitor.panel"]
+
+[parts."app.monitor.panel"]
+paths = ["apps/monitor/panel/"]
+
+[parts."app.monitor.backend"]
+paths = ["apps/monitor/backend/"]
+
+[parts."app.notifications"]
+paths = ["apps/notifications/"]
+deps = ["app.notifications.panel"]
+
+[parts."app.notifications.panel"]
+paths = ["apps/notifications/panel/"]
+
+[parts."app.settings"]
+paths = ["apps/settings/"]
+deps = ["app.settings.panel"]
+
+[parts."app.settings.panel"]
+paths = ["apps/settings/panel/"]
+
+[parts."app.sidebar"]
+paths = ["apps/sidebar/"]
+deps = ["app.sidebar.panel"]
+
+[parts."app.sidebar.panel"]
+paths = ["apps/sidebar/panel/"]
+
+# ---------------------------------------------------------------------------------------------------- test helpers
+# Files under tests/ that are no test module: a change to one selects the tests that import it (Python modules, the
+# browser tests' helpers), or the tests named here, or else those whose files name its folder.
+
+[[support]]
+paths = ["tests/web_home.py", "tests/apps/", "tests/_suite_home/"]
+tests = ["pw:frontend/compositor/e2e/*.spec.ts"]               # the browser tests' home, its test apps
+
+[[support]]
+paths = ["tests/platform_apps/", "tests/first_party_apps/"]
+tests = ["pw:frontend/compositor/e2e/platform-*.spec.ts"]       # the platform project's home (playwright.config.ts)
+
+[[support]]
+paths = ["frontend/compositor/e2e/*-snapshots/"]
+tests = []                                                     # its spec's (each test's own files)
+
+[always]
+# Checks of the whole repository's rules (the import rules, this map): run on any change but docs.
+tests = ["py:test_selection", "py:test_layers", "ctx:test_layout", "py:test_agent_parts"]
+
+[unrun]
+# Test files nothing of Galaxia's runs, and why (the map's check passes them).
+"tests/apps/notepad/tests/test_notepad.py" = "the test app's own unit tests, as an app's repository runs its own"
+
+# ---------------------------------------------------------------------------------------------------- the suites
+# Which tests run where (tests/selection/plan.py makes the jobs' lists of them).
+
+[suites.python-ts]
+# the harness's black-box tests and the conformance suite, again on the TypeScript platform (the python-ts job)
+modules = [
+  "test_platform_conformance", "test_testing_harness", "test_app_chat", "test_app_contributions", "test_app_installer",
+  "test_app_launcher", "test_app_node", "test_app_notifications", "test_app_process", "test_galaxia_dx_platform",
+  "test_galaxia_instances_close", "test_galaxia_pane", "test_galaxia_program", "test_galaxia_settings",
+  "test_galaxia_shell", "test_home_instances", "test_page_socket", "test_platform_editor",
+]
+
+[suites.python]
+# a Python test that imports one of these starts a platform (or talks to one): tagged @stack besides its imports
+harness = ["application_layer.testing"]
+
+# ---------------------------------------------------------------------------------------------------- checks
+# The front end's checks of the repository (CI's frontend job), each with the parts it checks. (Each package's own
+# typecheck, unit tests and formatting: node:<package>, by its parts.)
+
+[checks.gen-types]
+run = "pnpm --filter @galaxia/compositor gen:types && git diff --exit-code -- frontend/compositor/src/core/model/schema.gen.ts apps/chat/panel/src/core/api/types.gen.ts apps/sidebar/panel/src/core/api/types.gen.ts frontend/packages/ui/src/home/types.gen.ts"
+parts = ["py.server", "compositor", "app.chat.panel", "app.sidebar.panel", "fe.ui"]
+why = "the front end's types of the server's answers are its schema's"
+
+[checks.kit]
+run = "pnpm --filter @galaxia/kit check:kit"
+parts = ["fe.kit", "contract.interface"]
+why = "the panel kit's declarations are the definition's"
+
+[checks.app]
+run = "pnpm --filter @galaxia/app check:app"
+parts = ["fe.app", "contract.interface"]
+why = "the Node SDK's calls are the definition's"
+
+[checks.lint]
+run = "pnpm lint"
+files = ["frontend/lint/imports.test.mjs"]
+parts = ["@platform-all", "compositor", "desktop", "fe.app", "fe.kit", "fe.livedocs", "fe.protocol", "fe.tokens", "fe.turns", "fe.ui", "app.chat.panel", "app.chat.backend", "app.groups.panel", "app.launcher.panel", "app.monitor.panel", "app.monitor.backend", "app.notifications.panel", "app.settings.panel", "app.sidebar.panel"]
+why = "every package's lint, and the imports between them"
+
+[checks.build]
+run = "pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter \"./apps/**\" build"
+parts = ["fe.kit", "compositor", "app.chat.panel", "app.chat.backend", "app.groups.panel", "app.launcher.panel", "app.monitor.panel", "app.monitor.backend", "app.notifications.panel", "app.settings.panel", "app.sidebar.panel"]
+why = "the panel kit, the page and the shipped apps' panels and backends build"
+
+[checks.test-build]
+run = "pnpm test:build"
+files = ["build.test.mjs"]
+parts = ["platform.main", "compositor", "fe.kit"]
+why = "the build script's rules (build.mjs: the shared base, so a change to it runs every test)"
+
+[checks.lint-panels]
+run = "pnpm --filter @galaxia/kit --filter \"./apps/**\" build && pnpm lint:panels"
+parts = ["fe.kit", "app.chat", "app.groups", "app.launcher", "app.monitor", "app.notifications", "app.settings", "app.sidebar"]
+why = "the apps' panels and the kit's plain scripts, as served"
+
+# ---------------------------------------------------------------------------------------------------- tags of black-box tests
+
+[[tag]]
+tests = ["pw:frontend/compositor/e2e/*.spec.ts"]
+parts = ["@page"]
+why = "every browser test loads the page on a platform: the compositor, the Sidebar, the platform's frame"
+
+[[tag]]
+tests = [
+  "pw:frontend/compositor/e2e/chat*.spec.ts", "pw:frontend/compositor/e2e/pane*.spec.ts", "pw:frontend/compositor/e2e/turns.spec.ts", "pw:frontend/compositor/e2e/views.spec.ts",
+  "pw:frontend/compositor/e2e/mini-history.spec.ts", "pw:frontend/compositor/e2e/terminal.spec.ts", "pw:frontend/compositor/e2e/reload.spec.ts", "pw:frontend/compositor/e2e/isolated.spec.ts",
+  "pw:frontend/compositor/e2e/layout-*.spec.ts", "pw:frontend/compositor/e2e/task-layout.spec.ts", "pw:frontend/compositor/e2e/long-lists.spec.ts", "pw:frontend/compositor/e2e/start-usable.spec.ts",
+  "pw:frontend/compositor/e2e/frames-*.spec.ts", "pw:frontend/compositor/e2e/no-apps.spec.ts", "pw:frontend/compositor/e2e/slots-later.spec.ts", "pw:frontend/compositor/e2e/latex.spec.ts",
+  "pw:frontend/compositor/e2e/press-away.spec.ts", "pw:frontend/compositor/e2e/links.spec.ts", "pw:frontend/compositor/e2e/app-links.spec.ts", "pw:frontend/compositor/e2e/app-modes.spec.ts",
+  "pw:frontend/compositor/e2e/apps.spec.ts", "pw:frontend/compositor/e2e/groups.spec.ts", "pw:frontend/compositor/e2e/sidebar-starts.spec.ts", "pw:frontend/compositor/e2e/sidebar-drags.spec.ts",
+  "pw:frontend/compositor/e2e/platform-contributions.spec.ts", "pw:frontend/compositor/e2e/new-tab.spec.ts", "pw:frontend/compositor/e2e/tasks.spec.ts",
+  "pw:frontend/compositor/e2e/groups-app-agents.spec.ts",
+]
+parts = ["@pane"]
+why = "an agent's pane (Chat's panel) shown, sent to, its terminal"
+
+[[tag]]
+tests = [
+  "pw:frontend/compositor/e2e/chat-data.spec.ts", "pw:frontend/compositor/e2e/chat-esc.spec.ts", "pw:frontend/compositor/e2e/terminal.spec.ts", "pw:frontend/compositor/e2e/idle.spec.ts",
+  "pw:frontend/compositor/e2e/turns.spec.ts", "pw:frontend/compositor/e2e/views.spec.ts", "pw:frontend/compositor/e2e/new-tab.spec.ts", "pw:frontend/compositor/e2e/sidebar-starts.spec.ts",
+]
+parts = ["@agent"]
+why = "a message sent through the platform to the agent layer, an agent started, its turns read back"
+
+[[tag]]
+tests = [
+  "pw:frontend/compositor/e2e/folder*.spec.ts", "pw:frontend/compositor/e2e/gatherer-folders.spec.ts", "pw:frontend/compositor/e2e/groups*.spec.ts", "pw:frontend/compositor/e2e/rail-move.spec.ts",
+  "pw:frontend/compositor/e2e/sidebar-*.spec.ts", "pw:frontend/compositor/e2e/coordinator-*.spec.ts", "pw:frontend/compositor/e2e/task*.spec.ts", "pw:frontend/compositor/e2e/list*.spec.ts",
+  "pw:frontend/compositor/e2e/rename-items.spec.ts", "pw:frontend/compositor/e2e/app-on-task.spec.ts", "pw:frontend/compositor/e2e/apps-alone-back.spec.ts",
+  "pw:frontend/compositor/e2e/layout-*.spec.ts", "pw:frontend/compositor/e2e/new-tab.spec.ts", "pw:frontend/compositor/e2e/apps-page.spec.ts", "pw:frontend/compositor/e2e/links.spec.ts",
+  "pw:frontend/compositor/e2e/app-links.spec.ts", "pw:frontend/compositor/e2e/app-intents.spec.ts", "pw:frontend/compositor/e2e/tab-drag.spec.ts", "pw:frontend/compositor/e2e/pane-close.spec.ts",
+  "pw:frontend/compositor/e2e/panes-shown-placed.spec.ts", "pw:frontend/compositor/e2e/frames-*.spec.ts", "pw:frontend/compositor/e2e/apps.spec.ts",
+]
+parts = ["platform.places", "platform.reader", "agents.organization"]
+why = "groups, folders, tasks and instances moved, named, closed; saved and seen"
+
+[[tag]]
+tests = [
+  "pw:frontend/compositor/e2e/groups*.spec.ts", "pw:frontend/compositor/e2e/coordinator-*.spec.ts", "pw:frontend/compositor/e2e/gatherer-folders.spec.ts", "pw:frontend/compositor/e2e/rail-move.spec.ts",
+  "pw:frontend/compositor/e2e/sidebar-drags.spec.ts", "pw:frontend/compositor/e2e/folders.spec.ts",
+]
+parts = ["agents.service"]
+why = "actors moved between groups and folders, coordinators over them: the agent layer's organization"
+
+[[tag]]
+tests = ["pw:frontend/compositor/e2e/groups*.spec.ts", "pw:frontend/compositor/e2e/app-agent.spec.ts"]
+parts = ["app.groups"]
+why = "Manage groups, Groups' panel"
+
+[[tag]]
+tests = [
+  "pw:frontend/compositor/e2e/settings.spec.ts", "pw:frontend/compositor/e2e/fresh-first-run.spec.ts", "pw:frontend/compositor/e2e/apps-page.spec.ts", "pw:frontend/compositor/e2e/frames-*.spec.ts",
+  "pw:frontend/compositor/e2e/no-apps.spec.ts", "pw:frontend/compositor/e2e/page-reads.spec.ts", "pw:frontend/compositor/e2e/platform-contributions.spec.ts",
+  "pw:frontend/compositor/e2e/press-away.spec.ts", "pw:frontend/compositor/e2e/groups-app.spec.ts", "pw:frontend/compositor/e2e/groups-nested.spec.ts", "pw:frontend/compositor/e2e/app-agent.spec.ts",
+]
+parts = ["app.settings", "platform.agents"]
+why = "Settings' panel: the home's settings, models, apps"
+
+[[tag]]
+tests = [
+  "pw:frontend/compositor/e2e/new-tab*.spec.ts", "pw:frontend/compositor/e2e/apps.spec.ts", "pw:frontend/compositor/e2e/apps-page.spec.ts", "pw:frontend/compositor/e2e/chat-frame-page.spec.ts",
+  "pw:frontend/compositor/e2e/chat-place*.spec.ts", "pw:frontend/compositor/e2e/coordinator-tabs.spec.ts", "pw:frontend/compositor/e2e/frames-*.spec.ts", "pw:frontend/compositor/e2e/layout-*.spec.ts",
+  "pw:frontend/compositor/e2e/list-close-tabs.spec.ts", "pw:frontend/compositor/e2e/no-apps.spec.ts", "pw:frontend/compositor/e2e/panes-shown-placed.spec.ts",
+  "pw:frontend/compositor/e2e/platform-slots.spec.ts", "pw:frontend/compositor/e2e/sidebar-starts.spec.ts", "pw:frontend/compositor/e2e/slots-later.spec.ts",
+]
+parts = ["app.launcher"]
+why = "a new tab's page: the Launcher's panel"
+
+[[tag]]
+tests = ["pw:frontend/compositor/e2e/notices.spec.ts", "pw:frontend/compositor/e2e/list.spec.ts", "pw:frontend/compositor/e2e/slots-later.spec.ts", "pw:frontend/compositor/e2e/groups-app.spec.ts", "pw:frontend/compositor/e2e/apps-page.spec.ts", "pw:frontend/compositor/e2e/no-apps.spec.ts"]
+parts = ["app.notifications", "platform.apps"]
+why = "notifications: the corner's panel, the apps' notices"
+
+[[tag]]
+tests = ["pw:frontend/compositor/e2e/list.spec.ts", "pw:frontend/compositor/e2e/frames-*.spec.ts", "pw:frontend/compositor/e2e/slots-later.spec.ts", "pw:frontend/compositor/e2e/task-close.spec.ts", "pw:frontend/compositor/e2e/no-apps.spec.ts"]
+parts = ["app.monitor"]
+why = "an actor full screen: the Monitor"
+
+[[tag]]
+tests = [
+  "pw:frontend/compositor/e2e/app*.spec.ts", "pw:frontend/compositor/e2e/apps*.spec.ts", "pw:frontend/compositor/e2e/links.spec.ts", "pw:frontend/compositor/e2e/layout-*.spec.ts",
+  "pw:frontend/compositor/e2e/notices.spec.ts", "pw:frontend/compositor/e2e/platform-*.spec.ts", "pw:frontend/compositor/e2e/tasks.spec.ts", "pw:frontend/compositor/e2e/task-*.spec.ts",
+  "pw:frontend/compositor/e2e/groups-task-apps.spec.ts", "pw:frontend/compositor/e2e/groups-app-agents.spec.ts", "pw:frontend/compositor/e2e/frames-*.spec.ts",
+  "pw:frontend/compositor/e2e/press-away.spec.ts", "pw:frontend/compositor/e2e/pane-close.spec.ts", "pw:frontend/compositor/e2e/panes-shown-placed.spec.ts",
+  "pw:frontend/compositor/e2e/mini-history.spec.ts", "pw:frontend/compositor/e2e/long-lists.spec.ts", "pw:frontend/compositor/e2e/reload.spec.ts", "pw:frontend/compositor/e2e/rename-items.spec.ts",
+  "pw:frontend/compositor/e2e/sidebar-*.spec.ts", "pw:frontend/compositor/e2e/groups.spec.ts", "pw:frontend/compositor/e2e/chat-place.spec.ts", "pw:frontend/compositor/e2e/new-tab.spec.ts",
+]
+parts = ["platform.apps", "fe.kit", "py.sdk", "py.interface"]
+why = "the test apps' panels and backends (Notepad, Scribe, Shelf, Memo, Beacon): apps run, their panels framed"
+
+[[tag]]
+tests = ["pw:frontend/compositor/e2e/app-node.spec.ts", "pw:frontend/compositor/e2e/app-agent.spec.ts", "pw:frontend/compositor/e2e/notices.spec.ts"]
+parts = ["fe.app", "platform.gateway"]
+why = "a Node backend (Memo), an app's own agents and tools"
+
+[[tag]]
+tests = ["pw:frontend/compositor/e2e/latex.spec.ts", "pw:frontend/compositor/e2e/coordinator-folders.spec.ts", "pw:frontend/compositor/e2e/apps.spec.ts"]
+parts = ["platform.docs", "fe.livedocs"]
+why = "files shared live"
+
+[[tag]]
+tests = ["pw:frontend/compositor/e2e/apps-page.spec.ts", "pw:frontend/compositor/e2e/fresh-first-run.spec.ts", "pw:frontend/compositor/e2e/no-apps.spec.ts"]
+parts = ["platform.installer", "py.installer"]
+why = "apps installed, a first run"
+
+[[tag]]
+tests = ["pw:frontend/compositor/e2e/snapshot.spec.ts", "pw:frontend/compositor/e2e/views.spec.ts", "pw:frontend/compositor/e2e/turns.spec.ts", "pw:frontend/compositor/e2e/mini-history.spec.ts"]
+parts = ["fe.turns", "app.chat.backend"]
+why = "an agent's turns made of its events (Chat's backend)"
+
+# -- the desktop app's browser tests (macOS, Electron: not on CI) and a test app's own
+
+[[tag]]
+tests = ["pw:frontend/desktop/e2e/*.spec.ts"]
+parts = ["desktop", "@page", "@platform-all"]
+why = "the desktop app over real platforms"
+
+[[tag]]
+tests = ["pw:tests/apps/notepad/e2e/*.spec.ts"]
+parts = ["@page", "fe.kit", "py.sdk", "platform.apps"]
+why = "a test app's own browser tests, against an installed Galaxia"
+
+# -- the Python suite's black-box tests (with @stack from their imports of the harness)
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_*"]
+parts = ["@stack"]
+why = "a conformance scenario starts a platform: what it answers held to the recording"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_front"]
+parts = ["platform.front"]
+why = "the conformance suite's front part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_gate"]
+parts = ["platform.gate", "contract.interface"]
+why = "the conformance suite's gate part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_link"]
+parts = ["platform.link", "contract.agent_api", "contract.log"]
+why = "the conformance suite's link part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_apps"]
+parts = ["platform.apps", "py.sdk", "fe.app"]
+why = "the conformance suite's apps part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_places"]
+parts = ["platform.places", "agents.organization"]
+why = "the conformance suite's places part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_reader"]
+parts = ["platform.reader"]
+why = "the conformance suite's reader part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_home"]
+parts = ["platform.home", "agents.knowledge"]
+why = "the conformance suite's home part: the home as the agent layer knows it, the parts' records folded in"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_agents"]
+parts = ["@agent"]
+why = "the conformance suite's agents part: panes, sends, terminals, starts"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_docs"]
+parts = ["platform.docs", "fe.livedocs"]
+why = "the conformance suite's docs part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_gateway"]
+parts = ["platform.gateway"]
+why = "the conformance suite's gateway part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.ConformanceTest.test_installer"]
+parts = ["platform.installer", "py.installer"]
+why = "the conformance suite's installer part"
+
+[[tag]]
+tests = ["py:test_platform_conformance.SortedTest", "py:test_platform_conformance.RecordedTest"]
+parts = ["py.server"]
+why = "the Python server's tests sorted; every scenario recorded"
+
+[[tag]]
+tests = ["py:test_platform_ts"]
+parts = ["@platform-all", "@stack"]
+why = "the TypeScript platform's bundle, built and started"
+
+[[tag]]
+tests = ["py:test_app_chat", "py:test_galaxia_pane", "py:test_galaxia_shell", "py:test_page_socket"]
+parts = ["@agent"]
+why = "an agent's pane through the platform: Chat's backend, a send, a terminal"
+
+[[tag]]
+tests = ["py:test_app_contributions", "py:test_app_process", "py:test_app_node", "py:test_galaxia_dx_platform", "py:test_galaxia_program", "py:test_galaxia_instances_close", "py:test_home_instances", "py:test_app_notifications", "py:test_app_launcher", "py:test_galaxia_settings"]
+parts = ["platform.apps", "py.sdk", "fe.app"]
+why = "apps run by the platform: their backends' processes, the SDKs"
+
+[[tag]]
+tests = ["py:test_galaxia_instances_close", "py:test_home_instances"]
+parts = ["platform.places"]
+why = "app instances opened, moved, closed"
+
+[[tag]]
+tests = ["py:test_app_installer", "py:test_testing_harness", "py:test_galaxia_command"]
+parts = ["platform.installer", "py.installer"]
+why = "apps installed through the platform"
+
+[[tag]]
+tests = ["py:test_app_notifications", "py:test_app_contributions"]
+parts = ["platform.gateway", "app.notifications"]
+why = "an app's tools served to agents, notices"
+
+[[tag]]
+tests = ["py:test_app_launcher"]
+parts = ["app.launcher"]
+why = "the Launcher's panel through the platform"
+
+[[tag]]
+tests = ["py:test_galaxia_settings"]
+parts = ["app.settings", "platform.agents"]
+why = "settings through the platform"
+
+[[tag]]
+tests = ["py:test_platform_editor"]
+parts = ["platform.docs", "fe.livedocs"]
+why = "files shared live"
+
+[[tag]]
+tests = ["py:test_page_socket", "py:test_testing_harness"]
+parts = ["platform.gate", "platform.front", "contract.interface"]
+why = "the page's socket and the control routes"
+
+[[tag]]
+tests = ["py:test_galaxia_supervised", "py:test_platform_restart"]
+parts = ["@stack", "@platform-all"]
+why = "galaxia start, restart and the platform switch: real platforms, supervised"
+
+[[tag]]
+tests = ["py:test_app_monitor"]
+parts = ["app.monitor", "fe.turns"]
+why = "the Monitor's backend in Node"
+
+[[tag]]
+tests = ["py:test_chat_backend", "py:test_chat_runs", "py:test_chat_view", "py:test_chat_check", "py:test_harness_conformance"]
+parts = ["app.chat.backend", "fe.turns"]
+why = "Chat's backend in Node: its views of recorded runs"
+
+[[tag]]
+tests = ["py:test_livedocs_parity"]
+parts = ["fe.livedocs"]
+why = "the Python merge held to @galaxia/livedocs'"
+
+[[tag]]
+tests = ["py:test_panel_kit"]
+parts = ["fe.kit", "contract.interface"]
+why = "the panel kit run in Node"
+
+[[tag]]
+tests = ["py:test_galaxia_definition", "py:test_galaxia_conformance", "py:test_galaxia_protocol", "py:test_interface"]
+parts = ["contract.interface", "fe.protocol", "py.interface", "py.sdk"]
+why = "the apps' interface: its definition, readers and vectors in both languages"
+
+[[tag]]
+tests = ["py:test_rpc_ts", "py:test_context_service"]
+parts = ["contract.context", "utils.rpc"]
+why = "rpc's TypeScript client against the Python services"
+
+[[tag]]
+tests = ["py:test_page_build"]
+parts = ["compositor", "fe.kit"]
+why = "the page's build"
+
+[[tag]]
+tests = ["py:test_suite_home"]
+parts = ["@stack"]
+why = "the suite's own home: what every test's home is made from"
+
+[[tag]]
+tests = ["py:test_types"]
+parts = ["agents.model", "agents.protocols", "agents.knowledge", "agents.organization", "agents.runtime", "agents.service", "agents.context", "agents.settings", "agents.shared", "agents.model_calls", "agents.harnesses", "core", "core.log", "core.services", "utils", "utils.rpc", "utils.files", "utils.processes", "utils.terminal", "cli"]
+why = "pyright strict over the agent layer, core, the utilities and the command"
+
+[[tag]]
+tests = ["py:test_layers", "ctx:test_layout", "py:test_agent_parts"]
+parts = ["@platform-all", "py.server", "py.installer", "py.interface", "py.sdk", "agents.service", "cli", "core.supervisor", "app.file_activity"]
+why = "the import rules between the layers and parts"
+
+[[tag]]
+tests = ["py:test_file_activity"]
+parts = ["app.file_activity"]
+why = "File activity's context source"
+
+[[tag]]
+tests = ["ctx:ts"]
+parts = ["agents.harness.pi", "agents.harness.opencode", "agents.model_calls", "contract.context"]
+why = "the TypeScript plugins in Node"

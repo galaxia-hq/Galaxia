@@ -1,0 +1,332 @@
+"""The test selection (tests/selection/, DESIGN.md "Testing"): the map of parts held to the repository -- every test
+has parts, every file is a part's, the shared base's, a test's or docs, every Python import across parts declared,
+every quarantined test there -- and the selector's rules, on a small repository of its own."""
+
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import textwrap
+import unittest
+from contextlib import redirect_stdout
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from selection import checks, quarantine  # noqa: E402
+from selection.model import Map  # noqa: E402
+from selection.plan import Selector  # noqa: E402
+from selection.runners import judge, pyrun  # noqa: E402
+
+
+class MapTest(unittest.TestCase):
+    """parts.toml against the repository as it is: each check's findings, said."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = Map()
+        cls.found = checks.problems(cls.m)
+
+    def check(self, name):
+        self.assertEqual(self.found[name], [], f"{name} (tests/selection/parts.toml): " + "\n  ".join(self.found[name]))
+
+    def test_every_file_is_a_part_s_the_base_s_a_test_s_or_docs(self):
+        self.check("unmapped files")
+
+    def test_every_python_import_across_parts_is_declared(self):
+        self.check("undeclared imports")
+
+    def test_every_name_the_map_uses_is_a_part_or_a_group(self):
+        self.check("unknown names")
+
+    def test_no_entry_of_the_map_is_stale(self):
+        self.check("stale entries")
+
+    def test_every_test_has_parts(self):
+        self.check("tests with no part")
+
+    def test_every_test_file_is_run_by_the_plan(self):
+        self.check("tests run by nothing")
+
+    def test_every_quarantined_test_is_there(self):
+        self.check("quarantine")
+
+    def test_the_python_suite_is_what_unittest_discovers(self):
+        """The plan's Python tests are the modules `python -m unittest discover -s .` (from tests/) runs."""
+        tests = self.m.tests()
+        ours = {t.run.split(".")[0] if t.suite == "python" else t.run for t in tests.values()
+                if t.suite in ("python", "context") and t.id != "ctx:ts"}
+        here = os.path.dirname(os.path.abspath(__file__))
+        found = set()
+
+        def walk(suite):
+            for t in suite:
+                if isinstance(t, unittest.TestSuite):
+                    walk(t)
+                else:
+                    found.add(type(t).__module__)
+        # (names only: modules are not imported -- discovery's own rule, test*.py in packages, read off the tree)
+        for folder, dirs, files in os.walk(here):
+            rel = os.path.relpath(folder, here)
+            if rel != "." and not os.path.isfile(os.path.join(folder, "__init__.py")):
+                dirs[:] = []
+                continue
+            dirs[:] = [d for d in dirs if not d.startswith((".", "_")) or d == "_suite_home"]
+            for name in files:
+                if name.startswith("test") and name.endswith(".py"):
+                    found.add(((rel + "/") if rel != "." else "").replace("/", ".") + name[:-3])
+        self.assertEqual(sorted(found - ours), [])
+        self.assertEqual(sorted(ours - found), [])
+
+    def test_the_real_map_selects_by_parts(self):
+        s = Selector(self.m)
+        docs = s.plan(["README.md", "galaxia/platform/src/places/DESIGN.md"], base="b")
+        self.assertEqual(set(docs.selected), set())
+        places = s.plan(["galaxia/platform/src/places/tasks.ts"], base="b")
+        specs = [t for t in places.selected if t.startswith("pw:frontend/compositor/")]
+        self.assertTrue(specs)
+        self.assertLess(len(specs), len(places.every("playwright")))       # main.ts wires it, every test needs not run
+        self.assertIn("py:test_platform_conformance.ConformanceTest.test_places", places.selected)
+        self.assertNotIn("py:test_platform_conformance.ConformanceTest.test_docs", places.selected)
+        self.assertIn("node:@galaxia/platform", places.selected)
+        tokens = s.plan(["frontend/packages/tokens/src/index.ts"], base="b")
+        self.assertIn("node:@galaxia/tokens", tokens.selected)
+        self.assertIn("node:@galaxia/compositor", tokens.selected)        # a workspace dependency of it
+        self.assertNotIn("node:@galaxia/livedocs", tokens.selected)
+        base = s.plan(["pnpm-lock.yaml"], base="b")
+        self.assertEqual(set(base.selected), set(base.tests))
+
+
+def _write(root, files):
+    for path, text in files.items():
+        full = os.path.join(root, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as fh:
+            fh.write(textwrap.dedent(text))
+
+
+#: A repository of its own: two Python parts (core <- svc), a contract between svc and a TypeScript part (web), a
+#: composition root (main) wiring web and docs, a black-box browser test tagged, a test helper, docs.
+REPO = {
+    "tests/selection/parts.toml": """
+        [base]
+        everything = ["pyproject.toml", "tests/selection/"]
+        [base.suites]
+        playwright = ["e2e/test.ts"]
+        [docs]
+        paths = ["*.md", "**/*.md"]
+        [groups]
+        page = ["web", "main"]
+        [parts.core]
+        paths = ["pkg/core/"]
+        [parts.svc]
+        paths = ["pkg/svc/"]
+        deps = ["contract", "core"]
+        [parts.contract]
+        paths = ["pkg/svc/api.json"]
+        [parts.web]
+        paths = ["web/src/web/"]
+        deps = ["contract"]
+        [parts.docs]
+        paths = ["web/src/docs/"]
+        [parts.main]
+        wires = true
+        paths = ["web/src/main.ts", "web/package.json"]
+        [[tag]]
+        tests = ["pw:e2e/*.spec.ts"]
+        parts = ["@page"]
+        [[tag]]
+        tests = ["pw:e2e/docs*.spec.ts"]
+        parts = ["docs"]
+        """,
+    "pyproject.toml": "",
+    "README.md": "",
+    "pkg/__init__.py": "",
+    "pkg/core/__init__.py": "",
+    "pkg/core/store.py": "X = 1\n",
+    "pkg/svc/__init__.py": "",
+    "pkg/svc/serve.py": "from pkg.core import store\n",
+    "pkg/svc/api.json": "{}",
+    "pkg/svc/DESIGN.md": "",
+    "web/package.json": '{"name": "@x/web", "scripts": {"test": "node --test"}}',
+    "web/src/main.ts": 'import { a } from "./web/a.ts";\nimport { d } from "./docs/d.ts";\n',
+    "web/src/web/a.ts": "export const a = 1;\n",
+    "web/src/docs/d.ts": "export const d = 1;\n",
+    "web/src/web/a.test.ts": 'import { a } from "./a.ts";\n',
+    "tests/helpers.py": "from pkg.svc import serve\n",
+    "tests/test_core.py": "from pkg.core import store\n",
+    "tests/test_svc.py": "import helpers\n",
+    "e2e/test.ts": "",
+    "e2e/home.ts": "",
+    "e2e/list.spec.ts": 'import { h } from "./home.ts";\n',
+    "e2e/docs.spec.ts": "",
+    "stray.txt": "",
+}
+
+
+class SelectorTest(unittest.TestCase):
+    """The selection's rules, on REPO."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.mkdtemp()
+        _write(cls.root, REPO)
+        import selection.found as found
+        cls._dirs = found.SPEC_DIRS
+        found.SPEC_DIRS = {"e2e": "playwright"}
+        cls.m = Map(root=cls.root, files=sorted(REPO))
+        cls.s = Selector(cls.m)
+
+    @classmethod
+    def tearDownClass(cls):
+        import selection.found as found
+        found.SPEC_DIRS = cls._dirs
+        shutil.rmtree(cls.root)
+
+    def selected(self, *files):
+        return set(self.s.plan(list(files), base="b").selected)
+
+    def test_the_tests_found_and_their_parts(self):
+        tests = self.m.tests()
+        self.assertEqual(set(tests), {"py:test_core", "py:test_svc", "node:@x/web", "pw:e2e/list.spec.ts",
+                                      "pw:e2e/docs.spec.ts"})
+        self.assertEqual(set(tests["py:test_core"].parts), {"core"})
+        self.assertEqual(set(tests["py:test_svc"].parts), {"svc"})              # through its helper's import
+        self.assertEqual(set(tests["pw:e2e/list.spec.ts"].parts), {"web", "main"})
+
+    def test_docs_alone_select_nothing(self):
+        self.assertEqual(self.selected("README.md", "pkg/svc/DESIGN.md"), set())
+
+    def test_the_shared_base_selects_everything(self):
+        self.assertEqual(self.selected("pyproject.toml"), set(self.m.tests()))
+
+    def test_a_file_in_no_part_selects_everything(self):
+        plan = self.s.plan(["stray.txt"], base="b")
+        self.assertEqual(set(plan.selected), set(self.m.tests()))
+        self.assertIn("in no part", plan.everything[0])
+
+    def test_a_suite_s_runner_selects_that_suite(self):
+        self.assertEqual(self.selected("e2e/test.ts"), {"pw:e2e/list.spec.ts", "pw:e2e/docs.spec.ts"})
+
+    def test_a_part_selects_its_tests_and_those_of_every_part_depending_on_it(self):
+        self.assertEqual(self.selected("pkg/core/store.py"), {"py:test_core", "py:test_svc"})
+        self.assertEqual(self.selected("pkg/svc/serve.py"), {"py:test_svc"})
+
+    def test_a_contract_selects_its_provider_s_and_consumers_tests_and_a_change_behind_it_does_not(self):
+        self.assertEqual(self.selected("pkg/svc/api.json"),
+                         {"py:test_svc", "node:@x/web", "pw:e2e/list.spec.ts", "pw:e2e/docs.spec.ts"})
+        self.assertNotIn("pw:e2e/list.spec.ts", self.selected("pkg/svc/serve.py"))
+
+    def test_a_composition_root_is_not_reached_through_the_parts_it_wires(self):
+        self.assertEqual(self.selected("web/src/docs/d.ts"), {"pw:e2e/docs.spec.ts", "node:@x/web"})
+        self.assertEqual(self.selected("web/src/main.ts"),
+                         {"pw:e2e/list.spec.ts", "pw:e2e/docs.spec.ts", "node:@x/web"})
+
+    def test_a_tests_only_change_selects_those_tests(self):
+        self.assertEqual(self.selected("tests/test_core.py"), {"py:test_core"})
+        self.assertEqual(self.selected("web/src/web/a.test.ts"), {"node:@x/web"})
+        self.assertEqual(self.selected("e2e/docs.spec.ts"), {"pw:e2e/docs.spec.ts"})
+
+    def test_a_test_helper_selects_the_tests_importing_it(self):
+        self.assertEqual(self.selected("tests/helpers.py"), {"py:test_svc"})
+        self.assertEqual(self.selected("e2e/home.ts"), {"pw:e2e/list.spec.ts"})
+
+    def test_a_full_run_selects_everything(self):
+        plan = self.s.plan([], base="b", full=True)
+        self.assertEqual(set(plan.selected), set(self.m.tests()))
+        self.assertEqual(plan.jobs()["browser_python"], "all")
+
+    def test_the_jobs_lists(self):
+        jobs = self.s.plan(["pkg/core/store.py"], base="b").jobs()
+        self.assertEqual(jobs["python"], "test_core test_svc")
+        self.assertEqual((jobs["browser"], jobs["frontend"], jobs["browser_python"]), ("", "", ""))
+        jobs = self.s.plan(["e2e/docs.spec.ts"], base="b").jobs()
+        self.assertEqual((jobs["python"], jobs["browser"]), ("", "e2e/docs.spec.ts"))
+        self.assertIn("--project=chromium", jobs["browser_projects"])
+        self.assertNotIn("firefox", jobs["browser_projects"])
+
+    def test_an_import_across_parts_not_declared_is_found(self):
+        _write(self.root, {"pkg/core/back.py": "from pkg.svc import serve\n"})
+        try:
+            m = Map(root=self.root, files=sorted(REPO) + ["pkg/core/back.py"])
+            self.assertEqual(set(checks.undeclared_imports(m)), {"core"})
+            self.assertIn("svc", checks.undeclared_imports(m)["core"])
+        finally:
+            os.remove(os.path.join(self.root, "pkg/core/back.py"))
+
+
+class QuarantineTest(unittest.TestCase):
+    ENTRIES = [
+        {"id": "py:mod_q.T.test_flaky", "reason": "r", "added": "2026-12-03"},
+        {"id": "py:mod_q.T.test_python_only", "platform": "python", "reason": "r", "added": "2026-12-03"},
+        {"id": "pw:frontend/compositor/e2e/a.spec.ts", "title": "a flaky one", "reason": "r", "added": "2026-12-03"},
+    ]
+
+    def test_matching(self):
+        self.assertTrue(quarantine.for_unittest("mod_q.T.test_flaky", "ts", self.ENTRIES))
+        self.assertTrue(quarantine.for_unittest("mod_q.T.test_python_only", "python", self.ENTRIES))
+        self.assertIsNone(quarantine.for_unittest("mod_q.T.test_python_only", "ts", self.ENTRIES))
+        self.assertIsNone(quarantine.for_unittest("mod_q.T.test_flakyx", "python", self.ENTRIES))
+        self.assertTrue(quarantine.for_playwright("a.spec.ts", ["a flaky one"], self.ENTRIES))
+        self.assertIsNone(quarantine.for_playwright("a.spec.ts", ["another"], self.ENTRIES))
+
+    def test_a_quarantined_failure_fails_nothing_another_does(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        _write(folder, {"mod_q.py": """
+            import unittest
+            class T(unittest.TestCase):
+                def test_flaky(self):
+                    self.fail("flaked")
+                def test_python_only(self):
+                    self.fail("flaked")
+                def test_fine(self):
+                    pass
+            """})
+        sys.path.insert(0, folder)
+        self.addCleanup(sys.path.remove, folder)
+        self.addCleanup(sys.modules.pop, "mod_q", None)
+        env = os.environ.pop("GITHUB_STEP_SUMMARY", None)
+        self.addCleanup(lambda: env is None or os.environ.__setitem__("GITHUB_STEP_SUMMARY", env))
+        out = io.StringIO()
+        with redirect_stdout(out), open(os.devnull, "w") as null, _stderr(null):
+            self.assertEqual(pyrun(["mod_q"], "python", entries=self.ENTRIES), 0)
+            self.assertEqual(pyrun(["mod_q"], "ts", entries=self.ENTRIES), 1)      # not quarantined on ts
+        self.assertIn("In quarantine", out.getvalue())
+
+    def test_browser_reports_judged(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+
+        def report(name, status, title, errors=()):
+            path = os.path.join(folder, name)
+            with open(path, "w") as fh:
+                json.dump({"stats": {"expected": 3, "unexpected": int(status == "unexpected")},
+                           "errors": [{"message": e} for e in errors],
+                           "suites": [{"title": "a.spec.ts", "file": "a.spec.ts", "specs": [
+                               {"title": title, "file": "a.spec.ts", "line": 3,
+                                "tests": [{"projectName": "chromium", "status": status}]}]}]}, fh)
+            return path
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(judge([report("1.json", "unexpected", "a flaky one")], entries=self.ENTRIES), 0)
+            self.assertEqual(judge([report("2.json", "unexpected", "a real one")], entries=self.ENTRIES), 1)
+            self.assertEqual(judge([report("3.json", "expected", "x", errors=["webServer exited"])],
+                                   entries=self.ENTRIES), 1)
+            self.assertEqual(judge([os.path.join(folder, "missing.json")], entries=self.ENTRIES), 1)
+            self.assertEqual(judge([report("4.json", "flaky", "a real one")], entries=self.ENTRIES), 0)
+
+
+class _stderr:
+    def __init__(self, to):
+        self.to = to
+
+    def __enter__(self):
+        self.was, sys.stderr = sys.stderr, self.to
+
+    def __exit__(self, *a):
+        sys.stderr = self.was
+
+
+if __name__ == "__main__":
+    unittest.main()
