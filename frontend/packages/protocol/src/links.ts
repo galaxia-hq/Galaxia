@@ -1,0 +1,135 @@
+// Links to things in apps (DESIGN.md, "5d. Links"): `ag://<app>/<path>[?instance=<id>][#<part>]` -- a page of Notes, a
+// message in Slack, a line of a file -- which an agent writes in a reply as markdown, `[its name](ag://notes/page/x)`,
+// and the user clicks to open it there. The page opens the app's panel (the instance the link names, else the one the
+// agent who wrote it is attached to, else the gatherer's) and hands it the link (the panel kit's
+// `galaxia.links.onOpen`); the panel goes there. A click calls no tool, attaches no agent and is no event: the user only
+// opens something. galaxia_interface's links.py, in TypeScript, rule by rule; the interface's vectors (wire.json's
+// "links") pin both (links.test.ts).
+//
+// An app says which paths it takes in its manifest's [[links]], each a `form` -- segments split by "/", each a word, or
+// a `<name>` standing for one segment, or a last `<name...>` for the rest of the path -- and what agents are told of it
+// (`about`). An app that shows files takes FILE_FORM; the page opens a file's path an agent writes with no app named (a
+// plain `[a.py](src/a.py#L3)`) in one of them -- the one whose FILE_FORM says `paths`, if one does (the Files app's).
+// Only a path matching one of its forms is opened; the `<name>` segments are handed to the panel, decoded, as
+// `values`. `#<part>` (a line of a page, a line of a file) is the app's to read, and `about` says what it takes.
+//
+//   Link                         one of an app's forms: `form`, `about`, and matchLink(link, path) -> its values, else
+//                                null
+//   Href                         an `ag://` link read: app, path (as written, %-encoded), part, instance
+//   parseHref(href)              an `ag://` link -> Href, else null (another scheme, or not a link to an app)
+//   href(app, path, part, instance)   the link to it
+//   linkForm(text, about, paths) a form, its pattern compiled: throws saying what is wrong with it
+//   linksTold(manifest)          what agents are told of an app's links, after its own instructions
+//
+// The page's side is frontend/compositor/src/features/apps/links.ts, the panel's frontend/packages/kit/src/galaxia.js
+// (`galaxia.links.onOpen`): the same rules.
+import { cpLength, parseQs, pyRe, pyRepr, pyStrip, quote, strRepr, unquote } from "./py.ts";
+
+export const SCHEME = "ag";
+/** A file, by its absolute path (its first "/" left out); `#L<line>` for a line. */
+export const FILE_FORM = "file/<path...>";
+/** A form's segments: a word ("page"), a `<name>` (one segment), or a last `<name...>` (the rest of the path). */
+export const WORD = pyRe("^[A-Za-z0-9._~-]+$");
+export const VALUE = pyRe("^<([a-z][a-z0-9_]{0,31})(\\.\\.\\.)?>$");
+const HREF = pyRe("^ag://([a-z][a-z0-9_]{0,23})(?:/([^?#]*))?(?:\\?([^#]*))?(?:#(.*))?$", "s");
+export const ABOUT_CHARS = 400;
+
+/** One of an app's [[links]]: its `form` ("page/<id>") and what agents are told of it; `paths`, FILE_FORM only: a
+ * file's path written with no app named opens here. Its pattern and its values' names, as `linkForm` compiles them. */
+export interface Link {
+  readonly form: string;
+  readonly about: string;
+  readonly paths: boolean;
+  readonly pattern: RegExp;
+  readonly names: readonly string[];
+}
+
+/** The values of a path (as in a link: %-encoded) of this form, decoded; null: not of this form. */
+export function matchLink(link: Link, path: string): Record<string, string> | null {
+  const m = link.pattern.exec(path || "");
+  if (!m) return null;
+  const out: Record<string, string> = {};
+  for (const [i, name] of link.names.entries()) {
+    const v = unquote(m[i + 1]);
+    if (!v || v.includes("\u0000")) return null;
+    out[name] = v;
+  }
+  return out;
+}
+
+/** re.escape(s), of a word: its characters special to a pattern escaped (no others: Unicode mode refuses them). */
+const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+/** The Link of a form, its pattern compiled; throws an Error saying what is wrong with it. */
+export function linkForm(text: string, about = "", paths = false): Link {
+  if (typeof text !== "string" || text.split("/").includes(""))
+    throw new Error(`${pyRepr(text)}: segments split by "/", none empty, no "/" at either end`);
+  const parts = text.split("/"),
+    names: string[] = [],
+    out: string[] = [];
+  for (const [i, s] of parts.entries()) {
+    const v = VALUE.exec(s);
+    if (v) {
+      if (names.includes(v[1])) throw new Error(`${strRepr(text)}: <${v[1]}> twice`);
+      if (v[2] && i !== parts.length - 1)
+        throw new Error(`${strRepr(text)}: <${v[1]}...> takes the rest of the path, so it comes last`);
+      names.push(v[1]);
+      out.push(v[2] ? "(.+)" : "([^/]+)");
+    } else if (WORD.test(s)) out.push(escape(s));
+    else throw new Error(`${strRepr(text)}: ${strRepr(s)} is neither a word (letters, digits, . _ ~ -) nor a <name>`);
+  }
+  if (cpLength(about) > ABOUT_CHARS) throw new Error(`about: at most ${ABOUT_CHARS} characters`);
+  if (paths && text !== FILE_FORM)
+    throw new Error(`paths: for ${strRepr(FILE_FORM)} only, the form a file's path is opened by`);
+  return { form: text, about, paths, pattern: pyRe(`^${out.join("/")}$`, "s"), names };
+}
+
+/** An `ag://` link read: the app it names, its path (%-encoded, as written), its #part (decoded) and the instance its
+ * `?instance=` names ("": none). */
+export interface Href {
+  readonly app: string;
+  readonly path: string;
+  readonly part: string;
+  readonly instance: string;
+}
+
+/** An `ag://<app>/<path>[?instance=<id>][#<part>]` link, read; null if `text` isn't one. */
+export function parseHref(text: string | null | undefined): Href | null {
+  const m = HREF.exec(pyStrip(text || ""));
+  if (!m) return null;
+  const query = parseQs(m[3] || "");
+  return { app: m[1], path: m[2] || "", part: unquote(m[4] || ""), instance: (query.instance || [""])[0] };
+}
+
+/** The link to `path` (its segments as they are: each %-encoded here) in `app`; with a #part, and the instance. */
+export function href(app: string, path: string, part = "", instance = ""): string {
+  const segs = String(path)
+    .split("/")
+    .map((s) => quote(s))
+    .join("/");
+  const q = instance ? `?instance=${quote(instance)}` : "";
+  return `${SCHEME}://${app}/${segs}${q}${part ? `#${quote(part)}` : ""}`;
+}
+
+/** What `linksTold` reads of a manifest. */
+export interface Linked {
+  readonly name: string;
+  readonly label: string;
+  readonly instances: string;
+  readonly links: readonly Link[];
+}
+
+/** What agents are told of a manifest's links (after its instructions): how to write one in a reply, and its forms.
+ * "": it takes none. */
+export function linksTold(m: Linked): string {
+  if (!m.links.length) return "";
+  const lines = [
+    `Links: whenever you refer to one of these in a reply (or in another app), link it -- ` +
+      `\`[its name](ag://${m.name}/${m.links[0].form})\`, in one of these forms -- so the user opens it in ` +
+      `${m.label} with a click, rather than looking for it:`,
+    ...m.links.map((k) => `- \`ag://${m.name}/${k.form}\`` + (k.about ? `: ${k.about}` : "")),
+  ];
+  if (m.instances !== "one")
+    lines.push(`Attached to more than one ${m.label}, add \`?instance=<its id>\` before any #.`);
+  return lines.join("\n");
+}

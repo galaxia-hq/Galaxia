@@ -1,5 +1,8 @@
 // The protocol's core (DESIGN.md, "The end": packages/protocol), environment-neutral: no DOM, nothing of Node's -- the
-// panel kit, the page and (step 15) a server in TypeScript alike build on it.
+// panel kit, the page and (step 15) a server in TypeScript alike build on it. And the interface's readers, as
+// galaxia_interface has them: an app's manifest (manifest.ts, manifest-parse.ts; from its folder on the disk:
+// `@galaxia/protocol/node`), its links (links.ts), its schedules (schedules.ts), the contribution points
+// (contributions.ts, when.ts) and the context events' shapes (events.ts).
 export { bindArgs, apiPath, handlerArgs, handlerKey, toolResult } from "./args.ts";
 export { BYTES, namesBytes, pack, unpack } from "./bytes.ts";
 export {
@@ -38,3 +41,110 @@ export { MARK, OPS, PAGE_WAIT, PageCalls, PUSHES, type FromPage, type Push, type
 export { Peer, Streamed, type Incoming, type Message, type PeerOptions, type StreamTo } from "./peer.ts";
 export { factsOf, holds, parseWhen, WHEN_MAX, type Value, type When } from "./when.ts";
 export { makeHeldStream, makeStream, raiseApart, type GalaxiaStream, type StreamStart } from "./stream.ts";
+export {
+  CONTEXT_STREAM,
+  checkedEvent,
+  contextStream,
+  ENVIRONMENT_UPDATE,
+  environmentUpdate,
+  type ContextEvent,
+} from "./events.ts";
+export { MENU_POINTS, POINTS, targetOf, whenRefusal, type Point } from "./contributions.ts";
+export {
+  ABOUT_CHARS,
+  FILE_FORM,
+  href,
+  linkForm,
+  linksTold,
+  matchLink,
+  parseHref,
+  SCHEME,
+  type Href,
+  type Link,
+  type Linked,
+} from "./links.ts";
+export {
+  DAYS,
+  describeSchedule,
+  EVERY_MIN,
+  isZone,
+  lastDue,
+  LOOK_BACK,
+  nextDue,
+  parseSchedule,
+  scheduleToDict,
+  type Schedule,
+} from "./schedules.ts";
+export {
+  ACCESS,
+  added,
+  BADGE_CHARS,
+  CAPABILITIES,
+  capabilitiesAsked,
+  checkedOf,
+  commandOf,
+  CONFIG_KEY,
+  eventOf,
+  FILE as MANIFEST_FILE,
+  GALAXIA_VERSION,
+  HANDLED_BY,
+  HOST_PROPERTIES,
+  HOST_PROPERTY_NAMES,
+  ICON,
+  INSTANCE_ARG,
+  INSTANCES,
+  INTENTS,
+  linkOf,
+  ManifestError,
+  NAME as APP_NAME,
+  NOTICE_KEY_CHARS,
+  NOTICE_TEXT_CHARS,
+  NOTICE_TITLE_CHARS,
+  NOTICE_TYPES,
+  NOTICE_WHERE_BYTES,
+  OFFERS,
+  offers,
+  ON_TASK,
+  onTaskDefault,
+  panelPath,
+  PART,
+  pollerCatalog,
+  PROPERTY_NAME,
+  RESERVED,
+  SETTING_TYPES,
+  settingOf,
+  settingValue,
+  SHOWS,
+  SLOTS,
+  splitToolName,
+  STATUS_CHARS,
+  SYSTEM_TIER_LATER,
+  takes,
+  TIP_CHARS,
+  toDict,
+  told,
+  TOOL_NAME_MAX,
+  toolMcp,
+  toolName,
+  toolOf,
+  tooNew,
+  type Agent,
+  type Asked,
+  type Backend,
+  type Badge,
+  type Capabilities,
+  type Command,
+  type ContextSourceDef,
+  type EventDef,
+  type Handles,
+  type Manifest,
+  type Menu,
+  type PollerDef,
+  type PropertyDef,
+  type Setting,
+  type StatusItem,
+  type Tool,
+} from "./manifest.ts";
+export { parseManifest, type Files, type ParseOptions } from "./manifest-parse.ts";
+export { CAPABILITIES_DATA, CONTRIBUTIONS_DATA, MANIFEST_SCHEMA } from "./interface.gen.ts";
+export { pyRepr, pyStrip, pyTruthy, pyType, strRepr, type Numbers } from "./py.ts";

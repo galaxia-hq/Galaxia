@@ -1,0 +1,49 @@
+// The interface's data as the protocol has it (interface.gen.ts, made by scripts/gen-interface.mjs: `pnpm
+// gen:interface`) is the interface's (application_layer/interface/galaxia_interface/data/), and the manifest's tables
+// made of it name what the Python's do.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+import {
+  ACCESS,
+  CAPABILITIES,
+  CAPABILITIES_DATA,
+  CONTRIBUTIONS_DATA,
+  HOST_PROPERTY_NAMES,
+  MANIFEST_SCHEMA,
+  OFFERS,
+  parseManifest,
+  SLOTS,
+  SYSTEM_SLOTS,
+  toDict,
+} from "./index.ts";
+
+const DATA = path.resolve(import.meta.dirname, "../../../../application_layer/interface/galaxia_interface/data");
+const read = (name: string): unknown => JSON.parse(fs.readFileSync(path.join(DATA, name), "utf8"));
+
+describe("the interface's data", () => {
+  it("is the interface's, as it is now: else `pnpm gen:interface`", () => {
+    assert.deepEqual(MANIFEST_SCHEMA, read("manifest.schema.json"));
+    assert.deepEqual(CAPABILITIES_DATA, read("capabilities.json"));
+    assert.deepEqual(CONTRIBUTIONS_DATA, read("contributions.json"));
+  });
+
+  it("names the same capabilities in capabilities.json, the schema and the manifest's JSON", () => {
+    const asked = Object.keys(toDict(parseManifest({ name: "p" })).capabilities as object);
+    assert.deepEqual(new Set(Object.keys(CAPABILITIES)), new Set(asked));
+    assert.deepEqual(new Set(Object.keys(MANIFEST_SCHEMA.$defs.capabilities.properties)), new Set(asked));
+  });
+
+  it("has the manifest's tables as the Python's", () => {
+    assert.deepEqual(new Set(Object.values(OFFERS)), new Set(ACCESS));
+    assert.deepEqual(
+      new Set(HOST_PROPERTY_NAMES),
+      new Set(MANIFEST_SCHEMA.$defs.event_property_name.allOf[1].not.enum),
+    );
+    assert.deepEqual(
+      SYSTEM_SLOTS,
+      SLOTS.filter((s) => s !== "panel"),
+    );
+  });
+});

@@ -1,0 +1,701 @@
+// The interface's data (application_layer/interface/galaxia_interface/data/) the protocol's readers read: the manifest's
+// (manifest.ts), its schedules' (schedules.ts) and the contribution points' (contributions.ts) -- generated from it by
+// frontend/packages/protocol/scripts/gen-interface.mjs: `pnpm gen:interface` writes it again, and `pnpm
+// check:interface` fails when it is stale (as interface.test.ts does). Not edited by hand.
+
+/** data/manifest.schema.json: app.toml's format, as JSON Schema. */
+export const MANIFEST_SCHEMA = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  $id: "https://github.com/szeighami/Galaxia/application_layer/interface/galaxia_interface/data/manifest.schema.json",
+  title: "An app's manifest (app.toml)",
+  description:
+    "app.toml's format, as its TOML parses: its tables and keys, their types, enums and defaults. A key not here is refused, not read past. What no schema can say -- a check across keys or against the app's folder -- is a rule every implementation applies besides (README.md, \"The manifest\"), and vectors/manifest.json pins both. `default` is what a key absent means.",
+  type: "object",
+  required: ["name"],
+  additionalProperties: false,
+  properties: {
+    name: {
+      description:
+        "The app's name: what its tools and event types start with, its panel's origin and its folder. `apps` and `platform` are taken by the tools agents are given for the apps (apps_list, platform_ls)",
+      $ref: "#/$defs/app_name",
+      not: { enum: ["apps", "platform"] },
+    },
+    label: { type: "string", description: "What the user sees it called (default: its name)" },
+    version: { type: "string", default: "0" },
+    description: { type: "string", default: "" },
+    instances: {
+      description:
+        "How many instances there are: one per group, one per folder, one per git checkout, one per git repository (its worktrees share it), or any number",
+      enum: ["one", "per-folder", "per-checkout", "per-repository", "many"],
+      default: "one",
+    },
+    access: {
+      description:
+        "Who may use an instance: the agents in its task, or every agent of its group (a coordinator agent: every instance of the groups it is over, either way)",
+      enum: ["task", "group"],
+      default: "task",
+    },
+    offer: {
+      description: 'The older name of `access`: "always" is "group", "attached" is "task"',
+      enum: ["always", "attached"],
+      deprecated: true,
+    },
+    on_task: {
+      description:
+        'What adding the app to an actor or a task does: "join" (put in the task, its agents attached), "folder" (opened at the actor\'s directory, beside the task), "no" (not added). Default: "join" for access "task", "no" for "group" -- which is in no task, so never "join"',
+      enum: ["join", "folder", "no"],
+    },
+    instructions: { type: "string", description: "What agents are told of it", default: "" },
+    instructions_file: {
+      type: "string",
+      description: "Its instructions in a file of its folder, in place of `instructions`",
+    },
+    agent: {
+      description:
+        "Whether it can be opened with an agent of its own, and that agent's name ({app}: its label; {folder}: the instance's folder's name)",
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        offered: { type: "boolean", default: false },
+        start: { type: "boolean", description: "The older name of `offered`", deprecated: true },
+        name: { type: "string", default: "{app} · {folder}" },
+      },
+      not: { required: ["offered", "start"] },
+    },
+    asked: {
+      description:
+        "What an agent was asked, when the app writes its messages: in a message holding `when`, the first group of `pattern` (a regular expression; a second group where in the app it came from, a third which item it is about), else `otherwise`",
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        when: { type: "string", default: "" },
+        pattern: { type: "string", format: "regex", default: "" },
+        otherwise: { type: "string", default: "" },
+      },
+    },
+    mark: {
+      type: "string",
+      description: "An SVG in its folder: its mark on its menu entry, and on the agent it started",
+    },
+    backend: {
+      description:
+        "Where its backend runs: `command`, a process of its own speaking the protocol over its stdin and stdout (\"python\" first: the app's own environment's, else Galaxia's); or `python`, a \"module:Class\" in the host's process. Neither: an app whose tools its panel answers",
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        python: { type: "string", pattern: "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$" },
+        command: { type: "array", items: { type: "string" }, default: [] },
+      },
+      not: { required: ["python", "command"], properties: { command: { minItems: 1 } } },
+    },
+    panel: {
+      type: "object",
+      required: ["entry"],
+      additionalProperties: false,
+      properties: {
+        entry: { type: "string", description: "Its page, a file of its folder" },
+        compact: {
+          type: "boolean",
+          default: false,
+          description: "(1.3) It draws a small form of its own when minimized (ui.mode, ui.compact_height)",
+        },
+        popups: {
+          description: "(1.3) The popups it opens (ui.popup): each its entry's own page, in a frame of its own",
+          type: "array",
+          items: { $ref: "#/$defs/part" },
+          uniqueItems: true,
+          default: [],
+        },
+        slot: {
+          description:
+            '(1.4) Where it draws: "panel" (the default: a panel of a task, as any app\'s), or one of the screen\'s own places, each a first party app\'s alone, one app each but the overlay -- "side" (the column at the left: the Sidebar), "overlay" (over the whole screen while it is open, one of its apps at a time: Monitor, Groups), "corner" (the bottom right corner, as tall as it asks: Notifications), "new_tab" (a new tab\'s page: the Launcher), "agent" (every agent\'s pane, one panel a pane, bound to no instance: Chat)',
+          enum: ["panel", "side", "overlay", "corner", "new_tab", "agent"],
+          default: "panel",
+        },
+      },
+    },
+    tools: { type: "array", items: { $ref: "#/$defs/tool" }, default: [] },
+    tools_file: {
+      type: "string",
+      description:
+        "Tools written by a build: a JSON list of [[tools]]' tables, in a file of its folder, after those listed",
+    },
+    events: { type: "array", items: { $ref: "#/$defs/event" }, default: [] },
+    pollers: { type: "array", items: { $ref: "#/$defs/poller" }, default: [] },
+    context_source: { $ref: "#/$defs/context_source" },
+    handles: { type: "array", items: { $ref: "#/$defs/handles" }, default: [] },
+    links: { type: "array", items: { $ref: "#/$defs/link" }, default: [] },
+    schedules: { type: "array", items: { $ref: "#/$defs/schedule" }, default: [] },
+    capabilities: { $ref: "#/$defs/capabilities" },
+    replaces: {
+      description:
+        "Apps it takes the place of: an instance of one of them is taken over by this one, as its backend says",
+      type: "array",
+      items: { $ref: "#/$defs/app_name" },
+      default: [],
+    },
+    galaxia: {
+      description:
+        'The protocol version it needs, "<major>.<minor>" ("": none): refused by a Galaxia speaking another major or an older minor',
+      type: "string",
+      pattern: "^([0-9]+\\.[0-9]+)?$",
+    },
+    folded: {
+      type: "string",
+      default: "",
+      description:
+        "What it does with a group's instance when that group is merged into another, one sentence ({from}, {to})",
+    },
+    settings: { type: "array", items: { $ref: "#/$defs/setting" }, default: [] },
+    commands: { type: "array", items: { $ref: "#/$defs/command" }, default: [] },
+    menus: { type: "array", items: { $ref: "#/$defs/menu" }, default: [] },
+    badges: { type: "array", items: { $ref: "#/$defs/badge" }, default: [] },
+    status: { type: "array", items: { $ref: "#/$defs/status_item" }, default: [] },
+  },
+  allOf: [
+    { not: { required: ["access", "offer"] } },
+    {
+      not: {
+        required: ["instructions", "instructions_file"],
+        properties: { instructions: { minLength: 1 }, instructions_file: { minLength: 1 } },
+      },
+    },
+    {
+      if: {
+        anyOf: [
+          { required: ["access"], properties: { access: { const: "group" } } },
+          { required: ["offer"], properties: { offer: { const: "always" } } },
+        ],
+      },
+      then: { properties: { on_task: { not: { const: "join" } } } },
+    },
+    { if: { required: ["handles"], properties: { handles: { minItems: 1 } } }, then: { required: ["panel"] } },
+    { if: { required: ["links"], properties: { links: { minItems: 1 } } }, then: { required: ["panel"] } },
+    {
+      if: { required: ["schedules"], properties: { schedules: { minItems: 1 } } },
+      then: {
+        required: ["backend"],
+        properties: {
+          backend: {
+            anyOf: [{ required: ["python"] }, { required: ["command"], properties: { command: { minItems: 1 } } }],
+          },
+        },
+      },
+    },
+    {
+      if: { required: ["commands"], properties: { commands: { minItems: 1 } } },
+      then: {
+        required: ["backend"],
+        properties: {
+          backend: {
+            anyOf: [{ required: ["python"] }, { required: ["command"], properties: { command: { minItems: 1 } } }],
+          },
+        },
+      },
+    },
+    {
+      if: { required: ["replaces"], properties: { replaces: { minItems: 1 } } },
+      then: {
+        required: ["backend"],
+        properties: {
+          backend: {
+            anyOf: [{ required: ["python"] }, { required: ["command"], properties: { command: { minItems: 1 } } }],
+          },
+        },
+      },
+    },
+  ],
+  $defs: {
+    app_name: { type: "string", pattern: "^[a-z][a-z0-9_]{0,23}$" },
+    part: {
+      description:
+        "A tool's own name, a popup's, a poller's, a setting's; the part of an event type's name after \"<app>.\"",
+      type: "string",
+      pattern: "^[a-z][a-z0-9_]*$",
+    },
+    property_name: { type: "string", pattern: "^[A-Za-z_][A-Za-z0-9_]*$" },
+    config_key: { type: "string", pattern: "^([A-Za-z_][A-Za-z0-9_-]*\\.[A-Za-z_][A-Za-z0-9_-]*)?$" },
+    tool: {
+      description: "A tool agents call, as MCP describes one: agents see it as <app>_<name> (64 characters at most)",
+      type: "object",
+      required: ["name", "description"],
+      additionalProperties: false,
+      properties: {
+        name: { $ref: "#/$defs/part" },
+        description: { type: "string" },
+        input_schema: {
+          description:
+            "The JSON Schema of its arguments; `instance` is the host's (which instance, for an agent attached to more than one)",
+          type: "object",
+          required: ["type"],
+          properties: { type: { const: "object" }, properties: { type: "object", not: { required: ["instance"] } } },
+          default: { type: "object", properties: {} },
+        },
+        handled_by: { enum: ["backend", "panel"], default: "backend" },
+      },
+    },
+    event: {
+      description:
+        "An event type of its own, \"<app>.<what>\", as ag's EventType says one; the host's properties (app, instance, channel) are every app event's, not declared",
+      type: "object",
+      required: ["name"],
+      additionalProperties: false,
+      properties: {
+        name: { type: "string", pattern: "^[a-z][a-z0-9_]{0,23}\\.[a-z][a-z0-9_]*$" },
+        properties: {
+          type: "array",
+          default: [],
+          items: {
+            oneOf: [
+              { $ref: "#/$defs/event_property_name" },
+              {
+                type: "object",
+                required: ["name"],
+                additionalProperties: false,
+                properties: {
+                  name: { $ref: "#/$defs/event_property_name" },
+                  required: { type: "boolean", default: false },
+                  identifies: { type: "boolean", default: false },
+                },
+              },
+            ],
+          },
+        },
+        description: { type: "string", default: "" },
+      },
+    },
+    event_property_name: {
+      allOf: [{ $ref: "#/$defs/property_name" }, { not: { enum: ["app", "instance", "channel"] } }],
+    },
+    context_source: {
+      description:
+        '(1.5) Its context source: a ContextSource subclass (galaxia_app.context_source) in its folder, `entry` "module:Class", run by the agent layer and asked before each model call of a group it is on that has a conversation (`before_call`), given what the conversation says (`texts`, with the `transcript` capability), handed what agents do as it is stored (`watches`, the types its `reads` capability names); what it puts in, of the types it `outputs` (with the `context` capability). `default` "on": on in every group unless turned off (first party only)',
+      type: "object",
+      required: ["entry"],
+      additionalProperties: false,
+      properties: {
+        entry: { type: "string", pattern: "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$" },
+        outputs: { type: "array", items: { type: "string" }, default: [] },
+        before_call: { type: "boolean", default: true },
+        texts: { type: "boolean", default: false },
+        watches: { type: "array", items: { type: "string" }, default: [] },
+        default: { enum: ["on", "off"], default: "off" },
+      },
+    },
+    poller: {
+      description:
+        'One of its ag pollers: a class in a file of its folder (`file` + `class`), or an importable "module:Class" (`class` alone), with `args` ({cwd}, {gatherer}, {home} filled in)',
+      type: "object",
+      required: ["name", "class"],
+      additionalProperties: false,
+      properties: {
+        name: { $ref: "#/$defs/part" },
+        file: { type: "string" },
+        class: { type: "string" },
+        args: { type: "object", default: {} },
+      },
+      if: { required: ["file"] },
+      then: { properties: { class: { pattern: "^[A-Za-z_][A-Za-z0-9_]*$" } } },
+      else: { properties: { class: { pattern: "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$" } } },
+    },
+    handles: {
+      description: "An intent it takes in its panel, and for open-file the media types it shows (none: any)",
+      type: "object",
+      required: ["intent"],
+      additionalProperties: false,
+      properties: {
+        intent: {
+          oneOf: [
+            { const: "open-file", description: "path, line?, row_id?: a file to show" },
+            { const: "open-url", description: "url: a web page to show" },
+            { const: "explain-answer", description: "channel, turn: where an agent's answer came from" },
+            { const: "use-history", description: "channel, rows: events of an agent's history picked by the user" },
+            {
+              const: "run",
+              description: "path: run (build, preview) the project of this file or folder, and show what it makes",
+            },
+            {
+              const: "locate",
+              description: "path, line, column?: show where this place of a source is, in what was made from it",
+            },
+          ],
+        },
+        types: { type: "array", items: { type: "string", pattern: "^[a-z]+/([a-z0-9.+-]+|\\*)$" }, default: [] },
+      },
+      if: { required: ["types"], properties: { types: { minItems: 1 } } },
+      then: { properties: { intent: { const: "open-file" } } },
+    },
+    link: {
+      description:
+        'A form of the ag://<app>/<path> links its panel opens: segments split by "/", each a word (letters, digits, . _ ~ -), a <name> (one segment), or a last <name...> (the rest of the path)',
+      type: "object",
+      required: ["form"],
+      additionalProperties: false,
+      properties: {
+        form: {
+          type: "string",
+          pattern:
+            "^(?:(?:[A-Za-z0-9._~-]+|<[a-z][a-z0-9_]{0,31}>)(?:/(?:[A-Za-z0-9._~-]+|<[a-z][a-z0-9_]{0,31}>))*(?:/<[a-z][a-z0-9_]{0,31}\\.\\.\\.>)?|<[a-z][a-z0-9_]{0,31}\\.\\.\\.>)$",
+        },
+        about: { type: "string", maxLength: 400, default: "" },
+        paths: {
+          description: 'A file\'s path an agent writes with no app named opens here: for "file/<path...>" alone',
+          type: "boolean",
+          default: false,
+        },
+      },
+      if: { required: ["paths"], properties: { paths: { const: true } } },
+      then: { properties: { form: { const: "file/<path...>" } } },
+    },
+    schedule: {
+      description:
+        "Work its backend does on its own: at times of day (`at`) or `every` so long from each midnight, on `days` (none: every day), in `timezone` (none: this computer's); a missed run run once on waking (`catch_up`)",
+      type: "object",
+      required: ["name"],
+      additionalProperties: false,
+      properties: {
+        name: { $ref: "#/$defs/part" },
+        at: { oneOf: [{ $ref: "#/$defs/time_of_day" }, { type: "array", items: { $ref: "#/$defs/time_of_day" } }] },
+        every: { type: "string", pattern: "^[0-9]+\\s*[smh]$", description: '"90s", "30m", "6h": 1 minute at least' },
+        days: {
+          type: "array",
+          items: {
+            type: "string",
+            pattern: "^([Mm][Oo][Nn]|[Tt][Uu][Ee]|[Ww][Ee][Dd]|[Tt][Hh][Uu]|[Ff][Rr][Ii]|[Ss][Aa][Tt]|[Ss][Uu][Nn])",
+          },
+          default: [],
+        },
+        timezone: { type: "string", description: "An IANA time zone's name", default: "" },
+        catch_up: { type: "boolean", default: true },
+      },
+      oneOf: [
+        { required: ["at"], properties: { at: { $ref: "#/$defs/some_times" } }, not: { required: ["every"] } },
+        { required: ["every"], not: { required: ["at"], properties: { at: { $ref: "#/$defs/some_times" } } } },
+      ],
+    },
+    time_of_day: { type: "string", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+    capabilities: {
+      description:
+        "What it may ask of the host beyond its own events, tools and panel, each shown to the user before it is granted (capabilities.json: their words; `chat`, `home`, `organize`, `layout`, `config`, `manage_apps` and `notifications`, the system tier's, a first party app's alone)",
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        native_view: { type: "boolean", default: false },
+        message_agents: { type: "boolean", default: false },
+        transcript: { type: "boolean", default: false },
+        edit_guard: { type: "boolean", default: false },
+        reads: { type: "array", items: { type: "string" }, default: [] },
+        files: { type: "boolean", default: false },
+        commands: { type: "boolean", default: false },
+        docs: { type: "boolean", default: false },
+        actors: { type: "boolean", default: false },
+        notify: { type: "boolean", default: false },
+        message_actors: { type: "boolean", default: false },
+        context: { type: "boolean", default: false },
+        chat: { type: "boolean", default: false },
+        home: { type: "boolean", default: false },
+        organize: { type: "boolean", default: false },
+        layout: { type: "boolean", default: false },
+        config: { type: "boolean", default: false },
+        manage_apps: { type: "boolean", default: false },
+        notifications: { type: "boolean", default: false },
+        contributions: { type: "boolean", default: false },
+      },
+    },
+    setting: {
+      description:
+        "(1.2) What the user sets for it on the Apps page: text, a path, on or off, or one of its `choices`; `default` until the user sets one -- or the home's config.toml key `from_config` names, the first time",
+      type: "object",
+      required: ["name"],
+      additionalProperties: false,
+      properties: {
+        name: { $ref: "#/$defs/part" },
+        label: { type: "string", description: "Default: its name" },
+        type: { enum: ["string", "path", "boolean", "choice"], default: "string" },
+        default: { description: 'Default: "", false, or a choice\'s first' },
+        description: { type: "string", default: "" },
+        choices: { type: "array", items: { type: "string" }, default: [] },
+        from_config: { $ref: "#/$defs/config_key" },
+      },
+      allOf: [
+        {
+          if: { required: ["type"], properties: { type: { const: "choice" } } },
+          then: { required: ["choices"], properties: { choices: { minItems: 1 } } },
+          else: { properties: { choices: { maxItems: 0 } } },
+        },
+        {
+          if: { properties: { type: { enum: ["string", "path"] } } },
+          then: { properties: { default: { type: "string", maxLength: 4000, pattern: "^[^\\u0000]*$" } } },
+        },
+        {
+          if: { required: ["type"], properties: { type: { const: "boolean" } } },
+          then: { properties: { default: { type: "boolean" } } },
+        },
+        {
+          if: { required: ["type"], properties: { type: { const: "choice" } } },
+          then: { properties: { default: { type: "string" } } },
+        },
+      ],
+    },
+    some_times: { anyOf: [{ type: "string" }, { type: "array", minItems: 1 }] },
+    icon: {
+      description:
+        '(1.4) One of Galaxia\'s icons, by name (README.md, "Contributions", lists them); one the page has not got is drawn as none',
+      type: "string",
+      pattern: "^[a-z][a-z0-9-]{0,31}$",
+    },
+    command: {
+      description:
+        "(1.4) A command it adds to the shared screen: run in its own process by its backend's `command` handler (commands.handle), with what the user picked it on; listed in the command palette (`palette`), offered at the contribution points its [[menus]] name",
+      type: "object",
+      required: ["name", "title"],
+      additionalProperties: false,
+      properties: {
+        name: { $ref: "#/$defs/part" },
+        title: { type: "string", minLength: 1, maxLength: 80, description: "What the user reads it as" },
+        icon: { $ref: "#/$defs/icon" },
+        palette: {
+          type: "boolean",
+          default: true,
+          description: "Listed in the command palette (false: only where its [[menus]] offer it)",
+        },
+      },
+    },
+    menu: {
+      description:
+        '(1.4) One of its [[commands]] offered in a menu at one of Galaxia\'s contribution points (data/contributions.json), where `when` holds of what the menu is on (its facts; "": always)',
+      type: "object",
+      required: ["command", "on"],
+      additionalProperties: false,
+      properties: {
+        command: { $ref: "#/$defs/part" },
+        on: { enum: ["actor.row", "actor.pane", "task", "tab", "panel", "notice"] },
+        when: { type: "string", maxLength: 400, default: "" },
+      },
+    },
+    badge: {
+      description: "(1.4) A mark it puts on actors' rows, its value set by badges.set (none set: none drawn)",
+      type: "object",
+      required: ["name", "title"],
+      additionalProperties: false,
+      properties: {
+        name: { $ref: "#/$defs/part" },
+        title: { type: "string", minLength: 1, maxLength: 80, description: "What it is, as the user is told" },
+        icon: { $ref: "#/$defs/icon" },
+      },
+    },
+    status_item: {
+      description:
+        "(1.4) An item it shows in the top bar, its text set by status.set (none set: not shown); pressed, `command` runs (one of its [[commands]])",
+      type: "object",
+      required: ["name", "title"],
+      additionalProperties: false,
+      properties: {
+        name: { $ref: "#/$defs/part" },
+        title: { type: "string", minLength: 1, maxLength: 80, description: "What it is, as the user is told" },
+        icon: { $ref: "#/$defs/icon" },
+        command: { $ref: "#/$defs/part" },
+      },
+    },
+  },
+} as const;
+
+/** data/capabilities.json: what an app may ask in its manifest's [capabilities], each as the user is told it. */
+export const CAPABILITIES_DATA = {
+  $comment:
+    "What an app may ask in its manifest's [capabilities], by name: its value (`boolean`, or `array`: the event types `reads` names), its tier (`public`, or `system`: Galaxia's own apps' alone -- installing refuses any other asking it, and each of its calls is refused to any other), the version it came in, and what the user is shown before granting it (`says`; `says_each` with the values given). Which calls need which is the definition's (definition.json's `capability`), and the rules beyond it README.md's, \"Capabilities\", pinned by vectors/capabilities.json.",
+  capabilities: {
+    native_view: {
+      value: "boolean",
+      tier: "public",
+      since: "1.0",
+      says: "a native web view over its panel, in the desktop app",
+    },
+    message_agents: {
+      value: "boolean",
+      tier: "public",
+      since: "1.0",
+      says: "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+    },
+    transcript: {
+      value: "boolean",
+      tier: "public",
+      since: "1.0",
+      says: "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+    },
+    edit_guard: {
+      value: "boolean",
+      tier: "public",
+      since: "1.0",
+      says: "refusing its agents' own edit tools on files it says it has open",
+    },
+    reads: {
+      value: "array",
+      tier: "public",
+      since: "1.0",
+      says: "these event types of the gatherer besides its own: its agents' (tool_call, tool_output, ...)",
+      says_each: "reading these events of the gatherer: {reads}",
+    },
+    files: { value: "boolean", tier: "public", since: "1.0", says: "reading files in its agents' folders" },
+    commands: { value: "boolean", tier: "public", since: "1.0", says: "running commands" },
+    docs: {
+      value: "boolean",
+      tier: "public",
+      since: "1.0",
+      says: "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file",
+    },
+    actors: {
+      value: "boolean",
+      tier: "public",
+      since: "1.0",
+      says: "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing",
+    },
+    notify: {
+      value: "boolean",
+      tier: "public",
+      since: "1.0",
+      says: "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+    },
+    message_actors: {
+      value: "boolean",
+      tier: "public",
+      since: "1.0",
+      says: "sending messages to any actor of its gatherer, answering what one asks, starting a new one with a message, and showing one -- as the user, from its panel, as Chat does",
+    },
+    context: {
+      value: "boolean",
+      tier: "public",
+      since: "1.2",
+      says: "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+    },
+    chat: {
+      value: "boolean",
+      tier: "system",
+      says: "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)",
+    },
+    home: {
+      value: "boolean",
+      tier: "system",
+      says: "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+    },
+    organize: {
+      value: "boolean",
+      tier: "system",
+      says: "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+    },
+    layout: {
+      value: "boolean",
+      tier: "system",
+      says: "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+    },
+    config: {
+      value: "boolean",
+      tier: "system",
+      says: "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+    },
+    manage_apps: {
+      value: "boolean",
+      tier: "system",
+      says: "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+    },
+    notifications: {
+      value: "boolean",
+      tier: "system",
+      says: "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)",
+    },
+    contributions: {
+      value: "boolean",
+      tier: "system",
+      says: "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)",
+    },
+  },
+} as const;
+
+/** data/contributions.json: (1.4) Galaxia's contribution points: each one's target and the facts a `when` there tests. */
+export const CONTRIBUTIONS_DATA = {
+  $comment:
+    "Galaxia's contribution points (protocol 1.4): the places an app's manifest may add to without a panel of its own -- a fixed list, documented here and in README.md (\"Contributions\"); apps define none of their own. Each point: whether a [[menus]] entry may name it (`menu`), who draws it (`drawn_by`), what a command picked there is given (`target`: its keys and their types, besides `point`; the handler is told only these), and the facts its [[menus]] entries' `when` may test (`facts`: each a type, and what it is). The palette and the top bar's status run commands too, but no [[menus]] entry names them: the palette lists every command whose `palette` is true, and a status item runs the command it names.",
+  points: {
+    "actor.row": {
+      menu: true,
+      drawn_by: "the Sidebar (the page's own list, until the Sidebar is an app)",
+      doc: 'an actor\'s row in the list: its menu ("⋯"); its badges ([[badges]]) are drawn there too',
+      target: { channel: "string", group: "string" },
+      facts: {
+        status: [
+          "string",
+          'what the actor is doing, as the list says it: "idle", "running", "asking", "error", "building", "background", "finished", "closed", "starting"',
+        ],
+        harness: ["string", 'the harness it runs on: "claude", "codex", ...'],
+        coordinator: ["boolean", "it is a group's coordinator agent"],
+        attached: ["boolean", "it is attached to an instance of the app the item is the contribution of"],
+      },
+    },
+    "actor.pane": {
+      menu: true,
+      drawn_by: "Chat",
+      doc: "an actor's pane: its menu",
+      target: { channel: "string", group: "string" },
+      facts: {
+        status: ["string", "as actor.row's"],
+        harness: ["string", "as actor.row's"],
+        coordinator: ["boolean", "as actor.row's"],
+        attached: ["boolean", "as actor.row's"],
+      },
+    },
+    task: {
+      menu: true,
+      drawn_by: "the Sidebar",
+      doc: "a task of the list (actors and apps working together): its menu",
+      target: { group: "string", task: "string", actors: "array" },
+      facts: {
+        actors: ["integer", "how many actors are in it"],
+        apps: ["integer", "how many apps' instances are in it"],
+      },
+    },
+    tab: {
+      menu: true,
+      drawn_by: "the compositor",
+      doc: "a tab of the screen's tab bar: its menu (a right click on it)",
+      target: { tab: "string", actors: "array", panels: "array" },
+      facts: {
+        actors: ["integer", "how many actors' panes it shows"],
+        panels: ["integer", "how many apps' panels it shows"],
+      },
+    },
+    panel: {
+      menu: true,
+      drawn_by: "the compositor",
+      doc: "an app's panel, any app's: its frame's menu (\"⋯\" over its top right corner)",
+      target: { app: "string", instance: "string", group: "string" },
+      facts: {
+        app: ["string", "the name of the app whose panel it is"],
+        own: ["boolean", "the panel is the contributing app's own"],
+      },
+    },
+    notice: {
+      menu: true,
+      drawn_by: "Notifications",
+      doc: "a notification an app sent the user: its actions",
+      target: { app: "string", instance: "string", notice: "string" },
+      facts: {
+        app: ["string", "the name of the app that sent it"],
+        own: ["boolean", "it is the contributing app's own"],
+      },
+    },
+    palette: {
+      menu: false,
+      drawn_by: "the compositor",
+      doc: "the command palette: every command whose `palette` is true, picked by its title",
+      target: {},
+      facts: {},
+    },
+    status: {
+      menu: false,
+      drawn_by: "the compositor",
+      doc: "an item of the top bar ([[status]]): pressed, the command it names",
+      target: { item: "string" },
+      facts: {},
+    },
+  },
+} as const;

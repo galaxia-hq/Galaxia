@@ -1,6 +1,7 @@
 // A contribution's `when` (protocol 1.4; the interface's README, "Contributions"): a small expression of the facts of
 // the point a menu is drawn at -- galaxia_interface's contributions.py, in TypeScript, for whoever draws a point (the
-// compositor now; the Sidebar and Chat once they are apps). The interface's vectors pin both (when.test.ts).
+// compositor now; the Sidebar and Chat once they are apps). The interface's vectors pin both (when.test.ts); what its
+// errors say is the Python's, word for word (a value in them as Python's repr writes it): a manifest's refusal names it.
 //
 //   parseWhen(text)        a `when`, parsed: throws an Error saying where it is wrong
 //   holds(when, facts)     whether it holds, given the point's facts (a fact not given: none)
@@ -11,6 +12,7 @@
 //   one    := "!" one | "(" when ")" | fact [op value]
 //   op     := "==" | "!=" | "<" | "<=" | ">" | ">="
 //   value  := 'text' | "text" | a number | true | false
+import { pyRepr, strRepr } from "./py.ts";
 
 export type Value = string | number | boolean;
 export type When =
@@ -26,7 +28,10 @@ const OPS = ["==", "!=", "<=", ">=", "<", ">"];
 const TOKEN =
   /\s*(?:(\|\||&&|==|!=|<=|>=|<|>|!|\(|\))|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(-?\d+(?:\.\d+)?)|([a-z][a-z0-9_]*))/y;
 
-type Token = { kind: "op" | "value" | "fact" | "end"; v: Value | null; at: number };
+// (`float`: a number written with a ".", Python's float, as an error says it: 1.0)
+type Token = { kind: "op" | "value" | "fact" | "end"; v: Value | null; at: number; float?: boolean };
+/** A token's value, as Python's repr says it in an error. */
+const said = (t: Token): string => pyRepr(t.v, t.float ? "bigint" : "number");
 
 function tokens(text: string): Token[] {
   const out: Token[] = [];
@@ -36,12 +41,12 @@ function tokens(text: string): Token[] {
     TOKEN.lastIndex = at;
     const m = TOKEN.exec(text);
     if (!m || TOKEN.lastIndex === at)
-      throw new Error(`at ${at + 1}: ${JSON.stringify(text.slice(at, at + 12))} is not part of a \`when\``);
+      throw new Error(`at ${at + 1}: ${strRepr(text.slice(at, at + 12))} is not part of a \`when\``);
     const [whole, op, quoted, number, word] = m;
     const start = at + whole.length - (op ?? quoted ?? number ?? word ?? "").length;
     if (op) out.push({ kind: "op", v: op, at: start });
     else if (quoted) out.push({ kind: "value", v: quoted.slice(1, -1).replace(/\\(.)/g, "$1"), at: start });
-    else if (number) out.push({ kind: "value", v: Number(number), at: start });
+    else if (number) out.push({ kind: "value", v: Number(number), at: start, float: number.includes(".") });
     else if (word === "true" || word === "false") out.push({ kind: "value", v: word === "true", at: start });
     else out.push({ kind: "fact", v: word ?? "", at: start });
     at = TOKEN.lastIndex;
@@ -86,8 +91,7 @@ export function parseWhen(text: string): When {
       return inner;
     }
     const t = peek();
-    if (t.kind !== "fact")
-      return fail(`a fact's name, "!" or "("${t.kind === "end" ? "" : `, not ${JSON.stringify(t.v)}`}`);
+    if (t.kind !== "fact") return fail(`a fact's name, "!" or "("${t.kind === "end" ? "" : `, not ${said(t)}`}`);
     i += 1;
     const o = peek();
     if (o.kind === "op" && OPS.includes(String(o.v))) {
@@ -100,7 +104,7 @@ export function parseWhen(text: string): When {
     return { kind: "fact", name: String(t.v) };
   };
   const got = either();
-  if (peek().kind !== "end") fail(`${JSON.stringify(peek().v)} after a whole \`when\`: "&&" or "||" between its parts`);
+  if (peek().kind !== "end") fail(`${said(peek())} after a whole \`when\`: "&&" or "||" between its parts`);
   return got;
 }
 
