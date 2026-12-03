@@ -29,7 +29,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { checkedOf, ON_TASK, settingValue, type Manifest } from "@galaxia/protocol";
+import { checkedOf, settingValue } from "@galaxia/protocol";
 import { parse as parseToml } from "smol-toml";
 import { Front } from "./front/server.ts";
 import { Gate, systemOf } from "./gate/gate.ts";
@@ -80,7 +80,12 @@ export async function build(o: {
     clock,
     changes,
     agents,
-    parts: { ...standingIn(home, agents), onTask: (m): string => places.policy.of(m) }, // (places/' rule)
+    parts: {
+      ...standingIn(home, agents),
+      onTask: (m): string => places.policy.of(m), // places/' rule
+      onTaskAllowed: (m, value): boolean => places.policy.allowed(m, value),
+      open: (): Promise<Record<string, Record<string, number>>> => places.windows(),
+    },
   });
   gate.answer("installer", installer.answers());
   const reader = new Reader({
@@ -264,10 +269,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 /** What the installer's catalog shows that apps/ (step 15.5) keeps, until it is here: its rules read only, as the
  * Python server's app_settings.py reads <home>/app_settings.json -- none of its writes (a setting's first value taken
  * from config.toml is shown, not kept); no backend runs yet, so none failed; an answer to an agent's request is not
- * told in its conversation (its `galaxia apps` reads it). And places/' instances: none opened yet, so none open; what
- * an app may be given on a task (app_policy.py's `allowed`: its own rule, read where places/ keeps it private). Each
- * replaced by its part's as it lands; what adding an app to a task does now is places/' already (main's `onTask`). */
-function standingIn(home: Home, agents: AgentCalls): Omit<CatalogParts, "onTask"> {
+ * told in its conversation (its `galaxia apps` reads it). Each replaced by its part's as it lands; what adding an app
+ * to a task does, what it may be given, and the instances open are places/' already (main's `onTask`, `onTaskAllowed`,
+ * `open`). */
+function standingIn(home: Home, agents: AgentCalls): Omit<CatalogParts, "onTask" | "onTaskAllowed" | "open"> {
   const chosen = (): Record<string, Record<string, unknown>> => {
     try {
       const got: unknown = JSON.parse(fs.readFileSync(home.settingsFile, "utf8"));
@@ -279,7 +284,6 @@ function standingIn(home: Home, agents: AgentCalls): Omit<CatalogParts, "onTask"
       return {};
     }
   };
-  const allowed = (m: Manifest, v: unknown) => ON_TASK.includes(v as string) && !(v === "join" && m.access === "group");
   const config = async (key: string): Promise<unknown> => {
     const dot = key.indexOf("."); // (key.partition("."))
     const [section, name] = dot < 0 ? [key, ""] : [key.slice(0, dot), key.slice(dot + 1)];
@@ -298,7 +302,6 @@ function standingIn(home: Home, agents: AgentCalls): Omit<CatalogParts, "onTask"
       const agent = chosen()[m.name]?.agent;
       return typeof agent === "boolean" ? agent : true;
     },
-    onTaskAllowed: allowed,
     settingsOf: async (m) => {
       const kept = chosen()[m.name]?.settings;
       const values: Record<string, unknown> = {};
@@ -333,7 +336,6 @@ function standingIn(home: Home, agents: AgentCalls): Omit<CatalogParts, "onTask"
         value: x.name in values ? values[x.name] : x.default,
       }));
     },
-    open: async () => ({}),
     tellAgent: async () => {
       throw new Error(notHereYet("an agent told", "apps"));
     },

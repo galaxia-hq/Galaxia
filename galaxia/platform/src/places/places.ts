@@ -225,6 +225,23 @@ export class Places implements Offered {
     return this.actors.treeText(actor, where);
   }
 
+  /** {app: {group: its instances open there}}, every group's records read first (the home's groups: AgentAPI's
+   * `group_names`) -- the Apps page's catalog's (app_catalog.py's `_windows`). */
+  async windows(): Promise<Record<string, Record<string, number>>> {
+    for (const g of await this.agents.groupNames())
+      try {
+        await this.instances.instancesOf(g);
+      } catch {
+        continue; // one group's records unreadable: the rest are still counted
+      }
+    const out: Record<string, Record<string, number>> = {};
+    for (const i of this.instances.all()) {
+      const per = (out[i.app] ??= {});
+      per[i.gatherer] = (per[i.gatherer] ?? 0) + 1;
+    }
+    return out;
+  }
+
   // -- its answers
 
   /** {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place -> every title. */
