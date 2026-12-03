@@ -1,4 +1,4 @@
-// What a part's routes are made of (front/ serves them: DESIGN.md, step 15, section 2's `Front`): a request as a
+// What a part's routes are made of (front/ serves them: DESIGN.md, step 15, section 2's `Http`): a request as a
 // route reads it, its answer, and the routes a part registers.
 
 /** A request as a route reads it. */

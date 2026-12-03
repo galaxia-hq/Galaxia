@@ -4,9 +4,9 @@
 // scenarios hold them over HTTP.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { decimal, firstValues, Router, whole } from "../src/front/router.ts";
-import { MAX_BODY, namedHere, ownPage, ownPageSocket, refusal } from "../src/front/ownpage.ts";
-import { answer, dumps } from "../src/shared/http.ts";
+import { decimal, firstValues, Router, whole } from "../src/connections/http/router.ts";
+import { MAX_BODY, namedHere, ownPage, ownPageSocket, refusal } from "../src/connections/http/own_page.ts";
+import { answer, dumps } from "../src/shared/http_answers.ts";
 import type { Req } from "../src/protocols/http.ts";
 
 const req = (method: string, path: string, query: Record<string, string> = {}): Req => ({

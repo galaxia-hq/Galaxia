@@ -34,7 +34,7 @@ import {
   type Schedule,
 } from "@galaxia/protocol";
 import type { CatalogParts, FoundChanges, InstalledApps } from "../protocols/installer.ts";
-import { dumps } from "../shared/http.ts";
+import { dumps } from "../shared/http_answers.ts";
 import type { FirstRun } from "./first_run.ts";
 import { InstallError, type Installing } from "./installing.ts";
 

@@ -7,6 +7,7 @@
 // splits them: where an instance is, who is attached and who may use it are places/' (`AppPlaces`, which apps/ asks),
 // what runs for it and what it writes are apps/' (`Host`, which places/ asks) -- main.ts hands each the other's.
 import type { Manifest } from "@galaxia/protocol";
+import type { AppsHost, Host as InstancesSeen, InstanceHooks } from "./relationships.ts";
 
 /** The group of an instance of the home's own: no group's (app_host.py's HOME) -- an app that comes with Galaxia alone
  * opens one; no agent is attached to it, no event of its kept. */
@@ -190,4 +191,31 @@ export interface OwnAgents {
   put(agent: string, app: string, instance: string): void;
   repoint(instance: string, app: string, to: string): string[];
   forget(agent: string): void;
+}
+
+/** The apps' instances and the agents attached to them, as apps/instances.ts keeps them (the host's records of each
+ * group): what relationships/ reads and changes of them -- `Host` and the rest it asks. Built by main.ts, given the
+ * hooks relationships/ answers. */
+export interface AppInstances extends InstancesSeen {
+  readonly byId: Map<string, Instance>;
+  readonly attached: Map<string, Set<string>>;
+  apps: AppsHost;
+  hooks: InstanceHooks;
+  firstPartyOf: (name: string) => boolean;
+  all(): Instance[];
+  get(id: string): Instance | null;
+  groups(): Map<string, string>;
+  instance(group: string, id: string, app?: string | null): Promise<Instance>;
+  find(group: string, id: string, app?: string): Promise<Instance>;
+  open(name: string, group: string, folder?: string | null, args?: Record<string, unknown>, by?: string): Promise<Instance>;
+  adopt(name: string, group: string, id: string, folder: string | null, channel: string): Promise<Instance>;
+  rename(group: string, id: string, name: unknown, by?: string): Promise<Instance>;
+  sleep(group: string, id: string): Promise<void>;
+  attachedTo(group: string, channel: string): Promise<Instance[]>;
+  moved(group: string, id: string): Promise<string | null>;
+  loadGroups(groups: readonly string[]): Promise<void>;
+  loadAll(groups: readonly string[]): Promise<void>;
+  load(group: string): Promise<void>;
+  folder(folder: string | null | undefined): string | null;
+  inSystemSlot(name: string): boolean;
 }

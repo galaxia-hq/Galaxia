@@ -6,7 +6,7 @@
 // REST_SECONDS; and no page has it open in a pane (`shown`). Its status is read for it alone (AgentAPI's
 // `home_records`), not the whole home. A process the platform does not run (a terminal outside it) is never touched.
 // (DESIGN.md, step 15, section 3: a candidate for the agent layer's runtime later, not in this step.)
-import type { AgentCalls } from "../protocols/link.ts";
+import type { AgentCalls } from "../protocols/services.ts";
 import type { SavedMarks } from "../protocols/reader.ts";
 
 export const REST_SECONDS = 120; // how long a saved actor's process is left unused before it is put away

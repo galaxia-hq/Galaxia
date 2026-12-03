@@ -12,16 +12,16 @@ import { Contributions } from "../src/apps/contributions.ts";
 import { checkedInsert } from "../src/apps/events.ts";
 import { made, settled, stillOpen } from "../src/apps/notices.ts";
 import { Schedules } from "../src/apps/schedules.ts";
-import { servedFile } from "../src/apps/served.ts";
+import { servedFile } from "../src/apps/backends/served_files.ts";
 import { allowed, chooseOnTask, Settings } from "../src/apps/settings.ts";
-import { Writer, type Write } from "../src/apps/writes.ts";
-import { peerAnswer } from "../src/apps/streamed.ts";
+import { Writer, type Write } from "../src/apps/event_writes.ts";
+import { peerAnswer } from "../src/apps/backends/streamed.ts";
 import type { Instance } from "../src/protocols/apps.ts";
-import { AppError, Streamed } from "../src/protocols/gate.ts";
-import { STATUS } from "../src/apps/process.ts";
+import { AppError, Streamed } from "../src/protocols/dispatch.ts";
+import { STATUS } from "../src/apps/backends/process.ts";
 import { PANEL_HEADER } from "../src/apps/routes.ts";
 import { kindOfError } from "../src/apps/words.ts";
-import type { Apps } from "../src/apps/host.ts";
+import type { Apps } from "../src/apps/apps.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
 /** A manifest from its TOML's text. */

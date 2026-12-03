@@ -28,7 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ON_TASK, settingOf, settingValue, type Manifest } from "@galaxia/protocol";
 import { parse as parseToml } from "smol-toml";
-import { pyJson } from "../shared/home.ts";
+import { pyJson } from "../shared/home_folder.ts";
 
 export const SETTINGS = "settings";
 

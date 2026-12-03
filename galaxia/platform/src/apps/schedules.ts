@@ -25,8 +25,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { lastDue, nextDue, type Manifest } from "@galaxia/protocol";
-import { pyJson } from "../shared/home.ts";
-import type { Apps } from "./host.ts";
+import { pyJson } from "../shared/home_folder.ts";
+import type { Apps } from "./apps.ts";
 
 export const TICK = 30; // seconds between looks
 export const FIRST_WAIT = 60; // and before the first: the platform's own reads as it starts go first

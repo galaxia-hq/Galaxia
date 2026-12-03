@@ -44,7 +44,7 @@ import {
 import { firstParty, loadManifest, realpath } from "@galaxia/protocol/node";
 import { parse as parseToml } from "smol-toml";
 import type { Clock } from "../shared/clock.ts";
-import { dumps } from "../shared/http.ts";
+import { dumps } from "../shared/http_answers.ts";
 
 export const INCOMING = ".incoming"; // <home>/apps/.incoming/<id>: staged apps, waiting to be installed
 export const SOURCE = ".ag-installed.json"; // in an installed app's folder: where it came from, and when

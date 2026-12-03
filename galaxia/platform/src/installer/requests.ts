@@ -17,7 +17,7 @@
 // (DESIGN.md's parts table put them in gateway/; they are the installer's: what it installs waits on them, and only its
 // routes and calls ask or answer one.)
 import { randomBytes } from "node:crypto";
-import { AppError } from "../protocols/gate.ts";
+import { AppError } from "../protocols/dispatch.ts";
 import type { InstallRequest } from "../protocols/installer.ts";
 import type { Clock } from "../shared/clock.ts";
 

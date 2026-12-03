@@ -1,6 +1,6 @@
 // Words as the Python server said them: an AppError's kind as the protocol says it (calls.py's `kind_of`), and a
 // template filled in as Python's str.format fills its named fields.
-import type { AppError } from "../protocols/gate.ts";
+import type { AppError } from "../protocols/dispatch.ts";
 
 /** An AppError's kind as the protocol says it (calls.py's `kind_of`). */
 export function kindOfError(err: AppError): string {

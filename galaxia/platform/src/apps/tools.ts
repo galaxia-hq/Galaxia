@@ -6,10 +6,10 @@
 import { randomBytes } from "node:crypto";
 import { toolOf, type Manifest } from "@galaxia/protocol";
 import { callerDict, toolError, type Caller, type Instance, type ToolResult } from "../protocols/apps.ts";
-import { AppError } from "../protocols/gate.ts";
-import type { Backend } from "./backend.ts";
+import { AppError } from "../protocols/dispatch.ts";
+import type { Backend } from "./backends/backend.ts";
 import type { Live } from "./live.ts";
-import { g } from "./process.ts";
+import { g } from "./backends/process.ts";
 
 export const PAGE_WAIT = 30; // seconds a tool its panel answers waits for a panel of the instance to be open
 export const TOOL_WAIT = 120; // and for the panel's answer

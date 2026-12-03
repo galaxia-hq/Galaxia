@@ -12,8 +12,8 @@ import {
   NOTICE_WHERE_BYTES,
   SHOWS,
 } from "@galaxia/protocol";
-import { AppError } from "../protocols/gate.ts";
-import { dumps } from "../shared/http.ts";
+import { AppError } from "../protocols/dispatch.ts";
+import { dumps } from "../shared/http_answers.ts";
 
 /** `v` as json.dumps writes it; TypeError: not JSON (a function, a cycle). */
 function jsonText(v: unknown): string {

@@ -44,12 +44,12 @@
 //                                                    ("refused"), in its words
 import { commandOf, offers, targetOf, type GalaxiaError } from "@galaxia/protocol";
 import { instanceDict, type Instance } from "../protocols/apps.ts";
-import { AppError, Streamed, type Answer, type Bound, type CallContext } from "../protocols/gate.ts";
-import type { AgentCalls, CallbackAnswer } from "../protocols/link.ts";
-import type { Apps } from "./host.ts";
+import { AppError, Streamed, type Answer, type Bound, type CallContext } from "../protocols/dispatch.ts";
+import type { AgentCalls, CallbackAnswer } from "../protocols/services.ts";
+import type { Apps } from "./apps.ts";
 import type { Panels } from "./panels.ts";
 import { startWithAgent } from "./own_agents.ts";
-import { EMPTY } from "./queue.ts";
+import { EMPTY } from "./backends/queue.ts";
 import { choose } from "./routes.ts";
 
 export const TELL_WAIT = 1; // seconds a wait on the instance's word lasts, its cancel looked at between

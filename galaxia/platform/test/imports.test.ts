@@ -14,16 +14,16 @@ import { describe, it } from "node:test";
 
 const SRC = path.resolve(import.meta.dirname, "../src");
 export const PARTS = [
-  "front",
-  "gate",
-  "link",
+  "connections/http",
+  "connections/dispatch",
+  "connections/services",
   "apps",
-  "places",
+  "relationships",
   "reader",
-  "home",
+  "overview",
   "agents",
-  "docs",
-  "gateway",
+  "live_docs",
+  "tool_gateway",
   "installer",
 ];
 const SHARED = ["protocols", "shared", "testing"];
@@ -47,11 +47,18 @@ export function importsOf(text: string): string[] {
   return out;
 }
 
+/** The part or shared folder a path under src/ (split) is in: its first folder -- connections/' parts by their own
+ * two (connections/http, ...) -- or null for a module at the top. */
+function folderOf(rel: string[]): string | null {
+  if (rel.length === 1) return null;
+  return rel[0] === "connections" && rel.length > 2 ? `connections/${rel[1]}` : rel[0];
+}
+
 /** What a module is: "main", a part's name, a shared folder's, or "?" */
 function placeOf(src: string, file: string): string {
   const rel = path.relative(src, file).split(path.sep);
   if (rel.length === 1) return rel[0] === "main.ts" ? "main" : "?";
-  return rel[0];
+  return folderOf(rel) as string;
 }
 
 /** Each import of the sources that breaks a rule: "<module>: <why>". */
@@ -64,17 +71,17 @@ export function broken(src = SRC): string[] {
       if (spec.startsWith(".")) {
         const target = path.resolve(path.dirname(file), spec);
         const inside = path.relative(src, target).split(path.sep);
-        const to = inside.length > 1 && !inside[0].startsWith("..") ? inside[0] : null;
+        const to = !inside[0].startsWith("..") ? folderOf(inside) : null;
         if (to && PARTS.includes(to) && to !== at && at !== "main")
           out.push(`${rel}: imports ${spec} (${to}/ is another part's)`);
-        if (/_client\.gen\.ts$/.test(spec) && at !== "link")
-          out.push(`${rel}: imports ${spec} (link/ alone imports the generated clients)`);
-        if (/utils\/rpc\/client\.ts$/.test(spec) && at !== "link")
-          out.push(`${rel}: imports ${spec} (link/ alone talks to the layers below)`);
+        if (/_client\.gen\.ts$/.test(spec) && at !== "connections/services")
+          out.push(`${rel}: imports ${spec} (connections/services/ alone imports the generated clients)`);
+        if (/utils\/rpc\/client\.ts$/.test(spec) && at !== "connections/services")
+          out.push(`${rel}: imports ${spec} (connections/services/ alone talks to the layers below)`);
       }
-      if (["node:http", "http", "node:https", "ws"].includes(spec) && at !== "front")
-        out.push(`${rel}: imports ${spec} (front/ alone speaks HTTP and WebSockets)`);
-      if (["node:child_process", "child_process"].includes(spec) && !["apps", "installer", "main", "docs"].includes(at))
+      if (["node:http", "http", "node:https", "ws"].includes(spec) && at !== "connections/http")
+        out.push(`${rel}: imports ${spec} (connections/http/ alone speaks HTTP and WebSockets)`);
+      if (["node:child_process", "child_process"].includes(spec) && !["apps", "installer", "main", "live_docs"].includes(at))
         out.push(`${rel}: imports ${spec} (apps/ and installer/ alone start processes)`);
     }
     if (at === "?") out.push(`${rel}: a module outside the parts, protocols/, shared/ and main.ts`);
@@ -95,25 +102,25 @@ describe("the platform's import rules", () => {
         fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
         fs.writeFileSync(path.join(tmp, rel), text);
       };
-      write("gate/a.ts", 'import { x } from "../front/b.ts";\nimport http from "node:http";\n');
+      write("connections/dispatch/a.ts", 'import { x } from "../http/b.ts";\nimport http from "node:http";\n');
       write(
-        "front/b.ts",
-        'import type { C } from "../link/agent_api_client.gen.ts";\nimport { spawn } from "node:child_process";\n',
+        "connections/http/b.ts",
+        'import type { C } from "../services/agent_service_client.gen.ts";\nimport { spawn } from "node:child_process";\n',
       );
       write(
-        "link/c.ts",
-        'import { RpcClient } from "../../../utils/rpc/client.ts";\nexport { x } from "../shared/y.ts";\n',
+        "connections/services/c.ts",
+        'import { RpcClient } from "../../../../utils/rpc/client.ts";\nexport { x } from "../../shared/y.ts";\n',
       );
-      write("shared/d.ts", 'const m = await import("../places/e.ts");\n');
-      write("main.ts", 'import "./front/b.ts";\nimport "./gate/a.ts";\n');
+      write("shared/d.ts", 'const m = await import("../relationships/e.ts");\n');
+      write("main.ts", 'import "./connections/http/b.ts";\nimport "./connections/dispatch/a.ts";\n');
       write("stray.ts", "");
       assert.deepEqual(broken(tmp).sort(), [
-        "front/b.ts: imports ../link/agent_api_client.gen.ts (link/ alone imports the generated clients)",
-        "front/b.ts: imports ../link/agent_api_client.gen.ts (link/ is another part's)",
-        "front/b.ts: imports node:child_process (apps/ and installer/ alone start processes)",
-        "gate/a.ts: imports ../front/b.ts (front/ is another part's)",
-        "gate/a.ts: imports node:http (front/ alone speaks HTTP and WebSockets)",
-        "shared/d.ts: imports ../places/e.ts (places/ is another part's)",
+        "connections/dispatch/a.ts: imports ../http/b.ts (connections/http/ is another part's)",
+        "connections/dispatch/a.ts: imports node:http (connections/http/ alone speaks HTTP and WebSockets)",
+        "connections/http/b.ts: imports ../services/agent_service_client.gen.ts (connections/services/ alone imports the generated clients)",
+        "connections/http/b.ts: imports ../services/agent_service_client.gen.ts (connections/services/ is another part's)",
+        "connections/http/b.ts: imports node:child_process (apps/ and installer/ alone start processes)",
+        "shared/d.ts: imports ../relationships/e.ts (relationships/ is another part's)",
         "stray.ts: a module outside the parts, protocols/, shared/ and main.ts",
       ]);
     } finally {

@@ -12,11 +12,11 @@
 //                  coordinator, api/sessions.py)
 //     config.ts    the system tier's `config` calls (apps/config.py)
 import type { AgentsParts } from "../protocols/agents.ts";
-import type { Calls as Gate } from "../protocols/gate.ts";
+import type { Calls as Dispatch } from "../protocols/dispatch.ts";
 import type { Routes } from "../protocols/http.ts";
 import { Calls } from "./calls.ts";
 import { answers as configAnswers } from "./config.ts";
-import { Pane } from "./pane.ts";
+import { Pane } from "./pane/pane.ts";
 import { addRoutes, answers as startAnswers } from "./starts.ts";
 
 export const PART = "agents";
@@ -33,7 +33,7 @@ export class Agents {
   }
 
   /** Its answers registered with the gate, its routes with front/. */
-  register(gate: Gate, routes: Routes): void {
+  register(gate: Dispatch, routes: Routes): void {
     gate.answer(PART, {
       ...this.calls.answers(),
       ...this.pane.answers(),

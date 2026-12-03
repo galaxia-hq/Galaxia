@@ -4,9 +4,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { unpack } from "@galaxia/protocol";
-import { diff } from "../src/home/patch.ts";
+import { diff } from "../src/overview/patch.ts";
 import { copied, isIndexName, isKeyed, keyed, packed } from "../src/shared/keyed.ts";
-import { dumps } from "../src/shared/http.ts";
+import { dumps } from "../src/shared/http_answers.ts";
 
 describe("keyed objects", () => {
   it("list their keys in the order put in, as a dict: one put again keeps its place, one deleted and put goes last", () => {

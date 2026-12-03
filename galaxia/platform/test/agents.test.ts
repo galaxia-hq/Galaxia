@@ -10,16 +10,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { detailOf, signature, terminalOutput, type Printed } from "../src/agents/agent_pane.ts";
+import { detailOf, signature, terminalOutput, type Printed } from "../src/agents/pane/details.ts";
 import { asking, Calls, failing, stateOf } from "../src/agents/calls.ts";
 import { refusals } from "../src/agents/errors.ts";
-import { Pane } from "../src/agents/pane.ts";
+import { Pane } from "../src/agents/pane/pane.ts";
 import { guessType, saveUpload } from "../src/agents/uploads.ts";
 import { pyBytes, pyFloat } from "../src/agents/values.ts";
-import { recordNow } from "../src/agents/views.ts";
+import { recordNow } from "../src/agents/pane/views.ts";
 import type { AgentsParts } from "../src/protocols/agents.ts";
-import { AppError, type Bound, type CallContext, type Streamed } from "../src/protocols/gate.ts";
-import type { HomeWatch } from "../src/protocols/home.ts";
+import { AppError, type Bound, type CallContext, type Streamed } from "../src/protocols/dispatch.ts";
+import type { HomeWatch } from "../src/protocols/overview.ts";
 
 type Row = Record<string, unknown>;
 

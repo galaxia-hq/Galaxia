@@ -15,13 +15,13 @@
 //
 // A caller's mistake (ReaderError: a ValueError's) is a route's 400 {error}, a call's "invalid".
 import fs from "node:fs";
-import type { Calls, CallContext } from "../protocols/gate.ts";
-import { AppError } from "../protocols/gate.ts";
+import type { Calls, CallContext } from "../protocols/dispatch.ts";
+import { AppError } from "../protocols/dispatch.ts";
 import type { Routes, Req } from "../protocols/http.ts";
-import type { AgentCalls, Callbacks } from "../protocols/link.ts";
+import type { AgentCalls, Callbacks } from "../protocols/services.ts";
 import type { Reader as Offered, SavedMarks } from "../protocols/reader.ts";
 import type { Changes } from "../shared/changes.ts";
-import { answer, HttpError, jsonBody } from "../shared/http.ts";
+import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
 import { str, truthy } from "../shared/habits.ts";
 import type { Store } from "../shared/store.ts";
 import { Avatars } from "./avatars.ts";

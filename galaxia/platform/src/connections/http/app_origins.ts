@@ -1,0 +1,115 @@
+// Each app's own origin, http://127.0.0.1:<its port> (ports.ts), which a page of the platform frames
+// (application_layer/server/api/apps.py's Origins, `_framed`, `_panel_file`, KIT_FILES): GET its panel's files (`/`
+// its entry); the panel's library, part of the apps' contract and versioned with its protocol (KIT_FILES: the panel
+// kit, agKit and the theme's colours, each with its TypeScript declarations: the panel kit's build); and
+// /api/<path>?gatherer&instance (any method; or /api/w/<gatherer>/<instance>/<path>) its backend's -- apps/'s
+// (step 15.5) -- a write there only from that origin; and its panel's own connection, a WebSocket at /_galaxia/ws
+// (server.ts). No route of the platform's answers there. Only as this host is named (a page elsewhere whose name was
+// rebound to this address reads nothing), as the platform's own port answers.
+import fs from "node:fs";
+import path from "node:path";
+import { panelPath, type Manifest } from "@galaxia/protocol";
+import type { Res } from "../../protocols/http.ts";
+import { send } from "../../shared/http_answers.ts";
+
+/** the largest request body an app's panel sends its backend (a file handed a page, as base64 in JSON) */
+export const APP_MAX_BODY = 40_000_000;
+export const KIT_NAMES = ["galaxia.js", "galaxia.d.ts", "kit.js", "kit.css", "kit.d.ts"];
+const KIT_TYPES: Record<string, string> = {
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".ts": "text/plain; charset=utf-8",
+};
+/** A file's type as Python's mimetypes guesses it (the panels' files'), each text/* with its charset as Starlette
+ * adds it. */
+const TYPES: Record<string, string> = {
+  ".html": "text/html",
+  ".htm": "text/html",
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".ico": "image/vnd.microsoft.icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".xml": "text/xml",
+  ".wasm": "application/wasm",
+  ".pdf": "application/pdf",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/x-wav",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".ts": "video/mp2t",
+  ".csv": "text/csv",
+};
+
+export function typeOf(file: string): string {
+  const kind = TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream";
+  return kind.startsWith("text/") ? `${kind}; charset=utf-8` : kind;
+}
+
+/** An app's answers framed by the platform's own page, or by its own, and read as what they say they are; each an
+ * agent cluster of its origin's own (`_framed`). */
+export function framed(platformPort: number): Record<string, string> {
+  return {
+    "content-security-policy": `frame-ancestors 'self' http://127.0.0.1:${platformPort} http://localhost:${platformPort}`,
+    "x-content-type-options": "nosniff",
+    "cache-control": "no-store",
+    "origin-agent-cluster": "?1",
+  };
+}
+
+/** The file of the app's panel a path names: `/` its entry; anything outside its panel's folder, none. */
+export function panelFile(m: Manifest, urlPath: string): string | null {
+  const entry = panelPath(m);
+  if (!entry) return null;
+  let root: string, full: string;
+  try {
+    root = fs.realpathSync(path.dirname(entry));
+    const rel = urlPath.replace(/^\/+/, "") || path.basename(entry);
+    full = fs.realpathSync(path.join(root, rel));
+  } catch {
+    return null;
+  }
+  if (full !== root && !full.startsWith(root + path.sep)) return null;
+  try {
+    return fs.statSync(full).isFile() ? full : null;
+  } catch {
+    return null;
+  }
+}
+
+export function plain(status: number, text: string): Res {
+  return {
+    status,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+    body: Buffer.from(text, "utf8"),
+  };
+}
+
+/** A GET of the app's panel's files or the kit (module doc): its file, framed; else 404, a write 405. */
+export function panelFiles(m: Manifest, method: string, urlPath: string, kit: string, platformPort: number): Res {
+  if (method !== "GET") return plain(405, "its panel's files are read only");
+  const kitName = urlPath.startsWith("/_galaxia/") ? urlPath.slice("/_galaxia/".length) : null;
+  const found = kitName !== null && KIT_NAMES.includes(kitName) ? path.join(kit, kitName) : panelFile(m, urlPath);
+  if (!found) return plain(404, "not found");
+  let raw: Buffer;
+  try {
+    raw = fs.readFileSync(found);
+  } catch {
+    return plain(404, "not found");
+  }
+  const kind =
+    kitName !== null && KIT_NAMES.includes(kitName) ? (KIT_TYPES[path.extname(found)] ?? typeOf(found)) : typeOf(found);
+  return send(200, raw, kind, "no-store", framed(platformPort));
+}

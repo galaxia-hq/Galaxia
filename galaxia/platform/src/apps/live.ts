@@ -5,7 +5,7 @@
 // reads until it is caught up, a batch at a time (READ_BATCH); one that can't be read now (its app gone, the agent
 // layer away) waits for the next ring.
 import type { Instance } from "../protocols/apps.ts";
-import { Queue } from "./queue.ts";
+import { Queue } from "./backends/queue.ts";
 
 export const READ_BATCH = 500;
 const RING_WAIT = 50; // ms: a burst of rings, read once

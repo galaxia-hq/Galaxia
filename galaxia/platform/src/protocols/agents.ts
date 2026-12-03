@@ -4,9 +4,9 @@
 // (AgentAPI), the home it lists agents from home/'s, where instances are and who is attached places/', an app's own
 // messages and agents apps/'. What it keeps is the files pasted into a message (`<home>/uploads`).
 import type { Instance } from "./apps.ts";
-import type { Bound } from "./gate.ts";
-import type { HomeView } from "./home.ts";
-import type { AgentCalls } from "./link.ts";
+import type { Bound } from "./dispatch.ts";
+import type { HomeView } from "./overview.ts";
+import type { AgentCalls } from "./services.ts";
 
 type Row = Record<string, unknown>;
 

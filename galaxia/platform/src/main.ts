@@ -39,33 +39,33 @@ import { isMainThread } from "node:worker_threads";
 import { checkedOf } from "@galaxia/protocol";
 import { Agents } from "./agents/agents.ts";
 import { answers as appAnswers, callbacks as appCallbacks, full } from "./apps/calls.ts";
-import { addControlRoutes } from "./apps/control.ts";
-import { Apps } from "./apps/host.ts";
+import { addControlRoutes } from "./apps/test_control.ts";
+import { Apps } from "./apps/apps.ts";
 import { adoptAll } from "./apps/own_agents.ts";
 import { Panels } from "./apps/panels.ts";
 import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
 import { listedWithOnTask } from "./apps/settings.ts";
-import { Docs } from "./docs/service.ts";
-import { writeOut } from "./front/files.ts";
-import { Front } from "./front/server.ts";
-import { backendCalls, Gate, systemOf } from "./gate/gate.ts";
-import { pageConnection, panelConnection } from "./gate/connection.ts";
-import { Gateway } from "./gateway/gateway.ts";
-import { Home as HomeView } from "./home/home.ts";
+import { LiveDocs } from "./live_docs/live_docs.ts";
+import { writeOut } from "./connections/http/page_files.ts";
+import { Http } from "./connections/http/http.ts";
+import { backendCalls, Dispatch, systemOf } from "./connections/dispatch/dispatch.ts";
+import { pageConnection, panelConnection } from "./connections/dispatch/protocol_connection.ts";
+import { ToolGateway } from "./tool_gateway/tool_gateway.ts";
+import { Overview } from "./overview/overview.ts";
 import { Installer } from "./installer/installer.ts";
-import { AgentLink } from "./link/agents.ts";
-import { LogLink } from "./link/log.ts";
-import { instanceDict } from "./places/instances.ts";
-import { Places } from "./places/places.ts";
-import { AppError, type Principal, type Sockets } from "./protocols/gate.ts";
-import type { Notices } from "./protocols/home.ts";
+import { AgentService } from "./connections/services/agent_service.ts";
+import { LogService } from "./connections/services/log_service.ts";
+import { instanceDict, Instances } from "./apps/instances.ts";
+import { Relationships } from "./relationships/relationships.ts";
+import { AppError, type Principal, type Sockets } from "./protocols/dispatch.ts";
+import type { Notices } from "./protocols/overview.ts";
 import { Reader } from "./reader/reader.ts";
-import { built, rootFrom } from "./shared/built.ts";
+import { built, rootFrom } from "./shared/build_paths.ts";
 import { Changes } from "./shared/changes.ts";
 import { Clock, CLOCK_ENV } from "./shared/clock.ts";
-import { Home, homeFolder, UPLOADS } from "./shared/home.ts";
+import { Home, homeFolder, UPLOADS } from "./shared/home_folder.ts";
 import { lifeline } from "./shared/lifeline.ts";
 import { Store } from "./shared/store.ts";
 
@@ -89,9 +89,9 @@ export async function build(o: {
   const clock = new Clock(o.clockBehind ?? 0);
   const changes = new Changes();
   const store = new Store(home.database);
-  const gate = new Gate();
-  const agents = new AgentLink({ home, say: o.say });
-  const log = new LogLink(home);
+  const gate = new Dispatch();
+  const agents = new AgentService({ home, say: o.say });
+  const log = new LogService(home);
   let apps: Apps | null = null; // (built below, on what the installer found)
   const installer = new Installer({
     home: home.folder,
@@ -130,7 +130,7 @@ export async function build(o: {
     now: () => clock.now(),
   });
   // apps/: the apps' backends and what they keep -- each backend's calls served by the gate as its app's
-  let front: Front | null = null;
+  let front: Http | null = null;
   apps = new Apps({
     home,
     clock,
@@ -151,7 +151,7 @@ export async function build(o: {
     sdk: at.sdk ?? null,
     say: o.say,
   });
-  const places = new Places({
+  const places = new Relationships({
     store,
     changes,
     agents,
@@ -160,6 +160,7 @@ export async function build(o: {
     settingsFile: home.settingsFile,
     now: () => clock.now(),
     apps, // what runs for an instance, its records, its own agents: apps/'
+    instances: (hooks, calls) => new Instances(store, calls, apps as Apps, hooks), // apps/' instances
   });
   gate.instances = places.instanceAnswers.gateInstances(); // the instance a call names: places/'s
   apps.places = places.instanceAnswers.appPlaces(); // where instances are, who may use them: places/'
@@ -197,7 +198,7 @@ export async function build(o: {
       });
     },
   };
-  front = new Front({
+  front = new Http({
     host: o.host,
     port: o.port,
     home,
@@ -236,7 +237,7 @@ export async function build(o: {
     logsRead: (agentHome) => logsRead(agentHome, logDb),
     of: (group) => kept.of(group),
   };
-  const theHome = new HomeView(
+  const theHome = new Overview(
     {
       agents,
       rings: (since) => agents.rings(since),
@@ -275,7 +276,7 @@ export async function build(o: {
   reader.rest.shown = () => theHome.shown(); // (an actor a page shows is never put away)
 
   // docs/: files shared live -- a service no part imports, what it needs of apps/ handed in
-  const docs = new Docs({ apps, agents, now: () => clock.now() });
+  const docs = new LiveDocs({ apps, agents, now: () => clock.now() });
   // agents/: what apps ask of agents -- an agent's pane, the public agents.* calls, starts, ag's settings
   const agentsPart = new Agents({
     agents,
@@ -293,23 +294,20 @@ export async function build(o: {
   places.register(gate, front, agents);
   theHome.register(gate, front);
   // gateway/: agents' way to the apps' tools -- a service no part imports, handed what it asks of the others
-  const gateway = new Gateway({
+  const gateway = new ToolGateway({
     now: () => clock.now(),
     parts: {
       sessions: async () => (await agents.call("sessions", {})) as Record<string, unknown>[],
       apps: () => new Map([...apps.apps()].map(([name, h]) => [name, h.manifest])),
       firstParty: (m) => installer.firstParty(m),
       usable: (row, app = null) => places.access.usable(row, app),
-      holders: (gatherer, app) => places.access.holders(gatherer, app),
       shown: (instance) => places.access.shown(instance),
-      instancesOf: (gatherer, app) => places.instances.instancesOf(gatherer, app),
-      open: (app, gatherer, folder, args, by) => apps.places.open(app, gatherer, folder, args, by),
-      reusable: (gatherer, app, folder) => places.instanceAnswers.reusable(gatherer, app, folder),
       call: (app, instance, tool, args, caller, reachesAll) =>
         apps.call(app, instance, tool, args, caller, false, reachesAll),
       tasks: (gatherer) => places.tasksKept.of(gatherer),
-      onTask: (m) => places.policy.of(m),
       treeText: (actor, where) => places.treeText(actor, where),
+      offered: (on, gatherer, channels, head) => places.serving.offered(on, gatherer, channels, head),
+      resolve: (on, row, name, given) => places.serving.resolve(on, row, name, given),
     },
   });
   gateway.register(front, agents, (url, at) => agents.tell("listed", { url, at }, { key: url }));

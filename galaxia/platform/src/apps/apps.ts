@@ -1,0 +1,634 @@
+// The platform as the apps' host (application_layer/server/app_host.py's AppHost, its jobs that are apps/'; DESIGN.md,
+// step 15, section 2): the apps found, their backends run, their events checked, stamped, written, read and followed
+// (events.ts, writes.ts, live.ts), their tools called (tools.ts), their notifications, their messages to their agents
+// and agents of their own (own_agents.ts), what they ask of the desktop app (native.ts). It names no app: what it
+// knows of one is its manifest.
+//
+// Where an instance is, who is attached and who may use it are places/' (AppPlaces, handed it by main.ts); a call
+// bound to an instance is given the instance places/ holds. What the host does for an instance places/ asks of it as
+// the instance opens, closes, sleeps, moves and is attached (protocols/apps.ts's Host).
+//
+// The apps found are the installer's finding (InstalledApps): an app already running from the same folder, whose
+// manifest is the same, is kept as it is; one no longer found (uninstalled) or changed (updated) has its backend
+// stopped (`find`). A backend is a process of its own (`[backend] command`: process.ts), started the first time it is
+// needed; a backend in the platform's process (`[backend] python`) is no longer served (choice 10): it fails, with why.
+//
+// What it keeps, as events of the group an instance is in (HOST_RECORDS; records no policy groups) -- written behind,
+// in order (writes.ts) -- and an app's backend told of its agents attached and detached behind too, in order
+// (`tellBackend`):
+//
+//   app_call      {tool, ok}: a tool call it passed to the app, in the caller's channel (none: the user's)
+//   app_notified  {id, key, title, text, show, where}: a notification the app sent the user (`notify`; notices.ts),
+//                 open until
+//   app_notice_settled  {id or key, how, by}: the app cleared it, or the user dismissed it (`settleNotice`)
+//   app_access    {...}: what an agent may use changed, told it (places/' access: `tellAgent`)
+//   (app_opened, app_named, app_regrouped, app_closed, app_attached, app_detached: places/', written here in order)
+//
+// A notification is the user's, never an agent's: what the platform shows of an instance's open ones it reads from
+// these records (notices.ts's Kept), the page told as each is written (`told`).
+import fs from "node:fs";
+import path from "node:path";
+import { checkedOf, contextStream, mayRead, type Manifest } from "@galaxia/protocol";
+import {
+  HOME_GROUP,
+  type AppPlaces,
+  type Caller,
+  type EventType,
+  type Host,
+  type HostedApp,
+  type Instance,
+  type ToolResult,
+} from "../protocols/apps.ts";
+import { AppError } from "../protocols/dispatch.ts";
+import type { InstalledApps } from "../protocols/installer.ts";
+import type { AgentCalls, LogCalls } from "../protocols/services.ts";
+import type { Clock } from "../shared/clock.ts";
+import type { Home } from "../shared/home_folder.ts";
+import { notHereYet } from "../shared/phases.ts";
+import type { Store } from "../shared/store.ts";
+import { Backend, type BackendResponse } from "./backends/backend.ts";
+import { Contributions } from "./contributions.ts";
+import { checkedInsert, hostType, readEvents } from "./events.ts";
+import { Live, type Sub } from "./live.ts";
+import { nativeLink } from "./backends/native_pages.ts";
+import { made, settled } from "./notices.ts";
+import { Messenger, OwnAgentsTable } from "./own_agents.ts";
+import { AppProcess, environment, Log } from "./backends/process.ts";
+import { servedAs, servedFile } from "./backends/served_files.ts";
+import { Settings } from "./settings.ts";
+import { peerAnswer } from "./backends/streamed.ts";
+import { Tools } from "./tools.ts";
+import { Writer } from "./event_writes.ts";
+import { format, kindOfError } from "./words.ts";
+
+export const READ_MAX = 2000;
+/** The access change's stream and author, as the agent reads it (access.py's STREAM, AUTHOR). */
+export const ACCESS_STREAM = "Apps";
+export const ACCESS_AUTHOR = "ag";
+/** records that change what the page shows of the group's apps */
+export const TOLD = ["app_notified", "app_notice_settled", "app_closed"];
+
+/** An app the host found: its manifest, and its backend once started. */
+class Hosted implements HostedApp {
+  readonly manifest: Manifest;
+  app: Backend | null = null;
+  starting: Promise<Backend> | null = null;
+  failed: string | null = null;
+
+  constructor(manifest: Manifest) {
+    this.manifest = manifest;
+  }
+}
+
+/** Where no part keeps instances yet (before places/' instances): what asks of them is told so. */
+export const NO_PLACES: AppPlaces = new Proxy({} as AppPlaces, {
+  get(_t, prop) {
+    if (prop === "get") return () => null;
+    if (prop === "all") return () => [];
+    if (prop === "agentsOf") return () => [];
+    return () => Promise.reject(new AppError(notHereYet("an app's instance", "places"), 404, "not_found"));
+  },
+});
+
+export interface AppsOptions {
+  home: Home;
+  clock: Clock;
+  installed: InstalledApps & { dataFolder?(name: string): string };
+  agents: AgentCalls;
+  log: LogCalls;
+  store: Store;
+  /** a call an app's backend makes, served as the gate serves it (its seat named for the connection it came on) */
+  serve: (
+    app: string,
+    call: string,
+    args: Record<string, unknown>,
+    seat: string,
+    signal: AbortSignal,
+  ) => Promise<unknown>;
+  /** the calls the platform serves app `app`'s backend: what its hello lists */
+  callsServed: (app: string) => string[];
+  /** the app's panel's origin */
+  origin: (app: string) => string | null;
+  /** the folder this Galaxia's galaxia_app is in, in a checkout (built.ts's `sdk`) */
+  sdk?: string | null;
+  say?: (line: string) => void;
+}
+
+export class Apps implements Host {
+  readonly o: AppsOptions;
+  places: AppPlaces = NO_PLACES;
+  readonly hostedApps = new Map<string, Hosted>();
+  broken = new Map<string, string>();
+  /** one more each time the apps found change (`find`) */
+  version = 0;
+  readonly live: Live;
+  readonly tools: Tools;
+  readonly contributions: Contributions;
+  readonly settings: Settings;
+  readonly ownAgents: OwnAgentsTable;
+  readonly messenger: Messenger;
+  readonly writer: Writer;
+  /** the page told a group's notifications or its instances' word changed, as written (the hub's ring) */
+  told: ((group: string) => void) | null = null;
+  /** told the apps found changed */
+  appsChanged: (() => void) | null = null;
+  private backendsTold = new Map<string, Promise<void>>();
+  private over = false;
+
+  constructor(o: AppsOptions) {
+    this.o = o;
+    this.live = new Live((s) => this.read(s.app, s.instance, s.types, s.after, s.channel));
+    this.tools = new Tools(
+      {
+        need: (name) => this.need(name),
+        backend: (name) => this.backend(name),
+        mayUse: (instance, caller) => this.mayUse(instance, caller),
+        record: (instance, kind, payload, channel) => this.record(instance, kind, payload, channel),
+      },
+      this.live,
+    );
+    this.contributions = new Contributions(() => new Map([...this.hostedApps].map(([n, h]) => [n, h.manifest])));
+    this.settings = new Settings(o.home.settingsFile);
+    this.ownAgents = new OwnAgentsTable(o.store);
+    this.messenger = new Messenger(o.agents, this.ownAgents, () => this.places);
+    this.writer = new Writer(
+      {
+        db: path.join(o.home.folder, "log.db"),
+        log: (op, args) => o.log.call(op, args),
+        runsUnder: async (group) => String(await o.agents.call("runs_under", { group })),
+        say: (line) => this.say(line),
+      },
+      (group, events) => this.written(group, events),
+    );
+    this.find();
+  }
+
+  say(line: string): void {
+    (this.o.say ?? ((l: string) => process.stderr.write(`${l}\n`)))(line);
+  }
+
+  // -- the apps
+
+  /** The apps found, read again (module doc) -> the names {added, gone, changed}. */
+  find(): { added: string[]; gone: string[]; changed: string[] } {
+    const { apps: manifests, broken } = this.o.installed.found();
+    const was = new Map(this.hostedApps);
+    const same = new Set(
+      [...manifests]
+        .filter(([n, m]) => was.has(n) && JSON.stringify(was.get(n)!.manifest) === JSON.stringify(m))
+        .map(([n]) => n),
+    );
+    const stopped = [...was].filter(([n]) => !same.has(n)).map(([, h]) => h);
+    const sorted = (xs: string[]) => xs.sort();
+    const gone = sorted([...was.keys()].filter((n) => !manifests.has(n)));
+    const changed = sorted([...was.keys()].filter((n) => manifests.has(n) && !same.has(n)));
+    const added = sorted([...manifests.keys()].filter((n) => !was.has(n)));
+    const brokenMoved = broken.size !== this.broken.size || [...broken.keys()].some((k) => !this.broken.has(k));
+    const moved = !!(added.length || gone.length || changed.length) || brokenMoved;
+    this.hostedApps.clear();
+    for (const [n, m] of manifests) this.hostedApps.set(n, same.has(n) ? was.get(n)! : new Hosted(m));
+    this.broken = new Map(broken);
+    if (moved) this.version += 1;
+    for (const h of stopped) if (h.app) void h.app.stop().catch(() => {});
+    if (moved) {
+      this.contributions.wake(); // (what they add read again by its watchers)
+      try {
+        this.appsChanged?.();
+      } catch {
+        // the page told or not, the apps are found
+      }
+    }
+    return { added, gone, changed };
+  }
+
+  hosted(name: string): Hosted | null {
+    return this.hostedApps.get(name) ?? null;
+  }
+
+  apps(): Map<string, HostedApp> {
+    return new Map(this.hostedApps);
+  }
+
+  /** The app found, or AppError 404. */
+  need(name: string): Hosted {
+    const h = this.hostedApps.get(name);
+    if (!h) throw new AppError(`${name}: no such app`, 404);
+    return h;
+  }
+
+  hasBackend(app: string): boolean {
+    const m = this.hostedApps.get(app)?.manifest;
+    return !!m && !!(m.backend.command.length || m.backend.python);
+  }
+
+  /** The app's backend, started the first time it is needed (module doc). AppError: none, or it failed to start. */
+  backend(name: string): Promise<Backend> {
+    const h = this.need(name);
+    if (h.app) return Promise.resolve(h.app);
+    if (h.failed) return Promise.reject(new AppError(`${name}'s backend failed to start: ${h.failed}`, 502));
+    if (h.starting) return h.starting;
+    const m = h.manifest;
+    if (!m.backend.command.length) {
+      if (!m.backend.python) return Promise.reject(new AppError(`${name}: has no backend`, 404));
+      h.failed =
+        `its backend is in the platform's own process ([backend] python = ${JSON.stringify(m.backend.python)}), ` +
+        "which this platform no longer runs: give it a process of its own ([backend] command)";
+      return Promise.reject(new AppError(`${name}'s backend failed to start: ${h.failed}`, 502));
+    }
+    const proc = new AppProcess({
+      name,
+      folder: m.folder as string,
+      command: m.backend.command,
+      serve: (call, args, incoming, serial) => this.served(name, call, args, incoming.whenCancelled, serial),
+      calls: this.o.callsServed(name),
+      log: new Log(path.join(this.o.home.appsFolder, name, "log")),
+      env: environment(name, m.folder as string, this.o.sdk ?? null),
+    });
+    proc.label = m.label;
+    const b = new Backend(name, proc, (instance, named) => this.servedFile(name, instance, named));
+    h.starting = b.start().then(
+      () => {
+        h.starting = null;
+        h.app = b;
+        return b;
+      },
+      (err) => {
+        h.starting = null;
+        void b.stop(); // (its process stopped: started afresh on the next need)
+        throw err;
+      },
+    );
+    return h.starting;
+  }
+
+  /** A call the app's backend made, served (calls.py's `serve` by way of ProcessApp's `_serve`): its seat, as the
+   * shared files know an editor, the backend's connection's -- each instance a seat of it. Its refusal a failure of
+   * its kind; a stream's answer the protocol's stream (@galaxia/protocol's Streamed, which its Peer sends item by
+   * item), an item's refusal its failure of its kind. */
+  private async served(
+    name: string,
+    call: string,
+    args: Record<string, unknown>,
+    cancelled: Promise<void>,
+    serial: number,
+  ): Promise<unknown> {
+    const control = new AbortController();
+    void cancelled.then(() => control.abort("cancelled"));
+    const failure = (err: unknown) =>
+      err instanceof AppError ? Object.assign(new Error(err.message), { kind: kindOfError(err) }) : err;
+    try {
+      return peerAnswer(await this.o.serve(name, call, args, `app:${name}:${serial}`, control.signal), failure);
+    } catch (err) {
+      throw failure(err);
+    }
+  }
+
+  /** App `name`'s data folder, <home>/apps/<name>/data: made (the installer's, where it says). */
+  dataFolder(name: string): string {
+    if (this.o.installed.dataFolder) return this.o.installed.dataFolder(name);
+    const folder = path.join(this.o.home.appsFolder, name, "data");
+    fs.mkdirSync(folder, { recursive: true });
+    return folder;
+  }
+
+  private servedFile(name: string, instance: Instance | null, named: unknown) {
+    const m = this.need(name).manifest;
+    if (!named || typeof named !== "object" || Array.isArray(named))
+      throw new AppError(`${name}: its answer named no file`, 502);
+    if (instance && instance.app !== name) throw new AppError(`${instance.id}: not an instance of ${name}`, 403);
+    const real = servedFile(m, named, [this.dataFolder(name), instance ? instance.folder : null, m.folder]);
+    return { path: real, ...servedAs(real, named as Record<string, unknown>) };
+  }
+
+  /** Every backend stopped, and what is left to write written. Once. */
+  async close(): Promise<void> {
+    if (this.over) return;
+    this.over = true;
+    this.live.over = true;
+    await Promise.all([...this.hostedApps.values()].map((h) => (h.app ? h.app.stop().catch(() => {}) : null)));
+    await this.writer.close();
+  }
+
+  // -- what places/ asks (Host)
+
+  async opened(instance: Instance, args: Record<string, unknown>) {
+    if (!this.hasBackend(instance.app)) return { title: instance.title, data: instance.data };
+    const got = await (await this.backend(instance.app)).open(instance, args);
+    return { title: got.title, data: got.data };
+  }
+
+  async closed(instance: Instance, by: string): Promise<void> {
+    if (this.hasBackend(instance.app)) await (await this.backend(instance.app)).close(instance);
+    this.tell(instance, { ag: "instance", attached: [], name: instance.name, closed: by }); // its panels: by whom
+    this.contributions.closed(instance.id); // its badges taken off
+  }
+
+  async sleep(instance: Instance): Promise<void> {
+    if (this.hasBackend(instance.app)) await (await this.backend(instance.app)).sleep(instance);
+  }
+
+  async folded(instance: Instance, was: string, title: string): Promise<void> {
+    if (!this.hasBackend(instance.app)) return;
+    try {
+      await (await this.backend(instance.app)).folded(instance, was, title);
+    } catch (err) {
+      this.say(`platform: ${instance.app} kept nothing of ${was} for ${instance.gatherer}: ${(err as Error).message}`);
+    }
+  }
+
+  async takesOver(app: string, instance: Instance): Promise<number> {
+    try {
+      return await (await this.backend(app)).takesOver({ ...instance, app });
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Its backend told agent `channel` attached (its backend started for it) or detached: after, on the app's own
+   * queue, in the order they came -- so whoever attached it is answered at once, whatever the backend's handler does.
+   * One closed meanwhile is told nothing more. */
+  tellBackend(instance: Instance, channel: string, attached: boolean): void {
+    if (!this.hasBackend(instance.app)) return;
+    const name = instance.app;
+    const next = (this.backendsTold.get(name) ?? Promise.resolve()).then(async () => {
+      const i = this.places.get(instance.id);
+      const h = this.hostedApps.get(name);
+      if (!i || !h || i.app !== name || this.over) return; // closed, its app gone, or the host
+      try {
+        if (attached) await (await this.backend(name)).attached(i, channel);
+        else if (h.app) await h.app.detached(i, channel);
+      } catch (err) {
+        if (!this.over)
+          this.say(
+            `platform: ${name} not told ${channel} was ${attached ? "attached to" : "detached from"} ${instance.id}: ` +
+              `${(err as Error).name}: ${(err as Error).message}`,
+          );
+      }
+    });
+    this.backendsTold.set(name, next);
+  }
+
+  /** Each backend told of every attachment and detachment made so far, waited for: for tests. */
+  async toldBackends(): Promise<void> {
+    await Promise.all([...this.backendsTold.values()]);
+  }
+
+  record(instance: Instance, kind: string, payload: Record<string, unknown>, channel: string | null = null): void {
+    if (instance.gatherer === HOME_GROUP) return; // the home's own: places/ keeps it, no record of it
+    const props: Record<string, unknown> = {
+      app: instance.app,
+      instance: instance.id,
+      ...(channel ? { channel } : {}),
+    };
+    const event = { type: kind, payload: { ...payload, at: this.o.clock.now() } };
+    this.write(instance.gatherer, props, [event], [hostType(kind)]);
+  }
+
+  write(
+    group: string,
+    properties: Record<string, unknown>,
+    events: Record<string, unknown>[],
+    types: EventType[],
+  ): void {
+    this.writer.put({ group, properties, events, types });
+  }
+
+  flush(): Promise<void> {
+    return this.writer.flush();
+  }
+
+  chosen(key: string): Record<string, unknown> {
+    return this.settings.chosen(key);
+  }
+
+  keep(name: string, key: string, value: unknown): void {
+    this.settings.keep(name, key, value);
+  }
+
+  opensWithAgent(m: Manifest): boolean {
+    return this.settings.opensWithAgent(m);
+  }
+
+  /** An agent told of a change of the instances it may use (places/' access's `settle`): `text`, a message in its
+   * conversation from the stream "Apps", and `record` kept beside it (`app_access`), both in its channel. */
+  tellAgent(group: string, channel: string, text: string, record: Record<string, unknown>): void {
+    const own = { app: String(record.app || "apps"), instance: String(record.instance || "") };
+    const said = contextStream(ACCESS_STREAM, ACCESS_AUTHOR, text, this.o.clock.now());
+    const kept = { type: "app_access", payload: { ...record, at: this.o.clock.now() }, properties: own };
+    this.write(group, { channel }, [{ ...said, properties: own }, kept], [hostType("app_access")]);
+  }
+
+  // -- notifications to the user, an app's own messages to its agents
+
+  /** A notification of app `name`'s to the user, for one whose manifest asks `notify`: recorded in the instance's
+   * group (`app_notified`), the page told once it is written -> its id. */
+  notify(name: string, instance: Instance, title: unknown, text: unknown, key: unknown, show: unknown, where: unknown) {
+    const m = this.need(name).manifest;
+    if (instance.app !== name) throw new AppError(`${instance.id}: not an instance of ${name}`, 403);
+    if (!m.capabilities.notify)
+      throw new AppError(`${m.label} does not ask to send notifications (capabilities.notify)`, 403);
+    const got = made(title, text ?? "", key, show, where);
+    this.record(instance, "app_notified", got);
+    return got.id as string;
+  }
+
+  /** The instance's open notification `which` (its id, or every one of that key) settled: dismissed by the user, or
+   * cleared by its app (`name`, by "app"). */
+  async settleNotice(gatherer: string, id: string, which: unknown, by = "user", name: string | null = null) {
+    const i = await this.places.find(gatherer, id, name ?? undefined);
+    this.record(i, "app_notice_settled", { ...settled(which, by === "app" ? "cleared" : "dismissed"), by });
+  }
+
+  /** A message of app `name`'s to an agent attached to `instance`, as the user (`message_agents`). */
+  async sendAgent(name: string, instance: Instance, channel: unknown, text: unknown): Promise<void> {
+    this.mayMessage(name, instance);
+    if (!this.places.agentsOf(instance.id).includes(channel as string))
+      throw new AppError(`${String(channel)}: not an agent attached to this ${this.need(name).manifest.label}`, 403);
+    if (typeof text !== "string" || !text.trim()) throw new AppError("send_agent: what to say?");
+    await this.messenger.send(instance.gatherer, String(channel), text, name);
+  }
+
+  /** A new agent of app `name`'s own, attached to `instance`, started with `text` -> its channel. */
+  async startAgent(name: string, instance: Instance, text: unknown, o: Record<string, unknown> = {}): Promise<string> {
+    const m = this.mayMessage(name, instance);
+    if (typeof text !== "string" || !text.trim()) throw new AppError("start_agent: its first message?");
+    const where = (o.folder as string) || instance.folder || path.join(this.o.home.appsFolder, name, "agent");
+    fs.mkdirSync(where, { recursive: true });
+    const folder = path.basename(where.replace(/\/+$/, ""));
+    const said = (o.name as string) || format(m.agent.name, { app: m.label, folder });
+    const harness = (o.harness as string) || null;
+    return this.messenger.start(instance, text, said, harness, (o.model as string) || null, where);
+  }
+
+  private mayMessage(name: string, instance: Instance): Manifest {
+    const m = this.need(name).manifest;
+    if (instance.app !== name) throw new AppError(`${instance.id}: not an instance of ${name}`, 403);
+    if (!m.capabilities.message_agents)
+      throw new AppError(`${m.label} does not ask to message its agents (capabilities.message_agents)`, 403);
+    return m;
+  }
+
+  async mayUse(instance: Instance, caller: Caller): Promise<boolean> {
+    return !!(await this.places.mayUse(instance, caller));
+  }
+
+  /** Whether an app may put events in, or read them from, the channel of agent `channel`: one attached to the instance,
+   * or one that may use it (a group's app, used by an agent of the group attached to none). */
+  async reaches(instance: Instance, channel: string): Promise<boolean> {
+    if (this.places.agentsOf(instance.id).includes(channel)) return true;
+    return this.mayUse(instance, { channel, gatherer: instance.gatherer });
+  }
+
+  /** Why agent `channel` of `gatherer` must not change `path` with its harness's own edit tools: the first refusal of
+   * an app it is attached to whose manifest asks `edit_guard`; null: it may (an app that fails to say lets it be). */
+  async guard(gatherer: string, channel: string, filePath: string): Promise<string | null> {
+    for (const i of await this.places.attachedTo(gatherer, channel)) {
+      if (!this.hostedApps.get(i.app)?.manifest.capabilities.edit_guard) continue;
+      const said = await this.backend(i.app)
+        .then((b) => b.guard(i, filePath, { channel, gatherer }))
+        .catch(() => null);
+      if (said) return String(said);
+    }
+    return null;
+  }
+
+  // -- events
+
+  /** An app's `events` put into its instance's group, after the host's checks (events.ts's `checkedInsert`); with
+   * `channel`, one of the instance's agents'. */
+  async insert(name: string, instance: Instance, events: unknown, channel: string | null = null): Promise<void> {
+    const m = this.need(name).manifest;
+    if (instance.app !== name) throw new AppError(`${instance.id}: not an instance of ${name}`, 403);
+    if (instance.gatherer === HOME_GROUP)
+      throw new AppError(`${instance.id}: the home's own -- in no group, it keeps no events`, 409);
+    if (channel !== null && channel !== undefined && !(await this.reaches(instance, channel)))
+      throw new AppError(`${channel}: not an agent that may use this ${m.label}`, 403);
+    const named = { ...instance, name: (this.places.get(instance.id) ?? instance).name };
+    const merged = async () => this.writer.log.oneLog();
+    const [out, types] = await checkedInsert(m, named, events, channel ?? null, merged, () => this.o.clock.now());
+    this.write(instance.gatherer, channel ? { channel } : {}, out, types);
+  }
+
+  /** The events of `types` the app may read (its manifest's `may_read`), oldest first: its own types and the host's
+   * records of it, this instance's only; the context types, those it inserted for this instance; any other its
+   * capabilities name, its agents' only. */
+  async read(name: string, instance: Instance, types: string[], after = 0, channel: string | null = null, limit = 500) {
+    const m = this.need(name).manifest;
+    if (instance.app !== name) throw new AppError(`${instance.id}: not an instance of ${name}`, 403);
+    const refused = types.filter((t) => !mayRead(checkedOf(m), t));
+    if (refused.length) throw new AppError(`${refused.join(", ")}: not event types ${name} may read`, 403);
+    const attached = this.places.agentsOf(instance.id);
+    if (channel !== null && channel !== undefined && !(await this.reaches(instance, channel)))
+      throw new AppError(`${channel}: not an agent that may use this ${m.label}`, 403);
+    const appEvents = async (args: Record<string, unknown>) =>
+      (await this.o.agents.call("app_events", args)) as Record<string, unknown>[];
+    const most = Math.min(Math.max(1, limit), READ_MAX);
+    return readEvents(appEvents, instance, types, after, channel ?? null, attached, most);
+  }
+
+  /** A panel following the instance (live.ts): each new event of `types` (`channel`: in that agent's channel alone),
+   * and -- with `messages` -- what its backend sends its panels; and how to stop. */
+  async subscribe(
+    name: string,
+    instance: Instance,
+    types: string[],
+    after = 0,
+    messages = true,
+    channel: string | null = null,
+  ): Promise<[Sub, () => void]> {
+    const m = this.need(name).manifest;
+    const refused = types.filter((t) => !mayRead(checkedOf(m), t));
+    if (refused.length) throw new AppError(`${refused.join(", ")}: not event types ${name} may read`, 403);
+    if (channel !== null && channel !== undefined && !(await this.reaches(instance, channel)))
+      throw new AppError(`${channel}: not an agent that may use this ${m.label}`, 403);
+    return this.live.follow(name, instance, types, after, messages, channel ?? null);
+  }
+
+  follow(name: string, instance: Instance, types: string[], after: number, messages: boolean, channel: string | null) {
+    return this.live.follow(name, instance, types, after, messages, channel);
+  }
+
+  tell(instance: Pick<Instance, "id">, message: unknown): void {
+    this.live.tell(instance, message);
+  }
+
+  panelsOf(instance: Pick<Instance, "id">): number {
+    return this.live.panelsOf(instance);
+  }
+
+  /** The word that `group` changed (null: any): its subscriptions read again. */
+  rung(group: string | null): void {
+    this.live.rung(group);
+  }
+
+  /** The instance's word -- its name, its agents -- told its panels at once, and the home read again (`told`). */
+  ring(instance: Instance): void {
+    const now = this.places.get(instance.id) ?? instance;
+    this.tell(instance, { ag: "instance", attached: this.places.agentsOf(instance.id), name: now.name });
+    try {
+      this.told?.(now.gatherer);
+    } catch {
+      // the home has it with its record's write all the same
+    }
+  }
+
+  /** Written: the group's subscriptions read again, and the page told, for a record that changes what it shows. */
+  private written(group: string, events: Record<string, unknown>[]): void {
+    this.rung(group);
+    if (!this.told || !events.some((e) => TOLD.includes(String(e.type)))) return;
+    try {
+      this.told(group);
+    } catch {
+      // the page reads it next time all the same
+    }
+  }
+
+  // -- tools, requests, panels, schedules, the desktop app
+
+  call(
+    name: string,
+    instance: Instance,
+    tool: string,
+    args: Record<string, unknown>,
+    caller: Caller,
+    fromPanel = false,
+    reachesAll = false,
+    pageWait?: number,
+  ): Promise<ToolResult> {
+    return this.tools.call(name, instance, tool, args, caller, fromPanel, reachesAll, pageWait);
+  }
+
+  answerPanel(instance: Pick<Instance, "id">, cid: string, result: unknown): void {
+    this.tools.answerPanel(instance, cid, result);
+  }
+
+  async request(
+    name: string,
+    instance: Instance | null,
+    method: string,
+    rest: string,
+    query: Record<string, string>,
+    body: Buffer,
+  ): Promise<BackendResponse> {
+    return (await this.backend(name)).request(instance, method, rest, query, body);
+  }
+
+  /** App `name`'s settings changed by the user: its backend told, if it runs. */
+  settingsChanged(name: string, settings: Record<string, unknown>): void {
+    this.hostedApps.get(name)?.app?.settingsChanged({ ...settings });
+  }
+
+  /** The desktop app connected: its link handed to the apps that ask `native_view` (native.ts). */
+  nativeLink(send: (text: string) => void): Promise<(text: string | null) => void> {
+    return nativeLink(
+      {
+        manifests: () => [...this.hostedApps].map(([n, h]) => [n, h.manifest]),
+        hasBackend: (n) => this.hasBackend(n),
+        backend: (n) => this.backend(n),
+      },
+      send,
+    );
+  }
+}
+
+export { type Sub };

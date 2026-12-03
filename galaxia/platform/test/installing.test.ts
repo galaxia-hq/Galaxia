@@ -19,8 +19,8 @@ import { Finding } from "../src/installer/finding.ts";
 import { FirstRun, sortedJson } from "../src/installer/first_run.ts";
 import { gitFailed, gitUrl, InstallError, Installing, SOURCE } from "../src/installer/installing.ts";
 import { Requests } from "../src/installer/requests.ts";
-import { AppError } from "../src/protocols/gate.ts";
-import { built, rootFrom } from "../src/shared/built.ts";
+import { AppError } from "../src/protocols/dispatch.ts";
+import { built, rootFrom } from "../src/shared/build_paths.ts";
 import { Clock } from "../src/shared/clock.ts";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gxw-")));

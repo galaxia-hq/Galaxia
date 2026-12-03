@@ -11,17 +11,17 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { parseManifest as parsed, type Manifest } from "@galaxia/protocol";
 import { parse as parseToml } from "smol-toml";
-import { Backend } from "../src/apps/backend.ts";
-import { Apps } from "../src/apps/host.ts";
+import { Backend } from "../src/apps/backends/backend.ts";
+import { Apps } from "../src/apps/apps.ts";
 import { Panels } from "../src/apps/panels.ts";
-import { AppProcess, BACKOFF, environment, Log, refusal } from "../src/apps/process.ts";
-import { encode, LineReader } from "../src/apps/wire.ts";
-import { Gate } from "../src/gate/gate.ts";
-import { panelConnection } from "../src/gate/connection.ts";
+import { AppProcess, BACKOFF, environment, Log, refusal } from "../src/apps/backends/process.ts";
+import { encode, LineReader } from "../src/apps/backends/pipe.ts";
+import { Dispatch } from "../src/connections/dispatch/dispatch.ts";
+import { panelConnection } from "../src/connections/dispatch/protocol_connection.ts";
 import type { AppPlaces, Instance } from "../src/protocols/apps.ts";
-import { AppError, type Bound, type Principal, type Transport } from "../src/protocols/gate.ts";
+import { AppError, type Bound, type Principal, type Transport } from "../src/protocols/dispatch.ts";
 import { Clock } from "../src/shared/clock.ts";
-import { Home } from "../src/shared/home.ts";
+import { Home } from "../src/shared/home_folder.ts";
 import { Store } from "../src/shared/store.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
@@ -289,7 +289,7 @@ describe("a panel's connection, as apps/ follows it", () => {
         serves: null,
       };
       const bound: Bound = { id: i.id, app: "fake", gatherer: "g" };
-      const c = panelConnection(new Gate(), t, {
+      const c = panelConnection(new Dispatch(), t, {
         app: "fake",
         who,
         instance: bound,

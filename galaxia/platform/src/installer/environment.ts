@@ -15,7 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parse as parseToml } from "smol-toml";
-import { galaxiaPython, pythonEnv } from "../shared/python.ts";
+import { galaxiaPython, pythonEnv } from "../shared/app_python.ts";
 import { run, VENV } from "./installing.ts";
 
 export const REQUIREMENTS = "requirements.txt";

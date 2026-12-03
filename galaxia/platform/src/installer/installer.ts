@@ -24,14 +24,14 @@
 // An app installed or uninstalled is found again at once (`refind`): those that follow the apps told (its backend
 // stopped, its port listened on), the page told (the list read again).
 import { pyStrip, pyTruthy, type Manifest } from "@galaxia/protocol";
-import { AppError, type Answer } from "../protocols/gate.ts";
+import { AppError, type Answer } from "../protocols/dispatch.ts";
 import type { Req, Res, Routes } from "../protocols/http.ts";
 import type { CatalogParts, Found, FoundChanges, InstallRequest, Installed } from "../protocols/installer.ts";
-import type { AgentCalls } from "../protocols/link.ts";
-import type { Built } from "../shared/built.ts";
+import type { AgentCalls } from "../protocols/services.ts";
+import type { Built } from "../shared/build_paths.ts";
 import type { Changes } from "../shared/changes.ts";
 import type { Clock } from "../shared/clock.ts";
-import { answer, failure, jsonBody } from "../shared/http.ts";
+import { answer, failure, jsonBody } from "../shared/http_answers.ts";
 import { Catalog } from "./catalog.ts";
 import { makeEnvironment, ownPython } from "./environment.ts";
 import { Finding } from "./finding.ts";

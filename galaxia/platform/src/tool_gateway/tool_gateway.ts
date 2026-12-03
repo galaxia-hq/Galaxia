@@ -1,0 +1,159 @@
+// GATEWAY (DESIGN.md, step 15, section 2): serves agents the apps' tools -- the only part that does; a service, like
+// docs/, which no other part imports (it registers its routes with front/ and its calls back with link/), so it could
+// become a process of its own. Its routes, on the platform's own origin (application_layer/server/api/apps.py's):
+//
+//     POST /mcp/<actor>             the apps' MCP server for an actor (mcp.ts): its group's apps' tools and the
+//                                   platform's five, their instructions, each call to the instance the actor may use
+//     POST /api/apps/agent {actor}  what `galaxia apps` lists for an actor: its group's apps, their tools and
+//                                   instructions, and its instances
+//     POST /api/apps/agent/call {actor, tool, args}   a tool called by an actor through `galaxia apps call` (and
+//                                   agapps): MCP's result, as its MCP server would give it
+//
+// and what the agent service calls back of it (`contributions`, agent_api.json's callbacks): `launch`, what a session's
+// agent is given at launch (tools.ts's `contributions`); `listed`, when its MCP server last listed its tools -- which
+// the agent service answers itself, from what this part tells it of each listing (its op `listed`, told: the agent
+// layer types a session's first message only once its endpoints have listed their tools).
+//
+// A refusal of a route is the page's {"error": message} with its status (an AppError's); the agent layer's refusal 400
+// {error, ...its details}; an actor the platform does not run, on its MCP server, a JSON-RPC error -32001 (404).
+// (Kept in memory: when each endpoint listed its tools. An agent's asking to install is the installer's.)
+import type { Callbacks } from "../protocols/services.ts";
+import type { ToolGatewayParts, Row } from "../protocols/tool_gateway.ts";
+import type { Req, Res, Routes } from "../protocols/http.ts";
+import { AppError } from "../protocols/dispatch.ts";
+import { answer, failure, HttpError, jsonBody } from "../shared/http_answers.ts";
+import { endpoint as mcpEndpoint, handle, Listings } from "./mcp.ts";
+import { actorOf, channelsOf, lead, NAME, AgentTools } from "./tools.ts";
+
+export const PART = "tool_gateway";
+
+/** The id of an actor's MCP server for the apps, as mcp.ts's `listed` keeps it. */
+export function endpoint(actor: string): string {
+  return mcpEndpoint("apps", actor);
+}
+
+const failed = (err: AppError): Res => failure(err.status >= 400 && err.status < 600 ? err.status : 400, err.message);
+
+/** `keys` of a body, each a non-empty string -> them; AppError "<keys>: required" else. */
+function need(body: Record<string, unknown>, ...keys: string[]): string[] {
+  const missing = keys.filter((k) => typeof body[k] !== "string" || !body[k]);
+  if (missing.length) throw new AppError(`${missing.join(", ")}: required`);
+  return keys.map((k) => body[k] as string);
+}
+
+/** What a route answers of a failure the Python server's route class (api/common.py's Errors) answered: the agent
+ * layer's refusal 400 {error, ...its details}; a ValueError's 400 -- each thrown as an HttpError for front/ to answer;
+ * any other, thrown on (500). */
+function asRoute(err: unknown): never {
+  const e = err as { name?: string; kind?: unknown; message?: string; details?: unknown };
+  if (e && (e.name === "RpcError" || e.name === "Refused") && typeof e.kind === "string")
+    throw new HttpError(
+      400,
+      String(e.message ?? ""),
+      (e.details && typeof e.details === "object" ? e.details : {}) as Record<string, unknown>,
+    );
+  if (e?.name === "ValueError") throw new HttpError(400, String(e.message ?? ""));
+  throw err;
+}
+
+export class ToolGateway {
+  readonly tools: AgentTools;
+  readonly listings: Listings;
+  private p: ToolGatewayParts;
+
+  constructor(o: { parts: ToolGatewayParts; now: () => number }) {
+    this.p = o.parts;
+    this.tools = new AgentTools(o.parts);
+    this.listings = new Listings(o.now);
+  }
+
+  /** Where the platform serves, once it listens (http://127.0.0.1:<port>): the url each agent is given. */
+  set origin(url: string) {
+    this.tools.origin = url;
+  }
+
+  get origin(): string {
+    return this.tools.origin;
+  }
+
+  /** Its routes, with front/; its calls back, with link/; each listing of an agent's apps' server told the agent
+   * service (`tell(url, at)`: its op `listed`) as it happens, the server by the url `contributions` gave it. */
+  register(routes: Routes, callbacks: Callbacks, tell: (url: string, at: number) => void): void {
+    routes.add("POST", "/mcp/{actor}", (req) => this.mcp(req), PART);
+    routes.add("POST", "/api/apps/agent", (req) => this.agent(req), PART);
+    routes.add("POST", "/api/apps/agent/call", (req) => this.agentCall(req), PART);
+    callbacks.answer("contributions", {
+      launch: (a) => this.tools.contributions((a.session ?? {}) as Row),
+      listed: (a) => {
+        const server = (a.server ?? {}) as Row;
+        return server.name === NAME ? this.listings.listed(endpoint(actorOf((a.session ?? {}) as Row))) : null;
+      },
+    });
+    const prefix = endpoint("");
+    this.listings.onListed = (at, when) => {
+      if (at.startsWith(prefix) && this.origin) tell(`${this.origin}/mcp/${at.slice(prefix.length)}`, when);
+    };
+  }
+
+  /** POST /mcp/<actor> (module doc). */
+  async mcp(req: Req): Promise<Res> {
+    const actor = req.params.actor;
+    try {
+      let row: Row;
+      try {
+        row = this.tools.rowOf(await this.p.sessions(), actor);
+      } catch (err) {
+        if (err instanceof AppError)
+          return answer({ jsonrpc: "2.0", id: null, error: { code: -32001, message: err.message } }, 404);
+        throw err;
+      }
+      const g = String(row.gatherer);
+      const channels = channelsOf(row);
+      const head = lead(row); // a gatherer agent: every app's
+      const tools = await this.tools.tools(g, channels, head);
+      const instructions = this.tools.instructions(false, head);
+      const [status, got] = await handle(
+        req.body,
+        {
+          tools,
+          call: async (name, args) => ({ ...(await this.tools.call(await this.p.sessions(), actor, name, args)) }),
+          name: NAME,
+          at: endpoint(actor),
+          instructions,
+          unknown: (name) => this.tools.gone(name),
+        },
+        this.listings,
+      );
+      return got !== null ? answer(got, status) : { status, headers: {}, body: Buffer.alloc(0) };
+    } catch (err) {
+      return asRoute(err);
+    }
+  }
+
+  /** POST /api/apps/agent {actor}: what `galaxia apps` lists for an actor. */
+  async agent(req: Req): Promise<Res> {
+    const body = jsonBody(req.body);
+    try {
+      const [actor] = need(body, "actor");
+      return answer(await this.tools.listed(await this.p.sessions(), actor));
+    } catch (err) {
+      if (err instanceof AppError) return failed(err);
+      return asRoute(err);
+    }
+  }
+
+  /** POST /api/apps/agent/call {actor, tool, args}: a tool called by an actor through `galaxia apps call`. */
+  async agentCall(req: Req): Promise<Res> {
+    const body = jsonBody(req.body);
+    try {
+      const [actor, tool] = need(body, "actor", "tool");
+      const given = body.args;
+      const args =
+        given && typeof given === "object" && !Array.isArray(given) ? (given as Record<string, unknown>) : {};
+      return answer(await this.tools.call(await this.p.sessions(), actor, tool, args));
+    } catch (err) {
+      if (err instanceof AppError) return failed(err);
+      return asRoute(err);
+    }
+  }
+}

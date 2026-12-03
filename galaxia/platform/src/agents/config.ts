@@ -12,8 +12,8 @@
 // `config.look` is the page's own (`where` "panel": the page's look, kept in its browser): the compositor answers it
 // for the panel that asks, never the platform. Its refusals (invalid: a model, policy or file ag would not take;
 // refused: no config.toml yet, or it changed since it was read) are the call's (errors.ts's `refusals`).
-import type { Answer } from "../protocols/gate.ts";
-import type { AgentCalls } from "../protocols/link.ts";
+import type { Answer } from "../protocols/dispatch.ts";
+import type { AgentCalls } from "../protocols/services.ts";
 import { refusals } from "./errors.ts";
 import { pyList, pyStr } from "./values.ts";
 
