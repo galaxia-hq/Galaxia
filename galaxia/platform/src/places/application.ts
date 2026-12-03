@@ -47,6 +47,7 @@ import type { Host, Instance, OwnAgents } from "./host.ts";
 import type { TaskLinks } from "./task_links.ts";
 import type { Tasks } from "./tasks.ts";
 import type { Titles } from "./titles.ts";
+import { keyed } from "../shared/keyed.ts";
 
 /** Who uses an app's instance, as an agent reads it (the gateway's WHO). */
 export const WHO: Readonly<Record<string, string>> = {
@@ -81,7 +82,7 @@ export class Application {
 
   marks(group: string): Record<string, Row> {
     const tree = this.d.inGroups.of(group);
-    const out: Record<string, Row> = {};
+    const out: Record<string, Row> = keyed();
     for (const [c, fid] of Object.entries(tree.filed)) out[c] = { folder: folderPath(tree, fid) };
     return out;
   }

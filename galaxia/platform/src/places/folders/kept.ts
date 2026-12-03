@@ -33,6 +33,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DROP, has, type Store } from "../../shared/store.ts";
 import { cmp, isoUtc, lower, sortedBy } from "../../shared/habits.ts";
 import { FolderError } from "../errors.ts";
+import { keyed } from "../../shared/keyed.ts";
 
 export const OWNER = "places";
 export const FOLDER = "folder";
@@ -310,16 +311,16 @@ export class Kept {
    * every group with a folder: {} when there is none yet. */
   inGroups(): Record<string, GroupTree> {
     const r = this.records();
-    const found: Record<string, GroupTree> = {};
+    const found: Record<string, GroupTree> = keyed();
     const folders = sortedBy(r.folders.values(), (f) => [String(f.group), lower(String(f.name)), String(f.name)]);
     for (const f of folders)
-      (found[String(f.group)] ??= { folders: [], filed: {} }).folders.push({
+      (found[String(f.group)] ??= { folders: [], filed: keyed() }).folders.push({
         id: f.id,
         parent: f.parent,
         name: f.name,
         closed: f.closed,
       });
-    for (const [g, ch, f] of filedOf(r.folders, r.placed)) (found[g] ??= { folders: [], filed: {} }).filed[ch] = f;
+    for (const [g, ch, f] of filedOf(r.folders, r.placed)) (found[g] ??= { folders: [], filed: keyed() }).filed[ch] = f;
     return found;
   }
 
@@ -341,7 +342,7 @@ export class Kept {
    * while none is kept. */
   ofGroups(): GroupsTree {
     return this.store.reading((db) => {
-      const got: GroupsTree = { folders: [], filed: {} };
+      const got: GroupsTree = { folders: [], filed: keyed() };
       if (!db || !has(db, "gatherer_folders")) return got;
       for (const r of db.prepare("SELECT id, parent, name FROM gatherer_folders ORDER BY lower(name), name").all() as {
         id: number;

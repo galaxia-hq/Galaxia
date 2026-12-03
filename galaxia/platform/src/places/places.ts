@@ -49,6 +49,7 @@ import { Answers as InstanceAnswers } from "./open.ts";
 import { TaskLinks } from "./task_links.ts";
 import { Tasks } from "./tasks.ts";
 import { CoordinatorOver, Titles } from "./titles.ts";
+import { keyed } from "../shared/keyed.ts";
 
 export const PART = "places";
 
@@ -230,9 +231,9 @@ export class Places implements Offered {
       } catch {
         continue; // one group's records unreadable: the rest are still counted
       }
-    const out: Record<string, Record<string, number>> = {};
+    const out: Record<string, Record<string, number>> = keyed();
     for (const i of this.instances.all()) {
-      const per = (out[i.app] ??= {});
+      const per = (out[i.app] ??= keyed());
       per[i.gatherer] = (per[i.gatherer] ?? 0) + 1;
     }
     return out;

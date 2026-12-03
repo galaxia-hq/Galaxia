@@ -10,6 +10,7 @@
 import { DROP, has, type Store } from "../shared/store.ts";
 import { cut, isoNow, oneLine, strip } from "../shared/habits.ts";
 import { Mistake } from "./errors.ts";
+import { keyed } from "../shared/keyed.ts";
 
 export const OWNER = "places";
 export const TITLE_CHARS = 80;
@@ -30,7 +31,7 @@ export class Titles {
   /** {gatherer: title}, read-only: {} when nothing is kept yet. */
   stored(): Record<string, string> {
     return this.store.reading((db) => {
-      const found: Record<string, string> = {};
+      const found: Record<string, string> = keyed();
       if (!db || !has(db, "titles")) return found;
       for (const r of db.prepare("SELECT group_name, title FROM titles ORDER BY group_name").all() as {
         group_name: string;

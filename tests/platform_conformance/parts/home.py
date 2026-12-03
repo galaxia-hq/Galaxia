@@ -14,6 +14,7 @@ an object's keys, as Python iterated them; refusals); /api/stream's other actors
 their order -- the agent, the actors, the home -- and its home-patch; an `agent` that is no yes or no not found."""
 
 import json
+import re
 
 
 def _home(s) -> dict:
@@ -225,3 +226,101 @@ def scenario_an_app_in_the_home(s):
     s.saw("/api/home's", {k: v for k, v in s.d.get("/api/home").items() if k in ("app_groups", "instances")})
     s.page("home.read", {"topics": ["app_groups", "instances"]})
     s.page("apps.list", {"group": "g"}, label="apps.list of g")
+
+
+# -- names JavaScript takes for an array's index (DESIGN.md, step 15, section 5: keys in the same order)
+
+def _index(key: str) -> bool:
+    """`key` is a name JavaScript lists before the others in an object (an array index: "0", "10", not "01")."""
+    return bool(re.fullmatch(r"0|[1-9][0-9]{0,9}", key)) and int(key) < 2 ** 32 - 1
+
+
+def _ordered(v):
+    """`v` with each object that has a key named as a number given its keys in their order, as `(keys in order)` --
+    the comparison is of objects by their keys, so the order is said where JavaScript would set it otherwise -- and
+    each `avatar_hello` said as whether there is one."""
+    if isinstance(v, dict):
+        out = {k: (_ordered(x) if k != "avatar_hello" else isinstance(x, str)) for k, x in v.items()}
+        if any(_index(k) for k in v):
+            out["(keys in order)"] = list(v)
+        return out
+    if isinstance(v, list):
+        return [_ordered(x) for x in v]
+    return v
+
+
+#: the home's fields keyed by groups' names (or holding objects so keyed)
+_KEYED = ("hiding", "titles", "saved", "folders", "gatherer_folders", "places", "tasks", "seen")
+
+
+def _but_apps(listed):
+    """An apps' listing but the manifests' (each app its name alone): its instances, those attached, its tasks."""
+    if not isinstance(listed, dict):
+        return listed
+    return {**listed, "apps": [a.get("name") for a in listed.get("apps") or []]}
+
+
+def scenario_groups_and_an_instance_named_as_numbers(s):
+    """Groups named "10" and "9" beside "g", each with two new actors, a folder, a task, a title, a save and a look --
+    made in g, 10, 9's order, "9" hidden and "g" shown, all three filed in a folder of groups, "9" then "10" placed
+    in g's folder -- and an instance named "2" in "10" with a notification keyed
+    "2": the home's fields keyed by groups, its groups and their actors (/api/home, home.read, home.watch's first item,
+    then the changes of a look at an actor of each),
+    the apps listed, `galaxia groups`, an actor's folders, apps and `platform_ls` -- every object's keys
+    in the Python server's order (`_ordered`), lists in its order."""
+    for name in ("10", "9"):
+        s.page("groups.create", {"name": name})
+    made = {}
+    for group in ("g", "10", "9"):
+        for _ in range(2):
+            _, got = s.http("POST", "/api/sessions", {"gatherer": group, "cwd": s.work, "harness": "codex"})
+            made.setdefault(group, []).append((got or {}).get("session_id"))
+    for group in ("g", "10", "9"):
+        one, other = made[group]
+        s.page("folders.create", {"group": group, "name": f"In {group}"})
+        s.page("tasks.add", {"group": group, "to": one, "items": [other], "name": f"Task {group}"})
+        s.page("groups.title", {"group": group, "title": f"Title {group}"})
+        s.http("POST", "/api/saved", {"gatherer": group, "channel": one, "saved": True})
+        s.http("POST", "/api/seen", {"seen": [[group, one, 100]]})
+    me = made["9"][0]
+    inst = s.d.open("notepad", "10", s.work)
+    s.http("POST", "/api/apps/rename", {"gatherer": "10", "instance": inst.id, "name": "2"})
+    s.http("POST", "/api/apps/notify", {"app": "notepad", "gatherer": "10", "instance": inst.id, "title": "2",
+                                        "text": "two", "key": "2"})
+    s.page("groups.hide", {"group": "9", "choice": "hidden"})
+    s.page("groups.hide", {"group": "g", "choice": "shown"})
+    _, got = s.http("POST", "/api/gatherer-folders", {"do": "new", "name": "Shelf"})
+    s.http("POST", "/api/gatherer-folders", {"do": "file", "gatherers": ["g", "10", "9"],
+                                             "folder": (got or {}).get("made")})
+    s.page("groups.place", {"group": "9", "to": "g"})
+    s.page("groups.place", {"group": "10", "to": "g"})
+
+    def keyed_fields(home):                     # (the home's objects keyed by group, and its groups and actors)
+        return _ordered({**{k: v for k, v in (home or {}).items() if k in _KEYED},
+                         "gatherers": [[g.get("name"), [a.get("channel") for a in g.get("agents") or []]]
+                                       for g in (home or {}).get("gatherers") or []]})
+    s.saw("/api/home", keyed_fields(s.d.get("/api/home")))
+    with s._page() as page:
+        s.saw("home.read", keyed_fields(page.call("home.read", {}).get("value")))
+        got = page.call("home.watch", {})
+        if "stream" in got:
+            s.saw("home.watch's first", keyed_fields(page.item(got["stream"]).get("home")))
+            s.http("POST", "/api/seen", {"seen": [[group, made[group][1], 200] for group in ("g", "10", "9")]})
+            then = page.item(got["stream"])
+            s.saw("then, each group's look", [[c.get("kind"), c.get("id")] for c in then.get("changes") or []
+                                              if c.get("kind") != "home"])
+            page.panel.say({"cancel": got["stream"]})
+        s.saw("apps.list of 10", _ordered(_but_apps(page.call("apps.list", {"group": "10"}).get("value"))))
+    for label, path, body in (("galaxia groups list", "/api/groups/manage", {"op": "list"}),
+                              ("galaxia groups show 10", "/api/groups/manage", {"op": "show", "group": "10"}),
+                              ("galaxia actors folders", "/api/actors/folders", {"actor": me}),
+                              ("its apps", "/api/apps/agent", {"actor": me}),
+                              ("platform_ls /", "/api/apps/agent/call",
+                               {"actor": me, "tool": "platform_ls", "args": {"path": "/"}}),
+                              ("platform_ls 10", "/api/apps/agent/call",
+                               {"actor": me, "tool": "platform_ls", "args": {"path": "10"}})):
+        status, got, _ = s.d.ask("POST", path, body)
+        if isinstance(got, dict) and isinstance(got.get("said"), list):     # (an actor's id, its first 8 letters)
+            got = {**got, "said": [re.sub(r"^- [0-9a-f]{8} -- ", "- <actor> -- ", line) for line in got["said"]]}
+        s.saw(label, [status, _ordered(got)])
+    s.saw("GET /api/apps?gatherer=10", _ordered(_but_apps(s.d.get("/api/apps?gatherer=10"))))

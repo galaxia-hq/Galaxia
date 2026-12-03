@@ -3,6 +3,7 @@
 // application_layer/server/sync/versions.py).
 import type { HomeRead } from "../protocols/home.ts";
 import { diff, type Change } from "./patch.ts";
+import { copied } from "../shared/keyed.ts";
 
 let serials = 0;
 
@@ -20,7 +21,7 @@ export class Version implements HomeRead {
 
   constructor(v: number, home: unknown) {
     this.v = v;
-    this.home = JSON.parse(JSON.stringify(home)) as Record<string, unknown>;
+    this.home = copied(home) as Record<string, unknown>; // (JSON's copy, each object's keys in their order: keyed.ts)
     this.serial = ++serials;
   }
 

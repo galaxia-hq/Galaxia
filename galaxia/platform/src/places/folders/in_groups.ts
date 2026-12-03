@@ -32,6 +32,7 @@ import type { Reader } from "../../protocols/reader.ts";
 import { cut, lower, oneLine, repr, str, strip } from "../../shared/habits.ts";
 import { agentError, FolderError } from "../errors.ts";
 import { APP, type GroupTree, type Kept, PLACED } from "./kept.ts";
+import { keyed } from "../../shared/keyed.ts";
 
 export const FOLDER_CHARS = 60; // the longest name a folder takes
 export const TOP = ["", "/", "top"]; // what names the group's top level, where a folder is asked for by path
@@ -91,7 +92,7 @@ export class InGroups {
     } catch {
       return {};
     }
-    const out: Record<string, Place> = {};
+    const out: Record<string, Place> = keyed();
     for (const [g, [into, f]] of placed)
       if (into) out[g] = { in: into, folder: f !== null && folders.get(f)?.group === into ? f : null };
     return out;

@@ -1,11 +1,12 @@
 // The sockets' transport (DESIGN.md, step 15, section 2: front/ speaks WebSockets; each socket handed to the gate as a
 // connection): a message one text frame of JSON; one holding bytes says `"bytes": n`, each bytes value in it
 // `{"$bytes": [offset, length]}`, and the next frame, binary, is those n bytes (application_layer/server/api/
-// panel_socket.py's `send`, `receive`; @galaxia/protocol's pack and unpack). A frame that is no message of the
+// panel_socket.py's `send`, `receive`; @galaxia/protocol's pack -- shared/keyed.ts's `packed` -- and unpack). A frame that is no message of the
 // protocol's is read as {} (nothing it answers).
-import { pack, unpack } from "@galaxia/protocol";
+import { unpack } from "@galaxia/protocol";
 import type { WebSocket } from "ws";
 import type { Connection, Transport } from "../protocols/gate.ts";
+import { packed } from "../shared/keyed.ts";
 
 type Message = Record<string, unknown>;
 const NONE = new Uint8Array(0);
@@ -19,7 +20,7 @@ export class SocketTransport implements Transport {
   }
 
   send(message: Message): Promise<void> {
-    const [value, blob] = pack(message as never) as [Message, Uint8Array | null];
+    const [value, blob] = packed(message); // (@galaxia/protocol's pack, each object's keys in their order: keyed.ts)
     const bytes = blob && blob.length ? blob : null;
     if (bytes) value.bytes = bytes.length;
     return new Promise((resolve, reject) => {

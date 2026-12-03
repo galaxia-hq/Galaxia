@@ -15,6 +15,7 @@ import { MOVE } from "../shared/store.ts";
 import { isoNow } from "../shared/habits.ts";
 import { ReaderError } from "./errors.ts";
 import type { SavedMarks } from "../protocols/reader.ts";
+import { keyed } from "../shared/keyed.ts";
 
 export const OWNER = "reader";
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS saved (
@@ -35,14 +36,14 @@ export class Saved {
   /** {gatherer: {channel: when saved}}, read-only: {} when nothing is kept yet. */
   stored(): SavedMarks {
     return this.store.reading((db) => {
-      const found: SavedMarks = {};
+      const found: SavedMarks = keyed();
       if (!db || !hasTable(db, "saved")) return found;
       const rows = db.prepare("SELECT group_name, channel, at FROM saved ORDER BY group_name, at").all() as {
         group_name: string;
         channel: string;
         at: string;
       }[];
-      for (const r of rows) (found[r.group_name] ??= {})[r.channel] = r.at;
+      for (const r of rows) (found[r.group_name] ??= keyed())[r.channel] = r.at;
       return found;
     });
   }

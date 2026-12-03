@@ -31,6 +31,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { DROP, has, MOVE, type Store } from "../shared/store.ts";
 import { cut, isoUtc, oneLine, repr, sortedStrings, str, strip } from "../shared/habits.ts";
 import { TaskError } from "./errors.ts";
+import { keyed } from "../shared/keyed.ts";
 
 export const OWNER = "places";
 export const TASK_CHARS = 80; // the longest name a task takes
@@ -128,20 +129,20 @@ export class Tasks {
    * when there is none yet. */
   stored(): Record<string, GroupTasks> {
     return this.store.reading((db) => {
-      const found: Record<string, GroupTasks> = {};
+      const found: Record<string, GroupTasks> = keyed();
       if (!db || !has(db, "tasks")) return found;
       for (const r of db.prepare("SELECT id, group_name, name FROM tasks ORDER BY id").all() as {
         id: number;
         group_name: string;
         name: string;
       }[])
-        (found[r.group_name] ??= { tasks: [], tasked: {} }).tasks.push({ id: r.id, name: r.name });
+        (found[r.group_name] ??= { tasks: [], tasked: keyed() }).tasks.push({ id: r.id, name: r.name });
       for (const r of db.prepare("SELECT group_name, channel, task FROM tasked ORDER BY at").all() as {
         group_name: string;
         channel: string;
         task: number;
       }[])
-        (found[r.group_name] ??= { tasks: [], tasked: {} }).tasked[r.channel] = r.task;
+        (found[r.group_name] ??= { tasks: [], tasked: keyed() }).tasked[r.channel] = r.task;
       return found;
     });
   }

@@ -3493,5 +3493,1694 @@
     }
    }
   ]
+ ],
+ "groups_and_an_instance_named_as_numbers": [
+  [
+   "groups.create",
+   {
+    "value": {
+     "made": {
+      "group": "10",
+      "title": "10"
+     },
+     "titles": {
+      "g": "Desk"
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     }
+    }
+   }
+  ],
+  [
+   "groups.create",
+   {
+    "value": {
+     "made": {
+      "group": "9",
+      "title": "9"
+     },
+     "titles": {
+      "g": "Desk"
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:1>",
+     "gatherer": "g",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:2>",
+     "gatherer": "g",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:3>",
+     "gatherer": "10",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:4>",
+     "gatherer": "10",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:5>",
+     "gatherer": "9",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:6>",
+     "gatherer": "9",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "folders.create",
+   {
+    "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "made": 2
+    }
+   }
+  ],
+  [
+   "tasks.add",
+   {
+    "value": {
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "now": "<time>",
+     "task": 2,
+     "attached": {}
+    }
+   }
+  ],
+  [
+   "groups.title",
+   {
+    "value": {
+     "g": "Title g"
+    }
+   }
+  ],
+  [
+   "POST /api/saved",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "c2": "<time>",
+      "c1": "<time>",
+      "<uuid:1>": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/seen",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "<uuid:1>": 100,
+      "c1": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "folders.create",
+   {
+    "value": {
+     "folders": {
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "made": 3
+    }
+   }
+  ],
+  [
+   "tasks.add",
+   {
+    "value": {
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      }
+     },
+     "now": "<time>",
+     "task": 3,
+     "attached": {}
+    }
+   }
+  ],
+  [
+   "groups.title",
+   {
+    "value": {
+     "10": "Title 10",
+     "g": "Title g"
+    }
+   }
+  ],
+  [
+   "POST /api/saved",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "10": {
+      "<uuid:3>": "<time>"
+     },
+     "g": {
+      "c2": "<time>",
+      "c1": "<time>",
+      "<uuid:1>": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/seen",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "10": {
+      "<uuid:3>": 100
+     },
+     "g": {
+      "<uuid:1>": 100,
+      "c1": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "folders.create",
+   {
+    "value": {
+     "folders": {
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "9": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "In 9",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "made": 4
+    }
+   }
+  ],
+  [
+   "tasks.add",
+   {
+    "value": {
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
+      "9": {
+       "tasks": [
+        {
+         "id": 4,
+         "name": "Task 9"
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 4,
+        "<uuid:6>": 4
+       }
+      }
+     },
+     "now": "<time>",
+     "task": 4,
+     "attached": {}
+    }
+   }
+  ],
+  [
+   "groups.title",
+   {
+    "value": {
+     "10": "Title 10",
+     "9": "Title 9",
+     "g": "Title g"
+    }
+   }
+  ],
+  [
+   "POST /api/saved",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "10": {
+      "<uuid:3>": "<time>"
+     },
+     "9": {
+      "<uuid:5>": "<time>"
+     },
+     "g": {
+      "c2": "<time>",
+      "c1": "<time>",
+      "<uuid:1>": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/seen",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "10": {
+      "<uuid:3>": 100
+     },
+     "9": {
+      "<uuid:5>": 100
+     },
+     "g": {
+      "<uuid:1>": 100,
+      "c1": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/apps/rename",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "id": "<id:2>",
+     "app": "notepad",
+     "gatherer": "10",
+     "folder": "<work>",
+     "title": "work",
+     "data": {},
+     "name": "2"
+    }
+   }
+  ],
+  [
+   "POST /api/apps/notify",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "id": "<hex:2>"
+    }
+   }
+  ],
+  [
+   "groups.hide",
+   {
+    "value": {
+     "9": "hidden",
+     "g": "hidden"
+    }
+   }
+  ],
+  [
+   "groups.hide",
+   {
+    "value": {
+     "9": "hidden",
+     "g": "shown"
+    }
+   }
+  ],
+  [
+   "POST /api/gatherer-folders",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 1,
+        "parent": null,
+        "name": "Shelf"
+       }
+      ],
+      "filed": {}
+     },
+     "made": 1
+    }
+   }
+  ],
+  [
+   "POST /api/gatherer-folders",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 1,
+        "parent": null,
+        "name": "Shelf"
+       }
+      ],
+      "filed": {
+       "g": 1,
+       "10": 1,
+       "9": 1
+      }
+     }
+    }
+   }
+  ],
+  [
+   "groups.place",
+   {
+    "value": {
+     "placed": {
+      "group": "9",
+      "in": "g",
+      "folder": null
+     },
+     "places": {
+      "9": {
+       "in": "g",
+       "folder": null
+      }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 1,
+        "parent": null,
+        "name": "Shelf"
+       }
+      ],
+      "filed": {
+       "g": 1,
+       "10": 1
+      }
+     }
+    }
+   }
+  ],
+  [
+   "groups.place",
+   {
+    "value": {
+     "placed": {
+      "group": "10",
+      "in": "g",
+      "folder": null
+     },
+     "places": {
+      "9": {
+       "in": "g",
+       "folder": null
+      },
+      "10": {
+       "in": "g",
+       "folder": null
+      }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 1,
+        "parent": null,
+        "name": "Shelf"
+       }
+      ],
+      "filed": {
+       "g": 1
+      }
+     }
+    }
+   }
+  ],
+  [
+   "/api/home",
+   {
+    "hiding": {
+     "9": "hidden",
+     "g": "shown",
+     "(keys in order)": [
+      "9",
+      "g"
+     ]
+    },
+    "titles": {
+     "10": "Title 10",
+     "9": "Title 9",
+     "g": "Title g",
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "saved": {
+     "10": {
+      "<uuid:3>": "<time>"
+     },
+     "9": {
+      "<uuid:5>": "<time>"
+     },
+     "g": {
+      "c2": "<time>",
+      "c1": "<time>",
+      "<uuid:1>": "<time>"
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "folders": {
+     "10": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "In 10",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "9": {
+      "folders": [
+       {
+        "id": 4,
+        "parent": null,
+        "name": "In 9",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "g": {
+      "folders": [
+       {
+        "id": 1,
+        "parent": null,
+        "name": "Bench",
+        "closed": null
+       },
+       {
+        "id": 2,
+        "parent": null,
+        "name": "In g",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "gatherer_folders": {
+     "folders": [
+      {
+       "id": 1,
+       "parent": null,
+       "name": "Shelf"
+      }
+     ],
+     "filed": {
+      "g": 1
+     }
+    },
+    "places": {
+     "9": {
+      "in": "g",
+      "folder": null
+     },
+     "10": {
+      "in": "g",
+      "folder": null
+     },
+     "(keys in order)": [
+      "9",
+      "10"
+     ]
+    },
+    "tasks": {
+     "g": {
+      "tasks": [
+       {
+        "id": 1,
+        "name": "Pair"
+       },
+       {
+        "id": 2,
+        "name": "Task g"
+       }
+      ],
+      "tasked": {
+       "c1": 1,
+       "c2": 1,
+       "<uuid:1>": 2,
+       "<uuid:2>": 2
+      }
+     },
+     "10": {
+      "tasks": [
+       {
+        "id": 3,
+        "name": "Task 10"
+       }
+      ],
+      "tasked": {
+       "<uuid:3>": 3,
+       "<uuid:4>": 3
+      }
+     },
+     "9": {
+      "tasks": [
+       {
+        "id": 4,
+        "name": "Task 9"
+       }
+      ],
+      "tasked": {
+       "<uuid:5>": 4,
+       "<uuid:6>": 4
+      }
+     },
+     "(keys in order)": [
+      "g",
+      "10",
+      "9"
+     ]
+    },
+    "seen": {
+     "10": {
+      "<uuid:3>": 100
+     },
+     "9": {
+      "<uuid:5>": 100
+     },
+     "g": {
+      "<uuid:1>": 100,
+      "c1": "<time>"
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "gatherers": [
+     [
+      "10",
+      [
+       "<uuid:3>",
+       "<uuid:4>"
+      ]
+     ],
+     [
+      "9",
+      [
+       "<uuid:5>",
+       "<uuid:6>"
+      ]
+     ],
+     [
+      "g",
+      [
+       "<uuid:1>",
+       "<uuid:2>",
+       "c2",
+       "c1"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "home.read",
+   {
+    "hiding": {
+     "9": "hidden",
+     "g": "shown",
+     "(keys in order)": [
+      "9",
+      "g"
+     ]
+    },
+    "titles": {
+     "10": "Title 10",
+     "9": "Title 9",
+     "g": "Title g",
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "saved": {
+     "10": {
+      "<uuid:3>": "<time>"
+     },
+     "9": {
+      "<uuid:5>": "<time>"
+     },
+     "g": {
+      "c2": "<time>",
+      "c1": "<time>",
+      "<uuid:1>": "<time>"
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "folders": {
+     "10": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "In 10",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "9": {
+      "folders": [
+       {
+        "id": 4,
+        "parent": null,
+        "name": "In 9",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "g": {
+      "folders": [
+       {
+        "id": 1,
+        "parent": null,
+        "name": "Bench",
+        "closed": null
+       },
+       {
+        "id": 2,
+        "parent": null,
+        "name": "In g",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "gatherer_folders": {
+     "folders": [
+      {
+       "id": 1,
+       "parent": null,
+       "name": "Shelf"
+      }
+     ],
+     "filed": {
+      "g": 1
+     }
+    },
+    "places": {
+     "9": {
+      "in": "g",
+      "folder": null
+     },
+     "10": {
+      "in": "g",
+      "folder": null
+     },
+     "(keys in order)": [
+      "9",
+      "10"
+     ]
+    },
+    "tasks": {
+     "g": {
+      "tasks": [
+       {
+        "id": 1,
+        "name": "Pair"
+       },
+       {
+        "id": 2,
+        "name": "Task g"
+       }
+      ],
+      "tasked": {
+       "c1": 1,
+       "c2": 1,
+       "<uuid:1>": 2,
+       "<uuid:2>": 2
+      }
+     },
+     "10": {
+      "tasks": [
+       {
+        "id": 3,
+        "name": "Task 10"
+       }
+      ],
+      "tasked": {
+       "<uuid:3>": 3,
+       "<uuid:4>": 3
+      }
+     },
+     "9": {
+      "tasks": [
+       {
+        "id": 4,
+        "name": "Task 9"
+       }
+      ],
+      "tasked": {
+       "<uuid:5>": 4,
+       "<uuid:6>": 4
+      }
+     },
+     "(keys in order)": [
+      "g",
+      "10",
+      "9"
+     ]
+    },
+    "seen": {
+     "10": {
+      "<uuid:3>": 100
+     },
+     "9": {
+      "<uuid:5>": 100
+     },
+     "g": {
+      "<uuid:1>": 100,
+      "c1": "<time>"
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "gatherers": [
+     [
+      "10",
+      [
+       "<uuid:3>",
+       "<uuid:4>"
+      ]
+     ],
+     [
+      "9",
+      [
+       "<uuid:5>",
+       "<uuid:6>"
+      ]
+     ],
+     [
+      "g",
+      [
+       "<uuid:1>",
+       "<uuid:2>",
+       "c2",
+       "c1"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "home.watch's first",
+   {
+    "hiding": {
+     "9": "hidden",
+     "g": "shown",
+     "(keys in order)": [
+      "9",
+      "g"
+     ]
+    },
+    "titles": {
+     "10": "Title 10",
+     "9": "Title 9",
+     "g": "Title g",
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "saved": {
+     "10": {
+      "<uuid:3>": "<time>"
+     },
+     "9": {
+      "<uuid:5>": "<time>"
+     },
+     "g": {
+      "c2": "<time>",
+      "c1": "<time>",
+      "<uuid:1>": "<time>"
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "folders": {
+     "10": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "In 10",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "9": {
+      "folders": [
+       {
+        "id": 4,
+        "parent": null,
+        "name": "In 9",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "g": {
+      "folders": [
+       {
+        "id": 1,
+        "parent": null,
+        "name": "Bench",
+        "closed": null
+       },
+       {
+        "id": 2,
+        "parent": null,
+        "name": "In g",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "gatherer_folders": {
+     "folders": [
+      {
+       "id": 1,
+       "parent": null,
+       "name": "Shelf"
+      }
+     ],
+     "filed": {
+      "g": 1
+     }
+    },
+    "places": {
+     "9": {
+      "in": "g",
+      "folder": null
+     },
+     "10": {
+      "in": "g",
+      "folder": null
+     },
+     "(keys in order)": [
+      "9",
+      "10"
+     ]
+    },
+    "tasks": {
+     "g": {
+      "tasks": [
+       {
+        "id": 1,
+        "name": "Pair"
+       },
+       {
+        "id": 2,
+        "name": "Task g"
+       }
+      ],
+      "tasked": {
+       "c1": 1,
+       "c2": 1,
+       "<uuid:1>": 2,
+       "<uuid:2>": 2
+      }
+     },
+     "10": {
+      "tasks": [
+       {
+        "id": 3,
+        "name": "Task 10"
+       }
+      ],
+      "tasked": {
+       "<uuid:3>": 3,
+       "<uuid:4>": 3
+      }
+     },
+     "9": {
+      "tasks": [
+       {
+        "id": 4,
+        "name": "Task 9"
+       }
+      ],
+      "tasked": {
+       "<uuid:5>": 4,
+       "<uuid:6>": 4
+      }
+     },
+     "(keys in order)": [
+      "g",
+      "10",
+      "9"
+     ]
+    },
+    "seen": {
+     "10": {
+      "<uuid:3>": 100
+     },
+     "9": {
+      "<uuid:5>": 100
+     },
+     "g": {
+      "<uuid:1>": 100,
+      "c1": "<time>"
+     },
+     "(keys in order)": [
+      "10",
+      "9",
+      "g"
+     ]
+    },
+    "gatherers": [
+     [
+      "10",
+      [
+       "<uuid:3>",
+       "<uuid:4>"
+      ]
+     ],
+     [
+      "9",
+      [
+       "<uuid:5>",
+       "<uuid:6>"
+      ]
+     ],
+     [
+      "g",
+      [
+       "<uuid:1>",
+       "<uuid:2>",
+       "c2",
+       "c1"
+      ]
+     ]
+    ]
+   }
+  ],
+  [
+   "POST /api/seen",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "10": {
+      "<uuid:3>": 100,
+      "<uuid:4>": 200
+     },
+     "9": {
+      "<uuid:5>": 100,
+      "<uuid:6>": 200
+     },
+     "g": {
+      "<uuid:2>": 200,
+      "<uuid:1>": 100,
+      "c1": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "then, each group's look",
+   [
+    [
+     "seen",
+     [
+      "10"
+     ]
+    ],
+    [
+     "seen",
+     [
+      "9"
+     ]
+    ],
+    [
+     "seen",
+     [
+      "g"
+     ]
+    ]
+   ]
+  ],
+  [
+   "apps.list of 10",
+   {
+    "apps": [
+     "beacon",
+     "chat",
+     "file_activity",
+     "groups",
+     "launcher",
+     "monitor",
+     "notepad",
+     "notifications",
+     "scribe",
+     "settings",
+     "shelf",
+     "sidebar"
+    ],
+    "broken": [],
+    "instances": [
+     {
+      "id": "<id:2>",
+      "app": "notepad",
+      "gatherer": "10",
+      "folder": "<work>",
+      "title": "work",
+      "data": {},
+      "name": "2"
+     }
+    ],
+    "attached": {
+     "<id:2>": []
+    },
+    "tasks": {
+     "tasks": [
+      {
+       "id": 3,
+       "name": "Task 10"
+      }
+     ],
+     "tasked": {
+      "<uuid:3>": 3,
+      "<uuid:4>": 3
+     }
+    },
+    "now": "<time>"
+   }
+  ],
+  [
+   "galaxia groups list",
+   [
+    200,
+    {
+     "said": [
+      "Groups: each shares context within itself only.",
+      "- Title g (g): 4 actors",
+      "  - Title 10 (10), in Title g: 2 actors, a group of its own",
+      "  - Title 9 (9), in Title g: 2 actors, a group of its own"
+     ],
+     "done": false,
+     "places": {
+      "9": {
+       "in": "g",
+       "folder": null
+      },
+      "10": {
+       "in": "g",
+       "folder": null
+      },
+      "(keys in order)": [
+       "9",
+       "10"
+      ]
+     }
+    }
+   ]
+  ],
+  [
+   "galaxia groups show 10",
+   [
+    200,
+    {
+     "said": [
+      "Title 10 (10), in Title g: 2 actors, sharing context with each other only.",
+      "- folder Title 10/In 10",
+      "- <actor> -- idle",
+      "- <actor> -- idle"
+     ],
+     "done": false,
+     "group": "10"
+    }
+   ]
+  ],
+  [
+   "galaxia actors folders",
+   [
+    200,
+    {
+     "folders": [
+      {
+       "name": "In 9",
+       "path": "In 9",
+       "actors": [],
+       "closed": 0,
+       "folders": [],
+       "shut": false
+      }
+     ],
+     "actors": [
+      {
+       "saved": true,
+       "folder": null,
+       "id": "<uuid:5>",
+       "channel": "<uuid:5>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "9"
+      },
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:6>",
+       "channel": "<uuid:6>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": false,
+       "gatherer_agent": false,
+       "group": "9"
+      }
+     ],
+     "closed": 0,
+     "gatherer": "9"
+    }
+   ]
+  ],
+  [
+   "its apps",
+   [
+    200,
+    {
+     "gatherer": "9",
+     "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.",
+     "installed": "Apps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.",
+     "apps": [
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "access": "group",
+       "tools": [
+        {
+         "name": "shelf_show",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "line": {
+            "type": "integer"
+           },
+           "instance": {
+            "type": "string",
+            "description": "Which one, if you are attached to more than one (its id); else leave out."
+           }
+          },
+          "required": [
+           "path"
+          ]
+         },
+         "description": "Show the user a file, at a line."
+        }
+       ],
+       "usable": []
+      }
+     ]
+    }
+   ]
+  ],
+  [
+   "platform_ls /",
+   [
+    200,
+    {
+     "content": [
+      {
+       "type": "text",
+       "text": "/ (group 9)\n  In 9/ -- folder\n  task:4 \"Task 9\" -- task · 2 actor(s), 0 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+      }
+     ],
+     "isError": false
+    }
+   ]
+  ],
+  [
+   "platform_ls 10",
+   [
+    200,
+    {
+     "content": [
+      {
+       "type": "text",
+       "text": "no folder \"10\" in 9"
+      }
+     ],
+     "isError": true
+    }
+   ]
+  ],
+  [
+   "GET /api/apps?gatherer=10",
+   {
+    "apps": [
+     "beacon",
+     "chat",
+     "file_activity",
+     "groups",
+     "launcher",
+     "monitor",
+     "notepad",
+     "notifications",
+     "scribe",
+     "settings",
+     "shelf",
+     "sidebar"
+    ],
+    "broken": [],
+    "instances": [
+     {
+      "id": "<id:2>",
+      "app": "notepad",
+      "gatherer": "10",
+      "folder": "<work>",
+      "title": "work",
+      "data": {},
+      "name": "2"
+     }
+    ],
+    "attached": {
+     "<id:2>": []
+    },
+    "tasks": {
+     "tasks": [
+      {
+       "id": 3,
+       "name": "Task 10"
+      }
+     ],
+     "tasked": {
+      "<uuid:3>": 3,
+      "<uuid:4>": 3
+     }
+    },
+    "now": "<time>"
+   }
+  ]
  ]
 }
