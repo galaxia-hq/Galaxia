@@ -7909,6 +7909,68 @@ concurrency and the processes' life (a backend ending mid-call, a panel's hang-u
     `application_layer.testing` -- *recommended*. Or the SDK at the top (`sdk/`, beside `frontend/`), plainer as a
     package of its own; or no forwarder, the nine app repositories changed the same day.
 
+##### As built (15.0)
+
+Landed on main 2026-12-03 (e6c11203, 8f2acf98, 848d6dc3, 1b667ef4 and this paragraph). Live: `galaxia restart --web`
+for the routes dropped -- or nothing, as no page, panel, app, agent or command used one; the sockets' umask fix below
+with the services' next restart (`update-platform.sh --all-services`, or the next full restart), nothing urgent (it
+bites only a folder made for the first time as a socket is bound).
+
+- **The harness on a supervisor.** `application_layer/testing`'s Platform and `serve` start the test home's
+  supervisor, which runs its log service, its agent service and the server under test as the home's web service --
+  `galaxia start`'s declarations (`platform.py`'s `supervised`); the server stopped through the supervisor first, then
+  everything with its standard input. `GALAXIA_TEST_SERVER` names another server: core/services' `Service` gains
+  `command` (its program in place of `python -P -m <run>`), `supervised.web(..., command=)`. The desktop app's
+  end-to-end tests serve the homes they make with `serve --home H --as-is` (not built, the computer's clock). A test
+  platform starts in about a second; the harness's 16 modules (202 tests) take 165 s. `galaxia start --platform` and
+  `[platform] server` wait for 15.10, when there is a command to name. Found on the way, and fixed: a socket bound
+  under `umask(0o177)` in one thread made the folders other threads made meanwhile unsearchable (a fresh home's `apps/`
+  came out 0600 as the agent service bound its socket): every socket is now bound with the process's umask and
+  chmod'ed 0600 after (utils/rpc's server, core/services' front, the log service, the SDK's context source).
+- **The routes of choice 6 dropped**, with `/api/ws` (section 5's: its own test its only caller, and two of its streams
+  gone): an agent's pane's, the list's and the apps' routes the page no longer reads. Deviation: `/api/apps/stage`,
+  `install`, `discard` and `uninstall` stay -- `galaxia apps install|uninstall|update` posts them (galaxia/cli/apps.py
+  builds the path, which the plan's search missed). The schema still describes the answers the front end's types are
+  made of (app.py's `ANSWERED_BY_CALLS`: its components as before; `pnpm gen:types` changed only the paths). Their
+  tests ask the system tier on the page's own connection (`application_layer/testing/system.py`'s `System`;
+  `tests/page_calls.py` for the in-process tests that drove an agent through the pane's routes; `python -m
+  application_layer.testing.system` for the desktop app's tests' apps.start); `test_platform_ws.py` and
+  `tests/compare_servers.py` went with what they tested; the probes read and type through the system tier.
+- **The platform conformance suite**, `tests/platform_conformance/` (its `__init__` says how it runs): 52 scenarios
+  by part -- front 8, gate 5, link 4, apps 5, places 7, reader 4, home 4, agents 5, docs 2, gateway 4, installer 4 --
+  246 recorded exchanges, among them every call of the page's connection (105) and of a panel's (43) made with no
+  arguments. Recorded from the Python server (`recorded/<part>.json`), normalised (`normalise.py`), replayed against
+  `--platform python|ts` (`GALAXIA_TEST_PLATFORM`); `tests/test_platform_conformance.py` runs it in the Python job
+  (25 s), the ts part skipped until the bundle exists. Each part's module says the rules it holds and the modules they
+  are written in. Its coverage is a start, not every rule: not yet a scenario of layout.*, notify.*, history.complete
+  and its jobs, agents.upload, the streams past their first item (agents.events' and watch_events', agents.now),
+  schedules run (`/_test/schedules/tick`), native views, the desktop link's traffic, an app's backend's own calls (only
+  their effects through the test apps), and MCP as each harness really sends it (built by hand from their shapes, not
+  captured). Each phase adds its part's as it ports it, and each bug fixed in both servers its scenario (choice 7).
+- **The tests sorted**, `tests/platform_conformance/sorted.py` (a test holds it whole): the 66 modules that import the
+  Python server, 1,134 tests -- the agent layer's 18 (418), the platform's 27 (424, each with its part), the Python
+  server's own 7 (80, marked "Dies with the Python server" at their tops), what stays Python 6 (63: the command, the
+  SDK's environment, packaging, the import rules, the restart, the browser home), and the harness's black-box tests
+  that still reach in 8 (149, the reach named). Deviation: two kinds beyond the plan's three (what stays, the
+  harness's); and the platform's 27 are listed with their part, not yet moved: each moves onto the harness or the
+  suite as its part's phase begins, running in-process against the Python server until then.
+- **The clone comparison's tools**, `tests/platform_conformance/clones.py`: each server on an APFS clone of a home's
+  copy, its watches disarmed, its apps' ports forgotten, under a supervisor of its own, no live updates, the stub in
+  every harness's place; every home-wide read (/api/home, home.read, home.watch per topic, apps.list, the catalog, the
+  requests, ag's settings), each group's (its apps, events, tasks) and a sample of agents' (state, detail, transcript,
+  history, events, tasks; platform_ls and `galaxia actors folders` of those the platform runs), each normalised and
+  timed, then compared. Run once (2026-12-03), the Python server against itself on two clones of the shared snapshot of
+the user's home (24 agents sampled, 12 groups; each side 19-23 minutes): every answer the same (263 reads), so the
+tool's normalising holds on a real home. Its times are a baseline, not yet a comparison: with live updates off the
+agent service reads each agent's state afresh from a 3.5 GB log, so the home-wide reads (/api/home, home.read,
+home.watch: 7-25 s median), agents.state (11-26 s), platform_ls and `galaxia actors folders` (5-8 s) are the agent
+layer's cold costs and vary between runs; a page's own reads (an agent's detail, events, transcript, history; a group's
+apps) are 2-70 ms. 15.10 compares the two servers on clones warmed alike, several rounds each.
+- **The CI legs**: `python-platform-ts` (the conformance suite and the harness's black-box modules) and
+  `browser-platform-ts` (Chromium's projects), each on the TypeScript bundle through `GALAXIA_TEST_SERVER`, each
+  passing with nothing to run until the bundle exists, and allowed to fail (`continue-on-error`) until its parts are
+  ported.
+
 ##### As built (15.1)
 
 What leaves the platform, out, on the Python server -- landed 2026-12-03 in four pieces, beside 15.0. Live with
