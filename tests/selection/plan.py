@@ -46,10 +46,11 @@ class Plan:
                       key=lambda t: (self.distance(t.id), t.id))
 
     def distance(self, tid: str) -> int:
+        """0: its own file, a helper it imports, or a part of its changed; n: a part of its n parts away."""
         why = self.selected.get(tid, [""])[0]
-        if self.everything or " <- " not in why:
-            return 0 if "changed" in why or "own file" in why or "imports" in why else 1
-        return why.count(" <- ") + 1
+        if self.everything or " depends on " not in why:
+            return 0
+        return 1 + why.count(" <- ")
 
     def every(self, suite: str) -> List[Test]:
         return [t for t in self.tests.values() if t.suite == suite]
