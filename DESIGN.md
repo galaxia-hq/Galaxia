@@ -7430,6 +7430,483 @@ test at AgentAPI 10).
   every agent and the supervisor end, and start again on the new code; each agent takes its conversation up again as
   it is opened or sent a message.
 
+#### Step 15: the platform in TypeScript, the plan (draft for the user)
+
+Drafted 2026-12-02 on main at e46446e8, step 22 done; nothing built yet. The plan table's row 15 says what (the
+platform's one process in TypeScript, built beside the Python one until it passes every black-box suite, then in its
+place). This is how -- and, as step 22 did for the agent layer, a restructure on the way: the platform by its parts,
+each with one job and its own data, declared interfaces between them, import rules a test holds; what is not the
+platform out of it; and `application_layer/` moved into `galaxia/` (decided 2026-12-01), once. For the user to approve
+or change before any building; its choices are section 9.
+
+##### Summary
+
+- **What moves.** `application_layer/server/` (20,355 lines of Python; 18,535 run, the rest a developer's drawing
+  tool; about 12,000 of code once docstrings and comments are set aside), `application_layer/installer/` (796), and
+  the parts of the interface's Python the server alone needs (the manifest's reader, links, schedules, events: 1,466)
+  become one TypeScript program, `galaxia/platform/` (`@galaxia/platform`), bundled into one file and run on Node, as
+  Chat's backend already is. Estimated 19,000-22,000 lines of TypeScript with its comments.
+- **Restructured, not only ported.** Today: 43 modules flat in `server/` beside `api/` (16), `apps/` (12), `folders/`
+  (12), `sync/` (5), `views/` (2); 24 of them in one import cycle; parts wired by module globals set at start; one
+  class of 1,463 lines with eight jobs; the page's routes and the system tier answering the same things twice. After:
+  eleven parts -- **front** (HTTP and WebSockets), **gate** (every call checked once and handed to its part), **link**
+  (the agent service and the log service), **apps** (running apps), **places** (where things are: folders, tasks,
+  instances, who may use what), **reader** (what the reader keeps), **home** (the home now, derived), **agents** (what
+  apps ask of agents), **docs** (live documents), **gateway** (agents' way to the apps' tools), **installer** --
+  each the only one that does its job and writes its data; a part imports no other part.
+- **What leaves the platform** (section 3): the Monitor's cards to the Monitor app; Chat's turn-making a library (the
+  platform asks Chat's backend for its own answers today); the live documents' merge a library, the platform keeping
+  only the service around it; the page's assets (scripts, avatars, icons) to `frontend/`; the build to a Node script;
+  an unsupervised restart to the `galaxia` command; a Python app's environment to the Python SDK.
+- **The repository after** (section 4): `galaxia/` holds everything of Galaxia's -- `core/`, `utils/`, `agents/`,
+  `cli/` (Python), `platform/` (TypeScript), with the apps' contract as data in `galaxia/platform/protocols/` (as
+  `galaxia/agents/protocols/` holds the agent layer's), the Python app SDK in `galaxia/sdk/` (still installable alone),
+  the test harness in `galaxia/testing/`; `application_layer/` gone. The TypeScript platform is built in its place from
+  the start; the rest moves in the last phase, by script, with the Python server's removal.
+- **What stays Python**: the agent layer and its services, core, the `galaxia` command, the Python app SDK
+  (`galaxia_app`, `galaxia_interface`) and the test harness. The platform reaches the agent service through the client
+  generated from `agent_api.json` over `utils/rpc`'s `client.ts`, and the log service through the one from `log.json`,
+  as step 22 prepared. No AgentAPI change is needed, so no phase restarts the agent service.
+- **The stack** (choices 1-4): Node 22 LTS (22.13 or newer); `node:http` and `ws` with a small router of our own, no
+  framework; `node:sqlite`; Yjs; MCP's wire by hand (113 lines of Python today); rolldown's one-file bundle. No native
+  module: the wheel carries one `.mjs` file.
+- **What proves it**: the black-box suites -- Playwright (80 specs, ~354 tests, three engines), the harness's tests
+  that start a platform (15 modules, 193 tests), the test apps', the nine app repositories' -- and, added first, a
+  **platform conformance suite** recorded from the Python server (every route kept, every call of the page's and
+  panels' sockets, the app protocol, MCP, the desktop link), replayed against either server. The 58 test modules (962
+  tests) that test the Python server in its own process are sorted first. Then, as step 22 did, both servers on
+  clones of a copy of the user's home: every read answered the same, no slower.
+- **Phases** (section 7), one part at a time, each checked black-box against the Python server: 15.0 the bar; 15.1
+  what leaves, out; 15.2 the frame (front, gate, link, the shared pieces); 15.3 places and reader; 15.4 home; 15.5
+  apps; 15.6 agents; 15.7 docs; 15.8 gateway; 15.9 installer; 15.10 side by side on the user's home; 15.11 the switch;
+  15.12 `application_layer/` gone. After 15.2, places, apps and the installer can be built side by side.
+- **Live**: nothing but 15.0's and 15.1's small Python changes until 15.10 -- the TypeScript platform lands inert.
+  Then a platform restart alone (`galaxia restart --web`): the supervisor, the agent service, the context pool, the
+  log service and every agent go on; the apps' backends start again with the platform, as at any platform restart;
+  the page and the desktop window reloaded. One platform on a home at a time; the Python one kept a release after the
+  switch. The last phase needs `pip install -e .` and `--web --agents` (the SDK's files move).
+- **The main risks**: rules recorded in prose re-made by hand (the conformance suite and the clone comparisons are the
+  answer); the Python server changing meanwhile (156 commits in the last 7 days: choice 7); threads and locks becoming
+  one event loop; the live documents' merge.
+
+##### 1. Today (measured at e46446e8)
+
+**The modules, by what they do** (lines all / code, docstrings and comments set aside; the part each goes to, section 2):
+
+| Modules | Lines | What they do | Talk to | Part after |
+|---|---|---|---|---|
+| `__main__.py`, `server.py`, `app.py`, `api/common.py` | 1,096 / 753 | The flags; the Server wiring every part (module globals and the host's attributes); uvicorn; `OwnPage` (the query's first values, a read only to this host as named, a write only from the platform's own page as JSON, body limits, 501); errors as the page reads them; SSE | the supervisor (lifeline), every part | front; `main.ts` |
+| `api/page.py`, `page_build.py`, `static/`, `vendor/`, `icons/`, `avatars/`, `examples/`, `server.page` | 346 / 221 + assets | The page and its build, scripts the panels copy, avatars and app marks, the PWA manifest; `--out` (the page with a snapshot) | the build's output | front (files); the rest leaves (section 3) |
+| `galaxia/agents/service/client.py` (the agent layer's, used by the platform), `application_side.py`, `hub.py`'s AgentChanges | 498 / 348, 244 / 157 | AgentAPI over run/galaxia.sock: hello as "platform" with its services, `attach`, reconnect, reads asked again, `rings` across connections; the platform's answers to the 18 calls back (`application.*`: titles, saved, tasks, apps, marks, place, placed, groups_changed, ...; `contributions.launch`, `listed`) | the agent service | link (the answers: places, reader, apps, gateway) |
+| `events_log.py` (core's `writes.py`), `hub.py`'s LogChanges | 14 + 155 / 118 | An app's events and the host's records written by group; each commit's events followed | the log service | link |
+| `store.py`, `galaxia_home.py` | 382 / 225 | galaxia.db: tables declared once with what a move, merge or discard does to their rows, `user_version` 1, BEGIN IMMEDIATE; the home's layout | galaxia.db | shared (`store`, `home`) |
+| `saved.py`, `seen.py`, `hiding.py`, `avatars.py` | 501 / 324 | What the reader keeps; saved agents put away when unused (`Rest`) | galaxia.db; AgentAPI | reader |
+| `titles.py`, `coordinator_over.py`, `home_instances.py`, `tasks.py`, `task_links.py`, `access.py`, `app_policy.py`, `folders/` | 3,775 / 2,438 | Groups' titles; the list's tree and coordinators' scopes; tasks; attachment following a task; who may use an instance; `galaxia groups`; `galaxia actors`' folder operations and `platform_ls` | galaxia.db; AgentAPI (`move`, `merge_groups`, `split_group`, `set_scope`, `actors_reach`, `actors_find`) | places |
+| `views/home.py`, `hub.py`, `sync/`, `api/home.py`, `api/stream.py`, `api/ws.py`, `apps/home.py` | 1,305 / 789 | The home as the page gets it (AgentAPI's `home_agents`, the platform's records folded in); one read shared by the streams a change woke; patches by topic (`home.watch`); `/api/home`; the SSE stream; the page's streams over one WebSocket | AgentAPI, every part's records | home (`/api/ws` dropped) |
+| `app_host.py`, `app_backend.py`, `app_events.py`, `app_notices.py`, `app_schedules.py`, `app_settings.py`, `app_agents.py`, `own_agents.py`, `contributions.py`, `desktop.py` | 2,850 / 1,893 | Apps found; backends run; instances and attachments kept (the host's records in the log); events checked, stamped, written, read, followed; notifications; schedules; settings; apps starting agents; contributions; native views | app processes, the log service, AgentAPI, the desktop app | apps (instances and attachments: places) |
+| `apps/process.py`, `apps/calls.py`, `apps/capabilities.py`, `apps/compositor.py` | 1,311 / 893 | Each backend a process over stdin and stdout; every call of the definition served after the one capability check; the page as a caller | app processes | apps (processes); gate (the check and the dispatch) |
+| `api/apps.py`, `api/panel_socket.py`, `api/page_socket.py`, `app_ports.py`, `apps/layout.py` | 1,426 / 952 | Each app's origin (its panel's files, its backend's routes and streams, the kit, the frame's headers) on a port of its own; one WebSocket per panel and the page's own; the frame host's calls | the page, panels | front (sockets' transport), gate |
+| `apps/organize.py`, `apps/pane.py`, `agent_pane.py`, `apps/config.py`, `apps/manage_apps.py`, `apps/notifications.py`, `api/sessions.py`, `api/terminal.py`, `api/agent.py`, `api/history.py`, `api/files.py` | 1,364 / 788 | The system tier (about 85 calls the server answers, besides 46 of the public contract) and the page's routes for the same: agents' panes, starts, terminals, history, settings, the home arranged | AgentAPI, the host | agents; organize's calls to places and reader; manage_apps to installer |
+| `chat_turns.py`, `monitor.py` | 117 / 67 | Chat's turns asked of Chat's backend through the host, for the Monitor's cards (`home.monitor`), `docs.changes` and two routes | Chat's backend | leave (section 3) |
+| `livedocs.py`, `app_docs.py` | 1,411 / 990 | Each open file a Yjs document (pycrdt) every page's copy keeps step with; the file's changes merged three ways around the pages' unsaved lines, conflicts kept, an actor's changes live or proposed; the edit guard's answer | files, AgentAPI (`writers`), the host | docs (the merge: a library) |
+| `tool_gateway.py`, `mcp.py`, `app_requests.py` | 651 / 423 | `/mcp/<actor>` (the apps' tools and the platform's five), `galaxia apps` for an agent, the launch contributions, an agent's asking to install | harnesses; AgentAPI's calls back | gateway |
+| `installer/`, `app_catalog.py`, `api/app_catalog.py` | 1,135 / 734 | Apps found, staged, installed from a folder, git or the index, updated, uninstalled; a home's first run; the Apps page's catalog; each Python app's environment | git, pip, `<home>/apps/` | installer (the environment: the Python SDK) |
+| the interface's `manifest.py`, `links.py`, `schedules.py`, `events.py` | 1,466 / 1,024 | The manifest read (TOML, its JSON Schema, the rules beyond it); `ag://` links; schedules' times; context events' shapes | -- | `@galaxia/protocol` (held to the 100 manifest vectors) |
+| `models.py` | 924 / 573 | Pydantic models of every answer, FastAPI's OpenAPI schema, from which `pnpm gen:types` makes the page's, Chat's, the Sidebar's and `@galaxia/ui`'s types | -- | shared `protocols/` (TypeScript types; no generation) |
+| `api/test_control.py` | 185 / 116 | The harness's control routes (`/_test/call`, `flush`, `backend`, `adopt`, `schedules`) | the host | its own module, loaded with `--test-control` alone |
+| `art/`, `restart.py` | 1,820, 277 | Drawing the avatars' and logo's SVGs; stopping and starting an unsupervised platform | -- | leave (section 3) |
+
+**What is wrong with the layout** (the restructure's why):
+
+- *Flat.* 43 modules at `server/`'s top beside `api/`, `apps/`, `folders/`, `sync/` and `views/`: a module's place says
+  nothing of its part -- `app_host.py` and `livedocs.py` beside `titles.py`, `restart.py` and `page_build.py`; the
+  system tier's handlers in `apps/`, beside the process that runs an app's backend.
+- *A tangle.* 24 modules in one import cycle -- the routes (`api/*`), `app.py`, `server.py`, `app_host.py` and the
+  system tier (`apps/calls`, `home`, `layout`, `manage_apps`, `pane`, `process`): `api/common.py` imports `server.py`
+  for its constants and type, `server.py` imports every part, `apps/home.py` and `apps/pane.py` import `server`; and
+  three cycles of two (`app_backend`-`app_docs`, `access`-`tool_gateway`, `application_side`-`folders/actors`).
+- *Wired by globals.* `server.py` sets module globals as it starts (`tool_gateway.HOST`, `ORIGIN`, `PLATFORM`;
+  `access.HOST`, `LEAD`, `ROWS`; `task_links.RING`, `ROWS`; `app_requests.RING`; `mcp.ON_LISTED`) and twelve of the
+  host's attributes (`may_use`, `changed`, `told`, `apps_changed`, `first_run`, `agents`, `hub`, `home_view`,
+  `loaded_then`, `attachable`, `docs`, `log_service`): who needs whom shows only at run time.
+- *One class, eight jobs.* `AppHost` (1,463 lines, 91 methods) finds apps, runs backends, keeps instances and
+  attachments, writes and reads events, follows them, keeps notices, hosts shared files and native views.
+- *Two ways to the same thing.* The page's routes (`api/`) and the system tier (`apps/`) answer the same reads and
+  acts side by side (`api/home.py` hands its bodies to `apps/organize.py`; `api/sessions.py` beside `apps/pane.py`);
+  the page reads none of the routes now -- only files, and everything else over its socket.
+- *The platform asking an app.* For its own answers -- the Monitor's cards, `docs.changes`, `/api/chat`,
+  `/api/files` -- the platform asks Chat's backend for turns (`chat_turns.py`).
+- *Not the platform.* The page's assets and their drawing code, the page's build, an unsupervised restart, an example
+  view of Chat's, and a schema the page no longer reads routes of.
+
+**What it reaches.** The agent service (AgentAPI 10, 80 calls served; 18 calls back the platform answers): over
+run/galaxia.sock, `utils/rpc`'s frames. The log service: run/log.sock, `log.json`. The supervisor: the lifeline alone
+(`GALAXIA_SUPERVISOR_PID`). App processes: its children, over their stdin and stdout. The page and panels: nothing over
+HTTP but files -- everything else over `/_galaxia/ws` on the page's origin and each app's (measured: the page's,
+panels' and kit's sources name no other route). The desktop app: `ws://.../api/desktop` with `<home>/desktop-token`,
+and GET `/api/home`'s `home`. Agents: `/mcp/<actor>`, the edit guard's `/api/apps/guard`, `galaxia actors`
+(`/api/actors/<op>`), `galaxia apps` (`/api/apps/catalog`, `agent`, `agent/call`, `requests`), `galaxia groups`
+(`/api/groups/manage`), agapps. The home's files: galaxia.db, `app_ports.json`, `app_settings.json`,
+`app_schedules.json`, `address.json`, `desktop-token`, `first_run.json`, `apps/<name>/`.
+
+##### 2. The platform by its parts
+
+**The parts.** Each is the only part that does its job and the only one that writes its data:
+
+| Part | The only part that ... | Owns | Offers (its interface, in `protocols/`) |
+|---|---|---|---|
+| `front/` | speaks HTTP and WebSockets: a listener on the page's port and on each app's, the own-page rules, files (the page, the kit, panels' files, marks, avatars), SSE, the sockets' transport, the desktop link | the listeners; `app_ports.json` | `Front`: routes a part registers; each socket handed to `gate` as a connection |
+| `gate/` | decides whether a call of the apps' contract may be made, and which part answers it: the one capability check, the callers (the page, an app's backend, a panel), streams and cancels -- whatever the transport (a socket, an app's stdin) | nothing | `Gate.call(caller, call, args)`; each part registers its `Answers`, the calls it answers |
+| `link/` | talks to the layers below: the generated AgentAPI client (reconnect, `attach`, `rings`) and the log service's (writes by group, the feed); routes the agent service's calls back to the parts that answer them | nothing | `Agents` (the AgentAPI calls each part may make, by part), `Log`, the calls back's registry |
+| `apps/` | runs apps: their backends' processes and the protocol's end, an app's events (checked, stamped, written, read, followed), notices, schedules, settings, contributions, apps' own agents, native views | the host's records of events, calls and notices in the log; `app_settings.json`, `app_schedules.json`; galaxia.db's `own_agents`; `<home>/apps/<name>/data`, logs, agent folder | `Host`: an app's backend asked, told, its panels told; events; notices |
+| `places/` | changes where things are: groups' titles, the list's folders and the coordinators over them, tasks, app instances (opened, named, moved, closed) and attachments, who may use what (access, task links) | galaxia.db's `titles`, folders' tables, `coordinator_over`, `tasks`, `tasked`, `tasks_grouped`, `home_instances`; the host's instance records in the log (`app_opened`, `app_named`, `app_regrouped`, `app_closed`, `app_attached`, `app_detached`) | `Places`: the tree, tasks, instances, `mayUse(agent, instance)`; the answers to `application.*`'s titles, tasks, instances, place, placed, groups_changed |
+| `reader/` | keeps what the reader chose: saved, seen, hidden, each actor's avatar | galaxia.db's `saved`, `seen`, `hiding`, `avatars` | `Reader`; the answers to `saved`, `save`, `unsave`, `marks` |
+| `home/` | knows what the home is now -- derived only, as the agent layer's knowledge: the agent layer's home with the parts' records folded in, one read shared by the streams a change woke, patches by topic | nothing but caches | `home.read`, `home.watch`, `apps.list`; `/api/home`, `/api/stream` |
+| `agents/` | answers what apps ask of agents: an agent's pane (the `chat` capability: views, sends, Esc, answers, terminals, uploads, history), starts (an actor, a coordinator), settings (`config`), models | uploads in `<home>/uploads` | `agents.*`, `history.*`, `config.*` |
+| `docs/` | keeps files shared live: one document per file whatever app opened it, the rooms, the edit guard's answer -- around the merge library | rooms, in memory | `docs.*`; `/api/apps/guard` |
+| `gateway/` | serves agents the apps' tools: `/mcp/<actor>`, `galaxia apps` for an agent, agapps, what an agent is given at launch, an agent's asking to install | install requests, in memory; when each endpoint listed its tools | `contributions.launch`, `listed`; its routes |
+| `installer/` | changes which apps are installed: found, staged, installed from a folder, git or the index, updated, uninstalled; the first run; the catalog | `<home>/apps/<name>/` (all but `data/`), `.incoming/`, `first_run.json`; the index | `Installed` (manifests found, broken ones with why); `manage_apps.*`; its routes |
+
+Shared by all, no part: `protocols/` (the parts' interfaces, the generated clients' types, the answer types the page
+and panels import), `store/` (galaxia.db's connection and the declaration of a table by its owner), `changes` (the
+bus a part reports a change on, which `home/` and `apps/`' followers hear: the hub's ring, without a part importing
+`home/`), `clock` (the one "now", which `--clock-behind` holds), `home` (the home's layout), and `main.ts`, which
+alone builds the parts in order and hands each the interfaces it needs.
+
+`docs/` and `gateway/` are services, for apps and for agents: no other part imports them (they register their
+answers with `gate`, their routes with `front`, `contributions.launch` with `link`), so either could become a process
+of its own, as context sources are, without touching the rest. Schedules, notices and native views stay inside
+`apps/`: each is part of running an app.
+
+**The contracts**:
+
+| Link | Kind | Contract |
+|---|---|---|
+| the page, panels, apps' backends -> the platform | between processes | the apps' contract, `galaxia/platform/protocols/` (today's interface data: the definition, capabilities, contributions, the manifest's schema, the vectors) |
+| the platform -> the agent service, and its calls back | between processes | `galaxia/agents/protocols/agent_api.json`, its generated TypeScript client |
+| the platform -> the log service | between processes | `galaxia/core/log/log.json`, its generated TypeScript client |
+| agents -> the platform | HTTP | `/mcp/<actor>`, the edit guard, the `galaxia` command's routes (the conformance suite holds them) |
+| part -> part | function calls, one process | the interfaces in `galaxia/platform/src/protocols/` |
+
+**The rules** (an ESLint boundaries configuration, as the workspace already has for the front end, and a test of the
+platform's own, run by CI):
+
+1. A part imports `protocols/`, the shared modules and libraries -- never another part; `main.ts` alone imports the
+   parts. No module state set from outside: what a part needs is handed to it.
+2. Only `link/` imports the generated clients of `agent_api.json` and `log.json`.
+3. Only `front/` imports `node:http` and `ws`; only `apps/` and `installer/` start processes.
+4. A galaxia.db table is declared by its owner, and only its owner writes it (the declaration names the owner).
+5. Every call of the apps' contract is answered by exactly one part, or by the page (each part's `Answers`, held to
+   the definition by a test).
+6. No part imports `docs/` or `gateway/`.
+7. The platform imports nothing of the page or panels; they import its types alone.
+
+**The layout**:
+
+```
+galaxia/platform/                 @galaxia/platform: package.json, tsconfig, rolldown's build into dist/platform.mjs
+  protocols/                      the apps' contract as data (section 4)
+  src/main.ts                     the flags, the lifeline, the parts built and wired
+  src/protocols/                  the parts' interfaces; the answer types; the generated clients' types
+  src/shared/                     store, changes, clock, home
+  src/front/ src/gate/ src/link/ src/apps/ src/places/ src/reader/ src/home/ src/agents/ src/docs/ src/gateway/
+  src/installer/
+  src/testing/                    the control routes, loaded with --test-control alone
+  test/                           its unit tests, by part
+```
+
+**The stack** (choices 1-4, 11). Node 22 LTS, 22.13 or newer (the machine's is 22.22.3; the workspace's types
+`@types/node` 22): `node:sqlite` with no flag, type stripping for the tests. HTTP on `node:http`, one handler for the
+page's port and each app's (a port found later listened on, as the Python server's `add_socket`); WebSockets by `ws`
+in noServer mode. SQLite by `node:sqlite`, synchronous -- the platform is galaxia.db's only writer (nothing else opens
+it) -- behind one module, so better-sqlite3 could take its place. Yjs and `y-protocols`' awareness (the update format
+pycrdt and the browser's Yjs share; positions in UTF-16 as the browser's, where pycrdt counts bytes). TOML by
+`smol-toml` (the Node SDK's already). Bundled by rolldown into `dist/platform.mjs`, built with the page and carried by
+the wheel as the page is. Tests: `node --test` with type stripping, as `@galaxia/protocol`'s; `tsc`; ESLint.
+
+##### 3. What leaves the platform
+
+The platform holds only the platform: what is one app's goes to that app, what helps apps is a library they use, and
+what is the page's is the front end's.
+
+- **The Monitor's cards** (`monitor.py`, the system call `home.monitor`): to the Monitor, an app of Galaxia's, given
+  a backend of its own on `@galaxia/app` that reads agents' events as Chat's does.
+- **Chat's turns** (`chat_turns.py`): the platform no longer asks an app for its own answers. How Chat's backend makes
+  turns of an agent's events (`apps/chat/backend/src/view/`) becomes a library, `@galaxia/turns`, which Chat's
+  backend, the Monitor's and the platform's `docs.changes` use; `/api/chat` and `/api/files` go (choice 6).
+- **The live documents' merge**: the Yjs document, the three-way merge around unsaved lines, conflicts, the zone,
+  proposals -- no I/O -- a library, `@galaxia/livedocs` (choice 8). The platform keeps the service (`docs/`): one
+  document per file whatever app opened it, and the edit guard asking every editor's mode, need one place.
+- **The page's assets**: `vendor/` (marked, DOMPurify, xterm.js, which the page and Chat's panel load) to a front
+  end package; the avatars' pictures, what they say (`hello.toml`) and their drawing code (`art/`, a developer's tool,
+  Python as it is) to `@galaxia/ui`; the icons and the PWA manifest to the compositor's `public/`; `examples/` (a Chat
+  view) to Chat. The platform serves what the build puts beside it; it keeps only which picture each actor has.
+- **The build**: `page_build.py` (it only runs pnpm) a Node script at the workspace's root, which `galaxia start`
+  runs in a checkout and setup.py for a wheel.
+- **`restart.py`** (an unsupervised platform stopped and started): to `galaxia/cli/`, the command's.
+- **A Python app's environment** (`installer/venvs.py`, which builds the SDK's own wheels): a command of the Python
+  SDK the TypeScript installer runs (choice 9).
+- **The interface's readers** (manifest, links, schedules, events): TypeScript in `@galaxia/protocol`, beside
+  `capabilities.ts` and `when.ts`; the Python copies stay with the Python SDK.
+
+Candidates for later, not in this step: saved agents put away when left unused (`saved.Rest`, AgentAPI's
+transitional `put_away`) to the agent layer's runtime, which already asks the platform what is saved; the Apps page's
+catalog view (`app_catalog.py`) to Settings' panel, from raw calls; `/api/stream` under the harness's `/_test/` once
+the app repositories' tests no longer ask it.
+
+##### 4. The repository after: `application_layer/` into `galaxia/`
+
+```
+galaxia/                  Galaxia's one package, and the platform beside its parts
+  core/                   supervisor, log service, declared services                         Python
+  utils/                  rpc (and its client.ts), files, processes, terminal, imports        Python
+  agents/                 the agent layer                                                     Python
+  cli/                    the galaxia command (restart.py joins it)                           Python
+  platform/               the platform (section 2), its build's outputs (dist/, static/, panel_kit/), Galaxia's
+                          index of apps (index.toml), the wheel's copy of apps/                TypeScript
+    protocols/            the apps' contract as data: apps.json (today's definition.json) and its schema,
+                          capabilities.json, contributions.json, manifest.schema.json, vectors/, README.md (the
+                          specification)
+  sdk/                    what Python apps are written with, installable alone: galaxia_app and
+                          galaxia_interface (the contract's Python), pyproject.toml, README.md (the author's guide),
+                          the app environment's command                                       Python
+  testing/                the harness apps test themselves with: Python, its Playwright helpers, the panel lint
+frontend/                 compositor, desktop, packages/ (protocol, kit, app, ui, tokens; the vendored scripts)
+apps/                     Galaxia's own apps
+tests/
+```
+
+The TypeScript platform is built at `galaxia/platform/` from 15.2; the Python server is never moved (it is deleted
+where it is). The rest moves once, in 15.12, by a script as step 22.5b's: the moves first (git mv, a renames-only
+commit), then every reference. **What it touches** (measured: 254 files outside `application_layer/` name it, 76
+inside, most in comments and docs):
+
+- *Python imports*: `application_layer.testing` (124 test files, the conformance suite, the nine app repositories'
+  tests), `application_layer.installer` and `.server` (gone with them).
+- *Packaging*: pyproject.toml's `packages.find` (`where`, `include`, `exclude`), package-data (the platform's built
+  files, its protocols, the index, the apps' copy), pyright's `extraPaths`, the `platform` extra (its Python
+  dependencies all go: fastapi, uvicorn, sse-starlette, wsproto, pycrdt); setup.py's build (the Node build, the apps'
+  copy to `galaxia/platform/apps/`); MANIFEST.in (the platform's `node_modules/` kept out); `.gitignore`.
+- *The SDK*: `galaxia/sdk/pyproject.toml` (galaxia-app, with galaxia-interface), installable alone; the contract's
+  data, canonical in `galaxia/platform/protocols/`, found by `galaxia_interface` there in a checkout and in its own
+  copy in a wheel (the build copies it in, and the app environment's wheels carry it). An app's own environment holds
+  copies of the SDK: unaffected.
+- *The agent layer and core*: the context sources' finding of the shipped apps (`found.py`'s wheel path); the web
+  service's declaration (`galaxia/cli/supervised.py`: the platform's command), `galaxia/cli/platform.py` (the
+  foreground flags run Node).
+- *The front end*: pnpm-workspace.yaml (`galaxia/platform`), eslint.config.mjs, the kit's and Node SDK's generators
+  (the definition's path), the kit's build and the compositor's `outDir`, the Playwright suite's helpers and
+  webServers, the desktop app's tests (they start `python -m application_layer.server` themselves: on a supervisor
+  from 15.0).
+- *CI*: tests.yml (the page's build, the panel lint's path, the TypeScript leg made the only one).
+- *The app repositories* (9): their imports and their Playwright configs' `python -m application_layer.testing.serve`;
+  `application_layer.testing` kept a release as a forwarder to `galaxia.testing`, so each moves in its own time
+  (choice 13).
+- *The update scripts* (outside the repository: update-platform.sh, full-restart-22.sh, restart.sh): the page's build
+  command, the platform's process patterns (`application_layer\.server --home` becomes the Node command's), the
+  SDK-changed paths, and which restart a change under `galaxia/platform/` needs (`--web`). Changed at 15.11 for the
+  switch and at 15.12 for the paths.
+- *Docs*: this document's 64 mentions, the READMEs, the apps' README.
+- *Live*: `pip install -e .` (the editable install's map of `galaxia_app` and `galaxia_interface` moves), then
+  `galaxia restart --web --agents` (the context sources' processes import `galaxia_app` as they start) -- or the next
+  full restart.
+
+##### 5. What the port drops, and what stays as it is
+
+**Dropped or made simpler** (each with its tests):
+
+- *The agent layer in the platform's process*: `--agents in-process`, `loopback` and `socket` (the platform starting
+  an agent service itself). The platform runs only as `galaxia start` runs it, supervised beside the agent service.
+  The harness's Platform runs a supervisor too, as serve.py already does: measured on the browser tests' home, a test
+  platform answers its first `/api/home` 1.0-1.2 s after it is started that way, 0.7 s with the agents in its own
+  process (+0.3-0.5 s a platform). `galaxia --out` asks the agent service, started as `galaxia start` starts it.
+- *Backends in the server's process* (`[backend] python = "module:Class"`, `app_backend.App`): no app uses one -- the
+  eight app repositories', the shipped apps' and the test apps' manifests all say `command` -- only five in-process
+  test modules. Refused at load, with why (choice 10).
+- *`/api/ws`* and `wsproto`: no caller but its own test (`page-reads.spec.ts` checks the page opens none).
+- *The OpenAPI schema and Pydantic*: `--openapi`, `models.py`, `pnpm gen:types` and its four generated files
+  (choice 5).
+- *pycrdt's byte positions* (`_utf16` and its conversions).
+- *The globals and attributes* `server.py` sets (section 1): handed in by `main.ts`.
+- *Routes no one but Galaxia's own Python tests asks* -- measured: none of the page's, panels', desktop's, the
+  `galaxia` command's, the agent layer's, the harness's, the Playwright suite's or the app repositories' sources names
+  them: `/api/apps/discard` (nothing at all), `/api/gatherers`, `/api/hiding`, `/api/title`, `/api/name`,
+  `/api/models`, `/api/read`, `/api/context`, `/api/agent`, `/api/history`, `/api/history/build`, `/api/transcript`,
+  `/api/event`, `/api/image`, `/api/chat`, `/api/files`, `/api/sessions` (GET), `/api/send`, `/api/stop`,
+  `/api/answer`, `/api/terminal` and its `input` and `resize`, `/api/apps/install`, `/api/apps/stage`,
+  `/api/apps/uninstall`, `/api/apps/handle`, `/api/apps/stream`, `/api/apps/start` (choice 6). Kept, as callers
+  outside Galaxia's tests use them: `/api/home`, `/api/stream`, `/api/apps` with `open`, `close`, `rename`, `attach`,
+  `detach`, `call`, `events`, `notify`, `notices/settle`, `settings`, `guard`, `agent`, `agent/call`, `catalog`,
+  `requests`; `/api/files/changes`; `/api/tasks`, `/api/folders`, `/api/gatherer-folders`, `/api/saved`, `/api/seen`,
+  `/api/discard`, `/api/sessions` (POST); `/api/actors/<op>`, `/api/groups/manage`; `/mcp/<actor>`, `/api/desktop`;
+  `/_test/*`.
+
+**Kept as it is** -- what something outside the platform reads or writes, held by the black-box suites: the page's
+and panels' protocol on `/_galaxia/ws` (protocol 1.5: messages, ids, streams, errors, the hello's list of calls); the
+apps' protocol and the environment an app is started with (`GALAXIA_APP`, the held clock, Galaxia's Python and
+`galaxia_app` on its path for an app with no environment of its own: the web service's declaration names both, and
+makes its environment `without_agent` -- in Python, where that rule lives); the panel kit at `/_galaxia/`; each app's
+origin and port (`app_ports.json`: a panel's storage is its origin's); galaxia.db, every table, column, index and
+`user_version`, values of the types Python wrote (its statements one file both sides read); the home's files; the
+desktop link; the routes agents and the command use; the harness's control routes. *The same* means: an answer's JSON
+as data -- numbers by value (Python writes an integral float `1.0`, JSON.stringify `1`), keys in the same order where
+order means something (JavaScript puts integer-like keys first) -- not its bytes; a Yjs update by the text it makes;
+text compared by code points (a character diff splits no surrogate pair); one clock for every "now".
+
+##### 6. What "passes" means
+
+**The suites that exist**, each run against any server by `GALAXIA_TEST_SERVER` (the harness's Platform and serve.py
+take it already):
+
+| Suite | What it covers | Size | The TypeScript platform run by |
+|---|---|---|---|
+| Playwright (`frontend/compositor/e2e`) | the page, the shipped apps' panels, the test apps, slots, drags, contributions, a bare and a fresh home | 80 specs, ~354 tests, three engines (CI's browser job: 67 min) | its webServers: serve.py and web_home.py |
+| The harness's black-box tests | the platform as an app's tests see it | 15 modules, 193 tests (8 modules also reach into the server: sorted in 15.0) | Platform, on a supervisor |
+| The test apps' own | Notepad, Scribe, Shelf, Memo, Beacon; Dock, Launch, Nook, Veil | unit, conformance, Playwright | the same |
+| The app repositories' | Files, Notes, Browser, LaTeX, DocWriter, Paper news, Slack, Terminal, fileedit | 9 repositories, 37 test files | their CI with `GALAXIA_TEST_SERVER`, and by hand here per phase |
+| The interface's vectors | the capability check (114 cases), `when`, the manifest (100), the wire | data | the TypeScript ports' unit tests |
+
+**Added first (15.0)**:
+
+1. **The platform conformance suite** (`tests/platform_conformance/`): scenarios over HTTP and the sockets alone --
+   every route kept, with good and bad arguments and the refusals (a Host not named, another origin, a body too large,
+   a method not served); every call the server answers of the page's socket and of a panel's, per capability, streams
+   to their end and cancelled; each test app's process through its whole protocol; an app's origin (files, routes,
+   streams, ranges); MCP (`initialize`, `tools/list`, `tools/call`, refusals) as Claude Code and codex send it
+   (captured once on a scratch home); the desktop link; the command's routes; and what the agent service calls back,
+   by its effects (a stub agent's launch arguments, `galaxia actors list`'s marks, a new actor's place) -- on the
+   suites' fixed homes and clocks. Recorded from the Python server, answers normalised (times, ids, ports, tokens,
+   pids), replayed against either. Its scenarios are listed by part, so each phase runs its own. Precedents:
+   tests/compare_servers.py (http.server to FastAPI) and step 22.3's capture.
+2. **The in-process tests sorted**: 66 modules (1,111 tests) import the Python server; 58 of them (962 tests) never
+   start a platform. Each is listed (data, beside the suite) as *the agent layer's* (it tests the agent layer through
+   the server: moved to the agent service or its parts), *the platform's* (moved to the harness or the conformance
+   suite, under its part) or *the Python server's own* (internals: removed with it; the phase that ports that part
+   brings a unit test of its own).
+3. **The harness on a supervisor**: Platform runs the home's supervisor, log service and agent service, as serve.py
+   does; the desktop app's tests start the platform the same way; the home builders write galaxia.db by the shared
+   statements (they import `server.avatars` and `folders.in_groups` today); `web_home.py --snapshot` asks `--out`.
+4. **The comparison on the user's home**: step 22's tools for a copy (VACUUM INTO, APFS clones, watches disarmed, the
+   stub for every harness), with the platform's reads added -- `/api/home`, every `home.watch` topic, every read call
+   of the system tier per group and per agent (Chat's views among them), each app's instances and notices,
+   `platform_ls` and `galaxia actors` of every agent -- each server on its own clone under its own supervisor.
+5. **A CI leg** for the TypeScript platform (the python and browser jobs again with `GALAXIA_TEST_SERVER`), required
+   part by part as each lands.
+
+**Side by side**: on test homes, each test its own platform; on the user's home's copy, each server on its own clone;
+on the user's home itself, one at a time -- two platforms on one home would run each app's backend twice (two Notes on
+one data folder, Paper news's schedule run twice), both would write galaxia.db, and the agent service calls back only
+the newest platform's connection. Which one `galaxia start` runs is the web service's declaration: core/services'
+`Service` gains a command of its own (its `argv` follows `python -P -m <run>` today), and `galaxia start|restart
+--platform ts|python` (and `[platform] server` in config.toml) picks it (choice 12).
+
+##### 7. Phases
+
+One part at a time, each checked black-box against the Python server: its conformance scenarios, the suites that
+reach it, and the clone comparison of its reads where the user could notice. Sizes are rough: TypeScript lines with
+their comments, as this repository writes them. Each phase lands on main by step 22's rules.
+
+| # | What | Size | Checked by | Live with |
+|---|---|---|---|---|
+| 15.0 | The bar, in Python: the conformance suite recorded; the in-process tests sorted; the harness and the desktop app's tests on a supervisor; the clone comparison's tools; the CI leg; the routes of choice 6 dropped, their tests asking the system calls; the web service's declaration able to name another command | 2,500-3,500 lines of Python tests and tools | the Python, Playwright and app repositories' suites, on the Python server as before | `--web` (the dropped routes) |
+| 15.1 | What leaves, out (section 3), on the Python server: the Monitor's backend and `@galaxia/turns` (`home.monitor`, `monitor.py` gone); the page's assets to `frontend/`; the Node build script; `restart.py` to `galaxia/cli/` | 1,500-2,500, mostly moved | the Monitor's specs and its cards on the clones, the same and no slower (monitor_speed); the page's and panels' builds and specs; Chat's 40 views the same | `--web` (the Monitor's backend starts with it); reload |
+| 15.2 | The frame: `protocols/` and the shared modules, `main.ts`, `front/`, `gate/`, `link/` (`client.ts` with calls back, the hello's services, the generated clients), the installer's finding (read only), the interface's readers in `@galaxia/protocol` | 6,000-7,000 | unit tests; the manifest's and the capabilities' vectors through `gate`; the clients against the Python agent and log services (as test_rpc_ts.py); conformance: files, refusals, the sockets' hellos | nothing |
+| 15.3 | `places/` and `reader/`, their tables and rules; organize's calls; the answers to `application.*`; `galaxia actors`' and `groups`' routes; coordinators' scopes | 4,500-5,000 | conformance: organize, folders, tasks, titles, access; the sorted folder, group, task and coordination tests; the clones: `platform_ls`, `galaxia groups`, every agent's `galaxia actors list` and marks, each group's titles and tasks | nothing |
+| 15.4 | `home/`: the home assembled, its shared read, patches by topic, `home.watch`, `/api/home`, `/api/stream` | 1,200-1,500 | conformance: the home, its streams; the Playwright list, folders, groups, tasks, tabs and layout specs (the first party panels need no backend); the clones: the home and every topic the same, no slower (home_speed) | nothing |
+| 15.5 | `apps/`: processes and the protocol's end, events, notices, schedules, settings, contributions, apps' own agents, native views, the control routes | 3,000-3,500 | the harness's tests; the test apps'; the app repositories' but the editors'; the Playwright app-, apps-, platform-, notices and slots specs; conformance: the app protocol and origins; a call and a panel's request no slower (busy_app, panel_start_speed) | nothing |
+| 15.6 | `agents/`: a pane's calls (the `chat` capability), starts, `config`, models | 800-1,000 | the Playwright chat, terminal, turns, views, panes, mini-history and coordinator specs; test_galaxia_pane; Chat's 40 views through each server on the clones; typing, Esc and a first pane no slower (chat_speed, terminal_speed, views_speed) | nothing |
+| 15.7 | `docs/` and `@galaxia/livedocs` | 1,700-2,000 | the sorted editor tests (test_platform_editor's 61); galaxia-fileedit's, Files' and LaTeX's suites; a parity corpus (changes from real files' histories merged by both: the same text and conflicts) | nothing |
+| 15.8 | `gateway/` | 600-800 | conformance: MCP as Claude Code and codex ask it, `galaxia apps`, agapps; a stub agent's launch given the same tools and instructions | nothing |
+| 15.9 | `installer/` (writing): staging, installing, updating, uninstalling, the first run, the catalog; the SDK's environment command | 900-1,100 | test_app_installing, test_app_venvs, test_app_first_run, test_platform_app_catalog as sorted; the apps-page and fresh-first-run specs | nothing |
+| 15.10 | Side by side on the user's home: the whole comparison on the copy's clones; memory and the event loop under its load (40 app instances, a dozen groups); the switch rehearsed on a scratch home, Python to TypeScript and back, a stub agent at work, a relay in use, app backends running | 500 of tools | every read the same; no slower; agents and their terminals go on, every panel reconnects on its port, nothing lost but what any platform restart loses (a live document's unsaved typing) | a trial, if wanted: `galaxia restart --web --platform ts`, back with `--platform python` |
+| 15.11 | The switch: `galaxia start` runs the TypeScript platform; its CI leg required, the Python one kept; the update scripts | 200 | every suite on both | `galaxia restart --web`; reload the page and the desktop window |
+| 15.12 | `application_layer/` gone, a release later: the Python server deleted; the contract's data, the SDK and the harness moved (section 4); `application_layer.testing` a forwarder for a release; tests/test_layers.py's rules for the new layout; this document's paths | -20,000 lines of Python; ~330 files' paths | the Python and TypeScript suites; a fresh checkout's `pip install -e .` and `galaxia start`; the app repositories' suites | `pip install -e .`, then `galaxia restart --web --agents` (or the next full restart) |
+
+**Order.** 15.0 and 15.1 first, side by side. 15.2 next. Then 15.3, 15.5 and 15.9 side by side (each its own part:
+each registers its own answers and routes, and touches no other part's files); 15.4 after 15.3 (the home folds in
+places' and reader's records); 15.6 after 15.4 and 15.5 (Chat is an app: its panel's socket and its backend are
+`apps/`'); 15.7 and 15.8 after 15.5 (and 15.3's access). 15.10 once 15.2-15.9 pass every suite on the CI leg; 15.11
+on the user's word; 15.12 a release later.
+
+**No AgentAPI change** is needed: the platform's calls and its answers to the calls back stay as they are, and what
+the TypeScript client lacks (calls back, the hello's services) is `utils/rpc`'s. Were one found in 15.2, it is an
+addition, made live by the next `--agents` restart, before the switch.
+
+**Each phase's risk**: 15.0, coverage (each part's scenario list reviewed against its Python modules' docstrings, rule
+by rule); 15.1, the Monitor's cards the same from another process; 15.2, the client's calls back and reconnection
+(the Python client's rules, reads asked again and `rings` continued, are its cases); 15.3, a change of groups across
+the parts' records (a move with its tasks and instances); 15.4, the patches' order and the shared read; 15.5,
+concurrency and the processes' life (a backend ending mid-call, a panel's hang-up); 15.6, latency; 15.7, the merge;
+15.9, git and pip as subprocesses; 15.10-15.11, the switch (the ports and the desktop's token kept).
+
+##### 8. Risks
+
+- **The rules in prose.** The Python server's behaviour is in its code and its docstrings, many rules a line each.
+  A port by hand misses some. The answer: the conformance suite and the clone comparisons; each TypeScript module
+  carrying the Python module's docstring over, rule by rule, so a reviewer reads them side by side.
+- **A moving target.** 156 commits changed `application_layer/server/` in the last 7 days (+9,131 -5,213 lines).
+  Ported while it changes, each change is made twice (choice 7).
+- **Threads to one event loop.** The Python server answers each request and each stream's wait on a thread (up to
+  1,000), with locks held across AgentAPI calls; in TypeScript each such call is an `await`, where another request
+  runs. Where the Python held a lock across a call (task links, a group's change, the host's writes in order, a
+  document's room), an async lock of the same scope, and a test with two requests at once. Anything slow and
+  synchronous now blocks every request: a home's patch on a large home, a large file's merge, a manifest's checks are
+  measured, and moved to a worker thread if one takes over ~20 ms.
+- **The live documents.** 1,131 lines of merge rules, to another CRDT library, tested mostly in-process today; the
+  sorted tests, the editors' own suites and the parity corpus are the bar. difflib's `SequenceMatcher` (its junk
+  heuristic and all) ported exactly, or conflicts would be drawn elsewhere.
+- **Python's habits in the data.** Integral floats, integer-like keys reordered, string order, `datetime`'s formats,
+  which clock a value was read from (Python's held clock patched `time.time` only): each found by the comparisons.
+- **Node at run time.** The platform cannot start without Node 22.13 or newer. Chat's backend and the page's build
+  need Node already, but an older Node would now lose the whole platform: `galaxia start` checks and says what to
+  install. `node:sqlite` is experimental in Node 22 (its API may change): one module, a test of each statement.
+- **The move.** About 330 files' paths, the app repositories and the editable install at once (section 4): by script,
+  with a release of forwarder for the harness.
+- **Slower tests**: +0.3-0.5 s a test platform (measured), more black-box tests where in-process ones were, and the CI
+  leg doubling the python and browser jobs until 15.12.
+
+##### 9. Open choices (the user's)
+
+1. **HTTP**: `node:http` and `ws` with a router of our own (about 200 lines) -- *recommended*: the page and panels
+   read nothing over HTTP but files, the platform's work is its sockets' protocol (ours whatever the framework), and
+   the own-page rules, many ports and exact answers are simplest where nothing answers for us. Or Fastify (standard,
+   schema-checked routes; its own errors, 404s and body parsing overridden route by route), or Hono (small,
+   web-standard, through an adapter).
+2. **SQLite**: `node:sqlite` -- *recommended*: built in, no native module, so the platform stays one bundled file in
+   the wheel. Or better-sqlite3 (mature, a native addon per platform the bundle cannot carry).
+3. **MCP**: the 113 lines of `mcp.py` ported by hand, the SDK's types only -- *recommended*: harnesses get exactly the
+   answers they get today, and the bundle carries none of the SDK's server dependencies. Or the SDK's `Server` with
+   its stateless streamable-HTTP transport, as row 15 said: it answers some requests otherwise (headers it requires,
+   the protocol version it answers), differences to accept; worth it if pushed notifications (tools changed) are
+   wanted later.
+4. **The parts** (section 2): the eleven, `docs/` and `gateway/` as services no part imports -- *recommended*. Or
+   fewer: `reader/` into `places/`, `agents/` into `link/`.
+5. **The answers' types**: TypeScript the platform exports, imported by the page and panels -- *recommended*; `pnpm
+   gen:types` and the OpenAPI schema go. Or a JSON Schema kept as the contract, types generated from it.
+6. **Routes only Galaxia's own tests ask** (section 5): dropped in 15.0, on the Python server, their tests moved to
+   the system calls -- *recommended*. Or ported, and dropped after.
+7. **The Python server meanwhile**: no new platform behaviour from 15.0 to 15.11, bugs fixed on both, each fix a
+   conformance scenario -- *recommended*. Or work goes on, each change to `application_layer/server/` with its
+   TypeScript counterpart and scenario in the same commit (a CI check holds it).
+8. **The live documents' merge**: a library, `@galaxia/livedocs`, with difflib's `SequenceMatcher` ported exactly,
+   the platform's `docs/` the service around it -- *recommended*. Or the merge left inside `docs/`; or an npm diff
+   (merges and conflicts falling elsewhere than today).
+9. **A Python app's environment**: a command of the Python SDK (`python -m galaxia_app.environment make <folder>`,
+   today's `venvs.py`) the TypeScript installer runs -- *recommended*: Python packaging stays with the Python SDK. Or
+   all of it in TypeScript, running venv and pip.
+10. **Backends in the server's process** (`[backend] python`): refused at load, with why -- *recommended* (no app uses
+    one; the key stays in the 1.x schema, its README saying it is no longer served). Or such a class run in a process
+    of its own.
+11. **Node**: 22 LTS (22.13 or newer) now, 24 LTS when the workspace moves -- *recommended*. Or 24 now.
+12. **How it goes live**: the whole platform switched at once, the Python one kept a release behind `--platform
+    python` -- *recommended*: the parts share state (the changes, the host's instances, the documents' rooms, the
+    contributions, one socket per page and panel for every part), so a front sending each part's calls to whichever
+    server had ported it would need the two to share it. Or such a front, part by part.
+13. **The repository** (section 4): the contract's data in `galaxia/platform/protocols/`, the Python SDK in
+    `galaxia/sdk/`, the harness in `galaxia/testing/`, moved in 15.12 with a release of forwarder for
+    `application_layer.testing` -- *recommended*. Or the SDK at the top (`sdk/`, beside `frontend/`), plainer as a
+    package of its own; or no forwarder, the nine app repositories changed the same day.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
