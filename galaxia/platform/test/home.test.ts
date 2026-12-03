@@ -240,6 +240,7 @@ function parts(o: { agentHome?: () => Row; told?: () => number; slow?: () => Pro
         for (const g of (h as Row).gatherers as { agents: Row[] }[]) for (const a of g.agents) a.avatar = "a1";
         return h;
       },
+      avatarsKept: <H>(h: H): [H, Record<string, string>] => [h, {}],
     },
     ownAgents: () => own,
     instances: {

@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Built } from "../shared/built.ts";
 import type { InstalledApps } from "../protocols/installer.ts";
-import { notFound, send, type Res } from "../shared/http.ts";
+import { dumps, notFound, send, type Res } from "../shared/http.ts";
 import type { Router } from "./router.ts";
 
 export const COMMAND = "node build.mjs";
@@ -50,9 +50,11 @@ export function inScript(code: string): string {
   return code.replace(/<\/script/g, "<\\/script").replace(/<(?=!--|script)/gi, "\\x3C");
 }
 
-/** The page (server.py's `page()`, with no snapshot): its build's index.html, the vendored scripts and stylesheet in
- * it. Not built: a page saying how. */
-export function page(at: Built): string {
+/** The page (server.py's `page()`): its build's index.html, the vendored scripts and stylesheet in it. With
+ * `snapshot` (`galaxia --out`: home/'s `snapshot`), its data inside it and all it needs in it -- no terminal's scripts
+ * (it has none to draw), the Sidebar's panel to draw its list (`sideSnapshot`), the build's script and styles
+ * (`inlined`) -- one file, opened with no server. Not built: a page saying how. */
+export function page(at: Built, snapshot: Record<string, unknown> | null = null): string {
   let text: string;
   try {
     text = fs.readFileSync(at.index, "utf8");
@@ -64,7 +66,7 @@ export function page(at: Built): string {
     );
   }
   const scripts: string[] = [];
-  for (const name of [...VENDOR, ...TERMINAL]) {
+  for (const name of snapshot === null ? [...VENDOR, ...TERMINAL] : VENDOR) {
     const code = fs.readFileSync(path.join(at.static, "vendor", name), "utf8");
     scripts.push(
       name.endsWith(".css")
@@ -72,7 +74,86 @@ export function page(at: Built): string {
         : `<script>${inScript(code)}</script>`,
     );
   }
-  return text.replace("<!--VENDOR-->", () => scripts.join("\n"));
+  text = text.replace("<!--VENDOR-->", () => scripts.join("\n"));
+  if (snapshot === null) return text;
+  const side = sideSnapshot(at);
+  const carried = side === null ? snapshot : { ...snapshot, side };
+  const embedded = dumps(carried).replace(/</g, "\\u003c"); // never ends the script it sits in, nor keeps it from ending
+  return inlined(
+    at,
+    text.replace("/*SNAPSHOT*/null", () => embedded),
+  );
+}
+
+/** `--out FILE`: the page written to FILE with its data inside it (`page` of home/'s `snapshot`), as the Python
+ * server's __main__.py writes it -- the agent service asked as a client (link/'s `openClient`: called back for nothing,
+ * a platform that runs on the home meanwhile left as it is), nothing written but the file -> the exit status. */
+export async function writeOut(
+  at: Built,
+  out: string,
+  o: {
+    link: { openClient(): Promise<void>; close(): void };
+    snapshot: () => Promise<Record<string, unknown>>;
+    say: (line: string) => void;
+  },
+): Promise<number> {
+  try {
+    await o.link.openClient();
+  } catch (err) {
+    o.say(`galaxia: ${(err as Error).message}`);
+    return 1;
+  }
+  try {
+    fs.writeFileSync(out, page(at, await o.snapshot()), "utf8");
+  } finally {
+    o.link.close();
+  }
+  console.log(`wrote ${path.resolve(out)}`);
+  return 0;
+}
+
+const SOURCE_MAP = /\n\/\/# sourceMappingURL=\S+\s*$/;
+
+/** The page with its build's script and styles in it, not fetched (server.py's `_inlined`). */
+function inlined(at: Built, text: string): string {
+  const asset = (name: string) => (read(path.join(at.static, "assets", name)) ?? Buffer.alloc(0)).toString("utf8");
+  return text
+    .replace(
+      /<script type="module" crossorigin src="\/assets\/([\w.-]+)"><\/script>/g,
+      (_, name: string) => `<script type="module">${inScript(asset(name).replace(SOURCE_MAP, "\n"))}</script>`,
+    )
+    .replace(
+      /<link rel="stylesheet" crossorigin href="\/assets\/([\w.-]+)">/g,
+      (_, name: string) => `<style>${asset(name).replace(/<\/style/g, "<\\/style")}</style>`,
+    )
+    .replace(/<link rel="modulepreload"[^>]*>/g, "");
+}
+
+/** The Sidebar's panel as a snapshot carries it (server.py's `side_snapshot`: apps/sidebar/panel's snapshot build,
+ * dist/snapshot/ -- one script, the kit's fake galaxia in it, and one stylesheet), for the snapshot's page to make the
+ * list's frame of: {html: its page, its stylesheet inside it; script: its script, to go inside it as a module} -- or
+ * null, not built (the snapshot then draws the page's own list). */
+export function sideSnapshot(at: Built): { html: string; script: string } | null {
+  const out = path.join(at.shipped, "sidebar", "panel", "dist", "snapshot");
+  const html = read(path.join(out, "snapshot.html"));
+  if (html === null) return null;
+  const asset = (name: string): string => {
+    if (!/^[\w.-]+$/.test(name) || name.startsWith(".")) return "";
+    return (read(path.join(out, "assets", name)) ?? Buffer.alloc(0)).toString("utf8");
+  };
+  const scripts: string[] = [];
+  const text = html
+    .toString("utf8")
+    .replace(/\s*<script type="module" crossorigin src="\.\/assets\/([\w.-]+)"><\/script>/g, (_, name: string) => {
+      scripts.push(inScript(asset(name).replace(SOURCE_MAP, "\n")));
+      return "";
+    })
+    .replace(
+      /<link rel="stylesheet" crossorigin href="\.\/assets\/([\w.-]+)">/g,
+      (_, name: string) => `<style>${asset(name).replace(/<\/style/g, "<\\/style")}</style>`,
+    )
+    .replace(/<link rel="modulepreload"[^>]*>/g, "");
+  return scripts.length === 1 ? { html: text, script: scripts[0] } : null;
 }
 
 /** An avatar's picture's file ("<kind>/<name>"), or null: no such picture (avatars.py's `path`). */

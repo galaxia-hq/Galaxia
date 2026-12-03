@@ -58,6 +58,20 @@ export async function home(parts: HomeParts): Promise<Row> {
   return parts.reader.avatars(assembled(got, parts) as Row & { gatherers: { name: string; agents: Row[] }[] });
 }
 
+/** Everything, for a page that stands alone (`galaxia --out`; views/home.py's `snapshot`): the home (`assembled`),
+ * every agent over time and the last read's contents of each (AgentAPI's `snapshot`), and the avatars the actors were
+ * given, each picture inside it (`avatars`) -- none given here: a snapshot writes nothing. */
+export async function snapshot(parts: HomeParts): Promise<Row> {
+  const got = (await parts.agents.call("snapshot", {})) as Row | null;
+  if (!got || typeof got !== "object") throw new Error("the agent service gave no snapshot");
+  const agentHome = (got.home ?? {}) as Row;
+  await noticesOf(agentHome, parts);
+  const [listed, pictures] = parts.reader.avatarsKept(
+    assembled(agentHome, parts) as Row & { gatherers: { name: string; agents: Row[] }[] },
+  );
+  return { ...got, home: listed, avatars: pictures };
+}
+
 /** The apps' open notifications brought up to date with the agent layer's home `agentHome`; as last read where they
  * could not be read now (said on stderr). */
 export async function noticesOf(agentHome: Row, parts: HomeParts): Promise<void> {

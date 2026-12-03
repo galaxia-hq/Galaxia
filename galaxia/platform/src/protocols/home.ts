@@ -70,7 +70,7 @@ export interface HomeParts {
   /** places/: the list's folders folded in, the changes of groups and folders counted, the tasks, the titles */
   places: Pick<Places, "join" | "changes" | "changesTold" | "tasks" | "titles">;
   /** reader/: saved, seen, hidden, each actor's avatar */
-  reader: Pick<Reader, "saved" | "seen" | "hiding" | "avatars">;
+  reader: Pick<Reader, "saved" | "seen" | "hiding" | "avatars" | "avatarsKept">;
   /** each app's own agents, {agent: [app, instance]} (galaxia.db's `own_agents`: apps/') */
   ownAgents(): Map<string, [string, string]>;
   /** places/: the apps' instances open -- the group each is in, of the groups read so far; every one with its agents

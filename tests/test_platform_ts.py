@@ -7,7 +7,7 @@ not installed (`node build.mjs` installs it). And the conformance suite's scenar
 15.2's frame: front, gate, link; 15.9's installer; 15.5's apps; 15.4's home; 15.6's agents; 15.7's docs; 15.8's
 gateway) on its bundle, held as the Python job's own: every answer the Python server's, but those of a part not here
 yet (the CI leg python-platform-ts runs every part's). And a large file's merge on it, a home read meanwhile
-(LargeMergeTest)."""
+(LargeMergeTest); `--out`, the page written with its data inside it, the Python server's (OutTest)."""
 
 import os
 import shutil
@@ -178,6 +178,57 @@ class LargeMergeTest(unittest.TestCase):
         self.assertTrue(got["disk"])
         self.assertGreater(got["reads"], 3)
         self.assertLess(got["slowest"], 0.4)
+
+
+def _snapshot(text: str):
+    """(the script holding a page's data, its data) of a page written by `--out`."""
+    import json
+    import re
+    found = re.search(r"window\.AG_SNAPSHOT = (.*?);</script>", text, re.S)
+    assert found, "no data in the page"
+    return found.group(0), json.loads(found.group(1).replace("\\u003c", "<"))
+
+
+class OutTest(unittest.TestCase):
+    """`--out FILE` (step 15.10): the page written with its data inside it -- the home's snapshot, every agent over
+    time, the avatars as kept, the Sidebar's snapshot build and the page's scripts inside it -- by the TypeScript
+    platform as by the Python server, on a test home whose services run (a platform on it: the TypeScript one asks the
+    agent service, as a client, where the Python one reads the log itself): the page around its data the same bytes,
+    its data the same but the time it was read; galaxia.db not written."""
+
+    def test_the_page_with_its_data_is_the_python_server_s(self):
+        from platform_conformance.session import Session, platform_named
+        from galaxia.cli import supervised
+        if not node():
+            self.skipTest("no Node 22 on PATH")
+        why = platform_named("ts")
+        if why:
+            self.skipTest(why)
+        with Session("python") as s:
+            s.d.open("notepad", "g", s.work)
+            s.http("POST", "/api/saved", {"gatherer": "g", "channel": "c2", "saved": True})
+            s.page("groups.title", {"group": "g", "title": "Lab"})
+            env = {**os.environ, "GALAXIA_HOME": s.home}
+            db = os.path.join(s.home, "galaxia.db")
+            before = os.stat(db).st_mtime_ns
+            pages = {}
+            for name, cmd in (("python", [sys.executable, "-m", "application_layer.server"]),
+                              ("ts", supervised.ts_command(node()))):
+                out = os.path.join(s.tmp, f"{name}.html")
+                done = subprocess.run([*cmd, "--home", s.home, "--out", out, "--no-build"], env=env, cwd=ROOT,
+                                      capture_output=True, text=True, timeout=300)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(done.stdout.strip(), f"wrote {out}")
+                with open(out, encoding="utf-8") as fh:
+                    pages[name] = fh.read()
+            self.assertEqual(os.stat(db).st_mtime_ns, before)
+            (py_script, py), (ts_script, ts) = _snapshot(pages["python"]), _snapshot(pages["ts"])
+            self.assertEqual(pages["ts"].replace(ts_script, ""), pages["python"].replace(py_script, ""))
+            for got in (py, ts):
+                for k in ("now", "running_seconds"):
+                    got["home"].pop(k, None)
+            self.assertEqual(ts, py)
+            self.assertTrue(py["avatars"] and py["side"] and any(g["agents"] for g in py["home"]["gatherers"]))
 
 
 if __name__ == "__main__":

@@ -18,4 +18,9 @@ export interface Reader {
    * picture given one, kept, and every actor's `avatar`, `avatar_hue`, `avatar_motion`, `avatar_hello` set (in place)
    * -> the home */
   avatars<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(home: H): H;
+  /** The same, every actor's picture as kept and none given: nothing written (a page written with its data inside it,
+   * `galaxia --out`) -> the home, and each picture its actors have, {"<kind>/<name>": its SVG's text} */
+  avatarsKept<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(
+    home: H,
+  ): [H, Record<string, string>];
 }

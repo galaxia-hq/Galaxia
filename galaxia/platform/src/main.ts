@@ -28,7 +28,9 @@
 //   --routes              its routes listed, and stop
 //   --first-run           (default) the home's first run: the apps of Galaxia's index it never had installed, in the
 //                         background (installer/first_run.ts; --no-first-run: none, as the harness's platforms)
-//   --open, --out         not here yet: --open said and let be, --out refused (a page with its data inside it)
+//   --out FILE            the page written to FILE with its data inside it (the home's snapshot, the avatars as kept),
+//                         and stop: the agent service asked as a client, nothing else written
+//   --open                not here yet: said and let be
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -46,6 +48,7 @@ import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts"
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
 import { listedWithOnTask } from "./apps/settings.ts";
 import { Docs } from "./docs/service.ts";
+import { writeOut } from "./front/files.ts";
 import { Front } from "./front/server.ts";
 import { backendCalls, Gate, systemOf } from "./gate/gate.ts";
 import { pageConnection, panelConnection } from "./gate/connection.ts";
@@ -450,13 +453,6 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     );
     return 1;
   }
-  if (a.out) {
-    say(
-      "galaxia: --out is not here yet in the TypeScript platform (a page with its data inside it: the home's " +
-        "snapshot, the avatars as kept, the page with its scripts inside it)",
-    );
-    return 1;
-  }
   const folder = homeFolder(a.home);
   process.env.GALAXIA_HOME = folder; // (and in all it starts)
   const behind = Number(a["clock-behind"]) || 0;
@@ -474,6 +470,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     return 0;
   }
   if (a.build) ensureBuilt(parts.at.root);
+  if (a.out)
+    return await writeOut(parts.at, a.out, { link: parts.agents, snapshot: () => parts.homeView.snapshot(), say });
   if (a.agents === "supervised") lifeline(say);
   try {
     await parts.agents.open(); // the agent service waited for, as the Python platform waits before it binds

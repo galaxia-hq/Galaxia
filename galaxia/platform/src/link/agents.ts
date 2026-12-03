@@ -99,6 +99,7 @@ export class AgentLink implements AgentCalls, Callbacks {
   private reconnecting = false;
   private why = "not connected yet";
   private servedAt: string | null = null;
+  private asClient = false;
   /** connections made so far (the first is 1) */
   connections = 0;
 
@@ -150,6 +151,14 @@ export class AgentLink implements AgentCalls, Callbacks {
     this.set(client);
   }
 
+  /** Connected as a client of the agent service, not as the application: its hello names no service, so it is called
+   * back for nothing -- a platform that runs on the home meanwhile is called back as before (`galaxia --out`, a page
+   * written with its data inside it, asks the agent service this way). */
+  async openClient(): Promise<void> {
+    this.asClient = true;
+    await this.open();
+  }
+
   private set(client: RpcClient): void {
     this.client = client;
     this.connections += 1;
@@ -173,9 +182,9 @@ export class AgentLink implements AgentCalls, Callbacks {
           side: "application",
           home: this.o.home.folder,
           pid: process.pid,
-          services: [...this.services.keys()].sort(),
+          services: this.asClient ? [] : [...this.services.keys()].sort(),
         },
-        handlers: this.handlers(),
+        handlers: this.asClient ? {} : this.handlers(),
         timeoutMs: 24 * 3600_000,
         connectMs: 50,
         reconnect: false,

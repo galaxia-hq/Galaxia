@@ -14,6 +14,7 @@
 //                                             marks; one saved, one no longer
 //
 // A caller's mistake (ReaderError: a ValueError's) is a route's 400 {error}, a call's "invalid".
+import fs from "node:fs";
 import type { Calls, CallContext } from "../protocols/gate.ts";
 import { AppError } from "../protocols/gate.ts";
 import type { Routes, Req } from "../protocols/http.ts";
@@ -69,6 +70,24 @@ export class Reader implements Offered {
 
   avatars<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(home: H): H {
     return this.pictures.assign(home);
+  }
+
+  /** views/home.py's `snapshot`'s: each actor's picture as kept (avatars.py's `attach` on `kept()`), none given, and
+   * the text of each picture an actor has. */
+  avatarsKept<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(
+    home: H,
+  ): [H, Record<string, string>] {
+    const [has, said] = this.pictures.kept();
+    const listed = this.pictures.attach(home, has, this.pictures.pictures(), said);
+    const texts: Record<string, string> = {};
+    for (const g of listed.gatherers)
+      for (const a of g.agents) {
+        const name = a.avatar;
+        if (typeof name !== "string" || !name || name in texts) continue;
+        const file = this.pictures.path(name);
+        if (file) texts[name] = fs.readFileSync(file, "utf8");
+      }
+    return [listed, texts];
   }
 
   // -- its answers

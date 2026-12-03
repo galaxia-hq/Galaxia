@@ -21,7 +21,7 @@ import { answers } from "./calls.ts";
 import { AgentChanges, Hub } from "./hub.ts";
 import { streamRoute } from "./stream.ts";
 import { Version } from "./versions.ts";
-import { home } from "./view.ts";
+import { home, snapshot } from "./view.ts";
 
 export const PART = "home";
 
@@ -104,6 +104,11 @@ export class Home implements HomeView {
 
   shown(): [string, string][] {
     return this.hub.shown();
+  }
+
+  /** The home and every agent over time, for a page written with its data inside it (view.ts's `snapshot`). */
+  snapshot(): Promise<Row> {
+    return snapshot(this.parts);
   }
 
   private view(woken: boolean, versioned: boolean): Promise<Row | Version> {
