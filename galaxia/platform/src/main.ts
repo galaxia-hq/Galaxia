@@ -9,7 +9,9 @@
 // hidden, avatars); step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests
 // to install); step 15.5: apps/ (the apps' backends, their events, notices, schedules, settings, contributions, own
 // agents, native views, the control routes); step 15.4: home/ (the home assembled, its shared read, patches by topic,
-// home.watch, /api/home, /api/stream). The other parts' calls and routes answer "not here yet" (shared/phases.ts).
+// home.watch, /api/home, /api/stream); step 15.8: gateway/ (agents' way to the apps' tools: /mcp/<actor>, `galaxia
+// apps`, agapps, what an agent is given at launch). The other parts' calls and routes answer "not here yet"
+// (shared/phases.ts).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -43,6 +45,7 @@ import { listedWithOnTask } from "./apps/settings.ts";
 import { Front } from "./front/server.ts";
 import { backendCalls, Gate, systemOf } from "./gate/gate.ts";
 import { pageConnection, panelConnection } from "./gate/connection.ts";
+import { Gateway } from "./gateway/gateway.ts";
 import { Home as HomeView } from "./home/home.ts";
 import { Installer } from "./installer/installer.ts";
 import { AgentLink } from "./link/agents.ts";
@@ -267,6 +270,26 @@ export async function build(o: {
   reader.register(gate, front, agents);
   places.register(gate, front, agents);
   theHome.register(gate, front);
+  // gateway/: agents' way to the apps' tools -- a service no part imports, handed what it asks of the others
+  const gateway = new Gateway({
+    now: () => clock.now(),
+    parts: {
+      sessions: async () => (await agents.call("sessions", {})) as Record<string, unknown>[],
+      apps: () => new Map([...apps.apps()].map(([name, h]) => [name, h.manifest])),
+      firstParty: (m) => installer.firstParty(m),
+      usable: (row, app = null) => places.access.usable(row, app),
+      holders: (gatherer, app) => places.access.holders(gatherer, app),
+      shown: (instance) => places.access.shown(instance),
+      instancesOf: (gatherer, app) => places.instances.instancesOf(gatherer, app),
+      open: (app, gatherer, folder, args, by) => apps.places.open(app, gatherer, folder, args, by),
+      call: (app, instance, tool, args, caller, reachesAll) =>
+        apps.call(app, instance, tool, args, caller, false, reachesAll),
+      tasks: (gatherer) => places.tasksKept.of(gatherer),
+      onTask: (m) => places.policy.of(m),
+      treeText: (actor, where) => places.treeText(actor, where),
+    },
+  });
+  gateway.register(front, agents, (url, at) => agents.tell("listed", { url, at }, { key: url }));
   installer.routes(front);
   installer.follow(() => {
     void front.listenApps(installer.found().apps.keys()); // (an app installed: its port)
@@ -290,6 +313,7 @@ export async function build(o: {
     reader,
     places,
     homeView: theHome,
+    gateway,
   };
 }
 
@@ -444,6 +468,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     parts.agents.close();
     return 1;
   }
+  parts.gateway.origin = `http://127.0.0.1:${parts.front.port}`; // (the url each agent is given its tools at)
   const stopLive = liveStart(parts, say, live);
   let addressFile: string | null = null;
   if (live) {

@@ -13,6 +13,7 @@
 //   rings(since)      the agent service's changes, across connections: each after the version it said it was at as it
 //                     was attached -- after one change of everything at that version, on every connection but the
 //                     first, where only when `since` is not that version (null: from now on, whatever it is)
+//   tell(op, args)    an op answered by nothing (the gateway's `listed`), while connected: dropped while not
 //   answer(service, calls)   what the agent service calls back (`<service>.<call>`): each call of the service (the
 //                     contract's `callbacks`) answered by the part that registered it -- one not here yet answers so
 //   close()           its connection ended, not the agent service
@@ -302,6 +303,14 @@ export class AgentLink implements AgentCalls, Callbacks {
     if (!got || typeof got !== "object" || !(Symbol.asyncIterator in got))
       throw new RpcError("invalid", `${op} answered no feed`);
     return got as Feed;
+  }
+
+  /** `op` told the agent service (answered by nothing: the gateway's `listed`), while connected: dropped while not
+   * (client.py's `_tell`). */
+  tell(op: string, args: Record<string, unknown> = {}, options: { key?: string } = {}): void {
+    const c = this.client;
+    if (!c || !c.isConnected || this.ended) return;
+    void c.tell(op, args, options).catch(() => undefined);
   }
 
   /** Where agents' `galaxia actors` reach the platform: told now, and again on each connection. */
