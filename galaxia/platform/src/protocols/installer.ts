@@ -1,6 +1,8 @@
 // What the installer offers the other parts (DESIGN.md, step 15, section 2: `Installed`): the apps found -- each its
-// manifest, as @galaxia/protocol reads one -- those whose manifest can't be read (`broken`, each with why), and
-// whether an app is first party (shipped with Galaxia).
+// manifest, as @galaxia/protocol reads one -- those whose manifest can't be read (`broken`, each with why), whether an
+// app is first party (shipped with Galaxia), where an app keeps its data and its own Python, what changed each time
+// they are found again, and the agents' requests to install waiting for the user. And what it asks of the parts that
+// keep what the Apps page's catalog shows beside it (`CatalogParts`: main.ts hands them in).
 import type { Manifest } from "@galaxia/protocol";
 
 export interface Found {
@@ -10,11 +12,68 @@ export interface Found {
   broken: Map<string, string>;
 }
 
+/** What changed since the apps were last found: the names added, gone and changed (each sorted). */
+export interface FoundChanges {
+  added: string[];
+  gone: string[];
+  changed: string[];
+}
+
+/** An agent's asking to install, update or uninstall an app, kept until the user answers it (the installer's
+ * requests.ts): what the home lists (`app_requests`) and Settings shows. */
+export interface InstallRequest {
+  id: string;
+  actor: string;
+  gatherer: string | null;
+  op: string;
+  args: Record<string, unknown>;
+  about: Record<string, unknown>;
+  state: string;
+  said: string;
+  at: number;
+}
+
 export interface InstalledApps {
-  /** the apps as found now (found again after `changed`) */
+  /** the apps as found now (found again by `refind`) */
   found(): Found;
   /** whether app `m` is first party: shipped with Galaxia (or, a test's, in a folder GALAXIA_FIRST_PARTY_APPS names) */
   firstParty(m: Manifest): boolean;
   /** where an app's folder is: "home" (installed in the home), "galaxia" (shipped with it) or "path" */
   origin(folder: string): string;
+}
+
+/** The installer's offer beyond the apps found (the parts that run apps and list the home read these). */
+export interface Installed extends InstalledApps {
+  /** the apps found again now, whoever put them there -> what changed since; those that follow it told (`follow`) */
+  refind(): FoundChanges;
+  /** `fn` told each time the apps found change (an app installed, updated, uninstalled, put in or taken from a
+   * folder by hand) -> what stops it */
+  follow(fn: (changed: FoundChanges) => void): () => void;
+  /** one more each time the apps found change (the home's `apps_version`) */
+  version(): number;
+  /** app `name`'s data folder, <home>/apps/<name>/data -- made, unless `make` is false */
+  dataFolder(name: string, make?: boolean): string;
+  /** the Python of the app in `folder`'s own environment (<folder>/.venv's, made as it was installed), if it has one */
+  environment(folder: string): string | null;
+  /** the agents' requests waiting for the user, oldest first */
+  requests(): InstallRequest[];
+}
+
+/** What the Apps page's catalog shows of an app that another part keeps, and what an answer to an agent's request
+ * does through another (main.ts hands each in; the Python server's app_catalog.py read them of its host). */
+export interface CatalogParts {
+  /** apps/: why its backend failed to start (null: it did not fail) */
+  failed(name: string): string | null;
+  /** apps/: whether it opens with an agent of its own (the reader's choice, app_settings.json) */
+  opensWithAgent(m: Manifest): boolean;
+  /** apps/: its [[settings]] as the Apps page shows them, each as declared with its value now */
+  settingsOf(m: Manifest): Promise<Record<string, unknown>[]>;
+  /** places/: what adding it to an actor or a task does now (app_policy's `of`) */
+  onTask(m: Manifest): string;
+  /** places/: whether it may be given `value` (app_policy's `allowed`) */
+  onTaskAllowed(m: Manifest, value: string): boolean;
+  /** places/: {app: {group: its instances open there}}, every group's records read first */
+  open(): Promise<Record<string, Record<string, number>>>;
+  /** apps/: an agent told in its conversation, a message from "Apps", and `record` kept beside it */
+  tellAgent(group: string, channel: string, text: string, record: Record<string, unknown>): Promise<void>;
 }

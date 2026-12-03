@@ -3,11 +3,12 @@
 // (galaxia/cli/supervised.py: `--agents supervised`), or a test's (the harness's GALAXIA_TEST_SERVER). The only module
 // that imports the parts (DESIGN.md, section 2, rule 1): it builds them in order and hands each the interfaces it needs.
 //
-// Built so far (step 15.2, the frame): front/ (HTTP and WebSockets, the page's files, each app's origin, the desktop
-// link), gate/ (every call checked once and handed to its part), link/ (the agent service and the log service),
-// installer/'s finding (read only); step 15.3: places/ (titles, folders, coordinators' scopes, tasks, the agent
-// layer's asking) and reader/ (saved, seen, hidden, avatars). The other parts' calls and routes answer "not here yet"
-// (shared/phases.ts).
+// Built so far: the frame (step 15.2) -- front/ (HTTP and WebSockets, the page's files, each app's origin, the
+// desktop link), gate/ (every call checked once and handed to its part), link/ (the agent service and the log service);
+// step 15.3: places/ (titles, folders, coordinators' scopes, tasks, the agent layer's asking) and reader/ (saved, seen,
+// hidden, avatars); step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests
+// to install). The other parts' calls and routes answer "not here yet" (shared/phases.ts); what the installer's catalog
+// shows that apps/ keeps is read, until it is here, by `standingIn` below.
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -21,25 +22,31 @@
 //   --test-control        the harness's control routes (/_test/...)
 //   --build, --no-build   in a checkout, the page built first where it is missing or older than its source
 //   --routes              its routes listed, and stop
-//   --open, --first-run, --out   not here yet: --open and --first-run said and let be, --out refused
+//   --first-run           (default) the home's first run: the apps of Galaxia's index it never had installed, in the
+//                         background (installer/first_run.ts; --no-first-run: none, as the harness's platforms)
+//   --open, --out         not here yet: --open said and let be, --out refused
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { checkedOf } from "@galaxia/protocol";
+import { checkedOf, ON_TASK, settingValue, type Manifest } from "@galaxia/protocol";
+import { parse as parseToml } from "smol-toml";
 import { Front } from "./front/server.ts";
 import { Gate, systemOf } from "./gate/gate.ts";
 import { pageConnection, panelConnection } from "./gate/connection.ts";
-import { Finding } from "./installer/finding.ts";
+import { Installer } from "./installer/installer.ts";
 import { AgentLink } from "./link/agents.ts";
 import { LogLink } from "./link/log.ts";
 import { Places } from "./places/places.ts";
 import type { Principal, Sockets } from "./protocols/gate.ts";
+import type { CatalogParts } from "./protocols/installer.ts";
+import type { AgentCalls } from "./protocols/link.ts";
 import { Reader } from "./reader/reader.ts";
 import { built, rootFrom } from "./shared/built.ts";
 import { Changes } from "./shared/changes.ts";
 import { Clock, CLOCK_ENV } from "./shared/clock.ts";
 import { Home, homeFolder } from "./shared/home.ts";
+import { notHereYet } from "./shared/phases.ts";
 import { Store } from "./shared/store.ts";
 
 const LIFELINE = "GALAXIA_SUPERVISOR_PID";
@@ -64,10 +71,18 @@ export async function build(o: {
   const clock = new Clock(o.clockBehind ?? 0);
   const changes = new Changes();
   const store = new Store(home.database);
-  const installer = new Finding(home.folder, at.shipped);
   const gate = new Gate();
   const agents = new AgentLink({ home, say: o.say });
   const log = new LogLink(home);
+  const installer = new Installer({
+    home: home.folder,
+    built: at,
+    clock,
+    changes,
+    agents,
+    parts: { ...standingIn(home, agents), onTask: (m): string => places.policy.of(m) }, // (places/' rule)
+  });
+  gate.answer("installer", installer.answers());
   const reader = new Reader({
     store,
     changes,
@@ -122,6 +137,8 @@ export async function build(o: {
   });
   reader.register(gate, front, agents);
   places.register(gate, front, agents);
+  installer.routes(front);
+  installer.follow(() => void front.listenApps(installer.found().apps.keys())); // (an app installed: its port)
   return {
     home,
     at,
@@ -238,8 +255,88 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     fs.writeFileSync(`${file}.tmp`, `${url}\n`);
     fs.renameSync(`${file}.tmp`, file);
   }
+  if (a["first-run"]) parts.installer.startFirstRun(); // (the index's defaults, in the background)
   if (a.open) say(`galaxia: open ${url}/ yourself (--open is not here yet in the TypeScript platform)`);
   return -1; // serving: the process goes on until stopped
+}
+
+/** What the installer's catalog shows that apps/ (step 15.5) keeps, until it is here: its rules read only, as the
+ * Python server's app_settings.py reads <home>/app_settings.json -- none of its writes (a setting's first value taken
+ * from config.toml is shown, not kept); no backend runs yet, so none failed; an answer to an agent's request is not
+ * told in its conversation (its `galaxia apps` reads it). And places/' instances: none opened yet, so none open; what
+ * an app may be given on a task (app_policy.py's `allowed`: its own rule, read where places/ keeps it private). Each
+ * replaced by its part's as it lands; what adding an app to a task does now is places/' already (main's `onTask`). */
+function standingIn(home: Home, agents: AgentCalls): Omit<CatalogParts, "onTask"> {
+  const chosen = (): Record<string, Record<string, unknown>> => {
+    try {
+      const got: unknown = JSON.parse(fs.readFileSync(home.settingsFile, "utf8"));
+      if (!got || typeof got !== "object" || Array.isArray(got)) return {};
+      return Object.fromEntries(
+        Object.entries(got).filter(([, v]) => v && typeof v === "object" && !Array.isArray(v)),
+      ) as Record<string, Record<string, unknown>>;
+    } catch {
+      return {};
+    }
+  };
+  const allowed = (m: Manifest, v: unknown) => ON_TASK.includes(v as string) && !(v === "join" && m.access === "group");
+  const config = async (key: string): Promise<unknown> => {
+    const dot = key.indexOf("."); // (key.partition("."))
+    const [section, name] = dot < 0 ? [key, ""] : [key.slice(0, dot), key.slice(dot + 1)];
+    try {
+      const text = String(((await agents.call("config")) as Record<string, unknown>)?.text || "");
+      const got = (parseToml(text) as Record<string, unknown>)[section];
+      return got && typeof got === "object" && !Array.isArray(got) ? (got as Record<string, unknown>)[name] : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  return {
+    failed: () => null,
+    opensWithAgent: (m) => {
+      if (!m.agent.offered) return false;
+      const agent = chosen()[m.name]?.agent;
+      return typeof agent === "boolean" ? agent : true;
+    },
+    onTaskAllowed: allowed,
+    settingsOf: async (m) => {
+      const kept = chosen()[m.name]?.settings;
+      const values: Record<string, unknown> = {};
+      for (const x of m.settings) {
+        if (kept && typeof kept === "object" && !Array.isArray(kept) && Object.hasOwn(kept, x.name)) {
+          try {
+            values[x.name] = settingValue(x, (kept as Record<string, unknown>)[x.name]);
+            continue;
+          } catch {
+            // (a value its newer version no longer takes: its default)
+          }
+        } else if (x.from_config) {
+          try {
+            const got = await config(x.from_config);
+            if (got !== undefined && got !== null) {
+              values[x.name] = settingValue(x, got);
+              continue;
+            }
+          } catch {
+            // (its default)
+          }
+        }
+        values[x.name] = x.default;
+      }
+      return m.settings.map((x) => ({
+        name: x.name,
+        label: x.label,
+        type: x.type,
+        default: x.default,
+        description: x.description,
+        choices: [...x.choices],
+        value: x.name in values ? values[x.name] : x.default,
+      }));
+    },
+    open: async () => ({}),
+    tellAgent: async () => {
+      throw new Error(notHereYet("an agent told", "apps"));
+    },
+  };
 }
 
 /** Stopped, as a SIGTERM stops it, once its parent is no longer the supervisor that started it (galaxia/core/
