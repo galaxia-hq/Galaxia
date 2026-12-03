@@ -245,8 +245,8 @@ class SelectorTest(unittest.TestCase):
         self.assertEqual((jobs["browser"], jobs["frontend"], jobs["browser_python"]), ("", "", ""))
         jobs = self.s.plan(["e2e/docs.spec.ts"], base="b").jobs()
         self.assertEqual((jobs["python"], jobs["browser"]), ("", "e2e/docs.spec.ts"))
-        self.assertIn("--project=chromium", jobs["browser_projects"])
-        self.assertNotIn("firefox", jobs["browser_projects"])
+        self.assertEqual(jobs["browser_projects"], "--engine chromium")
+        self.assertEqual(self.s.plan([], base="b", full=True).jobs()["browser_projects"], "")   # every engine
 
     def test_an_import_across_parts_not_declared_is_found(self):
         _write(self.root, {"pkg/core/back.py": "from pkg.svc import serve\n"})

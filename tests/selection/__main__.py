@@ -137,11 +137,14 @@ COSTS = {                      # job: (set-up, every test of it), minutes
     "context": (0.5, 1.5),
     "frontend": (0.5, 4.8),
     "desktop": (0.3, 0.2),
-    "browser": (1.6, 28.2),    # (scripts/e2e.mjs builds the page and the apps' panels first: in the set-up)
+    # the browser tests in parallel workers (each its own platform), 2 on CI's 2 vCPUs: Chromium's every test 3.5
+    # minutes on 4 workers here, so about 10 there (an estimate until a run measures it; 28 one at a time before);
+    # the set-up builds what the platforms serve, the TypeScript platform among it (scripts/e2e-build.mjs)
+    "browser": (2.0, 10.0),
 }
 FULL_EXTRA = {                 # what a full run adds: Firefox and WebKit, the Python server's leg, macOS
-    "browser_engines": 2 * 26.0,
-    "browser_python": 26.0,    # Chromium alone (the TypeScript leg runs all three engines)
+    "browser_engines": 2 * 10.0,   # (one run of every engine's projects: about 10 minutes here, 30 there)
+    "browser_python": 11.0,        # Chromium alone (the TypeScript leg runs all three engines)
     "context_macos": 3.0 * 10,
 }
 

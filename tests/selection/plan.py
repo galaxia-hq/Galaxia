@@ -20,7 +20,6 @@ from .model import Map, Test, best, git, matches_any
 
 ENGINES_SELECTED = ["chromium"]
 ENGINES_FULL = ["chromium", "firefox", "webkit"]
-PROJECT_KINDS = ["", "-bare", "-platform", "-fresh"]          # playwright.config.ts' four projects per engine
 
 
 @dataclass
@@ -74,10 +73,10 @@ class Plan:
             "checks": " ".join(t.id.split(":", 1)[1] for t in self.chosen("checks")),
             "frontend": "yes" if [n for n in node if n != "@galaxia/desktop"] or self.chosen("checks") else "",
             "desktop": "yes" if "@galaxia/desktop" in node else "",
-            # the browser tests on the TypeScript platform: the spec files (or every one: "all") and the projects
+            # the browser tests on the TypeScript platform: the spec files (or every one: "all") and the engines, as
+            # scripts/e2e.mjs takes them (a full run names none: every engine's projects, in one run)
             "browser": ("all" if len(specs) == len(self.every("playwright")) else " ".join(specs)) if specs else "",
-            # (a full run names none: scripts/e2e.mjs runs each engine on platforms of its own, one after the other)
-            "browser_projects": "" if self.full else " ".join(f"--project={e}{k}" for e in engines for k in PROJECT_KINDS),
+            "browser_projects": "" if self.full else " ".join(f"--engine {e}" for e in engines),
             "browser_engines": " ".join(engines),
             # the Python server's browser leg: full runs alone, until step 15.12 deletes it
             "browser_python": "all" if self.full else "",

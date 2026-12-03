@@ -37,7 +37,8 @@ everything = [
 [base.suites]
 # A change to one of these selects every test of those suites.
 playwright = [
-  "frontend/compositor/playwright.config.ts", "frontend/compositor/scripts/e2e.mjs", "frontend/compositor/e2e/test.ts",
+  "frontend/compositor/playwright.config.ts", "frontend/compositor/scripts/e2e.mjs",
+  "frontend/compositor/scripts/e2e-build.mjs", "frontend/compositor/e2e/test.ts", "frontend/compositor/e2e/platforms.ts",
   "frontend/compositor/tsconfig.json",
 ]
 desktop-e2e = ["frontend/desktop/playwright.config.ts", "frontend/desktop/tsconfig.e2e.json"]

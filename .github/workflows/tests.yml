@@ -250,9 +250,10 @@ jobs:
       - run: pnpm --filter @galaxia/desktop test
 
   browser:
-    # The page's browser tests on the TypeScript platform (the webServers' serve.py runs it as the home's web service:
-    # GALAXIA_TEST_SERVER): the selected spec files in Chromium; in full runs every one, in all three engines, one
-    # engine after the other (E2E_SERIAL: a runner's cores are few for three engines' browsers and platforms at once).
+    # The page's browser tests on the TypeScript platform (scripts/e2e.mjs --platform ts): what the platforms serve
+    # built (the TypeScript platform among it), then one Playwright run, each of its workers on a platform of its own
+    # (2 on CI: the config's, by the CI variable) -- the selected spec files in Chromium (--engine chromium); in full
+    # runs every one, in all three engines' projects, the one run's workers shared.
     needs: plan
     if: needs.plan.outputs.browser != ''
     runs-on: ubuntu-latest
@@ -273,21 +274,18 @@ jobs:
         run: pip install -e "../..[platform]"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: The TypeScript platform
-        working-directory: .
-        run: pnpm --filter @galaxia/platform build
       - run: pnpm exec playwright install --with-deps ${{ needs.plan.outputs.browser_engines }}
       - name: Browser tests
         env:
           GALAXIA_PYTHON: python
-          GALAXIA_TEST_SERVER: node ${{ github.workspace }}/galaxia/platform/dist/platform.mjs
-          E2E_SERIAL: "1"
-          PROJECTS: ${{ needs.plan.outputs.browser_projects }}
+          GALAXIA_E2E_PLATFORM: ts
+          ENGINES: ${{ needs.plan.outputs.browser_projects }}
           SPECS: ${{ needs.plan.outputs.browser }}
         run: |
           if [ "$SPECS" = "all" ]; then SPECS=""; fi
+          # (its one report, playwright-report/e2e.json -- chosen.json where projects are named -- judged below)
           # shellcheck disable=SC2086
-          pnpm e2e $PROJECTS --ignore-snapshots $SPECS || echo "a run failed: judged below, with the quarantine"
+          pnpm e2e --platform ts $ENGINES --ignore-snapshots $SPECS || echo "a run failed: judged below, with the quarantine"
           cd ../.. && python3 -m tests.selection judge --title "Browser tests (the TypeScript platform)" \
             frontend/compositor/playwright-report/*.json
       - if: failure()
@@ -297,8 +295,9 @@ jobs:
           path: frontend/compositor/playwright-report/
 
   browser-python:
-    # The page's browser tests on the Python server, in Chromium -- full runs alone, until step 15.12 deletes that
-    # server -- with the Linux screenshots checked; or the screenshots written anew ("update screenshots").
+    # The page's browser tests on the Python server (GALAXIA_E2E_PLATFORM=python: unset, they run on the TypeScript
+    # one), in Chromium -- full runs alone, until step 15.12 deletes that server -- with the Linux screenshots checked;
+    # or the screenshots written anew ("update screenshots").
     needs: plan
     if: needs.plan.outputs.browser_python != '' || inputs.update_screenshots
     runs-on: ubuntu-latest
@@ -323,14 +322,13 @@ jobs:
       - name: Browser tests (Chromium, the Python server)
         env:
           GALAXIA_PYTHON: python
-          E2E_SERIAL: "1"
+          GALAXIA_E2E_PLATFORM: python
           UPDATE: ${{ inputs.update_screenshots }}
         run: |
           if [ "$UPDATE" = "true" ]; then pnpm e2e:update; exit $?; fi
           snapshots=--ignore-snapshots
           if ls e2e/*-snapshots/*-linux.png >/dev/null 2>&1; then snapshots=""; fi
-          pnpm e2e --project=chromium --project=chromium-bare --project=chromium-platform --project=chromium-fresh \
-            $snapshots || echo "a run failed: judged below, with the quarantine"
+          pnpm e2e --platform python --engine chromium $snapshots || echo "a run failed: judged below, with the quarantine"
           cd ../.. && python3 -m tests.selection judge --title "Browser tests (the Python server)" \
             frontend/compositor/playwright-report/*.json
       - if: inputs.update_screenshots

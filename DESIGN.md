@@ -598,7 +598,7 @@ combined runs), the desktop app's tab opened while its pane shows something else
 GitHub bills each job's minutes rounded up, macOS's tenfold. A job's set-up (install, build) is half a minute to two;
 its tests the rest. Measured on the last full run: the Python suite 28.5 minutes of tests, the TypeScript platform's
 Python tests 4.6, the context side 1.5 (macOS 2.5-15 wall, 30-150 billed), the front end's checks 4.8, the desktop app
-0.4, the browser tests in Chromium 28 on the TypeScript platform (about 26 per engine).
+0.4, the browser tests in Chromium 28 on the TypeScript platform (one at a time; in parallel workers since, about 10).
 
 Main's last 200 commits through the selector (`replay -n 200`; 2026-11-30 to 12-03, steps 15 and 22: restructures
 that moved every part), the share of each suite a commit's change selects:
@@ -627,20 +627,25 @@ package's unit tests), galaxia/utils/files (test_file_activity), core's home (te
 
 Billed minutes (estimated from the selections, each job's tests counted evenly; GitHub rounds each job up):
 
-- **A selected run** of one commit's change: 46 on average over the 200 (median 58), 40 without the 31 whose paths are
-  gone, 32 for the 137 that select less than everything (p90 65); everything selected on Linux, 77. Measured: a change
-  to Settings' panel alone, 16 (54 browser tests, 73 Python tests, the front end's checks of it).
-- **The weekly full run**: about 187 -- the browser tests in three engines on the TypeScript platform 82, in Chromium
-  on the Python server 28, the Python suite 30, macOS's context tests 30 (15 wall minutes, as on 2026-12-03, make it
-  150: then about 310), the rest 17. About 810 a month.
+- **A selected run** of one commit's change: 35 on average over the 200 (median 42), 31 without the 31 whose paths are
+  gone, 24 for the 137 that select less than everything (median 19, p90 48); everything selected on Linux, 59.
+  Measured (the browser tests then one at a time, 28 minutes for Chromium's all): a change to Settings' panel alone,
+  16 (54 browser tests, 73 Python tests, the front end's checks of it).
+- **The weekly full run**: about 122 -- the browser tests in three engines on the TypeScript platform 32, in Chromium
+  on the Python server 13, the Python suite 30, macOS's context tests 30 (15 wall minutes, as on 2026-12-03, make it
+  150: then about 240), the rest 17. About 530 a month.
 - **A month at 1.5 go-lives a day**: main had about 67 commits a day (12-01 to 12-03), so a go-live's range is about 45
   commits -- and each of the 150 such ranges replayed (`replay --window 45`) selected everything (each held a change
-  to the shared base or to a part everything depends on): 77 a go-live, about 3,500 a month, 4,300 with the weekly
-  runs. That is over twice the free plan's 2,000: at this pace, the plan's minutes buy the weekly runs and about 15
-  go-live checks a month (one every second day). What would bring it under: fewer, larger go-lives cost the same per
-  go-live (the range selects everything either way) -- so fewer go-lives a day; faster suites (the Python suite in
-  parallel processes; the browser tests in isolated parallel workers); a smaller shared base (the harness and the
-  workflow select everything today); and a quieter month than steps 15 and 22's.
+  to the shared base or to a part everything depends on): 59 a go-live, about 2,650 a month, 3,200 with the weekly
+  runs. That is over the free plan's 2,000: at this pace, the plan's minutes buy the weekly runs and about 25 go-live
+  checks a month. What would bring it under: fewer, larger go-lives cost the same per go-live (the range selects
+  everything either way) -- so fewer go-lives a day; a faster Python suite (in parallel processes: now the largest
+  job); a smaller shared base (the harness and the workflow select everything today); and a quieter month than steps
+  15 and 22's.
+
+The browser tests' minutes are estimates since they run in parallel workers (2 on CI's 2 vCPUs; Chromium's all about
+3.5 minutes on 4 workers here, so about 10 there, three engines about 30): the first runs measure them
+(`COSTS` in tests/selection/__main__.py).
 
 ## Plan
 

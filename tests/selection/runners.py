@@ -13,7 +13,7 @@ from typing import Dict, List, Optional, Tuple
 
 from . import quarantine
 from .model import ROOT
-from .plan import PROJECT_KINDS, Plan
+from .plan import Plan
 
 #: What a test's process must not inherit from an agent's shell: the live home, its sockets, the agent it is
 #: (a test dropping PYTHONPATH would run the live checkout's code), a harness's session.
@@ -250,13 +250,16 @@ def _run_plan(plan: Plan, suites: Optional[List[str]], dry: bool, failfast: bool
             command = re.sub(r"(^|&& )pnpm ", r"\1corepack pnpm ", plan.tests[f"check:{name}"].run)
             step(f"check {name}", ["sh", "-c", command], ROOT, {"GALAXIA_PYTHON": py})
     if "playwright" in want and jobs["browser"]:
-        projects = [f"--project={e}{k}" for e in (engines or ["chromium"]) for k in PROJECT_KINDS]
+        # scripts/e2e.mjs: what the platforms serve built, then one Playwright run, each worker on a platform of its
+        # own; --platform says which (GALAXIA_E2E_PLATFORM: an unset GALAXIA_TEST_SERVER is the TypeScript one now)
+        import glob
+        engines_args = [a for e in (engines or ["chromium"]) for a in ("--engine", e)]
         specs = [] if jobs["browser"] == "all" else jobs["browser"].split()
-        server = {"GALAXIA_TEST_SERVER": f"node {built_ts}"} if platform == "ts" else {}
         comp = os.path.join(ROOT, "frontend", "compositor")
-        _sh([*pnpm, "e2e", *projects, *(["-x"] if failfast else []), *specs], comp,
-            {**env, "GALAXIA_PYTHON": py, "E2E_SERIAL": "1", **server}, dry)
-        if not dry and judge([os.path.join(comp, "playwright-report", "chosen.json")]) != 0:
+        _sh([*pnpm, "e2e", *engines_args, "--platform", platform, *(["-x"] if failfast else []), *specs], comp,
+            {**env, "GALAXIA_PYTHON": py, "GALAXIA_E2E_PLATFORM": platform}, dry)
+        # (its one report: playwright-report/e2e.json, chosen.json where projects are named; those before removed)
+        if not dry and judge(sorted(glob.glob(os.path.join(comp, "playwright-report", "*.json")))) != 0:
             failed.append("playwright")
     if plan.chosen("desktop-e2e") and "desktop-e2e" not in want:
         print(f"\n(the desktop app's browser tests selected: {len(plan.chosen('desktop-e2e'))} -- "
