@@ -8237,6 +8237,72 @@ switch to the SDK's environment code is the same code it ran (no restart needed;
   format. The Playwright apps-page and fresh-first-run specs pass on the Python server (Chromium, 11); on the
   TypeScript platform they wait for home/ (15.4: their webServers wait for /api/home).
 
+##### As built (15.5)
+
+apps/, landed 2026-12-03 in two pieces (d3640993, a384fa86, and this paragraph). Live with nothing: no platform of
+anyone's runs the bundle.
+
+- **apps/** (`galaxia/platform/src/apps/`), each module's docstring carried over as its comments, rule by rule:
+  `process.ts` (apps/process.py: each backend a process over the protocol on its stdin and stdout -- `wire.ts` the
+  lines and their bytes, @galaxia/protocol's Peer the requests both ways, Galaxia's ids even -- the app's hello read
+  first and Galaxia's after, another major refused and never started again; restarted after its backoff; stopped by
+  its stdin, SIGTERM, SIGKILL; its log at <home>/apps/<name>/log, rotated; a Python app on shared/python.ts's
+  Galaxia's Python with built.ts's `sdk` first on its path, the platform's own GALAXIA_PLATFORM_PYTHON taken out),
+  `backend.ts` (app_backend.py's App as ProcessApp holds it: every handler; a request's stream relayed as events,
+  chunks or frames; a file checked, `served.ts`), `host.ts` (app_host.py's jobs that are apps/': the apps found, found
+  again as the installer's `follow` tells, a changed one's backend stopped; backends started on first need -- `[backend]
+  python` refused with why, choice 10; notices; an app's messages to its agents; the edit guard's question),
+  `events.ts` and `writes.ts` (an app's events checked and stamped; the host's writes in order through the log
+  service, a run of one group's in one insert, held for a group with no log yet and tried again), `live.ts` (a
+  following of an instance, read again as the log's feed rings), `tools.ts` (tools called, a tool its panel answers
+  asked of its panels), `notices.ts`, `schedules.ts`, `settings.ts` (with app_policy.py's `choose`), `contributions.ts`,
+  `own_agents.ts` (galaxia.db's own_agents, apps/' table; app_agents.py's Messenger, `start`, `adopt_all`),
+  `native.ts` (the desktop app's link handed to the apps that ask `native_view`), `panels.ts` (api/panel_socket.py's
+  apps side: ui.on_message, requests.stream, panel_tool, the page's handlers, settings told), `calls.ts` (the gate's
+  answers owners.ts names apps/': events.*, tools.call, notices.*, panels.*, data.*, settings.get, badges.set,
+  status.set, contributions.watch, commands.run, notify.settle, apps.watch, apps.handle, apps.choose, apps.start),
+  `routes.ts` (GET /api/apps, /api/apps/events, POST notify, notices/settle, call, settings; each app's backend's
+  /api/ on its origin), `control.ts` (the harness's /_test/ routes, with --test-control alone).
+- **Between the parts**: `protocols/apps.ts` -- what apps/ offers (Host: a backend asked as an instance opens, closes,
+  sleeps, moves and is attached; its panels told; the host's records written in order; the reader's choices; own
+  agents; `tellAgent`) and asks of places/ (AppPlaces: where instances are, who may use them, a task's link, an
+  instance opened and closed for apps.start). main.ts builds apps/ before places/ and hands each the other's (Places
+  takes apps/' Host up front: places/' no_apps.ts gone); the installer's catalog parts that are apps/' (failed,
+  opensWithAgent, settingsOf, tellAgent) apps/' own (main's `standingIn` gone). main.ts follows the log service's feed
+  (each commit's group rung on the bus: hub.py's LogChanges) and, with live updates, starts Chat's and the Monitor's
+  backends, adopts the apps' actors from before, runs the apps' schedules. gate/: a panel's connection takes a
+  PanelSide (protocols/gate.ts) and knows whether its page is on this machine; `backendCalls` (a backend's hello);
+  a backend's seat per instance. front/: answers sent as they come (`Res.stream`) and files with their ranges
+  (`ranges.ts`: Starlette's FileResponse); an app's backend's /api/ handed to apps/. owners.ts: apps.start apps/'.
+  @galaxia/protocol's check names a wrong argument's type as Python does ("not int"). supervised.py: a platform not in
+  Python started without what ties it to an agent's session (`without_agent`), as the Python one starts its apps.
+- **Deviations**: a backend whose start failed is stopped (the Python server left its supervising thread restarting
+  it); a stream's failure told an app's backend says the call first (@galaxia/protocol's Peer); nothing else known.
+- **Checks**: the platform's tests (apps.test.ts: a backend's hello and calls both ways, one ending mid-call failing
+  the call "gone" and started again after its backoff, another major refused, its environment; a panel's tool
+  answered, the panel hanging up mid-call -- the call's error "the panel went"; apps_kept.test.ts: writes in order and
+  held, events checked, notices, contributions, settings, schedules, a file served, and the Python server's unit cases
+  the harness's tests reach in for). The conformance suite: apps 9 scenarios (4 added, recorded from the Python
+  server: its backend's answers as they come -- events, frames, a file's ranges, a download, refusals -- and over a
+  panel's connection; apps.watch and apps.handle; notifications read back; its backend killed and started again), 0
+  differences on the TypeScript platform, nothing not here yet; every other part 0 differences (link's
+  an_app_s_event_through_the_log now counts its rows from its first: the scenarios before it start actors through
+  agents/' POST /api/sessions, not here yet); places/an_instance_s_place passes; on the Python server every part as
+  recorded. test_platform_ts.py holds apps' scenarios in the Python job. The harness's black-box tests on the
+  TypeScript platform (test_testing_harness, test_app_contributions, test_app_launcher, test_app_node,
+  test_app_notifications, test_app_process, test_galaxia_dx_platform, test_galaxia_instances_close,
+  test_galaxia_settings, test_home_instances, test_page_socket, test_app_chat): 93 tests, 76 pass, the rest stopped
+  at home/ (home.read, /api/home) or agents/ (config.*, agents.*, POST /api/sessions) not here yet -- none at apps/.
+  App repositories against the TypeScript platform: Notes' 92 tests pass; Paper news' 34 but its platform test, which
+  reads its notices from /api/home (home/), and with them read from the host's records instead passes -- its backend
+  fetching in its process, its notification of one key, its schedule run by /_test/schedules. Typecheck, lint, format,
+  test_layers, the kit's and @galaxia/protocol's and @galaxia/app's tests.
+- **Left**: the in-process tests sorted as apps/' (test_platform_app_host, test_app_host_served, test_app_kit,
+  test_app_notices, test_app_schedules, test_app_replaces, test_app_agent_messages, test_platform_app_catalog) still
+  run against the Python server in its own process: their rules are the conformance scenarios', the harness's and the
+  unit tests' above where those reach them; moved whole by 15.12 at the latest. A live notice's list and an app's
+  instances in the home are home/'s to fold in (15.4: notices.ts's Kept is ready for it).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
