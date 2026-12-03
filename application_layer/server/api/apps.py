@@ -25,7 +25,9 @@ not over HTTP.
 On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the platform
 frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with
 its protocol (KIT_FILES: /_galaxia/galaxia.js, the panel kit, and kit.js and kit.css, `agKit` and the theme's colours,
-each with its TypeScript declarations: frontend/packages/kit's build, page_build.KIT); and
+each with its TypeScript declarations: frontend/packages/kit's build, page_build.KIT); a blank page of the platform's
+own (BLANK_PATH: what the page loads first on the origin of an app it places later, to start that origin's process --
+the compositor's features/layout/slots.ts, "THE PROCESSES OF THE PLACES OUT OF SIGHT"); and
 /api/<path>?gatherer&instance (any method; or /api/w/<gatherer>/<instance>/<path>, IN_PATH) its backend's `request` --
 an answer its backend streams relayed as it comes: server-sent events, a chunked body, frames -- the panel it came
 from named by X-Galaxia-Panel (its connection's id: kept as its query's `_panel` when it is one of the instance's open
@@ -72,6 +74,10 @@ KIT_FILES = {f"/_galaxia/{n}": os.path.join(page_build.KIT, n) for n in ("galaxi
                                                               "kit.d.ts")}
 KIT_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".ts": "text/plain; charset=utf-8"}
+#: The blank page on every app's origin (above): no script, framed as the app's own pages are -- its origin's agent
+#: cluster its own (Origin-Agent-Cluster), as the first page of the origin a browser loads decides for every later one.
+BLANK_PATH = "/_galaxia/blank.html"
+BLANK = b"<!doctype html><meta charset=utf-8><title></title>\n"
 PANEL_HEADER = "x-galaxia-panel"                 # the panel a request comes from: its connection's id (the kit's)
 
 
@@ -427,6 +433,8 @@ class Origins:
             return await Response(r.body, r.status, headers=_with_framed(r.headers, srv))(scope, receive, send)
         if method != "GET":
             return await send_plain(405, b"its panel's files are read only", scope, receive, send)
+        if path == BLANK_PATH:
+            return await Response(BLANK, 200, media_type="text/html", headers=_framed(srv))(scope, receive, send)
         found = KIT_FILES.get(path) or _panel_file(hosted.manifest, path)
         if found is None:
             return await send_plain(404, b"not found", scope, receive, send)

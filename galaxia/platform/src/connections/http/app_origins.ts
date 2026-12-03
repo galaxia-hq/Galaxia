@@ -1,7 +1,9 @@
 // Each app's own origin, http://127.0.0.1:<its port> (ports.ts), which a page of the platform frames
 // (application_layer/server/api/apps.py's Origins, `_framed`, `_panel_file`, KIT_FILES): GET its panel's files (`/`
 // its entry); the panel's library, part of the apps' contract and versioned with its protocol (KIT_FILES: the panel
-// kit, agKit and the theme's colours, each with its TypeScript declarations: the panel kit's build); and
+// kit, agKit and the theme's colours, each with its TypeScript declarations: the panel kit's build); a blank page of the
+// platform's own (BLANK: what the page loads first on the origin of an app it places later, to start that origin's
+// process -- the compositor's features/layout/slots.ts, "THE PROCESSES OF THE PLACES OUT OF SIGHT"); and
 // /api/<path>?gatherer&instance (any method; or /api/w/<gatherer>/<instance>/<path>) its backend's -- apps/'s
 // (step 15.5) -- a write there only from that origin; and its panel's own connection, a WebSocket at /_galaxia/ws
 // (server.ts). No route of the platform's answers there. Only as this host is named (a page elsewhere whose name was
@@ -58,6 +60,13 @@ export function typeOf(file: string): string {
   return kind.startsWith("text/") ? `${kind}; charset=utf-8` : kind;
 }
 
+/** The blank page on every app's origin (above): no script, framed as the app's own pages are -- its origin's agent
+ * cluster its own (`origin-agent-cluster`), as the first page of the origin a browser loads decides for every later one. */
+export const BLANK = {
+  path: "/_galaxia/blank.html",
+  body: "<!doctype html><meta charset=utf-8><title></title>\n",
+} as const;
+
 /** An app's answers framed by the platform's own page, or by its own, and read as what they say they are; each an
  * agent cluster of its origin's own (`_framed`). */
 export function framed(platformPort: number): Record<string, string> {
@@ -97,9 +106,11 @@ export function plain(status: number, text: string): Res {
   };
 }
 
-/** A GET of the app's panel's files or the kit (module doc): its file, framed; else 404, a write 405. */
+/** A GET of the app's panel's files, the kit or the blank page (module doc): its file, framed; else 404, a write 405. */
 export function panelFiles(m: Manifest, method: string, urlPath: string, kit: string, platformPort: number): Res {
   if (method !== "GET") return plain(405, "its panel's files are read only");
+  if (urlPath === BLANK.path)
+    return send(200, BLANK.body, "text/html; charset=utf-8", "no-store", framed(platformPort));
   const kitName = urlPath.startsWith("/_galaxia/") ? urlPath.slice("/_galaxia/".length) : null;
   const found = kitName !== null && KIT_NAMES.includes(kitName) ? path.join(kit, kitName) : panelFile(m, urlPath);
   if (!found) return plain(404, "not found");

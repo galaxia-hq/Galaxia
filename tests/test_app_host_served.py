@@ -369,6 +369,17 @@ class ServedTest(ServedBase):
         self.assertEqual(self.get("shelf", f"/api/w/g/{shelf.id}/raw/etc/hosts")[0], 403)
         self.assertEqual(self.get("shelf", f"/api/w/g/{shelf.id}/raw{self.root}/none.svg")[0], 404)
 
+    def test_a_blank_page_on_every_app_s_origin_framed_as_its_own(self):
+        """/_galaxia/blank.html (the page loads it first on the origin of an app it places later: slots.ts): no script,
+        framed and keyed by origin as the app's own pages are."""
+        self.h.open("notepad", "g", self.root)
+        status, headers, raw = self.get("notepad", "/_galaxia/blank.html")
+        self.assertEqual(status, 200, raw)
+        self.assertEqual(headers["content-type"], "text/html; charset=utf-8")
+        self.assertEqual(headers["origin-agent-cluster"], "?1")
+        self.assertTrue(headers["content-security-policy"].startswith("frame-ancestors"))
+        self.assertNotIn(b"<script", raw)
+
     def test_the_kit_is_shared_with_every_panel_and_no_app_s_library(self):
         self.h.open("notepad", "g", self.root)
         for lib in ("kit.js", "kit.css"):

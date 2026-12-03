@@ -232,7 +232,7 @@ describe("the sockets", () => {
 });
 
 describe("an app's origin", () => {
-  it("serves its panel's files and the kit framed, refuses what is not its, and says when it has no backend", async () => {
+  it("serves its panel's files, the kit and a blank page framed, refuses what is not its, and says when it has no backend", async () => {
     const port = Number(new URL(front.origin("pane") as string).port);
     const entry = await ask("GET", "/", undefined, {}, port);
     assert.equal(entry.status, 200);
@@ -248,6 +248,12 @@ describe("an app's origin", () => {
       (await ask("GET", "/_galaxia/galaxia.js", undefined, {}, port)).headers["content-type"],
       "text/javascript; charset=utf-8",
     );
+    const blank = await ask("GET", "/_galaxia/blank.html", undefined, {}, port); // (slots.ts's: an origin's process started)
+    assert.equal(blank.status, 200);
+    assert.equal(blank.headers["content-type"], "text/html; charset=utf-8");
+    assert.equal(blank.headers["origin-agent-cluster"], "?1");
+    assert.equal(blank.headers["content-security-policy"], entry.headers["content-security-policy"]);
+    assert.doesNotMatch(blank.body, /<script/);
     assert.equal((await ask("GET", "/../secret.txt", undefined, {}, port)).status, 404);
     assert.equal((await ask("POST", "/x", "", {}, port)).body, "its panel's files are read only");
     assert.equal(
