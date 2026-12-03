@@ -46,6 +46,9 @@ ALLOWED = {
         "what the Gatherer's model is asked for (extracts.py's, the History view runs it now): who reads an AGENTS.md",
     ("frontend/compositor/src/features/history/Side.tsx", "claude"): "the same (KINDS.claude)",
     ("frontend/compositor/src/features/history/Side.tsx", '"CLAUDE.md"'): "the same: its name and its file's",
+    ("frontend/packages/protocol/src/interface.gen.ts", "'the harness it runs on: \"claude\""): "the contributions' "
+    "`when` fields described, generated from the interface's contributions.json (step 15.2): an example of a value, "
+    "which contributions.json itself says (the interface's data, not the platform's code)",
 }
 
 

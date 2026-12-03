@@ -545,7 +545,8 @@ def _extra_clashes(interface: Interface) -> bool:
         extra = kind.get("extra")
         if extra is None or ts(extra) == "unknown":
             continue
-        if any(ts(f["type"]) != ts(extra) or f.get("optional") for f in kind.get("fields") or []):
+        fields: List[Dict[str, Any]] = kind.get("fields") or []
+        if any(ts(f["type"]) != ts(extra) or f.get("optional") for f in fields):
             return True
     return False
 
