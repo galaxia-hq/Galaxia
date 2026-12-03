@@ -93,6 +93,11 @@ ENVIRONMENT = (
                                      "runs."),
     ("GALAXIA_STUB_LOG", "", "", "Where the stub harness writes what it was given (GALAXIA_STUB_HARNESS: tests)."),
     ("GALAXIA_STUB_DELAY", "", "0", "Seconds the stub harness waits as it ends a turn."),
+    ("GALAXIA_PLATFORM_PYTHON", "", "set by `galaxia start`", "Galaxia's Python, told a platform not in Python (the "
+                                                            "TypeScript one): an app's backend and environment run on "
+                                                            "it."),
+    ("GALAXIA_TEST_PYTHON", "", "", "The Python the TypeScript platform's own tests run Galaxia's services with "
+                                    "(tests)."),
 )
 
 

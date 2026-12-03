@@ -63,6 +63,10 @@ def platform_named(name: str) -> Optional[str]:
     return None
 
 
+#: the harnesses whose commands a Session puts on the PATH (stand-ins that never run): what the recordings' machine had
+HARNESSES_ON_PATH = ("claude", "codex")
+
+
 class Session:
     """One part's platform and what its scenarios saw (module doc). `live_updates`: its streams woken by each change
     (the home's patches, apps' events), as a platform of anyone's; `index`: Galaxia's index of apps it reads (its
@@ -76,7 +80,14 @@ class Session:
         self.work = os.path.join(self.tmp, "work")
         os.makedirs(self.work)
         self._env = {k: os.environ.get(k) for k in ("GALAXIA_HOME", "GALAXIA_TEST_SERVER", "GALAXIA_AGENT",
-                                                     "GALAXIA_PLATFORM", "GALAXIA_APPS_INDEX", STUB_LOG)}
+                                                     "GALAXIA_PLATFORM", "GALAXIA_APPS_INDEX", STUB_LOG, "PATH")}
+        bin_ = os.path.join(self.tmp, "bin")                                # Claude Code and codex on the PATH, as
+        os.makedirs(bin_)                                                   # the recordings' machine had them: the
+        for name in HARNESSES_ON_PATH:                                      # harnesses a session can run on are those
+            with open(os.path.join(bin_, name), "w") as fh:                 # whose command is (sessions.py's
+                fh.write("#!/bin/sh\nexit 0\n")                            # `available`); the stub stands in for
+            os.chmod(os.path.join(bin_, name), 0o755)                       # each at launch, so these never run
+        os.environ["PATH"] = os.pathsep.join([bin_, os.environ.get("PATH", "")])
         self.stub_log = os.path.join(self.tmp, "stub.log")                 # each harness's stand-in says here what
         os.environ[STUB_LOG] = self.stub_log                                # it was started with (`launched`)
         if index is not None:                                               # Galaxia's index of apps: the part's
@@ -103,7 +114,8 @@ class Session:
         self.d = Platform(apps=list(apps), live_updates=live_updates, home=self.home)
         self.norm = Norm({self.home: "<home>", self.work: "<work>", self.tmp: "<tmp>", ROOT: "<repo>",
                           os.path.realpath(self.tmp): "<tmp>", os.path.realpath(ROOT): "<repo>",
-                          os.path.realpath(self.home): "<home>", os.path.realpath(self.work): "<work>"})
+                          os.path.realpath(self.home): "<home>", os.path.realpath(self.work): "<work>",
+                          os.path.expanduser("~"): "<user's home>"})     # (the machine's: a listing names it)
         self.seen: List[List[Any]] = []
         self._closers: List[Callable[[], None]] = []
 

@@ -11,7 +11,9 @@ Made placeholders: times (seconds or milliseconds since the epoch between 2001 a
 (12 to 40 digits: a staging's, a notice's) -> "<hex:N>"; the harness's folder of installed apps -> "<apps>"; token
 counts (the agent layer's estimates) -> "<tokens>"; a port of this machine's
 (127.0.0.1:N, localhost:N) -> "<port:N>"; the values of keys that name a process, a token, a time or a duration
-(VOLATILE) -> "<pid>", "<token>", "<time>"; a path under one of `paths` -> its placeholder and the rest."""
+(VOLATILE) -> "<pid>", "<token>", "<time>"; a path under one of `paths` -> its placeholder and the rest; a folder's
+size in a listing (an entry {dir: true, size}: what the file system gives a folder, 64 a name on macOS's, 4096 on
+Linux's) -> "<a folder's size>"."""
 
 import re
 from typing import Any, Dict, Optional
@@ -68,7 +70,9 @@ class Norm:
         if key.endswith("_tokens") and isinstance(v, (int, float)) and not isinstance(v, bool):
             return "<tokens>"
         if isinstance(v, dict):
-            return {self.text(str(k)): self.value(x, str(k)) for k, x in v.items()}
+            folder = v.get("dir") is True and "size" in v
+            return {self.text(str(k)): ("<a folder's size>" if folder and k == "size" else self.value(x, str(k)))
+                    for k, x in v.items()}
         if isinstance(v, (list, tuple)):
             return [self.value(x) for x in v]
         if isinstance(v, bool) or v is None:

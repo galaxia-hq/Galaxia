@@ -307,7 +307,7 @@
       "claude",
       "codex"
      ],
-     "home_dir": "/Users/sep",
+     "home_dir": "<user's home>",
      "app_requests": [],
      "apps_version": 1
     }
@@ -618,7 +618,7 @@
       "claude",
       "codex"
      ],
-     "home_dir": "/Users/sep",
+     "home_dir": "<user's home>",
      "app_requests": [],
      "apps_version": 1
     }

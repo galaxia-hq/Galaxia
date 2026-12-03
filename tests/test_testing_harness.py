@@ -60,7 +60,7 @@ class NoAppsTest(HomeBase):
         self.assertEqual({a["origin"] for a in catalog["installed"]}, {"galaxia"})
         self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
         with self.d.system() as page:                                       # its system tier, on the page's socket
-            self.assertTrue(page.value("agents.harnesses", {}))
+            self.assertIsInstance(page.value("agents.harnesses", {}), list)  # (those on this machine's PATH)
 
 
     def test_an_app_asked_for_is_refused_saying_there_is_none(self):
