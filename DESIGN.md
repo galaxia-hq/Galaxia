@@ -8427,6 +8427,75 @@ gateway/, landed 2026-12-03 in two pieces (a17ec9a9, the conformance suite's par
   GatewayServedTest (sorted as apps/'), test_platform_apps' listing record (the Python server's own) -- still run
   against it in its own process: their rules the scenarios' and gateway.test.ts' above.
 
+##### As built (15.7)
+
+docs/ and @galaxia/livedocs, landed 2026-12-03 in two pieces (59955d39, f76fa7fc, and this paragraph). Live with
+nothing: no platform of anyone's runs the bundle.
+
+- **@galaxia/livedocs** (`frontend/packages/livedocs`; choice 8): livedocs.py's merge, rule by rule, its docstrings
+  carried over -- no I/O, held environment-neutral by the lint (no Node, no browser API outside its tests): `difflib.ts`
+  (CPython 3.13's SequenceMatcher: `isjunk`, autojunk's popular elements, find_longest_match's order of looking, the
+  matching blocks' queue and their joining, opcodes -- its `j2len` two typed arrays, the same lengths read in the same
+  order), `text.ts` (str.splitlines(True)'s line ends, code points, repr), `merge.ts` (hunks, both, guarded,
+  theirs_guarded, syncs, meets, merge), `change.ts` (a Yjs text made to hold another: lines, then code points within
+  lines up to FINE code points), `conflict.ts`, `base.ts` and `room.ts` (Room: join, leave, edit, aware, hold, check,
+  settle, take, view, put, propose, save). Yjs 13.6.33, the version galaxia-fileedit's panel bundles. Positions are
+  Yjs's UTF-16 units throughout, where pycrdt's were UTF-8 bytes converted as the state was answered (`_utf16` gone:
+  section 5); a merge's conflicts are placed in UTF-16 units where Python counted code points. The file is a `Disk` the
+  caller gives (its signature, its text read between two looks that agree, a write in place if unchanged), as are the
+  clock and the ids.
+- **docs/** (`galaxia/platform/src/docs/`): `docs.ts` (LiveDocs: one room per real path whatever app opened it, looked
+  at every POLL, its zone let go ZONE_GRACE after its last page, closed LINGER after unless something waits in it; a
+  folder's listing with AgentAPI's `writers`, `waiting`, `proposed`), `files.ts` (read, the Disk over node:fs, a write
+  through a temporary file named as mkstemp names one, keeping the mode; resolve; create, os.makedirs' rules; Go to
+  file's list, `git ls-files` run without blocking), `paths.ts` (os.path's normpath, split and Python 3.13's realpath
+  walk; an OSError's words, "[Errno 13] Permission denied: '/x'"; st_mtime; getpass.getuser), `about.ts`, `calls.ts`
+  (docs.* as apps/calls.py and app_docs.py answered them: each connection's seat an editor, the stream's items {name,
+  value} with their updates as bytes, refusals 400 in the file's, the OS's and the agent service's words; docs.changes
+  asking Chat's backend through apps/' Host.request, as chat_turns.py did), `routes.ts` (POST /api/apps/guard, asking
+  apps/' guard; GET /api/files/changes; a query's name missing, or a number that is none, 404 "not found" as the
+  Python's validation was answered), `service.ts`. What it needs of apps/ (`protocols/docs.ts`'s DocsNeeds: the guard, a
+  backend asked) are apps/' Host's own, which main.ts hands it (`AppsAsked`, its shape); no part imports docs/.
+- **Deviations**: docs/ starts a process, git, for Go to file's list (rule 3 extended in the import rules' test).
+  docs.changes asks Chat's backend, as the Python server does, not @galaxia/turns in the platform's process (section 3,
+  15.1's As built): its answer is @galaxia/turns' either way; in-process it would need agents/' reads of an agent's
+  events (15.6) and a second keep of each agent's view beside Chat's -- left for after 15.6. A file found being written
+  as it is opened is tried again after 50 ms up to five times with the event loop held (the Python slept its request's
+  thread). The merge runs on the event loop, synchronously, where section 8 asked a worker thread past ~20 ms: measured,
+  a page's edit and a change on disk merged (`check`) and an actor's change put in -- DESIGN.md's 8,738 lines (0.9 MB)
+  105 and 116 ms (the Python server 117 and 238 ms, on its watcher's thread, holding the GIL); 40,000 lines (1.5 MB) 532
+  and 642 ms (Python 9.1 and 10.5 s); a file of a few hundred lines, under a millisecond. A worker would make every
+  room's operations async under a room lock (the Python's RLock): left, below.
+- **Checks**: the parity corpus (`tests/test_livedocs_parity.py`, 6 s; sorted as the Python server's own: it goes with
+  it): 3,500 SequenceMatcher cases -- lists of lines and texts by code point, autojunk on and off (359 with popular
+  elements), junk -- the same blocks and opcodes as difflib's; 1,929 merges -- successive versions of seven files of
+  this repository's history (nine each, in three orders: the pages a version behind the file, ahead of it, reverted),
+  with conflict zones, conflicts still open and "never" at random lines, and histories made by random edits of the
+  files, wide characters among them -- 638 with conflicts (901, 259 of the zone): the same text, conflicts and count
+  kept as livedocs.py's, every one (a port made wrong on purpose, `>` as `>=`, differs in 149). The library's tests (16:
+  ChangeTest's and MergeTest's, difflib's own examples, autojunk) and the platform's (docs_room, docs_put, docs_files:
+  65 -- test_platform_editor's RoomTest, PutTest and WritersTest, the latter on a stand-in of AgentAPI's `writers`,
+  test_platform_editor_open's and _view's, the calls as the gate hands them). The conformance suite: docs 7 scenarios (5
+  added, recorded from the Python server and the same on three runs: a change on disk merged and a conflict settled, an
+  actor's change live and proposed, a page that asks, the folders, an attached app's guard and the routes' refusals), 0
+  differences on the TypeScript platform; its two "not here yet" agents/' (docs.changes and /api/files/changes reach
+  Chat's backend, whose agents.events is 15.6's); every other part 0 differences; on the Python server as recorded.
+  test_platform_ts.py holds docs' scenarios in the Python job; test_platform_editor's panels' cases pass on either
+  server. App repositories on the TypeScript platform, each on scratch homes: galaxia-fileedit's Python tests (37),
+  Files' (7) and LaTeX's (58, 2 skipped) pass, as on the Python server; their Chromium browser tests -- fileedit 2 of 2,
+  Files 5 of 6, LaTeX 3 of 13 (4 skipped), all passing on the Python server: 8 of LaTeX's stop only at their last step,
+  the home put back (POST /api/discard, agents/'), every step of the file's before it passing -- Review's proposals made
+  through gateway/'s MCP and accepted, the mode's menu, the file kept open across tasks, the fold, Overleaf's menu; the
+  other three at agents/ (Chat's pane's message box, agents.list's closed actor and its actors to send lines to); none
+  at docs/. The python-platform-ts leg's modules on the TypeScript platform (226 tests): test_platform_editor's pass;
+  what fails is at agents/ -- 30 "not here yet" and 3 that wait on its answers (Chat's view of turns, config.read, an
+  agent's call's kind) -- or two whose test platform's supervisor ended before it listened, passing run again; none at
+  docs/ (15.4's docs.open). Typecheck, lint, format, the import rules, test_layers, test_page_build,
+  test_platform_conformance.
+- **Left**: the merge in a worker thread for large files (above); docs.changes on @galaxia/turns in-process once agents/
+  is here; the in-process modules sorted docs' (test_platform_editor's in-process classes, test_platform_editor_open,
+  _view) still run against the Python server, their cases ported.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
