@@ -245,7 +245,7 @@ class Selector:
             elif what.startswith("part:"):
                 p.touched.setdefault(what[5:], []).append(path)
         p.affected = m.dependents(p.touched)
-        if p.touched or direct:                     # the whole repository's rules: on any change but docs
+        if any(w not in ("docs", "removed") for w in p.files.values()):   # the repository's rules: any change but docs
             for tid in m.data.get("always", {}).get("tests", []):
                 if tid in self.tests:
                     direct.setdefault(tid, []).append("checks the whole repository's rules: run on any change")

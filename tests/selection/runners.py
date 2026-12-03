@@ -22,8 +22,12 @@ UNSET = ("PYTHONPATH", "GALAXIA_HOME", "GALAXIA_LOG_SOCKET", "GALAXIA_CONTEXT_SO
 
 
 def clean_env(**extra: str) -> Dict[str, str]:
+    """This environment without the live home's variables: PYTHONPATH this checkout, GALAXIA_HOME a fresh temporary
+    folder (what the suite's own guard keeps as it is) -- so nothing a run starts can reach the user's own home."""
+    import tempfile
     env = {k: v for k, v in os.environ.items() if k not in UNSET}
     env["PYTHONPATH"] = ROOT
+    env["GALAXIA_HOME"] = tempfile.mkdtemp(prefix="galaxia-run-")
     env.update(extra)
     return env
 
@@ -80,6 +84,11 @@ def pyrun(names: List[str], platform: str = "python", failfast: bool = False, ti
         return 0
     entries = quarantine.load() if entries is None else entries
     start = time.time()
+    # the suite's guard first, as discovery imports it first (its `_` sorts before every name): it moves the suite off
+    # the user's own home before any module reading a home is imported (tests/_suite_home)
+    if os.path.isfile(os.path.join(os.getcwd(), "_suite_home", "__init__.py")):
+        import importlib
+        importlib.import_module("_suite_home")
     suite = unittest.defaultTestLoader.loadTestsFromNames(names)
     runner = unittest.TextTestRunner(verbosity=1, resultclass=_Recording, failfast=failfast)
     result = runner.run(suite)

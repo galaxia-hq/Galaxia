@@ -83,6 +83,8 @@ class MapTest(unittest.TestCase):
         s = Selector(self.m)
         docs = s.plan(["README.md", "galaxia/platform/src/places/DESIGN.md"], base="b")
         self.assertEqual(set(docs.selected), set())
+        design = s.plan(["DESIGN.md"], base="b")                         # read by a test: that test alone
+        self.assertEqual(set(design.selected), {"py:test_agent_api"})
         places = s.plan(["galaxia/platform/src/places/tasks.ts"], base="b")
         specs = [t for t in places.selected if t.startswith("pw:frontend/compositor/")]
         self.assertTrue(specs)
