@@ -491,11 +491,11 @@ it with nothing installed).
 
 ### The map of parts
 
-`tests/selection/parts.toml`: 81 parts, each its source paths and the parts it depends on --
+`tests/selection/parts.toml`: 82 parts, each its source paths and the parts it depends on --
 
 | Kind | Parts |
 |---|---|
-| the agent layer | `agents.model`, `protocols`, `settings`, `shared` (db.py, log.py), `organization`, `knowledge`, `runtime`, `model_calls`, `harnesses` and one per harness's folder (claude, codex, pi, opencode, agy, stub), `context` and its store, policies, sources, models, interface, home; `agents.service` |
+| the agent layer | `agents.model`, `protocols`, `context_client` (the context service's Python client), `settings`, `shared` (db.py, log.py), `organization`, `knowledge`, `runtime`, `model_calls`, `harnesses` and one per harness's folder (claude, codex, pi, opencode, agy, stub), `context` and its store, policies, sources, models, interface, home; `agents.service` |
 | core, utilities, the command | `core`, `core.services`, `core.log`, `core.supervisor`; `utils`, `utils.files`, `processes`, `rpc`, `terminal`; `cli` |
 | the platform (TypeScript) | its eleven (`platform.front` ... `platform.installer`), `platform.shared` (src/shared, src/protocols) and `platform.main` |
 | the Python platform (until 15.12) | `py.server`, `py.installer`, `py.interface`, `py.sdk` |
