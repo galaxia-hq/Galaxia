@@ -145,6 +145,17 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     return unsupervised.main(given + rest)
 
 
+def _agents_inside(rest: List[str]) -> Tuple[str, str]:
+    """(how the Python server is asked to hold the agent layer itself -- in-process, loopback: a test's -- and what
+    asked it: --agents or GALAXIA_AGENT_API), or ("", ""): the agent service's socket, the TypeScript platform's way."""
+    mode, named_by = os.environ.get("GALAXIA_AGENT_API", "").strip(), "GALAXIA_AGENT_API="
+    for i, arg in enumerate(rest):
+        name, eq, value = arg.partition("=")
+        if name == "--agents":
+            mode, named_by = (value if eq else (rest[i + 1] if i + 1 < len(rest) else "")), "--agents "
+    return ("", "") if mode in ("", "socket") else (mode, named_by)
+
+
 def foreground(home: Optional[str], given: List[str], rest: List[str]) -> int:
     """`galaxia start` run in this process's place, not under a supervisor (supervised.py's `foreground`: a test's
     server, --out, --routes): the Python server here, or the TypeScript platform on Node (--platform ts, or config.toml's
@@ -163,6 +174,10 @@ def foreground(home: Optional[str], given: List[str], rest: List[str]) -> int:
     if which == "python":
         from application_layer.server.__main__ import main as serve
         return serve(given + rest)
+    mode, named_by = _agents_inside(rest)
+    if mode:
+        return _error(f"{named_by}{mode}: the agent layer held inside the platform is the Python platform's alone "
+                      f"(`--platform python`); the TypeScript one reaches the agent service's socket")
     problem = supervised.ts_problem("--no-build" not in rest)
     if problem:
         return _error(problem)

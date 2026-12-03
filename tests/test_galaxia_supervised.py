@@ -142,8 +142,8 @@ class Supervised(unittest.TestCase):
         finally:
             client.close()
 
-    def start(self) -> None:
-        self.galaxia("start", "--port", str(self.port), "--no-open", "--no-build", "--no-first-run")
+    def start(self, *also: str) -> None:
+        self.galaxia("start", "--port", str(self.port), "--no-open", "--no-build", "--no-first-run", *also)
 
     def terminal(self) -> tuple:
         sid = self.http("POST", "/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": "claude"})["session_id"]
@@ -358,8 +358,8 @@ class PlatformChoiceTest(Supervised):
                      instance=types.SimpleNamespace(gatherer="g", id=instance, app="notepad"))
 
     def test_restart_switches_the_platform_and_back_its_agents_going_on(self):
-        self.start()
-        self.assertEqual(self.platform_now(), ("python", "default"))
+        self.start("--platform", "python")                             # (the Python one by name: the default is TS)
+        self.assertEqual(self.platform_now(), ("python", "--platform"))
         self.galaxia("apps", "install", os.path.join(ROOT, "tests", "apps", "notepad"), "--yes")
         instance = self.http("POST", "/api/apps/open", {"app": "notepad", "gatherer": "g", "folder": self.work})["id"]
         self.panel(instance).close()
@@ -418,6 +418,7 @@ class PlatformChoiceTest(Supervised):
 
     def test_out_on_either_platform(self):
         self.start()
+        self.assertEqual(self.platform_now(), ("ts", "default"))      # (step 15.11: the TypeScript one by default)
         for platform in ("python", "ts"):
             out = os.path.join(self.tmp, f"{platform}.html")
             got = self.galaxia("start", "--out", out, "--no-build", "--platform", platform)

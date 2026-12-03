@@ -52,10 +52,8 @@ jobs:
     # with the server under test the TypeScript platform's bundle (GALAXIA_TEST_SERVER; the conformance suite's
     # GALAXIA_TEST_PLATFORM=ts) -- the platform conformance suite (tests/platform_conformance/) and the harness's tests
     # that start a platform. Until the bundle is built (step 15.2) there is nothing to run, so the job says so and
-    # passes; until every part is ported (15.9) a part not yet there fails, so the job may fail without failing the
-    # run (continue-on-error), each part made required as it lands; 15.11 makes the whole leg required.
+    # passes. Required since the switch (step 15.11): the TypeScript platform is the one `galaxia start` runs.
     runs-on: ubuntu-latest
-    continue-on-error: true
     env:
       GALAXIA_TEST_PLATFORM: ts
     steps:
@@ -90,9 +88,9 @@ jobs:
 
   browser-platform-ts:
     # The browser tests on the TypeScript platform (their webServers' serve.py runs it as the home's web service:
-    # GALAXIA_TEST_SERVER), Chromium alone until the switch (15.11); as python-platform-ts, nothing until it is built.
+    # GALAXIA_TEST_SERVER), Chromium alone; as python-platform-ts, nothing until it is built. Required since the switch
+    # (step 15.11).
     runs-on: ubuntu-latest
-    continue-on-error: true
     defaults:
       run:
         working-directory: frontend/compositor

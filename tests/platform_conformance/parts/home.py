@@ -295,9 +295,14 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
     s.page("groups.place", {"group": "9", "to": "g"})
     s.page("groups.place", {"group": "10", "to": "g"})
 
+    # A group's actors in the order made: the agent layer lists them by their last activity, and two made a moment
+    # apart with none tie, broken by timing (the same through either platform, which passes the order on).
+    made_order = {sid: i for i, sid in enumerate(sid for group in ("g", "10", "9") for sid in made[group])}
+
     def keyed_fields(home):                     # (the home's objects keyed by group, and its groups and actors)
         return _ordered({**{k: v for k, v in (home or {}).items() if k in _KEYED},
-                         "gatherers": [[g.get("name"), [a.get("channel") for a in g.get("agents") or []]]
+                         "gatherers": [[g.get("name"), sorted((a.get("channel") for a in g.get("agents") or []),
+                                                              key=lambda c: made_order.get(c, len(made_order)))]
                                        for g in (home or {}).get("gatherers") or []]})
     s.saw("/api/home", keyed_fields(s.d.get("/api/home")))
     with s._page() as page:

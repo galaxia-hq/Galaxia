@@ -86,7 +86,9 @@ class OnAHomeTest(HomeBase):
     def test_a_platform_started_is_found_asked_through_ag_and_stopped(self):
         port = free_port()
         proc = subprocess.Popen([sys.executable, "-m", "galaxia.cli.platform", "start", "--port", str(port),
-                                 "--no-open", "--no-build", "--no-first-run"], cwd=self.tmp.name,
+                                 "--no-open", "--no-build", "--no-first-run",
+                                 "--platform", "python"],  # (GALAXIA_AGENT_API=in-process: the Python one's alone)
+                                cwd=self.tmp.name,
                                 env={**os.environ, "PYTHONPATH": ROOT, **self.extra}, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.addCleanup(lambda: proc.poll() is None and (proc.terminate(), proc.wait(30)))

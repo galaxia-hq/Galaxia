@@ -8753,6 +8753,21 @@ python`.
   part, once in a run of every module touched here (then 9 runs clean) -- their causes not found; the in-process
   modules sorted in 15.0 still run against the Python server.
 
+**As built (15.11)** (the switch, on the user's word, 2026-12-03): `DEFAULT_PLATFORM = "ts"` (galaxia/cli/supervised.py):
+`galaxia start`, and a web service whose labels name no `--platform` at its next `galaxia restart --web`, run the
+TypeScript platform; `--platform python` or `[platform] server = "python"` the Python one, kept a release (15.12). The
+CI legs python-platform-ts and browser-platform-ts required (no `continue-on-error`); the Python job and the harness's
+server as they were (the Python one unless GALAXIA_TEST_SERVER names another). A server run in the foreground whose
+agent layer is to be held inside it (GALAXIA_AGENT_API or `--agents` in-process or loopback: a test's) is the Python
+one's alone: on the TypeScript platform it is refused at once, with why (galaxia/cli/platform.py `_agents_inside`; it
+waited a minute for an agent service none would start); test_galaxia_command names `--platform python` for it, the
+switch test starts on Python by name and test_out_on_either_platform finds the TypeScript one by default. A
+conformance scenario of 15.10 (groups named as numbers) compared a group's actors as listed, which the agent layer
+orders by last activity, two made a moment apart with none tying broken by timing: it compares them in the order made
+(the recording unchanged). The update scripts outside the repository (update-platform.sh, full-restart-22.sh) build
+with `node build.mjs`, check Node 22.13, pass `--platform` on and say which platform answers; update-platform.sh
+installs the workspace's packages again where pnpm-lock.yaml changed (step 15 added ws, yjs and the platform's).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

@@ -52,8 +52,9 @@ TS_PLATFORM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
                            "platform.mjs")
 #: The platforms the web service may run (module doc), by the names `--platform` and `[platform] server` take.
 PLATFORMS = ("python", "ts")
-#: The one `galaxia start` runs where nothing says which (step 15.11 makes it "ts").
-DEFAULT_PLATFORM = "python"
+#: The one `galaxia start` runs where nothing says which: the TypeScript platform since step 15.11 (the Python one,
+#: kept a release, by `--platform python` or `[platform] server = "python"`).
+DEFAULT_PLATFORM = "ts"
 #: The oldest Node the TypeScript platform runs on: node:sqlite with no flag (DESIGN.md, "Step 15", choice 11).
 NODE_LEAST = (22, 13)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
