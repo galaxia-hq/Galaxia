@@ -11,6 +11,7 @@
 //                                                             party), or null
 import { TYPED, type TypedCall } from "./definition.ts";
 import { failure } from "./errors.ts";
+import { CAPABILITIES_DATA } from "./interface.gen.ts";
 import { pyType } from "./py.ts";
 
 /** An app's manifest, as far as the check reads it: app.toml's data, as its TOML parses. */
@@ -52,8 +53,12 @@ const has = (m: CheckedManifest, capability: string): boolean => {
   return Array.isArray(v) ? v.length > 0 : !!v;
 };
 const labelOf = (m: CheckedManifest): string => m.label || m.name;
-const asks = (m: CheckedManifest, capability: string): string =>
-  `${labelOf(m)} does not ask for capabilities.${capability}`;
+/** Why a call is refused for a capability the app does not ask: its words for the user (capabilities.json's `says`),
+ * and its name (capabilities.py's `_asks`). */
+const asks = (m: CheckedManifest, capability: string): string => {
+  const known = (CAPABILITIES_DATA.capabilities as Readonly<Record<string, { says?: string }>>)[capability];
+  return `${labelOf(m)} does not ask for ${known?.says ?? capability} (capabilities.${capability})`;
+};
 const reads = (m: CheckedManifest): readonly unknown[] => {
   const v = m.capabilities ? m.capabilities.reads : undefined;
   return Array.isArray(v) ? v : [];

@@ -56,6 +56,7 @@ import { Messenger, OwnAgentsTable } from "./own_agents.ts";
 import { AppProcess, environment, Log } from "./process.ts";
 import { servedAs, servedFile } from "./served.ts";
 import { Settings } from "./settings.ts";
+import { peerAnswer } from "./streamed.ts";
 import { Tools } from "./tools.ts";
 import { Writer } from "./writes.ts";
 import { format, kindOfError } from "./words.ts";
@@ -262,7 +263,8 @@ export class Apps implements Host {
 
   /** A call the app's backend made, served (calls.py's `serve` by way of ProcessApp's `_serve`): its seat, as the
    * shared files know an editor, the backend's connection's -- each instance a seat of it. Its refusal a failure of
-   * its kind. */
+   * its kind; a stream's answer the protocol's stream (@galaxia/protocol's Streamed, which its Peer sends item by
+   * item), an item's refusal its failure of its kind. */
   private async served(
     name: string,
     call: string,
@@ -272,11 +274,12 @@ export class Apps implements Host {
   ): Promise<unknown> {
     const control = new AbortController();
     void cancelled.then(() => control.abort("cancelled"));
+    const failure = (err: unknown) =>
+      err instanceof AppError ? Object.assign(new Error(err.message), { kind: kindOfError(err) }) : err;
     try {
-      return await this.o.serve(name, call, args, `app:${name}:${serial}`, control.signal);
+      return peerAnswer(await this.o.serve(name, call, args, `app:${name}:${serial}`, control.signal), failure);
     } catch (err) {
-      if (err instanceof AppError) throw Object.assign(new Error(err.message), { kind: kindOfError(err) });
-      throw err;
+      throw failure(err);
     }
   }
 

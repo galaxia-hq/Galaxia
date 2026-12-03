@@ -7,7 +7,7 @@
 // "not_found" (404): nothing there, or not a file. Its media type the app's, else guessed from its name.
 import fs from "node:fs";
 import path from "node:path";
-import { strRepr, type Manifest } from "@galaxia/protocol";
+import { CAPABILITIES_DATA, strRepr, type Manifest } from "@galaxia/protocol";
 import { AppError } from "../protocols/gate.ts";
 import { typeGuessed } from "./types.ts";
 
@@ -54,7 +54,7 @@ export function servedFile(m: Manifest, named: unknown, folders: readonly (strin
       );
     if (!m.capabilities.docs)
       throw new AppError(
-        `${p}: served under a root of the shared files, and ${m.label} does not ask for capabilities.docs`,
+        `${p}: served under a root of the shared files, and ${m.label} does not ask for ${CAPABILITIES_DATA.capabilities.docs.says} (capabilities.docs)`,
         403,
       );
     allowed = [root];

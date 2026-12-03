@@ -58,7 +58,7 @@ describe("the capability check's vectors", () => {
 
   it("says why, in words", () => {
     const probe = { name: "probe", label: "Probe" };
-    assert.throws(() => check(probe, "notices.send", { title: "t" }), /Probe does not ask for capabilities.notify/);
+    assert.throws(() => check(probe, "notices.send", { title: "t" }), /Probe does not ask for .* \(capabilities\.notify\)/);
     assert.throws(() => check(probe, "agents.view", { channel: "c" }, [], "panel"), /system tier/);
   });
 

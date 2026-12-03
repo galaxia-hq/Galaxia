@@ -304,7 +304,7 @@ describe("the manifest's helpers", () => {
     assert.equal(installRefusal(checkedOf(corner), true), null);
     assert.equal(mayRead(checkedOf(corner), "tool_call"), true);
     assert.throws(() => check(checkedOf(corner), "notices.send", { title: "t" }), {
-      message: /does not ask for capabilities\.notify/,
+      message: /does not ask for .* \(capabilities\.notify\)/,
     });
   });
 });

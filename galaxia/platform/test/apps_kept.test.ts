@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { parseManifest as parsed, type Manifest } from "@galaxia/protocol";
+import { parseManifest as parsed, Streamed as PeerStreamed, type Manifest } from "@galaxia/protocol";
 import { parse as parseToml } from "smol-toml";
 import { callbacks } from "../src/apps/calls.ts";
 import { Contributions } from "../src/apps/contributions.ts";
@@ -15,8 +15,9 @@ import { Schedules } from "../src/apps/schedules.ts";
 import { servedFile } from "../src/apps/served.ts";
 import { allowed, chooseOnTask, Settings } from "../src/apps/settings.ts";
 import { Writer, type Write } from "../src/apps/writes.ts";
+import { peerAnswer } from "../src/apps/streamed.ts";
 import type { Instance } from "../src/protocols/apps.ts";
-import { AppError } from "../src/protocols/gate.ts";
+import { AppError, Streamed } from "../src/protocols/gate.ts";
 import { STATUS } from "../src/apps/process.ts";
 import { PANEL_HEADER } from "../src/apps/routes.ts";
 import { kindOfError } from "../src/apps/words.ts";
@@ -430,5 +431,34 @@ version = "1"
     await assert.rejects(start({ app: "scribe", group: "g", cwd: TMP, harness: "nope" }), refused("no harness nope"));
     assert.deepEqual(f.said, [`open scribe g ${TMP}`, 'start "nope"', "close g 1111222233334444"]);
     assert.equal(f.own.size, 0);
+  });
+});
+
+describe("a stream answered to an app's backend", () => {
+  it("is the protocol's stream: its items as they come, an item's failure its kind's, its cancel passed on", async () => {
+    let cancelled = false;
+    async function* items() {
+      yield 1;
+      yield 2;
+      throw new AppError("no such agent", 404);
+    }
+    const got = peerAnswer(new Streamed(items(), () => void (cancelled = true)), (err) =>
+      Object.assign(new Error((err as Error).message), { kind: kindOfError(err as AppError) }),
+    );
+    assert.ok(got instanceof PeerStreamed);
+    const seen: unknown[] = [];
+    await assert.rejects(
+      (async () => {
+        for await (const x of (got as PeerStreamed).items as AsyncIterable<unknown>) seen.push(x);
+      })(),
+      { message: "no such agent", kind: "not_found" },
+    );
+    assert.deepEqual(seen, [1, 2]);
+    (got as PeerStreamed).cancel?.();
+    assert.ok(cancelled);
+    assert.deepEqual(
+      peerAnswer({ a: 1 }, (e) => e),
+      { a: 1 },
+    );
   });
 });
