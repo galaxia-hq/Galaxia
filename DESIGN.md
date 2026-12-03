@@ -7909,6 +7909,68 @@ concurrency and the processes' life (a backend ending mid-call, a panel's hang-u
     `application_layer.testing` -- *recommended*. Or the SDK at the top (`sdk/`, beside `frontend/`), plainer as a
     package of its own; or no forwarder, the nine app repositories changed the same day.
 
+##### As built (15.1)
+
+What leaves the platform, out, on the Python server -- landed 2026-12-03 in four pieces, beside 15.0. Live with
+`galaxia restart --web` and a reload (below).
+
+- **`restart.py`** (an unsupervised platform stopped and started) is the command's: `galaxia/cli/restart.py`, its
+  worker `python -m galaxia.cli.restart --worker`; `galaxia restart` and `stop` call it as before.
+- **The build is `build.mjs`** at the workspace's root, Node's own modules alone: pnpm found (corepack, a pnpm of one's
+  own, npx), the workspace installed and the kit, the page and the shipped apps' panels and backends built, one build
+  at a time, a failed step told with its output -- `node build.mjs [--if-needed]` by hand, `--check` (what is wrong, a
+  line) and `--ensure` (as a platform starts), exit 2 where there are no tools; its own tests `build.test.mjs` (`pnpm
+  test:build`, in CI). Its outputs are the same 90 files, the same bytes, as page_build.py's build of the same tree.
+  `application_layer/server/page_build.py` stays as the Python server's way to it until 15.12: where the outputs are,
+  the cheap check of what is wrong as a platform starts (build.mjs's rules kept in Python too, tests/test_page_build.py
+  holding the two the same, so a start runs no process when nothing is to build: a `--check` through Node costs
+  ~55 ms where Python's takes 3), the build run through Node, and `python -m application_layer.server.page_build`
+  forwarding to `node build.mjs` for a release (the update scripts outside the repository run either).
+- **The page's assets are the front end's**, and the page's build puts them beside the page, where the platform serves
+  them (static/): the vendored scripts in `frontend/packages/vendor` (@galaxia/vendor; into static/vendor/ by the
+  compositor's `besideThePage`, and Chat's panel's dist/vendor/ as before); the avatars' pictures and hello.toml, with
+  the scripts that draw them and the mark (`art/`, Python, run by hand: tests/test_layers.py's top level allows
+  frontend/ for them), in @galaxia/ui (`frontend/packages/ui/avatars`, `art`; into static/avatars/); the icons and the
+  PWA manifest -- now a file, the bytes the route made -- in the compositor's `public/`; Chat's example view in
+  `apps/chat/examples/`. avatars.py, server.py and api/page.py read static/; a file not built answers 404. All 282
+  asset URLs (the page with its scripts inside it, /vendor, /icons, the manifest, each avatar and its bare form, and
+  the refusals) answer the same status, type, cache, CSP and bytes. (An edited hello.toml now shows once the page is
+  built again.)
+- **`@galaxia/turns`** (`frontend/packages/turns`): Chat's backend's `view/` moved whole -- an agent's view, a turn's
+  files and commands, what it did to a file, kept from a cursor and on disk (keep.ts's Chats) -- with AgentAPI's
+  generated types (agent_api.json's `generated.typescript` now names it) and their tests (work, esc); it imports no
+  SDK: Chats reads through an `Agents` of the system tier's shape, which `system.of(galaxia).agents` is. Chat's backend
+  imports it; tests/chat_backend.py runs its driver.
+- **The Monitor's backend** (`apps/monitor/backend`, on @galaxia/app and @galaxia/turns, built with the page into
+  dist/backend.mjs): `POST cards {actors}` -> {actors}, each card monitor.py's `actor` ported key for key (cards.ts:
+  texts counted and cut in code points, Python's whitespace and truth), 120 at most, 6 read at once, one actor's error
+  its own card's; its Chats keeps what it read in the Monitor's data folder (`chats/`). Its manifest has the backend
+  and the `chat` capability (agents.events, event_body, watch_events, now); its panel asks `galaxia.request("cards")`.
+  It starts with the platform, as Chat's does (server.py's STARTED_WITH), so the first open after a restart waits for no
+  process. **`home.monitor` and `monitor.py` are gone**: the definition, the kit's and both SDKs' generated calls, the
+  shell's handler; chat_turns.py keeps `changes` for docs.changes (the TypeScript platform's `docs/` takes
+  @galaxia/turns in 15.7). tests/test_platform_monitor.py is tests/test_app_monitor.py: recorded turns through
+  @galaxia/turns' driver, then cards.ts's card in Node.
+- **Checked**: on clones of a copy of the user's home, the cards of every one of its 547 agents (529 with a turn, 18
+  none) made by each tree of the same turns -- the old monitor.py over the old view/, the new cards.ts over
+  @galaxia/turns (each turn's files and commands read by @galaxia/turns' driver, its pages by the agent layer's
+  events.py) -- the same, every one; a sample of 6 through the real backends (home.monitor asking Chat's backend; the
+  Monitor's backend's `cards`, one actor a request), cold and warm, the same (in that in-process platform, whose every
+  home read takes 15-60 s on this home, 292 s cold against 450, 0.29 s warm against 0.38); Chat's views of 10 sessions
+  (the 4 longest, 6 at random) made by the old view/ and by @galaxia/turns, the same as Chat's tests compare views and
+  as JSON. The conformance suite: the Monitor's listing (its backend's command, `chat`) and the page's hello without
+  home.monitor recorded again in front, gate, apps, places and home (the rest as recorded; gate's
+  `an_instance_of_another_app` differs on main as it does here, left as it was). The Playwright specs of the Monitor
+  and Chat in Chromium (list, frames-kept, frames-never-moved, slots-later, chat*, turns, views, mini-history, panes,
+  terminal, page-reads, snapshot: 80 passed). No slower: monitor_speed (its list now the Sidebar's frame), main against
+  this, 15 rounds in Chrome, medians -- opened 31.1 / 31.2 ms, its cards read and drawn 214.4 / 212.8, a card picked
+  10.9 / 11.8, opened again 31.8 / 30.9 (an update arriving, a frame either way between runs). The backends' and
+  @galaxia/turns' own tests, the Monitor's panel's, typecheck, lint, format, the kit's and Node SDK's generated calls,
+  test_layers, the touched Python modules (399 tests).
+- **Live**: `galaxia restart --web` (the platform starts the Monitor's backend; the page's build runs first, after a
+  pull) and a reload of the page and the desktop window. The update scripts' build step may stay as it is (the old
+  command forwards) or run `node build.mjs` where the checkout has it (the diff in the step's hand-back).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
