@@ -1,7 +1,8 @@
 """What a machine is sent so that it needs only Python 3 (DESIGN.md, "Step 23", 5): the bundle -- the supervisor, its
-terminal library (galaxia/utils/terminal/ptys.py) and the link's far end (galaxia/core/link/: channels.py, attach.py),
-each at its own path under an empty package of each folder -- and the loader that writes it there and runs the far
-end (loader.py). Standard library and galaxia.core alone.
+terminal library (galaxia/utils/terminal/ptys.py), the link's far end (galaxia/core/link/: channels.py, attach.py) and
+the supervisor's Python client (galaxia/core/clients/supervisor.py: for what runs there, the executor app), each at its
+own path under an empty package of each folder -- and the loader that writes it there and runs the far end
+(loader.py). Standard library and galaxia.core alone.
 
     FILES                    the bundle's files, by their paths from the checkout's root
     files() / version()      the bundle's (path, bytes), and its version: a hash of them (another is replaced)
@@ -27,8 +28,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 LOADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "loader.py")
 FILES = ("galaxia/utils/terminal/ptys.py", "galaxia/core/supervisor/supervisor.py", "galaxia/core/link/channels.py",
-         "galaxia/core/link/attach.py")
-PACKAGES = ("galaxia", "galaxia/utils", "galaxia/utils/terminal", "galaxia/core", "galaxia/core/link")
+         "galaxia/core/link/attach.py", "galaxia/core/clients/supervisor.py")
+PACKAGES = ("galaxia", "galaxia/utils", "galaxia/utils/terminal", "galaxia/core", "galaxia/core/link",
+            "galaxia/core/clients")
 PYTHON_FLAGS = ("-I", "-S", "-q", "-i")
 START_WAIT = 60.0               # how long a machine has to answer, from its reach's start to its far end's hello
 MOST_NOISE = 64 * 1024          # what a machine may print before the loader's first answer (a shell's greeting)

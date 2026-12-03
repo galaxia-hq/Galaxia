@@ -163,6 +163,23 @@ class StandInTest(Home):
             self.assertEqual(socket_there, json.load(fh)["socket"])
         self.assertNotIn("where", [p["name"] for p in self.client.list()])      # not the home's
 
+    def test_what_runs_there_uses_the_supervisor_s_client_from_the_bundle(self):
+        folder = os.path.join(self.there, "bundle", bundle.version())
+        code = ("import json, sys\nsys.path.insert(0, sys.argv[1])\nfrom galaxia.core.clients import supervisor as sv\n"
+                "sock, token = sv.supervised()\nc = sv.Client(sock, token)\n"
+                "c.start({'name': 'mine', 'argv': ['sleep', '30'], 'env': {}})\n"
+                "print(json.dumps({'file': sv.__file__, 'seen': [p['name'] for p in c.list()],\n"
+                "                  'galaxia': sorted(m for m in sys.modules if m.startswith('galaxia'))}), flush=True)\n"
+                "import time; time.sleep(30)")
+        self.vm.start({"name": "client", "argv": [PY, "-I", "-S", "-c", code, folder], "env": ENV,
+                       "output": "ring", "client": True})
+        out, _ = self.read_until(self.vm, "client", b"}")
+        said = json.loads(out)
+        self.assertTrue(said["file"].startswith(folder), said["file"])
+        self.assertEqual(said["seen"], ["mine"])
+        self.assertEqual(said["galaxia"], ["galaxia", "galaxia.core", "galaxia.core.clients",
+                                           "galaxia.core.clients.supervisor"])
+
     def test_a_stream_carries_a_process_s_stdio_both_ways(self):
         self.vm.start({"name": "cat", "argv": ["cat"], "env": ENV, "output": "stream"})
         s = self.vm.stream("cat")

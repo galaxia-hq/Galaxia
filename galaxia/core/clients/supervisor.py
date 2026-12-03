@@ -1,6 +1,10 @@
 """The supervisor's Python client (its protocol: galaxia/core/supervisor/supervisor.py's module doc), and how a home's
-supervisor is found and started. Standard library only.
+supervisor is found and started. Standard library only, and nothing else of Galaxia: another machine has it in its
+bundle (galaxia/core/machines/bundle.py), beside the supervisor, for what runs there (the executor app) -- so the home's
+paths it needs are computed here as the supervisor computes them (`socket_path`: core's home.py's rule, the
+supervisor's socket's), or taken from GALAXIA_SUPERVISOR where a supervised process is told it.
 
+    socket_path(home)          the supervisor's socket: run/supervisor.sock, or a temporary file where that is too long
     running(home)              the pid of the home's supervisor, if one runs (it holds run/supervisor.lock)
     start(home, ...)           one started for the home, detached (a session of its own), its log in logs/; waited for
                                until it listens
@@ -24,17 +28,18 @@ supervisor is found and started. Standard library only.
 """
 
 import fcntl
+import hashlib
 import itertools
 import json
 import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from galaxia.core import home as homes
 
 SUPERVISOR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),      # galaxia/core/
                           "supervisor", "supervisor.py")
@@ -43,7 +48,30 @@ CALL_WAIT = 30.0                # how long a request waits for its answer (an `o
 LOG = "supervisor.log"          # in the home's logs/
 OWN = ("GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUPERVISOR_PID")
 
+RUN, SOCKET, TOKEN, PID, LOCK = "run", "supervisor.sock", "supervisor.token", "supervisor.pid", "supervisor.lock"
+SOCKET_MAX = 104                # sun_path's size on macOS (Linux: 108), its NUL among them
+
 _current: Optional["Client"] = None
+
+
+def socket_path(home: str) -> str:
+    """The home's supervisor's socket: run/supervisor.sock, or -- where that path is too long for a socket -- a file in
+    the temporary folder named by a hash of the home's real path (the supervisor's own `socket_path`, and core's
+    home.py's rule)."""
+    sock, real = os.path.join(home, RUN, SOCKET), os.path.realpath(home)
+    if len(os.fsencode(os.path.join(real, RUN, SOCKET))) >= SOCKET_MAX:
+        key = hashlib.sha256(os.fsencode(real)).hexdigest()[:16]
+        return os.path.join(tempfile.gettempdir(), f"galaxia-{key}-supervisor.sock")
+    if len(os.fsencode(sock)) >= SOCKET_MAX:
+        return os.path.join(real, RUN, SOCKET)
+    return sock
+
+
+def _run(home: str, make: bool = False) -> str:
+    path = os.path.join(home, RUN)
+    if make:
+        os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
 
 
 def use(client: Optional["Client"]) -> None:
@@ -71,7 +99,7 @@ class Gone(Refused):
 
 def running(home: str) -> Optional[int]:
     """The pid of the home's supervisor, if one runs: one holds its lock (its pid file says which); else None."""
-    lock = os.path.join(homes.run(home), "supervisor.lock")
+    lock = os.path.join(_run(home), LOCK)
     try:
         fd = os.open(lock, os.O_RDONLY)
     except OSError:
@@ -87,7 +115,7 @@ def running(home: str) -> Optional[int]:
     finally:
         os.close(fd)
     try:
-        with open(homes.supervisor_pid(home), encoding="utf-8") as fh:
+        with open(os.path.join(_run(home), PID), encoding="utf-8") as fh:
             return int(json.load(fh)["pid"])
     except (OSError, ValueError, KeyError, TypeError):
         return -1                                    # held, its pid not written yet
@@ -100,9 +128,9 @@ def start(home: str, watch_stdin: bool = False, env: Optional[Dict[str, str]] = 
     returned process's: it ends once that closes (the starter gone: a test's); with `owner_token_file`, its owner's
     token that file's. RuntimeError where it does not start."""
     home = os.path.abspath(home)
-    log = log or os.path.join(homes.logs(home), LOG)
+    log = log or os.path.join(home, "logs", LOG)
     os.makedirs(os.path.dirname(log), exist_ok=True)
-    homes.run(home, make=True)
+    _run(home, make=True)
     with open(log, "ab") as out:
         proc = subprocess.Popen([sys.executable, "-I", "-S", SUPERVISOR, "--home", home]
                                 + (["--watch-stdin"] if watch_stdin else [])
@@ -116,7 +144,7 @@ def start(home: str, watch_stdin: bool = False, env: Optional[Dict[str, str]] = 
             if proc.returncode == 3 and running(home):
                 return proc                          # another started meanwhile: that one serves
             raise RuntimeError(f"the supervisor ended ({proc.returncode}) before it listened; see {log}")
-        if running(home) == proc.pid and os.path.exists(homes.supervisor_socket(home)):
+        if running(home) == proc.pid and os.path.exists(socket_path(home)):
             return proc
         time.sleep(0.02)
     raise RuntimeError(f"the supervisor did not listen in {START_WAIT:g} s; see {log}")
@@ -132,11 +160,11 @@ def connect(home: str, token: Optional[str] = None) -> "Client":
     """A client of the home's supervisor, as the owner: `token`, else its token file's. Gone where none runs."""
     if token is None:
         try:
-            with open(homes.supervisor_token(home), encoding="utf-8") as fh:
+            with open(os.path.join(_run(home), TOKEN), encoding="utf-8") as fh:
                 token = fh.read().strip()
         except OSError as exc:
             raise Gone(f"no supervisor runs for {home} ({exc})") from None
-    return Client(homes.supervisor_socket(home), token)
+    return Client(socket_path(home), token)
 
 
 def _hello_args(token: str, acting: Optional[str], may_connect: bool) -> Dict[str, Any]:

@@ -511,6 +511,8 @@ SERVICES = os.path.join("galaxia", "core", "services")
 #: The link to another machine (step 23), and the loader a machine is sent first: run there by a Python with nothing else
 LINK = os.path.join("galaxia", "core", "link")
 LOADER = os.path.join("galaxia", "core", "machines", "loader.py")
+#: The supervisor's Python client: in the bundle too, for what runs on another machine
+CLIENT = os.path.join("galaxia", "core", "clients", "supervisor.py")
 #: A module left at a utility's old place, for the processes started before it moved, which import it lazily (a module
 #: path an agent's launch settings name would be one too): the module it forwards to. Nothing in the tree imports one;
 #: each is deleted once the live platform has restarted what imports it (the entry's note).
@@ -820,6 +822,16 @@ class UtilsTest(unittest.TestCase):
         far = {f"galaxia/core/link/{m.rsplit('.', 1)[1]}.py"
                for m in _imported(os.path.join(ROOT, LINK, "attach.py")) if m.startswith(own + ".")}
         self.assertLessEqual(far | {"galaxia/core/link/attach.py"}, set(bundle.FILES))
+
+    def test_the_supervisor_s_client_imports_the_standard_library_alone(self):
+        """galaxia/core/clients/supervisor.py (step 23): carried in a machine's bundle beside the supervisor, for what
+        runs there -- nothing of Galaxia, the home's paths it needs its own (the supervisor's rule)."""
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        found = {m for m in _imported_relative_too(os.path.join(ROOT, CLIENT)) if _top(m) not in stdlib}
+        self.assertEqual(found, set())
+        from galaxia.core.machines import bundle
+        self.assertIn(CLIENT.replace(os.sep, "/"), bundle.FILES)
 
     def test_core_s_services_import_of_galaxia_only_core_and_the_utilities(self):
         """galaxia/core/services (step 22.1): what runs every layer's processes knows none of them."""

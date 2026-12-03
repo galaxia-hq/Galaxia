@@ -681,6 +681,17 @@ class OwnerTokenTest(unittest.TestCase):
 
 
 class ClientTest(unittest.TestCase):
+    def test_its_socket_is_where_the_home_s_rule_puts_it(self):
+        """The client stands alone (step 23): its socket's path the supervisor's rule, core's home.py's, for a home of a
+        short path and of one too long for a socket."""
+        tmp = tempfile.mkdtemp(prefix="gx-sv-")
+        try:
+            for home in (os.path.join(tmp, "h"), os.path.join(tmp, "x" * 90, "h")):
+                os.makedirs(home)
+                self.assertEqual(sv.socket_path(home), homes.supervisor_socket(home))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_no_supervisor_is_gone_at_once(self):
         tmp = tempfile.mkdtemp(prefix="gx-sv-")
         try:
