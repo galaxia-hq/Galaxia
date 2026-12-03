@@ -8122,6 +8122,55 @@ nothing: no platform of anyone's runs it -- only a test names it (`GALAXIA_TEST_
   typecheck, lint (eslint covers galaxia/platform: its generated files' length and empty argument types let be),
   format (120 columns, its generated files ignored), test_layers, test_rpc_ts (8), test_page_build.
 
+##### As built (15.3)
+
+places/ and reader/, landed 2026-12-03 in two pieces (77a55b09, c01ef7b0, and this paragraph). Live with nothing: no
+platform of anyone's runs the bundle.
+
+- **reader/** (`saved.ts`, `seen.ts`, `hiding.ts`, `avatars.ts`, `rest.ts`, `reader.ts`): saved.py, seen.py, hiding.py,
+  avatars.py and saved.py's Rest, rule by rule (each module's docstring carried over as its comments) -- its four
+  tables as Python declares them; agents.save, home.seen, groups.hide; POST /api/saved and /api/seen;
+  `application.saved`, `save`, `unsave`. What it offers (`protocols/reader.ts`): the marks, the hidden, and an avatar
+  given to each actor of a home (`avatars(home)`, for home/ in 15.4). hello.toml is read with smol-toml.
+- **places/**: titles.py and coordinator_over.py (`titles.ts`), tasks.py, folders/ (`folders/`: kept, in_groups,
+  of_groups, tree, coordinators, groups, calls, actors and -- its listing and platform_ls -- `ls.ts`, manage, home's
+  `join`), task_links.py, access.py, app_policy.py (read only: the choice is written by apps/), and
+  application_side.py (`application.ts`: group_titles, give_title, tasks, marks, place, placed, groups_changed,
+  agent_discarded, and -- so that `galaxia actors` and a move work before apps/ -- runs_apps, apps, app_instances,
+  app_agents; start_app_agent is apps/'). Deviation: `marks` is places/' (the folders' paths), not reader/'s.
+  groups.*, folders.*, tasks.*; POST /api/folders, /api/gatherer-folders, /api/tasks, /api/actors/<op>,
+  /api/groups/manage. What it offers (`protocols/places.ts`): the folders' join for the home, the changes' counts, a
+  coordinator agent started (agents.coordinator, 15.6), platform_ls (15.8).
+- **The instances** (`instances.ts`, `open.ts`): app_host.py's instances, attachments and their records -- read back
+  once a group from AgentAPI's `app_events`, the home's own in galaxia.db's `home_instances` -- the instance key per
+  folder, checkout or repository (git's answer read from the checkout's own files, `.git` and `commondir`: a part
+  starts no process), an instance taken over by an app that replaces another; the routes /api/apps/open, close, rename,
+  attach, detach; apps.open, close, rename, sleep, agents.attached, attach, detach, instances.list, close; the gate's
+  instance lookups (synchronous: an instance of a group not read yet is not found by an app's call). What runs for an
+  instance and what is written of it are apps/' (`AppsHost`, the shape of 15.5's Host; main.ts hands it with
+  `places.useApps`; `appPlaces()` is what apps/ asks back): until then `no_apps.ts` -- an app with a backend opened
+  "not here yet", nothing written. apps.start stays "not here yet" (an app's own agent: apps/').
+- **Shared**: shared/store.ts does what the agent layer tells of to every declared table (`moveActors`, `mergeGroup`,
+  `discardActor`, in `told`'s transaction: each table as its owner's declaration says); shared/habits.ts keeps
+  Python's habits (its whitespace, `repr`, `int()`, code point order, `splitlines`, datetime's isoformat with
+  microseconds); places/lock.ts an async lock where the Python held one across an AgentAPI call (a change of the
+  folders made whole, a coordinator agent's start, the scopes followed); a group's read's follow-up (task_links'
+  `onLoad`) reads it again at once (an AsyncLocalStorage), as the Python's re-entrant read did.
+- **Checked**: galaxia.db's 33 schema entries the same text both sides and `user_version` 1 (made by Python, made by
+  TypeScript). The conformance suite, 4 scenarios added to places, recorded from the Python server (a folder closed and
+  reopened; an actor's `galaxia actors` folder operations; a task's actors moved to another group together, the task
+  with them; a folder made a group and merged back, given a group of its own and made a folder again, an actor on its
+  own and back -- the risk of this phase, a change of groups across the parts' records, but for instances): places 11
+  scenarios, reader 4, front, gate and link -- 0 differences on the TypeScript platform, none of its "not here yet"
+  places/' or reader/'s; the same against the Python server. An instance's flows need apps/ to run the test apps'
+  backends (every test app has one): their scenario (an_instance_s_place) answers "not here yet (apps/)" until 15.5,
+  and the unit tests (test/places.test.ts, 9) hold them on a fake apps/: opened per folder, named, attached into a
+  task, detached, moved, closed, read back from the records once, the home's own kept, refusals; the store's moves,
+  merges and discards across the parts' rows; scopes; avatars; Python's habits. typecheck, lint, format, the import
+  rules. Left: the in-process modules sorted places/reader (test_platform_folders, _gatherer_folders, _groups, _scopes,
+  _tasks, _app_policy, _avatars, test_local_api_organization) still run in-process against the Python server: their
+  rules the scenarios above and the unit tests carry in part, not moved whole.
+
 ##### As built (15.9)
 
 The installer, writing -- landed 2026-12-03 in four pieces (0aaebf6a, e613df71, 98b1234a, 3ac67860, and this
