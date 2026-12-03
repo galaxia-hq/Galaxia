@@ -16,7 +16,9 @@ GUESS_SPAN = 600.0          # seconds: how far apart another actor's change, its
 
 def writers(found: Dict[str, List[Dict[str, Any]]], prefixes: List[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
     """The actors that changed each file under one of `prefixes` (folders, each ending "/") since `since`, by the file's
-    path from its folder: [{gatherer, channel, at, how}], each actor's latest change, the latest first."""
+    path from its folder, in the paths' order (a file under folders one inside another is listed by its path from each:
+    the same answer in every process, whatever order the folders came in): [{gatherer, channel, at, how}], each actor's
+    latest change, the latest first."""
     out: Dict[str, Dict[tuple, dict]] = {}
     for path, changes in found.items():
         for c in changes:
@@ -28,7 +30,7 @@ def writers(found: Dict[str, List[Dict[str, Any]]], prefixes: List[str], since: 
                     kept = out.setdefault(path[len(prefix):], {})
                     if key not in kept or c["at"] > kept[key]["at"]:
                         kept[key] = {"gatherer": c["gatherer"], "channel": c["channel"], "at": c["at"], "how": c["how"]}
-    return {rel: sorted(by.values(), key=lambda w: -w["at"]) for rel, by in out.items()}
+    return {rel: sorted(by.values(), key=lambda w: -w["at"]) for rel, by in sorted(out.items())}
 
 
 def touched_lines(detail: Any) -> Tuple[FrozenSet[str], FrozenSet[str]]:

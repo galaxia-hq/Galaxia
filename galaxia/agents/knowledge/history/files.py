@@ -84,8 +84,9 @@ def writers(directories: List[str], since: float) -> Dict[str, List[Dict[str, An
     `_touches`, copied there once). Read newest first, by the events' type, and only back to GUESS_SPAN before
     `since`: the events are in the order they came (copied ones, in theirs, before any that came after). Who of them
     is listed is the library's rule (galaxia/utils/files/who.py): a change no call of the actor's names, left out when
-    another actor's call that names the file made it."""
-    prefixes = [d.rstrip("/") + "/" for d in set(directories)]
+    another actor's call that names the file made it. By the paths' order, the same in every process (`who.writers`);
+    the folders read in theirs, not as a set's hashing has them."""
+    prefixes = sorted({d.rstrip("/") + "/" for d in directories})
     found: Dict[str, List[Dict[str, Any]]] = {}     # by path: its changes
     names = store_groups.group_names()
     for group in names[:1] if paths.merged() else names:        # the home's one database: read once

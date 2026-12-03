@@ -2,6 +2,7 @@
 (ag's paths.merged), and a gatherer is a group of its channels -- those whose latest `group` record names it. The
 platform lists each gatherer's actors as those of its group."""
 import os
+import subprocess
 import sys
 import json
 from joined import joined  # noqa: E402
@@ -184,6 +185,24 @@ class MergedHomeTest(unittest.TestCase):
         from galaxia.utils.files import who                                       # the rule is the library's
         with unittest.mock.patch.object(who, "GUESS_SPAN", -1.0):               # too far apart: each its own
             self.assertEqual(writers()["x.py"], ["c1", "c2", "c3"])
+
+    def test_the_writers_of_folders_one_inside_another_come_in_one_order_in_every_process(self):
+        """A file under several of the folders asked is listed by its path from each: by path, whatever order a
+        process's string hashing would give the folders -- the same answer, byte for byte, under two hash seeds."""
+        for i, (gatherer, channel, path) in enumerate((("a", "c1", "/w/sub/deep/a.py"), ("b", "c2", "/w/sub/b.py"),
+                                                       ("a", "c3", "/w/c.py"))):
+            insert(self.m, gatherer, ch(channel), [{"type": "file_touched", "id": f"touch:{i}",
+                                                    "payload": {"path": path, "how": "modified"}}])
+        folders = ["/w/sub/deep", "/w", "/w/sub", "/w/"]
+        script = ("import json, sys\nfrom galaxia.agents.knowledge.history import files\n"
+                  "sys.stdout.write(json.dumps(files.writers(json.loads(sys.argv[1]), 0)))\n")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GALAXIA_")}
+        env.update(GALAXIA_HOME=self.tmp.name, PYTHONPATH=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        answers = [subprocess.run([sys.executable, "-c", script, json.dumps(folders)], env={**env, "PYTHONHASHSEED": seed},
+                                  capture_output=True, check=True).stdout for seed in ("1", "2")]
+        self.assertEqual(answers[0], answers[1])
+        self.assertEqual(list(json.loads(answers[0])), ["a.py", "b.py", "c.py", "deep/a.py", "sub/b.py",
+                                                        "sub/deep/a.py"])
 
 class MergedAppsTest(MergedHomeTest):
     """Apps in the home's one database: a gatherer's are the instances opened in it."""
