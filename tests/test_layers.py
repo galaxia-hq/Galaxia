@@ -738,6 +738,10 @@ FILE_RECORDS_NAMED_IN = ("galaxia/agents/knowledge/", "galaxia/agents/log.py", "
                          "galaxia/agents/execution/harnesses/records.py",
                          "galaxia/agents/service/listing.py")     # (an actor's latest turn's files: `actors show`)
 AGENT_LAYER_PACKAGES = (os.path.join("galaxia", "agents"),)
+#: What a shipped app reaches of core, and why: the executor's commands are supervisor processes of its backend's own
+#: (DESIGN.md, "Step 23", 4: the capability `processes`), started through the supervisor's client -- standard library
+#: alone, as the executor runs on any machine with Python and a supervisor.
+SHIPPED_APPS_REACH = {("apps/executor/", "galaxia.core.clients.supervisor")}
 
 
 class AgentFilesTest(unittest.TestCase):
@@ -853,15 +857,18 @@ class UtilsTest(unittest.TestCase):
     def test_a_shipped_app_reaches_galaxia_only_through_its_sdk_and_the_utilities(self):
         """apps/ (a first party app's Python: File activity's context source, step 20): of Galaxia only the app SDK
         (galaxia_app, galaxia_interface) and the libraries of no layer (galaxia.utils) -- never core, the agent layer,
-        the platform or ag ("Apps and context_sources never reach core or the agent layer directly")."""
+        the platform or ag ("Apps and context_sources never reach core or the agent layer directly") -- but where
+        SHIPPED_APPS_REACH says."""
         found = set()
         for path in _files("apps"):
+            rel = os.path.relpath(path, ROOT)
             for module in _imported(path):
                 top = _top(module)
                 if (top in GALAXIA + AG and not (module == "galaxia.utils" or module.startswith("galaxia.utils.")
                                                  or module.startswith("application_layer.sdk")
-                                                 or module.startswith("application_layer.interface"))):
-                    found.add((os.path.relpath(path, ROOT), module))
+                                                 or module.startswith("application_layer.interface"))
+                        and not any(rel.startswith(where) and module == m for where, m in SHIPPED_APPS_REACH)):
+                    found.add((rel, module))
         self.assertEqual(found, set())
 
     def test_nothing_imports_a_forwarder(self):

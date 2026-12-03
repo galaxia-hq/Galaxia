@@ -1,0 +1,122 @@
+# The executor (DESIGN.md, "Step 23: agents' tools run by apps, on any machine", 4): the tools that touch a machine --
+# commands, files, search -- as an app's tools, run where its backend runs. An instance is a folder on that machine.
+# First party, shipped. Its backend is Python on the SDK (executor/: its package doc), so a machine needs nothing but
+# Python and the supervisor.
+#
+# NOT FOUND YET, by design. This file is app.pending.toml, not app.toml: the installer's finding (the platform's
+# installer/finding.ts, application_layer/installer/finding.py) reads <folder>/app.toml alone, so no home finds the
+# executor -- it is in no list of apps, no agent is offered its tools, nothing starts it -- until phase 23.4 wires it
+# in, renaming this file app.toml. Its tests read this file (tests/test_executor.py).
+#
+# What phase 23.4 adds here, with protocol 1.6 (today's manifest schema has neither, and a schema change regenerates
+# the platform's files, so they wait):
+#
+#   galaxia = "1.6"
+#   [executor]                 its role: it serves machine tools. Its tools are offered to no agent by name; only the
+#                              harnesses' translations (23.3) call them, routed by the platform to the executor of the
+#                              agent's task, else the agent's own Local one
+#   [capabilities]
+#   processes = true           supervisor processes of its own: the platform starts its backend through the
+#                              supervisor with `client: true` (GALAXIA_SUPERVISOR, GALAXIA_SUPERVISOR_TOKEN in its
+#                              environment), and it starts its commands as that client
+#   context = true             as today, and with 1.6 `file_touched` among what it may insert, into the calling
+#                              agent's channel (its records of what each call read and changed: executor/records.py)
+#   edits.check                (a call, not a key) the edit guard it asks before a write (records.guard)
+#   [placement]                where it can run: any machine with Python (its instance on the machine it serves)
+name = "executor"
+label = "Executor"
+version = "1"
+description = "runs agents' commands and file tools on its machine, in its folder"
+instances = "per-folder"
+access = "task"
+galaxia = "1.5"
+instructions = """The executor runs commands and reads, writes and searches files in its folder, on its machine. Paths
+outside its folder (and the temporary folder) are refused."""
+
+[backend]
+command = ["python", "-m", "executor.backend"]
+
+[capabilities]
+context = true
+
+[[events]]
+name = "executor.ran"
+properties = ["call"]
+description = "A command run: {id, command, cwd, code, seconds, background}, in the channel of the agent that ran it; `call` its tool call's id."
+
+# Every tool takes `call` too: the id of the agent's own tool call it serves, which its records name.
+
+[[tools]]
+name = "run"
+description = "Run a shell command (bash -lc) in the executor's folder: waited for up to `timeout` seconds, or left running in the background. Answers {id, output, code, seconds} once it ended; {id, output, next, running} while it runs on (read on with `output`)."
+input_schema = { type = "object", required = ["command"], properties = { command = { type = "string" }, cwd = { type = "string", description = "where it runs: the executor's folder by default" }, env = { type = "object", description = "variables over its environment (null: unset)" }, timeout = { type = "number", description = "seconds to wait for it: 120 by default, 600 at most" }, background = { type = "boolean", description = "return at once, leaving it running" }, stdin = { type = "boolean", description = "keep its input open for `input` (a background command's is, by default)" }, call = { type = "string" } } }
+
+[[tools]]
+name = "output"
+description = "What a command printed after byte `after`, waiting up to `wait` seconds for some. Answers {id, output, next, running, code?, cut?}: read on from `next`."
+input_schema = { type = "object", required = ["id"], properties = { id = { type = "string" }, after = { type = "integer" }, wait = { type = "number" }, call = { type = "string" } } }
+
+[[tools]]
+name = "input"
+description = "Write `text` to a command's input; `end` closes it after."
+input_schema = { type = "object", required = ["id"], properties = { id = { type = "string" }, text = { type = "string" }, end = { type = "boolean" }, call = { type = "string" } } }
+
+[[tools]]
+name = "stop"
+description = "Stop a command (its whole process group). Answers {id, code}."
+input_schema = { type = "object", required = ["id"], properties = { id = { type = "string" }, call = { type = "string" } } }
+
+[[tools]]
+name = "read"
+description = "Read a file, or `length` bytes of it from `offset`. Answers {path, size, mtime, sha256, offset, length, encoding, content}: content text (utf-8) or base64."
+input_schema = { type = "object", required = ["path"], properties = { path = { type = "string" }, offset = { type = "integer" }, length = { type = "integer" }, call = { type = "string" } } }
+
+[[tools]]
+name = "write"
+description = "Write a file whole, atomically; refused if it is no longer as `if_sha256` says (its sha256, or \"\" for no file there). Answers {path, size, mtime, sha256, created}."
+input_schema = { type = "object", required = ["path", "content"], properties = { path = { type = "string" }, content = { type = "string" }, encoding = { type = "string", enum = ["utf-8", "base64"] }, if_sha256 = { type = "string" }, call = { type = "string" } } }
+
+[[tools]]
+name = "replace"
+description = "Replace `old` with `new` in a file's text, where it is once (or everywhere, `all`), atomically; refused if the file is no longer as `if_sha256` says. Answers {path, replaced, size, mtime, sha256}."
+input_schema = { type = "object", required = ["path", "old", "new"], properties = { path = { type = "string" }, old = { type = "string" }, new = { type = "string" }, all = { type = "boolean" }, if_sha256 = { type = "string" }, call = { type = "string" } } }
+
+[[tools]]
+name = "list"
+description = "A folder's entries: {path, entries: [{name, type, size, mtime}]}."
+input_schema = { type = "object", properties = { path = { type = "string" }, call = { type = "string" } } }
+
+[[tools]]
+name = "stat"
+description = "What is at a path: {path, exists, type, size, mtime, mode, target?}."
+input_schema = { type = "object", required = ["path"], properties = { path = { type = "string" }, call = { type = "string" } } }
+
+[[tools]]
+name = "remove"
+description = "Remove a file, a link, an empty folder, or (recursive) a folder and everything in it."
+input_schema = { type = "object", required = ["path"], properties = { path = { type = "string" }, recursive = { type = "boolean" }, call = { type = "string" } } }
+
+[[tools]]
+name = "move"
+description = "Move (rename) a file or folder to `to`; refused onto something there unless `overwrite`."
+input_schema = { type = "object", required = ["path", "to"], properties = { path = { type = "string" }, to = { type = "string" }, overwrite = { type = "boolean" }, call = { type = "string" } } }
+
+[[tools]]
+name = "mkdir"
+description = "Make a folder, and its parents. Answers {path, created}."
+input_schema = { type = "object", required = ["path"], properties = { path = { type = "string" }, call = { type = "string" } } }
+
+[[tools]]
+name = "grep"
+description = "Lines matching a regular expression in the files under `path` (whose names match `glob`): {matches: [{path, line, text}]}, or the files alone (`files`)."
+input_schema = { type = "object", required = ["pattern"], properties = { pattern = { type = "string" }, path = { type = "string" }, glob = { type = "string" }, ignore_case = { type = "boolean" }, files = { type = "boolean" }, max = { type = "integer" }, call = { type = "string" } } }
+
+[[tools]]
+name = "glob"
+description = "The files under `path` whose path matches a pattern (`**/*.py`), newest first: {files}."
+input_schema = { type = "object", required = ["pattern"], properties = { pattern = { type = "string" }, path = { type = "string" }, max = { type = "integer" }, call = { type = "string" } } }
+
+[[tools]]
+name = "port"
+description = "A port of this machine, reachable from the home. Not yet."
+input_schema = { type = "object", required = ["port"], properties = { port = { type = "integer" }, call = { type = "string" } } }

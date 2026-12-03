@@ -1,0 +1,442 @@
+"""The executor (apps/executor/; DESIGN.md, "Step 23", 4): the machine tools as an app's tools. Its files -- atomic
+writes, sha256 preconditions, {size, mtime, sha256} -- its search, its folders (a path outside refused) and its records
+(file_touched in file activity's shape, executor.ran), on the fake Galaxia; its commands against a real supervisor on a
+scratch home, the backend its client: run in the foreground and the background, their output read back (after the
+backend restarts too: the command runs on in the supervisor), input, stop. And that no home finds it before phase
+23.4 wires it in."""
+
+import hashlib
+import os
+import shutil
+import signal
+import stat
+import sys
+import tempfile
+import time
+import tomllib
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "apps", "executor"))
+
+import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+from galaxia_app import GalaxiaError, Invalid, NotFound, Refused  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
+from galaxia_interface.manifest import Manifest, parse  # noqa: E402
+
+from galaxia.core.clients import supervisor as sv  # noqa: E402
+from executor import backend, commands, places, records, search  # noqa: E402
+
+FOLDER = os.path.join(ROOT, "apps", "executor")
+PENDING = "app.pending.toml"
+WAIT = 20.0
+
+
+def manifest() -> Manifest:
+    with open(os.path.join(FOLDER, PENDING), "rb") as fh:
+        return parse(tomllib.load(fh), FOLDER, PENDING)
+
+
+def allowing_file_touched():
+    """The platform's check as protocol 1.6 makes it for the executor (phase 23.4): `file_touched` among what it may
+    insert -- today's refuses it, as any app's type not its own."""
+    real = Manifest.may_insert
+    return mock.patch.object(Manifest, "may_insert", lambda self, t: t == "file_touched" or real(self, t))
+
+
+def no_supervisor():
+    raise Refused("no supervisor here")
+
+
+class Case(unittest.TestCase):
+    supervisor = staticmethod(no_supervisor)
+    environment = None
+    file_touched = True                    # the platform's check as protocol 1.6 makes it (allowing_file_touched)
+
+    def backend(self):
+        """A backend's setup function, its commands let go of at the test's end."""
+        def setup(g):
+            self.addCleanup(backend.setup(g, supervisor=self.supervisor, environment=self.environment).close)
+        return setup
+
+    def make(self, folder=None, args=None):
+        fake = FakeGalaxia(self.backend(), manifest=manifest())
+        self.addCleanup(fake.close)
+        inst = fake.open(folder=folder or self.folder, args=args)
+        fake.attach(inst, "c1")
+        return fake, inst
+
+    def setUp(self):
+        self.folder = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-folder-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-tmp-"))      # the temporary folder, as it sees it:
+        self.addCleanup(shutil.rmtree, self.tmp, True)                         # any other is outside its folders
+        patches = [mock.patch.object(places, "TEMPORARY", (self.tmp,))]
+        if self.file_touched:
+            patches.append(allowing_file_touched())
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def call(self, tool, args=None, caller="c1", inst=None, fake=None):
+        """The tool's answer (JSON), as agent `caller` calls it; its refusal raised."""
+        import json
+        got = (fake or self.fake).tool(inst or self.inst, tool, args or {}, caller)
+        self.assertFalse(got["isError"], got)
+        return json.loads(got["content"][0]["text"])
+
+    def touched(self, fake=None):
+        rows = [r for r in (fake or self.fake).rows if r["type"] == "file_touched"]
+        return [(r["payload"]["how"], r["payload"]["path"], r["payload"]["detail"], r["payload"]["call"]) for r in rows]
+
+    def ran(self, fake=None):
+        return [r["payload"] for r in (fake or self.fake).rows if r["type"] == "executor.ran"]
+
+
+class FilesTest(Case):
+    def setUp(self):
+        super().setUp()
+        self.fake, self.inst = self.make()
+
+    def test_write_read_replace_atomically_and_on_their_preconditions(self):
+        path = os.path.join(self.folder, "a.txt")
+        got = self.call("write", {"path": path, "content": "one\ntwo\n", "if_sha256": "", "call": "t1"})
+        sha = hashlib.sha256(b"one\ntwo\n").hexdigest()
+        self.assertEqual((got["path"], got["size"], got["sha256"], got["created"]), (path, 8, sha, True))
+        self.assertEqual(got["mtime"], os.stat(path).st_mtime)
+        with self.assertRaises(Refused):                           # "": only where no file is
+            self.call("write", {"path": path, "content": "x", "if_sha256": ""})
+        os.chmod(path, 0o640)
+        read = self.call("read", {"path": path, "call": "t2"})
+        self.assertEqual((read["content"], read["encoding"], read["sha256"], read["size"]), ("one\ntwo\n", "utf-8",
+                                                                                              sha, 8))
+        with open(path, "a") as fh:                               # changed by someone else since it was read
+            fh.write("three\n")
+        with self.assertRaises(Refused) as ctx:
+            self.call("replace", {"path": path, "old": "two", "new": "2", "if_sha256": sha})
+        self.assertIn("changed since", str(ctx.exception))
+        now = hashlib.sha256(b"one\ntwo\nthree\n").hexdigest()
+        got = self.call("replace", {"path": path, "old": "two", "new": "2", "if_sha256": now, "call": "t3"})
+        self.assertEqual(got["replaced"], 1)
+        with open(path) as fh:
+            self.assertEqual(fh.read(), "one\n2\nthree\n")
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o640)   # its mode kept through the rename
+        self.assertEqual(os.listdir(self.folder), ["a.txt"])            # no temporary file left
+        with self.assertRaises(Refused):
+            self.call("write", {"path": path, "content": "x", "if_sha256": sha})
+        self.call("write", {"path": path, "content": "a a a"})
+        with self.assertRaises(Invalid):                           # there three times: which?
+            self.call("replace", {"path": path, "old": "a", "new": "b"})
+        self.assertEqual(self.call("replace", {"path": path, "old": "a", "new": "b", "all": True})["replaced"], 3)
+        with self.assertRaises(Invalid):
+            self.call("replace", {"path": path, "old": "zzz", "new": "y"})
+        made = self.call("write", {"path": os.path.join(self.folder, "new", "deep", "b.txt"), "content": "b"})
+        self.assertTrue(made["created"])                           # its folders made
+
+    def test_its_records_are_file_activity_s(self):
+        path = os.path.join(self.folder, "a.txt")
+        self.call("write", {"path": path, "content": "one\ntwo\nthree\n", "call": "w1"})
+        self.call("read", {"path": path, "call": "r1"})
+        self.call("replace", {"path": path, "old": "two", "new": "TWO", "call": "e1"})
+        self.call("read", {"path": path, "offset": 4, "length": 9, "call": "r2"})
+        got = self.touched()
+        self.assertEqual(got[0], ("created", path, {"lines": ["one", "two", "three", ""]}, "w1"))
+        self.assertEqual(got[1], ("read", path, {"lines": [[1, ["one", "two", "three", ""]]]}, "r1"))
+        how, where, detail, call = got[2]
+        self.assertEqual((how, where, call), ("modified", path, "e1"))
+        self.assertEqual(detail["hunks"], [{"at": 2, "old": ["two"], "new": ["TWO"], "above": [[1, "one"]],
+                                            "below": [[3, "three"], [4, ""]]}])
+        self.assertEqual(got[3], ("read", path, {"lines": [[2, ["TWO", "three"]]]}, "r2"))   # from its line
+        row = next(r for r in self.fake.rows if r["type"] == "file_touched")
+        self.assertEqual(row["id"], f"file_touched:w1:created:{path}")
+        self.assertEqual(row["properties"]["call_id"], "w1")
+        self.assertEqual(row["properties"]["channel"], "c1")          # the calling agent's
+        self.assertEqual((row["payload"]["checked"], row["payload"]["named"]), (True, True))
+
+    def test_a_slice_and_bytes(self):
+        path = os.path.join(self.folder, "b.bin")
+        with open(path, "wb") as fh:
+            fh.write(b"\x00\xff\x01abc")
+        got = self.call("read", {"path": path})
+        self.assertEqual((got["encoding"], got["content"]), ("base64", "AP8BYWJj"))
+        got = self.call("read", {"path": path, "offset": 3, "length": 2})
+        self.assertEqual((got["content"], got["offset"], got["length"], got["size"]), ("ab", 3, 2, 6))
+        self.assertEqual(got["sha256"], hashlib.sha256(b"\x00\xff\x01abc").hexdigest())   # the whole file's
+        self.call("write", {"path": path, "content": "AAEC", "encoding": "base64"})
+        with open(path, "rb") as fh:
+            self.assertEqual(fh.read(), b"\x00\x01\x02")
+        with self.assertRaises(NotFound):
+            self.call("read", {"path": os.path.join(self.folder, "none")})
+        with self.assertRaises(Invalid):
+            self.call("read", {"path": self.folder})
+
+    def test_list_stat_mkdir_move_remove(self):
+        self.assertEqual(self.call("mkdir", {"path": "sub/inner"}), {"path": os.path.join(self.folder, "sub", "inner"),
+                                                                     "created": True})    # relative: from its folder
+        self.call("write", {"path": "sub/x.txt", "content": "x"})
+        os.symlink("x.txt", os.path.join(self.folder, "sub", "l"))
+        listed = self.call("list", {"path": "sub"})
+        self.assertEqual([(e["name"], e["type"]) for e in listed["entries"]],
+                         [("inner", "folder"), ("l", "link"), ("x.txt", "file")])
+        s = self.call("stat", {"path": "sub/l"})
+        self.assertEqual((s["type"], s["target"], s["points_to"], s["size"]), ("link", "x.txt", "file", 1))
+        self.assertEqual(self.call("stat", {"path": "nothing"}), {"path": os.path.join(self.folder, "nothing"),
+                                                                  "exists": False})
+        self.call("move", {"path": "sub/x.txt", "to": "y.txt", "call": "m1"})
+        self.assertTrue(os.path.isfile(os.path.join(self.folder, "y.txt")))
+        self.call("write", {"path": "z.txt", "content": "z"})
+        with self.assertRaises(Refused):                           # onto something: only if asked
+            self.call("move", {"path": "y.txt", "to": "z.txt"})
+        self.call("move", {"path": "y.txt", "to": "z.txt", "overwrite": True})
+        with self.assertRaises(Invalid):                           # a folder with things in it
+            self.call("remove", {"path": "sub"})
+        self.call("remove", {"path": "sub", "recursive": True})
+        self.call("remove", {"path": "z.txt", "call": "d1"})
+        self.assertEqual(sorted(os.listdir(self.folder)), [])
+        with self.assertRaises(Refused):                           # its own folder: never
+            self.call("remove", {"path": self.folder, "recursive": True})
+        hows = [(h, os.path.basename(p), c) for h, p, _, c in self.touched() if c in ("m1", "d1")]
+        self.assertEqual(hows, [("deleted", "x.txt", "m1"), ("created", "y.txt", "m1"), ("deleted", "z.txt", "d1")])
+
+    def test_a_path_outside_its_folders_is_refused(self):
+        elsewhere = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-outside-"))
+        self.addCleanup(shutil.rmtree, elsewhere, True)
+        with open(os.path.join(elsewhere, "secret"), "w") as fh:
+            fh.write("no")
+        os.symlink(elsewhere, os.path.join(self.folder, "out"))    # a link out: where it leads counts
+        for tool, args in (("read", {"path": os.path.join(elsewhere, "secret")}),
+                           ("read", {"path": "out/secret"}),
+                           ("read", {"path": "../../../../../../../etc/hosts"}),
+                           ("write", {"path": os.path.join(elsewhere, "x"), "content": "x"}),
+                           ("list", {"path": elsewhere}),
+                           ("grep", {"pattern": "no", "path": elsewhere}),
+                           ("move", {"path": "a", "to": os.path.join(elsewhere, "a")})):
+            with self.assertRaises(Refused, msg=(tool, args)):
+                self.call(tool, args)
+        self.assertEqual(os.listdir(elsewhere), ["secret"])
+        self.call("write", {"path": os.path.join(self.tmp, "t"), "content": "t"})   # the temporary folder: its too
+        fake, inst = self.make(args={"folders": [elsewhere]})     # a folder its agents may also use
+        self.assertEqual(self.call("read", {"path": os.path.join(elsewhere, "secret")}, inst=inst,
+                                   fake=fake)["content"], "no")
+
+    def test_the_edit_guard_is_asked_before_a_write(self):
+        path = os.path.join(self.folder, "held.txt")
+        with mock.patch.object(records, "guard", lambda here, p, caller: f"{p}: open in a live document"):
+            with self.assertRaises(Refused) as ctx:
+                self.call("write", {"path": path, "content": "x"})
+        self.assertIn("live document", str(ctx.exception))
+        self.assertFalse(os.path.exists(path))
+        self.assertIsNone(records.guard(None, path, None))         # today's: none refused (phase 23.4 asks edits.check)
+
+    def test_port_is_not_yet_and_a_command_needs_its_supervisor(self):
+        with self.assertRaises(Refused) as ctx:
+            self.call("port", {"port": 8000})
+        self.assertIn("not yet", str(ctx.exception))
+        with self.assertRaises(Refused):
+            self.call("run", {"command": "true"})
+
+
+class TodayTest(Case):
+    file_touched = False                   # today's check: file_touched not its to insert
+
+    def test_without_protocol_1_6_its_records_are_refused_and_its_calls_stand(self):
+        self.fake, self.inst = self.make()
+        self.call("write", {"path": "a.txt", "content": "a"})
+        self.assertEqual(self.touched(), [])
+        self.assertEqual([c for c, _ in self.fake.refused], ["events.insert"])
+
+    def test_no_home_finds_it_until_phase_23_4(self):
+        from application_layer.installer import finding
+        self.assertFalse(os.path.exists(os.path.join(FOLDER, "app.toml")))
+        home = tempfile.mkdtemp(prefix="gx-ex-home-")
+        self.addCleanup(shutil.rmtree, home, True)
+        apps, broken = finding.find(home)
+        self.assertNotIn("executor", apps)
+        self.assertFalse([f for f in broken if "executor" in f])
+        self.assertNotIn("executor", finding.shipped())
+
+
+class SearchTest(Case):
+    def setUp(self):
+        super().setUp()
+        self.fake, self.inst = self.make()
+        for rel, text in (("a.py", "def alpha():\n    return 1\n"), ("src/b.py", "ALPHA = 2\nbeta = 3\n"),
+                          ("src/c.txt", "alpha in text\n"), (".hidden/d.py", "alpha hidden\n"),
+                          ("src/bin.dat", "alpha\x00binary")):
+            path = os.path.join(self.folder, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as fh:
+                fh.write(text)
+        os.utime(os.path.join(self.folder, "a.py"), (1, 1))        # the oldest
+
+    def check_search(self):
+        f = self.folder
+        got = self.call("grep", {"pattern": "alpha", "call": "g1"})
+        self.assertEqual(sorted((os.path.relpath(m["path"], f), m["line"], m["text"]) for m in got["matches"]),
+                         [("a.py", 1, "def alpha():"), ("src/c.txt", 1, "alpha in text")])
+        got = self.call("grep", {"pattern": "alpha", "ignore_case": True, "glob": "*.py"})
+        self.assertEqual(sorted(os.path.relpath(m["path"], f) for m in got["matches"]), ["a.py", "src/b.py"])
+        got = self.call("grep", {"pattern": "a", "files": True, "max": 2})
+        self.assertEqual((len(got["files"]), got["cut"]), (2, 1))
+        hits = [(h, os.path.relpath(p, f), d) for h, p, d, c in self.touched() if c == "g1"]
+        self.assertEqual(sorted(hits), [("hit", "a.py", {"hits": [[1, "def alpha():"]]}),
+                                        ("hit", "src/c.txt", {"hits": [[1, "alpha in text"]]})])
+        got = self.call("glob", {"pattern": "**/*.py"})
+        self.assertEqual([os.path.relpath(p, f) for p in got["files"]], ["src/b.py", "a.py"])   # newest first
+        got = self.call("glob", {"pattern": "src/*"})
+        self.assertEqual(sorted(os.path.relpath(p, f) for p in got["files"]),
+                         ["src/b.py", "src/bin.dat", "src/c.txt"])
+        with self.assertRaises(Invalid):
+            self.call("grep", {"pattern": ""})
+
+    def test_python_s(self):
+        with mock.patch.object(search, "RG", None):
+            self.check_search()
+            with self.assertRaises(Invalid):
+                self.call("grep", {"pattern": "("})
+
+    @unittest.skipUnless(shutil.which("rg"), "no ripgrep here")
+    def test_ripgrep_s_the_same(self):
+        with mock.patch.object(search, "RG", shutil.which("rg")):
+            self.check_search()
+
+    def test_a_pattern_s_parts(self):
+        t = search.translate
+        self.assertTrue(t("**/*.py").match("a.py") and t("**/*.py").match("x/y/a.py"))
+        self.assertFalse(t("*.py").match("x/a.py"))
+        self.assertTrue(t("src/[ab].p?").match("src/a.py") and not t("src/[!ab].py").match("src/a.py"))
+
+
+class TextTest(unittest.TestCase):
+    def test_a_command_s_environment_is_the_backend_s_less_its_own(self):
+        import galaxia_app
+        sdk = os.path.dirname(os.path.dirname(os.path.abspath(galaxia_app.__file__)))
+        env = commands.base_environment({"PATH": "/bin", "GALAXIA_SUPERVISOR": "s", "GALAXIA_SUPERVISOR_TOKEN": "t",
+                                         "GALAXIA_SUPERVISOR_PID": "1", "PYTHONUNBUFFERED": "1",
+                                         "PYTHONPATH": os.pathsep.join([sdk, "/mine"])})
+        self.assertEqual(env, {"PATH": "/bin", "PYTHONPATH": "/mine"})
+
+    def test_a_character_cut_at_the_end_is_held_for_the_next_read(self):
+        data = "é€".encode()                                        # 2 bytes, then 3
+        self.assertEqual(commands.text_of(data[:4], False), ("é", 2))
+        self.assertEqual(commands.text_of(data, False), ("é€", 5))
+        self.assertEqual(commands.text_of(data[:4], True)[1], 4)   # its end: as it is
+
+
+@unittest.skipUnless(sys.platform != "win32", "the supervisor is POSIX's")
+class CommandsTest(Case):
+    """Against a real supervisor on a scratch home, the executor's backend its client (a process started with
+    `client: true` lends its token, as the platform's start of the backend will give it one)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="gx-ex-")
+        cls.home = os.path.join(cls.tmp, "h")
+        os.makedirs(cls.home)
+        cls.proc = sv.start(cls.home, watch_stdin=True, env=dict(os.environ))
+        cls.owner = sv.connect(cls.home)
+        said = ("import os, time\nprint(os.environ['GALAXIA_SUPERVISOR'], os.environ['GALAXIA_SUPERVISOR_TOKEN'], "
+                "flush=True)\ntime.sleep(3600)")
+        cls.owner.start({"name": "executor-backend", "argv": [sys.executable, "-c", said], "env": {},
+                         "cwd": cls.home, "client": True, "output": "ring"})
+        data, end = b"", 0
+        deadline = time.time() + WAIT
+        while b"\n" not in data and time.time() < deadline:
+            got, _, end, _, _ = cls.owner.output("executor-backend", end, wait=1.0)
+            data += got
+        sock, token = data.decode().split()
+        cls.supervisor = staticmethod(lambda: sv.Client(sock, token))
+        cls.environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": cls.home, "LANG": "C"}
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.owner.shutdown()
+        except sv.Refused:
+            pass
+        cls.owner.close()
+        cls.proc.stdin.close()
+        cls.proc.wait(10)
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def setUp(self):
+        super().setUp()
+        self.fake, self.inst = self.make()
+
+    def mine(self):
+        """The supervisor's processes the backend started (its client's), by name."""
+        return {p["name"]: p for p in self.owner.list() if p["owner"] == "executor-backend"}
+
+    def until_ended(self, cid, fake=None, inst=None):
+        out, at = "", 0
+        deadline = time.time() + WAIT
+        while time.time() < deadline:
+            got = self.call("output", {"id": cid, "after": at, "wait": 1.0}, fake=fake, inst=inst)
+            out, at = out + got["output"], got["next"]
+            if "code" in got:
+                return out, got["code"]
+        self.fail(f"{cid} did not end")
+
+    def test_a_command_waited_for(self):
+        line = "echo hi; echo err >&2; pwd; exit 3"
+        got = self.call("run", {"command": line, "call": "x1"})
+        self.assertEqual((got["output"], got["code"]), (f"hi\nerr\n{self.folder}\n", 3))
+        self.assertNotIn(got["id"], self.mine())                   # answered whole: forgotten
+        ran = self.ran()[-1]
+        self.assertEqual((ran["id"], ran["code"], ran["command"], ran["background"]), (got["id"], 3, line, False))
+        row = [r for r in self.fake.rows if r["type"] == "executor.ran"][-1]
+        self.assertEqual((row["properties"]["channel"], row["properties"]["call"]), ("c1", "x1"))
+        self.assertEqual(self.touched(), [])                       # a command's files: file activity's to find
+        env = self.call("run", {"command": "echo $GALAXIA_SUPERVISOR_TOKEN-$MINE-${HOME}", "env": {"MINE": "m"}})
+        self.assertEqual(env["output"], f"-m-{self.home}\n")      # the supervisor's word to the backend: not passed on
+        with self.assertRaises(Refused):
+            self.call("run", {"command": "true", "cwd": "/"})
+
+    def test_one_that_runs_past_its_timeout_runs_on_and_is_stopped_with_its_group(self):
+        got = self.call("run", {"command": "sleep 30 & echo $!; wait", "timeout": 0.5})
+        self.assertTrue(got["running"])
+        child = int(got["output"].strip())
+        self.assertIn(got["id"], self.mine())
+        stopped = self.call("stop", {"id": got["id"]})
+        self.assertIsNotNone(stopped["code"])
+        deadline = time.time() + WAIT
+        while time.time() < deadline:                              # its group stopped: the child too
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            os.kill(child, signal.SIGKILL)
+            self.fail("its child ran on")
+        self.assertEqual(self.ran()[-1]["code"], stopped["code"])
+
+    def test_in_the_background_its_output_read_back_and_its_input_written(self):
+        got = self.call("run", {"command": "for i in 1 2 3; do echo $i; sleep 0.2; done", "background": True})
+        self.assertEqual((got["output"], got["next"], got["running"]), ("", 0, True))
+        self.assertEqual(self.until_ended(got["id"]), ("1\n2\n3\n", 0))
+        self.assertEqual(self.call("output", {"id": got["id"], "after": 2})["output"], "2\n3\n")   # from any point
+        self.assertEqual(len([r for r in self.ran() if r["id"] == got["id"]]), 1)            # recorded once
+        reader = self.call("run", {"command": "read x; echo got:$x", "background": True})
+        self.call("input", {"id": reader["id"], "text": "hello\n"})
+        self.assertEqual(self.until_ended(reader["id"]), ("got:hello\n", 0))
+        with self.assertRaises(NotFound):
+            self.call("output", {"id": "executor-nope"})
+
+    def test_its_output_after_the_backend_restarts(self):
+        got = self.call("run", {"command": "echo one; sleep 1; echo two", "background": True})
+        self.fake.close()                                          # the backend gone; the command runs on
+        fake = FakeGalaxia(self.backend(), manifest=manifest())
+        self.addCleanup(fake.close)
+        inst = fake.platform.open(self.folder, None, None, instance_id=self.inst.id)   # the same instance, again
+        fake.attach(inst, "c1")
+        self.assertEqual(self.until_ended(got["id"], fake=fake, inst=inst), ("one\ntwo\n", 0))
+        other, elsewhere = self.make()                             # another instance's: not this one's to read
+        with self.assertRaises(NotFound):
+            self.call("output", {"id": got["id"]}, fake=other, inst=elsewhere)
+
+
+if __name__ == "__main__":
+    unittest.main()

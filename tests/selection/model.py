@@ -26,6 +26,7 @@ PY_ALIASES = {
     "galaxia_app": "application_layer/sdk/galaxia_app",
     "galaxia_interface": "application_layer/interface/galaxia_interface",
     "file_activity": "apps/file_activity/file_activity",
+    "executor": "apps/executor/executor",
 }
 TS_EXTS = (".ts", ".tsx", ".mts", ".js", ".mjs", ".jsx")
 TS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+|\bexport\s+\*\s+from\s*)["']([^"']+)["']""", re.M)

@@ -388,6 +388,11 @@ paths = ["apps/chat/panel/"]
 [parts."app.chat.backend"]
 paths = ["apps/chat/backend/"]
 
+[parts."app.executor"]
+# found by no home until phase 23.4 (its manifest app.pending.toml); its commands the supervisor's, through its client
+paths = ["apps/executor/"]
+deps = ["core", "py.sdk"]
+
 [parts."app.file_activity"]
 paths = ["apps/file_activity/"]
 deps = ["py.sdk", "utils.files"]

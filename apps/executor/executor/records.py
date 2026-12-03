@@ -1,0 +1,144 @@
+"""What the executor records, and the edit guard it asks (DESIGN.md, "Step 23", 4).
+
+- **`file_touched`**, in the calling agent's channel: what each call read and changed, exactly as it did it -- no
+  reading of the disk after the fact. The shape is the file activity app's (apps/file_activity/; its records made by
+  galaxia/utils/files/touches.py's `record`), so its readers -- Chat's Files view, the Files app's "changed lately",
+  `galaxia actors who`, and file activity itself, which records a call once (its `call` id) -- read these as theirs:
+
+      {"type": "file_touched", "id": "file_touched:<call>:<how>:<path>",
+       "payload": {"call", "path", "how", "checked": true, "named": true, "detail"},
+       "properties": {"call_id": <call>}}
+
+  `how`: read (detail {"lines": [[first line, [text, ...]]]}, or {"unsplit": true} for bytes), hit ({"hits": [[n,
+  text], ...]}, or {"listed": true}: a search that lists it by name), created ({"lines": [...]}), modified ({"hunks":
+  [{"at", "old", "new", "above", "below"}]}), deleted ({}); any of them {"cut": n}, lines not sent. `call`: the id of
+  the agent's own tool call the executor's serves (the tool's `call` argument, which the translations give), else one
+  of its own. A command (`run`) records none: what a command touched is file activity's to find on disk, as today.
+- **`executor.ran`**: a command, its code, how long it ran -- in the channel of the agent that ran it (none: the
+  instance's alone).
+
+The edit guard (`guard`): before a write the executor asks the platform whether the file may be edited by its caller
+(a live document, an edit guard) -- `edits.check {path, caller}`, which phase 23.4 adds. Until then every edit is
+allowed (the platform's guards still hold for the harness's own tools, which agents use until then)."""
+import difflib
+import secrets
+import sys
+import threading
+from typing import Iterable, List, Optional, Tuple
+
+from galaxia_app import GalaxiaError, Refused
+
+MAX_LINES = 4000           # the most lines of one file sent for one call (touches.py's)
+LINE_CHARS = 400           # the most of one line sent
+MAX_HUNKS = 50             # the most changed places sent for one file
+CONTEXT = 2                # the lines around a change sent with it
+MAX_BYTES = 2 << 20        # the most of a file whose lines are told: a larger one is told changed alone
+
+_said = threading.Event()
+
+
+def call_id(args: dict) -> str:
+    """The agent's own tool call this one serves (its `call`), else one made for it."""
+    given = args.get("call")
+    return given if isinstance(given, str) and given else f"executor-{secrets.token_hex(8)}"
+
+
+def touched(call: str, path: Optional[str], how: Optional[str], detail: Optional[dict] = None) -> dict:
+    """A `file_touched` record (the module doc's shape)."""
+    return {"type": "file_touched", "id": f"file_touched:{call}:{how or '-'}:{path or '-'}",
+            "payload": {"call": call, "path": path, "how": how, "checked": True, "named": True,
+                        "detail": detail or {}},
+            "properties": {"call_id": call}}
+
+
+def clip(lines: List[str]) -> Tuple[List[str], int]:
+    return [t[:LINE_CHARS] for t in lines[:MAX_LINES]], max(0, len(lines) - MAX_LINES)
+
+
+def lines_of(data: Optional[bytes]) -> Optional[List[str]]:
+    """A file's lines, as file activity splits them; None: not text, or too large to tell."""
+    if data is None or len(data) > MAX_BYTES or b"\x00" in data[:8192]:
+        return None
+    try:
+        return data.decode("utf-8").split("\n")
+    except UnicodeDecodeError:
+        return None
+
+
+def read_detail(text: Optional[str], first: int) -> dict:
+    """What a read showed: its lines from line `first`; bytes (None), unsplit."""
+    if text is None:
+        return {"unsplit": True}
+    lines, cut = clip(text.split("\n"))
+    return {"lines": [[first, lines]], **({"cut": cut} if cut else {})}
+
+
+def created_detail(data: bytes) -> dict:
+    lines = lines_of(data)
+    if lines is None:
+        return {}
+    shown, cut = clip(lines)
+    return {"lines": shown, **({"cut": cut} if cut else {})}
+
+
+def hunks(old: List[str], new: List[str]) -> List[dict]:
+    """Where `new` differs from `old`: each {"at" (its first line in `new`), "old", "new", "above", "below"} --
+    touches.py's `hunks`, the same."""
+    out: List[dict] = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        if len(out) >= MAX_HUNKS:
+            out.append({"at": None, "old": [], "new": [], "above": [], "below": [], "more": True})
+            break
+        out.append({"at": j1 + 1, "old": clip(old[i1:i2])[0], "new": clip(new[j1:j2])[0],
+                    "above": [[n + 1, new[n][:LINE_CHARS]] for n in range(max(0, j1 - CONTEXT), j1)],
+                    "below": [[n + 1, new[n][:LINE_CHARS]] for n in range(j2, min(len(new), j2 + CONTEXT))]})
+    return out
+
+
+def changed_detail(old: Optional[bytes], new: bytes) -> dict:
+    was, now = lines_of(old), lines_of(new)
+    return {"hunks": hunks(was, now)} if was is not None and now is not None else {}
+
+
+def insert(here, caller, events: Iterable[dict]) -> None:
+    """`file_touched` records into the calling agent's channel (none: a call from no agent, nothing recorded). A
+    platform that refuses them -- before protocol 1.6 lets an executor insert them (phase 23.4) -- is said so once in
+    the log; the call itself stands."""
+    events = list(events)
+    if not events or not getattr(caller, "channel", None):
+        return
+    try:
+        here.events.insert(events, caller.channel)
+    except GalaxiaError as exc:
+        if not _said.is_set():
+            _said.set()
+            print(f"executor: file_touched not recorded: {exc}", file=sys.stderr, flush=True)
+
+
+def ran(here, command: dict, code: Optional[int], seconds: Optional[float]) -> None:
+    """An `executor.ran` record: the command (its labels, as it was started), its code, how long it ran."""
+    payload = {"id": command.get("id"), "command": command.get("command"), "cwd": command.get("cwd"),
+               "code": code, "seconds": None if seconds is None else round(seconds, 3),
+               "background": bool(command.get("background"))}
+    props = {"call": command["call"]} if command.get("call") else {}
+    try:
+        here.events.insert([{"type": "executor.ran", "payload": payload, "properties": props}],
+                           command.get("channel") or None)
+    except GalaxiaError as exc:
+        print(f"executor: executor.ran not recorded: {exc}", file=sys.stderr, flush=True)
+
+
+def guard(here, path: str, caller) -> Optional[str]:
+    """Why `caller` may not edit `path`, or None. The platform's answer to `edits.check {path, caller}` -- a call
+    phase 23.4 adds (answered by its live documents' and edit guards' part) -- once it has it; until then, None:
+    every edit allowed."""
+    return None
+
+
+def guarded(here, path: str, caller) -> None:
+    """Refused, saying why, where the edit guard refuses an edit of `path`."""
+    why = guard(here, path, caller)
+    if why:
+        raise Refused(why)

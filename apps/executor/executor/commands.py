@@ -1,0 +1,295 @@
+"""The executor's commands (DESIGN.md, "Step 23", 4): each a process of the supervisor's, started by the backend as
+the supervisor's client of its own (`client: true` in the backend's spec: GALAXIA_SUPERVISOR and
+GALAXIA_SUPERVISOR_TOKEN in its environment) -- so a command runs on while the backend restarts or its link drops,
+its output kept in its ring until read, its exit until collected; the backend keeps nothing of them that the
+supervisor does not (each command's labels say what it was started as).
+
+    run {command, cwd?, env?, timeout?, background?, stdin?, call?}
+        `bash -lc <command>`, in `cwd` (the instance's folder by default; inside its folders), its environment the
+        backend's own (less the supervisor's word to it) with `env` over it (a null: unset), its own process group,
+        its output (stdout and stderr) a ring; its stdin a pipe `input` writes to (`stdin`; by default a background
+        command's), else none. Waited for up to `timeout` s (TIMEOUT; MOST_TIMEOUT at most) -> {id, output, code,
+        seconds, cut?} once it ended within it; {id, output, next, running: true, cut?} if it runs on -- or,
+        `background`, at once: {id, output: "", next: 0, running: true}
+    output {id, after?, wait?}
+        what it printed after byte `after` (0: from its start), waiting up to `wait` s (MOST_WAIT at most) for some
+        -> {id, output, next, running, code?, cut?}: `next`, where to read on from; `code` once it ended and all it
+        printed is read; `cut`, bytes lost before what is shown (the ring keeps its last KEEP bytes)
+    input {id, text, end?}  `text` to its stdin; `end`: its stdin closed after -> {id}
+    stop {id}               its process group told to stop (TERM; KILL after STOP_WAIT s) -> {id, code}
+
+`output` is at most OUTPUT_MOST bytes of text; a `run` waited for shows the last OUTPUT_MOST of all it printed (`cut`
+the bytes left out before them). A command ended and read through is recorded (`executor.ran`) once (its label
+`recorded`); a foreground one's process forgotten (collected) once answered, a background one's an hour after it is
+recorded. An id names a command of the instance asking only."""
+import os
+import secrets
+import shutil
+import threading
+import time
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from galaxia_app import GalaxiaError, Gone, Invalid, NotFound, Refused
+
+from galaxia.core.clients import supervisor as sv
+
+from . import places, records
+
+TIMEOUT = 120.0            # a command waited for this long, by default
+MOST_TIMEOUT = 600.0       # and at most this long
+MOST_WAIT = 60.0           # an `output` waits at most this long for something
+KEEP = 1 << 20             # the bytes of a command's output its ring keeps
+OUTPUT_MOST = 256 * 1024   # the most bytes of output one answer shows
+STOP_WAIT = 3.0            # a command told to stop: how long before it is killed
+KEPT_EXITED = 3600.0       # a background command recorded: how long it is kept before it is collected
+LABEL = "executor"         # its labels' mark: {"executor": "command", ...}
+
+_CUT_LEAD = {2: 0xC0, 3: 0xE0, 4: 0xF0}
+
+
+def text_of(data: bytes, final: bool) -> Tuple[str, int]:
+    """`data` as text; while more may follow (not `final`), a UTF-8 character cut at its end held back for the next
+    read -> (text, the bytes it used)."""
+    used = len(data)
+    if not final:
+        for back in range(1, min(4, len(data)) + 1):
+            b = data[-back]
+            if b & 0xC0 == 0x80:                   # a continuation byte: its lead is further back
+                continue
+            need = 1 if b < 0x80 else 2 if b & 0xE0 == 0xC0 else 3 if b & 0xF0 == 0xE0 else 4 if b & 0xF8 == 0xF0 \
+                else 1
+            if need > back:
+                used = len(data) - back
+            break
+    return data[:used].decode("utf-8", "replace"), used
+
+
+def from_environment() -> Callable[[], "sv.Client"]:
+    """What connects to the supervisor that started this process, as its client (its environment's GALAXIA_SUPERVISOR
+    and GALAXIA_SUPERVISOR_TOKEN, taken out of it: nothing it starts is told them)."""
+    found = sv.supervised()
+    for k in sv.OWN:
+        os.environ.pop(k, None)
+
+    def connect() -> "sv.Client":
+        if found is None:
+            raise Refused("this executor was not started by a supervisor (its client: GALAXIA_SUPERVISOR, "
+                          "GALAXIA_SUPERVISOR_TOKEN), so it runs no command -- the platform starts it so from phase "
+                          "23.4")
+        return sv.Client(*found)
+    return connect
+
+
+def base_environment(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """What a command's environment starts from: the backend's own, less what is the backend's alone -- the
+    supervisor's word to it, the platform's marks for an app's Python (PYTHONUNBUFFERED, galaxia_app's folder on
+    PYTHONPATH). An agent's own environment, where it differs, comes as `run`'s `env` (the translations', 23.3)."""
+    env = sv.without_own(dict(os.environ if environ is None else environ))
+    for k in ("GALAXIA_APP", "PYTHONUNBUFFERED", "GALAXIA_CLOCK_BEHIND"):
+        env.pop(k, None)
+    import galaxia_app
+    sdk = os.path.dirname(os.path.dirname(os.path.abspath(galaxia_app.__file__)))
+    kept = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p and os.path.abspath(p) != sdk]
+    if kept:
+        env["PYTHONPATH"] = os.pathsep.join(kept)
+    else:
+        env.pop("PYTHONPATH", None)
+    return env
+
+
+class Commands:
+    """The commands of one backend: `connect()` gives a client of its supervisor (again, should the connection go);
+    `environment`, what each command's environment starts from (base_environment's, by default)."""
+
+    def __init__(self, connect: Callable[[], "sv.Client"], environment: Optional[Dict[str, str]] = None):
+        self._connect = connect
+        self._client: Optional[sv.Client] = None
+        self._lock = threading.Lock()
+        self.environment = base_environment() if environment is None else dict(environment)
+        self._labels: Dict[str, Dict[str, Any]] = {}          # a command's labels, as started (or as listed)
+        self._recording = threading.Lock()
+        self.bash = shutil.which("bash") or "/bin/bash"
+
+    # -- the supervisor
+
+    def client(self) -> "sv.Client":
+        with self._lock:
+            if self._client is None or self._client.lost is not None:
+                try:
+                    self._client = self._connect()
+                except sv.Refused as exc:
+                    raise Gone(f"the supervisor: {exc}") from None
+            return self._client
+
+    def close(self) -> None:
+        """Its connection to the supervisor let go (its commands run on)."""
+        with self._lock:
+            client, self._client = self._client, None
+        if client is not None:
+            client.close()
+
+    def _call(self, fn: Callable[["sv.Client"], Any]) -> Any:
+        """`fn(client)`, its supervisor's refusal raised as one (a command's that is no longer there: NotFound)."""
+        try:
+            return fn(self.client())
+        except sv.Gone as exc:
+            with self._lock:
+                self._client = None
+            raise Gone(f"the supervisor: {exc}") from None
+        except sv.Refused as exc:
+            text = str(exc)
+            if text.startswith("no process"):
+                raise NotFound(f"no such command ({text})") from None
+            raise Refused(f"the supervisor: {text}") from None
+
+    def _command(self, here, args: dict) -> Tuple[str, Dict[str, Any]]:
+        """The command `args` names (`id`), the instance's -> (its id, its labels). NotFound: none of its."""
+        cid = args.get("id")
+        if not isinstance(cid, str) or not cid:
+            raise Invalid("id: a command's id, as `run` gave it")
+        got = self._labels.get(cid)
+        if got is None:                                       # (started before this backend: its labels, listed)
+            for p in self._call(lambda c: c.list()):
+                labels = p.get("labels") or {}
+                if labels.get(LABEL) == "command":
+                    self._labels[p["name"]] = {**labels, "id": p["name"]}
+            got = self._labels.get(cid)
+        if got is None or got.get("instance") != here.instance.id:
+            raise NotFound(f"{cid}: no command of this executor's")
+        return cid, got
+
+    # -- the tools
+
+    def run(self, here, args: dict, caller) -> dict:
+        command = args.get("command")
+        if not isinstance(command, str) or not command.strip():
+            raise Invalid("command: the command line, please")
+        cwd = places.place(here, args.get("cwd") or here.instance.folder or os.getcwd(), what="cwd").path
+        if not os.path.isdir(cwd):
+            raise NotFound(f"{cwd}: no such folder to run in")
+        env = dict(self.environment)
+        for k, v in (args.get("env") or {}).items() if isinstance(args.get("env"), dict) else ():
+            if v is None:
+                env.pop(str(k), None)
+            else:
+                env[str(k)] = str(v)
+        timeout = args.get("timeout")
+        timeout = TIMEOUT if timeout is None else max(0.01, min(float(timeout), MOST_TIMEOUT))
+        background = bool(args.get("background"))
+        stdin = bool(args.get("stdin", background))
+        self._sweep(here)
+        name = f"executor-{secrets.token_hex(6)}"
+        labels = {LABEL: "command", "instance": here.instance.id, "command": command[:2000], "cwd": cwd,
+                  "background": background, "started": time.time(), "channel": getattr(caller, "channel", None),
+                  "call": records.call_id(args)}
+        spec = {"name": name, "argv": [self.bash, "-lc", command], "env": env, "cwd": cwd,
+                "stdin": "pipe" if stdin else "null",
+                "output": "ring", "keep": KEEP, "restart": "never", "stop_wait": STOP_WAIT, "labels": labels}
+        began = time.monotonic()
+        self._call(lambda c: c.start(spec))
+        self._labels[name] = {**labels, "id": name}
+        if background:
+            return {"id": name, "output": "", "next": 0, "running": True}
+        code = self._call(lambda c: c.wait(name, timeout))
+        if code is None:                                      # runs on: what it printed so far
+            text, end, cut = self._read(name, 0, False)
+            return {"id": name, "output": text, "next": end, "running": True, **({"cut": cut} if cut else {})}
+        text, end, cut = self._read(name, 0, True)
+        seconds = time.monotonic() - began
+        records.ran(here, self._labels[name], code, seconds)
+        self._forget(name)
+        return {"id": name, "output": text, "code": code, "seconds": round(seconds, 3), **({"cut": cut} if cut else {})}
+
+    def output(self, here, args: dict, caller) -> dict:
+        cid, labels = self._command(here, args)
+        after = max(0, int(args.get("after") or 0))
+        wait = max(0.0, min(float(args.get("wait") or 0), MOST_WAIT))
+        data, start, end, reset, code = self._call(lambda c: c.output(cid, after, wait, OUTPUT_MOST))
+        text, used = text_of(data, code is not None)
+        cut = (start - after) if start > after else 0
+        out = {"id": cid, "output": text, "next": start + used, "running": code is None,
+               **({"cut": cut} if cut else {}), **({"code": code} if code is not None else {})}
+        if code is not None:
+            self._ended(here, labels, code)
+        return out
+
+    def input(self, here, args: dict, caller) -> dict:
+        cid, _ = self._command(here, args)
+        text = args.get("text")
+        if text is not None and not isinstance(text, str):
+            raise Invalid("text: what to write to its input")
+        if text:
+            self._call(lambda c: c.input(cid, text.encode("utf-8")))
+        if args.get("end"):
+            self._call(lambda c: c.close_input(cid))
+        return {"id": cid}
+
+    def stop(self, here, args: dict, caller) -> dict:
+        cid, labels = self._command(here, args)
+        self._call(lambda c: c.stop(cid, STOP_WAIT))
+        code = self._call(lambda c: c.wait(cid, STOP_WAIT + 5))
+        if code is not None:
+            self._ended(here, labels, code)
+        return {"id": cid, "code": code}
+
+    # -- what is kept
+
+    def _read(self, name: str, after: int, ended: bool) -> Tuple[str, int, int]:
+        """All a command printed after `after` that its ring holds -> (its last OUTPUT_MOST bytes as text, where it
+        ends, the bytes left out before them: lost from the ring, or past OUTPUT_MOST)."""
+        chunks: List[bytes] = []
+        first: Optional[int] = None
+        at = after
+        while True:
+            data, start, end, reset, code = self._call(lambda c: c.output(name, at, 1.0 if ended else 0.0))
+            if first is None:
+                first = start
+            chunks.append(data)
+            at = end
+            if (code is not None) if ended else (not data):
+                break
+        blob = b"".join(chunks)
+        skipped = (first or after) - after
+        if len(blob) > OUTPUT_MOST:
+            skipped += len(blob) - OUTPUT_MOST
+            blob = blob[-OUTPUT_MOST:]
+        text, used = text_of(blob, ended)
+        return text, at - (len(blob) - used), skipped
+
+    def _ended(self, here, labels: Dict[str, Any], code: int) -> None:
+        """A command ended and read through: recorded once (`executor.ran`)."""
+        with self._recording:
+            if labels.get("recorded"):
+                return
+            now = labels["recorded"] = time.time()
+        try:
+            self._call(lambda c: c.label(labels["id"], {"recorded": now}))
+        except GalaxiaError:
+            pass
+        started = labels.get("started")
+        records.ran(here, labels, code, now - started if isinstance(started, (int, float)) else None)
+
+    def _forget(self, name: str) -> None:
+        try:
+            self._call(lambda c: c.collect(name))
+        except GalaxiaError:
+            pass
+        self._labels.pop(name, None)
+
+    def _sweep(self, here) -> None:
+        """The instance's background commands ended: recorded, if not yet; forgotten an hour after."""
+        try:
+            listed = self._call(lambda c: c.list())
+        except GalaxiaError:
+            return
+        now = time.time()
+        for p in listed:
+            labels = p.get("labels") or {}
+            if labels.get(LABEL) != "command" or labels.get("instance") != here.instance.id or p.get("state") != \
+                    "exited":
+                continue
+            mine = self._labels.setdefault(p["name"], {**labels, "id": p["name"]})
+            if not mine.get("recorded"):
+                self._ended(here, mine, p.get("code"))
+            elif now - float(mine["recorded"]) > KEPT_EXITED:
+                self._forget(p["name"])

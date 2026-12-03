@@ -16,6 +16,9 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
   tab instead), in the new_tab slot (its panel in `launcher/panel/`), the home's own instance.
 - `sidebar/` -- the Sidebar: the list of actors, or the rail, in the side slot (its panel in `sidebar/panel/`), the
   home's own instance; drawn in the list's column where the page asks for it (`?sidebar`; step 11, before its switch).
+- `executor/` -- the Executor: agents' commands and file tools as an app's tools, on the machine its backend runs on
+  (DESIGN.md, "Step 23", 4; its backend Python, `executor/`). Not found by any home yet: its manifest is
+  `app.pending.toml` until phase 23.4 wires it in (renamed `app.toml` then), so no list shows it and nothing starts it.
 
 Each is a folder of its own, `apps/<name>/`, as any app is: its manifest (`app.toml`), its panel, and -- Chat -- its
 backend. A panel is a package of the front end's workspace (`apps/<name>/panel/`, pnpm-workspace.yaml): its source in
