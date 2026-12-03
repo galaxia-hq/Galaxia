@@ -609,8 +609,8 @@ that moved every part), the share of each suite a commit's change selects:
 | context | 51% | 28% | 100% | 41 | 87 |
 | node (packages) | 37% | 5% | 100% | 84 | 63 |
 | checks | 46% | 29% | 100% | 67 | 68 |
-| playwright (the page) | 59% | 100% | 100% | 64 | 106 |
-| all tests | 56% | 66% | 100% | 0 | 63 |
+| playwright (the page) | 58% | 100% | 100% | 64 | 105 |
+| all tests | 55% | 66% | 100% | 0 | 63 |
 
 63 select everything: 32 a change to the shared base (the harness 10, the workflow 7, pyproject.toml 5, the lockfile
 3, ...), 31 files that are no longer there (step 22's ag/, agent_layer/, galaxia/agents/api/: no part maps a path gone).
@@ -619,10 +619,16 @@ reading DESIGN.md. The page's browser tests are the least divisible: every one l
 the platform's frame, so a change to any of them -- or to `@galaxia/ui`, `kit`, `tokens`, `protocol` under them, or
 `utils/rpc` under the link -- selects all 80.
 
+Ten deliberate breaks, each in a scratch commit (2026-12-03), and the selected tests alone run, nearest first: each
+break failed one of them -- the agent layer's organization (the conformance suite's places part), the platform's
+places (@galaxia/platform's tests), Chat's backend, the Sidebar's panel, @galaxia/protocol, the compositor (each its
+package's unit tests), galaxia/utils/files (test_file_activity), core's home (test_services), agent_api.json
+(test_agent_api), the Python server's titles (test_application_store).
+
 Billed minutes (estimated from the selections, each job's tests counted evenly; GitHub rounds each job up):
 
 - **A selected run** of one commit's change: 46 on average over the 200 (median 58), 40 without the 31 whose paths are
-  gone, 32 for the 137 that select less than everything (p90 66); everything selected on Linux, 77. Measured: a change
+  gone, 32 for the 137 that select less than everything (p90 65); everything selected on Linux, 77. Measured: a change
   to Settings' panel alone, 16 (54 browser tests, 73 Python tests, the front end's checks of it).
 - **The weekly full run**: about 187 -- the browser tests in three engines on the TypeScript platform 82, in Chromium
   on the Python server 28, the Python suite 30, macOS's context tests 30 (15 wall minutes, as on 2026-12-03, make it
