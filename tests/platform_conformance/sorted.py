@@ -29,7 +29,8 @@ SORTED: Dict[str, Tuple[str, str, str]] = {
     "test_galaxia_instances_close": ("harness", "apps", "server.serve for an in-process case"),
     "test_galaxia_pane": ("harness", "agents", "panel_socket, calls, capabilities, pane.record_now"),
     "test_page_socket": ("harness", "gate", "calls, capabilities, compositor: the call lists compared"),
-    "test_platform_editor": ("harness", "docs", "livedocs, for its merge's unit cases (@galaxia/livedocs in 15.7)"),
+    "test_platform_editor": ("harness", "docs", "livedocs, for its merge's unit cases (15.7: ported to @galaxia/livedocs' "
+                             "and docs/' tests; its panels' cases black box on either server)"),
     "test_testing_harness": ("harness", "front", "app, app_host, tool_gateway: the control routes' own checks"),
     # -- the agent layer's, tested through the server
     "test_coordination_application": ("agent", "link", "coordination driven by a fake application side"),
@@ -70,8 +71,8 @@ SORTED: Dict[str, Tuple[str, str, str]] = {
     "test_platform_app_host": ("platform", "apps", "the platform as the apps' host"),
     "test_platform_app_policy": ("platform", "places", "what adding an app to an actor or a task does"),
     "test_platform_avatars": ("platform", "reader", "each actor's avatar"),
-    "test_platform_editor_open": ("platform", "docs", "Go to file's list"),
-    "test_platform_editor_view": ("platform", "docs", "files shown, not edited"),
+    "test_platform_editor_open": ("platform", "docs", "Go to file's list (15.7: ported, docs_files.test.ts)"),
+    "test_platform_editor_view": ("platform", "docs", "files shown, not edited (15.7: ported, docs_files.test.ts)"),
     "test_platform_folders": ("platform", "places", "a group's folders"),
     "test_platform_gatherer_folders": ("platform", "places", "the folders of groups"),
     "test_platform_groups": ("platform", "places", "actors and folders moved between groups"),
@@ -86,6 +87,7 @@ SORTED: Dict[str, Tuple[str, str, str]] = {
     "test_platform_app": ("python", "front", "the FastAPI app: its routes, threads, models, the schema"),
     "test_platform_apps": ("python", "apps", "no module of the Python server names an app"),
     "test_sync_patch": ("python", "home", "sync/patch.py's diff and apply"),
+    "test_livedocs_parity": ("python", "docs", "livedocs.py's merge and difflib against @galaxia/livedocs' (15.7)"),
     # -- what stays Python
     "test_app_venvs": ("stays", "installer", "an app's environment: the Python SDK's command (choice 9)"),
     "test_galaxia_command": ("stays", "front", "the `galaxia` command"),

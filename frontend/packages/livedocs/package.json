@@ -1,0 +1,24 @@
+{
+  "name": "@galaxia/livedocs",
+  "private": true,
+  "description": "Files shared live (DESIGN.md, step 15, section 3: application_layer/server/livedocs.py's merge, ported): each file open one Yjs document every page editing it keeps a copy of, the file on disk one more of its editors -- what it changes merged in three ways, as version control merges, around what the pages typed and did not save; conflicts, the conflict zone, an actor's changes put in live or proposed. No I/O: the file is the caller's (a Disk), as are the clock and the ids. Python's difflib.SequenceMatcher ported exactly (difflib.ts), so merges and conflicts fall where the Python server put them. Used by the TypeScript platform's docs/ (galaxia/platform). Its modules by name: @galaxia/livedocs/<module>",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --no-warnings test/*.test.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3"
+  }
+}

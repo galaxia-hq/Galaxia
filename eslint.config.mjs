@@ -39,10 +39,12 @@ const LINTED = [
   PLATFORM,
   "galaxia/platform/build.mjs",
 ];
-/** The packages that run in Node as in a browser: their code, less their tests. */
+/** The packages that run in Node as in a browser: their code, less their tests (the live documents' merge, no I/O of
+ * its own, among them). */
 const NEUTRAL = [
   "frontend/packages/protocol/src/**/*.ts",
   "frontend/packages/tokens/src/**/*.ts",
+  "frontend/packages/livedocs/src/**/*.ts",
 ];
 const ES = new Set(Object.keys(globals.es2025));
 const BROWSER_ONLY = Object.keys(globals.browser).filter(
