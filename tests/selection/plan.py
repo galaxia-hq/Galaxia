@@ -40,7 +40,16 @@ class Plan:
     # ------------------------------------------------------------------ the lists
 
     def chosen(self, suite: str) -> List[Test]:
-        return sorted((self.tests[t] for t in self.selected if self.tests[t].suite == suite), key=lambda t: t.id)
+        """A suite's selected tests, the nearest the change first: a test's own file or a part changed, then those
+        reached through one part, two, ... (so a run that stops at its first failure stops soonest)."""
+        return sorted((self.tests[t] for t in self.selected if self.tests[t].suite == suite),
+                      key=lambda t: (self.distance(t.id), t.id))
+
+    def distance(self, tid: str) -> int:
+        why = self.selected.get(tid, [""])[0]
+        if self.everything or " <- " not in why:
+            return 0 if "changed" in why or "own file" in why or "imports" in why else 1
+        return why.count(" <- ") + 1
 
     def every(self, suite: str) -> List[Test]:
         return [t for t in self.tests.values() if t.suite == suite]

@@ -177,8 +177,21 @@ def _sh(cmd: List[str], cwd: str, env: Dict[str, str], dry: bool) -> int:
     return subprocess.run(cmd, cwd=cwd, env=env).returncode
 
 
+class _Stop(Exception):
+    pass
+
+
 def run_plan(plan: Plan, suites: Optional[List[str]] = None, dry: bool = False, failfast: bool = False,
-             platform: str = "ts", engines: Optional[List[str]] = None) -> int:
+             platform: str = "ts", engines: Optional[List[str]] = None, first_failure: bool = False) -> int:
+    try:
+        return _run_plan(plan, suites, dry, failfast, platform, engines, first_failure)
+    except _Stop as stop:
+        print(f"\nstopped at the first failure: {stop}")
+        return 1
+
+
+def _run_plan(plan: Plan, suites: Optional[List[str]], dry: bool, failfast: bool, platform: str,
+              engines: Optional[List[str]], first_failure: bool) -> int:
     """Each selected suite's tests, here, one suite after another (one heavy run at a time): the Python suite, the
     context side's, the packages' checks and the repository's, the browser tests in Chromium (`engines`) on the
     TypeScript platform (its bundle built first), the desktop app's on macOS. 1 if any failed."""
@@ -196,7 +209,17 @@ def run_plan(plan: Plan, suites: Optional[List[str]] = None, dry: bool = False, 
     def step(name: str, cmd: List[str], cwd: str = ROOT, extra: Optional[Dict[str, str]] = None) -> None:
         if _sh(cmd, cwd, {**env, **(extra or {})}, dry) != 0:
             failed.append(name)
+            if first_failure:
+                raise _Stop(name)
 
+    if (jobs["node"] or jobs["desktop"] or jobs["checks"] or jobs["browser"]) and \
+            not os.path.isdir(os.path.join(ROOT, "node_modules")):
+        step("pnpm install", [*pnpm, "install", "--frozen-lockfile", "--ignore-scripts"])
+    if "node" in want and (jobs["node"] or jobs["desktop"]):
+        names = jobs["node"].split() + (["@galaxia/desktop"] if jobs["desktop"] else [])
+        filters = [f"--filter={n}" for n in names]
+        for script in ("typecheck", "test", "format:check"):
+            step(f"node {script}", [*pnpm, "-r", "--if-present", *filters, script])
     built_ts = os.path.join(ROOT, "galaxia", "platform", "dist", "platform.mjs")
     needs_ts = ("python-ts" in want and jobs["python_ts"]) or ("playwright" in want and jobs["browser"])
     if needs_ts or ("python" in want and jobs["python"]):
@@ -213,11 +236,6 @@ def run_plan(plan: Plan, suites: Optional[List[str]] = None, dry: bool = False, 
         import glob
         step("context-ts", ["node", "--test", "--experimental-strip-types", "--no-warnings",
                             *sorted(glob.glob(os.path.join(ROOT, "tests/context/ts/*.test.ts")))])
-    if "node" in want and (jobs["node"] or jobs["desktop"]):
-        names = jobs["node"].split() + (["@galaxia/desktop"] if jobs["desktop"] else [])
-        filters = [f"--filter={n}" for n in names]
-        for script in ("typecheck", "test", "format:check"):
-            step(f"node {script}", [*pnpm, "-r", "--if-present", *filters, script])
     if "checks" in want and jobs["checks"]:
         for name in jobs["checks"].split():
             command = re.sub(r"(^|&& )pnpm ", r"\1corepack pnpm ", plan.tests[f"check:{name}"].run)

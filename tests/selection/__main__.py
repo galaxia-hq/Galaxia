@@ -64,7 +64,7 @@ def cmd_run(a) -> int:
     plan = _selector().plan_refs(a.base, a.head, full=a.full)
     print(plan.summary(tests=True))
     return run_plan(plan, suites=a.suite, dry=a.dry_run, failfast=a.failfast, platform=a.platform,
-                    engines=a.engine)
+                    engines=a.engine, first_failure=a.first_failure)
 
 
 def cmd_why(a) -> int:
@@ -263,7 +263,8 @@ def main(argv=None) -> int:
     p.add_argument("--suite", action="append",
                    choices=["python", "python-ts", "context", "node", "checks", "playwright", "desktop-e2e"])
     p.add_argument("--dry-run", action="store_true")
-    p.add_argument("--failfast", action="store_true")
+    p.add_argument("--failfast", action="store_true", help="each suite stops at its first failure")
+    p.add_argument("--first-failure", action="store_true", help="the run stops at the first suite that fails")
     p.add_argument("--platform", default="ts", choices=["ts", "python"], help="the browser tests' platform")
     p.add_argument("--engine", action="append", choices=["chromium", "firefox", "webkit"])
     p.set_defaults(fn=cmd_run)

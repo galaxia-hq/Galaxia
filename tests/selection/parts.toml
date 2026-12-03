@@ -79,7 +79,11 @@ agent = ["@pane", "agents.runtime", "agents.harness.stub", "agents.service", "ag
 # ---------------------------------------------------------------------------------------------------- contracts
 
 [parts."contract.agent_api"]
-paths = ["galaxia/agents/protocols/agent_api.json", "galaxia/platform/src/protocols/agent_api.gen.ts"]
+# the data, and the TypeScript generated of it (its "generated": the Python, agent_api.py, is the protocols' part's)
+paths = [
+  "galaxia/agents/protocols/agent_api.json", "galaxia/platform/src/protocols/agent_api.gen.ts",
+  "galaxia/platform/src/link/agent_api_client.gen.ts", "frontend/packages/turns/src/agent_api.gen.ts",
+]
 
 [parts."contract.context"]
 paths = [
@@ -89,7 +93,10 @@ paths = [
 deps = ["utils.rpc"]
 
 [parts."contract.log"]
-paths = ["galaxia/core/log/log.json", "galaxia/core/log/log_client.py", "galaxia/platform/src/protocols/log.gen.ts"]
+paths = [
+  "galaxia/core/log/log.json", "galaxia/core/log/log_client.py", "galaxia/platform/src/protocols/log.gen.ts",
+  "galaxia/platform/src/link/log_client.gen.ts",
+]
 deps = ["core", "utils.rpc"]
 
 [parts."contract.interface"]
