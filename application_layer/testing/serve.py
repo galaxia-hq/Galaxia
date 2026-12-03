@@ -17,7 +17,12 @@ server). Its apps' processes keep that clock too (GALAXIA_CLOCK_BEHIND in their 
 held_clock). With GALAXIA_AGENT_API=in-process (or loopback), the server alone, stopped with this process (its standard
 input watched: --watch-stdin). `--home DIR`: build it there instead (kept after); `--empty`: a home
 as a first run finds it, no group and no model set; `--as-is` (with `--home`): that home served as it is -- not
-built, on the computer's clock, its streams live -- as the desktop app's tests serve the homes they make."""
+built, on the computer's clock, its streams live -- as the desktop app's tests serve the homes they make.
+
+`--port 0`: any free port, and `--ready-file FILE`: the platform's address (http://127.0.0.1:<port>) written there once
+its page answers -- what a Playwright worker's own platform is started with (frontend/compositor/e2e/platforms.ts: one
+platform per worker, each on a home and ports of its own); `--watch-stdin`: stopped, as Ctrl-C stops it, once this
+process's standard input closes (the worker that started it gone, however it went)."""
 
 import argparse
 import os
@@ -27,8 +32,9 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional, Sequence, Tuple
 
 from galaxia_app.app import CLOCK_ENV
 
@@ -37,6 +43,7 @@ from .apps import installed
 from .platform import SERVER_ENV, STUB_ENV, server_env, supervised
 
 STOP_WAIT = 30.0                # seconds the platform has to stop, its apps with it, before it is killed
+START_WAIT = 120.0              # and to listen (a loaded machine's start, a checkout's page built first)
 
 
 def server_command() -> list:
@@ -51,13 +58,54 @@ def _interrupt(signum, frame):
     raise KeyboardInterrupt
 
 
+def _stdin_watched() -> None:
+    """This process stopped as a SIGTERM stops it once its standard input closes (--watch-stdin)."""
+    def watch() -> None:
+        try:
+            while sys.stdin.buffer.read(4096):
+                pass
+        except (OSError, ValueError):
+            pass
+        os.kill(os.getpid(), signal.SIGTERM)
+    threading.Thread(target=watch, name="stdin-watch", daemon=True).start()
+
+
+def _address(file: str, ended: Callable[[], Optional[str]], wait: float = START_WAIT) -> str:
+    """The address the platform wrote to `file` once it listened (its --ready-file), waited for -- unless `ended()`
+    says why it never will (its end, said)."""
+    end = time.time() + wait
+    while time.time() < end:
+        try:
+            with open(file, encoding="utf-8") as fh:
+                said = fh.read().strip()
+            if said:
+                return said.rstrip("/")
+        except OSError:
+            pass
+        why = ended()
+        if why:
+            raise SystemExit(f"serve: {why}")
+        time.sleep(0.05)
+    raise SystemExit(f"serve: the platform did not listen in {wait:g} s")
+
+
+def _ready(file: Optional[str], url: str) -> None:
+    """`url` written to `file` (--ready-file), whole or not at all."""
+    if file:
+        with open(file + ".tmp", "w", encoding="utf-8") as fh:
+            fh.write(url + "\n")
+        os.replace(file + ".tmp", file)
+
+
 def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
-          before: Optional[Callable[[], None]] = None, empty: bool = False, as_is: bool = False) -> None:
-    """The home (module doc) and the platform on it at `port`, until stopped -- Ctrl-C, SIGTERM or SIGHUP, or the
-    platform's own end. `before`: run once the home is built, before the platform starts (what a caller fakes: an app's
-    outside service, in the environment the platform is started with). `empty`: a home as a first run finds it -- no
-    group, no actor, no config.toml (no model set) -- in place of the test home. `as_is`: `home` served as it is, on
-    the computer's clock."""
+          before: Optional[Callable[[], None]] = None, empty: bool = False, as_is: bool = False,
+          ready_file: Optional[str] = None, watch_stdin: bool = False) -> None:
+    """The home (module doc) and the platform on it at `port` (0: any free one), until stopped -- Ctrl-C, SIGTERM or
+    SIGHUP, or the platform's own end. `before`: run once the home is built, before the platform starts (what a caller
+    fakes: an app's outside service, in the environment the platform is started with). `empty`: a home as a first run
+    finds it -- no group, no actor, no config.toml (no model set) -- in place of the test home. `as_is`: `home` served
+    as it is, on the computer's clock. `ready_file`: the platform's address written there once its page answers;
+    `watch_stdin`: stopped once this process's standard input closes."""
     for name in ("ANTHROPIC_BASE_URL", "GALAXIA_AGENT", "GALAXIA_PLATFORM"):     # never the session's own it was started in
         os.environ.pop(name, None)
     os.environ.setdefault(STUB_ENV, "1")                         # its agents the stub: no real harness, no real session
@@ -74,6 +122,9 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         sig = getattr(signal, name, None)
         if sig is not None:
             stopping[sig] = signal.signal(sig, _interrupt)
+    if watch_stdin:
+        _stdin_watched()
+    address = os.path.join(tmp, "address")                      # where the platform writes its address as it listens
     try:
         if as_is:
             if not home or not os.path.isdir(home):
@@ -90,13 +141,16 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         if shift:                                           # held, and its apps' processes' (galaxia_app's held_clock)
             os.environ[CLOCK_ENV] = repr(shift)
         if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as `galaxia start` runs it
-            supervisor = _supervised(where, port, shift)
+            supervisor, url = _supervised(where, port, shift, address)
+            _ready(ready_file, url)
             supervisor.wait()
         else:
             platform = subprocess.Popen(server_command() + ["--home", where, "--port", str(port), "--no-open",
                                                              *(["--clock-behind", repr(shift)] if shift else []),
-                                                             "--watch-stdin"],
+                                                             "--watch-stdin", "--ready-file", address],
                                          stdin=subprocess.PIPE, env=server_env())
+            _ready(ready_file, _address(address, lambda: None if platform.poll() is None
+                                        else f"the platform ended (exit {platform.returncode}) before it listened"))
             platform.wait()
     except KeyboardInterrupt:
         pass
@@ -120,40 +174,48 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _supervised(where: str, port: int, shift: float) -> subprocess.Popen:
+def _supervised(where: str, port: int, shift: float, address: str) -> Tuple[subprocess.Popen, str]:
     """The home's supervisor, started here and ended with this process (its standard input this one's pipe), running
     the log service, the agent service and the web server on the test's clock as `galaxia start` has them run
-    (platform.py's `supervised`), the web server's end ending everything: the supervisor's process, once the page
-    answers."""
+    (platform.py's `supervised`), the web server's end ending everything -> the supervisor's process and the page's
+    address, once the page answers there (the web server writes it to `address` as it listens)."""
     from galaxia.cli import supervised as declared
     from galaxia.core.clients import supervisor as sv
-    held = ["--clock-behind", repr(shift)] if shift else []
+    held = [*(["--clock-behind", repr(shift)] if shift else []), "--ready-file", address]
     supervisor, web = supervised(where, port, held, live_updates=True, clock_behind=shift or None)
     client = sv.connect(where)
     try:
-        url = f"http://127.0.0.1:{port}/"
-        if not declared._answers(client, url, web):
-            raise SystemExit(f"serve: the platform did not answer at {url}")
+        def ended() -> Optional[str]:
+            p = declared._listed(client, declared.WEB)
+            if p is not None and p["state"] == "exited":
+                return (f"the platform ended (exit {p['code']}) before it listened; its log, {web['log']}:\n"
+                        f"{declared._log_tail(web['log'])}")
+            return None
+        url = _address(address, ended)
+        if not declared._answers(client, url + "/", web):
+            raise SystemExit(f"serve: the platform did not answer at {url}/")
     finally:
         client.close()
-    return supervisor
+    return supervisor, url
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m application_layer.testing.serve", description=__doc__.split("\n\n")[0])
     ap.add_argument("--app", action="append", default=[], metavar="FOLDER", help="an app's folder, installed")
-    ap.add_argument("--port", type=int, help="the platform's port")
+    ap.add_argument("--port", type=int, help="the platform's port (0: any free one)")
     ap.add_argument("--home", help="build the home here (a folder that does not exist yet), kept after")
     ap.add_argument("--empty", action="store_true", help="a home as a first run finds it: no group, no model set")
     ap.add_argument("--as-is", action="store_true", help="the --home given served as it is: not built, on the "
                     "computer's clock (the desktop app's tests')")
+    ap.add_argument("--ready-file", metavar="FILE", help="the platform's address written there once its page answers")
+    ap.add_argument("--watch-stdin", action="store_true", help="stopped once this process's standard input closes")
     a = ap.parse_args(argv)
-    if not a.port:
+    if a.port is None:
         ap.error("--port N")
     if a.as_is and not a.home:
         ap.error("--as-is serves the --home given")
     serve(a.port, [os.path.abspath(p) for p in a.app], os.path.abspath(a.home) if a.home else None, empty=a.empty,
-          as_is=a.as_is)
+          as_is=a.as_is, ready_file=os.path.abspath(a.ready_file) if a.ready_file else None, watch_stdin=a.watch_stdin)
     return 0
 
 

@@ -5,6 +5,7 @@ work with no app installed; and a file a process app answers its panel with, ser
 only from the folders the app may serve."""
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -219,6 +220,30 @@ class ServeTest(unittest.TestCase):
         self.assertEqual([g["name"] for g in home["gatherers"]], [homes.GATHERER])
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/apps") as r:
             self.assertEqual([a["name"] for a in json.load(r)["apps"] if not a["first_party"]], ["notepad"])
+
+    def test_at_any_free_port_its_address_said_and_stopped_as_its_input_closes(self):
+        """A Playwright worker's own platform (frontend/compositor/e2e/platforms.ts): --port 0, its address written to
+        the ready file once its page answers; its standard input closed, it stops, its home removed."""
+        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "GALAXIA_APPS_PATH",
+                                                                installing.INDEX_ENV, "GALAXIA_HOME")}
+        env["PYTHONPATH"] = ROOT
+        ready = os.path.join(tempfile.mkdtemp(prefix="serve-ready-"), "address")
+        self.addCleanup(shutil.rmtree, os.path.dirname(ready), True)
+        proc = subprocess.Popen([sys.executable, "-m", "application_layer.testing.serve", "--port", "0",
+                                 "--ready-file", ready, "--watch-stdin"], cwd=ROOT, env=env, stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+        self.addCleanup(lambda: proc.poll() is None and (proc.terminate(), proc.wait(30)))
+        self.assertTrue(until(lambda: os.path.isfile(ready) or proc.poll() is not None, 120, 0.1))
+        self.assertIsNone(proc.poll(), proc.stderr.read().decode() if proc.poll() is not None else "")
+        with open(ready, encoding="utf-8") as fh:
+            url = fh.read().strip()
+        self.assertRegex(url, r"^http://127\.0\.0\.1:\d+$")
+        with urllib.request.urlopen(f"{url}/api/home") as r:
+            home = json.load(r)["home"]
+        self.assertTrue(os.path.isdir(home))
+        proc.stdin.close()
+        self.assertEqual(proc.wait(60), 0)
+        self.assertFalse(os.path.exists(home))
 
     def test_the_playwright_helpers_are_where_it_says(self):
         got = subprocess.run([sys.executable, "-m", "application_layer.testing.e2e_path"], cwd=ROOT,

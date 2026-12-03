@@ -13,6 +13,10 @@ are installed in it, and no other but Galaxia's own (apps/: Settings, the Launch
                                              the same, with a second group, `lab` -- two actors of its own, its Codex
                                              one in its folder "Reviews" -- and the home made one database by ag's own
                                              merge (`ag home merge`), so actors can move between the groups
+    python tests/web_home.py --serve 0 --ready-file FILE --watch-stdin
+                                             at any free port, its address written to FILE once its page answers,
+                                             stopped once this process's standard input closes: a Playwright worker's
+                                             own platform (frontend/compositor/e2e/platforms.ts)
 
 `--serve` starts the home's agent daemon itself, its clock held as the platform's, and stops it before the folder is
 removed (serve.py).
@@ -25,6 +29,7 @@ import sys
 import tempfile
 import time
 import unittest.mock
+from typing import Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -59,17 +64,17 @@ def merge_lab() -> None:
     folders.file(LAB, [LAB_ACTORS[1][0]], folders.make(LAB, LAB_FOLDER))
 
 
-def serve_at(port: int, merged: bool = False) -> None:
+def serve_at(port: int, merged: bool = False, ready_file: Optional[str] = None, watch_stdin: bool = False) -> None:
     """A home built in a temporary folder, and the platform on it at `port` until stopped; the folder removed then:
     application_layer/testing/serve.py's, with the test apps installed (tests/apps/). `merged`: made one database
-    first, with a second group (merge_lab)."""
+    first, with a second group (merge_lab). `ready_file`, `watch_stdin`: serve.py's."""
     # the agents it starts: the stub in every harness's place (galaxia/agents/execution/harnesses/stub/), nothing real run
     os.environ.setdefault("GALAXIA_STUB_HARNESS", "1")
     from node_apps import CHAT_BACKEND, MEMO, MONITOR_BACKEND, built
     built(MEMO)                                     # (its backend one built file, as a TypeScript app's is)
     built(CHAT_BACKEND)                             # and Chat's, Galaxia's own (apps/chat), for a platform that has it
     built(MONITOR_BACKEND)                          # and the Monitor's (apps/monitor: its cards)
-    served.serve(port, TEST_APPS, before=merge_lab if merged else None)
+    served.serve(port, TEST_APPS, before=merge_lab if merged else None, ready_file=ready_file, watch_stdin=watch_stdin)
 
 
 def snapshot_to(out: str) -> None:
@@ -96,11 +101,14 @@ if __name__ == "__main__":
     ap.add_argument("--snapshot", metavar="FILE", help="write the page with a home's data inside it to FILE")
     ap.add_argument("--merged", action="store_true",
                     help="with --serve: a second group too, the home made one database (ag home merge)")
+    ap.add_argument("--ready-file", metavar="FILE", help="with --serve: the platform's address written there once its "
+                    "page answers")
+    ap.add_argument("--watch-stdin", action="store_true", help="with --serve: stopped once standard input closes")
     a = ap.parse_args()
-    if a.merged and not a.serve:
-        ap.error("--merged goes with --serve PORT")
-    if a.serve:
-        serve_at(a.serve, a.merged)
+    if (a.merged or a.ready_file or a.watch_stdin) and a.serve is None:
+        ap.error("--merged, --ready-file and --watch-stdin go with --serve PORT")
+    if a.serve is not None:
+        serve_at(a.serve, a.merged, os.path.abspath(a.ready_file) if a.ready_file else None, a.watch_stdin)
     elif a.snapshot:
         snapshot_to(a.snapshot)
     elif a.home:
