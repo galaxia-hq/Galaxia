@@ -5,9 +5,12 @@ Each message is one line of JSON. A message may say `"bytes": n`, and exactly n 
 base64: video frames, screenshots, uploads. Each bytes value in the message stands in its place as
 `{"$bytes": [offset, length]}`, a slice of those n bytes (`pack`, `unpack`).
 
-    {"hello": {"protocol": "1.0", "app", "library"}}       the app's first message
+    {"hello": {"protocol": "1.0", "app", "library",         the app's first message; "reattach": it takes a
+               "reattach": true}}                           reattach (below)
     {"hello": {"protocol": "1.0", "calls": [...]}}          Galaxia's answer: the calls it serves; with "refused"
                                                             when it refuses the app (another major)
+    {"hello": {..., "reattach": true}}                      Galaxia, mid-session: attached again (below); the app
+                                                            answers with its hello again
     {"id", "call", "args"}                                  a request, either way
     {"reply": id, "value"}                                  its answer
     {"reply": id, "error": kind, "message"}                 or its failure (errors.py)
@@ -29,14 +32,26 @@ base64: video frames, screenshots, uploads. Each bytes value in the message stan
   every stream (`Gone`), and cancels every stream being answered.
 - **`protocol.*` calls are the connection's own**, answered whatever the app is: `protocol.echo`, a two-way stream
   sending back each item it is sent (bytes too) until either side ends it -- what the conformance check streams with.
+- **A reattach** (DESIGN.md, step 23, 6): an app whose stdin and stdout outlive the platform's hold on them (a
+  supervisor's process: a dropped stream does not end it) is attached again by a new stream, Galaxia's first message
+  on it `{"hello": {..., "reattach": true}}`. Only an app whose first hello said `"reattach": true` is reattached (any
+  other is restarted). The app then fails every request of its own still waiting (`Gone`), ends its streams both ways
+  -- those it was answered with (`Gone`), and those it was answering (cancelled) -- and drops what it was still to send
+  for the attachment before (a late answer to a request of Galaxia's before): what it sends after is the new
+  attachment's alone, starting with its hello again (with `refused`, should it refuse the new one). Its handlers and
+  its state are kept: the process goes on. Galaxia, reattaching, passes over whatever comes before that hello (what the
+  app sent for the attachment before). Ids go on: the app's own count on; Galaxia's, a new stream's, start again.
 
-    Connection(reader, writer, side, serve, on_event, on_close)
-        exchange(mine, first, check) -> theirs   the hellos, before `start`
+    Connection(reader, writer, side, serve, on_event, on_close, on_reattach)
+        exchange(mine, first, check) -> theirs   the hellos, before `start`; the app's `mine` (and `check`) said again
+                                                 on a reattach
         start()                                  its reader running
         request(call, args, timeout) -> value, or a Stream
         tell(event, args)
+        reattach(mine, timeout) -> theirs        Galaxia's side of a reattach over the same pipes (a test's)
         close()
         serial                                   its number in this process: no other connection's
+        attachments                              how many times it was attached: 1, and one more each reattach
     Stream          an answer that is a stream: iterate it, `get(timeout)`, `send(item)` (two-way), `close()` (cancel)
     Streamed        what a side's `serve` returns to answer with a stream: its items, and what to do on a cancel
     Incoming        a request being answered: its id, call, `cancelled`, and `upstream` (the asker's items)
@@ -168,8 +183,9 @@ class Stream:
     EMPTY = object()        # get(timeout): nothing came within it
     END = _END              # get(): the stream is over
 
-    def __init__(self, conn: "Connection", sid: int):
+    def __init__(self, conn: "Connection", sid: int, attachment: int = 1):
         self._conn, self.id = conn, sid
+        self._attachment = attachment                    # the connection's attachment it was answered on
         self._items: "queue.Queue" = queue.Queue()
         self.ended = False
         self._failed: Optional[GalaxiaError] = None
@@ -200,13 +216,14 @@ class Stream:
         """An item the other way, on a stream that runs both ways. Gone: it is over."""
         if self.ended:
             raise Gone("the stream is over")
-        self._conn._send({"stream": self.id, "item": item})
+        if not self._conn._send({"stream": self.id, "item": item}, self._attachment):
+            raise Gone("the stream is over: its connection was attached again")
 
     def close(self) -> None:
         """No longer wanted: the other side told (`cancel`), and the items stop here."""
         if self._conn._forget_receiving(self.id):
             try:
-                self._conn._send({"cancel": self.id})
+                self._conn._send({"cancel": self.id}, self._attachment)
             except GalaxiaError:
                 pass
         self._end(None)
@@ -240,8 +257,9 @@ class Incoming:
     """A request being answered: its `id` and `call`; `cancelled`, set once the asker cancels it or goes; and
     `upstream`, the items the asker sends on it (a two-way stream), until it ends it."""
 
-    def __init__(self, conn: "Connection", rid: int, call: str):
+    def __init__(self, conn: "Connection", rid: int, call: str, attachment: int = 1):
         self.conn, self.id, self.call = conn, rid, call
+        self.attachment = attachment                     # the connection's attachment it came on: answered on it alone
         self.cancelled = threading.Event()
         self._up: "queue.Queue" = queue.Queue()
         self._up_ended = False
@@ -300,12 +318,14 @@ class Connection:
     """One side of the protocol over `reader` and `writer` (binary file objects). `side`: APP or GALAXIA (which ids
     are its own). `serve(call, args, incoming)` answers each request of the other side's -- a value, or `Streamed` --
     raising a GalaxiaError to refuse it; `on_event(name, args)` takes each event; `on_close(why)` is told once, when
-    the connection is over."""
+    the connection is over; `on_reattach(theirs)` (the app's side) once Galaxia has attached again, with its new
+    hello, after the app's own hello again is sent."""
 
     def __init__(self, reader: BinaryIO, writer: BinaryIO, side: str,
                  serve: Optional[Callable[[str, dict, Incoming], Any]] = None,
                  on_event: Optional[Callable[[str, dict], None]] = None,
-                 on_close: Optional[Callable[[str], None]] = None, name: str = ""):
+                 on_close: Optional[Callable[[str], None]] = None, name: str = "",
+                 on_reattach: Optional[Callable[[dict], None]] = None):
         if side not in (APP, GALAXIA):
             raise ValueError(f"side: {APP} or {GALAXIA}")
         self._in, self._out = reader, writer
@@ -313,6 +333,7 @@ class Connection:
         self.serial = next(_SERIALS)                     # this connection's, in this process (a restarted app's: new)
         self._ids = itertools.count(1 if side == APP else 2, 2)
         self._serve, self._on_event, self._on_close = serve, on_event, on_close
+        self._on_reattach = on_reattach
         self._writing = threading.Lock()
         self._tables = threading.Lock()
         self._waiting: Dict[int, _Waiting] = {}
@@ -323,6 +344,10 @@ class Connection:
         self.why = ""
         self.peer: dict = {}
         self._reader: Optional[threading.Thread] = None
+        self.attachments = 1                             # the attachment now: one more each reattach (module doc)
+        self._mine: Optional[dict] = None                # my hello and what checks theirs, as `exchange` was given
+        self._check: Optional[Callable[[dict], Optional[str]]] = None   # them: said again on a reattach (the app's)
+        self._awaiting: Optional[threading.Event] = None    # Galaxia's reattach, its hello sent: the app's awaited
 
     # -- the hellos
 
@@ -330,6 +355,7 @@ class Connection:
         """The hellos: `mine` sent first (the app) or after the other's (Galaxia), which `check` reads -- what it says
         is why the other is refused, sent in my hello as `refused` (Galaxia's), or raised (the app's). -> theirs.
         Refused: either side refused."""
+        self._mine, self._check = dict(mine), check
         if first:
             self._send({"hello": mine})
             theirs = self._hello()
@@ -380,9 +406,10 @@ class Connection:
         w = _Waiting()
         with self._tables:
             self._waiting[rid] = w
+            attachment = self.attachments
         try:
-            self._send({"id": rid, "call": call, "args": args or {}})
-        except GalaxiaError:
+            self._send({"id": rid, "call": call, "args": args or {}}, attachment)   # (attached again meanwhile:
+        except GalaxiaError:                                                       # not sent, failed below)
             with self._tables:
                 self._waiting.pop(rid, None)
             raise
@@ -390,7 +417,7 @@ class Connection:
             with self._tables:
                 self._waiting.pop(rid, None)
             try:
-                self._send({"cancel": rid})
+                self._send({"cancel": rid}, attachment)
             except GalaxiaError:
                 pass
             raise GalaxiaError(f"{call}: no answer within {timeout:g} s", "timeout")
@@ -415,25 +442,123 @@ class Connection:
         """Whether it is over, waiting up to `timeout` for it."""
         return self.closed.wait(timeout)
 
+    # -- a reattach (module doc)
+
+    def reattach(self, mine: dict, timeout: Optional[float] = None) -> dict:
+        """Galaxia's side of a reattach, over the same pipes -- a test's, standing in for a platform that attached a
+        new stream to the app's process: what this side waited for failed (Gone), its streams ended, what it was
+        answering dropped; then `{"hello": {**mine, "reattach": true}}` sent, and the app's hello again waited for (up
+        to `timeout`), what came before it passed over. -> the app's hello. Refused: the app's first hello did not say
+        it takes a reattach (a platform restarts it instead), or its hello again refused this one."""
+        if self.side != GALAXIA:
+            raise ValueError("a reattach is Galaxia's: the app answers one")
+        if not self.peer.get("reattach"):
+            raise Refused(f"{self.name}: the app did not say it takes a reattach: restart it instead")
+        came = threading.Event()
+        with self._writing:
+            ended = self._detach(f"{self.name}: attached again", came)
+            gone = self._write({"hello": {**mine, "reattach": True}})
+        ended()
+        if gone:
+            self._lost(gone)
+            raise Gone(f"{self.name}: {gone}")
+        if not came.wait(timeout):
+            raise GalaxiaError(f"{self.name}: no hello again within {timeout:g} s", "timeout")
+        if self.closed.is_set():
+            raise Gone(f"{self.name}: {self.why}")
+        said = self.peer.get("refused")
+        if said:
+            self._lost(str(said))
+            raise Refused(str(said))
+        return self.peer
+
+    def _reattached(self, theirs: Any) -> None:
+        """A hello mid-session, from the reader: the app's side of a reattach -- what was the attachment before's
+        ended and dropped, and its hello said again, at once (nothing of the new attachment's goes before it); or, on
+        Galaxia's side, the app's hello again (`reattach`'s)."""
+        if self.side == GALAXIA:
+            done = self._awaiting
+            if done is None or not isinstance(theirs, dict):
+                print(f"galaxia: {self.name}: a hello mid-session, unasked: passed over", file=sys.stderr, flush=True)
+                return
+            self.peer, self._awaiting = theirs, None
+            done.set()
+            return
+        if not isinstance(theirs, dict) or not theirs.get("reattach") or not (self._mine or {}).get("reattach"):
+            print(f"galaxia: {self.name}: a hello mid-session that is no reattach (or one it did not say it takes): "
+                  f"passed over", file=sys.stderr, flush=True)
+            return
+        said = self._check(theirs) if self._check else None
+        with self._writing:
+            ended = self._detach(f"{self.name}: Galaxia attached again")
+            self.peer = theirs
+            try:
+                gone = self._write({"hello": {**(self._mine or {}), **({"refused": said} if said else {})}})
+            except Gone:
+                gone = self.why or "closed"
+        ended()
+        if gone or said:
+            self._lost(str(gone or said))
+            return
+        if self._on_reattach is not None:
+            try:
+                self._on_reattach(theirs)
+            except Exception:  # noqa: BLE001 - the app's own trouble with it
+                traceback.print_exc(file=sys.stderr)
+
+    def _detach(self, why: str, awaiting: Optional[threading.Event] = None) -> Callable[[], None]:
+        """The attachment over (`_writing` held, so nothing of it is sent after: each answer of it dropped, `_send`'s
+        attachment) -> what ends what it held, called once `_writing` is let go: what waited failed, the streams
+        ended, what was being answered cancelled."""
+        with self._tables:
+            self.attachments += 1
+            self._awaiting = awaiting
+            waiting, self._waiting = self._waiting, {}
+            receiving, self._receiving = self._receiving, {}
+            serving, self._serving = list(self._serving.values()), {}
+
+        def ended() -> None:
+            gone = Gone(why)
+            for w in waiting.values():
+                w.error = gone
+                w.done.set()
+            for s in receiving.values():
+                s._end(gone)
+            for inc in serving:
+                inc._cancel()
+        return ended
+
     # -- sending
 
-    def _send(self, message: dict) -> None:
+    def _send(self, message: dict, attachment: Optional[int] = None) -> bool:
+        """`message` sent -> True; False: it was for `attachment`, over since (a reattach), so dropped. Gone: the
+        connection is lost; Invalid: not something the protocol carries."""
         try:
             raw = encode(message)
         except (TypeError, ValueError) as exc:
             raise Invalid(f"not something the protocol carries: {exc}") from None
         with self._writing:
-            if self.closed.is_set() and self.why:
-                raise Gone(f"{self.name} is closed ({self.why})")
-            try:
-                self._out.write(raw)
-                self._out.flush()
-            except (OSError, ValueError) as exc:
-                gone = f"the other side is gone ({exc.__class__.__name__})"
-            else:
-                return
-        self._lost(gone)
-        raise Gone(f"{self.name}: {gone}")
+            if attachment is not None and attachment != self.attachments:
+                return False
+            gone = self._write(raw)
+        if gone:
+            self._lost(gone)
+            raise Gone(f"{self.name}: {gone}")
+        return True
+
+    def _write(self, raw: Any) -> Optional[str]:
+        """A message (or its bytes, encoded) written, `_writing` held -> None; or why it could not be, the other side
+        gone (the caller, `_writing` let go, loses the connection so). Gone: it is closed already."""
+        if isinstance(raw, dict):
+            raw = encode(raw)
+        if self.closed.is_set() and self.why:
+            raise Gone(f"{self.name} is closed ({self.why})")
+        try:
+            self._out.write(raw)
+            self._out.flush()
+        except (OSError, ValueError) as exc:
+            return f"the other side is gone ({exc.__class__.__name__})"
+        return None
 
     def _forget_receiving(self, sid: int) -> bool:
         with self._tables:
@@ -462,19 +587,22 @@ class Connection:
         _close(self._in)
 
     def _take(self, msg: dict) -> None:
+        if "hello" in msg:
+            return self._reattached(msg["hello"])
+        if self._awaiting is not None:
+            return                                         # (Galaxia reattaching: the app's, before its hello again)
         if "call" in msg and "id" in msg:
             rid, call = msg["id"], str(msg["call"])
             args = msg.get("args") if isinstance(msg.get("args"), dict) else {}
-            inc = Incoming(self, rid, call)
             with self._tables:
-                self._serving[rid] = inc
+                inc = self._serving[rid] = Incoming(self, rid, call, self.attachments)
             threading.Thread(target=self._answer, args=(inc, args), name=f"galaxia-{self.name}-{call}",
                              daemon=True).start()
         elif "reply" in msg:
             with self._tables:
                 w = self._waiting.pop(msg["reply"], None)
                 if w is not None and msg.get("stream"):
-                    w.value = self._receiving[msg["reply"]] = Stream(self, msg["reply"])
+                    w.value = self._receiving[msg["reply"]] = Stream(self, msg["reply"], self.attachments)
             if w is None:
                 return
             if "error" in msg:
@@ -536,25 +664,26 @@ class Connection:
                 else:
                     value = self._serve(inc.call, args, inc)
             except GalaxiaError as exc:
-                return self._reply_error(inc.id, exc.kind, str(exc))
+                return self._reply_error(inc, exc.kind, str(exc))
             except Exception as exc:  # noqa: BLE001 - a handler's bug is its call's failure, not the connection's
                 traceback.print_exc(file=sys.stderr)
-                return self._reply_error(inc.id, "error", f"{inc.call}: {type(exc).__name__}: {exc}")
+                return self._reply_error(inc, "error", f"{inc.call}: {type(exc).__name__}: {exc}")
             if isinstance(value, Streamed):
                 return self._stream_out(inc, value)
             try:
-                self._send({"reply": inc.id, "value": value})
+                self._send({"reply": inc.id, "value": value}, inc.attachment)
             except Invalid as exc:
-                self._reply_error(inc.id, "invalid", f"{inc.call}: its answer: {exc}")
+                self._reply_error(inc, "invalid", f"{inc.call}: its answer: {exc}")
         except GalaxiaError:
             pass                                               # gone meanwhile: nobody to answer
         finally:
             with self._tables:
-                self._serving.pop(inc.id, None)
+                if self._serving.get(inc.id) is inc:           # (not a later attachment's of the same id)
+                    del self._serving[inc.id]
 
-    def _reply_error(self, rid: int, kind: str, message: str) -> None:
+    def _reply_error(self, inc: Incoming, kind: str, message: str) -> None:
         try:
-            self._send({"reply": rid, "error": kind, "message": message})
+            self._send({"reply": inc.id, "error": kind, "message": message}, inc.attachment)
         except GalaxiaError:
             pass
 
@@ -563,24 +692,28 @@ class Connection:
         if inc.cancelled.is_set() and streamed.cancel is not None:
             streamed.cancel()
         it = iter(streamed.items)
+        at = inc.attachment
         try:
-            self._send({"reply": inc.id, "stream": True})
+            if not self._send({"reply": inc.id, "stream": True}, at):
+                return                                         # (attached again meanwhile: nobody to answer)
             for item in it:
                 if inc.cancelled.is_set() or self.closed.is_set():
                     return
-                self._send({"stream": inc.id, "item": item})
+                if not self._send({"stream": inc.id, "item": item}, at):
+                    return
             if not inc.cancelled.is_set():
-                self._send({"stream": inc.id, "end": True})
+                self._send({"stream": inc.id, "end": True}, at)
         except GalaxiaError as exc:
             if not inc.cancelled.is_set() and not self.closed.is_set():
                 try:
-                    self._send({"stream": inc.id, "error": exc.kind, "message": str(exc)})
+                    self._send({"stream": inc.id, "error": exc.kind, "message": str(exc)}, at)
                 except GalaxiaError:
                     pass
         except Exception as exc:  # noqa: BLE001 - a producer's bug ends its stream, not the connection
             traceback.print_exc(file=sys.stderr)
             try:
-                self._send({"stream": inc.id, "error": "error", "message": f"{inc.call}: {type(exc).__name__}: {exc}"})
+                self._send({"stream": inc.id, "error": "error", "message": f"{inc.call}: {type(exc).__name__}: {exc}"},
+                           at)
             except GalaxiaError:
                 pass
         finally:
@@ -608,6 +741,9 @@ class Connection:
             waiting, self._waiting = self._waiting, {}
             receiving, self._receiving = self._receiving, {}
             serving = list(self._serving.values())
+            awaiting, self._awaiting = self._awaiting, None
+        if awaiting is not None:
+            awaiting.set()                                 # (a reattach waiting: it is over)
         gone = Gone(f"{self.name}: {why}")
         for w in waiting.values():
             w.error = gone

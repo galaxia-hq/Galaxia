@@ -19,8 +19,9 @@ from galaxia_interface.protocol import APP, GALAXIA, Connection, Stream, Streame
 WAIT = 10.0
 
 
-def pair(serve_app=None, serve_galaxia=None, events=None, app_version=protocol.VERSION):
-    """Two connected sides over pipes: (app's, galaxia's), their hellos made."""
+def pair(serve_app=None, serve_galaxia=None, events=None, app_version=protocol.VERSION, reattach=False):
+    """Two connected sides over pipes: (app's, galaxia's), their hellos made (the app's saying it takes a reattach,
+    with `reattach`)."""
     a_r, g_w = os.pipe()
     g_r, a_w = os.pipe()
     app = Connection(os.fdopen(a_r, "rb"), os.fdopen(a_w, "wb"), APP, serve=serve_app, name="app",
@@ -30,7 +31,8 @@ def pair(serve_app=None, serve_galaxia=None, events=None, app_version=protocol.V
 
     def app_hello():
         try:
-            said["app"] = app.exchange({"protocol": app_version, "app": "t", "library": "test"}, first=True,
+            said["app"] = app.exchange({"protocol": app_version, "app": "t", "library": "test",
+                                        **({"reattach": True} if reattach else {})}, first=True,
                                        check=lambda t: protocol.refusal(app_version, t.get("protocol"), "Galaxia", "t"))
         except GalaxiaError as exc:
             said["app_error"] = exc
@@ -291,6 +293,138 @@ class HelloTest(unittest.TestCase):
         with self.assertRaises(Invalid):
             c.exchange({"protocol": protocol.VERSION}, first=False)
         self.assertTrue(c.closed.is_set())
+
+
+class RawGalaxia:
+    """Galaxia's side played by hand over a pipe: each message written, and each the app sends read back -- or none
+    within a time (what a test of what the app must not send needs)."""
+
+    def __init__(self, test, serve_app):
+        a_r, g_w = os.pipe()
+        g_r, a_w = os.pipe()
+        self.out = os.fdopen(g_w, "wb")
+        self.fd = g_r
+        self.reader = os.fdopen(g_r, "rb", buffering=0)
+        self.app = Connection(os.fdopen(a_r, "rb"), os.fdopen(a_w, "wb"), APP, serve=serve_app, name="app",
+                              on_reattach=lambda theirs: self.reattached.append(theirs))
+        self.reattached = []
+        test.addCleanup(self.app.close)
+        test.addCleanup(self.out.close)
+        test.addCleanup(self.reader.close)
+        said = {}
+        t = threading.Thread(target=lambda: said.update(theirs=self.app.exchange(
+            {"protocol": protocol.VERSION, "app": "t", "library": "test", "reattach": True}, first=True,
+            check=lambda theirs: protocol.refusal(protocol.VERSION, theirs.get("protocol"), "Galaxia", "t"))))
+        t.start()
+        self.hello = self.read()
+        self.send({"hello": {"protocol": protocol.VERSION, "calls": ["a"]}})
+        t.join(WAIT)
+        self.app.start()
+
+    def send(self, msg):
+        self.out.write(protocol.encode(msg))
+        self.out.flush()
+
+    def read(self, wait=WAIT):
+        import select
+        if not select.select([self.fd], [], [], wait)[0]:
+            return None
+        return protocol.read_message(self.reader)
+
+
+class ReattachTest(unittest.TestCase):
+    """The reattach hello (DESIGN.md, step 23, 6): Galaxia attached again mid-session -- what the app waited for fails,
+    its streams end both ways, nothing it was still to send for the attachment before goes out after its hello again,
+    and it serves on."""
+
+    def connect(self, **kw):
+        app, gal, said = pair(**{"reattach": True, **kw})
+        self.addCleanup(app.close)
+        self.addCleanup(gal.close)
+        app.start()
+        gal.start()
+        return app, gal
+
+    def test_the_app_says_it_takes_one_and_says_hello_again_after_nothing_of_the_attachment_before(self):
+        hold, began = threading.Event(), threading.Event()
+
+        def serve(call, args, inc):
+            if call == "slow":
+                began.set()
+                hold.wait(WAIT)
+                return "late"
+            return call
+        g = RawGalaxia(self, serve)
+        self.assertIs(g.hello["hello"]["reattach"], True)          # its first hello: it takes a reattach
+        g.send({"id": 2, "call": "slow", "args": {}})              # a call of the attachment before, answered late
+        self.assertTrue(began.wait(WAIT))
+        g.send({"hello": {"protocol": protocol.VERSION, "calls": ["a", "b"], "reattach": True}})
+        again = g.read()
+        self.assertEqual(again, {"hello": {"protocol": protocol.VERSION, "app": "t", "library": "test",
+                                           "reattach": True}})
+        hold.set()                                                 # its answer now: for an attachment gone
+        g.send({"id": 2, "call": "fast", "args": {}})              # (a new stream's ids start again: the same id)
+        self.assertEqual(g.read(), {"reply": 2, "value": "fast"})
+        self.assertIsNone(g.read(0.3))                             # "late" never sent
+        self.assertEqual(g.app.peer["calls"], ["a", "b"])          # the new hello's, kept
+        self.assertEqual(len(g.reattached), 1)
+        self.assertEqual(g.app.attachments, 2)
+
+    def test_a_reattach_mid_call_and_with_streams_open_both_ways(self):
+        hold = threading.Event()
+        stopped = threading.Event()
+
+        def serve_galaxia(call, args, inc):
+            if call == "slow":
+                hold.wait(WAIT)
+                return "late"
+            if call == "ticks":
+                return Streamed(iter(lambda: None if inc.cancelled.wait(0.02) else 1, None))
+            return call
+
+        def serve_app(call, args, inc):
+            if call == "feed":
+                return Streamed(iter(lambda: None if inc.cancelled.wait(0.02) else 2, None), cancel=stopped.set)
+            return f"app: {call}"
+        app, gal = self.connect(serve_app=serve_app, serve_galaxia=serve_galaxia)
+        ticks = app.request("ticks", {}, WAIT)                     # the app's: answered with a stream
+        self.assertEqual(ticks.get(WAIT), 1)
+        feed = gal.request("feed", {}, WAIT)                       # Galaxia's: the app answering with a stream
+        self.assertEqual(feed.get(WAIT), 2)
+        waited = {}
+        t = threading.Thread(target=lambda: waited.update(r=ConnectionTest.catch(lambda: app.request("slow", {},
+                                                                                                       WAIT))))
+        t.start()
+        time.sleep(0.1)
+        theirs = gal.reattach({"protocol": protocol.VERSION, "calls": ["x"]}, WAIT)
+        self.assertEqual(theirs["reattach"], True)
+        t.join(WAIT)
+        self.assertIsInstance(waited["r"], Gone)                   # what the app waited for: gone
+        with self.assertRaises(Gone):                              # the stream it was answered with: ended so
+            while ticks.get(WAIT) is not Stream.END:
+                pass
+        self.assertTrue(stopped.wait(WAIT))                        # the one it was answering: cancelled
+        with self.assertRaises(Gone):                              # (Galaxia's side of it: ended too)
+            while feed.get(WAIT) is not Stream.END:
+                pass
+        hold.set()
+        self.assertFalse(app.closed.is_set())
+        self.assertEqual(app.request("again", {}, WAIT), "again")  # both ways, as before
+        self.assertEqual(gal.request("still", {}, WAIT), "app: still")
+        self.assertEqual(app.peer["calls"], ["x"])
+
+    def test_an_app_that_did_not_say_it_takes_one_is_not_reattached(self):
+        app, gal = self.connect(reattach=False)
+        with self.assertRaises(Refused):
+            gal.reattach({"protocol": protocol.VERSION, "calls": []}, WAIT)
+        self.assertEqual(gal.request("protocol.echo", {}, WAIT).__class__, Stream)    # nothing changed
+
+    def test_another_major_on_a_reattach_is_refused_both_ways(self):
+        g = RawGalaxia(self, lambda call, args, inc: call)
+        g.send({"hello": {"protocol": "2.0", "calls": [], "reattach": True}})
+        again = g.read()
+        self.assertIn("2.0", again["hello"]["refused"])
+        self.assertTrue(g.app.wait(WAIT))
 
 
 if __name__ == "__main__":

@@ -15,7 +15,8 @@
 // detach, tool, text, request (`panel`: as that panel asked; a stream's items as they come: frames [head, data],
 // events [name, value], chunks bytes), json, guard, scheduled, takesOver, native, panelOpen, panelClose, setSettings,
 // endSubscriptions, command (1.4: one of its [[commands]] run as the user picks it, on a target -- the palette's by
-// default -- refused unless its manifest offers it there). What it records and answers: the FakePlatform's (its
+// default -- refused unless its manifest offers it there), reattach (the platform attaching the app again, as after a
+// dropped stream to its process: the protocol's reattach hello, the app's hello again its answer). What it records and answers: the FakePlatform's (its
 // fields, read through the fake: badges and status among them).
 import type { GalaxiaStream } from "@galaxia/protocol";
 import { PassThrough } from "node:stream";
@@ -287,7 +288,7 @@ export class FakeGalaxia {
   /** The desktop app's link: a stream both ways -- `send(text)` to the app, its items what the app sends. */
   async native(): Promise<FakeStream> {
     const got = (await this.platform.ask("native", {})) as { id: number; stream: GalaxiaStream<unknown> };
-    const peer = this.platform.peer!;
+    const peer = this.platform.link!.peer; // (the attachment's it was answered on)
     return { items: got.stream, send: (item) => peer.streamItem(got.id, item), close: () => got.stream.close() };
   }
   panelOpen(inst: Instance): Promise<string> {
@@ -301,6 +302,12 @@ export class FakeGalaxia {
   }
   endSubscriptions(): void {
     this.platform.endSubscriptions();
+  }
+  /** The platform attaching the app again, as after a dropped stream to its process (the protocol's reattach): the
+   * app's calls waiting fail ("gone"), the streams both ways end, its handlers and state stay -> its hello again.
+   * `calls`: what the platform's hello says it serves now (default: every backend call). */
+  reattach(calls?: readonly string[]): Promise<Record<string, unknown>> {
+    return this.platform.reattach(calls);
   }
   setState(channel: string, state: Args): void {
     this.platform.setState(channel, state);

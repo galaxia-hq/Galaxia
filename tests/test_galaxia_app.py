@@ -301,6 +301,84 @@ class FakeTest(unittest.TestCase):
         self.assertEqual(Caller.from_dict(None), Caller())
 
 
+class ReattachTest(unittest.TestCase):
+    """The platform attaching the app again mid-session (the protocol's reattach hello, DESIGN.md step 23, 6): the
+    app's calls waiting fail (Gone), its streams end, and its handlers, followers and state go on -- the process the
+    same."""
+
+    def setUp(self):
+        self.folder = app_folder()
+        self.jot = Jot()
+        self.fake = FakeGalaxia(self.jot.setup, folder=self.folder)
+        self.addCleanup(self.fake.close)
+        self.inst = self.fake.open(folder=self.folder, args={"title": "Mine"})
+
+    def test_its_first_hello_says_it_takes_one_and_its_hello_again_is_the_same(self):
+        first = self.fake.platform.conn.peer
+        self.assertIs(first["reattach"], True)
+        again = self.fake.reattach(calls=["agents.send", "events.read", "events.insert", "instances.list"])
+        self.assertEqual(again, first)
+        self.assertTrue(self.fake.galaxia.has("agents.send"))     # what the new hello says it serves, kept
+        self.assertFalse(self.fake.galaxia.has("agents.interrupt"))
+
+    def test_a_call_waiting_fails_and_its_handlers_answer_on(self):
+        import threading
+        hold, asked = threading.Event(), threading.Event()
+        real = self.fake.platform._events_read
+
+        def slow(inst, args, incoming):                            # the platform slow to answer events.read
+            asked.set()
+            hold.wait(10)
+            return real(inst, args, incoming)
+        self.fake.platform._events_read = slow
+        here = self.fake.galaxia.at(self.inst)
+        got = {}
+        t = threading.Thread(target=lambda: got.update(r=self._catch(lambda: here.events.read(["jot.added"]))))
+        t.start()
+        self.assertTrue(asked.wait(10))
+        self.fake.reattach()
+        t.join(10)
+        hold.set()
+        self.assertIsInstance(got["r"], Gone)                     # mid-call: gone
+        self.fake.platform._events_read = real
+        got = self.fake.tool(self.inst, "add", {"text": "milk"}, caller="c1")    # its handlers: kept, answering
+        self.assertEqual(json.loads(got["content"][0]["text"]), {"kept": "milk", "jots": 1})
+        self.assertEqual(self.fake.guard(self.inst, "/a/b.jot"), "use jot_add")
+
+    def test_its_streams_end_and_a_follower_follows_on(self):
+        here = self.fake.galaxia.at(self.inst)
+        seen = []
+        here.events.on(["jot.added"], lambda h, e: seen.append(e["payload"]["text"]))
+        sub = here.events.subscribe(["jot.added"])
+        self.fake.tool(self.inst, "add", {"text": "a"})
+        self.assertEqual(sub.get(10)["payload"]["text"], "a")
+        self.assertTrue(self._until(lambda: seen == ["a"]))
+        link = self.fake.native()                                  # a stream the app answers, both ways
+        link.send("x")
+        self.assertEqual(link.get(10), "X")
+        self.fake.reattach()
+        with self.assertRaises(Gone):                              # the one it was answered with: ended so
+            while sub.get(10) is not Stream.END:
+                pass
+        self.assertTrue(self._until(lambda: "ended" in self.jot.links))   # the one it answered: ended
+        self.fake.tool(self.inst, "add", {"text": "b"})            # the follower subscribed again, from where it was
+        self.assertTrue(self._until(lambda: seen == ["a", "b"]))
+
+    @staticmethod
+    def _catch(fn):
+        try:
+            return fn()
+        except GalaxiaError as exc:
+            return exc
+
+    @staticmethod
+    def _until(fn, wait=10.0):
+        end = time.time() + wait
+        while not fn() and time.time() < end:
+            time.sleep(0.02)
+        return fn()
+
+
 class ProgramTest(unittest.TestCase):
     """An app's program (`connect()`, `galaxia.run()`, run as the platform runs it): its stdout the protocol's alone,
     whatever it prints; another major refused and said; a test harness's clock held from before its module is

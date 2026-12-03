@@ -69,6 +69,11 @@ each call is answered on its own, so a call made while another waits (the app as
 tool's answer) is answered meanwhile. Once `run()` resolves, let go of what keeps the process alive (a server, an
 interval: `unref()` a timer that should not) so it ends; the platform ends it 5 s after closing its stdin otherwise.
 
+A backend the platform holds through a supervisor (step 23) may be attached again mid-session, after a dropped stream
+to it: the SDK takes the platform's reattach hello itself (the interface's README, "The wire") -- each call waiting
+rejects with `Gone`, each stream ends, and the app's handlers and state go on as they were; its first hello says it
+takes one (`reattach: true`).
+
 Its stdout belongs to the protocol. Importing `@galaxia/app` in a process the platform started takes stdin and stdout
 for the protocol at once: from then on `console.log` -- yours, a library's, a child process's given the process's
 stdout -- goes to its log (`<home>/apps/memo/log`). Its child processes inherit neither the connection nor
@@ -184,7 +189,7 @@ the function runs. Answers that are not JSON:
   ```
 
   It drives every handler (`open`, `close`, `sleep`, `folded`, `attach`, `detach`, `tool`, `text`, `request`, `json`,
-  `guard`, `scheduled`, `takesOver`, `native`, `panelOpen`, `panelClose`, `setSettings`, `endSubscriptions`, 1.4's
+  `guard`, `scheduled`, `takesOver`, `native`, `panelOpen`, `panelClose`, `setSettings`, `endSubscriptions`, `reattach`, 1.4's
   `command`) and
   records and answers as the Python one does (`rows`, `told`, `notices`, `sent`, `calls`, `refused`; `states`,
   `settings`, `answers`; the system tier's agent's pane, `fake.pane`, for one of Galaxia's own apps). Its options:

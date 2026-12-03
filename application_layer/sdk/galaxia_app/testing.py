@@ -147,6 +147,17 @@ class FakePlatform:
                                                    "this Galaxia"))
         return conn.start()
 
+    def reattach(self, calls: Optional[List[str]] = None, timeout: Optional[float] = 30.0) -> dict:
+        """The platform attaching the app again (the protocol's reattach), as one does once a dropped stream to its
+        process is back: what it was asking the app failed, the streams between them ended, its hello sent again --
+        `calls`, what it says it serves now -- and the app's hello again waited for -> that hello."""
+        if self.conn is None:
+            raise GalaxiaError("not connected")
+        mine = [c for c in definition.SYSTEM_CAPABILITIES if self.manifest is not None and getattr(
+            self.manifest.capabilities, c, False) and capabilities.first_party(self.manifest)]
+        return self.conn.reattach(hello(calls, self.manifest.label if self.manifest is not None else "", mine),
+                                  timeout)
+
     def ask(self, handler: str, args: dict, timeout: Optional[float] = 30.0) -> Any:
         """One of the app's handlers called, as the platform calls it."""
         if self.conn is None:
@@ -843,6 +854,12 @@ class FakeGalaxia:
     def native(self) -> Stream:
         """The desktop app's link: a stream both ways -- `send(text)` to the app, iterate what it sends."""
         return self.platform.ask("native", {}, self.timeout)
+
+    def reattach(self, calls: Optional[List[str]] = None) -> dict:
+        """The platform attaching the app again, as after a dropped stream to its process (the protocol's reattach):
+        the app's calls waiting fail (Gone), the streams both ways end, its handlers and state stay -> its hello
+        again."""
+        return self.platform.reattach(calls, self.timeout)
 
     def events(self, kind: Optional[str] = None) -> List[dict]:
         """The payloads of the events it inserted (of type `kind`)."""

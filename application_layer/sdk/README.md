@@ -141,6 +141,10 @@ The manifest's command, `python -m notepad.backend`, runs it in the app's folder
 first needed and restarts it if it dies. A handler's call that arrives before `galaxia.run()` waits for it, so
 everything `setup` registers is there first. Each handler runs in a thread of its own, and every call is safe from any
 thread. What the app keeps, `setup` keeps (Notepad's open panels, its settings), in its closure or wherever it likes.
+A backend the platform holds through a supervisor (step 23) may be attached again mid-session, after a dropped stream
+to it: the library takes the platform's reattach hello itself (the interface's README, "The wire") -- each call
+waiting raises `Gone`, each stream ends, and the app's handlers and state go on as they were; its first hello says it
+takes one (`"reattach": true`).
 
 Its stdout belongs to the protocol. Import `galaxia_app` before anything that prints: in a process the platform
 started, the import takes stdin and stdout for the protocol, so any later `print` (yours, a library's, a child
@@ -554,7 +558,8 @@ its panel imports its modules from there; the Files app and the LaTeX editor are
   `panel_close`, `set_settings`, `scheduled`, ...) and answers every call (`fake.home`, `fake.settings`, `fake.states`,
   ...; `FakeGalaxia(setup, data=..., home=...)` for the folders `setup` itself reads). 1.4: `fake.command(name,
   target)` runs a command as the user picks it (refused where its manifest does not offer it); `fake.badges` and
-  `fake.status` are what the app set. Run the tests from the app's folder (`python -m unittest discover -s tests`), or from anywhere after
+  `fake.status` are what the app set. `fake.reattach()` attaches the app again, as the platform does after a dropped
+  stream to its process. Run the tests from the app's folder (`python -m unittest discover -s tests`), or from anywhere after
   `pip install -e .`.
 - **Conformance:** `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 - **Against a real platform, and in a browser:** `application_layer.testing` (its README). `HomeBase` with

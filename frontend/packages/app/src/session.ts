@@ -1,5 +1,12 @@
 // An app connected: its connection (the protocol's Peer over a Pipe), its handlers, and what serves the platform's
 // calls of them (the definition's handlers) -- as galaxia_app's Session is.
+//
+// A reattach (the interface's README, "The wire"; DESIGN.md, step 23, 6): the platform, attached to the app's process
+// again by a new stream, says `{"hello": {..., "reattach": true}}` mid-session. The attachment before is over: its Peer
+// gone -- each call waiting fails ("gone"), each stream it was answered with ends so, each it was answering is
+// cancelled -- and what it was still to send dropped (its Peer's `open` false from then on: a late answer goes
+// nowhere). A new Peer serves the new attachment, its ids counted afresh, and the app's hello again is the first thing
+// sent on it. Its handlers, followers and state are the Session's: kept, the process the same.
 import { definitionName, Peer, Streamed, type GalaxiaStream, type Incoming, type Message } from "@galaxia/protocol";
 import { callerOf, frameOf, instanceOf, Link, Request, Response, ToolResult, type Instance } from "./answers.ts";
 import { asGalaxiaError, GalaxiaError, Invalid, NotFound, Refused } from "./errors.ts";
@@ -24,11 +31,14 @@ export interface Handlers {
 
 export class Session {
   readonly name: string;
-  readonly label: string;
-  readonly peer: Peer;
+  label: string;
   readonly pipe: Pipe;
-  readonly calls: ReadonlySet<string>;
-  readonly protocol: string;
+  calls: ReadonlySet<string>;
+  protocol: string;
+  /** How many times it was attached: 1, and one more each reattach. */
+  attachments = 1;
+  #peer: Peer;
+  readonly #hello: Message;
   readonly handlers: Handlers = { tool: new Map(), scheduled: new Map(), command: new Map() };
   readonly routes: Route[] = [];
   readonly followers = new Set<Follower>();
@@ -41,25 +51,74 @@ export class Session {
     this.#start = resolve;
   });
 
-  constructor(name: string, pipe: Pipe, hello: Record<string, unknown>) {
+  /** `mine`: the app's hello, said again on a reattach; `refusal(theirs)`: why it refuses a hello of Galaxia's, or
+   * null. */
+  constructor(
+    name: string,
+    pipe: Pipe,
+    hello: Record<string, unknown>,
+    mine: Message = {},
+    refusal: (theirs: Record<string, unknown>) => string | null = () => null,
+  ) {
     this.name = name;
     this.pipe = pipe;
     this.label = String(hello.label || "") || name;
     this.protocol = String(hello.protocol || "");
     this.calls = new Set((Array.isArray(hello.calls) ? hello.calls : []).map(String));
-    this.peer = new Peer({
+    this.#hello = mine;
+    this.#peer = this.#attached(1);
+    pipe.each((m: Message) => {
+      if (m.hello !== undefined) this.#reattached(m.hello, refusal);
+      else this.#peer.take(m);
+    });
+    void pipe.closed.then((why) => {
+      this.#peer.gone(`${name}: ${why}`);
+      for (const f of [...this.each, ...this.followers]) f.close();
+    });
+  }
+
+  /** The Peer of the attachment now: the platform's calls answered, the app's made. */
+  get peer(): Peer {
+    return this.#peer;
+  }
+
+  /** A Peer for attachment `n`: open while the pipe is and `n` is the attachment now. */
+  #attached(n: number): Peer {
+    const pipe = this.pipe;
+    return new Peer({
       send: (m) => pipe.send(m),
-      open: () => pipe.isOpen,
+      open: () => pipe.isOpen && this.attachments === n,
       first: 1,
-      what: `${name}'s connection to Galaxia`,
+      what: `${this.name}'s connection to Galaxia`,
       serve: (call, args, inc) => this.#serving(call, args, inc),
       ready: () => pipe.ready(),
     });
-    pipe.each((m: Message) => this.peer.take(m));
-    void pipe.closed.then((why) => {
-      this.peer.gone(`${name}: ${why}`);
-      for (const f of [...this.each, ...this.followers]) f.close();
-    });
+  }
+
+  /** A hello mid-session: the platform attached again (the module's doc) -- the app's hello said again at once, before
+   * anything of the new attachment's; another major refused so, and the connection ended. */
+  #reattached(theirs: unknown, refusal: (theirs: Record<string, unknown>) => string | null): void {
+    const hello = theirs as Record<string, unknown> | null;
+    if (!hello || typeof hello !== "object" || hello.reattach !== true || this.#hello.reattach !== true) {
+      console.error(
+        `${this.name}: a hello mid-session that is no reattach (or one it did not say it takes): passed over`,
+      );
+      return;
+    }
+    const before = this.#peer;
+    this.attachments += 1;
+    this.#peer = this.#attached(this.attachments);
+    before.gone(`${this.name}: Galaxia attached again`); // (its `open` false already: nothing of it sent)
+    const said = refusal(hello);
+    try {
+      this.pipe.send({ hello: { ...this.#hello, ...(said ? { refused: said } : {}) } });
+    } catch {
+      return; // (gone meanwhile)
+    }
+    if (said) return this.pipe.close(said);
+    this.label = String(hello.label || "") || this.label;
+    this.protocol = String(hello.protocol || "");
+    this.calls = new Set((Array.isArray(hello.calls) ? hello.calls : []).map(String));
   }
 
   /** Its handlers served from now on (galaxia.run()). */

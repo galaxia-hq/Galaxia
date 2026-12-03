@@ -6,7 +6,6 @@ import {
   check,
   compatible,
   failure,
-  Peer,
   Streamed,
   TYPED,
   checkArguments,
@@ -22,6 +21,7 @@ import { instanceOf, type FileAt, type Instance } from "./answers.ts";
 import { PROTOCOL } from "./calls.gen.ts";
 import { firstParty, settingValue, type Manifest } from "./manifest.ts";
 import { Changes, FakePane } from "./fake-pane.ts";
+import { FakeLink } from "./fake-link.ts";
 import { FakeShell } from "./fake-shell.ts";
 import { Pipe } from "./pipe.ts";
 
@@ -67,8 +67,9 @@ export class FakePlatform {
   readonly manifest: Manifest | null;
   readonly group: string;
   docs: FakeDocs | null;
-  peer: Peer | null = null;
   pipe: Pipe | null = null;
+  /** Its end of the connection, the hellos made: the Peer of the attachment now, and a reattach (fake-link.ts). */
+  link: FakeLink | null = null;
   readonly instances = new Map<string, Instance>();
   readonly attached = new Map<string, string[]>();
   /** What the app did: every call, in order, its instance as its id ({call, args}); those refused, and why. */
@@ -144,24 +145,25 @@ export class FakePlatform {
       pipe.close(refused);
       throw failure("refused", refused);
     }
-    this.peer = new Peer({
-      send: (msg) => pipe.send(msg),
-      open: () => pipe.isOpen,
-      first: 2,
-      what: `fake galaxia for ${this.name}`,
-      serve: async (call, args, inc) => this.serve(call, args, inc),
-      ready: () => pipe.ready(),
-    });
-    const peer = this.peer;
-    pipe.each((msg) => peer.take(msg));
-    void pipe.closed.then((why) => peer.gone(why));
+    this.link = new FakeLink(pipe, theirs, `fake galaxia for ${this.name}`, (c, a, inc) => this.serve(c, a, inc));
     return theirs;
+  }
+
+  /** The platform attaching the app again (the protocol's reattach), as it does once a dropped stream to the app's
+   * process is back: what it was asking the app failed ("gone"), the streams between them ended, its hello sent again
+   * with `reattach` -- `calls`, what it says it serves now (null: every backend call) -- and the app's hello again
+   * waited for, what comes before it passed over -> that hello. Refused: the app's first hello did not say it takes one. */
+  async reattach(calls: readonly string[] | null = null): Promise<Message> {
+    if (!this.link) throw failure("gone", "not connected");
+    const m = this.manifest;
+    const system = m && firstParty(m) ? TYPED.systemCapabilities.filter((c) => !!m.capabilities?.[c]) : [];
+    return this.link.reattach(hello(calls, m?.label || "", system));
   }
 
   /** One of the app's handlers called, as the platform calls it: its value, or {stream, id} for a stream. */
   async ask(handler: string, args: Args): Promise<unknown> {
-    if (!this.peer) throw failure("gone", "not connected");
-    const got = await this.peer.request(handler, args);
+    if (!this.link) throw failure("gone", "not connected");
+    const got = await this.link.peer.request(handler, args);
     return "value" in got ? got.value : got;
   }
 

@@ -165,8 +165,6 @@ export function makeGalaxia(session: Session): Galaxia {
   };
   const galaxia = Object.assign(parts as unknown as Record<string, unknown>, {
     app: session.name,
-    label: session.label,
-    protocol: session.protocol,
     at(instance: unknown): Here | Promise<Here> {
       if (typeof instance !== "string") return session.makeHere(instanceOf(instance));
       return (async () => {
@@ -183,6 +181,11 @@ export function makeGalaxia(session: Session): Galaxia {
       await session.pipe.closed;
       for (const f of [...session.each, ...session.followers]) f.close();
     },
+  });
+  // its label and protocol as the platform's hello says them now (a reattach's hello may say others)
+  Object.defineProperties(galaxia, {
+    label: { get: () => session.label, enumerable: true },
+    protocol: { get: () => session.protocol, enumerable: true },
   });
   for (const p of Object.values(parts)) Object.freeze(p);
   remember(galaxia, session);

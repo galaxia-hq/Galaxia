@@ -107,8 +107,9 @@ app's origin). Both carry the same messages.
 
 | Message | What |
 |---|---|
-| `{"hello": {"protocol", "app", "library"}}` | the app's first message (a panel's: `protocol`, `library`) |
+| `{"hello": {"protocol", "app", "library", "reattach"}}` | the app's first message (a panel's: `protocol`, `library`); `"reattach": true`, it takes a reattach (below) |
 | `{"hello": {"protocol", "calls"}}` | Galaxia's answer: the calls it serves this app (its system calls only to a first party app), or with `"refused"`, why it refuses the app, and the end |
+| `{"hello": {"protocol", "calls", "reattach": true}}` | Galaxia, mid-session: attached to the app's process again (below); the app answers with its hello again |
 | `{"id", "call", "args"}` | a request, either way: a call of the definition's, or a handler's |
 | `{"reply": id, "value"}` | its answer |
 | `{"reply": id, "error": kind, "message"}` | its failure |
@@ -133,6 +134,16 @@ app's origin). Both carry the same messages.
   refused (its status: the error kinds' table) or no stream of frames fails it.
 - **`protocol.*` calls are the connection's own**, answered whatever the app is: `protocol.echo`, a two-way stream that
   sends back each item it is sent (bytes too) until either side ends it -- what the conformance check streams with.
+- **A reattach** (DESIGN.md, step 23, 6). A backend whose stdin and stdout outlive the platform's hold on them -- a
+  supervisor's process: a dropped stream to it does not end it -- is attached again by a new stream, Galaxia's first
+  message on it `{"hello": {..., "reattach": true}}`. Only an app whose first hello said `"reattach": true` is reattached;
+  any other is restarted. The app then fails every request of its own still waiting (`gone`), ends its streams both
+  ways (those it was answered with: `gone`; those it was answering: cancelled), and drops whatever it was still to send
+  for the attachment before (a late answer to a request of Galaxia's) -- what it sends after is the new attachment's
+  alone, starting with its hello again (`refused` in it, should it refuse the new one: another major). Its handlers
+  and its state are kept: the process goes on, and what follows events subscribes again. Galaxia, reattaching, passes
+  over whatever comes before that hello (what the app sent for the attachment before). Both libraries do this
+  (`galaxia_app`, `@galaxia/app`); their fakes' `reattach()` plays the platform's side.
 
 **An app's process.** The manifest's `[backend] command` is run in the app's folder (a first `python`: the app's own
 environment's, `<folder>/.venv`, else Galaxia's own Python with the SDK's folder first on `PYTHONPATH`; a first `node`:

@@ -480,6 +480,17 @@ class Session:
         """Whether its connection to the platform is up."""
         return self.conn is not None and not self.conn.closed.is_set()
 
+    def reattached(self, peer: dict) -> None:
+        """The platform attached again (the protocol's reattach: its calls waiting failed, its streams ended, its hello
+        said again): what its new hello says kept -- its calls, its protocol -- and its handlers and followers as they
+        were (each follower subscribes again, its stream ended, from where it was)."""
+        self.peer = peer
+        self.label = str(peer.get("label") or "") or self.label
+        g = self.galaxia
+        if g is not None:
+            g.label, g.protocol = self.label, str(peer.get("protocol") or "")
+            g._calls = frozenset(str(c) for c in peer.get("calls") or ())
+
     def at(self, d: Any) -> Here:
         here = Here(self, Instance.from_dict(d))
         self._seen(here.instance)
@@ -676,9 +687,9 @@ def _session(setup: Optional[Callable[["Galaxia"], Any]], reader: Any, writer: A
     -- its handlers registered, its calls served from then on; None (`connect()`'s), its calls served once its program
     says `galaxia.run()`. Refused: the protocol versions don't match (the reason said)."""
     s = Session(name)
-    conn = Connection(reader, writer, APP, serve=s.serve, name=name)
+    conn = Connection(reader, writer, APP, serve=s.serve, name=name, on_reattach=s.reattached)
     s.conn = conn
-    s.peer = conn.exchange({"protocol": VERSION, "app": name, "library": LIBRARY}, first=True,
+    s.peer = conn.exchange({"protocol": VERSION, "app": name, "library": LIBRARY, "reattach": True}, first=True,
                            check=lambda theirs: refusal(VERSION, theirs.get("protocol"), "Galaxia", name))
     s.label = str(s.peer.get("label") or "") or app_label(name)
     conn.start()

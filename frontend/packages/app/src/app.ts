@@ -36,7 +36,9 @@ export function refusal(mine: string, theirs: unknown, who: string, me: string):
  * platform refused it, or speaks another major; Gone: it ended before its hello. */
 export async function connectOver(input: Readable, output: Writable, name: string): Promise<Session> {
   const pipe = new Pipe(input, output, `${name}'s connection to Galaxia`);
-  pipe.send({ hello: { protocol: PROTOCOL, app: name, library: LIBRARY } });
+  // `reattach`: it takes the platform attaching it again mid-session (session.ts), said again as its answer to one
+  const mine = { protocol: PROTOCOL, app: name, library: LIBRARY, reattach: true };
+  pipe.send({ hello: mine });
   const first: Message | null = await pipe.first();
   if (!first) throw new GalaxiaError(`${name}: Galaxia ended before saying hello (${pipe.why})`, "gone");
   const hello = first.hello as Record<string, unknown> | undefined;
@@ -49,7 +51,7 @@ export async function connectOver(input: Readable, output: Writable, name: strin
     pipe.close(said);
     throw new Refused(String(said));
   }
-  const session = new Session(name, pipe, hello);
+  const session = new Session(name, pipe, hello, mine, (theirs) => refusal(PROTOCOL, theirs.protocol, "Galaxia", name));
   session.makeHere = (i) => makeHere(session, i);
   session.galaxia = makeGalaxia(session);
   return session;
