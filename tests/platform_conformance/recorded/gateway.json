@@ -1485,8 +1485,6 @@
   [
    "shelf instances",
    [
-    "<work>",
-    "<work>",
     "<work>"
    ]
   ],
@@ -1666,20 +1664,6 @@
          "title": "work",
          "folder": "<work>",
          "why": "your group"
-        },
-        {
-         "id": "<id:7>",
-         "name": "",
-         "title": "work",
-         "folder": "<work>",
-         "why": "your group"
-        },
-        {
-         "id": "<id:8>",
-         "name": "",
-         "title": "work",
-         "folder": "<work>",
-         "why": "your group"
         }
        ]
       }
@@ -1712,7 +1696,7 @@
      "content": [
       {
        "type": "text",
-       "text": "The instances you may use now. Every agent of your group may also use the group's apps (Shelf): one is opened for you on first use.\n- Shelf 'work' (id <id:6>) in <work>: your group\n- Shelf 'work' (id <id:7>) in <work>: your group\n- Shelf 'work' (id <id:8>) in <work>: your group\n- Notepad 'routes' (id <id:5>) in <work>/routes: your task (task:3)"
+       "text": "The instances you may use now. Every agent of your group may also use the group's apps (Shelf): one is opened for you on first use.\n- Shelf 'work' (id <id:6>) in <work>: your group\n- Notepad 'routes' (id <id:5>) in <work>/routes: your task (task:3)"
       }
      ],
      "isError": false
@@ -1834,7 +1818,7 @@
    "galaxia apps list",
    {
     "status": 0,
-    "out": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.\n\nNotepad (notepad) -- you may use: <id:9> (shell: your task (task:4))\n  notepad_add(text): Keep a note in the user's notepad.\n  notepad_picked(): The note the user has picked in the notepad, if any.\n\nShelf (shelf) -- you may use: <id:6> (work: your group), <id:7> (work: your group), <id:8> (work: your group)\n  shelf_show(path, line?): Show the user a file, at a line.\n\nApps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.\n",
+    "out": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.\n\nNotepad (notepad) -- you may use: <id:7> (shell: your task (task:4))\n  notepad_add(text): Keep a note in the user's notepad.\n  notepad_picked(): The note the user has picked in the notepad, if any.\n\nShelf (shelf) -- you may use: <id:6> (work: your group)\n  shelf_show(path, line?): Show the user a file, at a line.\n\nApps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.\n",
     "err": []
    }
   ],
@@ -1842,7 +1826,7 @@
    "galaxia apps --json list",
    {
     "status": 0,
-    "out": "{\n  \"gatherer\": \"g\",\n  \"instructions\": \"The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\\\"<app>\\\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\\n\\nInstalled:\\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\\n\\n## Shelf (shelf)\\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\\n\\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\\nAttached to more than one Shelf, add `?instance=<its id>` before any #.\",\n  \"installed\": \"Apps installed:\\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\\n\\napps_help <app> gives one's instructions and its tools.\",\n  \"apps\": [\n    {\n      \"name\": \"notepad\",\n      \"label\": \"Notepad\",\n      \"access\": \"task\",\n      \"tools\": [\n        {\n          \"name\": \"notepad_add\",\n          \"inputSchema\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"text\": {\n                \"type\": \"string\",\n                \"description\": \"the note\"\n              },\n              \"instance\": {\n                \"type\": \"string\",\n                \"description\": \"Which one, if you are attached to more than one (its id); else leave out.\"\n              }\n            },\n            \"required\": [\n              \"text\"\n            ]\n          },\n          \"description\": \"Keep a note in the user's notepad.\"\n        },\n        {\n          \"name\": \"notepad_picked\",\n          \"inputSchema\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"instance\": {\n                \"type\": \"string\",\n                \"description\": \"Which one, if you are attached to more than one (its id); else leave out.\"\n              }\n            }\n          },\n          \"description\": \"The note the user has picked in the notepad, if any.\"\n        }\n      ],\n      \"usable\": [\n        {\n          \"id\": \"<id:9>\",\n          \"name\": \"\",\n          \"title\": \"shell\",\n          \"folder\": \"<work>/shell\",\n          \"why\": \"your task (task:4)\"\n        }\n      ]\n    },\n    {\n      \"name\": \"shelf\",\n      \"label\": \"Shelf\",\n      \"access\": \"group\",\n      \"tools\": [\n        {\n          \"name\": \"shelf_show\",\n          \"inputSchema\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"path\": {\n                \"type\": \"string\"\n              },\n              \"line\": {\n                \"type\": \"integer\"\n              },\n              \"instance\": {\n                \"type\": \"string\",\n                \"description\": \"Which one, if you are attached to more than one (its id); else leave out.\"\n              }\n            },\n            \"required\": [\n              \"path\"\n            ]\n          },\n          \"description\": \"Show the user a file, at a line.\"\n        }\n      ],\n      \"usable\": [\n        {\n          \"id\": \"<id:6>\",\n          \"name\": \"\",\n          \"title\": \"work\",\n          \"folder\": \"<work>\",\n          \"why\": \"your group\"\n        },\n        {\n          \"id\": \"<id:7>\",\n          \"name\": \"\",\n          \"title\": \"work\",\n          \"folder\": \"<work>\",\n          \"why\": \"your group\"\n        },\n        {\n          \"id\": \"<id:8>\",\n          \"name\": \"\",\n          \"title\": \"work\",\n          \"folder\": \"<work>\",\n          \"why\": \"your group\"\n        }\n      ]\n    }\n  ]\n}\n",
+    "out": "{\n  \"gatherer\": \"g\",\n  \"instructions\": \"The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\\\"<app>\\\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\\n\\nInstalled:\\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\\n\\n## Shelf (shelf)\\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\\n\\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\\nAttached to more than one Shelf, add `?instance=<its id>` before any #.\",\n  \"installed\": \"Apps installed:\\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\\n\\napps_help <app> gives one's instructions and its tools.\",\n  \"apps\": [\n    {\n      \"name\": \"notepad\",\n      \"label\": \"Notepad\",\n      \"access\": \"task\",\n      \"tools\": [\n        {\n          \"name\": \"notepad_add\",\n          \"inputSchema\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"text\": {\n                \"type\": \"string\",\n                \"description\": \"the note\"\n              },\n              \"instance\": {\n                \"type\": \"string\",\n                \"description\": \"Which one, if you are attached to more than one (its id); else leave out.\"\n              }\n            },\n            \"required\": [\n              \"text\"\n            ]\n          },\n          \"description\": \"Keep a note in the user's notepad.\"\n        },\n        {\n          \"name\": \"notepad_picked\",\n          \"inputSchema\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"instance\": {\n                \"type\": \"string\",\n                \"description\": \"Which one, if you are attached to more than one (its id); else leave out.\"\n              }\n            }\n          },\n          \"description\": \"The note the user has picked in the notepad, if any.\"\n        }\n      ],\n      \"usable\": [\n        {\n          \"id\": \"<id:7>\",\n          \"name\": \"\",\n          \"title\": \"shell\",\n          \"folder\": \"<work>/shell\",\n          \"why\": \"your task (task:4)\"\n        }\n      ]\n    },\n    {\n      \"name\": \"shelf\",\n      \"label\": \"Shelf\",\n      \"access\": \"group\",\n      \"tools\": [\n        {\n          \"name\": \"shelf_show\",\n          \"inputSchema\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"path\": {\n                \"type\": \"string\"\n              },\n              \"line\": {\n                \"type\": \"integer\"\n              },\n              \"instance\": {\n                \"type\": \"string\",\n                \"description\": \"Which one, if you are attached to more than one (its id); else leave out.\"\n              }\n            },\n            \"required\": [\n              \"path\"\n            ]\n          },\n          \"description\": \"Show the user a file, at a line.\"\n        }\n      ],\n      \"usable\": [\n        {\n          \"id\": \"<id:6>\",\n          \"name\": \"\",\n          \"title\": \"work\",\n          \"folder\": \"<work>\",\n          \"why\": \"your group\"\n        }\n      ]\n    }\n  ]\n}\n",
     "err": []
    }
   ],
@@ -1858,7 +1842,7 @@
    "galaxia apps mine",
    {
     "status": 0,
-    "out": "The instances you may use now. Every agent of your group may also use the group's apps (Shelf): one is opened for you on first use.\n- Shelf 'work' (id <id:6>) in <work>: your group\n- Shelf 'work' (id <id:7>) in <work>: your group\n- Shelf 'work' (id <id:8>) in <work>: your group\n- Notepad 'shell' (id <id:9>) in <work>/shell: your task (task:4)\n",
+    "out": "The instances you may use now. Every agent of your group may also use the group's apps (Shelf): one is opened for you on first use.\n- Shelf 'work' (id <id:6>) in <work>: your group\n- Notepad 'shell' (id <id:7>) in <work>/shell: your task (task:4)\n",
     "err": []
    }
   ],
@@ -1874,7 +1858,7 @@
    "galaxia apps call --instance, not its",
    {
     "status": 1,
-    "out": "<id:3>: no Notepad of your group has that id. Yours: Notepad 'shell' (id <id:9>) in <work>/shell: your task (task:4).\n",
+    "out": "<id:3>: no Notepad of your group has that id. Yours: Notepad 'shell' (id <id:7>) in <work>/shell: your task (task:4).\n",
     "err": []
    }
   ],
@@ -1898,7 +1882,7 @@
    "galaxia tasks <its task>",
    {
     "status": 0,
-    "out": "task:4 \"\" (group g, in /) -- your task\n  actor <uuid:3> (you) -- <status> · codex · <work>\n  app Notepad 'shell' (id <id:9>) in <work>/shell -- used by the agents in its task\n",
+    "out": "task:4 \"\" (group g, in /) -- your task\n  actor <uuid:3> (you) -- <status> · codex · <work>\n  app Notepad 'shell' (id <id:7>) in <work>/shell -- used by the agents in its task\n",
     "err": []
    }
   ],
@@ -1914,7 +1898,7 @@
    "agapps",
    {
     "status": 0,
-    "out": "kept: from python\n{'content': [{'type': 'text', 'text': 'kept: raw'}], 'isError': False}\nThe instances you may use now. Every agent of your group may also use the group's apps (Shelf): one is opened for you on first use.\n- Shelf 'work' (id <id:6>) in <work>: your group\n- Shelf 'work' (id <id:7>) in <work>: your group\n- Shelf 'work' (id <id:8>) in <work>: your group\n- Notepad 'shell' (id <id:9>) in <work>/shell: your task (task:4)\nApps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.\n# Notepad (notepad)\nUsed by the agents in its task.\n\nNotepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://notepad/note/<n>)`, in one of these forms -- so the user opens it in Notepad with a click, rather than looking for it:\n- `ag://notepad/note/<n>`: A note: its number, the first 1. Add #<words> for where in it.\nAttached to more than one Notepad, add `?instance=<its id>` before any #.\n\n## Tools\n[\n {\n  \"name\": \"notepad_add\",\n  \"description\": \"Keep a note in the user's notepad.\",\n  \"arguments\": {\n   \"type\": \"object\",\n   \"properties\": {\n    \"text\": {\n     \"type\": \"string\",\n     \"description\": \"the note\"\n    }\n   },\n   \"required\": [\n    \"text\"\n   ]\n  }\n },\n {\n  \"name\": \"notepad_picked\",\n  \"description\": \"The note the user has picked in the notepad, if any.\",\n  \"arguments\": {\n   \"type\": \"object\",\n   \"properties\": {}\n  }\n }\n]\n\nEach also takes `instance`: which one, if you may use more than one. A tool you were not given by name: apps_call with `app`, `tool` and `arguments`.\ntask:4 \"\" (group g, in /) -- your task\n  actor <uuid:3> (you) -- <status> · codex · <work>\n  app Notepad 'shell' (id <id:9>) in <work>/shell -- used by the agents in its task\nrefused: Scribe: you may use none of its instances. One is yours to use once it is in your task: the user puts one in it from the platform (\"+\" on your row, or dragging it onto your row). None is open in your group.\nrefused: notepad_nope: no such tool of the apps installed (beacon, notepad, scribe, shelf)\n",
+    "out": "kept: from python\n{'content': [{'type': 'text', 'text': 'kept: raw'}], 'isError': False}\nThe instances you may use now. Every agent of your group may also use the group's apps (Shelf): one is opened for you on first use.\n- Shelf 'work' (id <id:6>) in <work>: your group\n- Notepad 'shell' (id <id:7>) in <work>/shell: your task (task:4)\nApps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.\n# Notepad (notepad)\nUsed by the agents in its task.\n\nNotepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://notepad/note/<n>)`, in one of these forms -- so the user opens it in Notepad with a click, rather than looking for it:\n- `ag://notepad/note/<n>`: A note: its number, the first 1. Add #<words> for where in it.\nAttached to more than one Notepad, add `?instance=<its id>` before any #.\n\n## Tools\n[\n {\n  \"name\": \"notepad_add\",\n  \"description\": \"Keep a note in the user's notepad.\",\n  \"arguments\": {\n   \"type\": \"object\",\n   \"properties\": {\n    \"text\": {\n     \"type\": \"string\",\n     \"description\": \"the note\"\n    }\n   },\n   \"required\": [\n    \"text\"\n   ]\n  }\n },\n {\n  \"name\": \"notepad_picked\",\n  \"description\": \"The note the user has picked in the notepad, if any.\",\n  \"arguments\": {\n   \"type\": \"object\",\n   \"properties\": {}\n  }\n }\n]\n\nEach also takes `instance`: which one, if you may use more than one. A tool you were not given by name: apps_call with `app`, `tool` and `arguments`.\ntask:4 \"\" (group g, in /) -- your task\n  actor <uuid:3> (you) -- <status> · codex · <work>\n  app Notepad 'shell' (id <id:7>) in <work>/shell -- used by the agents in its task\nrefused: Scribe: you may use none of its instances. One is yours to use once it is in your task: the user puts one in it from the platform (\"+\" on your row, or dragging it onto your row). None is open in your group.\nrefused: notepad_nope: no such tool of the apps installed (beacon, notepad, scribe, shelf)\n",
     "err": []
    }
   ]
@@ -2007,7 +1991,7 @@
        ],
        "usable": [
         {
-         "id": "<id:10>",
+         "id": "<id:8>",
          "name": "",
          "title": "claude",
          "folder": "<work>/claude",
@@ -2046,20 +2030,6 @@
        "usable": [
         {
          "id": "<id:6>",
-         "name": "",
-         "title": "work",
-         "folder": "<work>",
-         "why": "your group"
-        },
-        {
-         "id": "<id:7>",
-         "name": "",
-         "title": "work",
-         "folder": "<work>",
-         "why": "your group"
-        },
-        {
-         "id": "<id:8>",
          "name": "",
          "title": "work",
          "folder": "<work>",
@@ -2122,7 +2092,7 @@
        ],
        "usable": [
         {
-         "id": "<id:11>",
+         "id": "<id:9>",
          "name": "",
          "title": "codex",
          "folder": "<work>/codex",
@@ -2161,20 +2131,6 @@
        "usable": [
         {
          "id": "<id:6>",
-         "name": "",
-         "title": "work",
-         "folder": "<work>",
-         "why": "your group"
-        },
-        {
-         "id": "<id:7>",
-         "name": "",
-         "title": "work",
-         "folder": "<work>",
-         "why": "your group"
-        },
-        {
-         "id": "<id:8>",
          "name": "",
          "title": "work",
          "folder": "<work>",
@@ -2306,6 +2262,132 @@
   [
    "its first message",
    "sent once its tools were listed"
+  ]
+ ],
+ "a_group_s_app_with_any_number": [
+  [
+   "shelves open",
+   [
+    "<work>"
+   ]
+  ],
+  [
+   "tools/call shelf_show",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "shown: a.txt"
+       }
+      ],
+      "isError": false
+     }
+    }
+   }
+  ],
+  [
+   "another folder, the group's one",
+   "shown: a.txt"
+  ],
+  [
+   "shelves, still",
+   [
+    "<work>"
+   ]
+  ],
+  [
+   "tools/call shelf_show",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "shown: b.txt"
+       }
+      ],
+      "isError": false
+     }
+    }
+   }
+  ],
+  [
+   "two open, neither its folder's",
+   "shown: b.txt"
+  ],
+  [
+   "shelves, one for its folder",
+   [
+    "<work>",
+    "<work>/opened",
+    "<work>/away"
+   ]
+  ],
+  [
+   "tools/call shelf_show",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "shown: c.txt"
+       }
+      ],
+      "isError": false
+     }
+    }
+   }
+  ],
+  [
+   "its folder's",
+   "shown: c.txt"
+  ],
+  [
+   "tools/call apps_call",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "shown: d.txt"
+       }
+      ],
+      "isError": false
+     }
+    }
+   }
+  ],
+  [
+   "another agent there",
+   "shown: d.txt"
+  ],
+  [
+   "shelves, at the end",
+   [
+    "<work>",
+    "<work>/opened",
+    "<work>/away"
+   ]
   ]
  ]
 }

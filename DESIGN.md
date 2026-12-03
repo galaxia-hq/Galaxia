@@ -8417,7 +8417,20 @@ gateway/, landed 2026-12-03 in two pieces (a17ec9a9, the conformance suite's par
   `resolve` reuses only an instance it may use through a task, so a group's own instance never counts (the scenario
   pins it: three calls, three Shelves); and `application.start_app_agent` (`galaxia actors new --<app>`, apps/' since
   15.5) is not answered by the TypeScript platform: "not here yet" -- the scenarios start an app's own agent with
-  apps.start and message it with `galaxia actors send`. (The second answered since: 15.5's "Afterwards".)
+  apps.start and message it with `galaxia actors send`. (Both since done: the second, 15.5's "Afterwards"; the first,
+  the next paragraph.)
+- **Fixed in both servers afterwards** (2026-12-03, choice 7's bug fix): a "group" app with any number of instances is
+  no longer opened anew at each call of an agent that may use none through its task. The rule, from `resolve`'s own
+  (the one it may use, if one; else one opened for its group and folder) and the page's `reuse` (apps.open: one open
+  at that folder and in no task): its task's one, if one; else, for an app with any number, the one open at the
+  agent's folder and in no task, else the group's one if exactly one is open, else one opened at its folder; an app of
+  another kind as its `instances` finds one, as before (tool_gateway.py's `_group_s`, tools.ts's `groupS`). The reuse
+  is one function a side: access.py's `reusable` (organize.py's `_open_at`, moved) and places/open.ts's `reusable`
+  (`GatewayParts.reusable`). Conformance: gateway's tools scenario recorded again from the fixed Python server (one
+  Shelf for the three calls), and a_group_s_app_with_any_number (another folder: the group's one; two open: one opened
+  at its folder, then kept, for it and another agent there) -- 0 differences on either server; a unit test each side
+  (test_platform_app_host's GatewayTest, gateway.test.ts). Live: the Python server's behaviour changes --
+  `update-platform.sh`, then `galaxia restart --web`.
 - **Checks**: the platform's tests (gateway.test.ts, 15: MCP's answers to what no harness sends; on fake parts, a
   coordinator agent's every app, an edit guard given at launch, `instance` taken or refused, a group's app opened,
   `galaxia apps`' listing, the listings told, the calls back; 98 of the platform's 99 pass, one skipped). The

@@ -14,9 +14,9 @@ agent's folder on first use, a task's app refused with where one is, several to 
 and their refusals; the `galaxia` command and agapps run as an agent runs them. What each harness's agent is given at
 launch (codex, Claude Code, Antigravity -- the stub's arguments): the apps' server, or how to reach the apps without
 one; an app's own agent its app's instructions and the edit guard. The first message typed once its tools are listed
-(the agent layer told each listing). (Found, and kept as the Python server does it: a group's "many" app is opened
-anew at each call of an agent in no task with one -- `resolve` counts the instances it may use as a group's only
-through a task.)"""
+(the agent layer told each listing). A group's app with any number of instances (Shelf) is opened once for an agent's
+folder, then that one used -- by it and by another agent there -- not opened anew at each call (a bug fixed in both
+servers in step 15: `resolve` reused one only through a task)."""
 
 import json
 import os
@@ -308,3 +308,21 @@ def scenario_its_first_message_waits_for_its_tools(s):
     s.saw("its first message", "sent once its tools were listed" if "its tools listed" in said else
           "sent without them" if said else "not sent")
 
+
+def scenario_a_group_s_app_with_any_number(s):
+    """A group's app with any number of instances (Shelf), called by agents in no task with one: the one open at the
+    agent's folder and in no task, else the group's one if exactly one is open, else one opened at its folder -- then
+    that one, for it and another agent there (tool_gateway.py's `resolve`; access.py's `reusable`, the page's `reuse`)."""
+    away = _made(os.path.join(s.work, "away"))
+    c3, c4 = (s.actor_new("hello", harness="codex", cwd=away)["actor"]["id"] for _ in range(2))
+    shelves = lambda: [i.folder for i in s.d.instances("g", "shelf")]  # noqa: E731
+    s.saw("shelves open", shelves())
+    s.saw("another folder, the group's one", _call(s, c3, "shelf_show", {"path": "a.txt"}))
+    s.saw("shelves, still", shelves())
+    s.d.open("shelf", "g", _made(os.path.join(s.work, "opened")))
+    s.saw("two open, neither its folder's", _call(s, c3, "shelf_show", {"path": "b.txt"}))
+    s.saw("shelves, one for its folder", shelves())
+    s.saw("its folder's", _call(s, c3, "shelf_show", {"path": "c.txt"}))
+    s.saw("another agent there", _call(s, c4, "apps_call", {"app": "shelf", "tool": "show",
+                                                             "arguments": {"path": "d.txt"}}))
+    s.saw("shelves, at the end", shelves())

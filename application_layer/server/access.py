@@ -14,6 +14,10 @@ an agent used an app another task held) is detached when its group is read (task
                                 "your group", "you coordinate this group" -- else None
     usable(row, app=None)       the instances it may use now (of `app`), each with why: [(Instance, why)]
     holders(gatherer, app)      the tasks of the group holding an instance of a "task" app: for a refusal to name
+    reusable(host, gatherer, app, folder)   an instance of an app with any number open at `folder` and in no task:
+                                the one a caller that would open one there takes instead -- the page's `reuse`
+                                (apps/organize.py's open_app), an agent's call of a group's app (tool_gateway.py's
+                                `resolve`)
     task_label(gatherer, tid)   what a task is called, for an agent to read: its name, else "task <id>"
 
 What an agent was told of changes to these is SETTLED here too (`settle`): the instances each agent of a group may use
@@ -23,6 +27,7 @@ channel. A group's app is never told: every agent of the group may use it, alway
 model call yet (`STARTED`), which is given what it may use as it starts. The first settle of a group after the
 platform starts only takes note."""
 
+import os
 import threading
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
@@ -144,6 +149,17 @@ def holders(gatherer: str, app: str) -> List[str]:
         tid = known["tasked"].get(tasks.app_item(i.id))
         out.append(f"{shown(i)} in {task_label(gatherer, tid, known)}" if tid is not None else f"{shown(i)} on its own")
     return out
+
+
+def reusable(host, gatherer: str, app: str, folder: Optional[str]):
+    """An instance of `app` -- one with any number (`instances = "many"`) -- open in `gatherer` at `folder` (None: one
+    with none) and in no task: the one a caller that would open one there takes instead (module doc); None: none, or an
+    app whose own `instances` rule finds the one open there (the host's `open`). AppError: no such app."""
+    if host.hosted(app).manifest.instances != "many":
+        return None                                            # (its own rule finds the one open there, if any)
+    where = os.path.realpath(folder) if folder else None
+    return next((i for i in host.instances_of(gatherer, app) if i.folder == where
+                 and tasks.task_of(gatherer, tasks.app_item(i.id)) is None), None)
 
 
 def shown(instance) -> str:

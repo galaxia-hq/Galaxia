@@ -6,7 +6,7 @@
 //     apps.open {app, group, folder?, args?, channel?, reuse?}   POST /api/apps/open {app, gatherer, ...}: the app's
 //                         instance for the group (and folder, for an app with one per folder or checkout): the open
 //                         one, or a new one -- `reuse`, for an app with any number, one open at that folder and in no
-//                         task, if there is one. With `channel`, that agent attached to it when they come to be in one
+//                         task, if there is one (`reusable`: an agent's call of a group's app takes the same, gateway/). With `channel`, that agent attached to it when they come to be in one
 //                         task (task_links.ts's `link`) -- unless adding the app to an actor doesn't put it in a task
 //                         (app_policy: "folder", "no"): then only opened -> the instance. `gatherer` "": the home's own
 //     apps.close {group, id}       POST /api/apps/close {gatherer, instance}: closed -- its agents detached, its backend
@@ -66,7 +66,7 @@ export class Answers {
     const [name] = need(body, "app");
     const group = str(body.gatherer);
     const folder = (body.folder as string) || null;
-    let i: Instance | null = body.reuse && folder ? await this.openAt(name, group, folder) : null;
+    let i: Instance | null = body.reuse && folder ? await this.reusable(group, name, folder) : null;
     if (i === null)
       i = await this.d.instances.open(
         name,
@@ -79,8 +79,11 @@ export class Answers {
     return instanceDict(i); // in one task with it, attached; else (each in a task of its own already) only opened
   }
 
-  /** An instance of app `name` (one with any number) open in `group` at `folder` and in no task; null: none. */
-  private async openAt(name: string, group: string, folder: string): Promise<Instance | null> {
+  /** An instance of app `name` -- one with any number (`instances = "many"`) -- open in `group` at `folder` (null: one
+   * with none) and in no task: the one a caller that would open one there takes instead -- the page's `reuse`, an
+   * agent's call of a group's app (gateway/'s `resolve`; access.py's `reusable`); null: none, or an app whose own
+   * `instances` rule finds the one open there (instances.ts's `open`). AppError 404: no such app. */
+  async reusable(group: string, name: string, folder: string | null): Promise<Instance | null> {
     const m = this.d.instances.app(name);
     if (!m) throw new AppError(`${name}: no such app`, 404);
     if (m.instances !== "many") return null; // (its own rule finds the one open there, if any)

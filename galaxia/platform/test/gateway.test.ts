@@ -184,7 +184,14 @@ const inst = (id: string, appName: string, more: Partial<Instance> = {}): Instan
   ...more,
 });
 
-function parts(o: { apps?: Manifest[]; rows?: Row[]; usable?: Record<string, [Instance, string][]> } = {}) {
+function parts(
+  o: {
+    apps?: Manifest[];
+    rows?: Row[];
+    usable?: Record<string, [Instance, string][]>;
+    reusable?: Record<string, Instance>;
+  } = {},
+) {
   const calls: [string, string, string, Record<string, unknown>, Caller, boolean][] = [];
   const opened: string[] = [];
   const apps = new Map((o.apps ?? [app("book"), app("notes", { access: "group" })]).map((m) => [m.name, m]));
@@ -199,6 +206,7 @@ function parts(o: { apps?: Manifest[]; rows?: Row[]; usable?: Record<string, [In
     holders: async (_g, a) => (a === "book" ? ["Book (id b1) on its own"] : []),
     shown: (i) => `${apps.get(i.app)?.label} (id ${i.id})`,
     instancesOf: async (_g, a) => [inst("b1", "book"), inst("b2", "book")].filter((i) => i.app === a),
+    reusable: async (_g, a, folder) => o.reusable?.[`${a} ${folder}`] ?? null,
     open: async (a, _g, folder, _args, by) => {
       opened.push(`${a} ${folder} ${by}`);
       return inst("n9", a, { folder });
@@ -305,6 +313,32 @@ describe("tools.ts: the apps' tools for an agent", () => {
       text(await g.call(ROWS, "c1", "book_nope", {})),
       "book_nope: no such tool of the apps installed (book, notes)",
     );
+  });
+
+  it("a group's app with any number: its folder's one in no task, else the group's one if alone, else one opened", async () => {
+    const shelf = app("shelf", { access: "group", instances: "many" });
+    const notes = app("notes", { access: "group" }); // (its own `instances` finds the one for its folder)
+    const [s1, s2, s3] = [inst("s1", "shelf"), inst("s2", "shelf", { folder: "/x" }), inst("s3", "shelf")];
+    const group = (...is: Instance[]): [Instance, string][] => is.map((i) => [i, "your group"]);
+    const on = async (usable: [Instance, string][], reusable: Record<string, Instance> = {}, tool = "shelf_add") => {
+      const { p, calls, opened } = parts({ apps: [shelf, notes], usable: { c1: usable }, reusable });
+      const said = text(await new ToolGateway(p).call(ROWS, "c1", tool, {}));
+      return [said, calls.length, opened];
+    };
+    assert.deepEqual(await on(group(s2, s1), { "shelf /w": s1 }), ["shelf_add on s1", 1, []]); // its folder's
+    assert.deepEqual(await on(group(s2)), ["shelf_add on s2", 1, []]); // the group's one, alone
+    assert.deepEqual(await on(group(s2, s3)), ["shelf_add on n9", 1, ["shelf /w c1"]]); // neither: opened for it
+    assert.deepEqual(await on([]), ["shelf_add on n9", 1, ["shelf /w c1"]]); // none open
+    assert.deepEqual(await on([[s3, "your task (task:1)"], ...group(s2)], { "shelf /w": s1 }), [
+      "shelf_add on s3",
+      1,
+      [],
+    ]); // its task's, first
+    assert.deepEqual(await on(group(inst("n1", "notes", { folder: "/x" })), {}, "notes_add"), [
+      "notes_add on n9",
+      1,
+      ["notes /w c1"],
+    ]); // another kind: as its `instances` says
   });
 
   it("takes `instance`, refusing one not its, or not there; asks which of several; a coordinator reaches all", async () => {

@@ -744,6 +744,33 @@ class GatewayTest(GatewayBase):
         self.assertEqual([(e["properties"]["channel"], e["payload"]["text"]) for e in
                           self.host.read("notes", book, ["notes.added"])], [("c1", "milk"), ("c2", "eggs")])
 
+    def test_a_group_s_app_with_any_number_is_opened_once_for_a_folder_not_at_every_call(self):
+        """An app every agent of the group may use, any number of instances open (Shelf, Files): an agent's call with
+        none named and none in its task goes to the one open at its folder and in no task (the page's `reuse`), else
+        the group's one if exactly one is open -- a new one opened only for neither (tool_gateway.py's `_group_s`)."""
+        write_app(self.apps_dir, "book", book_toml("many", "group"), BOOK)
+        self.host.find()
+        elsewhere = tempfile.mkdtemp(dir=self.tmp.name)
+        self.rows.append({"session_id": "c4", "gatherer": "g", "cwd": elsewhere, "harness": "claude"})
+        for actor in ("c1", "tmp-2", "c1"):                                       # c1, c2 (by the id it started as)
+            self.assertFalse(tool_gateway.call(self.rows, actor, "book_add", {"text": actor})["isError"])
+        (book,) = self.host.instances_of("g", "book")                             # its folder's, opened once
+        self.assertEqual(book.folder, os.path.realpath(self.folder))
+        tool_gateway.call(self.rows, "c4", "book_add", {"text": "c4"})            # another folder: the group's one
+        self.assertEqual(self.host.instances_of("g", "book"), [book])
+        other = self.host.open("book", "g", tempfile.mkdtemp(dir=self.tmp.name))  # two open: neither its folder's
+        tool_gateway.call(self.rows, "c4", "book_add", {"text": "c4 again"})
+        made = [i for i in self.host.instances_of("g", "book") if i.id not in (book.id, other.id)]
+        self.assertEqual([i.folder for i in made], [os.path.realpath(elsewhere)])  # one for its folder, then kept
+        tool_gateway.call(self.rows, "c4", "book_add", {"text": "c4 once more"})
+        tool_gateway.call(self.rows, "c1", "book_add", {"text": "c1 again"})
+        self.assertEqual(len(self.host.instances_of("g", "book")), 3)
+        self.host.flush()
+        self.assertEqual([e["payload"]["text"] for e in self.host.read("book", made[0], ["book.added"])],
+                         ["c4 again", "c4 once more"])
+        self.assertEqual([e["payload"]["text"] for e in self.host.read("book", book, ["book.added"])],
+                         ["c1", "tmp-2", "c1", "c4", "c1 again"])
+
     def test_a_task_s_app_is_used_by_the_agents_in_its_task_alone_checked_at_each_call(self):
         write_app(self.apps_dir, "book", book_toml("many", "task"), BOOK)
         self.host.find()

@@ -18,7 +18,6 @@ made one (`_body`). A ValueError is the caller's mistake (the route answers 400;
 the list's refusal (a call, refused: as AgentAPI's Refused was, when the agent layer kept the folders); an AppError the
 host's, with its status. `ring`: every open page's list told to read the home again (the server's lists_changed)."""
 
-import os
 import time
 from typing import Any, Callable, Dict
 
@@ -27,7 +26,7 @@ from galaxia.agents.protocols.agent_api import StartSpec
 from application_layer.server.app_backend import AppError
 
 
-from .. import app_agents, app_policy, hiding, saved, task_links, tasks, titles
+from .. import access, app_agents, app_policy, hiding, saved, task_links, tasks, titles
 from ..folders import calls as folder_calls, coordinators
 from ..folders.errors import FolderError
 
@@ -160,21 +159,12 @@ def open_app(h, body: dict) -> dict:
     (name,) = _need(body, "app")
     gatherer = str(body.get("gatherer") or "")
     folder = body.get("folder") or None
-    i = _open_at(h, name, gatherer, folder) if body.get("reuse") and folder else None
+    i = access.reusable(h, gatherer, name, folder) if body.get("reuse") and folder else None
     if i is None:
         i = h.open(name, gatherer, folder, body.get("args") or {})
     if body.get("channel") and app_policy.of(h.hosted(name).manifest) == "join":
         task_links.link(gatherer, i.id, body["channel"])   # in one task with it, attached; else (each in a
     return i.to_dict()                                     # task of its own already) only opened
-
-
-def _open_at(h, name: str, gatherer: str, folder: str):
-    """An instance of app `name` (one with any number) open in `gatherer` at `folder` and in no task; None: none."""
-    if h.hosted(name).manifest.instances != "many":
-        return None                                            # (its own rule finds the one open there, if any)
-    where = os.path.realpath(folder)
-    return next((i for i in h.instances_of(gatherer, name) if i.folder == where
-                 and tasks.task_of(gatherer, tasks.app_item(i.id)) is None), None)
 
 
 def start_app(agents, h, body: dict) -> dict:

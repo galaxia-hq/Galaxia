@@ -325,7 +325,10 @@ export class ToolGateway {
    * - the instance the one it names (`instance`), if it may use it;
    * - else the one it may use, if one; several: refused, each named;
    * - none: a "group" app's (or, for the coordinator agent, any app's) opened for its group and folder, as the app's
-   *   `instances` says; a "task" app's refused, saying which tasks hold one and how one comes to be in its task. */
+   *   `instances` says; a "task" app's refused, saying which tasks hold one and how one comes to be in its task.
+   *
+   * A "group" app's instance is every agent's of the group, so for one (but the coordinator agent's) it is the one it
+   * may use through its task, if one; else the one for its group and folder (`groupS`) -- never refused for several. */
   async resolve(
     row: Row,
     name: string,
@@ -352,13 +355,8 @@ export class ToolGateway {
       return [app, tool, inst, args];
     }
     const through = mine.filter(([, w]) => w !== GROUP_WHY).map(([i]) => i);
-    if (m.access === GROUP && !head) {
-      const inst =
-        through.length === 1
-          ? through[0]
-          : await this.p.open(app, gatherer, str(row.cwd) || null, {}, String(row.session_id));
-      return [app, tool, inst, args];
-    }
+    if (m.access === GROUP && !head)
+      return [app, tool, through.length === 1 ? through[0] : await this.groupS(row, m, mine), args];
     if (mine.length === 1) return [app, tool, mine[0][0], args];
     if (mine.length)
       throw new AppError(
@@ -369,6 +367,21 @@ export class ToolGateway {
     if (head)
       return [app, tool, await this.p.open(app, gatherer, str(row.cwd) || null, {}, String(row.session_id)), args];
     throw new AppError(await this.noneYours(gatherer, m), 403);
+  }
+
+  /** A "group" app's instance for the actor of `row`, which may use none through its task (`resolve`): the one the
+   * app's `instances` finds for its group and folder (places/' `open`: the group's one, or its folder's or its
+   * checkout's), opened if there is none -- and, for an app with any number, the one open at its folder and in no task
+   * (`reusable`, as the page's `reuse` finds one), else the group's one if exactly one is open (`mine`: the instances
+   * it may use, every one of the group's), before a new one is opened there. */
+  private async groupS(row: Row, m: Manifest, mine: [Instance, string][]): Promise<Instance> {
+    const gatherer = String(row.gatherer);
+    const folder = str(row.cwd) || null;
+    if (m.instances === "many") {
+      const kept = (await this.p.reusable(gatherer, m.name, folder)) ?? (mine.length === 1 ? mine[0][0] : null);
+      if (kept !== null) return kept;
+    }
+    return this.p.open(m.name, gatherer, folder, {}, String(row.session_id));
   }
 
   private async noneYours(gatherer: string, m: Manifest): Promise<string> {

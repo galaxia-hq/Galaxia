@@ -287,6 +287,7 @@ export async function build(o: {
       shown: (instance) => places.access.shown(instance),
       instancesOf: (gatherer, app) => places.instances.instancesOf(gatherer, app),
       open: (app, gatherer, folder, args, by) => apps.places.open(app, gatherer, folder, args, by),
+      reusable: (gatherer, app, folder) => places.instanceAnswers.reusable(gatherer, app, folder),
       call: (app, instance, tool, args, caller, reachesAll) =>
         apps.call(app, instance, tool, args, caller, false, reachesAll),
       tasks: (gatherer) => places.tasksKept.of(gatherer),

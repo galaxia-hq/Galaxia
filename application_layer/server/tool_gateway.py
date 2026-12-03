@@ -252,7 +252,10 @@ def resolve(row: dict, name: str, args: dict) -> Tuple[str, str, Instance, dict]
     - the instance the one it names (`instance`), if it may use it;
     - else the one it may use, if one; several: refused, each named;
     - none: a "group" app's (or, for the coordinator agent, any app's) opened for its group and folder, as the app's
-      `instances` says; a "task" app's refused, saying which tasks hold one and how one comes to be in its task."""
+      `instances` says; a "task" app's refused, saying which tasks hold one and how one comes to be in its task.
+
+    A "group" app's instance is every agent's of the group, so for one (but the coordinator agent's) it is the one it may
+    use through its task, if one; else the one for its group and folder (`_group_s`) -- never refused for several."""
     gatherer = row["gatherer"]
     head = lead(row)
     apps = {m.name: m for m in on(gatherer)}
@@ -271,9 +274,7 @@ def resolve(row: dict, name: str, args: dict) -> Tuple[str, str, Instance, dict]
         return app, tool, inst, args
     through = [i for i, w in mine if w not in (access.GROUP_WHY,)]
     if m.access == access.GROUP and not head:
-        inst = through[0] if len(through) == 1 else HOST.open(app, gatherer, row.get("cwd") or None, {},
-                                                               by=row["session_id"])
-        return app, tool, inst, args
+        return app, tool, through[0] if len(through) == 1 else _group_s(row, m, mine), args
     if len(mine) == 1:
         return app, tool, mine[0][0], args
     if mine:
@@ -282,6 +283,20 @@ def resolve(row: dict, name: str, args: dict) -> Tuple[str, str, Instance, dict]
     if head:
         return app, tool, HOST.open(app, gatherer, row.get("cwd") or None, {}, by=row["session_id"]), args
     raise AppError(_none_yours(gatherer, m), 403)
+
+
+def _group_s(row: dict, m, mine: List[tuple]) -> Instance:
+    """A "group" app's instance for the actor of `row`, which may use none through its task (`resolve`): the one the
+    app's `instances` finds for its group and folder (the host's `open`: the group's one, or its folder's or its
+    checkout's), opened if there is none -- and, for an app with any number, the one open at its folder and in no task
+    (access.py's `reusable`, as the page's `reuse` finds one), else the group's one if exactly one is open (`mine`: the
+    instances it may use, every one of the group's), before a new one is opened there."""
+    gatherer, folder = row["gatherer"], row.get("cwd") or None
+    if m.instances == "many":
+        kept = access.reusable(HOST, gatherer, m.name, folder) or (mine[0][0] if len(mine) == 1 else None)
+        if kept is not None:
+            return kept
+    return HOST.open(m.name, gatherer, folder, {}, by=row["session_id"])
 
 
 def _none_yours(gatherer: str, m) -> str:

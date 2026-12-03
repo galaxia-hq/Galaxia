@@ -33,6 +33,9 @@ export interface GatewayParts {
     args: Record<string, unknown>,
     by: string,
   ): Promise<Instance>;
+  /** app `app`'s instance -- one with any number -- open in `gatherer` at `folder` and in no task, the one an agent's
+   * call takes before one is opened for it (access.py's `reusable`: the page's `reuse`); null: none */
+  reusable(gatherer: string, app: string, folder: string | null): Promise<Instance | null>;
   /** a tool of app `app` called on `instance` by `caller` (app_host.py's `call`: asked again whether it may);
    * `reachesAll`, a group's own agent, attached to none */
   call(
