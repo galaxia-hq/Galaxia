@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 import { appWindow, chat, ONE_PROCESS, platformShown, sidebar, sidebarCard, sidebarPopup } from "./page.ts";
 import { portsOf } from "./ports.ts";
+import { systemCall } from "./system.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
@@ -188,14 +189,14 @@ test.beforeAll(async () => {
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
   // a Browser with an agent of its own, and a second Browser attached to that agent too
-  const made = await ask("/api/apps/start", { app: "browser", gatherer: "g", cwd: root, harness: "claude" });
+  const made = systemCall(PYTHON, REPO, stubbed, port, "apps.start", { app: "browser", group: "g", cwd: root, harness: "claude" });
   keys.push(String((made.instance as { id: string }).id));
   agent = String((made.session as { session_id: string }).session_id);
   const second = await ask("/api/apps/open", { app: "browser", gatherer: "g", folder: root, channel: agent });
   keys.push(String(second.id));
   expect(keys[0]).not.toBe(keys[1]);
   // another actor with a Browser of its own, on a blank tab
-  const other = await ask("/api/apps/start", { app: "browser", gatherer: "g", cwd: root, harness: "claude" });
+  const other = systemCall(PYTHON, REPO, stubbed, port, "apps.start", { app: "browser", group: "g", cwd: root, harness: "claude" });
   keys.push(String((other.instance as { id: string }).id));
   otherAgent = String((other.session as { session_id: string }).session_id);
 });

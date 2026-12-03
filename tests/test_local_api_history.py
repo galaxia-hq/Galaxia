@@ -17,6 +17,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import server  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 from galaxia.agents.execution.runtime import builds  # noqa: E402
 from galaxia.agents.knowledge.history import events as view_events
 from galaxia.agents.knowledge.history import reads as view_reads
@@ -251,24 +252,20 @@ class FilesCallsTest(unittest.TestCase):
             with self.subTest(row=row, call_id=call_id, group=group), self.assertRaises(NotFound):
                 self.agents.image(row, call_id, group=group)
 
-    def test_the_routes_answer_what_the_calls_do(self):
+    def test_the_page_s_calls_answer_what_agentapi_s_do(self):
         httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         self.addCleanup(httpd.server_close)
         self.addCleanup(httpd.shutdown)
-        url = f"http://127.0.0.1:{httpd.server_port}"
-        got = urllib.request.urlopen(f"{url}/api/image?gatherer=g&row_id={self.image_row}&id=i1", timeout=10)
-        self.assertEqual((got.headers["content-type"], got.read()), ("image/png", b"\x89PNG\r\n\x1a\n"))
-        with self.assertRaises(urllib.error.HTTPError) as caught:
-            urllib.request.urlopen(f"{url}/api/image?gatherer=g&row_id={self.image_row}&id=other", timeout=10)
-        self.assertEqual((caught.exception.code, caught.exception.read()), (404, b"no image"))
-        self.assertEqual(json.load(urllib.request.urlopen(f"{url}/api/event?gatherer=g&row_id=2", timeout=10)),
-                         json.loads(json.dumps(parts.event_parts("g", 2))))
-        build = urllib.request.Request(f"{url}/api/history/build", method="POST", headers={"Content-Type": "application/json"},
-                                       data=json.dumps({"gatherer": "g", "channel": ""}).encode())
-        with self.assertRaises(urllib.error.HTTPError) as caught:
-            urllib.request.urlopen(build, timeout=10)
-        self.assertEqual((caught.exception.code, json.load(caught.exception)), (400, {"error": "which actor's history to build"}))
+        with System(httpd.server_port) as page:          # the system tier's, on the page's own connection
+            got = page.value("agents.image", {"group": "g", "row": self.image_row, "call": "i1"})
+            self.assertEqual((got["type"], got["data"]), ("image/png", b"\x89PNG\r\n\x1a\n"))
+            self.assertEqual(page.call("agents.image", {"group": "g", "row": self.image_row, "call": "other"}),
+                             {"error": "not_found", "message": f"no image of call other in event {self.image_row}"})
+            self.assertEqual(page.value("agents.event_parts", {"group": "g", "row": 2}),
+                             json.loads(json.dumps(parts.event_parts("g", 2))))
+            self.assertEqual(page.call("history.build", {"group": "g", "channel": ""}),
+                             {"error": "refused", "message": "which actor's history to build"})
 
 
 if __name__ == "__main__":

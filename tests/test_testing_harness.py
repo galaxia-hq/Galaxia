@@ -59,8 +59,8 @@ class NoAppsTest(HomeBase):
         catalog = self.d.get("/api/apps/catalog")
         self.assertEqual({a["origin"] for a in catalog["installed"]}, {"galaxia"})
         self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
-        for path in ("/api/models", "/api/sessions"):
-            self.assertEqual(self.d.ask("GET", path)[0], 200, path)
+        with self.d.system() as page:                                       # its system tier, on the page's socket
+            self.assertTrue(page.value("agents.harnesses", {}))
 
 
     def test_an_app_asked_for_is_refused_saying_there_is_none(self):

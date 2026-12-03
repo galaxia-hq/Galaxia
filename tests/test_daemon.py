@@ -37,6 +37,7 @@ from galaxia.agents.protocols.agent_api import AgentsMoved, App, AppInstance, Gr
 from galaxia.agents.model.plain import plain, typed  # noqa: E402
 from galaxia.agents.execution.runtime import launch  # noqa: E402
 from test_platform_sessions import FAKE_AG  # noqa: E402
+import page_calls  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PYTHON = sys.executable
@@ -137,7 +138,7 @@ class DaemonBase(unittest.TestCase):
             if proc.poll() is not None:
                 self.fail(f"the platform ended ({proc.returncode}): {''.join(said)}")
             try:
-                with urllib.request.urlopen(url + "/api/sessions", timeout=5) as r:
+                with urllib.request.urlopen(url + "/api/home", timeout=5) as r:
                     return r.status == 200
             except OSError:
                 return False
@@ -146,10 +147,14 @@ class DaemonBase(unittest.TestCase):
         return proc, url
 
     def get(self, url, path):
+        if path == "/api/sessions":                     # as the home lists them (the route went in step 15.0)
+            return page_calls.sessions(int(url.rsplit(":", 1)[1]))
         with urllib.request.urlopen(url + path, timeout=30) as r:
             return json.load(r)
 
     def post(self, url, path, body):
+        if path != "/api/sessions":                     # an agent's pane's: the system tier's since step 15.0
+            return page_calls.ask(int(url.rsplit(":", 1)[1]), path, body)
         req = urllib.request.Request(url + path, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json", "Origin": url})
         try:

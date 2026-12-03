@@ -118,14 +118,14 @@ class PageSocketTest(HomeBase):
         """What Chat shows of the agent now: Chat's backend's view (tests/chat_backend.py) of the home's log and its
         session as the platform lists it."""
         import chat_backend
-        session = next((x for x in self.d.get("/api/sessions") if x["session_id"] == channel), None)
+        session = next((x for x in self.d.sessions() if x["session_id"] == channel), None)
         return chat_backend.of("g", channel, session)
 
     def started(self):
         return self.d.post("/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": "claude"})["session_id"]
 
     def session(self, channel):
-        return next(s for s in self.d.get("/api/sessions") if s["session_id"] == channel)
+        return next(s for s in self.d.sessions() if s["session_id"] == channel)
 
     def test_its_hello_lists_the_compositor_s_calls(self):
         hello = self.p.hello["hello"]

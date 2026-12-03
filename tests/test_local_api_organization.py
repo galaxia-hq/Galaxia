@@ -21,6 +21,7 @@ from application_layer.server import application_side, saved, server, task_links
 from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.folders import groups as list_groups, in_groups as folders  # noqa: E402
 from application_layer.server.folders import manage as group_admin, of_groups as gatherer_folders  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 from application_layer.server.folders.errors import FolderError  # noqa: E402
 from galaxia.agents.service import actors as coordination  # noqa: E402
 from galaxia.agents.service import listing as view_actors  # noqa: E402
@@ -338,6 +339,20 @@ class RoutesTest(unittest.TestCase):
             self.assertEqual(self.httpd.hub.version - before, rings if got[0] == 200 else 0, (path, body))
         return got
 
+    def call(self, name, args, rings=1):
+        """(status, answer) of the system tier's `name`, asked on the page's own connection -- its value, or a
+        refusal's status and {error}, as post's -- checked to have rung every page's list `rings` times, as post's."""
+        self.caught_up()
+        before = self.httpd.hub.version
+        with System(self.httpd.server_port) as page:
+            code, got = page.ask(name, args)
+        if code != 200:
+            got = {"error": got["error"]}
+        if rings is not None:
+            self.caught_up()
+            self.assertEqual(self.httpd.hub.version - before, rings if code == 200 else 0, (name, args))
+        return code, got
+
     def change(self, body, rings=2):
         """(status, answer) of a change of groups as the system tier's groups.* calls make it (apps/organize.py's
         `group_change`: its route went with the page's list), a mistake answered as a route answers one (400, {error})
@@ -410,10 +425,7 @@ class RoutesTest(unittest.TestCase):
                          (400, {"error": "which actors? `channels`, a list"}))
 
     @socket_mode.in_process("actions.insert, faked to run in this process (GroupsTest's)")
-    def test_a_group_made_by_name_and_ag_groups(self):
-        with mock.patch.object(sessions, "new_group", side_effect=self.made):
-            self.assertEqual(self.post("/api/gatherers", {"name": "fresh"}, rings=0), (200, {"name": "fresh"}))
-        self.assertEqual(self.post("/api/gatherers", {"name": "a"}), (400, {"error": "there is a gatherer a already"}))
+    def test_ag_groups_read_and_changed_by_name(self):
         code, got = self.post("/api/groups/manage", {"op": "list"}, rings=0)
         self.assertEqual((code, got), (200, group_admin.manage(self.httpd.agent_api, {"op": "list"})))
         code, got = self.post("/api/groups/manage", {"op": "rename", "group": "a", "title": "Lab"})
@@ -441,8 +453,8 @@ class RoutesTest(unittest.TestCase):
                          (200, {"b": shelf}, {}))
 
     def test_the_reader_s_own_choices_ring_every_page_s_list(self):
-        self.assertEqual(self.post("/api/hiding", {"gatherer": "a", "choice": "hidden"}), (200, {"a": "hidden"}))
-        self.assertEqual(self.post("/api/title", {"gatherer": "a", "title": "Lab"}), (200, {"a": "Lab"}))
+        self.assertEqual(self.call("groups.hide", {"group": "a", "choice": "hidden"}), (200, {"a": "hidden"}))
+        self.assertEqual(self.call("groups.title", {"group": "a", "title": "Lab"}), (200, {"a": "Lab"}))
         self.assertEqual(self.post("/api/saved", {"gatherer": "a", "channel": "c1", "saved": True})[0], 200)
         tid = self.post("/api/tasks", {"gatherer": "a", "do": "add", "to": "c1", "items": ["c3"]}, rings=None)[1]["task"]
         code, got = self.post("/api/tasks", {"gatherer": "a", "do": "rename", "id": tid, "to": "Trip"})

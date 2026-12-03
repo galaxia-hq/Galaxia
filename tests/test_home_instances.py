@@ -61,8 +61,9 @@ class HomeInstanceTest(HomeBase):
         with Panel(self.d, "prefs", _Inst(got), timeout=60) as p:          # its panel connects, as any panel does
             self.assertIn("config.read", p.hello["hello"]["calls"])
             self.assertIn("exists", p.call("config.read", {})["value"])
-            self.d.post("/api/apps/handle", {"app": "prefs", "gatherer": "", "instance": got["id"], "conn": p.id,
-                                             "handler": "link", "args": {"form": "general", "values": {}}})
+            with self.d.system() as page:                                  # the page hands it a link
+                page.value("apps.handle", {"group": "", "id": got["id"], "panel": p.id, "handler": "link",
+                                           "args": {"form": "general", "values": {}}})
             self.assertEqual(p.asked("link")["form"], "general")             # a link handed to it, as to any
             refused = p.call("agents.attach", {"channel": "c1"})              # no agent attached to it
             self.assertEqual(refused["error"], "refused")

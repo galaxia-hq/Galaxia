@@ -1,6 +1,5 @@
-"""Keystroke to echo and output throughput of an agent's terminal in the page (DESIGN.md, "The end", step 3), the old
-way (the page's own routes: POST /api/terminal/input, GET /api/terminal over the /api/ws mux, base64 in JSON) and the
-page's `galaxia` (agents.type and agents.terminal over /_galaxia/ws, bytes in binary frames) -- the page's own code for
+"""Keystroke to echo and output throughput of an agent's terminal in the page (DESIGN.md, "The end", step 3), through the
+page's `galaxia` (the old way, the page's own routes over the /api/ws mux, went in step 15.0) (agents.type and agents.terminal over /_galaxia/ws, bytes in binary frames) -- the page's own code for
 each (window.agPage's stream and galaxia), in Chrome, alternately, five rounds: each 50 keys typed one at a time (after
 ten to warm up), each timed till its echo shows, and 8 MB printed at once, timed to its last byte. On a black-box
 platform (application_layer.testing) on a scratch home, its terminal's harness a stand-in (terminal_speed_ag.py).
@@ -33,7 +32,8 @@ with open(os.path.join(os.environ["GALAXIA_HOME"], "config.toml"), "w") as fh:
 d = Platform(live_updates=True)
 try:
     sid = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]
-    d.post("/api/terminal", {"session_id": sid, "cols": 120, "rows": 40})
+    with d.system() as page:                                                 # its terminal opened, as the page opens it
+        page.call("agents.terminal", {"channel": sid, "cols": 120, "rows": 40, "open": True})
     env = {**os.environ, "DASH": d.url, "SID": sid, "OUT": OUT}
     r = subprocess.run(["node", os.path.join(HERE, "terminal_speed.mjs")], cwd=os.path.join(W, "frontend/compositor"), env=env)
     sys.exit(r.returncode)

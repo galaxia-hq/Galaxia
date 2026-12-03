@@ -332,7 +332,7 @@ class PlatformTest(HomeBase):
 
     def test_an_actor_started_with_no_message(self):
         got = self.value("agents.create", {"group": "g", "cwd": self.work, "harness": "claude"})
-        listed = [s["session_id"] for s in self.d.get("/api/sessions")]
+        listed = [s["session_id"] for s in self.d.sessions()]
         self.assertIn(got["session_id"], listed)
         self.assertEqual((got["gatherer"], got["cwd"]), ("g", self.work))
 

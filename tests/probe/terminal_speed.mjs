@@ -84,7 +84,7 @@ const results = await page.evaluate(
     }
     const out = {};
     for (const round of [1, 2, 3, 4, 5])
-      for (const kind of ["before", "after"]) {
+      for (const kind of ["after"]) { // ("before": the page's own routes, gone in step 15.0)
         const f = follower(kind);
         await f.ready; // what is kept, first
         await new Promise((r) => setTimeout(r, 300));

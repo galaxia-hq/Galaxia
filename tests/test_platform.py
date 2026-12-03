@@ -24,6 +24,7 @@ from galaxia.agents.context.policies.proactive_context_manager import ProactiveC
 from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
 from application_layer.server import livedocs, saved, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 from galaxia.agents.service import actors as coordination
 from galaxia.agents.service import listing as view_actors  # noqa: E402
 from galaxia.agents.service import watches as crew_watches  # noqa: E402
@@ -588,16 +589,13 @@ class PageTest(HomeBase):
         self.assertIn("<title>Galaxia</title>", get("/").read().decode())     # the page, built or saying how to build it
         self.assertIn(b"marked v15", get("/vendor/marked.min.js").read(300))   # a vendored script, on its own
         self.assertEqual(json.load(get("/api/home"))["gatherers"][0]["name"], "g")
-        self.assertEqual(len(json.load(get("/api/agent?gatherer=g&channel=c1"))["reads"]), 3)
-        self.assertTrue(json.load(get(f"/api/read?gatherer=g&read_id={self.reads[0]}"))["groups"])
-        self.assertTrue(json.load(get(f"/api/context?gatherer=g&read_id={self.reads[0]}"))["items"])
-        self.assertTrue(json.load(get("/api/history?gatherer=g&channel=c1&from=1&to=5"))["items"])
-        self.assertTrue(json.load(get("/api/transcript?gatherer=g&channel=c1"))["items"])
-        self.assertTrue(json.load(get("/api/transcript?gatherer=g&channel=c1&after=1"))["items"])
-        self.assertIn("turns", json.load(get("/api/files?gatherer=g&channel=c1")))
-        with self.assertRaises(urllib.error.HTTPError) as caught:
-            get("/api/read?gatherer=g&read_id=x")
-        self.assertEqual(caught.exception.code, 404)
+        with System(httpd.server_port) as page:          # an agent's own reads: the system tier's, on the page's socket
+            self.assertEqual(len(page.value("agents.detail", {"group": "g", "channel": "c1"})["reads"]), 3)
+            self.assertTrue(page.value("agents.context", {"group": "g", "read": self.reads[0]})["items"])
+            self.assertTrue(page.value("agents.history", {"group": "g", "channel": "c1", "first": 1, "last": 5})["items"])
+            self.assertTrue(page.value("agents.transcript", {"group": "g", "channel": "c1"})["items"])
+            self.assertTrue(page.value("agents.transcript", {"group": "g", "channel": "c1", "after": 1})["items"])
+            self.assertEqual(page.call("agents.context", {"group": "g", "read": "x"})["error"], "invalid")
 
     def test_a_home_with_agent_branches_from_before_opens_and_keeps_their_tables_as_they_were(self):
         old_branch_rows("projects", gatherer="g", path="/w/repo", remote=None, added=1.0)

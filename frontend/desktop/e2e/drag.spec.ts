@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 import { actorRow, appWindow, chat, platformShown } from "./page.ts";
 import { portsOf } from "./ports.ts";
+import { systemCall } from "./system.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
@@ -242,7 +243,7 @@ test.beforeAll(async () => {
   platform = spawn(PYTHON, ["-m", "application_layer.testing.serve", "--home", home, "--as-is", "--port", String(port)], { cwd: REPO, env: stubbed,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
-  const made = await ask("/api/apps/start", { app: "browser", gatherer: "g", cwd: root, harness: "claude" });
+  const made = systemCall(PYTHON, REPO, stubbed, port, "apps.start", { app: "browser", group: "g", cwd: root, harness: "claude" });
   key = String((made.instance as { id: string }).id);
 });
 

@@ -83,11 +83,7 @@ const hiding = (page, choice) =>
   page.evaluate(
     async ([g, c]) => {
       const t0 = window.__now();
-      await fetch("/api/hiding", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gatherer: g, choice: c }),
-      });
+      await window.agPage.galaxia.system.groups.hide(g, c); // (POST /api/hiding until step 15.0)
       return t0;
     },
     [GROUP, choice],

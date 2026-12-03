@@ -1,5 +1,8 @@
-"""Driving a harness session through a platform as its page does (probe.py): its HTTP API, the session's terminal as
-it streams (its text, escape sequences taken out), and what its gatherer then holds (read only)."""
+"""Driving a harness session through a platform as its page does (probe.py): its HTTP API and its system tier (the
+page's own connection: an agent's pane's calls since step 15.0), the session's terminal as it streams (its text,
+escape sequences taken out), and what its gatherer then holds (read only)."""
+import os
+import sys
 
 import base64
 import json
@@ -11,6 +14,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Callable, Optional
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tests/: page_calls
+import page_calls  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 
 COLS, ROWS = 150, 48
 ESCAPES = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]|[\x00-\x08\x0b-\x1f]")
@@ -29,7 +36,14 @@ class Platform:
 
     # ---- its API
 
+    @property
+    def port(self) -> int:
+        return int(self.url.rstrip("/").rsplit(":", 1)[1])
+
     def post(self, path: str, body: dict) -> dict:
+        if path in page_calls.PANE:                   # an agent's pane's: the system tier's since step 15.0
+            code, got = page_calls.ask(self.port, path, body)
+            return got if code == 200 else {"http_error": code, "body": json.dumps(got)[:500]}
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json", "Origin": self.url})
         try:
@@ -64,7 +78,7 @@ class Platform:
         return self.post("/api/stop", {"session_id": sid})
 
     def sessions(self) -> list:
-        return self.get("/api/sessions")
+        return page_calls.sessions(self.port)
 
     def row(self, sid: str) -> dict:
         for g in self.get("/api/home")["gatherers"]:
@@ -160,7 +174,7 @@ class Platform:
 
 
 class Term:
-    """A session's terminal as the platform streams it (/api/terminal), kept as text: its output in chunks, each read
+    """A session's terminal as the platform streams it (agents.terminal), kept as text: its output in chunks, each read
     only where it is needed -- a full screen's UI prints a great deal (its spinner redrawn several times a second)."""
 
     def __init__(self, dash: Platform, sid: str):
@@ -175,14 +189,13 @@ class Term:
     def _listen(self) -> None:
         while not self.closed:
             try:
-                with urllib.request.urlopen(f"{self.dash.url}/api/terminal?session_id={self.sid}", timeout=120) as s:
-                    for line in s:
-                        if self.closed:
-                            return
-                        if line.startswith(b"data: "):
-                            d = json.loads(line[6:])
-                            if "data" in d:
-                                self._add(base64.b64decode(d["data"]), d.get("at"), bool(d.get("reset")))
+                with System(self.dash.port, timeout=120) as page:
+                    stream = page.call("agents.terminal", {"channel": self.sid, "cols": 0, "rows": 0})["stream"]
+                    while not self.closed:
+                        d = page.item(stream)
+                        if "data" not in d:
+                            break
+                        self._add(bytes(d["data"]), d.get("at"), bool(d.get("reset")))
             except Exception:  # noqa: BLE001 - its terminal not open yet, or closed: tried again
                 pass
             time.sleep(1)

@@ -13,7 +13,7 @@ and a short one), and the home's agents read whole as the background refresh did
 `server`: a platform on HOME at port P (its agent daemon started by it, ended with it): its first /api/home from its
 start, and again once warm (WARM_READS of them, with the server's and the daemon's CPU for each); the page's `home.watch`, its first item; the server's and the daemon's CPU over `--idle`
 seconds with that watch open; an event of the group's longest session stored as ag's hook stores it, until the watch
-brings the change; and a name given to an actor (POST /api/name: written through the daemon's writer, as Chat's message
+brings the change; and a name given to an actor (agents.rename, on the page's own connection: written through the daemon's writer, as Chat's message
 is) until it is stored, and until the watch brings it. HOME is written to: big_home.py's, never a real one."""
 
 import argparse
@@ -224,10 +224,9 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
             name = f"probe name {i} {time.time()}"
             top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
             t = time.perf_counter()
-            req = urllib.request.Request(url + "/api/name", method="POST", data=json.dumps(
-                {"gatherer": group, "channel": longest, "name": name}).encode(),
-                headers={"Content-Type": "application/json", "Origin": url})
-            urllib.request.urlopen(req, timeout=120).read()
+            from application_layer.testing.system import System    # (PATHS: this checkout's)
+            with System(int(url.rstrip("/").rsplit(":", 1)[1]), timeout=120) as page:   # agents.rename, as the page
+                page.value("agents.rename", {"group": group, "channel": longest, "name": name})
             out.setdefault("name_answered_s", []).append(round(time.perf_counter() - t, 3))
             while not conn.execute("SELECT 1 FROM events WHERE row_id > ? AND payload_json LIKE ? LIMIT 1",
                                    (top, f"%{name}%")).fetchone():

@@ -1,7 +1,7 @@
 """Answering from the page what Claude Code asks in its terminal: the keys a choice is typed as (answers.py),
 the plan a call to ExitPlanMode asks about (the view's `asking_of`, from Claude Code's plan file), whether
 Claude Code recorded what was picked, and the platform typing the keys into its terminal (sessions.py's
-`answer`, POST /api/answer)."""
+`answer`; the system tier's agents.answer)."""
 import json
 import os
 import sqlite3
@@ -21,6 +21,7 @@ from followed import Followed  # noqa: E402
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.terminal import PLAN_APPROVED  # noqa: E402
 from application_layer.server import server  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.knowledge.agents import home as view_home
@@ -451,6 +452,18 @@ class EndpointTest(SessionsBase):
         return [x["typed"] for x in self.logged() if "typed" in x]
 
     def post(self, body, path="/api/answer"):
+        """(status, answer) of what the page asks: an agent's question answered (the system tier's agents.answer, then
+        its session's `answer`, as POST /api/answer gave it until step 15.0), its terminal opened (agents.terminal), or
+        a route's (POST `path`)."""
+        if path in ("/api/answer", "/api/terminal"):
+            with System(self.httpd.server_port) as page:
+                if path == "/api/terminal":
+                    return page.ask("agents.terminal", {"channel": body["session_id"], "cols": body["cols"],
+                                                        "rows": body["rows"], "open": True})
+                code, got = page.ask("agents.answer", {"channel": body["session_id"],
+                                                       "call": str(body.get("id") or body.get("call") or ""),
+                                                       "choice": body.get("choice") or {}})
+            return (code, self.httpd.agent_api.session(body["session_id"])["answer"]) if code == 200 else (code, got)
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json"})
         try:
@@ -461,7 +474,7 @@ class EndpointTest(SessionsBase):
 
     def test_the_page_answers_what_the_gatherer_says_it_asks(self):
         sid = self.post({"gatherer": "g", "cwd": self.work}, "/api/sessions")[1]["session_id"]   # the server's own sessions
-        self.assertEqual(self.post({"session_id": sid, "call": "toolu_q", "choice": {}})[0], 400)    # asking nothing
+        self.assertEqual(self.post({"session_id": sid, "call": "toolu_q", "choice": {}})[0], 403)    # asking nothing
         self.post({"session_id": sid, "cols": 100, "rows": 30}, "/api/terminal")
         self.until(lambda: os.path.exists(self.log) and self.logged())                      # its fake ag is up
         time.sleep(0.3)                                                                      # and reading its terminal
@@ -483,9 +496,9 @@ class EndpointTest(SessionsBase):
                          (now, typ, json.dumps(payload), sid, answer))
         conn.commit()
         conn.close()
-        self.assertEqual(self.post({"session_id": sid, "call": "toolu_old", "choice": {"answers": [{"options": [0]}]}})[0], 400)
+        self.assertEqual(self.post({"session_id": sid, "call": "toolu_old", "choice": {"answers": [{"options": [0]}]}})[0], 403)
         code, got = self.post({"session_id": sid, "call": "toolu_q", "choice": {"answers": [{"options": [5]}]}})
-        self.assertEqual((code, "no such option" in got["error"]), (400, True))
+        self.assertEqual((code, "no such option" in got["error"]), (403, True))
         code, got = self.post({"session_id": sid, "call": "toolu_q", "choice": {"answers": [{"options": [1]}]}})
         self.assertEqual((code, got["summary"]), (200, "Which size? → Large"))
         self.until(lambda: self.typed() == ["2"])

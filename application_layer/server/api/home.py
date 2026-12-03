@@ -1,6 +1,8 @@
-"""The home -- every gatherer and its actors, as the list shows them -- and what the reader keeps of it: gatherers made,
-hidden, named; actors saved, named, seen, and kept in folders. What arranges the home is apps/organize.py's, which the
-system tier's `organize` calls are answered by too: each route here hands it its body."""
+"""The home -- every gatherer and its actors, as the list shows them -- and what the reader keeps of it: actors saved,
+seen, and kept in folders; tasks; the folders of gatherers. What arranges the home is apps/organize.py's, which the
+system tier's `organize` calls are answered by too: each route here hands it its body. (A gatherer made, hidden or
+titled, an actor named: the system tier's groups.create, groups.hide, groups.title and agents.rename alone since step
+15.0 -- DESIGN.md, "Step 15", choice 6.)"""
 
 from fastapi import APIRouter
 from starlette.responses import Response
@@ -19,25 +21,6 @@ def the_home(srv: Parts) -> Response:
     """data.home(), each actor with its avatar (avatars.py's `assign`): read now, a page's first (its stream's after it,
     shared)."""
     return answer(srv.home_view())
-
-
-@router.post("/api/gatherers")
-def new_gatherer(agents: Agents, body: Body) -> Response:
-    """{name}: a new gatherer (`ag new`), no session yet -> {name}."""
-    return answer({"name": agents.make_group(str(body.get("name") or ""))["group"]})
-
-
-@router.post("/api/hiding")
-def hide(srv: Parts, body: Body) -> Response:
-    """{gatherer, choice}: keep "hidden" / "shown" / "" for it (hiding.py) -> every choice (apps/organize.py)."""
-    return answer(organize.hide(srv.lists_changed, body))
-
-
-@router.post("/api/title")
-def title(srv: Parts, body: Body) -> Response:
-    """{gatherer, title}: the reader's name for the gatherer ("": none), shown in its place (titles.py) -> every title
-    (apps/organize.py)."""
-    return answer(organize.title(srv.lists_changed, body))
 
 
 @router.post("/api/saved")
@@ -73,20 +56,6 @@ def gatherer_folder(srv: Parts, agents: Agents, body: Body) -> Response:
     """{do, ...}: the folders gatherers are kept in changed (folders/of_groups.py) -> {gatherer_folders: all, made?}:
     new, rename, move, delete, file (folders/calls.py's `groups_folder_change` says each)."""
     return answer(organize.groups_folder_change(agents, body, srv.lists_changed))
-
-
-@router.post("/api/name")
-def name(agents: Agents, body: Body) -> Response:
-    """{gatherer, channel, name, harness?, cwd?}: the reader's name for the actor ("": none) -> {name, store, error,
-    terminal}.
-
-    A `name` event in its gatherer, put in by ag (naming.py), given to its harness's own store too (`store`: what was
-    done there, `error`: why not), and -- where the platform runs its terminal -- typed there as the harness's own
-    command once its turn is over (sessions.py's `rename`; `terminal`: held for it)."""
-    renamed = agents.rename(str(body.get("channel") or ""), str(body.get("name") or ""),
-                            group=str(body.get("gatherer") or ""), harness=str(body.get("harness") or "") or None,
-                            cwd=str(body.get("cwd") or "") or None)
-    return answer({"name": renamed.name, "store": renamed.store, "error": renamed.error, "terminal": renamed.terminal})
 
 
 @router.post("/api/seen")

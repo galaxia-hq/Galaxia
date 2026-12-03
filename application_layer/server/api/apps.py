@@ -12,11 +12,9 @@ On the platform's origin, for its page:
     POST /api/apps/attach  {gatherer, instance, channel}      POST /api/apps/detach (the same)
     GET  /api/apps/events?app&gatherer&instance&types=a,b&after&channel&limit     what the app may read
     POST /api/apps/call    {app, gatherer, instance, tool, args}                  the user's call
-    GET  /api/apps/stream?app&gatherer&instance&types&after     server-sent `event` (a row) and `message` (its
-                                                                backend's word to its panels), until the page goes
 
-    POST /api/apps/handle  {app, gatherer, instance, conn, handler, args}  a handler's call (an intent, a link, a
-                                                 notice clicked) for the panel on connection `conn` (panel_socket.py)
+(A panel's handler called by the page, an app's events followed, an app started with an agent of its own: the system
+tier's apps.handle, events.subscribe and apps.start alone since step 15.0 -- DESIGN.md, "Step 15", choice 6.)
 
 For agents (tool_gateway.py): POST /mcp/<actor>, the apps' MCP server; POST /api/apps/agent {actor} and
 /api/apps/agent/call {actor, tool, args}, what `galaxia apps` asks.
@@ -56,7 +54,7 @@ from ..apps import organize
 from ..models import Apps, Instance
 from . import panel_socket
 from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure,
-                     local_only, named_here, not_found, queue_events)
+                     local_only, named_here, not_found)
 
 router = APIRouter(route_class=Errors)
 DESKTOP_FIRST_WAIT = 10.0                        # seconds the desktop app's token is waited for
@@ -229,23 +227,6 @@ def apps_call(srv: Parts, body: Body) -> Response:
         return _failed(exc)
 
 
-@router.post("/api/apps/handle")
-def apps_handle(srv: Parts, body: Body) -> Response:
-    """{app, gatherer, instance, conn, handler, args}: a handler's call the page asks of one of the instance's panels --
-    the one on connection `conn` (panel_socket.py): `intent`, `link` (a link to something in the app opened) or
-    `notice_opened` (one of its notices clicked), with its arguments. `gatherer` "" (or none): an instance of the home's
-    own (app_host.py's HOME)."""
-    try:
-        name, instance, conn, handler = _need(body, "app", "instance", "conn", "handler")
-        gatherer = str(body.get("gatherer") or "")
-        _host(srv).instance(gatherer, instance, name)
-        args = body.get("args") if isinstance(body.get("args"), dict) else {}
-        got = panel_socket.deliver(conn, name, instance, handler, args)
-        return answer({"value": got} if handler == "drop" else {})
-    except AppError as exc:
-        return _failed(exc)
-
-
 @router.post("/mcp/{actor}")
 async def apps_mcp(agents: Agents, actor: str, request: Request) -> Response:
     """The apps' MCP server for an actor (tool_gateway.py): its gatherer's apps' tools, their instructions, and each
@@ -349,16 +330,6 @@ async def _close_socket(ws: WebSocket, code: int = 1000) -> None:
         pass
 
 
-@router.post("/api/apps/start")
-def apps_start(srv: Parts, agents: Agents, body: Body) -> Response:
-    """{app, gatherer, cwd, harness?, model?}: a new instance of an app that starts an agent of its own ([agent] start),
-    and a new actor there attached to it (app_agents.py) -> {instance, session}."""
-    try:
-        return answer(organize.start_app(agents, _host(srv), body))   # (apps.start's too)
-    except AppError as exc:
-        return _failed(exc)
-
-
 @router.post("/api/apps/guard")
 def apps_guard(srv: Parts, gatherer: str, channel: str, body: Body) -> Response:
     """{path}: an agent of `gatherer` (`channel`) about to change `path` with its harness's own edit tools, asked by
@@ -382,20 +353,6 @@ def apps_agent_call(srv: Parts, agents: Agents, body: Body) -> Response:
         return answer(tool_gateway.call(agents.sessions(), actor, tool, args))
     except AppError as exc:
         return _failed(exc)
-
-
-@router.get("/api/apps/stream", dependencies=[Depends(local_only)])
-def apps_stream(srv: Parts, app: str = "", gatherer: str = "", instance: str = "", types: str = "",
-                after: int = 0, messages: int = 1) -> Response:
-    """Server-sent events, until the page goes: `event` (a new row of TYPES the app may read, after AFTER) and --
-    unless MESSAGES is 0 -- `message` (what its backend tells its panels: one stream of a panel's takes them)."""
-    try:
-        h = _host(srv)
-        sub, leave = h.subscribe(app, h.instance(gatherer, instance, app), [t for t in types.split(",") if t], after,
-                                 bool(messages))
-    except AppError as exc:
-        return _failed(exc)
-    return queue_events(sub.queue, leave)
 
 
 # ---------------------------------------------------------------- each app's own origin

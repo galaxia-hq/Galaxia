@@ -1,7 +1,7 @@
 """The permissions Claude Code asks in its terminal before a tool runs: its PermissionRequest hook added for the run by
 ag's launcher (`with_settings`), its reports recorded by the hook server as `asked` and settled as its thread calls its
 model again or asks again (proxy_hook.py's `reported`, `moved_on`), what the platform shows of one (the view's
-`ask_view`), and its dialog answered from the page with keys (answers.py, sessions.py's `answer`, POST /api/answer)."""
+`ask_view`), and its dialog answered from the page with keys (answers.py, sessions.py's `answer`; the system tier's agents.answer)."""
 import asyncio
 import json
 import os
@@ -33,6 +33,7 @@ from galaxia.agents.execution.model_calls.relays import HookServers  # noqa: E40
 from context_lines import Requests, Typed  # noqa: E402
 from galaxia.agents.execution.model_calls.relay import Answer  # noqa: E402
 from application_layer.server import server  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.execution.runtime import answers, sessions  # noqa: E402
@@ -475,6 +476,18 @@ class EndpointTest(SessionsBase):
         super().tearDown()
 
     def post(self, body, path="/api/answer"):
+        """(status, answer) of what the page asks: an agent's question answered (the system tier's agents.answer, then
+        its session's `answer`, as POST /api/answer gave it until step 15.0), its terminal opened (agents.terminal), or
+        a route's (POST `path`)."""
+        if path in ("/api/answer", "/api/terminal"):
+            with System(self.httpd.server_port) as page:
+                if path == "/api/terminal":
+                    return page.ask("agents.terminal", {"channel": body["session_id"], "cols": body["cols"],
+                                                        "rows": body["rows"], "open": True})
+                code, got = page.ask("agents.answer", {"channel": body["session_id"],
+                                                       "call": str(body.get("id") or body.get("call") or ""),
+                                                       "choice": body.get("choice") or {}})
+            return (code, self.httpd.agent_api.session(body["session_id"])["answer"]) if code == 200 else (code, got)
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json"})
         try:
@@ -507,7 +520,7 @@ class EndpointTest(SessionsBase):
         conn.commit()
         conn.close()
         with mock.patch.object(terminal.Terminal, "dialog", lambda *a: dialog()):
-            self.assertEqual(self.post({"session_id": sid, "id": "permission:other", "choice": {"allow": True}})[0], 400)
+            self.assertEqual(self.post({"session_id": sid, "id": "permission:other", "choice": {"allow": True}})[0], 403)
             code, got = self.post({"session_id": sid, "id": f.key, "choice": {"allow": True}})
         self.assertEqual((code, got["summary"], got["call"]), (200, "Allowed", f.key))
         self.until(lambda: [x["typed"] for x in self.logged() if "typed" in x] == ["1"])

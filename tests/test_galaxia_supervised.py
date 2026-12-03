@@ -6,7 +6,6 @@ typed into it -- as the web server does; `galaxia stop` leaves the agents runnin
 no process left. The test's supervisor is started with its standard input this process's pipe, so it ends with the
 test even where the test is killed; its process group is killed at the end all the same."""
 
-import base64
 import json
 import os
 import shutil
@@ -26,6 +25,8 @@ sys.path.insert(0, ROOT)
 from application_layer.testing.home import build  # noqa: E402
 from galaxia.core import home as homes  # noqa: E402
 from galaxia.core.clients import supervisor as sv  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
+import page_calls  # noqa: E402
 
 
 def free_port() -> int:
@@ -45,23 +46,26 @@ def until(test, wait=20.0):
 
 
 class Stream:
-    """GET /api/terminal of a session, read on a thread: its bytes as they come."""
+    """A session's terminal as the Terminal view reads it -- the system tier's agents.terminal, on the page's own
+    connection (GET /api/terminal until step 15.0) -- read on a thread: its bytes as they come."""
 
     def __init__(self, url: str, sid: str):
         self.data, self.cond = b"", threading.Condition()
-        threading.Thread(target=self._read, args=(f"{url}api/terminal?session_id={sid}",), daemon=True).start()
+        port = int(url.rstrip("/").rsplit(":", 1)[1])
+        threading.Thread(target=self._read, args=(port, sid), daemon=True).start()
 
-    def _read(self, url: str) -> None:
+    def _read(self, port: int, sid: str) -> None:
         try:
-            with urllib.request.urlopen(url, timeout=300) as r:
-                for raw in r:
-                    if raw.startswith(b"data: "):
-                        got = json.loads(raw[6:])
-                        if "data" in got:
-                            with self.cond:
-                                self.data += base64.b64decode(got["data"])
-                                self.cond.notify_all()
-        except (OSError, ValueError):
+            with System(port, timeout=300) as page:
+                stream = page.call("agents.terminal", {"channel": sid, "cols": 0, "rows": 0})["stream"]
+                while True:
+                    got = page.item(stream)
+                    if "data" not in got:
+                        return
+                    with self.cond:
+                        self.data += bytes(got["data"])
+                        self.cond.notify_all()
+        except (OSError, ValueError, KeyError, TimeoutError, ConnectionError):
             pass
 
     def has(self, needle: bytes, start: int = 0, wait: float = 15.0) -> bool:
@@ -113,6 +117,14 @@ class SupervisedTest(unittest.TestCase):
         return got
 
     def http(self, method: str, path: str, body=None):
+        port = int(self.url.rstrip("/").rsplit(":", 1)[1])
+        if (method, path) == ("GET", "/api/sessions"):        # as the home lists them (the route went in step 15.0)
+            return page_calls.sessions(port)
+        if method == "POST" and path in ("/api/terminal", "/api/terminal/input", "/api/send", "/api/stop"):
+            code, got = page_calls.ask(port, path, body or {})  # an agent's pane's: the system tier's since step 15.0
+            if code != 200:
+                raise AssertionError(f"{path}: {code} {got!r}")
+            return got
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path.lstrip("/"), data=data, method=method,
                                      headers={"content-type": "application/json"} if data else {})

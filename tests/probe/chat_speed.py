@@ -17,8 +17,8 @@ with this one's page, Chrome and Playwright:
     cd /path/to/other/checkout && GALAXIA=$PWD python /path/to/this/tests/probe/chat_speed.py before.json
     python tests/probe/chat_speed.py after.json
 
-PROBE_AGENTS: how the platform reaches its agents -- "socket" (the default, as `galaxia` runs: the home's agent
-daemon) or "in-process" (the test harness's own default, step 4a's numbers). `ag home insert`, where the checkout's
+The platform reaches its agents as `galaxia` runs it, through the home's agent service (the harness runs a supervisor
+since step 15.0; step 4a's numbers had them in its process). `ag home insert`, where the checkout's
 platform still runs it for its own writes, is ag's own (the stand-in's PROBE_REAL_INSERT): what it costs is in the
 numbers. PROBE_SERVER: the server's command instead (a profiling wrapper, say), the harness's flags after it.
 
@@ -50,9 +50,9 @@ os.environ["PROBE_GOT"] = os.path.join(tmp, "got.jsonl")
 os.environ["PROBE_REAL_INSERT"] = "1"
 os.environ.setdefault("PROBE_BOX", "1")                  # "0": no message box (step 4a's stand-in)
 os.environ["GALAXIA_DAEMON_STOPS_WITH_PLATFORM"] = "1"
-agents = os.environ.get("PROBE_AGENTS", "socket")
-server = shlex.split(os.environ.get("PROBE_SERVER", "")) or [sys.executable, "-m", "application_layer.server"]
-os.environ["GALAXIA_TEST_SERVER"] = shlex.join([*server, "--agents", agents])
+agents = "supervised"
+if os.environ.get("PROBE_SERVER"):
+    os.environ["GALAXIA_TEST_SERVER"] = os.environ["PROBE_SERVER"]
 from application_layer.testing.home import build  # noqa: E402
 from application_layer.testing import Platform  # noqa: E402
 
@@ -63,7 +63,8 @@ os.makedirs(work)
 d = Platform(live_updates=True)
 try:
     sid = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]
-    d.post("/api/terminal", {"session_id": sid, "cols": 120, "rows": 40})   # its terminal open: a message typed there
+    with d.system() as page:                                                 # its terminal open: a message typed there
+        page.call("agents.terminal", {"channel": sid, "cols": 120, "rows": 40, "open": True})
     sid2 = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]   # a fourth pane's
     home = d.get("/api/home")
     actors = [a["channel"] for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]

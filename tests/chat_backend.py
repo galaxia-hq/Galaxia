@@ -260,7 +260,7 @@ def of(gatherer: str, channel: str, session: Optional[dict] = None, now: Optiona
 
 def files(gatherer: str, channel: str, turn: Optional[int] = None, cwd: str = "") -> dict:
     """A turn's files and commands as Chat's backend makes them (None: the latest), with its view's latest turns --
-    {turns, turns_from, turns_count, turn, files, commands, home}, as /api/files answers -- of the group's database,
+    {turns, turns_from, turns_count, turn, files, commands, home}, as /api/files answered until step 15.0 -- of the group's database,
     read fresh."""
     conn = store.group_db(gatherer)
     if conn is None:

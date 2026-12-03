@@ -171,67 +171,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/gatherers": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * New Gatherer
-     * @description {name}: a new gatherer (`ag new`), no session yet -> {name}.
-     */
-    post: operations["new_gatherer_api_gatherers_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/hiding": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Hide
-     * @description {gatherer, choice}: keep "hidden" / "shown" / "" for it (hiding.py) -> every choice (apps/organize.py).
-     */
-    post: operations["hide_api_hiding_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/title": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Title
-     * @description {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place (titles.py) -> every title
-     *     (apps/organize.py).
-     */
-    post: operations["title_api_title_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/saved": {
     parameters: {
       query?: never;
@@ -337,31 +276,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/name": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Name
-     * @description {gatherer, channel, name, harness?, cwd?}: the reader's name for the actor ("": none) -> {name, store, error,
-     *     terminal}.
-     *
-     *     A `name` event in its gatherer, put in by ag (naming.py), given to its harness's own store too (`store`: what was
-     *     done there, `error`: why not), and -- where the platform runs its terminal -- typed there as the harness's own
-     *     command once its turn is over (sessions.py's `rename`; `terminal`: held for it).
-     */
-    post: operations["name_api_name_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/seen": {
     parameters: {
       query?: never;
@@ -415,146 +329,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/agent": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Agent
-     * @description data.agent(G, C): the actor's state, its calls and reads.
-     */
-    get: operations["agent_api_agent_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/read": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Read
-     * @description data.read(G, N): what the read N held.
-     */
-    get: operations["read_api_read_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/context": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Context
-     * @description data.context(G, N): the context the read N gave.
-     */
-    get: operations["context_api_context_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/history": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * History
-     * @description data.history(G, C, A, B): the actor's history from A (to B).
-     */
-    get: operations["history_api_history_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/transcript": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Transcript
-     * @description data.transcript(G, C, A, B): the actor's transcript, after A or before B.
-     */
-    get: operations["transcript_api_transcript_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/chat": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Chat
-     * @description Chat's backend's view of the actor C of group G (chat/<C>): of its turns `start` to `stop` (none: the latest).
-     */
-    get: operations["chat_api_chat_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/files": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Files
-     * @description Chat's backend's files of the actor's turn N (chat/<C>/files; none: the latest), its paths read from D.
-     */
-    get: operations["files_api_files_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/files/changes": {
     parameters: {
       query?: never;
@@ -575,66 +349,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/image": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Image
-     * @description files.image(G, R, I): the image the call I's result holds, as stored in event R.
-     */
-    get: operations["image_api_image_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/event": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Event
-     * @description agents.event_parts(G, R): one event, as the transcript shows it.
-     */
-    get: operations["event_api_event_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/history/build": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Build
-     * @description {gatherer, channel}: ag asked to build the actor's history (history.build).
-     */
-    post: operations["build_api_history_build_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/sessions": {
     parameters: {
       query?: never;
@@ -642,11 +356,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /**
-     * Listed
-     * @description The sessions started from the page (sessions.py).
-     */
-    get: operations["listed_api_sessions_get"];
+    get?: never;
     put?: never;
     /**
      * Start
@@ -654,75 +364,6 @@ export interface paths {
      *     `start`, which agents.create is answered by too).
      */
     post: operations["start_api_sessions_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/models": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Models
-     * @description ?harness=H: the models a new session of H can run on (sessions.py's `models`).
-     */
-    get: operations["models_api_models_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/send": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Send Message
-     * @description {session_id, text, cols?, rows?, fullscreen?, cid?} or {gatherer, channel, text, ...}: a message to the session ->
-     *     the session. `cid`: the send's id, as the page knows it (Chat's view, chat_view.py, tells the message it became by it).
-     *
-     *     Typed into its terminal, or one opened for it (that size, that screen), or to its agent (sessions.py's `send`);
-     *     a Claude Code or codex session not started here (gatherer, channel) taken into the table first (sessions.py's
-     *     `adopt`). While the codex in the platform's terminal asks whether to implement its plan, what to change instead
-     *     ("No, stay in Plan mode", then the message); refused while it waits on a question there (`dialog`), and while its
-     *     terminal's message box is not there, empty, to take it -- a dialog, a menu, a question, a permission asked, or
-     *     something typed there and not sent: the error then has `box` (sessions.py's NotAtBox). The message goes as typed:
-     *     an app tells its agent what it needs to by events of its own (what the user did and picked in it).
-     */
-    post: operations["send_message_api_send_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/stop": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Stop
-     * @description {session_id}: its agent, idle, ended -- or its terminal closed -> the session.
-     */
-    post: operations["stop_api_stop_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -751,30 +392,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/answer": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Answer Ask
-     * @description {session_id, id, choice}: what it asks (the agent layer's `asking_of`: a question, a plan, a permission -- the one whose id
-     *     is `id`; `call`, as the page named it before -- or a dialog only its terminal's screen shows, `shown_ask`'s: a menu
-     *     as it starts, a permission no hook reported), answered with `choice` (answers.py; a dialog's, {"pick": its option})
-     *     -> the answer. The one path for every kind: the platform's terminal for the session answered with its dialog's
-     *     keys (sessions.py's `answer`).
-     */
-    post: operations["answer_ask_api_answer_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/actors/{op}": {
     parameters: {
       query?: never;
@@ -795,74 +412,6 @@ export interface paths {
      *     layer's, which the command asks of the agent service itself (DESIGN.md, "As built (22.4b)").
      */
     post: operations["actors_api_actors__op__post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/terminal": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Terminal
-     * @description Server-sent events, until the page goes: what the session's terminal prints.
-     *
-     *     `out` {data (base64), at (where it ends), reset (all that is kept: start over -- a full screen then drawn all
-     *     again, sessions.py's `redraw`)}, then `exit` {code} when its process ends; `none` when it has no terminal.
-     */
-    get: operations["terminal_api_terminal_get"];
-    put?: never;
-    /**
-     * Open Terminal
-     * @description {session_id | gatherer, channel, cols, rows, fullscreen?}: the session opened in a terminal, Claude Code's own
-     *     UI (sessions.py's `terminal`), in its classic screen unless `fullscreen` -> the session.
-     */
-    post: operations["open_terminal_api_terminal_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/terminal/input": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Typed
-     * @description {session_id, data}: what was typed in it -> {}.
-     */
-    post: operations["typed_api_terminal_input_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/terminal/resize": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Resize
-     * @description {session_id, cols, rows}: its new size -> {}.
-     */
-    post: operations["resize_api_terminal_resize_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1081,29 +630,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/apps/handle": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Apps Handle
-     * @description {app, gatherer, instance, conn, handler, args}: a handler's call the page asks of one of the instance's panels --
-     *     the one on connection `conn` (panel_socket.py): `intent`, `link` (a link to something in the app opened) or
-     *     `notice_opened` (one of its notices clicked), with its arguments. `gatherer` "" (or none): an instance of the home's
-     *     own (app_host.py's HOME).
-     */
-    post: operations["apps_handle_api_apps_handle_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/mcp/{actor}": {
     parameters: {
       query?: never;
@@ -1165,27 +691,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/apps/start": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Apps Start
-     * @description {app, gatherer, cwd, harness?, model?}: a new instance of an app that starts an agent of its own ([agent] start),
-     *     and a new actor there attached to it (app_agents.py) -> {instance, session}.
-     */
-    post: operations["apps_start_api_apps_start_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/apps/guard": {
     parameters: {
       query?: never;
@@ -1222,27 +727,6 @@ export interface paths {
      * @description A tool called by an actor through `galaxia apps call`: MCP's result, as its MCP server would give it.
      */
     post: operations["apps_agent_call_api_apps_agent_call_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/apps/stream": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Apps Stream
-     * @description Server-sent events, until the page goes: `event` (a new row of TYPES the app may read, after AFTER) and --
-     *     unless MESSAGES is 0 -- `message` (what its backend tells its panels: one stream of a panel's takes them).
-     */
-    get: operations["apps_stream_api_apps_stream_get"];
-    put?: never;
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3374,66 +2858,6 @@ export interface operations {
       };
     };
   };
-  new_gatherer_api_gatherers_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  hide_api_hiding_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  title_api_title_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   save_api_saved_post: {
     parameters: {
       query?: never;
@@ -3534,26 +2958,6 @@ export interface operations {
       };
     };
   };
-  name_api_name_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   look_api_seen_post: {
     parameters: {
       query?: never;
@@ -3599,175 +3003,6 @@ export interface operations {
       };
     };
   };
-  agent_api_agent_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        channel: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["AgentDetail"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
-  read_api_read_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        read_id: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  context_api_context_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        read_id: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ReadItems"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
-  history_api_history_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        channel: string;
-        from: number;
-        to?: number | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["AgentHistory"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
-  transcript_api_transcript_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        channel: string;
-        after?: number | null;
-        before?: number | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Transcript"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
-  chat_api_chat_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        channel: string;
-        start?: number | null;
-        stop?: number | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ChatView"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
-  files_api_files_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        channel: string;
-        turn?: number | null;
-        cwd?: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Files"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
   changes_api_files_changes_get: {
     parameters: {
       query: {
@@ -3794,156 +3029,7 @@ export interface operations {
       };
     };
   };
-  image_api_image_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        row_id: number;
-        id: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  event_api_event_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        row_id: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["EventInParts"] | components["schemas"]["Failed"];
-        };
-      };
-    };
-  };
-  build_api_history_build_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  listed_api_sessions_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   start_api_sessions_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  models_api_models_get: {
-    parameters: {
-      query?: {
-        harness?: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  send_message_api_send_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  stop_api_stop_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -3983,26 +3069,6 @@ export interface operations {
       };
     };
   };
-  answer_ask_api_answer_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   actors_api_actors__op__post: {
     parameters: {
       query?: never;
@@ -4010,88 +3076,6 @@ export interface operations {
       path: {
         op: string;
       };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  terminal_api_terminal_get: {
-    parameters: {
-      query?: {
-        session_id?: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  open_terminal_api_terminal_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  typed_api_terminal_input_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  resize_api_terminal_resize_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
       cookie?: never;
     };
     requestBody?: never;
@@ -4317,26 +3301,6 @@ export interface operations {
       };
     };
   };
-  apps_handle_api_apps_handle_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   apps_mcp_mcp__actor__post: {
     parameters: {
       query?: never;
@@ -4401,26 +3365,6 @@ export interface operations {
       };
     };
   };
-  apps_start_api_apps_start_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   apps_guard_api_apps_guard_post: {
     parameters: {
       query: {
@@ -4447,33 +3391,6 @@ export interface operations {
   apps_agent_call_api_apps_agent_call_post: {
     parameters: {
       query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  apps_stream_api_apps_stream_get: {
-    parameters: {
-      query?: {
-        app?: string;
-        gatherer?: string;
-        instance?: string;
-        types?: string;
-        after?: number;
-        messages?: number;
-      };
       header?: never;
       path?: never;
       cookie?: never;

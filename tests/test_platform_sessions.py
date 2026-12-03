@@ -25,6 +25,8 @@ from galaxia.agents.execution.runtime import agents as agents_table  # noqa: E40
 from galaxia.agents.knowledge.agents.home_reads import HolderRead  # noqa: E402
 from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from application_layer.server import app_notices  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
+import page_calls  # noqa: E402
 from application_layer.server import store as application_store  # noqa: E402
 from application_layer.server.apps import organize  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
@@ -1567,7 +1569,16 @@ class EndpointTest(SessionsBase):
         self.httpd.server_close()                 # its agents end before the home is removed
         super().tearDown()
 
+    def page(self, call, args):
+        """(status, answer) of the system tier's `call`, asked on the page's own connection: its value, or a refusal's
+        status and {error} -- as a route of the page's answered until step 15.0."""
+        with System(self.httpd.server_port) as page:
+            code, got = page.ask(call, args)
+        return (code, got) if code == 200 else (code, {"error": got["error"]})
+
     def post(self, path, body, headers=None):
+        if path in page_calls.PANE and not headers:   # an agent's pane's: the system tier's since step 15.0
+            return page_calls.ask(self.httpd.server_port, path, body)
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json", **(headers or {})})
         try:
@@ -1581,7 +1592,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual((code, made["gatherer"], made["permission_mode"]), (200, "g", "auto"))
         code, sent = self.post("/api/send", {"session_id": made["session_id"], "text": "hello"})
         self.assertEqual(code, 200)
-        self.until(lambda: json.load(urllib.request.urlopen(self.url + "/api/sessions", timeout=10))[0]["turns"] == 1)
+        self.until(lambda: page_calls.session(self.httpd.server_port, made["session_id"])["turns"] == 1)
         home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
         self.assertEqual(home["gatherers"][0]["agents"][0]["session"]["session_id"], made["session_id"])
         self.assertIn("auto", home["permission_modes"])
@@ -1618,52 +1629,50 @@ class EndpointTest(SessionsBase):
         with t.screen_lock:
             t.screen.feed(b"\x1b[?25l")                  # a dialog has the keys
         code, got = self.post("/api/send", {"session_id": sid, "text": "hello"})
-        self.assertEqual((code, got["box"]), (400, Box.AWAY))
+        self.assertEqual((code, got["kind"]), (409, "busy"))                # (its box: Box.AWAY, a dialog's)
         self.assertIn("dialog", got["error"])
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
     def test_a_terminal_opened_typed_into_and_streamed_from_the_page(self):
         sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        code, opened = self.post("/api/terminal", {"session_id": sid, "cols": 80, "rows": 24})
-        self.assertEqual((code, opened["terminal"], opened["status"]), (200, True, "terminal"))
-        stream = urllib.request.urlopen(self.url + f"/api/terminal?session_id={sid}", timeout=10)
+        page = System(self.httpd.server_port)          # the Terminal view's calls, on the page's own connection
+        self.addCleanup(page.close)
+        stream = page.call("agents.terminal", {"channel": sid, "cols": 80, "rows": 24, "open": True})["stream"]
+        opened = page_calls.session(self.httpd.server_port, sid)
+        self.assertEqual((opened["terminal"], opened["status"]), (True, "terminal"))
         seen = b""
 
         def until_seen(what):
             nonlocal seen
             while what not in seen:
-                line = stream.readline()
-                if line.startswith(b"data: "):
-                    seen += base64.b64decode(json.loads(line[6:])["data"])
+                got = page.item(stream)
+                seen += bytes(got.get("data") or b"")
         until_seen(b"fake terminal 80x24")                 # it is up: what is typed now reaches it
         self.assertEqual(self.post("/api/terminal/input", {"session_id": sid, "data": "hi"}), (200, {}))
         until_seen(b"[got hi]")
         self.assertEqual(self.post("/api/terminal/resize", {"session_id": sid, "cols": 100, "rows": 30}), (200, {}))
         until_seen(b"[resized 100x30]")
         self.post("/api/stop", {"session_id": sid})
-        events = []
-        while "exit" not in events:
-            line = stream.readline().decode()
-            if line.startswith("event: "):
-                events.append(line[7:].strip())
-        stream.close()
-        self.assertEqual(self.post("/api/terminal/input", {"session_id": sid, "data": "x"})[0], 400)
-        none = urllib.request.urlopen(self.url + f"/api/terminal?session_id={sid}", timeout=10).read().decode()
-        self.assertIn("event: none", none)
+        while "exit" not in page.item(stream):
+            pass
+        self.assertNotEqual(self.post("/api/terminal/input", {"session_id": sid, "data": "x"})[0], 200)
+        none = page.call("agents.terminal", {"channel": sid, "cols": 80, "rows": 24})["stream"]
+        self.assertEqual(page.item(none), {"exit": None, "none": True})
 
     def test_a_gatherer_made_from_the_page(self):
         from galaxia.agents.context.building import TEMPLATE
         self.catalog = TEMPLATE + "\n"                     # ag's settings' catalog, as config.toml always has it
         self.chat("headless")
-        self.assertEqual(self.post("/api/gatherers", {"name": "fresh"}), (200, {"name": "fresh"}))
-        self.assertEqual(self.post("/api/gatherers", {"name": "fresh"})[0], 400)
+        with System(self.httpd.server_port) as page:   # the list's "New group" (groups.create)
+            self.assertEqual(page.value("groups.create", {"name": "fresh"})["made"], {"group": "fresh", "title": "fresh"})
+            self.assertEqual(page.value("groups.create", {"name": "fresh"})["made"]["group"], "fresh_2")
         home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
         self.assertIn("fresh", [g["name"] for g in home["gatherers"]])
 
     def test_a_gatherer_hidden_stays_hidden_for_every_platform_on_the_home(self):
         self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["hiding"], {})
-        self.assertEqual(self.post("/api/hiding", {"gatherer": "old", "choice": "hidden"}), (200, {"old": "hidden"}))
-        self.assertEqual(self.post("/api/hiding", {"gatherer": "quiet", "choice": "shown"}),
+        self.assertEqual(self.page("groups.hide", {"group": "old", "choice": "hidden"}), (200, {"old": "hidden"}))
+        self.assertEqual(self.page("groups.hide", {"group": "quiet", "choice": "shown"}),
                          (200, {"old": "hidden", "quiet": "shown"}))
         other = server.serve("127.0.0.1", 0)         # another platform: a new port, its own page origin
         threading.Thread(target=other.serve_forever, daemon=True).start()
@@ -1673,21 +1682,21 @@ class EndpointTest(SessionsBase):
         finally:
             other.shutdown()
             other.server_close()
-        self.assertEqual(self.post("/api/hiding", {"gatherer": "old", "choice": ""}), (200, {"quiet": "shown"}))
+        self.assertEqual(self.page("groups.hide", {"group": "old", "choice": ""}), (200, {"quiet": "shown"}))
         self.assertEqual(snapshot_home()["hiding"], {"quiet": "shown"})    # snapshots carry it too
-        self.assertEqual(self.post("/api/hiding", {"gatherer": "old", "choice": "gone"})[0], 400)
-        self.assertEqual(self.post("/api/hiding", {"gatherer": "", "choice": "hidden"})[0], 400)
-        self.assertEqual(self.post("/api/hiding", {"gatherer": "x", "choice": "hidden"}, {"Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(self.page("groups.hide", {"group": "old", "choice": "gone"})[0], 400)
+        self.assertEqual(self.page("groups.hide", {"group": "", "choice": "hidden"})[0], 400)
+        with self.assertRaises(ConnectionError):          # a page elsewhere: its connection refused as it opens
+            System(self.httpd.server_port, origin="https://evil.example")
         self.assertEqual(hiding.stored(), {"quiet": "shown"})
 
     def test_a_gatherer_named_by_the_reader_keeps_its_own_name_underneath(self):
         self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["titles"], {})
-        self.assertEqual(self.post("/api/title", {"gatherer": "ag-mod", "title": "  Ag   work\n"}), (200, {"ag-mod": "Ag work"}))
-        self.assertEqual(self.post("/api/title", {"gatherer": "other", "title": "other"}), (200, {"ag-mod": "Ag work"}))  # its own: none
+        self.assertEqual(self.page("groups.title", {"group": "ag-mod", "title": "  Ag   work\n"}), (200, {"ag-mod": "Ag work"}))
+        self.assertEqual(self.page("groups.title", {"group": "other", "title": "other"}), (200, {"ag-mod": "Ag work"}))  # its own: none
         self.assertEqual(snapshot_home()["titles"], {"ag-mod": "Ag work"})
-        self.assertEqual(self.post("/api/title", {"gatherer": "ag-mod", "title": ""}), (200, {}))
-        self.assertEqual(self.post("/api/title", {"gatherer": "", "title": "x"})[0], 400)
-        self.assertEqual(self.post("/api/title", {"gatherer": "g", "title": "x"}, {"Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(self.page("groups.title", {"group": "ag-mod", "title": ""}), (200, {}))
+        self.assertEqual(self.page("groups.title", {"group": "", "title": "x"})[0], 400)
         self.assertEqual(titles.stored(), {})
 
     def test_an_actor_saved_for_later_stays_saved_for_every_platform_on_the_home(self):
@@ -1891,9 +1900,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual(saved.stored(), {})
 
     def test_what_it_refuses(self):
-        self.assertEqual(self.post("/api/gatherers", {"name": "x"}, {"Origin": "https://evil.example"})[0], 403)
-        self.assertEqual(self.post("/api/stop", {"session_id": "none"})[0], 400)
-        self.assertEqual(self.post("/api/stop", {"session_id": "x"}, {"Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(self.post("/api/stop", {"session_id": "none"})[0], 403)        # (agents.close's refusal)
         self.assertEqual(self.post("/api/sessions", {"gatherer": "a b", "cwd": self.work})[0], 400)
         self.assertEqual(self.post("/api/send", {"session_id": "none", "text": "hi"})[0], 400)
         self.assertEqual(self.post("/api/sessions", {"gatherer": "g"}, {"Origin": "https://evil.example"})[0], 403)
@@ -1903,14 +1910,15 @@ class EndpointTest(SessionsBase):
 
     def test_reads_refused_to_a_rebound_name(self):
         """A page elsewhere whose name was rebound to this address reads nothing: not the apps, the home, a transcript,
-        nor the page (ag's settings, which hold the LLM key, are the page's own connection's: checked as it opens)."""
-        for path in ("/api/apps/catalog", "/api/home", "/api/sessions", "/api/transcript?gatherer=g&channel=c", "/"):
+        nor the page (ag's settings, which hold the LLM key, and an agent's transcript are the page's own connection's:
+        checked as it opens)."""
+        for path in ("/api/apps/catalog", "/api/home", "/api/apps?gatherer=g", "/api/stream", "/"):
             with self.subTest(path):
                 req = urllib.request.Request(self.url + path, headers={"Host": "rebound.example:80"})
                 with self.assertRaises(urllib.error.HTTPError) as got:
                     urllib.request.urlopen(req, timeout=10)
                 self.assertEqual(got.exception.code, 403)
-        with urllib.request.urlopen(self.url + "/api/sessions", timeout=10) as r:    # this host as named: read
+        with urllib.request.urlopen(self.url + "/api/home", timeout=10) as r:        # this host as named: read
             self.assertEqual(r.status, 200)
 
 

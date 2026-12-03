@@ -4,7 +4,7 @@ protocol over it -- the hellos, each call checked and served by the one function
 (apps/calls.py's `serve`, side "panel": an answer, a refusal, a stream and its cancel, bytes in a frame of their own);
 a tool its panel answers asked of it as a
 `panel_tool` call; what its backend tells its panels on each ui.on_message stream; and a handler's call the page hands
-it (/api/apps/handle)."""
+it (the system tier's apps.handle, on the page's own connection)."""
 import http.client
 import json
 import os
@@ -29,6 +29,7 @@ from application_layer.server.apps import calls  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.protocol import Streamed  # noqa: E402
 from test_platform_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 
 
 class Panel:
@@ -282,20 +283,22 @@ class PanelSocketTest(HostBase):
     def test_the_page_hands_its_panel_an_intent_a_link_or_a_notice_on_its_connection(self):
         p = self.panel()
         conn = p.hello()["hello"]["conn"]
-        w = {"app": "notes", "gatherer": "g", "instance": self.inst.id}
-        status, _ = self.post("/api/apps/handle", {**w, "conn": conn, "handler": "link",
-                                                   "args": {"form": "page/<id>", "values": {"id": "k"}}})
+        w = {"group": "g", "id": self.inst.id}
+        page = System(self.httpd.server_port)
+        self.addCleanup(page.close)
+        status, _ = page.ask("apps.handle", {**w, "panel": conn, "handler": "link",
+                                             "args": {"form": "page/<id>", "values": {"id": "k"}}})
         self.assertEqual(status, 200)
         got = p.next()
         self.assertEqual((got["call"], got["args"]["values"]), ("link", {"id": "k"}))
         p.say({"reply": got["id"], "value": None})
-        self.assertEqual(self.post("/api/apps/handle", {**w, "conn": "nosuch", "handler": "intent"})[0], 404)
-        self.assertEqual(self.post("/api/apps/handle", {**w, "conn": conn, "handler": "panel_tool"})[0], 403)
+        self.assertEqual(page.ask("apps.handle", {**w, "panel": "nosuch", "handler": "intent"})[0], 404)
+        self.assertEqual(page.ask("apps.handle", {**w, "panel": conn, "handler": "panel_tool"})[0], 403)
         p.close()
         end = time.time() + 5
-        while time.time() < end and self.post("/api/apps/handle", {**w, "conn": conn, "handler": "intent"})[0] != 404:
+        while time.time() < end and page.ask("apps.handle", {**w, "panel": conn, "handler": "intent"})[0] != 404:
             time.sleep(0.05)                                           # gone with its panel
-        self.assertEqual(self.post("/api/apps/handle", {**w, "conn": conn, "handler": "intent"})[0], 404)
+        self.assertEqual(page.ask("apps.handle", {**w, "panel": conn, "handler": "intent"})[0], 404)
 
 
 if __name__ == "__main__":

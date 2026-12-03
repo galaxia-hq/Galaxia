@@ -32,6 +32,7 @@ from galaxia.agents.knowledge import feed  # noqa: E402
 from application_layer.server import (app_agents, app_host, application_side, desktop, own_agents, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_app_host import insert_here, launched  # noqa: E402
 
@@ -328,10 +329,8 @@ class ServedTest(ServedBase):
     libraries panels share."""
 
     def test_a_new_one_and_its_agent_from_the_page_s_menu_and_its_mark(self):
-        with mock.patch.object(app_agents, "_name", lambda *a: None):
-            status, _, raw = self.get(None, "/api/apps/start", "POST",
-                                      {"app": "scribe", "gatherer": "g", "cwd": self.root, "harness": "claude"})
-        got = json.loads(raw)
+        with mock.patch.object(app_agents, "_name", lambda *a: None), System(self.httpd.server_port) as page:
+            status, got = page.ask("apps.start", {"app": "scribe", "group": "g", "cwd": self.root, "harness": "claude"})
         self.assertEqual(status, 200, got)
         self.assertEqual(json.loads(got["session"]["role"]), {"app": "scribe", "key": got["instance"]["id"]})
         self.assertEqual(self.h.agents_of(self.h.instance("g", got["instance"]["id"])), [got["session"]["session_id"]])

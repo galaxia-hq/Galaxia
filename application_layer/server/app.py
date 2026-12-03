@@ -17,17 +17,15 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 
 from . import models, server
-from .api import agent, common, files, history, home, page, sessions, stream, terminal, ws
+from .api import common, files, home, page, sessions, stream
 from .api import app_catalog, page_socket
 from .api import apps as apps_api
 
-ROUTERS = (page.router, home.router, stream.router, agent.router, files.router, history.router, sessions.router,
-           terminal.router, ws.router,
+ROUTERS = (page.router, home.router, stream.router, files.router, sessions.router,
            page_socket.router,                        # the page's own connection: the compositor's `galaxia`
            apps_api.router,                           # the apps' host (app_host.py)
            app_catalog.router)                        # `galaxia apps`: installed, installing, uninstalling
-WEBSOCKETS = "wsproto" if importlib.util.find_spec("wsproto") else "none"   # without it, the page's streams are its own
-                                                                           # connections (api/ws.py)
+WEBSOCKETS = "wsproto" if importlib.util.find_spec("wsproto") else "none"   # without it, no page's or panel's socket
 WRITES = ("POST", "PUT", "PATCH", "DELETE")
 
 
@@ -61,11 +59,25 @@ def routes() -> List[Tuple[str, str, str]]:
     return out
 
 
+#: Answers the page's and panels' types are made of that no route names any longer: the system tier's agents.* calls
+#: answer them (their routes dropped in step 15.0: DESIGN.md, "Step 15", choice 6), described in the schema as before.
+ANSWERED_BY_CALLS = (models.Agent, models.Context, models.History, models.Transcript, models.Event, models.ChatView,
+                     models.Files)
+
+
 def schema() -> dict:
     """The routes' OpenAPI schema (FastAPI's, from each route's parameters and `response_model`: models.py), which the
     page's types are generated from (frontend/compositor/scripts/gen-types.mjs) -- less the 422 answer FastAPI describes for a
-    request it finds invalid: this app answers it 404 "not found" (`_not_valid`)."""
+    request it finds invalid: this app answers it 404 "not found" (`_not_valid`) -- with the answers no route names
+    (ANSWERED_BY_CALLS) described among its components, as FastAPI describes a route's."""
     got = create().openapi()
+    described_alone = FastAPI()
+    for n, model in enumerate(ANSWERED_BY_CALLS):
+        described_alone.add_api_route(f"/{n}", _nothing, methods=["GET"], response_model=model)
+    have = got.setdefault("components", {}).setdefault("schemas", {})
+    for name, described in described_alone.openapi().get("components", {}).get("schemas", {}).items():
+        have.setdefault(name, described)
+    got["components"]["schemas"] = dict(sorted(have.items()))
     for route in got["paths"].values():
         for operation in route.values():
             operation.get("responses", {}).pop("422", None)
@@ -74,6 +86,10 @@ def schema() -> dict:
     for described in got.get("components", {}).get("schemas", {}).values():   # (AgentAPI's records, TypedDicts, as
         models._described(described, None)                                    # models.py's own are described)
     return got
+
+
+def _nothing() -> None:
+    """(A route of schema()'s own app, never served: it describes an answer.)"""
 
 
 def uvicorn_server(app: FastAPI) -> "Uvicorn":

@@ -3,7 +3,7 @@
 stopped on an error where ag heard nothing; a question asked in its terminal, answered or dismissed there; one asked
 as the turn goes on; the plan a Plan-mode turn proposed, which its terminal asks whether to implement; the subagents
 and commands it left running -- and the keys that answer each from the page (answers.py), typed into the platform's
-terminal (sessions.py's `answer`; a message sent while its plan is asked about, POST /api/send). The records' lines
+terminal (sessions.py's `answer`; a message sent while its plan is asked about, the system tier's agents.send). The records' lines
 are trimmed from codex 0.164's own, as it wrote them in live runs."""
 import json
 import os
@@ -37,6 +37,7 @@ from galaxia.agents.execution.harnesses.codex import record as codex_rules_recor
 from galaxia.agents.execution.harnesses.codex import transcript as codex_rules_transcript
 from test_platform_sessions import SessionsBase  # noqa: E402
 import typed_asks  # noqa: E402
+import page_calls  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
 
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d3"
@@ -484,6 +485,8 @@ class SendTest(SessionsBase, RolloutBase):
         pass                                          # SessionsBase's, as a cleanup: after the server's
 
     def post(self, path, body):
+        if path != "/api/sessions":                   # an agent's pane's: the system tier's since step 15.0
+            return page_calls.ask(self.httpd.server_port, path, body)
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json"})
         try:
@@ -524,7 +527,7 @@ class SendTest(SessionsBase, RolloutBase):
         self.gatherer(sid, ("tool_call", {"type": "function_call", "name": "request_user_input", "call_id": "q",
                                           "arguments": json.dumps({"questions": [FRUIT]})}))
         code, got = self.post("/api/send", {"session_id": sid, "text": "2 more things"})
-        self.assertEqual((code, "is asking a question" in got.get("error", "")), (400, True))
+        self.assertEqual((code, "is asking a question" in got.get("error", "")), (403, True))
         time.sleep(0.3)
         self.assertEqual(self.typed(), [])                                                  # nothing typed into its dialog
 

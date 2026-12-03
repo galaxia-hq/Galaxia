@@ -26,6 +26,7 @@ from galaxia.agents.execution.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.execution.harnesses.records import fact  # noqa: E402
 from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
 from application_layer.server import server  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.organization import names as naming  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
@@ -270,7 +271,7 @@ class TerminalRenameTest(SessionsBase):
 
 
 class EndpointTest(SessionsBase):
-    """POST /api/name: the event, the harness's store, the terminal."""
+    """agents.rename (POST /api/name until step 15.0): the event, the harness's store, the terminal."""
 
     def setUp(self):
         super().setUp()
@@ -285,13 +286,11 @@ class EndpointTest(SessionsBase):
         super().tearDown()
 
     def post(self, body):
-        req = urllib.request.Request(self.url + "/api/name", data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=20) as r:
-                return r.status, json.load(r)
-        except urllib.error.HTTPError as exc:
-            return exc.code, json.load(exc)
+        """The system tier's agents.rename, asked as the page asks it (on its own connection), of the route's body as
+        POST /api/name took it until step 15.0: (status, answer)."""
+        args = {("group" if k == "gatherer" else k): v for k, v in body.items()}
+        with System(self.httpd.server_port) as page:
+            return page.ask("agents.rename", args)
 
     @socket_mode.in_process('ClaudeCode.record_path, faked')
     def test_the_event_put_in_and_the_record_named(self):

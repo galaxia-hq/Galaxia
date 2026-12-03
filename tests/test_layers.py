@@ -102,6 +102,7 @@ APPLICATION_STILL_IMPORTS_AG = {
     ("application_layer/testing/home.py", "galaxia"),          # the harnesses' adaptors, the context code
     ("application_layer/testing/apps.py", "galaxia"),
     ("application_layer/testing/serve.py", "galaxia"),         # the command's supervised start (galaxia.cli)
+    ("application_layer/testing/platform.py", "galaxia"),      # the same, every test platform's (step 15.0)
 }
 # The modules of the application that open the agent layer's database: none since step 21's home move took the list's
 # folders (step 19b, phase 4: folders/kept.py, until then) into the platform's own.

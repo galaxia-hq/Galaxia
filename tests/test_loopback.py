@@ -26,6 +26,7 @@ from galaxia.agents.service.handlers.rings import RingsHub  # noqa: E402
 from galaxia.agents.service.handlers.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
 from application_layer.server import hub as application_hub  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 import test_local_api_organization  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
 
@@ -199,19 +200,17 @@ class LoopbackRoutesTest(test_local_api_organization.RoutesTest):
         code, body = self.get("/api/home")
         home = json.loads(body)
         self.assertEqual((code, sorted(g["name"] for g in home["gatherers"])), (200, ["a", "b"]))
-        self.assertEqual(json.loads(self.get("/api/sessions")[1]), [])
-        code, body = self.get("/api/agent?gatherer=a&channel=c1")
-        self.assertEqual((code, "reads" in json.loads(body)), (200, True))
-        code, body = self.get("/api/event?gatherer=a&row_id=1")
-        self.assertEqual((code, "parts" in json.loads(body)), (200, True))
         self.assertEqual(self.get("/api/apps/catalog")[0], 200)
-        self.assertEqual(self.get("/api/image?gatherer=a&row_id=1&id=nope")[0], 404)      # NotFound, through JSON
-        code, body = self.get("/api/terminal?session_id=nope")
-        self.assertEqual((code, body.split(b"\n")[0]), (200, b"event: none"))
-        code, got = self.post("/api/terminal/input", {"session_id": "nope", "data": "x"}, rings=None)
-        self.assertEqual(code, 400)                                  # Refused, through JSON: the page's 400
-        code, got = self.post("/api/stop", {"session_id": "nope"}, rings=None)
-        self.assertEqual(code, 400)
+        with System(int(self.url.rsplit(":", 1)[1])) as page:       # the system tier's, on the page's own connection
+            code, got = page.ask("agents.detail", {"group": "a", "channel": "c1"})
+            self.assertEqual((code, "reads" in got), (200, True))
+            code, got = page.ask("agents.event_parts", {"group": "a", "row": 1})
+            self.assertEqual((code, "parts" in got), (200, True))
+            self.assertEqual(page.ask("agents.image", {"group": "a", "row": 1, "call": "nope"})[0], 404)  # NotFound, through JSON
+            stream = page.call("agents.terminal", {"channel": "nope", "cols": 80, "rows": 24})["stream"]
+            self.assertEqual(page.item(stream), {"exit": None, "none": True})
+            self.assertEqual(page.ask("agents.type", {"channel": "nope", "data": b"x"})[0], 404)  # Refused, through JSON
+            self.assertEqual(page.ask("agents.close", {"channel": "nope"})[0], 403)
 
     def test_the_stream_sends_the_home_and_wakes_for_the_agent_layer_s_changes(self):
         with urllib.request.urlopen(self.url + "/api/stream?gatherer=a&channel=c1", timeout=30) as r:

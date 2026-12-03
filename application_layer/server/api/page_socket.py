@@ -8,19 +8,26 @@ need no instance, bound to no instance unless a call names one. The page's `gala
 (frontend/compositor/src/core/galaxia/galaxia.ts), so a feature of the page written against it is written as a first party
 panel is: moving it into a frame is a change of transport, not a rewrite.
 
-Checked as the page's own routes are: only the platform's own page (`own_page`, as its stream socket /api/ws checks
-it: from the page's origin -- a browser always says where a page is -- to this host as named, not a name rebound to it);
-else closed before it is accepted. Nothing of an app's origin reaches it (api/apps.py's `Origins` answers those)."""
+Checked as the page's own routes are: only the platform's own page (`own_page`: from the page's origin -- a browser
+always says where a page is -- to this host as named, not a name rebound to it); else closed before it is accepted. Nothing of an app's origin reaches it (api/apps.py's `Origins` answers those)."""
 
 from typing import Any, List
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket
 
 from ..apps import compositor
+from .common import named_here
 from .panel_socket import PATH, ProtocolSocket
-from .ws import own_page
 
 router = APIRouter()
+
+
+def own_page(ws: WebSocket) -> bool:
+    """Whether the socket is the platform's own page's: from its origin (a browser always says where a page is), to
+    this host as named (not a name rebound to it)."""
+    origin, host = ws.headers.get("origin"), ws.headers.get("host") or ""
+    return bool(origin) and urlsplit(origin).netloc == host and named_here(host, ws.app.state.server)
 
 
 class PageSocket(ProtocolSocket):

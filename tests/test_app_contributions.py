@@ -312,13 +312,13 @@ class InAPlatformTest(HomeBase):
         self.addCleanup(panel.close)
         took = []
         panel.handle("drop", lambda a: took.append(a) or a["item"]["kind"] == "actor")
-        base = {"app": "beacon", "gatherer": "g", "instance": self.inst.id, "conn": panel.id, "handler": "drop"}
-        with panel.serving():
-            got = self.d.post("/api/apps/handle", {**base, "args": {"item": {"kind": "actor", "channel": "c1"},
-                                                                   "x": 3, "y": 4}})
+        base = {"group": "g", "id": self.inst.id, "panel": panel.id, "handler": "drop"}
+        with panel.serving(), self.d.system() as page:                    # the page hands the panel the drop
+            got = page.value("apps.handle", {**base, "args": {"item": {"kind": "actor", "channel": "c1"},
+                                                              "x": 3, "y": 4}})
             self.assertEqual(got, {"value": True})
-            got = self.d.post("/api/apps/handle", {**base, "args": {"item": {"kind": "text", "text": "x"},
-                                                                   "x": 0, "y": 0}})
+            got = page.value("apps.handle", {**base, "args": {"item": {"kind": "text", "text": "x"},
+                                                              "x": 0, "y": 0}})
             self.assertEqual(got, {"value": False})
         self.assertEqual(took[0], {"item": {"kind": "actor", "channel": "c1"}, "x": 3, "y": 4})
 

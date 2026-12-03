@@ -375,7 +375,7 @@ class PlatformTest(HomeBase):
         """What Chat shows of the agent now: Chat's backend's view (tests/chat_backend.py) of the home's log and its
         session as the platform lists it."""
         import chat_backend
-        session = next((x for x in self.d.get("/api/sessions") if x["session_id"] == channel), None)
+        session = next((x for x in self.d.sessions() if x["session_id"] == channel), None)
         return chat_backend.of("g", channel, session)
 
     def kept_sends(self, channel):
@@ -400,8 +400,13 @@ class PlatformTest(HomeBase):
             conn.close()
 
     def session(self, channel):
-        """The session the platform started, as /api/sessions lists it."""
-        return next(s for s in self.d.get("/api/sessions") if s["session_id"] == channel)
+        """The session the platform started, as its home lists it."""
+        return next(s for s in self.d.sessions() if s["session_id"] == channel)
+
+    def page(self, call, args):
+        """`call`'s answer to the platform's own page (its connection: the compositor's, not the pane's)."""
+        with self.d.system() as s:
+            return s.value(call, args)
 
     def started(self, harness="claude"):
         """A new agent of group g started from the platform (the fake ag runs as its harness): its channel."""
@@ -423,14 +428,14 @@ class PlatformTest(HomeBase):
         sid = self.stream("agents.view", {"channel": "c2", "detail": True})
         first = self.item(sid, lambda i: "detail" in i)                              # c2's, not attached
         self.assertEqual(self.d.agents_of(self.inst), [])
-        self.assertEqual(sorted(first["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
+        self.assertEqual(sorted(first["detail"]), sorted(self.page("agents.detail", {"group": "g", "channel": "c2"})))
         self.cancel(sid)
 
     def test_the_detail_alone_for_the_details_view(self):
         sid = self.stream("agents.view", {"channel": "c2", "detail": True})
         first = self.item(sid)
         self.assertEqual(list(first), ["detail"])                                   # what Chat shows: its backend's
-        self.assertEqual(sorted(first["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
+        self.assertEqual(sorted(first["detail"]), sorted(self.page("agents.detail", {"group": "g", "channel": "c2"})))
         self.cancel(sid)
         self.assertEqual(self.error("agents.view", {"channel": "c2"})["error"], "invalid")       # nothing asked
         listed = self.stream("agents.view", {"channel": "c2", "actor": True})                    # the agent listed alone
@@ -587,14 +592,13 @@ class PlatformTest(HomeBase):
         got = self.error("agents.interrupt", {"channel": "c1"})                      # not started here
         self.assertEqual(got["error"], "not_found")
 
-    def test_its_reads_are_the_page_s_routes(self):
+    def test_its_reads_are_the_page_s(self):
         g = "g"
-        for call, args, route in (
-                ("agents.history", {"channel": "c2", "first": 1}, f"/api/history?gatherer={g}&channel=c2&from=1"),
-                ("agents.transcript", {"channel": "c2", "after": 2}, f"/api/transcript?gatherer={g}&channel=c2&after=2"),
-                ("agents.event_parts", {"row": 2}, f"/api/event?gatherer={g}&row_id=2")):
+        for call, args in (("agents.history", {"channel": "c2", "first": 1}),
+                           ("agents.transcript", {"channel": "c2", "after": 2}),
+                           ("agents.event_parts", {"row": 2})):
             with self.subTest(call):
-                self.assertEqual(self.value(call, args), self.d.get(route))
+                self.assertEqual(self.value(call, args), self.page(call, {**args, "group": g}))
         light = self.value("agents.group_events", {"channel": "c2", "limit": 1})          # the view's general reads
         self.assertEqual(([e["channel"] for e in light["events"]], light["more"]), (["c2"], True))
         self.assertEqual(set(self.value("agents.tasks", {})), {"tasks", "builds"})
@@ -604,13 +608,13 @@ class PlatformTest(HomeBase):
         self.assertEqual([e["row_id"] for e in self.value("agents.stored_events", {"rows": [[1, 3]]})["events"]],
                          [e["row_id"] for e in picked["events"]])
         detail = self.value("agents.detail", {"channel": "c1"})
-        self.assertEqual(sorted(detail), sorted(self.d.get(f"/api/agent?gatherer={g}&channel=c1")))
+        self.assertEqual(sorted(detail), sorted(self.page("agents.detail", {"group": g, "channel": "c1"})))
         reads = [r for r in (detail.get("reads") or detail.get("calls") or []) if isinstance(r, dict)
                  and r.get("read_id")]
         if reads:
             rid = reads[0]["read_id"]
             self.assertEqual(self.value("agents.context", {"read": rid}),
-                             self.d.get(f"/api/context?gatherer={g}&read_id={rid}"))
+                             self.page("agents.context", {"group": g, "read": rid}))
         self.assertEqual(self.error("agents.image", {"row": 1, "call": "nope"})["error"], "not_found")
 
     def test_a_pasted_file_kept_for_its_agent(self):
@@ -630,7 +634,7 @@ class PlatformTest(HomeBase):
         self.assertTrue(until(lambda: not self.session(agent)["terminal"]))
         made = self.started()
         self.assertIsNone(self.value("agents.discard", {"channel": made}))
-        self.assertNotIn(made, [s["session_id"] for s in self.d.get("/api/sessions")])
+        self.assertNotIn(made, [s["session_id"] for s in self.d.sessions()])
         self.assertEqual(self.error("agents.discard", {"channel": "c1"})["error"], "not_found")  # not started here
 
     def test_the_group_s_model_over_a_prompt_and_what_it_made_saved(self):
@@ -661,7 +665,7 @@ class PlatformTest(HomeBase):
         got = self.d.tool("pane", self.inst, "detail", {"channel": "c2"}, caller=None)
         self.assertFalse(got.get("isError"), got)
         self.assertEqual(json.loads(got["content"][0]["text"])["reads"],
-                         self.d.get("/api/agent?gatherer=g&channel=c2")["reads"])
+                         self.page("agents.detail", {"group": "g", "channel": "c2"})["reads"])
 
     def test_its_backend_makes_them_bound_to_no_instance(self):
         """As Chat's does: its panels are bound to none (every agent's pane), each call naming the agent's group."""

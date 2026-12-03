@@ -91,7 +91,9 @@ test("a new actor started from the Sidebar's + is shown with its message box rea
     await expect(box).toHaveValue("typed while it loads");
   } finally {
     // the actor started forgotten, never having had a message: the home as it was for the tests after
-    const sessions = (await (await page.request.get("/api/sessions")).json()) as { session_id: string; cwd: string }[];
+    type Listed = { session?: { session_id: string; cwd: string } };
+    const home = (await (await page.request.get("/api/home")).json()) as { gatherers: { agents: Listed[] }[] };
+    const sessions = home.gatherers.flatMap((g) => g.agents.flatMap((a) => (a.session ? [a.session] : [])));
     for (const s of sessions.filter((x) => x.cwd === cwd))
       await page.request.post("/api/discard", { data: { session_id: s.session_id } });
     fs.rmSync(cwd, { recursive: true, force: true });

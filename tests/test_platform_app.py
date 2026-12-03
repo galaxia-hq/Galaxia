@@ -21,11 +21,12 @@ sys.path.insert(0, ROOT)
 from pydantic import TypeAdapter, ValidationError  # noqa: E402
 
 from galaxia.agents.context.store import paths  # noqa: E402
-from application_layer.server import app, app_host, models, server  # noqa: E402
+from application_layer.server import app, app_host, chat_turns, models, server  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_app_host import insert_here  # noqa: E402
 from application_layer.testing import Panel, installed  # noqa: E402
+from application_layer.testing.system import System  # noqa: E402
 import web_home  # noqa: E402
 
 
@@ -51,8 +52,9 @@ def agent_terminal(test) -> str:
         "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(test.tmp.name, "claude")}))
     code, made = test.post("/api/sessions", {"gatherer": "g", "cwd": test.work})
     test.assertEqual(code, 200, made)
-    code, opened = test.post("/api/terminal", {"session_id": made["session_id"], "cols": 80, "rows": 24})
-    test.assertEqual(code, 200, opened)
+    with System(test.httpd.server_port) as page:            # opened as the Terminal view opens it (agents.terminal)
+        test.assertIn("stream", page.call("agents.terminal", {"channel": made["session_id"], "cols": 80, "rows": 24,
+                                                              "open": True}))
     return made["session_id"]
 
 
@@ -97,13 +99,16 @@ class Stream:
 class RoutesTest(unittest.TestCase):
     def test_every_route_says_what_it_answers(self):
         listed = app.routes()
-        self.assertGreater(len(listed), 70)             # (the apps' own routes are on their own origins)
+        self.assertGreater(len(listed), 35)             # (the apps' own routes are on their own origins)
         for methods, path, doc in listed:
             self.assertTrue(doc, f"{methods} {path} has no docstring")
         paths = {p for _, p, _ in listed}
-        for path in ("/api/home", "/api/stream", "/api/terminal", "/api/apps/stream",
-                     "/api/desktop", "/api/apps/start", "/api/send", "/api/actors/{op:path}"):
+        for path in ("/api/home", "/api/stream", "/api/desktop", "/api/apps/guard", "/mcp/{actor}",
+                     "/api/actors/{op:path}", "/api/apps/install"):
             self.assertIn(path, paths)
+        for path in ("/api/terminal", "/api/apps/stream", "/api/apps/start", "/api/send", "/api/agent", "/api/ws",
+                     "/api/chat", "/api/files", "/api/title"):         # the system tier's alone (step 15.0)
+            self.assertNotIn(path, paths)
         self.assertFalse([p for p in paths if p.startswith("/api/edit/")])   # the Editor app's, on its own origin
 
     def test_the_command_lists_them(self):
@@ -118,7 +123,8 @@ class RoutesTest(unittest.TestCase):
     def test_its_schema_can_be_made(self):
         schema = app.schema()                            # what the page's types are generated from (B2)
         self.assertIn("/api/home", schema["paths"])
-        self.assertEqual(schema["paths"]["/api/read"]["get"]["parameters"][1]["schema"]["type"], "integer")
+        after = next(p for p in schema["paths"]["/api/apps/events"]["get"]["parameters"] if p["name"] == "after")
+        self.assertEqual(after["schema"]["type"], "integer")
         out = io.StringIO()
         from application_layer.server.__main__ import main
         with redirect_stdout(out):
@@ -168,10 +174,11 @@ class StreamsTest(HomeBase):
 
     def test_a_terminal_stream_lets_go_of_its_thread_once_its_page_goes(self):
         agent = agent_terminal(self)
-        s = self.open(f"/api/terminal?session_id={agent}")
-        self.assertEqual(s.event(), "out")
+        page = System(self.port)
+        stream = page.call("agents.terminal", {"channel": agent, "cols": 80, "rows": 24})["stream"]
+        self.assertIn("data", page.item(stream))
         self.assertTrue(until(lambda: waiting("after", "galaxia/utils/terminal/ptys.py")))   # waits, in a thread, for its output
-        s.close()
+        page.close()
         self.assertTrue(until(lambda: not waiting("after", "galaxia/utils/terminal/ptys.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
@@ -200,8 +207,9 @@ class StreamsTest(HomeBase):
         self.assertTrue(until(lambda: not room.conns, 2))
         self.assertTrue(until(lambda: not waiting("take", "application_layer/server/app_docs.py"), 2))
 
-    def app_stream(self) -> str:
-        """The stream of an app's panel: the test app Notepad's (tests/apps/, found as the host looks again)."""
+    def app_subscribed(self) -> Panel:
+        """A panel of the test app Notepad's (tests/apps/, found as the host looks again), its events subscribed to
+        over its own connection (events.subscribe)."""
         h = self.httpd.app_host
         h._write_fn = insert_here
         self.hosts.append(h)
@@ -209,32 +217,37 @@ class StreamsTest(HomeBase):
         env.start()
         self.addCleanup(env.stop)
         h.find()
-        return f"/api/apps/stream?app=notepad&gatherer=g&instance={h.open('notepad', 'g', self.work).id}"
+        inst = h.open("notepad", "g", self.work)
+        panel = Panel(port=int(h.origin("notepad").rsplit(":", 1)[1]), origin=h.origin("notepad"), instance=inst)
+        self.addCleanup(panel.close)
+        self.assertIn("stream", panel.call("events.subscribe", {"types": ["notepad.added"]}))
+        return panel
 
     def test_an_app_s_stream_lets_go_of_its_subscription_once_its_page_goes(self):
-        s = self.open(self.app_stream())
+        panel = self.app_subscribed()
         self.assertTrue(until(lambda: self.httpd.app_host.subs))
-        s.close()
+        panel.close()
         self.assertTrue(until(lambda: not self.httpd.app_host.subs, 2))
-        self.assertTrue(until(lambda: not waiting("_taken", "api/common.py"), 2))
 
     def test_the_server_s_stop_ends_its_streams(self):
-        streams = [self.open("/api/stream"), self.open(self.app_stream())]
-        self.assertEqual(streams[0].event(), "home")
+        stream, panel = self.open("/api/stream"), self.app_subscribed()
+        self.assertEqual(stream.event(), "home")
+        self.assertTrue(until(lambda: self.httpd.app_host.subs))
         start = time.time()
         self.httpd.shutdown()
         self.assertLess(time.time() - start, server.STOP_SECONDS)   # not kept waiting for them
-        for s in streams:
-            s.sock.settimeout(5)
-            s.rest()                                    # each ended: read to its end, not timed out
+        stream.sock.settimeout(5)
+        stream.rest()                                   # ended: read to its end, not timed out
         self.assertEqual(self.httpd.hub.watches, set())
-        self.assertEqual(self.httpd.app_host.subs, [])
+        self.assertTrue(until(lambda: not self.httpd.app_host.subs, 5))
 
 
 #: The GET routes whose answers the page reads, each checked against the model it declares (its `response_model`).
-DESCRIBED = ("/api/home", "/api/agent", "/api/chat", "/api/files", "/api/transcript", "/api/history", "/api/context",
-             "/api/event", "/api/apps",
-             "/api/apps/catalog", "/api/stream")
+DESCRIBED = ("/api/home", "/api/apps", "/api/apps/catalog", "/api/stream")
+#: The system tier's answers no route gives since step 15.0, each checked against the model the schema describes it by
+#: (app.py's ANSWERED_BY_CALLS); Chat's view and a turn's files, Chat's backend's (chat_turns.py), against theirs.
+ANSWERED = {"agents.detail": models.Agent, "agents.context": models.Context, "agents.history": models.History,
+            "agents.transcript": models.Transcript, "agents.event_parts": models.Event}
 
 
 def declared(path: str):
@@ -268,6 +281,21 @@ class Described:
             self.same(declared(path.split("?")[0]), value)
         return value
 
+    def answered(self, call: str, args: dict):
+        """`call` asked of the served platform's system tier, on the page's own connection: its value, checked against
+        its model (ANSWERED)."""
+        with System(self.httpd.server_port) as page:
+            value = page.value(call, args)
+        with self.subTest(call=call):
+            self.same(ANSWERED[call], value)
+        return value
+
+    def turns(self, model, got: dict) -> dict:
+        """What Chat's backend made (chat_turns.py, through the served platform's app host), checked against `model`."""
+        self.assertNotIn("error", got)
+        self.same(model, got)
+        return got
+
     def stream(self, query: str) -> dict:
         """The stream's first events -- `agent`, `home` -- each checked as its event's field of the stream's model."""
         s = Stream(self.httpd.server_port, "/api/stream?" + query)
@@ -293,24 +321,26 @@ class Described:
         actors = next(g for g in home["gatherers"] if g["name"] == gatherer)["agents"]
         self.assertTrue(actors)
         read = turned = False
+        host = self.httpd.app_host
         for a in actors:
             at = f"gatherer={gatherer}&channel={q(a['channel'])}"
-            agent = self.get(f"/api/agent?{at}")
+            of = {"group": gatherer, "channel": a["channel"]}
+            agent = self.answered("agents.detail", of)
             if agent["reads"]:
                 read = True
-                self.get(f"/api/context?gatherer={gatherer}&read_id={agent['reads'][-1]['read_id']}")
-            self.get(f"/api/chat?{at}")                    # (Chat's backend's, through the app host)
-            files = self.get(f"/api/files?{at}")
+                self.answered("agents.context", {"group": gatherer, "read": agent["reads"][-1]["read_id"]})
+            self.turns(models.ChatView, chat_turns.view(host, gatherer, a["channel"]))    # (Chat's backend's)
+            files = self.turns(models.Files, chat_turns.files(host, gatherer, a["channel"]))
             if files["turns"]:
                 turned = True
-                self.get(f"/api/files?{at}&turn=0")
-            self.get(f"/api/transcript?{at}")
-            self.get(f"/api/history?{at}&from=1")
+                self.turns(models.Files, chat_turns.files(host, gatherer, a["channel"], 0))
+            self.answered("agents.transcript", of)
+            self.answered("agents.history", {**of, "first": 1})
             self.assertEqual(set(self.stream(at)), {"agent", "home"})
         self.assertTrue(read and turned)                 # a call's context, and a turn's files, among them
-        self.get(f"/api/event?gatherer={gatherer}&row_id=1")
-        for path in ("/api/agent", "/api/transcript", "/api/history"):         # one log: any group's name reads it
-            self.assertNotIn("error", self.get(f"{path}?gatherer=nope&channel=c1&from=1"))
+        self.answered("agents.event_parts", {"group": gatherer, "row": 1})
+        for call, args in (("agents.detail", {}), ("agents.transcript", {}), ("agents.history", {"first": 1})):
+            self.answered(call, {"group": "nope", "channel": "c1", **args})    # one log: any group's name reads it
         self.get(f"/api/apps?gatherer={gatherer}")
         self.get("/api/apps")
         catalog = self.get("/api/apps/catalog")
@@ -364,10 +394,11 @@ class ModelsTest(Described, HomeBase):
         for path in DESCRIBED:
             self.assertIsNotNone(declared(path), path)
         schema = app.schema()
-        agent = schema["paths"]["/api/agent"]["get"]["responses"]
-        self.assertEqual(list(agent), ["200"])           # not FastAPI's 422: a request it finds invalid is a 404 here
-        self.assertEqual({x["$ref"] for x in agent["200"]["content"]["application/json"]["schema"]["anyOf"]},
-                         {"#/components/schemas/AgentDetail", "#/components/schemas/Failed"})
+        listed = schema["paths"]["/api/apps"]["get"]["responses"]
+        self.assertEqual(list(listed), ["200"])          # not FastAPI's 422: a request it finds invalid is a 404 here
+        self.assertEqual(listed["200"]["content"]["application/json"]["schema"], {"$ref": "#/components/schemas/Apps"})
+        for name in ("AgentDetail", "ReadItems", "AgentHistory", "Transcript", "EventInParts", "ChatView", "Files"):
+            self.assertIn(name, schema["components"]["schemas"])    # the system tier's answers, described alone
         self.assertNotIn("HTTPValidationError", schema["components"]["schemas"])
         events = schema["paths"]["/api/stream"]["get"]["responses"]["200"]["content"]
         self.assertEqual(events, {"text/event-stream": {"schema": {"$ref": "#/components/schemas/Stream"}}})
