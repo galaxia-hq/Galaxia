@@ -9205,6 +9205,72 @@ names `apps` and `platform` are taken. Every panel is an iframe, first party one
 agent its tools at launch (few apps per home keep that cheap); an agent's files and commands stay in Chat, a view of the
 agent, not an app.
 
+## Browser tests in parallel
+
+Until 2026-12-03 the page's browser tests (`frontend/compositor/e2e/`, ~360 per engine) ran one at a time: one
+platform and one home for a whole run (the config's `workers: 1`), which the tests change -- panes, settings, tasks,
+apps opened -- so Chromium alone took ~25 minutes on CI and the three engines ~75. Now each Playwright worker has a
+platform of its own, and the tests run side by side:
+
+- **A platform per worker** (`e2e/platforms.ts`; `e2e/test.ts`'s worker fixture `platform`, every test's `baseURL`
+  its address): serve.py -- web_home.py's for the host's tests -- on a fresh home in a temporary folder, at `--port 0`
+  (its apps' ports the system's, kept in that home's app_ports.json), its address read back from `--ready-file`, its
+  clock held at home.NOW as before, stopped as the worker stops; and, however the worker ends, as its pipe closes
+  (`--watch-stdin`). One starts in ~1.5 s, so a worker started anew (after a failed test, or for a file whose
+  `oneProcess()` launches Chrome otherwise) costs little. Its output: `test-results/<project>/platform-w<n>.log`.
+- **Four kinds of home**, one per kind of project (`homeKind`): `host` (the test apps), `bare` (no app),
+  `platform` (Beacon, the first party test apps) and `fresh` (a first run's), as the four webServers were.
+- **The platform under test**: the TypeScript one, the live one since 15.11; `GALAXIA_E2E_PLATFORM=python`
+  (`e2e.mjs --platform python`) the Python one, until 15.12 deletes it. Not set, a `GALAXIA_TEST_SERVER` given is
+  run as it says (CI's TypeScript leg).
+- **How many**: `--workers N` (or `E2E_WORKERS`); else 2 on CI (a runner's 2 vCPUs), min(4, cores / 2) on a
+  computer. `fullyParallel`: a file's tests spread over the workers too.
+- **No shared state to undo**: on one shared home every test already had to leave it as it found it (test.ts's
+  checks after each: the apps it opened closed, its tasks undone, its helpers' `atEnd`); none asked for another test's
+  leftovers or a file's order (each repeated alone on fresh homes, and the whole suite spread over 1, 4 and 6 workers,
+  found none); nothing names a port (apps' origins come from `/api/apps`). So none is run alone: there is no serial
+  project. A worker's tests still share its home, one at a time, as all of them did.
+- **What a busy machine showed**: in Chromium each panel's frame is in a process of its own, and as one the page makes
+  out of sight once it has started (Manage groups', the Monitor's, the Notifications', the Launcher's:
+  slots.ts's placeLater) loads its first page, Chromium gives the keyboard back to the page itself -- a row just
+  pressed in the list loses focus, a box or a menu just opened there closes. With workers side by side those panels
+  load while a test clicks: five tests failed now and then (a row pressed right after the page opened, under six
+  workers: 12 of 100 lost the keyboard; with the frames in one process, as the other engines have them, 0 of 100). They wait for those panels first (e2e/home.ts's `settled`, `openSettled`). A person
+  clicking in the list in the page's first second meets it too: the page itself could keep the keyboard where it was
+  as those panels load -- not done here.
+- **`pnpm e2e`** (scripts/e2e.mjs): one Playwright run for every engine chosen (`--engine E`, else all three) --
+  the engines share its workers -- built first once (scripts/e2e-build.mjs; the config's globalSetup builds when
+  `playwright test` runs alone), spec files passed through (`pnpm e2e e2e/list.spec.ts ...`), each engine's counts
+  at the end from `playwright-report/e2e.json` (`chosen.json` where projects are named). `AG_E2E_PORT`, `E2E_SERIAL`
+  and `E2E_AT_ONCE` are gone.
+- **Screenshots** unchanged: every worker's browser has the project's viewport, scale, locale, zone and fonts.
+- **Not changed**: the desktop app's tests (`frontend/desktop/e2e`, `workers: 1`: each launches the real app, its
+  windows on the one screen, and which app has the keyboard is the computer's, not a test's); an app repository's
+  (`tests/apps/notepad`'s config, which the app repositories copy: one platform from a webServer).
+
+**Measured** (2026-12-03, a 14-core Mac with 24 GB, shared with a running platform, another suite and other work --
+the load 5-12 before each run; Playwright's own Chromium, the TypeScript platform unless said; `pnpm e2e --engine E
+--workers N`, wall time with the build, ~5 s):
+
+| Run | Workers | Wall | Tests | Load (1 min: mean / max) |
+|---|---|---|---|---|
+| Chromium, its four projects | 1 | 9m 36s | 357 passed, 2 failed (a, b) | 10.6 / 27.1 |
+| the same, three runs | 4 (the default here) | 3m 30s, 3m 33s, 3m 47s | 358 passed, 1 failed (a), each | 23.5 / 27.6, 21.5 / 23.8, 22.8 / 35.3 |
+| the same | 6 | 3m 18s | 358 passed, 1 failed (a) | 24.8 / 30.3 |
+| Firefox | 4 | 3m 37s | 356 passed, 3 skipped | 17.9 / 25.1 |
+| WebKit | 4 | 3m 30s | 356 passed, 3 skipped | 17.2 / 21.2 |
+| Chromium, the Python platform | 4 | 3m 16s | 356 passed, 3 failed (a, b) | 15.8 / 18.1 |
+| `pnpm e2e`: all three engines, 1,077 tests, after the fixes | 4 | 10m 6s | Chromium 358 passed, 1 failed (a); Firefox, WebKit 356 passed, 3 skipped | 16.1 / 21.9 |
+
+(a) settings.spec's menu screenshot: the macOS one was written in Google Chrome (`PW_CHANNEL=chrome`), whose page may
+still ask to notify ("Allow notifications…"); Playwright's Chromium has the asking refused ("Blocked. …", 11 px
+shorter) -- the same alone, at any number of workers, on either platform; it passes with `PW_CHANNEL=chrome`. Left
+as it is: CI checks the Linux screenshots, written in Playwright's Chromium. (b) The focus taken by panels loading out
+of sight (above), before its fix: groups-merge.spec at 1 worker, groups-nested.spec and apps.spec on the Python run; the
+runs at 4 and 6 had the first two of the five fixed (before that, two of three runs at 4 had one each). 6 workers
+gain little over 4 on a machine doing other work (its cores are taken). A worker's platform and its apps take
+~200-250 MB, its browser ~400 MB. On CI's 2 vCPUs, 2 workers: not measured here (no CI run).
+
 ## Working on the move
 
 - **One area per commit** in stage 2: its calls in its module of `agent_layer/api/local/`, its routes and other

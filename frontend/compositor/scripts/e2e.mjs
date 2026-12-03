@@ -4,7 +4,8 @@
 // it is), then every test spread over the run's workers, each worker on a platform of its own, started for it on a
 // fresh home at ports of its own (e2e/platforms.ts), so what one worker's tests mark seen or open reaches no other's.
 // At the end, each engine's count of tests passed, failed, flaky and skipped, and the title of each that failed (from
-// playwright-report/e2e.json); the HTML report, where there is one (the config's, on CI), in playwright-report/html/.
+// the run's JSON report: playwright-report/e2e.json -- chosen.json where projects are named, as before); the HTML
+// report, where there is one (the config's, on CI), in playwright-report/html/.
 //
 //   --workers N, -j N        that many workers at once (default: the config's -- E2E_WORKERS, else 2 on CI, else
 //                            min(4, cores / 2)); each is a browser and a platform
@@ -63,8 +64,11 @@ if (args.platform) process.env.GALAXIA_E2E_PLATFORM = args.platform;
 
 if (!buildForE2E()) process.exit(1);
 fs.mkdirSync(REPORT, { recursive: true });
-const json = path.join(REPORT, "e2e.json");
-fs.rmSync(json, { force: true });
+// (one report a run; those of runs before, one per engine among them, removed: a reader of every report there --
+// tests/selection's judge -- reads this run's alone)
+const named = args.rest.some((a) => a === "--project" || a.startsWith("--project="));
+for (const old of ["e2e", "chosen", ...ENGINES]) fs.rmSync(path.join(REPORT, `${old}.json`), { force: true });
+const json = path.join(REPORT, named ? "chosen.json" : "e2e.json");
 
 const projects = args.engines.flatMap((e) => KINDS.map((k) => `--project=${e}${k}`));
 const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
