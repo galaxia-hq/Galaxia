@@ -4,7 +4,7 @@
 // opened as it found it, or asserts nothing another test changes.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, chat, closePanel, expect, galaxiaHeld, test } from "./test";
-import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
+import { CLAUDE, CODEX, GATHERER, open, openActor, settled } from "./home";
 import { newTabBox } from "./launcher";
 import { popupPage, side } from "./sidebar";
 
@@ -13,6 +13,7 @@ const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
+  await settled(page); // (the row's menu keeps the keys: nothing loading out of sight takes them)
   const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover(); // its buttons shown while hovered
   await row.locator("button.new-more").click();

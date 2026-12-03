@@ -5,7 +5,7 @@
 // (features/apps/naming.ts).
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { CLAUDE, GATHERER, open } from "./home";
+import { CLAUDE, GATHERER, open, openSettled } from "./home";
 import { cardOf, taskHome, taskRow } from "./task-home";
 import { popupPage, side } from "./sidebar";
 
@@ -14,7 +14,7 @@ const tasksNamed = async (page: Page) =>
 
 test("a task named from its row and from its card; nothing typed: named by what is in it again", async ({ page }) => {
   await taskHome(page, true);
-  await open(page);
+  await openSettled(page); // (its box keeps the keys: nothing loading out of sight takes them)
   const row = taskRow(page);
   await expect(row.locator(".name")).toHaveText("Parser work");
   await row.locator(".name").dblclick(); // its name double-clicked: a box with its name in it

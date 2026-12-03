@@ -5,7 +5,7 @@
 // (notify.say).
 import type { Page } from "@playwright/test";
 import { atEnd, expect, test } from "./test";
-import { CLAUDE, GATHERER, open } from "./home";
+import { CLAUDE, GATHERER, open, openSettled } from "./home";
 import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { groups, groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
 import { side } from "./sidebar";
@@ -136,7 +136,7 @@ test("a move made in Manage groups into a folder folded in the list shows it ope
 test("Manage groups, drawn out of sight, takes no keys as the home changes: the frame that has them keeps them", async ({
   page,
 }) => {
-  await open(page);
+  await openSettled(page); // (the keys given the Sidebar's frame once nothing loading out of sight takes them)
   const focused = () =>
     page.evaluate(() => (document.activeElement?.closest(".app-pane") as HTMLElement | null)?.dataset.app ?? null);
   // the keys in the Sidebar's frame (its list pressed)
