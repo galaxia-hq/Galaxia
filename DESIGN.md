@@ -8122,6 +8122,70 @@ nothing: no platform of anyone's runs it -- only a test names it (`GALAXIA_TEST_
   typecheck, lint (eslint covers galaxia/platform: its generated files' length and empty argument types let be),
   format (120 columns, its generated files ignored), test_layers, test_rpc_ts (8), test_page_build.
 
+##### As built (15.9)
+
+The installer, writing -- landed 2026-12-03 in four pieces (0aaebf6a, e613df71, 98b1234a, 3ac67860, and this
+paragraph). Live with nothing: the TypeScript platform runs only under a test until 15.10; the Python installer's
+switch to the SDK's environment code is the same code it ran (no restart needed; `pip install -e .` not needed).
+
+- **A Python app's environment is the Python SDK's** (choice 9): `galaxia_app.environment` holds what
+  application_layer/installer/venvs.py held -- dependencies, package, interpreter, make, the library's wheels -- and is
+  a command, `python -m galaxia_app.environment make FOLDER [--if-needed] [--base PYTHON]` (the interpreter said on
+  stdout; VenvError's words on stderr, exit status 1) and `dependencies FOLDER`. venvs.py keeps its names as a forwarder
+  for the Python installer and server, which call the same code in-process: both make the same environment
+  (test_app_venvs: the command's environment, nothing made where nothing is needed, a failure said).
+  A platform in another language is told Galaxia's Python by the web service's declaration, `GALAXIA_PLATFORM_PYTHON`
+  (galaxia/cli/supervised.py's PYTHON_ENV, set only with a `command`); the TypeScript side's `shared/python.ts` reads it
+  and puts this Galaxia's galaxia_app first on PYTHONPATH (`built.ts`'s `sdk`, in a checkout; `appsIndex`, Galaxia's
+  index) -- what apps/ (15.5) needs too, to run an app's backend on Galaxia's Python.
+- **`galaxia/platform/src/installer/`**, each module a Python one's rules: `installing.ts` (installing.py: staged from a
+  folder -- copied as shutil.copytree copies it, NOT_COPIED at every depth, links as links -- a git URL by `git clone
+  --depth 1` as a process of its own with no prompt, or an index name; installed, updated in place keeping data/,
+  discarded, uninstalled; `git ls-remote` for the newest commit; the index, GALAXIA_APPS_INDEX; staged apps a day old
+  swept), `environment.ts` (the SDK's command run for an app with dependencies; deviation: whether it has any is read
+  here too, the SDK's `dependencies` rule, so that an app with none is installed at once, as the Python installer
+  installs it, and no Python starts -- a Python's start left an app found half installed in a catalog read meanwhile),
+  `first_run.ts` (first_run.py's thread an async queue, one app at a time; the mark written once every default was
+  tried, json.dump's indent and sorted keys), `catalog.ts` (app_catalog.py: `described` key for key, `cost` -- the same
+  number as Python's for every app of the repository's -- the schedules' words, an update's changes, `updates` side by
+  side), `requests.ts` (app_requests.py), `finding.ts` (now found again: `refind` says what was added, gone, changed;
+  the version one more and its followers told), `installer.ts` (the part: its routes -- GET /api/apps/catalog, POST
+  stage, install, discard, uninstall, GET /api/apps/requests and /api/apps/requests/<id> -- and the system tier's
+  manage_apps calls, apps.catalog with who asks, apps.updates, stage, install, retry, discard, uninstall, decide).
+  `main.ts` wires it: its answers with the gate, its routes with the front, a port listened on for each app found
+  again, the first run with `--first-run` (the harness's platforms pass `--no-first-run`; `Platform(first_run=True)`
+  makes one).
+- **What it offers the other parts** (`protocols/installer.ts`): `Installed` -- the apps found, first party, an app's
+  origin, found again and followed (apps/: a backend stopped, contributions woken; home/: the list read again), the
+  version (the home's `apps_version`), an app's data folder and own Python (apps/' data.folder and command), the
+  requests waiting (the home's `app_requests`). And what it asks of them, `CatalogParts`: an app's backend failed, how
+  it opens, its settings, an agent told (apps/'), what adding it to a task does and may do, its windows open (places/').
+  What adding an app to a task does is places/' already (its AppPolicy, 15.3); the rest, until apps/ and places/'
+  instances are here, `main.ts`'s `standingIn` reads as app_settings.py and app_policy.py read it -- read only (a
+  setting's first value from config.toml shown, not kept), none failed, none open, an agent's answer not told in its
+  conversation (its `galaxia apps` reads it) -- each to be replaced by its part's (15.5, 15.3's instances).
+- **Deviations from section 2's table**: the agents' requests to install are the installer's, not gateway/'s -- only the
+  installer's routes and calls ask or answer one (routes.ts names /api/apps/requests installer/'s); `apps.choose` is
+  apps/' (it writes app_settings.json, as POST /api/apps/settings does: owners.ts).
+- **Checks.** The conformance suite's installer part grew from 4 scenarios to 8 (77 exchanges), recorded from the
+  Python server and the same on three runs: an app from a local git repository (no history; apps.updates; an update
+  staged with its changes, refused as an install, installed as one, its data kept; uninstalled with its data; a clone
+  that fails in git's words), Settings' calls as the routes answer them, what is found and lost by hand (a broken
+  folder and its uninstall), Galaxia's index (session.py's `index`: an app retried in the background failing, then
+  installed; one staged by its name), an agent's install and uninstall approved, declined and read back, and the rest
+  of the refusals. On the TypeScript platform: 0 differences, nothing not here yet; every other part 0 differences; on
+  the Python server as recorded. tests/test_platform_ts.py holds the installer's scenarios in the Python job.
+  test_app_installer.py (black box, on the harness: either server) carries test_app_first_run.py's first runs (that
+  module gone) and test_platform_app_catalog.py's installer cases, and runs `galaxia apps install|update|uninstall|list
+  --all` against the platform -- from a folder, from a local git repository by URL and by index name, updated to a new
+  commit, in an agent's shell waiting for the user: 10 tests pass on both servers; it joins the CI leg
+  python-platform-ts. test_platform_app_catalog.py keeps what the other parts own through the app manager (sorted as
+  apps/'). The platform's tests: 40 (installing.test.ts's 10: a folder, a git repository, the refusals, the index, a
+  first run with its mark and retry, the requests, the catalog's words, the SDK's command on a real Python).
+  test_app_venvs, test_app_installing, test_layers, test_platform_conformance, test_testing_harness; typecheck, lint,
+  format. The Playwright apps-page and fresh-first-run specs pass on the Python server (Chromium, 11); on the
+  TypeScript platform they wait for home/ (15.4: their webServers wait for /api/home).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
