@@ -346,6 +346,21 @@ def _heredocs(command: str):
     return out, bodies
 
 
+def _heredoc_body(word: str, bodies: List[str]) -> str:
+    """The body of the heredoc a word stands for (`\\x00N`, as `_heredocs` put it in), or the word itself when it stands
+    for none: a quoted marker with a digit after it (`<<'EOF'1`) makes `\\x00N1`, past the bodies, or `\\x00N²`, no
+    number at all. As Chat's port reads it (apps/chat/backend/src/view/shell.ts): a number of ASCII digits alone, within
+    the bodies."""
+    n = word[1:]
+    if not (word.startswith("\x00") and n.isascii() and n.isdigit()):
+        return word
+    try:
+        i = int(n)
+    except ValueError:                                   # past int's digits
+        return word
+    return bodies[i] if i < len(bodies) else word
+
+
 PARSED_KEPT = 4096        # the commands whose reading is kept (`_parsed`): a few MB at most
 
 
@@ -391,10 +406,8 @@ def _read_commands(command: str):
             fd = None
             if cur and cur[-1].isdigit() and re.search(rf"(?<![\w-]){cur[-1]}{re.escape(w)}", command):
                 fd = cur.pop()                           # 2>file: the fd is not an argument
-            t = words[k + 1]
-            if t.startswith("\x00") and t[1:].isdigit():
-                t = bodies[int(t[1:])]
-            if fd not in ("2",):                         # stderr: a log, not what the command wrote
+            t = _heredoc_body(words[k + 1], bodies)
+            if fd not in ("2",):                        # stderr: a log, not what the command wrote
                 redirs.append((w, t))
             k += 1
         else:

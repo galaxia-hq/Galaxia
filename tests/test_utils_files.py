@@ -38,6 +38,15 @@ class CommandsTest(unittest.TestCase):
         self.assertIsNone(shell.simple_commands("echo 'unclosed"))     # what cannot be read: kept as such
         self.assertIsNone(shell.simple_commands("echo 'unclosed"))
 
+    def test_a_quoted_heredoc_marker_with_a_digit_after_it_stands_as_its_word(self):
+        """`<<'EOF'1` is read `<< \\x0001`: no heredoc's body is the 1st, nor is `\\x000²` a number -- the word stands, as
+        Chat's port reads it (apps/chat/backend/src/view/shell.ts; the same cases in work.test.ts)."""
+        from galaxia.utils.files import shell
+        self.assertEqual(shell.simple_commands("cat <<'EOF'1 > f\nx\nEOF"), [(["cat"], [("<<", "\x0001"), (">", "f")])])
+        self.assertEqual(shell.simple_commands("cat <<'EOF'²\nx\nEOF"), [(["cat"], [("<<", "\x000²")])])
+        self.assertEqual(shell.simple_commands('cat <<"A"٣\nx\nA'), [(["cat"], [("<<", "\x000٣")])])
+        self.assertEqual(shell.simple_commands("cat <<'A' <<'B'0\nx\nA\ny\nB"), [(["cat"], [("<<", "x"), ("<<", "\x0010")])])
+
     def test_a_line_of_another_command_s_output_is_not_a_search_match(self):
         found, _ = shell_reads("grep -n foo a.py; date", "3:foo\nSat Oct 24 18:12:34 2026", "/r")
         self.assertEqual(found, [("/r/a.py", "hit", 3, "foo")])

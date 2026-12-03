@@ -126,6 +126,28 @@ describe("an agent at work", () => {
     ]); // an empty word, quoted
     assert.equal(simpleCommands("echo 'unclosed"), null);
     assert.equal(simpleCommands("a \\"), null); // a backslash at the end
+    // a quoted heredoc marker with a digit after it is read `<< \x0001`: no body is the 1st, nor is `\x000²` a number --
+    // the word stands (the same cases in tests/test_utils_files.py)
+    assert.deepEqual(simpleCommands("cat <<'EOF'1 > f\nx\nEOF"), [
+      [
+        ["cat"],
+        [
+          ["<<", "\x0001"],
+          [">", "f"],
+        ],
+      ],
+    ]);
+    assert.deepEqual(simpleCommands("cat <<'EOF'²\nx\nEOF"), [[["cat"], [["<<", "\x000²"]]]]);
+    assert.deepEqual(simpleCommands('cat <<"A"٣\nx\nA'), [[["cat"], [["<<", "\x000٣"]]]]);
+    assert.deepEqual(simpleCommands("cat <<'A' <<'B'0\nx\nA\ny\nB"), [
+      [
+        ["cat"],
+        [
+          ["<<", "x"],
+          ["<<", "\x0010"],
+        ],
+      ],
+    ]);
   });
 
   it("says how a call went: a test run by its words, any other by its error", () => {
