@@ -1,0 +1,647 @@
+{
+ "initialize_as_each_harness_asks": [
+  [
+   "an actor not run here",
+   {
+    "status": 404,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": null,
+     "error": {
+      "code": -32001,
+      "message": "c1: not an actor this platform runs"
+     }
+    }
+   }
+  ],
+  [
+   "initialize, Claude Code",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 0,
+     "result": {
+      "protocolVersion": "2025-06-18",
+      "capabilities": {
+       "tools": {
+        "listChanged": false
+       }
+      },
+      "serverInfo": {
+       "name": "ag-apps",
+       "version": "<version>"
+      },
+      "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #."
+     }
+    }
+   }
+  ],
+  [
+   "initialize, codex",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 0,
+     "result": {
+      "protocolVersion": "2025-03-26",
+      "capabilities": {
+       "tools": {
+        "listChanged": false
+       }
+      },
+      "serverInfo": {
+       "name": "ag-apps",
+       "version": "<version>"
+      },
+      "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #."
+     }
+    }
+   }
+  ],
+  [
+   "initialized",
+   {
+    "status": 202,
+    "type": "",
+    "body": {
+     "text": ""
+    }
+   }
+  ],
+  [
+   "mcp ping",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "result": {}
+    }
+   }
+  ]
+ ],
+ "tools_listed_and_called": [
+  [
+   "tools/list, nothing open",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "result": {
+      "tools": [
+       {
+        "name": "apps_list",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names."
+       },
+       {
+        "name": "apps_help",
+        "inputSchema": {
+         "type": "object",
+         "required": [
+          "app"
+         ],
+         "properties": {
+          "app": {
+           "type": "string",
+           "description": "The app's name, as apps_list gives it."
+          }
+         }
+        },
+        "description": "An app's instructions, and each of its tools with what it takes."
+       },
+       {
+        "name": "apps_mine",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task."
+       },
+       {
+        "name": "apps_call",
+        "inputSchema": {
+         "type": "object",
+         "required": [
+          "app",
+          "tool"
+         ],
+         "properties": {
+          "app": {
+           "type": "string",
+           "description": "The app's name, as apps_list gives it."
+          },
+          "tool": {
+           "type": "string",
+           "description": "Its tool's name, as apps_help lists it."
+          },
+          "arguments": {
+           "type": "object",
+           "description": "The tool's arguments."
+          },
+          "instance": {
+           "type": "string",
+           "description": "Which instance, if you may use more than one (its id)."
+          }
+         }
+        },
+        "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance."
+       },
+       {
+        "name": "platform_ls",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your group's top; none: where you are."
+          }
+         }
+        },
+        "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only."
+       },
+       {
+        "name": "shelf_show",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "path": {
+           "type": "string"
+          },
+          "line": {
+           "type": "integer"
+          },
+          "instance": {
+           "type": "string",
+           "description": "Which one, if you are attached to more than one (its id); else leave out."
+          }
+         },
+         "required": [
+          "path"
+         ]
+        },
+        "description": "Shelf: Show the user a file, at a line."
+       }
+      ]
+     }
+    }
+   }
+  ],
+  [
+   "their names",
+   [
+    "apps_call",
+    "apps_help",
+    "apps_list",
+    "apps_mine",
+    "platform_ls",
+    "shelf_show"
+   ]
+  ],
+  [
+   "tools/list, Notepad in its task",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "result": {
+      "tools": [
+       {
+        "name": "apps_list",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "description": "Every app installed in this platform: what each is, who may use its instances (the agents in its task, or every agent of the group), whether it can start with an agent of its own, and its tools' names."
+       },
+       {
+        "name": "apps_help",
+        "inputSchema": {
+         "type": "object",
+         "required": [
+          "app"
+         ],
+         "properties": {
+          "app": {
+           "type": "string",
+           "description": "The app's name, as apps_list gives it."
+          }
+         }
+        },
+        "description": "An app's instructions, and each of its tools with what it takes."
+       },
+       {
+        "name": "apps_mine",
+        "inputSchema": {
+         "type": "object",
+         "properties": {}
+        },
+        "description": "The app instances you may use now: each one's app, id, name and folder, why you may use it (your task, your group), and who else is in that task."
+       },
+       {
+        "name": "apps_call",
+        "inputSchema": {
+         "type": "object",
+         "required": [
+          "app",
+          "tool"
+         ],
+         "properties": {
+          "app": {
+           "type": "string",
+           "description": "The app's name, as apps_list gives it."
+          },
+          "tool": {
+           "type": "string",
+           "description": "Its tool's name, as apps_help lists it."
+          },
+          "arguments": {
+           "type": "object",
+           "description": "The tool's arguments."
+          },
+          "instance": {
+           "type": "string",
+           "description": "Which instance, if you may use more than one (its id)."
+          }
+         }
+        },
+        "description": "Call a tool of an app you may use but were not given by name: one put in your task after you started. The same check as any app tool's: you must be able to use the instance."
+       },
+       {
+        "name": "platform_ls",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "path": {
+           "type": "string",
+           "description": "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your group's top; none: where you are."
+          }
+         }
+        },
+        "description": "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a folder or a task, with each actor's status and each app instance's id. Read only."
+       },
+       {
+        "name": "notepad_add",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "text": {
+           "type": "string",
+           "description": "the note"
+          },
+          "instance": {
+           "type": "string",
+           "description": "Which one, if you are attached to more than one (its id); else leave out."
+          }
+         },
+         "required": [
+          "text"
+         ]
+        },
+        "description": "Notepad: Keep a note in the user's notepad."
+       },
+       {
+        "name": "notepad_picked",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "instance": {
+           "type": "string",
+           "description": "Which one, if you are attached to more than one (its id); else leave out."
+          }
+         }
+        },
+        "description": "Notepad: The note the user has picked in the notepad, if any."
+       },
+       {
+        "name": "shelf_show",
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "path": {
+           "type": "string"
+          },
+          "line": {
+           "type": "integer"
+          },
+          "instance": {
+           "type": "string",
+           "description": "Which one, if you are attached to more than one (its id); else leave out."
+          }
+         },
+         "required": [
+          "path"
+         ]
+        },
+        "description": "Shelf: Show the user a file, at a line."
+       }
+      ]
+     }
+    }
+   }
+  ],
+  [
+   "their names, now",
+   [
+    "apps_call",
+    "apps_help",
+    "apps_list",
+    "apps_mine",
+    "notepad_add",
+    "notepad_picked",
+    "platform_ls",
+    "shelf_show"
+   ]
+  ],
+  [
+   "tools/call add",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "kept: x"
+       }
+      ],
+      "isError": false
+     }
+    }
+   }
+  ],
+  [
+   "tools/call add, not its",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "notepad_add: no such tool now. Its app was uninstalled, or changed, after your session started; the apps installed now: beacon, notepad, scribe, shelf."
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  ],
+  [
+   "mcp tools/call",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 5,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "no folder \"g\" in g"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  ]
+ ],
+ "what_it_refuses": [
+  [
+   "a method no one answers",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "error": {
+      "code": -32601,
+      "message": "no method 'resources/list'"
+     }
+    }
+   }
+  ],
+  [
+   "a tool not there",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "nope: no such tool now. Its app was uninstalled, or changed, after your session started; the apps installed now: beacon, notepad, scribe, shelf."
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  ],
+  [
+   "not JSON",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "jsonrpc": "2.0",
+     "id": null,
+     "error": {
+      "code": -32700,
+      "message": "not JSON"
+     }
+    }
+   }
+  ],
+  [
+   "a batch",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": [
+     {
+      "jsonrpc": "2.0",
+      "id": 9,
+      "result": {}
+     }
+    ]
+   }
+  ],
+  [
+   "GET",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ]
+ ],
+ "galaxia_apps_for_an_agent": [
+  [
+   "POST /api/apps/agent",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "gatherer": "g",
+     "instructions": "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, the user sees there; what the user does there, you are told as a message from its stream. You may use an app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list). Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, `galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`. From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` (on PYTHONPATH in your shell): `agapps.app(\"<app>\").<tool>(...)` calls <app>_<tool>, checked as any call is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.\n\nInstalled:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags -- used by the agents in its task\n- Notepad (notepad): a notepad you and your agents share -- used by the agents in its task\n- Scribe (scribe): a writing desk with an agent of its own -- used by the agents in its task\n- Shelf (shelf): a folder's files, for every agent of the group -- used by every agent of the group\n\n## Shelf (shelf)\nShelf shows the user a folder's files. shelf_show points them at a file, at a line.\n\nLinks: whenever you refer to one of these in a reply (or in another app), link it -- `[its name](ag://shelf/file/<path...>)`, in one of these forms -- so the user opens it in Shelf with a click, rather than looking for it:\n- `ag://shelf/file/<path...>`: A file: its absolute path after file/. Add #L<line> for a line.\n- `ag://shelf/folder/<path...>`: A folder: its absolute path after folder/.\nAttached to more than one Shelf, add `?instance=<its id>` before any #.",
+     "installed": "Apps installed:\n- Beacon (beacon): a beacon on the shared screen: commands, a badge, a status item, drags. Used by the agents in its task. Tools: none.\n- Notepad (notepad): a notepad you and your agents share. Used by the agents in its task. Tools: notepad_add, notepad_picked.\n- Scribe (scribe): a writing desk with an agent of its own. Used by the agents in its task. It can start with an agent of its own. Tools: scribe_write.\n- Shelf (shelf): a folder's files, for every agent of the group. Used by every agent of the group. Tools: shelf_show.\n\napps_help <app> gives one's instructions and its tools.",
+     "apps": [
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "access": "task",
+       "tools": [
+        {
+         "name": "notepad_add",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "text": {
+            "type": "string",
+            "description": "the note"
+           },
+           "instance": {
+            "type": "string",
+            "description": "Which one, if you are attached to more than one (its id); else leave out."
+           }
+          },
+          "required": [
+           "text"
+          ]
+         },
+         "description": "Keep a note in the user's notepad."
+        },
+        {
+         "name": "notepad_picked",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "instance": {
+            "type": "string",
+            "description": "Which one, if you are attached to more than one (its id); else leave out."
+           }
+          }
+         },
+         "description": "The note the user has picked in the notepad, if any."
+        }
+       ],
+       "usable": [
+        {
+         "id": "<id:1>",
+         "name": "",
+         "title": "work",
+         "folder": "<work>",
+         "why": "your task (task:1)"
+        }
+       ]
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "access": "group",
+       "tools": [
+        {
+         "name": "shelf_show",
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "line": {
+            "type": "integer"
+           },
+           "instance": {
+            "type": "string",
+            "description": "Which one, if you are attached to more than one (its id); else leave out."
+           }
+          },
+          "required": [
+           "path"
+          ]
+         },
+         "description": "Show the user a file, at a line."
+        }
+       ],
+       "usable": []
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "POST /api/apps/agent/call",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "content": [
+      {
+       "type": "text",
+       "text": "kept: y"
+      }
+     ],
+     "isError": false
+    }
+   }
+  ],
+  [
+   "no such actor",
+   {
+    "status": 404,
+    "type": "application/json",
+    "body": {
+     "error": "nobody: not an actor this platform runs"
+    }
+   }
+  ],
+  [
+   "GET /api/apps/requests",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "requests": []
+    }
+   }
+  ],
+  [
+   "no such request",
+   {
+    "status": 404,
+    "type": "application/json",
+    "body": {
+     "error": "nope: no such request (the platform restarted since? ask again)"
+    }
+   }
+  ]
+ ]
+}

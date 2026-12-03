@@ -1,3 +1,4 @@
+# Dies with the Python server: its own internals (tests/platform_conformance/sorted.py; DESIGN.md, "Step 15", 6.2).
 """The Monitor's cards of every actor (application_layer/server/monitor.py): each actor's latest turn made small for its
 card -- what it was asked, what it is doing now, its newest calls, what it said last, how many files it worked on of
 each kind -- read for several actors at once (the system tier's home.monitor: tests/test_galaxia_shell.py)."""

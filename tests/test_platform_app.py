@@ -1,3 +1,4 @@
+# Dies with the Python server: its own internals (tests/platform_conformance/sorted.py; DESIGN.md, "Step 15", 6.2).
 """The platform's FastAPI app (application_layer/server/app.py, api/): every route says what it answers; a stream lets go of what it
 holds -- and its thread -- as soon as its page goes, and ends when the server stops; the query is read as the page's;
 the models describe the main answers without changing them."""

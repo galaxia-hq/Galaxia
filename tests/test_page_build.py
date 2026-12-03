@@ -1,3 +1,4 @@
+# Dies with the Python server: its own internals (tests/platform_conformance/sorted.py; DESIGN.md, "Step 15", 6.2).
 """application_layer/server/page_build.py: the Python platform's way to the page's build, build.mjs at the repository's
 root (whose own rules -- how pnpm is found, the steps and what a failed one tells, --ensure, --check -- are
 build.test.mjs's): when the page -- and a shipped app's panel or backend -- counts as built, which it says as the

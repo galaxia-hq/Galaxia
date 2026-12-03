@@ -1,0 +1,280 @@
+"""A part's run: a fresh test home, a platform on it (the harness's Platform, under the home's supervisor, the server
+under test the one `platform` names), and the exchanges its scenarios make with it, each said as it was seen --
+normalised (normalise.py) -- to be recorded or compared.
+
+    with Session(platform="python", apps=APPS) as s:
+        s.http("GET", "/api/home")                     # a request of the platform's own origin (or `port=`): what came
+        s.page("home.read", {})                        # a call on the page's own connection: {"value"} or {"error"}
+        s.stream("home.watch", {}, items=1)            # a stream's first items, then cancelled
+        s.panel(app, inst) / s.panel_call(p, call, a)  # an app panel's connection, and a call on it
+        s.mcp("c1", {...})                             # an agent's MCP endpoint
+        s.saw("label", value)                          # anything else a scenario finds
+    run(part, platform) -> {scenario: [[label, value], ...]}
+
+What it saw: an HTTP answer as {status, type, body} -- JSON parsed; a short text whole; a file by its first line --
+and its headers named in `keep=`; a call's reply as the protocol carries it, its error's message with its kind."""
+
+import contextlib
+import http.client
+import importlib
+import io
+import json
+import os
+import shutil
+import tempfile
+import traceback
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+
+from .normalise import Norm
+
+TESTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TESTS)
+#: The apps a part's platform has installed, besides Galaxia's own: the test apps (tests/apps, tests/platform_apps).
+APPS = [os.path.join(TESTS, "apps", "notepad"), os.path.join(TESTS, "apps", "scribe"),
+        os.path.join(TESTS, "apps", "shelf"), os.path.join(TESTS, "platform_apps", "beacon")]
+#: The servers a run may be asked of: the command the harness starts as the home's web service (None: its default).
+PLATFORMS: Dict[str, Optional[List[str]]] = {
+    "python": None,
+    "ts": ["node", os.path.join(ROOT, "galaxia", "platform", "dist", "platform.mjs")],
+}
+PARTS = ("front", "gate", "link", "apps", "places", "reader", "home", "agents", "docs", "gateway", "installer")
+RECORDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recorded")
+
+
+def platform_named(name: str) -> Optional[str]:
+    """Why the server `name` cannot be run here (None: it can)."""
+    if name not in PLATFORMS:
+        return f"no platform {name!r}: one of {', '.join(PLATFORMS)}"
+    command = PLATFORMS[name]
+    if command and not os.path.exists(command[-1]):
+        return f"the {name} platform is not built: {command[-1]} (step 15.2 builds it)"
+    return None
+
+
+class Session:
+    """One part's platform and what its scenarios saw (module doc). `live_updates`: its streams woken by each change
+    (the home's patches, apps' events), as a platform of anyone's."""
+
+    def __init__(self, platform: str = "python", apps: Iterable[str] = APPS, live_updates: bool = True):
+        self.platform = platform
+        self.tmp = tempfile.mkdtemp(prefix="gx-conf-")                      # (short: sockets in the home)
+        self.home = os.path.join(self.tmp, "home")
+        self.work = os.path.join(self.tmp, "work")
+        os.makedirs(self.work)
+        self._env = {k: os.environ.get(k) for k in ("GALAXIA_HOME", "GALAXIA_TEST_SERVER", "GALAXIA_AGENT",
+                                                     "GALAXIA_PLATFORM")}
+        os.environ["GALAXIA_HOME"] = self.home
+        for k in ("GALAXIA_AGENT", "GALAXIA_PLATFORM"):
+            os.environ.pop(k, None)
+        command = PLATFORMS[platform]
+        if command:
+            import shlex
+            os.environ["GALAXIA_TEST_SERVER"] = shlex.join(command)
+        else:
+            os.environ.pop("GALAXIA_TEST_SERVER", None)
+        from application_layer.testing import home as homes
+        with contextlib.redirect_stderr(io.StringIO()):
+            homes.build(self.home, "g", homes.TEST_ACTORS, cwd=self.work)
+        from application_layer.testing import Platform
+        self.d = Platform(apps=list(apps), live_updates=live_updates, home=self.home)
+        self.norm = Norm({self.home: "<home>", self.work: "<work>", self.tmp: "<tmp>", ROOT: "<repo>",
+                          os.path.realpath(self.tmp): "<tmp>", os.path.realpath(ROOT): "<repo>",
+                          os.path.realpath(self.home): "<home>", os.path.realpath(self.work): "<work>"})
+        self.seen: List[List[Any]] = []
+        self._closers: List[Callable[[], None]] = []
+
+    # -- what it saw
+
+    def saw(self, label: str, value: Any) -> Any:
+        self.seen.append([label, self.norm.value(value)])
+        return value
+
+    # -- the platform's own origin, and an app's
+
+    def http(self, method: str, path: str, body: Any = None, headers: Optional[dict] = None,
+             port: Optional[int] = None, label: Optional[str] = None, keep: Iterable[str] = ()) -> Tuple[int, Any]:
+        """A request -> (status, its body: JSON parsed, else bytes); said as {status, type, body, headers: `keep`}."""
+        port = port or self.d.port
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
+        raw = body if isinstance(body, (bytes, bytearray)) else (json.dumps(body).encode() if body is not None else None)
+        sent = {"Host": f"127.0.0.1:{port}", **({"Content-Type": "application/json"} if raw is not None else {}),
+                **(headers or {})}
+        conn.request(method, path, raw, sent)
+        r = conn.getresponse()
+        data = r.read()
+        got = {k.lower(): v for k, v in r.getheaders()}
+        conn.close()
+        kind = got.get("content-type", "").split(";")[0].strip()
+        value: Any = data
+        if kind == "application/json":
+            try:
+                value = json.loads(data or b"null")
+            except ValueError:
+                pass
+        shown = value if not isinstance(value, bytes) else _bytes(value)
+        self.saw(label or f"{method} {path}", {"status": r.status, "type": kind, "body": shown,
+                                               **({"headers": {k: got.get(k) for k in keep}} if keep else {})})
+        return r.status, value
+
+    # -- the sockets
+
+    def system(self, origin: Optional[str] = None):
+        from application_layer.testing.system import System
+        page = System(self.d.port, origin or self.d.url, timeout=30)
+        self._closers.append(page.close)
+        return page
+
+    def page(self, call: str, args: Optional[dict] = None, label: Optional[str] = None) -> dict:
+        """A call on a page's own connection, opened for it: its reply ({"value"}, {"stream"} or {"error",
+        "message"})."""
+        with self._page() as page:
+            got = page.call(call, args or {})
+        self.saw(label or call, got)
+        return got
+
+    @contextlib.contextmanager
+    def _page(self):
+        from application_layer.testing.system import System
+        page = System(self.d.port, self.d.url, timeout=30)
+        try:
+            yield page
+        finally:
+            page.close()
+
+    def stream(self, call: str, args: Optional[dict] = None, items: int = 1, label: Optional[str] = None,
+               on: Any = None) -> List[Any]:
+        """A stream's first `items` items, on a page's own connection (or the panel `on`), then cancelled."""
+        own = on is None
+        conn = self.system().panel if own else on
+        got = conn.call(call, args or {})
+        if "stream" not in got:
+            self.saw(label or call, got)
+            return []
+        out = [conn.item(got["stream"]) for _ in range(items)]
+        conn.say({"cancel": got["stream"]})
+        self.saw(label or call, {"items": out})
+        return out
+
+    def panel(self, app: str, inst: Any, origin: Optional[str] = None):
+        from application_layer.testing import Panel
+        p = Panel(self.d, app, inst, origin=origin, timeout=30)
+        self._closers.append(p.close)
+        return p
+
+    def panel_call(self, p: Any, call: str, args: Optional[dict] = None, label: Optional[str] = None) -> dict:
+        got = p.call(call, args or {})
+        self.saw(label or f"panel {call}", got)
+        return got
+
+    # -- agents' endpoints
+
+    def mcp(self, actor: str, message: dict, headers: Optional[dict] = None, label: Optional[str] = None) -> Any:
+        return self.http("POST", f"/mcp/{actor}", message, {"Accept": "application/json, text/event-stream",
+                                                            **(headers or {})}, label=label or f"mcp {message.get('method')}")[1]
+
+    # -- the end
+
+    def close(self) -> None:
+        for close in reversed(self._closers):
+            try:
+                close()
+            except Exception:  # noqa: BLE001 - closing what is gone already
+                pass
+        self.d.close()
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def __enter__(self) -> "Session":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+
+def _bytes(body: bytes) -> Any:
+    """A body not JSON, as compared: short text whole; else that it is there, and its first line (a file the build
+    makes is any length)."""
+    if len(body) <= 200:
+        return {"text": body.decode("utf-8", "replace")}
+    return {"bytes": "<many>", "first": body[:60].decode("utf-8", "replace").split("\n")[0]}
+
+
+def scenarios(part: str) -> List[Tuple[str, Callable[[Session], None]]]:
+    """The part's scenarios, in their module's order: its functions named scenario_*."""
+    module = importlib.import_module(f"{__package__}.parts.{part}")
+    fns = [(n[len("scenario_"):], f) for n, f in vars(module).items() if n.startswith("scenario_") and callable(f)]
+    return sorted(fns, key=lambda nf: nf[1].__code__.co_firstlineno)
+
+
+def run(part: str, platform: str = "python", only: Optional[List[str]] = None) -> Dict[str, Any]:
+    """The part's scenarios run on a platform of their own -> {scenario: what it saw}; a scenario that raised says so
+    ({"raised": its last line}) and the next goes on."""
+    module = importlib.import_module(f"{__package__}.parts.{part}")
+    out: Dict[str, Any] = {}
+    with Session(platform, getattr(module, "APPS", APPS), getattr(module, "LIVE_UPDATES", True)) as s:
+        for name, fn in scenarios(part):
+            if only and name not in only:
+                continue
+            s.seen = []
+            try:
+                fn(s)
+            except Exception as exc:  # noqa: BLE001 - said, and compared as anything else seen
+                s.seen.append(["raised", f"{type(exc).__name__}: {str(exc).splitlines()[0] if str(exc) else ''}"])
+                if os.environ.get("CONFORMANCE_TRACE"):
+                    traceback.print_exc()
+            out[name] = s.seen
+    return out
+
+
+def recorded(part: str) -> Dict[str, Any]:
+    path = os.path.join(RECORDED, f"{part}.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def record(part: str, got: Dict[str, Any]) -> str:
+    os.makedirs(RECORDED, exist_ok=True)
+    path = os.path.join(RECORDED, f"{part}.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(got, fh, indent=1, ensure_ascii=False, sort_keys=False)
+        fh.write("\n")
+    return path
+
+
+def compare(part: str, got: Dict[str, Any], was: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Each difference between what the part's scenarios saw now and what was recorded."""
+    from .normalise import same
+    was = recorded(part) if was is None else was
+    out = []
+    for name in sorted(set(was) | set(got)):
+        if name not in was:
+            out.append(f"{part}/{name}: not recorded (--record, on the Python server)")
+            continue
+        if name not in got:
+            out.append(f"{part}/{name}: not run")
+            continue
+        a, b = was[name], got[name]
+        for i in range(max(len(a), len(b))):
+            if i >= len(a):
+                out.append(f"{part}/{name}: more seen than recorded: {b[i][0]}")
+                break
+            if i >= len(b):
+                out.append(f"{part}/{name}: {a[i][0]}: recorded, not seen")
+                break
+            if a[i][0] != b[i][0]:
+                out.append(f"{part}/{name}: seen {b[i][0]!r} where {a[i][0]!r} was recorded")
+                break
+            diff = same(a[i][1], b[i][1])
+            if diff:
+                out.append(f"{part}/{name}: {a[i][0]}: {diff}")
+    return out
+
+
+__all__ = ["Session", "PARTS", "PLATFORMS", "APPS", "run", "record", "recorded", "compare", "scenarios",
+           "platform_named"]

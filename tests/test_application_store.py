@@ -1,3 +1,4 @@
+# Dies with the Python server: its own internals (tests/platform_conformance/sorted.py; DESIGN.md, "Step 15", 6.2).
 """The application's own database (application_layer/server/store.py, <home>/galaxia.db): every table declared
 once, made at its first write, its schema's version kept and stepped up; what each does when an actor moves group, a
 group is merged or an actor is discarded, as the agent layer tells it (application_side.py); and a locked database never

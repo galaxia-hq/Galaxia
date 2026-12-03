@@ -1,0 +1,235 @@
+{
+ "a_new_actor_is_placed_and_listed": [
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:1>",
+     "gatherer": "g",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "listed in",
+   [
+    "g"
+   ]
+  ]
+ ],
+ "what_the_platform_keeps_the_agent_layer_asks_back": [
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:2>",
+     "gatherer": "g",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "groups.title",
+   {
+    "value": {
+     "g": "Lab"
+    }
+   }
+  ],
+  [
+   "POST /api/saved",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "c2": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "galaxia actors folders",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "folders": [],
+     "actors": [
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:2>",
+       "channel": "<uuid:2>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": true,
+       "gatherer_agent": false,
+       "group": "g"
+      },
+      {
+       "saved": false,
+       "folder": null,
+       "id": "<uuid:1>",
+       "channel": "<uuid:1>",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": "<work>",
+       "asked": null,
+       "recap": null,
+       "last": "<time>",
+       "you": false,
+       "gatherer_agent": false,
+       "group": "g"
+      },
+      {
+       "saved": true,
+       "folder": null,
+       "id": "c2",
+       "channel": "c2",
+       "name": null,
+       "status": "idle",
+       "harness": "claude",
+       "cwd": null,
+       "asked": "/probe-greet Bob",
+       "recap": null,
+       "last": "<time>",
+       "you": false,
+       "gatherer_agent": false,
+       "group": "g"
+      },
+      {
+       "saved": false,
+       "folder": null,
+       "id": "c1",
+       "channel": "c1",
+       "name": null,
+       "status": "idle",
+       "harness": "codex",
+       "cwd": null,
+       "asked": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+       "recap": null,
+       "last": "<time>",
+       "you": false,
+       "gatherer_agent": false,
+       "group": "g"
+      }
+     ],
+     "closed": 0,
+     "gatherer": "g"
+    }
+   }
+  ]
+ ],
+ "an_app_s_event_through_the_log": [
+  [
+   "the tool",
+   {
+    "content": [
+     {
+      "type": "text",
+      "text": "kept: milk"
+     }
+    ],
+    "isError": false
+   }
+  ],
+  [
+   "its events",
+   [
+    {
+     "row_id": 170,
+     "type": "notepad.added",
+     "payload": {
+      "text": "milk"
+     },
+     "text": null,
+     "at": "<time>",
+     "properties": {
+      "app": "notepad",
+      "by": "user",
+      "instance": "<id:1>"
+     }
+    }
+   ]
+  ]
+ ],
+ "a_name_given_reaches_the_home": [
+  [
+   "agents.rename",
+   {
+    "value": {
+     "name": "Parser fixes",
+     "store": null,
+     "error": "renaming isn't supported for this harness",
+     "terminal": false
+    }
+   }
+  ],
+  [
+   "its name in the home",
+   [
+    {
+     "text": "Parser fixes",
+     "by": "user"
+    }
+   ]
+  ]
+ ]
+}

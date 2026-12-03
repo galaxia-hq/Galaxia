@@ -1,0 +1,808 @@
+{
+ "a_panel_s_hello_is_its_app_s": [
+  [
+   "notepad's hello",
+   {
+    "protocol": "1.5",
+    "calls": [
+     "agents.answer",
+     "agents.attach",
+     "agents.attached",
+     "agents.detach",
+     "agents.harnesses",
+     "agents.interrupt",
+     "agents.list",
+     "agents.send",
+     "agents.start",
+     "agents.state",
+     "agents.states",
+     "agents.transcript",
+     "badges.set",
+     "docs.about",
+     "docs.approve",
+     "docs.aware",
+     "docs.branches",
+     "docs.changes",
+     "docs.clear_zone",
+     "docs.create",
+     "docs.decide",
+     "docs.edit",
+     "docs.files",
+     "docs.hold",
+     "docs.listing",
+     "docs.open",
+     "docs.put",
+     "docs.save",
+     "docs.settle",
+     "docs.state",
+     "docs.view",
+     "docs.writers",
+     "events.insert",
+     "events.read",
+     "events.subscribe",
+     "instances.close",
+     "notices.clear",
+     "notices.send",
+     "requests.stream",
+     "settings.get",
+     "status.set",
+     "tools.call",
+     "ui.on_message"
+    ],
+    "origin": "http://127.0.0.1:<port:1>"
+   }
+  ],
+  [
+   "shelf's hello",
+   {
+    "protocol": "1.5",
+    "calls": [
+     "agents.answer",
+     "agents.attach",
+     "agents.attached",
+     "agents.detach",
+     "agents.harnesses",
+     "agents.interrupt",
+     "agents.list",
+     "agents.send",
+     "agents.start",
+     "agents.state",
+     "agents.states",
+     "agents.transcript",
+     "badges.set",
+     "docs.about",
+     "docs.approve",
+     "docs.aware",
+     "docs.branches",
+     "docs.changes",
+     "docs.clear_zone",
+     "docs.create",
+     "docs.decide",
+     "docs.edit",
+     "docs.files",
+     "docs.hold",
+     "docs.listing",
+     "docs.open",
+     "docs.put",
+     "docs.save",
+     "docs.settle",
+     "docs.state",
+     "docs.view",
+     "docs.writers",
+     "events.insert",
+     "events.read",
+     "events.subscribe",
+     "instances.close",
+     "notices.clear",
+     "notices.send",
+     "requests.stream",
+     "settings.get",
+     "status.set",
+     "tools.call",
+     "ui.on_message"
+    ],
+    "origin": "http://127.0.0.1:<port:1>"
+   }
+  ]
+ ],
+ "what_a_caller_may_not_make": [
+  [
+   "a system call from a panel",
+   {
+    "error": "refused",
+    "message": "home.read: Galaxia's system tier -- only an app that comes with Galaxia may make it, and Notepad is not one"
+   }
+  ],
+  [
+   "docs from an app that did not ask for it",
+   {
+    "error": "invalid",
+    "message": "docs.listing: dir is required"
+   }
+  ],
+  [
+   "a call no one answers",
+   {
+    "error": "not_found",
+    "message": "nope.nothing: no call a panel makes"
+   }
+  ],
+  [
+   "an instance's call from the page, naming none",
+   {
+    "error": "not_found",
+    "message": "events.read: not a call The page makes"
+   }
+  ],
+  [
+   "arguments not as it takes them",
+   {
+    "error": "invalid",
+    "message": "agents.send: channel is string, not int"
+   }
+  ],
+  [
+   "an argument left out",
+   {
+    "error": "invalid",
+    "message": "agents.state: channel is required"
+   }
+  ]
+ ],
+ "a_stream_until_cancelled": [
+  [
+   "home.watch answered",
+   [
+    "stream"
+   ]
+  ],
+  [
+   "contributions.watch",
+   {
+    "items": [
+     {
+      "commands": [
+       {
+        "app": "beacon",
+        "label": "Beacon",
+        "name": "tidy",
+        "title": "Tidy the beacon",
+        "icon": "sparkle",
+        "palette": true
+       },
+       {
+        "app": "beacon",
+        "label": "Beacon",
+        "name": "note_actor",
+        "title": "Note this actor",
+        "icon": "flag",
+        "palette": false
+       },
+       {
+        "app": "beacon",
+        "label": "Beacon",
+        "name": "count_tab",
+        "title": "Count this tab",
+        "icon": "list",
+        "palette": false
+       },
+       {
+        "app": "beacon",
+        "label": "Beacon",
+        "name": "panel_info",
+        "title": "Which panel is this",
+        "icon": "eye",
+        "palette": false
+       }
+      ],
+      "menus": [
+       {
+        "app": "beacon",
+        "command": "note_actor",
+        "on": "actor.row",
+        "when": "<time>"
+       },
+       {
+        "app": "beacon",
+        "command": "note_actor",
+        "on": "actor.pane",
+        "when": "<time>"
+       },
+       {
+        "app": "beacon",
+        "command": "count_tab",
+        "on": "tab",
+        "when": "<time>"
+       },
+       {
+        "app": "beacon",
+        "command": "panel_info",
+        "on": "panel",
+        "when": "<time>"
+       }
+      ],
+      "badges": [],
+      "status": []
+     }
+    ]
+   }
+  ],
+  [
+   "a panel's ui.theme",
+   {
+    "error": "not_found",
+    "message": "ui.theme: the page's (postMessage)"
+   }
+  ]
+ ],
+ "an_instance_of_another_app": [
+  [
+   "another app's instance",
+   {
+    "value": null
+   }
+  ]
+ ],
+ "every_call_s_arguments_checked": [
+  [
+   "the page's",
+   {
+    "agents.answer": [
+     "invalid",
+     "agents.answer: channel is required"
+    ],
+    "agents.close": [
+     "invalid",
+     "agents.close: channel is required"
+    ],
+    "agents.context": [
+     "invalid",
+     "agents.context: read is required"
+    ],
+    "agents.coordinator": [
+     "invalid",
+     "agents.coordinator: over is required"
+    ],
+    "agents.create": [
+     "invalid",
+     "agents.create: group is required"
+    ],
+    "agents.detail": [
+     "invalid",
+     "agents.detail: channel is required"
+    ],
+    "agents.discard": [
+     "invalid",
+     "agents.discard: channel is required"
+    ],
+    "agents.event_body": [
+     "invalid",
+     "agents.event_body: channel is required"
+    ],
+    "agents.event_parts": [
+     "invalid",
+     "agents.event_parts: row is required"
+    ],
+    "agents.events": [
+     "invalid",
+     "agents.events: channel is required"
+    ],
+    "agents.find": [
+     "invalid",
+     "agents.find: q is required"
+    ],
+    "agents.group_events": [
+     "invalid",
+     "its group: no session of the platform's, and no group named"
+    ],
+    "agents.harnesses": "answers",
+    "agents.history": [
+     "invalid",
+     "agents.history: channel is required"
+    ],
+    "agents.image": [
+     "invalid",
+     "agents.image: row is required"
+    ],
+    "agents.interrupt": [
+     "invalid",
+     "agents.interrupt: channel is required"
+    ],
+    "agents.now": [
+     "invalid",
+     "agents.now: channel is required"
+    ],
+    "agents.picked_events": [
+     "invalid",
+     "agents.picked_events: rows is required"
+    ],
+    "agents.rename": [
+     "invalid",
+     "agents.rename: channel is required"
+    ],
+    "agents.reopen": [
+     "invalid",
+     "agents.reopen: channel is required"
+    ],
+    "agents.resize": [
+     "invalid",
+     "agents.resize: channel is required"
+    ],
+    "agents.save": [
+     "invalid",
+     "agents.save: group is required"
+    ],
+    "agents.send": [
+     "invalid",
+     "agents.send: channel is required"
+    ],
+    "agents.state": [
+     "invalid",
+     "agents.state: channel is required"
+    ],
+    "agents.stored_events": [
+     "invalid",
+     "agents.stored_events: rows is required"
+    ],
+    "agents.tasks": [
+     "invalid",
+     "its group: no session of the platform's, and no group named"
+    ],
+    "agents.terminal": [
+     "invalid",
+     "agents.terminal: channel is required"
+    ],
+    "agents.transcript": [
+     "invalid",
+     "agents.transcript: channel is required"
+    ],
+    "agents.type": [
+     "invalid",
+     "agents.type: channel is required"
+    ],
+    "agents.upload": [
+     "invalid",
+     "agents.upload: data is required"
+    ],
+    "agents.view": [
+     "invalid",
+     "agents.view: channel is required"
+    ],
+    "agents.watch_events": [
+     "invalid",
+     "agents.watch_events: channel is required"
+    ],
+    "apps.catalog": "answers",
+    "apps.choose": [
+     "invalid",
+     "apps.choose: app is required"
+    ],
+    "apps.close": [
+     "invalid",
+     "apps.close: group is required"
+    ],
+    "apps.decide": [
+     "invalid",
+     "apps.decide: id is required"
+    ],
+    "apps.discard": [
+     "invalid",
+     "apps.discard: id is required"
+    ],
+    "apps.handle": [
+     "invalid",
+     "apps.handle: group is required"
+    ],
+    "apps.install": [
+     "invalid",
+     "apps.install: id is required"
+    ],
+    "apps.list": "answers",
+    "apps.open": [
+     "invalid",
+     "apps.open: app is required"
+    ],
+    "apps.rename": [
+     "invalid",
+     "apps.rename: group is required"
+    ],
+    "apps.retry": [
+     "invalid",
+     "apps.retry: name is required"
+    ],
+    "apps.sleep": [
+     "invalid",
+     "apps.sleep: group is required"
+    ],
+    "apps.stage": [
+     "invalid",
+     "apps.stage: source is required"
+    ],
+    "apps.start": [
+     "invalid",
+     "apps.start: app is required"
+    ],
+    "apps.uninstall": [
+     "invalid",
+     "apps.uninstall: name is required"
+    ],
+    "apps.updates": "answers",
+    "apps.watch": [
+     "invalid",
+     "apps.watch: group is required"
+    ],
+    "commands.run": [
+     "invalid",
+     "commands.run: app is required"
+    ],
+    "config.defaults": [
+     "invalid",
+     "config.defaults: version is required"
+    ],
+    "config.look": [
+     "not_found",
+     "config.look: no call a panel makes"
+    ],
+    "config.model": [
+     "invalid",
+     "config.model: model is required"
+    ],
+    "config.read": "answers",
+    "config.save": [
+     "invalid",
+     "config.save: text is required"
+    ],
+    "contributions.watch": "streams",
+    "folders.close": [
+     "invalid",
+     "folders.close: group is required"
+    ],
+    "folders.create": [
+     "invalid",
+     "folders.create: name is required"
+    ],
+    "folders.delete": [
+     "invalid",
+     "folders.delete: id is required"
+    ],
+    "folders.file": [
+     "invalid",
+     "folders.file: items is required"
+    ],
+    "folders.move": [
+     "invalid",
+     "folders.move: id is required"
+    ],
+    "folders.rename": [
+     "invalid",
+     "folders.rename: id is required"
+    ],
+    "folders.reopen": [
+     "invalid",
+     "folders.reopen: group is required"
+    ],
+    "groups.alone": [
+     "invalid",
+     "groups.alone: group is required"
+    ],
+    "groups.create": [
+     "invalid",
+     "groups.create: name is required"
+    ],
+    "groups.hide": [
+     "invalid",
+     "groups.hide: group is required"
+    ],
+    "groups.merge": [
+     "invalid",
+     "groups.merge: group is required"
+    ],
+    "groups.merge_plan": [
+     "invalid",
+     "groups.merge_plan: group is required"
+    ],
+    "groups.move": [
+     "invalid",
+     "groups.move: group is required"
+    ],
+    "groups.move_plan": [
+     "invalid",
+     "groups.move_plan: group is required"
+    ],
+    "groups.own": [
+     "invalid",
+     "groups.own: group is required"
+    ],
+    "groups.place": [
+     "invalid",
+     "groups.place: group is required"
+    ],
+    "groups.split": [
+     "invalid",
+     "groups.split: group is required"
+    ],
+    "groups.title": [
+     "invalid",
+     "groups.title: group is required"
+    ],
+    "history.build": [
+     "invalid",
+     "history.build: channel is required"
+    ],
+    "history.complete": [
+     "invalid",
+     "history.complete: prompt is required"
+    ],
+    "history.job": [
+     "invalid",
+     "history.job: job is required"
+    ],
+    "history.save": [
+     "invalid",
+     "history.save: kind is required"
+    ],
+    "history.stop": [
+     "invalid",
+     "history.stop: job is required"
+    ],
+    "home.monitor": [
+     "invalid",
+     "home.monitor: actors is required"
+    ],
+    "home.read": "answers",
+    "home.seen": [
+     "invalid",
+     "home.seen: seen is required"
+    ],
+    "home.watch": "streams",
+    "layout.close": [
+     "not_found",
+     "layout.close: no call a panel makes"
+    ],
+    "layout.follow": [
+     "not_found",
+     "layout.follow: no call a panel makes"
+    ],
+    "layout.new_tab": [
+     "not_found",
+     "layout.new_tab: no call a panel makes"
+    ],
+    "layout.panel_menu": [
+     "not_found",
+     "layout.panel_menu: no call a panel makes"
+    ],
+    "layout.set_draft": [
+     "not_found",
+     "layout.set_draft: no call a panel makes"
+    ],
+    "layout.set_start": [
+     "not_found",
+     "layout.set_start: no call a panel makes"
+    ],
+    "layout.show": [
+     "not_found",
+     "layout.show: no call a panel makes"
+    ],
+    "layout.watch": [
+     "not_found",
+     "layout.watch: no call a panel makes"
+    ],
+    "notify.leave": [
+     "not_found",
+     "notify.leave: no call a panel makes"
+    ],
+    "notify.open": [
+     "not_found",
+     "notify.open: no call a panel makes"
+    ],
+    "notify.say": [
+     "not_found",
+     "notify.say: no call a panel makes"
+    ],
+    "notify.settle": [
+     "invalid",
+     "notify.settle: group is required"
+    ],
+    "notify.system": [
+     "not_found",
+     "notify.system: no call a panel makes"
+    ],
+    "tasks.add": [
+     "invalid",
+     "tasks.add: group is required"
+    ],
+    "tasks.out": [
+     "invalid",
+     "tasks.out: group is required"
+    ],
+    "tasks.rename": [
+     "invalid",
+     "tasks.rename: group is required"
+    ],
+    "ui.all_actors": [
+     "not_found",
+     "ui.all_actors: the page's (postMessage)"
+    ],
+    "ui.move": [
+     "not_found",
+     "ui.move: the page's (postMessage)"
+    ],
+    "ui.pane": [
+     "not_found",
+     "ui.pane: the page's (postMessage)"
+    ],
+    "ui.set_opened": [
+     "not_found",
+     "ui.set_opened: the page's (postMessage)"
+    ],
+    "ui.set_view": [
+     "not_found",
+     "ui.set_view: the page's (postMessage)"
+    ],
+    "ui.theme": [
+     "not_found",
+     "ui.theme: the page's (postMessage)"
+    ]
+   }
+  ],
+  [
+   "a panel's",
+   {
+    "agents.answer": [
+     "invalid",
+     "agents.answer: channel is required"
+    ],
+    "agents.attach": [
+     "invalid",
+     "agents.attach: channel is required"
+    ],
+    "agents.attached": "answers",
+    "agents.detach": [
+     "invalid",
+     "agents.detach: channel is required"
+    ],
+    "agents.harnesses": "answers",
+    "agents.interrupt": [
+     "invalid",
+     "agents.interrupt: channel is required"
+    ],
+    "agents.list": "answers",
+    "agents.send": [
+     "invalid",
+     "agents.send: channel is required"
+    ],
+    "agents.start": [
+     "invalid",
+     "agents.start: text is required"
+    ],
+    "agents.state": [
+     "invalid",
+     "agents.state: channel is required"
+    ],
+    "agents.states": "streams",
+    "agents.transcript": [
+     "invalid",
+     "agents.transcript: channel is required"
+    ],
+    "badges.set": [
+     "invalid",
+     "badges.set: badge is required"
+    ],
+    "docs.about": [
+     "invalid",
+     "docs.about: path is required"
+    ],
+    "docs.approve": [
+     "invalid",
+     "docs.approve: session is required"
+    ],
+    "docs.aware": [
+     "invalid",
+     "docs.aware: path is required"
+    ],
+    "docs.branches": [
+     "invalid",
+     "docs.branches: root is required"
+    ],
+    "docs.changes": [
+     "invalid",
+     "docs.changes: channel is required"
+    ],
+    "docs.clear_zone": [
+     "invalid",
+     "docs.clear_zone: path is required"
+    ],
+    "docs.create": [
+     "invalid",
+     "docs.create: path is required"
+    ],
+    "docs.decide": [
+     "invalid",
+     "docs.decide: session is required"
+    ],
+    "docs.edit": [
+     "invalid",
+     "docs.edit: path is required"
+    ],
+    "docs.files": [
+     "invalid",
+     "docs.files: dir is required"
+    ],
+    "docs.hold": [
+     "invalid",
+     "docs.hold: path is required"
+    ],
+    "docs.listing": [
+     "invalid",
+     "docs.listing: dir is required"
+    ],
+    "docs.open": [
+     "invalid",
+     "docs.open: path is required"
+    ],
+    "docs.put": [
+     "invalid",
+     "docs.put: path is required"
+    ],
+    "docs.save": [
+     "invalid",
+     "docs.save: path is required"
+    ],
+    "docs.settle": [
+     "invalid",
+     "docs.settle: path is required"
+    ],
+    "docs.state": [
+     "invalid",
+     "docs.state: path is required"
+    ],
+    "docs.view": [
+     "invalid",
+     "docs.view: path is required"
+    ],
+    "docs.writers": [
+     "invalid",
+     "docs.writers: dirs is required"
+    ],
+    "events.insert": [
+     "invalid",
+     "events.insert: events is required"
+    ],
+    "events.read": [
+     "invalid",
+     "events.read: types is required"
+    ],
+    "events.subscribe": [
+     "invalid",
+     "events.subscribe: types is required"
+    ],
+    "instances.close": "answers",
+    "notices.clear": [
+     "not_found",
+     "<id:1>: no such instance of notepad in g"
+    ],
+    "notices.send": [
+     "not_found",
+     "<id:1>: no such instance of notepad in g"
+    ],
+    "requests.stream": [
+     "invalid",
+     "requests.stream: {path, query}"
+    ],
+    "settings.get": [
+     "not_found",
+     "<id:1>: no such instance of notepad in g"
+    ],
+    "status.set": [
+     "not_found",
+     "<id:1>: no such instance of notepad in g"
+    ],
+    "tools.call": [
+     "not_found",
+     "<id:1>: no such instance of notepad in g"
+    ],
+    "ui.on_message": "streams"
+   }
+  ]
+ ]
+}

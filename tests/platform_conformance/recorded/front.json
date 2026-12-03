@@ -1,0 +1,3422 @@
+{
+ "the_page_and_its_files": [
+  [
+   "GET / (its status and type)",
+   {
+    "status": 200,
+    "type": "text/html",
+    "body": {
+     "bytes": "<many>",
+     "first": "<!doctype html>"
+    }
+   }
+  ],
+  [
+   "GET /manifest.webmanifest",
+   {
+    "status": 200,
+    "type": "application/manifest+json",
+    "body": {
+     "bytes": "<many>",
+     "first": "{\"id\": \"/\", \"name\": \"Galaxia\", \"short_name\": \"Galaxia\", \"sta"
+    }
+   }
+  ],
+  [
+   "GET a vendored script",
+   {
+    "status": 200,
+    "type": "text/javascript",
+    "body": {
+     "bytes": "<many>",
+     "first": "/**"
+    },
+    "headers": {
+     "content-type": "text/javascript; charset=utf-8"
+    }
+   }
+  ],
+  [
+   "GET /vendor/nope.js",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ],
+  [
+   "the actors' avatars named",
+   [
+    true,
+    true
+   ]
+  ],
+  [
+   "GET an avatar",
+   {
+    "status": 200,
+    "type": "image/svg+xml",
+    "body": {
+     "bytes": "<many>",
+     "first": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" "
+    },
+    "headers": {
+     "content-type": "image/svg+xml"
+    }
+   }
+  ],
+  [
+   "GET an avatar bare",
+   {
+    "status": 200,
+    "type": "image/svg+xml",
+    "body": {
+     "bytes": "<many>",
+     "first": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" "
+    },
+    "headers": {
+     "content-type": "image/svg+xml"
+    }
+   }
+  ],
+  [
+   "GET /avatars/nope/nope.svg",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ]
+ ],
+ "reads_only_to_this_host_as_named": [
+  [
+   "GET as rebound.example",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "only the platform's own page may do that"
+    }
+   }
+  ],
+  [
+   "GET as localhost",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      }
+     ],
+     "available": [],
+     "found": {
+      "added": [],
+      "gone": [],
+      "changed": []
+     },
+     "broken": []
+    }
+   }
+  ],
+  [
+   "GET as 127.0.0.1",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "installed": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+       ],
+       "adds": [
+        "the command “Tidy the beacon”, in the command palette and its item in the top bar",
+        "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Count this tab”, in a tab's menu",
+        "the command “Which panel is this”, in a panel's menu",
+        "the badge “Noted by Beacon” on actors' rows",
+        "“Beacon's count” in the top bar"
+       ],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "reading these events of the gatherer: model_call, reply_part, reply_end, tool_call, tool_output, file_touched",
+        "reading files in its agents' folders",
+        "reading what the agents attached to it say and do (their transcript, as the platform shows it)",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/file_activity/data",
+        "bytes": 0,
+        "there": true
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "notepad_add",
+        "notepad_picked"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "sending you notifications: in the platform's list and as pop-ups, and on this computer if you allow it",
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/notepad/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "value": "5"
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "value": true
+        }
+       ]
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "mark": true,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": true,
+       "opens_with_agent": true,
+       "instances": "many",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "scribe_write"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "a native web view over its panel, in the desktop app",
+        "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message",
+        "refusing its agents' own edit tools on files it says it has open"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/scribe/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "one",
+       "on_task": "no",
+       "on_task_own": "no",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [],
+       "tokens": "<tokens>",
+       "can": [
+        "seeing the whole home as the platform's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)",
+        "arranging the home as you do in the platform's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)",
+        "seeing what the platform's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)",
+        "reading and changing Galaxia's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the platform's look (only an app that comes with Galaxia may ask it)",
+        "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)",
+        "the platform's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+       ],
+       "adds": [],
+       "own_process": false,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/settings/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "mark": false,
+       "origin": "path",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "group",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "many",
+       "on_task": "folder",
+       "on_task_own": "folder",
+       "on_task_can": [
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "shelf_show"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": true,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/shelf/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      }
+     ],
+     "available": [],
+     "found": {
+      "added": [],
+      "gone": [],
+      "changed": []
+     },
+     "broken": []
+    }
+   }
+  ],
+  [
+   "GET / rebound",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "only the platform's own page may do that"
+    }
+   }
+  ]
+ ],
+ "writes_only_from_the_own_page": [
+  [
+   "POST no origin",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "c1": 5
+     }
+    }
+   }
+  ],
+  [
+   "POST own origin",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "c1": 5
+     }
+    }
+   }
+  ],
+  [
+   "POST another origin",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "only the platform's own page may do that"
+    }
+   }
+  ],
+  [
+   "POST not JSON",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "only the platform's own page may do that"
+    }
+   }
+  ],
+  [
+   "POST rebound",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "only the platform's own page may do that"
+    }
+   }
+  ],
+  [
+   "POST not an object",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "a JSON object, please"
+    }
+   }
+  ],
+  [
+   "POST not JSON at all",
+   400
+  ]
+ ],
+ "methods_and_paths_not_served": [
+  [
+   "PUT /api/home",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "only the platform's own page may do that"
+    }
+   }
+  ],
+  [
+   "PATCH /api/home",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "only the platform's own page may do that"
+    }
+   }
+  ],
+  [
+   "DELETE /api/home",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "only the platform's own page may do that"
+    }
+   }
+  ],
+  [
+   "OPTIONS /api/home",
+   {
+    "status": 501,
+    "type": "text/plain",
+    "body": {
+     "text": "Unsupported method ('OPTIONS')"
+    }
+   }
+  ],
+  [
+   "GET /api/nope",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ],
+  [
+   "POST /api/nope",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ],
+  [
+   "GET a number not one",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ],
+  [
+   "GET //api/apps",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "apps": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "instances": "many",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "beacon.backend"
+        ]
+       },
+       "panel": "panel/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [
+        {
+         "name": "tidy",
+         "title": "Tidy the beacon",
+         "icon": "sparkle",
+         "palette": true
+        },
+        {
+         "name": "note_actor",
+         "title": "Note this actor",
+         "icon": "flag",
+         "palette": false
+        },
+        {
+         "name": "count_tab",
+         "title": "Count this tab",
+         "icon": "list",
+         "palette": false
+        },
+        {
+         "name": "panel_info",
+         "title": "Which panel is this",
+         "icon": "eye",
+         "palette": false
+        }
+       ],
+       "menus": [
+        {
+         "command": "note_actor",
+         "on": "actor.row",
+         "when": "<time>"
+        },
+        {
+         "command": "note_actor",
+         "on": "actor.pane",
+         "when": "<time>"
+        },
+        {
+         "command": "count_tab",
+         "on": "tab",
+         "when": "<time>"
+        },
+        {
+         "command": "panel_info",
+         "on": "panel",
+         "when": "<time>"
+        }
+       ],
+       "badges": [
+        {
+         "name": "noted",
+         "title": "Noted by Beacon",
+         "icon": "flag"
+        }
+       ],
+       "status": [
+        {
+         "name": "kept",
+         "title": "Beacon's count",
+         "icon": "zap",
+         "command": "tidy"
+        }
+       ],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": true,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:1>",
+       "folder": "<apps>/beacon",
+       "opens_with_agent": false,
+       "first_party": false,
+       "failed": null
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "node",
+         "backend/dist/backend.mjs"
+        ]
+       },
+       "panel": "panel/dist/index.html",
+       "compact": true,
+       "popups": [
+        "lines"
+       ],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "from_config": ""
+        }
+       ],
+       "slot": "agent",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": true,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": true
+       },
+       "origin": "http://127.0.0.1:<port:2>",
+       "folder": "<repo>/apps/chat",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "instances": "one",
+       "access": "group",
+       "on_task": "no",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": null,
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "context_source": {
+        "entry": "file_activity.source:FileActivity",
+        "outputs": [
+         "environment_update",
+         "file_touched"
+        ],
+        "before_call": true,
+        "texts": true,
+        "watches": [
+         "model_call",
+         "reply_part",
+         "reply_end",
+         "tool_call",
+         "tool_output",
+         "file_touched"
+        ],
+        "default": "on"
+       },
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [
+         "model_call",
+         "reply_part",
+         "reply_end",
+         "tool_call",
+         "tool_output",
+         "file_touched"
+        ],
+        "files": true,
+        "commands": false,
+        "message_agents": false,
+        "transcript": true,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": true,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:3>",
+       "folder": "<repo>/apps/file_activity",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "groups",
+       "label": "Groups",
+       "version": "<version>",
+       "description": "who shares context with whom: each group's folders and actors, merging, splitting and moving groups",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "overlay",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": true,
+        "organize": true,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:4>",
+       "folder": "<repo>/apps/groups",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "launcher",
+       "label": "Launcher",
+       "version": "<version>",
+       "description": "a new tab's page: start an actor with a message, or open an app in the tab",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "new_tab",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": true,
+        "home": true,
+        "organize": true,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:5>",
+       "folder": "<repo>/apps/launcher",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "monitor",
+       "label": "Monitor",
+       "version": "<version>",
+       "description": "every actor's latest turn, full screen",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "overlay",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": true,
+        "organize": false,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:6>",
+       "folder": "<repo>/apps/monitor",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "instances": "per-folder",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "Notepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "notepad.backend"
+        ]
+       },
+       "panel": "panel/index.html",
+       "compact": true,
+       "popups": [
+        "notes"
+       ],
+       "tools": [
+        {
+         "name": "add",
+         "description": "Keep a note in the user's notepad.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "text": {
+            "type": "string",
+            "description": "the note"
+           }
+          },
+          "required": [
+           "text"
+          ]
+         },
+         "handled_by": "backend"
+        },
+        {
+         "name": "picked",
+         "description": "The note the user has picked in the notepad, if any.",
+         "input_schema": {
+          "type": "object",
+          "properties": {}
+         },
+         "handled_by": "panel"
+        }
+       ],
+       "events": [
+        {
+         "name": "notepad.added",
+         "properties": [
+          {
+           "name": "by",
+           "required": false,
+           "identifies": false
+          }
+         ]
+        }
+       ],
+       "pollers": [],
+       "handles": [
+        {
+         "intent": "open-file",
+         "types": [
+          "text/markdown"
+         ]
+        }
+       ],
+       "links": [
+        {
+         "form": "note/<n>",
+         "about": "A note: its number, the first 1. Add #<words> for where in it."
+        }
+       ],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "from_config": ""
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "from_config": ""
+        }
+       ],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": true,
+        "message_actors": false,
+        "context": true,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:7>",
+       "folder": "<apps>/notepad",
+       "opens_with_agent": false,
+       "first_party": false,
+       "failed": null
+      },
+      {
+       "name": "notifications",
+       "label": "Notifications",
+       "version": "<version>",
+       "description": "what wants you -- apps' notifications, actors waiting for you or stopped on an error -- popped up in the screen's corner and on your computer",
+       "instances": "one",
+       "access": "task",
+       "on_task": "no",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [
+        {
+         "name": "actors",
+         "label": "Actors too",
+         "type": "boolean",
+         "default": true,
+         "description": "Also pop up when an actor is waiting for you or stops on an error, not only an app's notifications.",
+         "choices": [],
+         "from_config": ""
+        },
+        {
+         "name": "system",
+         "label": "On this computer too",
+         "type": "boolean",
+         "default": true,
+         "description": "Also show a system notification when the platform isn't in front.",
+         "choices": [],
+         "from_config": ""
+        }
+       ],
+       "slot": "corner",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": true,
+        "organize": false,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": true
+       },
+       "origin": "http://127.0.0.1:<port:8>",
+       "folder": "<repo>/apps/notifications",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "instances": "many",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "Scribe is a writing desk the user sees beside your conversation. scribe_write keeps a line there (the user\nsees it at once). A file ending in .scribe is the desk's: change it with scribe_write, not your own edit tools.",
+       "agent": {
+        "offered": true,
+        "name": "Scribe · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": true,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "galaxia_scribe.backend"
+        ]
+       },
+       "panel": "panel/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [
+        {
+         "name": "write",
+         "description": "Keep a line on the user's writing desk.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "text": {
+            "type": "string",
+            "description": "the line"
+           }
+          },
+          "required": [
+           "text"
+          ]
+         },
+         "handled_by": "backend"
+        }
+       ],
+       "events": [
+        {
+         "name": "scribe.wrote",
+         "properties": [
+          {
+           "name": "by",
+           "required": false,
+           "identifies": false
+          }
+         ]
+        }
+       ],
+       "pollers": [],
+       "handles": [
+        {
+         "intent": "open-url",
+         "types": []
+        },
+        {
+         "intent": "open-file",
+         "types": [
+          "text/x-tex"
+         ]
+        }
+       ],
+       "links": [
+        {
+         "form": "file/<path...>",
+         "about": "A file: its absolute path after file/. Add #L<line> for a line."
+        }
+       ],
+       "replaces": [
+        "editor"
+       ],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": true,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": true,
+        "transcript": false,
+        "edit_guard": true,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:9>",
+       "folder": "<apps>/scribe",
+       "opens_with_agent": true,
+       "first_party": false,
+       "failed": null
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "instances": "one",
+       "access": "group",
+       "on_task": "no",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [
+        {
+         "form": "general",
+         "about": "Galaxia's settings and the page's look"
+        },
+        {
+         "form": "model",
+         "about": "the Gatherer's model, its box focused"
+        },
+        {
+         "form": "apps",
+         "about": "the apps installed and those to install"
+        },
+        {
+         "form": "apps/<name>",
+         "about": "an installed app's details"
+        },
+        {
+         "form": "request/<id>",
+         "about": "an agent's request to install, update or uninstall an app, put to the user"
+        }
+       ],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": true,
+        "organize": true,
+        "layout": true,
+        "config": true,
+        "manage_apps": true,
+        "notifications": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:10>",
+       "folder": "<repo>/apps/settings",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "instances": "many",
+       "access": "group",
+       "on_task": "folder",
+       "instructions": "Shelf shows the user a folder's files. shelf_show points them at a file, at a line.",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "shelf.backend"
+        ]
+       },
+       "panel": "panel/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [
+        {
+         "name": "show",
+         "description": "Show the user a file, at a line.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "line": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "path"
+          ]
+         },
+         "handled_by": "backend"
+        }
+       ],
+       "events": [],
+       "pollers": [],
+       "handles": [
+        {
+         "intent": "open-file",
+         "types": []
+        }
+       ],
+       "links": [
+        {
+         "form": "file/<path...>",
+         "about": "A file: its absolute path after file/. Add #L<line> for a line.",
+         "paths": true
+        },
+        {
+         "form": "folder/<path...>",
+         "about": "A folder: its absolute path after folder/."
+        }
+       ],
+       "replaces": [
+        "editor"
+       ],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": true,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:11>",
+       "folder": "<apps>/shelf",
+       "opens_with_agent": false,
+       "first_party": false,
+       "failed": null
+      },
+      {
+       "name": "sidebar",
+       "label": "Sidebar",
+       "version": "<version>",
+       "description": "the list of actors: each group's folders, tasks, actors and apps, or the rail",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": true,
+       "popups": [
+        "card",
+        "menu",
+        "start"
+       ],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "side",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": true,
+        "home": true,
+        "organize": true,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": true
+       },
+       "origin": "http://127.0.0.1:<port:12>",
+       "folder": "<repo>/apps/sidebar",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      }
+     ],
+     "broken": [],
+     "instances": [],
+     "attached": {},
+     "tasks": {
+      "tasks": [],
+      "tasked": {}
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "GET its first value",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "apps": [
+      {
+       "name": "beacon",
+       "label": "Beacon",
+       "version": "<version>",
+       "description": "a beacon on the shared screen: commands, a badge, a status item, drags",
+       "instances": "many",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "beacon.backend"
+        ]
+       },
+       "panel": "panel/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [
+        {
+         "name": "tidy",
+         "title": "Tidy the beacon",
+         "icon": "sparkle",
+         "palette": true
+        },
+        {
+         "name": "note_actor",
+         "title": "Note this actor",
+         "icon": "flag",
+         "palette": false
+        },
+        {
+         "name": "count_tab",
+         "title": "Count this tab",
+         "icon": "list",
+         "palette": false
+        },
+        {
+         "name": "panel_info",
+         "title": "Which panel is this",
+         "icon": "eye",
+         "palette": false
+        }
+       ],
+       "menus": [
+        {
+         "command": "note_actor",
+         "on": "actor.row",
+         "when": "<time>"
+        },
+        {
+         "command": "note_actor",
+         "on": "actor.pane",
+         "when": "<time>"
+        },
+        {
+         "command": "count_tab",
+         "on": "tab",
+         "when": "<time>"
+        },
+        {
+         "command": "panel_info",
+         "on": "panel",
+         "when": "<time>"
+        }
+       ],
+       "badges": [
+        {
+         "name": "noted",
+         "title": "Noted by Beacon",
+         "icon": "flag"
+        }
+       ],
+       "status": [
+        {
+         "name": "kept",
+         "title": "Beacon's count",
+         "icon": "zap",
+         "command": "tidy"
+        }
+       ],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": true,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:1>",
+       "folder": "<apps>/beacon",
+       "opens_with_agent": false,
+       "first_party": false,
+       "failed": null
+      },
+      {
+       "name": "chat",
+       "label": "Chat",
+       "version": "<version>",
+       "description": "every agent's pane: its conversation, its terminal, its history and what Galaxia did for it",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "node",
+         "backend/dist/backend.mjs"
+        ]
+       },
+       "panel": "panel/dist/index.html",
+       "compact": true,
+       "popups": [
+        "lines"
+       ],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [
+        {
+         "name": "earlier_turns",
+         "label": "Chat's earlier turns",
+         "type": "choice",
+         "default": "messages",
+         "description": "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole.",
+         "choices": [
+          "messages",
+          "whole"
+         ],
+         "from_config": ""
+        }
+       ],
+       "slot": "agent",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": true,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": true
+       },
+       "origin": "http://127.0.0.1:<port:2>",
+       "folder": "<repo>/apps/chat",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "file_activity",
+       "label": "File activity",
+       "version": "<version>",
+       "description": "which files agents' calls read and changed, and notices of the files a conversation names changed on disk",
+       "instances": "one",
+       "access": "group",
+       "on_task": "no",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": null,
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "context_source": {
+        "entry": "file_activity.source:FileActivity",
+        "outputs": [
+         "environment_update",
+         "file_touched"
+        ],
+        "before_call": true,
+        "texts": true,
+        "watches": [
+         "model_call",
+         "reply_part",
+         "reply_end",
+         "tool_call",
+         "tool_output",
+         "file_touched"
+        ],
+        "default": "on"
+       },
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [
+         "model_call",
+         "reply_part",
+         "reply_end",
+         "tool_call",
+         "tool_output",
+         "file_touched"
+        ],
+        "files": true,
+        "commands": false,
+        "message_agents": false,
+        "transcript": true,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": true,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:3>",
+       "folder": "<repo>/apps/file_activity",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "groups",
+       "label": "Groups",
+       "version": "<version>",
+       "description": "who shares context with whom: each group's folders and actors, merging, splitting and moving groups",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "overlay",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": true,
+        "organize": true,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:4>",
+       "folder": "<repo>/apps/groups",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "launcher",
+       "label": "Launcher",
+       "version": "<version>",
+       "description": "a new tab's page: start an actor with a message, or open an app in the tab",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "new_tab",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": true,
+        "home": true,
+        "organize": true,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:5>",
+       "folder": "<repo>/apps/launcher",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "monitor",
+       "label": "Monitor",
+       "version": "<version>",
+       "description": "every actor's latest turn, full screen",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "overlay",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": true,
+        "organize": false,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:6>",
+       "folder": "<repo>/apps/monitor",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "notepad",
+       "label": "Notepad",
+       "version": "<version>",
+       "description": "a notepad you and your agents share",
+       "instances": "per-folder",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "Notepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees\nit at once); notepad_picked says which note the user has picked in it.",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "notepad.backend"
+        ]
+       },
+       "panel": "panel/index.html",
+       "compact": true,
+       "popups": [
+        "notes"
+       ],
+       "tools": [
+        {
+         "name": "add",
+         "description": "Keep a note in the user's notepad.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "text": {
+            "type": "string",
+            "description": "the note"
+           }
+          },
+          "required": [
+           "text"
+          ]
+         },
+         "handled_by": "backend"
+        },
+        {
+         "name": "picked",
+         "description": "The note the user has picked in the notepad, if any.",
+         "input_schema": {
+          "type": "object",
+          "properties": {}
+         },
+         "handled_by": "panel"
+        }
+       ],
+       "events": [
+        {
+         "name": "notepad.added",
+         "properties": [
+          {
+           "name": "by",
+           "required": false,
+           "identifies": false
+          }
+         ]
+        }
+       ],
+       "pollers": [],
+       "handles": [
+        {
+         "intent": "open-file",
+         "types": [
+          "text/markdown"
+         ]
+        }
+       ],
+       "links": [
+        {
+         "form": "note/<n>",
+         "about": "A note: its number, the first 1. Add #<words> for where in it."
+        }
+       ],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [
+        {
+         "name": "remind_after",
+         "label": "Remind me after",
+         "type": "choice",
+         "default": "5",
+         "description": "Seconds before its Remind me button rings.",
+         "choices": [
+          "5",
+          "30",
+          "60"
+         ],
+         "from_config": ""
+        },
+        {
+         "name": "tell_agents",
+         "label": "Tell agents what I add",
+         "type": "boolean",
+         "default": true,
+         "description": "Whether a note you add is told to the agents working with the notepad.",
+         "choices": [],
+         "from_config": ""
+        }
+       ],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": true,
+        "message_actors": false,
+        "context": true,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:7>",
+       "folder": "<apps>/notepad",
+       "opens_with_agent": false,
+       "first_party": false,
+       "failed": null
+      },
+      {
+       "name": "notifications",
+       "label": "Notifications",
+       "version": "<version>",
+       "description": "what wants you -- apps' notifications, actors waiting for you or stopped on an error -- popped up in the screen's corner and on your computer",
+       "instances": "one",
+       "access": "task",
+       "on_task": "no",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [
+        {
+         "name": "actors",
+         "label": "Actors too",
+         "type": "boolean",
+         "default": true,
+         "description": "Also pop up when an actor is waiting for you or stops on an error, not only an app's notifications.",
+         "choices": [],
+         "from_config": ""
+        },
+        {
+         "name": "system",
+         "label": "On this computer too",
+         "type": "boolean",
+         "default": true,
+         "description": "Also show a system notification when the platform isn't in front.",
+         "choices": [],
+         "from_config": ""
+        }
+       ],
+       "slot": "corner",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": true,
+        "organize": false,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": true
+       },
+       "origin": "http://127.0.0.1:<port:8>",
+       "folder": "<repo>/apps/notifications",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "scribe",
+       "label": "Scribe",
+       "version": "<version>",
+       "description": "a writing desk with an agent of its own",
+       "instances": "many",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "Scribe is a writing desk the user sees beside your conversation. scribe_write keeps a line there (the user\nsees it at once). A file ending in .scribe is the desk's: change it with scribe_write, not your own edit tools.",
+       "agent": {
+        "offered": true,
+        "name": "Scribe · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": true,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "galaxia_scribe.backend"
+        ]
+       },
+       "panel": "panel/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [
+        {
+         "name": "write",
+         "description": "Keep a line on the user's writing desk.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "text": {
+            "type": "string",
+            "description": "the line"
+           }
+          },
+          "required": [
+           "text"
+          ]
+         },
+         "handled_by": "backend"
+        }
+       ],
+       "events": [
+        {
+         "name": "scribe.wrote",
+         "properties": [
+          {
+           "name": "by",
+           "required": false,
+           "identifies": false
+          }
+         ]
+        }
+       ],
+       "pollers": [],
+       "handles": [
+        {
+         "intent": "open-url",
+         "types": []
+        },
+        {
+         "intent": "open-file",
+         "types": [
+          "text/x-tex"
+         ]
+        }
+       ],
+       "links": [
+        {
+         "form": "file/<path...>",
+         "about": "A file: its absolute path after file/. Add #L<line> for a line."
+        }
+       ],
+       "replaces": [
+        "editor"
+       ],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": true,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": true,
+        "transcript": false,
+        "edit_guard": true,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:9>",
+       "folder": "<apps>/scribe",
+       "opens_with_agent": true,
+       "first_party": false,
+       "failed": null
+      },
+      {
+       "name": "settings",
+       "label": "Settings",
+       "version": "<version>",
+       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "instances": "one",
+       "access": "group",
+       "on_task": "no",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [
+        {
+         "form": "general",
+         "about": "Galaxia's settings and the page's look"
+        },
+        {
+         "form": "model",
+         "about": "the Gatherer's model, its box focused"
+        },
+        {
+         "form": "apps",
+         "about": "the apps installed and those to install"
+        },
+        {
+         "form": "apps/<name>",
+         "about": "an installed app's details"
+        },
+        {
+         "form": "request/<id>",
+         "about": "an agent's request to install, update or uninstall an app, put to the user"
+        }
+       ],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": true,
+        "organize": true,
+        "layout": true,
+        "config": true,
+        "manage_apps": true,
+        "notifications": true,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:10>",
+       "folder": "<repo>/apps/settings",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
+       "name": "shelf",
+       "label": "Shelf",
+       "version": "<version>",
+       "description": "a folder's files, for every agent of the group",
+       "instances": "many",
+       "access": "group",
+       "on_task": "folder",
+       "instructions": "Shelf shows the user a folder's files. shelf_show points them at a file, at a line.",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "shelf.backend"
+        ]
+       },
+       "panel": "panel/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [
+        {
+         "name": "show",
+         "description": "Show the user a file, at a line.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "path": {
+            "type": "string"
+           },
+           "line": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "path"
+          ]
+         },
+         "handled_by": "backend"
+        }
+       ],
+       "events": [],
+       "pollers": [],
+       "handles": [
+        {
+         "intent": "open-file",
+         "types": []
+        }
+       ],
+       "links": [
+        {
+         "form": "file/<path...>",
+         "about": "A file: its absolute path after file/. Add #L<line> for a line.",
+         "paths": true
+        },
+        {
+         "form": "folder/<path...>",
+         "about": "A folder: its absolute path after folder/."
+        }
+       ],
+       "replaces": [
+        "editor"
+       ],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "panel",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": true,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": false,
+        "home": false,
+        "organize": false,
+        "layout": false,
+        "config": false,
+        "manage_apps": false,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:11>",
+       "folder": "<apps>/shelf",
+       "opens_with_agent": false,
+       "first_party": false,
+       "failed": null
+      },
+      {
+       "name": "sidebar",
+       "label": "Sidebar",
+       "version": "<version>",
+       "description": "the list of actors: each group's folders, tasks, actors and apps, or the rail",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": []
+       },
+       "panel": "panel/dist/index.html",
+       "compact": true,
+       "popups": [
+        "card",
+        "menu",
+        "start"
+       ],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "side",
+       "commands": [],
+       "menus": [],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "chat": true,
+        "home": true,
+        "organize": true,
+        "layout": true,
+        "config": false,
+        "manage_apps": false,
+        "notifications": true,
+        "contributions": true
+       },
+       "origin": "http://127.0.0.1:<port:12>",
+       "folder": "<repo>/apps/sidebar",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      }
+     ],
+     "broken": [],
+     "instances": [],
+     "attached": {},
+     "tasks": {
+      "tasks": [],
+      "tasked": {}
+     },
+     "now": "<time>"
+    }
+   }
+  ],
+  [
+   "GET a control route",
+   {
+    "status": 404,
+    "type": "text/plain",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ]
+ ],
+ "a_body_too_large": [
+  [
+   "too large, the page's",
+   {
+    "status": 400,
+    "connection": "close"
+   }
+  ],
+  [
+   "too large, another origin's",
+   {
+    "status": 403,
+    "connection": "close"
+   }
+  ]
+ ],
+ "the_page_s_socket": [
+  [
+   "the page's hello",
+   {
+    "protocol": "1.5",
+    "calls": [
+     "agents.answer",
+     "agents.close",
+     "agents.context",
+     "agents.coordinator",
+     "agents.create",
+     "agents.detail",
+     "agents.discard",
+     "agents.event_body",
+     "agents.event_parts",
+     "agents.events",
+     "agents.find",
+     "agents.group_events",
+     "agents.harnesses",
+     "agents.history",
+     "agents.image",
+     "agents.interrupt",
+     "agents.now",
+     "agents.picked_events",
+     "agents.rename",
+     "agents.reopen",
+     "agents.resize",
+     "agents.save",
+     "agents.send",
+     "agents.state",
+     "agents.stored_events",
+     "agents.tasks",
+     "agents.terminal",
+     "agents.transcript",
+     "agents.type",
+     "agents.upload",
+     "agents.view",
+     "agents.watch_events",
+     "apps.catalog",
+     "apps.choose",
+     "apps.close",
+     "apps.decide",
+     "apps.discard",
+     "apps.handle",
+     "apps.install",
+     "apps.list",
+     "apps.open",
+     "apps.rename",
+     "apps.retry",
+     "apps.sleep",
+     "apps.stage",
+     "apps.start",
+     "apps.uninstall",
+     "apps.updates",
+     "apps.watch",
+     "commands.run",
+     "config.defaults",
+     "config.look",
+     "config.model",
+     "config.read",
+     "config.save",
+     "contributions.watch",
+     "folders.close",
+     "folders.create",
+     "folders.delete",
+     "folders.file",
+     "folders.move",
+     "folders.rename",
+     "folders.reopen",
+     "groups.alone",
+     "groups.create",
+     "groups.hide",
+     "groups.merge",
+     "groups.merge_plan",
+     "groups.move",
+     "groups.move_plan",
+     "groups.own",
+     "groups.place",
+     "groups.split",
+     "groups.title",
+     "history.build",
+     "history.complete",
+     "history.job",
+     "history.save",
+     "history.stop",
+     "home.monitor",
+     "home.read",
+     "home.seen",
+     "home.watch",
+     "layout.close",
+     "layout.follow",
+     "layout.new_tab",
+     "layout.panel_menu",
+     "layout.set_draft",
+     "layout.set_start",
+     "layout.show",
+     "layout.watch",
+     "notify.leave",
+     "notify.open",
+     "notify.say",
+     "notify.settle",
+     "notify.system",
+     "tasks.add",
+     "tasks.out",
+     "tasks.rename",
+     "ui.all_actors",
+     "ui.move",
+     "ui.pane",
+     "ui.set_opened",
+     "ui.set_view",
+     "ui.theme"
+    ],
+    "conn": "<conn>"
+   }
+  ],
+  [
+   "from https://evil.example",
+   "refused"
+  ],
+  [
+   "from http://127.0.0.1:1",
+   "refused"
+  ]
+ ],
+ "an_app_s_origin": [
+  [
+   "GET its panel",
+   {
+    "status": 200,
+    "type": "text/html",
+    "body": {
+     "bytes": "<many>",
+     "first": "<!doctype html>"
+    },
+    "headers": {
+     "content-security-policy": "frame-ancestors 'self' http://127.0.0.1:<port:13> http://localhost:<port:13>",
+     "x-content-type-options": "nosniff"
+    }
+   }
+  ],
+  [
+   "GET the panel kit",
+   {
+    "status": 200,
+    "type": "text/javascript",
+    "body": {
+     "bytes": "<many>",
+     "first": "/* The panel kit: what an app's panel runs to talk to Galaxi"
+    },
+    "headers": {
+     "content-type": "text/javascript; charset=utf-8"
+    }
+   }
+  ],
+  [
+   "GET the platform's route there",
+   {
+    "status": 404,
+    "type": "",
+    "body": {
+     "text": "not found"
+    }
+   }
+  ],
+  [
+   "GET its backend's route",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "notes": 0,
+     "panels": 0
+    }
+   }
+  ],
+  [
+   "GET its backend's route, in the query",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "notes": 0,
+     "panels": 0
+    }
+   }
+  ],
+  [
+   "POST from another origin",
+   {
+    "status": 403,
+    "type": "text/plain",
+    "body": {
+     "text": "only the app's own panel may do that"
+    }
+   }
+  ],
+  [
+   "its socket from the platform's origin",
+   "refused"
+  ],
+  [
+   "its socket from its own origin",
+   "accepted"
+  ]
+ ],
+ "the_desktop_link": [
+  [
+   "the desktop link, from a page",
+   "refused 403"
+  ],
+  [
+   "the desktop link, another token",
+   "closed 1008"
+  ],
+  [
+   "the desktop link, the home's token",
+   "accepted"
+  ]
+ ]
+}

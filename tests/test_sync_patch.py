@@ -1,3 +1,4 @@
+# Dies with the Python server: its own internals (tests/platform_conformance/sorted.py; DESIGN.md, "Step 15", 6.2).
 """The home sent as patches (application_layer/server/sync): `diff` between two homes, and `apply`, which makes the one from the
 other exactly -- its lists and its fields in their order, what no change reached kept as it was -- on homes made by hand
 for each kind of change, and on homes made at random from the browser tests' (tests/web_home.py). The followers' copy

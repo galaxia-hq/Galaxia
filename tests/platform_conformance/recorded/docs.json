@@ -1,0 +1,120 @@
+{
+ "a_file_shared_live": [
+  [
+   "panel docs.listing",
+   {
+    "value": {
+     "dir": "<work>",
+     "entries": [
+      {
+       "name": "a.txt",
+       "dir": false,
+       "size": 6,
+       "mtime": "<time>",
+       "pages": 0,
+       "dirty": false,
+       "conflicts": 0,
+       "proposed": 0,
+       "pending": 0,
+       "writers": [],
+       "waiting": []
+      }
+     ],
+     "more": false,
+     "now": "<time>",
+     "user": "sep",
+     "home": "/Users/sep"
+    }
+   }
+  ],
+  [
+   "opened",
+   {
+    "stream": 3
+   }
+  ],
+  [
+   "its init",
+   [
+    "aware",
+    "epoch",
+    "state",
+    "sv",
+    "update"
+   ]
+  ],
+  [
+   "opened again",
+   {
+    "stream": 1
+   }
+  ],
+  [
+   "panel docs.state",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": null,
+     "saved": null,
+     "pages": 2,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "panel docs.save",
+   {
+    "value": {
+     "dirty": false,
+     "missing": false,
+     "error": "",
+     "changed": null,
+     "saved": "<time>",
+     "pages": 2,
+     "now": "<time>",
+     "conflicts": [],
+     "hold": "zone",
+     "asking": false,
+     "zone": [],
+     "marks": []
+    }
+   }
+  ],
+  [
+   "the file",
+   "hello\n"
+  ],
+  [
+   "outside its folders",
+   {
+    "error": "invalid",
+    "message": "/etc/hosts is not under <work>"
+   }
+  ]
+ ],
+ "the_edit_guard": [
+  [
+   "POST /api/apps/guard?gatherer=g&channel=c1",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {}
+   }
+  ],
+  [
+   "no path",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {}
+   }
+  ]
+ ]
+}

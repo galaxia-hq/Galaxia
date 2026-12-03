@@ -1,0 +1,255 @@
+{
+ "saved": [
+  [
+   "POST /api/saved",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "c1": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/saved",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "c1": "<time>",
+      "c2": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "agents.save",
+   {
+    "value": {
+     "g": {
+      "c2": "<time>"
+     }
+    }
+   }
+  ],
+  [
+   "no channel",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "which actor?"
+    }
+   }
+  ],
+  [
+   "no group",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "which actor?"
+    }
+   }
+  ],
+  [
+   "the home's saved",
+   {
+    "g": {
+     "c2": "<time>"
+    }
+   }
+  ]
+ ],
+ "seen": [
+  [
+   "POST /api/seen",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "c1": 100.5,
+      "c2": 200
+     }
+    }
+   }
+  ],
+  [
+   "POST /api/seen",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "g": {
+      "c1": 100.5,
+      "c2": 250
+     },
+     "h": {
+      "c1": 10
+     }
+    }
+   }
+  ],
+  [
+   "refused [['g', 'c1']]",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "each actor looked at is [gatherer, channel, last]"
+    }
+   }
+  ],
+  [
+   "refused [['g', 5, 1]]",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "each actor looked at is [gatherer, channel, last]"
+    }
+   }
+  ],
+  [
+   "refused 'x'",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "which actors?"
+    }
+   }
+  ],
+  [
+   "refused [['g', 'c1', 'x']]",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "each actor looked at is [gatherer, channel, last]"
+    }
+   }
+  ],
+  [
+   "the home's seen",
+   {
+    "g": {
+     "c1": 100.5,
+     "c2": 250
+    },
+    "h": {
+     "c1": 10
+    }
+   }
+  ]
+ ],
+ "hidden": [
+  [
+   "groups.hide",
+   {
+    "value": {
+     "g": "hidden"
+    }
+   }
+  ],
+  [
+   "groups.hide",
+   {
+    "value": {
+     "g": "hidden",
+     "quiet": "shown"
+    }
+   }
+  ],
+  [
+   "groups.hide",
+   {
+    "value": {
+     "quiet": "shown"
+    }
+   }
+  ],
+  [
+   "a bad choice",
+   {
+    "error": "invalid",
+    "message": "a choice is one of hidden, shown, or empty"
+   }
+  ],
+  [
+   "no group",
+   {
+    "error": "invalid",
+    "message": "which gatherer?"
+   }
+  ],
+  [
+   "the home's hiding",
+   {
+    "quiet": "shown"
+   }
+  ]
+ ],
+ "avatars": [
+  [
+   "each has one",
+   {
+    "c2": [
+     true,
+     false
+    ],
+    "c1": [
+     true,
+     false
+    ]
+   }
+  ],
+  [
+   "kept",
+   true
+  ],
+  [
+   "POST /api/sessions",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "session_id": "<uuid:1>",
+     "gatherer": "g",
+     "harness": "claude",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "a new one's",
+   true
+  ]
+ ]
+}

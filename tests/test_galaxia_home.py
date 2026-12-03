@@ -1,3 +1,4 @@
+# Dies with the Python server: its own internals (tests/platform_conformance/sorted.py; DESIGN.md, "Step 15", 6.2).
 """Galaxia's own home (DESIGN.md, "As built (Galaxia's own home)"; application_layer/server/galaxia_home.py: its
 layout): GALAXIA_HOME, else ~/.galaxia, or the one pointed at -- never AG_HOME nor ~/.ag -- one home since step 21, and
 everything Galaxia keeps at its top: the application's database and files, the apps, the agent layer's own folder, the

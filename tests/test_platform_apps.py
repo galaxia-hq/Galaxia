@@ -1,3 +1,4 @@
+# Dies with the Python server: its own internals (tests/platform_conformance/sorted.py; DESIGN.md, "Step 15", 6.2).
 """The host names no app (DESIGN.md, "Apps: the platform"; application_layer/server/DESIGN.md, rule 3; DESIGN.md,
 "Apps: plan" C): no module of its server, no part of its page or of the desktop app, none of its commands an agent runs
 and nothing it tells agents says the name of one of the apps of Galaxia's index -- it reaches each only through the
