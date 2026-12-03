@@ -54,7 +54,6 @@ SORTED: Dict[str, Tuple[str, str, str]] = {
     "test_app_agent_messages": ("platform", "apps", "an app's backend messaging its own agents"),
     "test_app_capabilities": ("platform", "gate", "every call's capability check"),
     "test_app_first_party": ("platform", "gate", "the system tier's capabilities, first party apps alone"),
-    "test_app_first_run": ("platform", "installer", "a home's first run"),
     "test_app_host_served": ("platform", "apps", "the host's side of the test apps, served"),
     "test_app_kit": ("platform", "apps", "an app's manifest and its event types as the platform declares them"),
     "test_app_notices": ("platform", "apps", "notifications"),
@@ -65,7 +64,9 @@ SORTED: Dict[str, Tuple[str, str, str]] = {
     "test_local_api_organization": ("platform", "places", "the list's folders and groups' changes"),
     "test_panel_socket": ("platform", "gate", "a panel's own connection, its protocol"),
     "test_platform": ("platform", "home", "what the platform reads of a home"),
-    "test_platform_app_catalog": ("platform", "installer", "the app manager: stage, install, uninstall"),
+    "test_platform_app_catalog": ("platform", "apps", "the app manager as the other parts meet it: an app's choices "
+                                  "and settings, its windows, its tools given (the installer's own: test_app_installer, "
+                                  "black box since 15.9)"),
     "test_platform_app_host": ("platform", "apps", "the platform as the apps' host"),
     "test_platform_app_policy": ("platform", "places", "what adding an app to an actor or a task does"),
     "test_platform_avatars": ("platform", "reader", "each actor's avatar"),

@@ -84,7 +84,7 @@ jobs:
           GALAXIA_TEST_SERVER: node ${{ github.workspace }}/galaxia/platform/dist/platform.mjs
         run: |
           PYTHONPATH=.. python -m unittest test_platform_conformance test_testing_harness test_app_chat \
-            test_app_contributions test_app_launcher test_app_node test_app_notifications test_app_process \
+            test_app_contributions test_app_installer test_app_launcher test_app_node test_app_notifications test_app_process \
             test_galaxia_dx_platform test_galaxia_instances_close test_galaxia_pane test_galaxia_program \
             test_galaxia_settings test_galaxia_shell test_home_instances test_page_socket test_platform_editor
 

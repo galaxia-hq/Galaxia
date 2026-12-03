@@ -137,13 +137,16 @@ The harness runs the server under test as `galaxia start` runs a platform: the t
 (shell words; none set: this Python's `python -P -m application_layer.server`), followed by its flags:
 
     --home <the test's home (Galaxia's)> --host 127.0.0.1 --port 0 --no-open --agents supervised --no-build
-    --no-first-run --no-live-updates (or --live-updates) --ready-file <a file> --test-control [--clock-behind S]
+    --no-first-run (or --first-run) --no-live-updates (or --live-updates) --ready-file <a file> --test-control
+    [--clock-behind S]
 
 It waits for the server to write its address (`http://127.0.0.1:<port>`) to the ready file. It stops it through the
 supervisor (a SIGTERM: its apps' processes stopped, then it ends; killed after 30 s), then closes the supervisor's
 standard input, which ends everything else. The server ends once the supervisor is gone (its lifeline,
 `GALAXIA_SUPERVISOR_PID`), and its end ends everything. Its environment is the test's: `GALAXIA_HOME` (the test's
-home), `GALAXIA_APPS_PATH` (the apps installed), `GALAXIA_APPS_INDEX` (empty: no index).
+home), `GALAXIA_APPS_PATH` (the apps installed), `GALAXIA_APPS_INDEX` (empty: no index, unless the test names one);
+`Platform(first_run=True)` makes the home's first run as `galaxia start` does, the index's defaults installed in the
+background (a test of the installer's: test_app_installer.py).
 The browser tests' `serve` starts it the same way, with `--port N --clock-behind S`; the desktop app's tests serve the
 homes they make with `serve --home H --as-is` (not built, on the computer's clock).
 

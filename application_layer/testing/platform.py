@@ -213,10 +213,12 @@ class Platform:
     schedules run as they come due); `home`: Galaxia's home it serves (none given: GALAXIA_HOME, a HomeBase test's --
     never one outside the computer's temporary folder: a test's server never serves the user's own home);
     `clock_behind`: its clock, and its apps', held that many seconds behind the computer's (none: the computer's).
-    Galaxia's index is read as none, unless the test names one (GALAXIA_APPS_INDEX set already)."""
+    Galaxia's index is read as none, unless the test names one (GALAXIA_APPS_INDEX set already); `first_run`: the
+    home's first run made as `galaxia start` makes it -- the index's defaults installed in the background (none: as a
+    test's platform, never)."""
 
     def __init__(self, apps: Iterable[str] = (), live_updates: bool = False, home: Optional[str] = None,
-                 clock_behind: Optional[float] = None):
+                 clock_behind: Optional[float] = None, first_run: bool = False):
         self.home = home or os.environ.get("GALAXIA_HOME") or ""
         if not self.home:
             raise ValueError("Platform: no home -- a HomeBase test's (GALAXIA_HOME), or `home`")
@@ -232,7 +234,8 @@ class Platform:
         os.environ.update(given)
         self._dir = tempfile.mkdtemp(prefix="galaxia-test-server-")
         ready = os.path.join(self._dir, "address")
-        passed = ["--no-build", "--no-first-run", "--live-updates" if live_updates else "--no-live-updates",
+        passed = ["--no-build", "--first-run" if first_run else "--no-first-run",
+                  "--live-updates" if live_updates else "--no-live-updates",
                   "--ready-file", ready, "--test-control",
                   *(["--clock-behind", repr(float(clock_behind))] if clock_behind else [])]
         self.log = os.path.join(self.home, "logs", "platform.log")
