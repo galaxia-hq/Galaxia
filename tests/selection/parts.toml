@@ -86,18 +86,19 @@ paths = [
 ]
 
 [parts."contract.context"]
-paths = [
-  "galaxia/agents/protocols/context.json", "galaxia/agents/protocols/context_client.py",
-  "galaxia/agents/protocols/context_client.ts",
-]
-deps = ["utils.rpc"]
+# the data and its TypeScript client (the Python one, context_client.py, is the protocols' part's: it imports rpc)
+paths = ["galaxia/agents/protocols/context.json", "galaxia/agents/protocols/context_client.ts"]
+
+[parts."agents.context_client"]
+# the context service's Python client, generated from context.json: what the parts that call the context service import
+paths = ["galaxia/agents/protocols/context_client.py"]
+deps = ["contract.context", "utils.rpc"]
 
 [parts."contract.log"]
+# the data and the TypeScript generated of it (the Python client, log_client.py, is core.log's: it imports core)
 paths = [
-  "galaxia/core/log/log.json", "galaxia/core/log/log_client.py", "galaxia/platform/src/protocols/log.gen.ts",
-  "galaxia/platform/src/link/log_client.gen.ts",
+  "galaxia/core/log/log.json", "galaxia/platform/src/protocols/log.gen.ts", "galaxia/platform/src/link/log_client.gen.ts",
 ]
-deps = ["core", "utils.rpc"]
 
 [parts."contract.interface"]
 paths = [
@@ -129,7 +130,7 @@ deps = ["agents.model", "agents.protocols", "agents.settings", "agents.shared", 
 paths = ["galaxia/agents/knowledge/"]
 deps = [
   "agents.context", "agents.harnesses", "agents.model", "agents.organization", "agents.protocols", "agents.settings",
-  "agents.shared", "contract.context", "core", "core.log", "utils.files", "utils.processes", "utils.rpc",
+  "agents.shared", "agents.context_client", "core", "core.log", "utils.files", "utils.processes", "utils.rpc",
 ]
 
 [parts."agents.runtime"]
@@ -137,13 +138,13 @@ paths = ["galaxia/agents/execution/__init__.py", "galaxia/agents/execution/runti
 deps = [
   "agents.context", "agents.context.sources", "agents.context.store", "agents.harness.stub", "agents.harnesses",
   "agents.knowledge", "agents.model", "agents.organization", "agents.protocols", "agents.settings", "agents.shared",
-  "contract.context", "core", "core.log", "utils.processes", "utils.rpc", "utils.terminal",
+  "agents.context_client", "core", "core.log", "utils.processes", "utils.rpc", "utils.terminal",
 ]
 
 [parts."agents.model_calls"]
 paths = ["galaxia/agents/execution/model_calls/"]
 deps = [
-  "agents.harnesses", "agents.model", "contract.context", "core", "core.services", "utils", "utils.processes",
+  "agents.harnesses", "agents.model", "agents.context_client", "core", "core.services", "utils", "utils.processes",
   "utils.rpc",
 ]
 
@@ -184,7 +185,7 @@ deps = ["agents.harnesses", "core"]
 paths = ["galaxia/agents/context/"]
 deps = [
   "agents.context.interface", "agents.context.models", "agents.context.sources", "agents.context.store",
-  "agents.settings", "agents.shared", "contract.context", "core", "core.log", "core.services", "utils", "utils.rpc",
+  "agents.settings", "agents.shared", "agents.context_client", "core", "core.log", "core.services", "utils", "utils.rpc",
 ]
 
 [parts."agents.context.store"]
