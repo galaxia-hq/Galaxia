@@ -1,8 +1,9 @@
-"""An app's own Python (application_layer/installer/venvs.py): an app with dependencies installed gets a virtual
-environment of its own, galaxia_app (this checkout's) installed in it first and its dependencies after -- from its
-requirements.txt or its pyproject.toml -- and its process runs on it, nothing of Galaxia's on its path; an app with
-none runs on Galaxia's Python. No network: the dependency here is a wheel made by the test, galaxia_app a wheel made
-from this checkout's copy."""
+"""An app's own Python (the Python SDK's galaxia_app.environment; application_layer/installer/venvs.py its old name):
+an app with dependencies installed gets a virtual environment of its own, galaxia_app (this checkout's) installed in it
+first and its dependencies after -- from its requirements.txt or its pyproject.toml -- and its process runs on it,
+nothing of Galaxia's on its path; an app with none runs on Galaxia's Python. The same made by the SDK's command, `python
+-m galaxia_app.environment make FOLDER`, as the TypeScript platform's installer runs it (DESIGN.md, "Step 15", choice
+9). No network: the dependency here is a wheel made by the test, galaxia_app a wheel made from this checkout's copy."""
 
 import base64
 import hashlib
@@ -23,6 +24,7 @@ import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 import galaxia_app  # noqa: E402
 import galaxia_interface  # noqa: E402
 from application_layer.installer import installing, venvs  # noqa: E402
+from galaxia_app import environment  # noqa: E402
 from application_layer.server.apps import process  # noqa: E402
 
 TOML = """
@@ -186,6 +188,45 @@ class VenvTest(unittest.TestCase):
             self.assertIn(f"{name}-{package.__version__}.dist-info/RECORD", names)
         with zipfile.ZipFile(interface) as z:                       # the definition, as data, with its code
             self.assertIn("galaxia_interface/data/definition.json", z.namelist())
+
+
+class CommandTest(unittest.TestCase):
+    """The SDK's command, as a platform in another language runs it: on Galaxia's Python, this checkout's galaxia_app
+    first on its path, nothing else of Galaxia's (galaxia_app.environment's module doc)."""
+
+    setUp, app = VenvTest.setUp, VenvTest.app
+
+    def command(self, *args):
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV",
+                                                                 "GALAXIA_APP")}
+        env["PYTHONPATH"] = application_layer.LIBRARY_ROOT
+        return subprocess.run([sys.executable, "-P", "-m", "galaxia_app.environment", *args], capture_output=True,
+                              text=True, env=env, timeout=600, cwd=self.tmp)
+
+    def test_the_command_makes_the_same_environment(self):
+        src = self.app(requirements=f"{self.wheel}\n")
+        shutil.rmtree(os.path.join(src, ".venv"))
+        self.assertEqual(venvs.make, environment.make)                         # (the installer's name for it)
+        got = self.command("make", src, "--if-needed")
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(got.stdout.strip(), os.path.join(src, ".venv", "bin", "python"))
+        done = subprocess.run([got.stdout.strip(), "-c", "import tinydep, galaxia_app, galaxia_interface; "
+                               "print(tinydep.VALUE, galaxia_app.__version__)"],
+                              capture_output=True, text=True, timeout=60, env={"PATH": os.environ.get("PATH", "")})
+        self.assertEqual(done.stdout.split(), ["42", galaxia_app.__version__], done.stderr)
+        self.assertEqual(self.command("dependencies", src).stdout.splitlines(), [self.wheel])
+
+    def test_none_needed_none_made_and_a_failure_said(self):
+        plain = self.app(name="plain")
+        shutil.rmtree(os.path.join(plain, ".venv"))
+        got = self.command("make", plain, "--if-needed")
+        self.assertEqual((got.returncode, got.stdout, got.stderr), (0, "", ""))
+        self.assertFalse(os.path.exists(os.path.join(plain, ".venv")))
+        broke = self.app(name="broke", requirements=f"{os.path.join(self.tmp, 'nothing-0.1-py3-none-any.whl')}\n")
+        got = self.command("make", broke, "--if-needed")
+        self.assertEqual(got.returncode, 1)
+        self.assertEqual(got.stdout, "")
+        self.assertTrue(got.stderr.startswith("its requirements.txt couldn't be installed: "), got.stderr)
 
 
 if __name__ == "__main__":

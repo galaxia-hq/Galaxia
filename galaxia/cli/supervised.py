@@ -44,6 +44,12 @@ TS_PLATFORM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
                            "platform.mjs")
 
 
+#: Galaxia's Python, named to a platform in another language (the web service's `command`): what it runs Python with --
+#: a Python app's environment made (the Python SDK's command, `python -m galaxia_app.environment`), an app's backend
+#: on Galaxia's Python. The Python server is that Python itself, and is told nothing.
+PYTHON_ENV = "GALAXIA_PLATFORM_PYTHON"
+
+
 def ts_command(node: str = "node") -> List[str]:
     """The TypeScript platform's command, before the flags the web service gives it (`web`'s `command`)."""
     return [node, "--disable-warning=ExperimentalWarning", TS_PLATFORM]     # (node:sqlite is, in Node 22)
@@ -116,7 +122,7 @@ def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optio
     `host`:`port`, its agents the supervisor's agent service's (--agents supervised); asked for nothing by `ensure`
     (an HTTP server: `_answers` looks that it is this home's), its end ending everything where the environment says
     so (a test's). `command`: another program in its place, given the same flags (a server under test, another
-    language's: the harness's GALAXIA_TEST_SERVER)."""
+    language's: the harness's GALAXIA_TEST_SERVER), told Galaxia's Python (PYTHON_ENV)."""
     from galaxia.core.services import Service
     ends = (env if env is not None else os.environ).get(STOPS_WITH_PLATFORM, "") not in ("", "0")
     return Service(WEB, "application_layer.server", "", needs=("agents",), restart="never" if ends else "always",
@@ -125,7 +131,8 @@ def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optio
                            "cwd": cwd},
                    argv=("--home", home, "--host", host, "--port", str(port), "--no-open", "--agents", "supervised",
                          *passed),
-                   cwd=cwd, answers="none", more={"ends_all": ends}, command=tuple(command) if command else None)
+                   cwd=cwd, answers="none", more={"ends_all": ends}, command=tuple(command) if command else None,
+                   env={PYTHON_ENV: sys.executable} if command else {})
 
 
 def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port: int = 4200,

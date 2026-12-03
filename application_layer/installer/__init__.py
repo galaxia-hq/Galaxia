@@ -7,6 +7,7 @@ ag's catalog of pollers and `galaxia apps` use it alike, each naming the home. S
                    Galaxia ships (SHIPPED) and whether an app is one of them (first_party)
     installing.py  an app staged, installed, updated, uninstalled; its data folder; Galaxia's index (index.toml,
                    shipped with the package)
-    venvs.py       an app's own Python environment, made as it is installed when it has dependencies
+    venvs.py       an app's own Python environment, made as it is installed when it has dependencies: the Python
+                   SDK's (galaxia_app.environment), kept here under its old name
     first_run.py   a home's first run: the index's defaults installed from git in the background (FirstRun)
 """

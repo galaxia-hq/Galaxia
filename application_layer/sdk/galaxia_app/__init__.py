@@ -9,6 +9,8 @@ manifest's format, the capability rules, the formats -- which this library is bu
     parts           what each part builds on: its registrations, and the library's own calls (agents.tell, events.on)
     testing         FakeGalaxia: an app run against an in-memory Galaxia, recording what it did
     conformance     `python -m galaxia_app.conformance -- <the app's command>`: an app checked against the protocol
+    environment     an app's own Python environment, as Galaxia installs the app: `python -m galaxia_app.environment
+                    make FOLDER` (the TypeScript platform's installer runs it; the Python one calls it)
 
 And, moved to galaxia_interface and re-exported here under their old names (galaxia_app.manifest is
 galaxia_interface.manifest): definition, protocol, frames, errors, events, manifest, capabilities, links, schedules.
