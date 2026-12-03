@@ -43,10 +43,10 @@ export interface AgentSummary {
   recap: string | null;
 }
 
-/** What the terminal the platform runs for an agent shows (`AgentNow`'s): whether it has one open, the dialog its
- * screen shows that no hook reported (its driver's, as seen: title, question, lines, options, cursor, menu, since),
- * what its message box shows since a key that stops a turn was typed (harness_kit's Box: "empty", "holds"; None: not
- * known, or no such key the last typed), and when that key, and any key, were last typed there.
+/** What the terminal the platform runs for an agent shows (`AgentNow`'s): whether it has one open, the dialog its screen
+ * shows that no hook reported (its driver's, as seen: title, question, lines, options, cursor, menu, since), what its
+ * message box shows since a key that stops a turn was typed (harness_kit's Box: "empty", "holds"; None: not known, or
+ * no such key the last typed), and when that key, and any key, were last typed there.
  */
 export interface AgentTerminal {
   open: boolean;
@@ -167,8 +167,8 @@ export interface Contributions {
   pollers: PollerSpec[];
 }
 
-/** How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role
- * (a coordinator, whose scope is then set: `set_scope`), and what it is given.
+/** How to start an agent: its group, folder and harness, its model and name, how it runs, its first message, its role (a
+ * coordinator, whose scope is then set: `set_scope`), and what it is given.
  */
 export interface StartSpec {
   group: string;
@@ -180,8 +180,8 @@ export interface StartSpec {
   permission_mode: string;
   driver: Driver;
   message: string | null;
-  /** COORDINATOR (its scope then the application's to set: `set_scope`), or none -- an app's own agent is the
-   * platform's to record, no role here
+  /** COORDINATOR (its scope then the application's to set: `set_scope`), or none -- an app's own agent is the platform's
+   * to record, no role here
    */
   role: string | null;
   /** in a group of its own from its start, run under `group` */
@@ -258,9 +258,8 @@ export interface Event {
   reading: Reading;
 }
 
-/** Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: ["parts", 3,
- * "text"]), its whole size (a string's characters, a list's items) and how much of it was kept. `event_body` answers it
- * whole.
+/** Where `events` cut a body of an event to its preview: its path in the event (keys and indexes: ["parts", 3, "text"]),
+ * its whole size (a string's characters, a list's items) and how much of it was kept. `event_body` answers it whole.
  */
 export interface Cut {
   path: Json[];
@@ -277,8 +276,8 @@ export interface Withdrawn {
   at: number | null;
 }
 
-/** One model call of the agent's, as ag's read log has it: its id, when ag read its context, and the row of the event
- * it answered (the newest it carried).
+/** One model call of the agent's, as ag's read log has it: its id, when ag read its context, and the row of the event it
+ * answered (the newest it carried).
  */
 export interface Read {
   id: number;
@@ -317,8 +316,8 @@ export interface Ring {
   what: string;
 }
 
-/** Whom a coordinator agent coordinates: every agent of the home's groups (`all`), the agents of some groups
- * (`groups`), some agents (`agents`, by id) -- `label` the application's name for it, which agents are told.
+/** Whom a coordinator agent coordinates: every agent of the home's groups (`all`), the agents of some groups (`groups`),
+ * some agents (`agents`, by id) -- `label` the application's name for it, which agents are told.
  */
 export interface Scope {
   all: boolean;
@@ -385,9 +384,9 @@ export interface GroupMade {
   title: string;
 }
 
-/** Agents moved from the group `source` into `group`: by a move, a folder made a group of its own, an agent taken out
- * of every group (`group` its group of one, "self:<channel>") or back. The rest of each one's task went with it, and
- * the apps of its task or folder. Told once ag's records and the agent layer's own rows have them in `group`.
+/** Agents moved from the group `source` into `group`: by a move, a folder made a group of its own, an agent taken out of
+ * every group (`group` its group of one, "self:<channel>") or back. The rest of each one's task went with it, and the
+ * apps of its task or folder. Told once ag's records and the agent layer's own rows have them in `group`.
  */
 export interface AgentsMoved {
   tag: "agents_moved";
@@ -515,8 +514,8 @@ export interface AnswerShown {
   closed?: number;
 }
 
-/** The last answer typed from the page to what an agent asked, with what its harness made of it: its result for the
- * call (clipped; None: none yet) and whether that holds what was picked (None: not known yet).
+/** The last answer typed from the page to what an agent asked, with what its harness made of it: its result for the call
+ * (clipped; None: none yet) and whether that holds what was picked (None: not known yet).
  */
 export interface AnswerNow {
   call: string | null;
@@ -584,8 +583,8 @@ export interface TurnStop {
   status: unknown;
 }
 
-/** The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how
- * its turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its
+/** The state's own words of what an agent's status came of (knowledge's status.py `with_state`): its StatusCode, how its
+ * turn was cut off, when its newest call was hung up on, how its record says its turn stopped, and two facts of its
  * harness.
  */
 export interface StateWords {
@@ -792,8 +791,8 @@ export interface ReplyBlock {
   title: string;
 }
 
-/** What History can save where a harness reads it, of one kind: where, and whether the user may save it (true), else
- * why not.
+/** What History can save where a harness reads it, of one kind: where, and whether the user may save it (true), else why
+ * not.
  */
 export interface SaveKind {
   where: string;
@@ -1365,8 +1364,8 @@ export interface StartOptions {
   harnesses: string[];
 }
 
-/** what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the
- * policy's own, as it gives it
+/** what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the policy's
+ * own, as it gives it
  */
 export type PolicyAnswer = Record<string, unknown>;
 
@@ -1392,8 +1391,8 @@ export interface SaveFile {
   text: string;
 }
 
-/** What `save_for_harness` does, or would: planned (no `version`) -- its files, where, what may keep it from being
- * read, the harness's folder, its harness and the plan's version -- or, written, the files saved and where.
+/** What `save_for_harness` does, or would: planned (no `version`) -- its files, where, what may keep it from being read,
+ * the harness's folder, its harness and the plan's version -- or, written, the files saved and where.
  */
 export interface Saving {
   files?: SaveFile[];
@@ -1488,9 +1487,9 @@ export interface Reading {
   trees?: unknown[][];
 }
 
-/** The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent
- * over time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id)
- * joined by a NUL.
+/** The agents' part of a page that stands alone (`snapshot`; knowledge's home.py `snapshot`): the home, every agent over
+ * time, and its last read's contents -- by kind, and item by item -- each by its group and id (or read's id) joined by
+ * a NUL.
  */
 export interface Snapshot {
   home: HomeRead;
@@ -1558,9 +1557,9 @@ export interface Sender {
   text: string;
 }
 
-/** `galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over
- * (`node`), the actors (each with whether it is saved and its folder), the coordinator agents over it (`over`, the
- * nearest first), how many closed ones are not listed.
+/** `galaxia actors list`: the asker's group (`gatherer`), its id (`you`), the node a coordinator agent is over (`node`),
+ * the actors (each with whether it is saved and its folder), the coordinator agents over it (`over`, the nearest
+ * first), how many closed ones are not listed.
  */
 export interface ActorsListed {
   gatherer: string;
@@ -1596,8 +1595,8 @@ export interface ActorMessaged {
   session: SentTo;
 }
 
-/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an
- * app's agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).
+/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an app's
+ * agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).
  */
 export interface ActorStarted {
   started: boolean;
