@@ -3,7 +3,7 @@
 -- the coordinator of its actors -- is the manager: an owl in a suit, glasses on, a tie, its clipboard under its wing
 (its corner, bottom right, free for its harness's mark, as every avatar's is).
 
-draw.py writes them to application_layer/server/avatars/roles/, which the pool of pictures to give out leaves out."""
+draw.py writes them to frontend/packages/ui/avatars/roles/, which the pool of pictures to give out leaves out."""
 
 from kit import INK, P, face, moving, shine, svg
 

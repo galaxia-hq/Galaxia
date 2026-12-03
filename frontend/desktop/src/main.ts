@@ -28,7 +28,7 @@ function option(name: string): string | undefined {
 const home = homeOf(process.env, option("--home"));
 const port = Number(option("--port")) || DEFAULT_PORT;
 const RETRY = "ag-retry:";
-// The app's icon, the Galaxia mark as a macOS app's (drawn by application_layer/server/art/logo.py): the Dock's, and the window's elsewhere.
+// The app's icon, the Galaxia mark as a macOS app's (drawn by frontend/packages/ui/art/logo.py): the Dock's, and the window's elsewhere.
 const ICON = path.join(HERE, "..", "icon.png");
 
 app.setName("Galaxia"); // the name it shows: its menu's About, Hide and Quit (the Dock's is its bundle's)

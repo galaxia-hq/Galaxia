@@ -17,14 +17,13 @@ export const HARNESS_INFO = JSON.parse(
   { reply_block?: { open: string; close: string; title: string } | null; [more: string]: unknown }
 >;
 
-/** A vendored script (application_layer/server/vendor/), run as the page runs it: what it makes. */
+/** A vendored script (frontend/packages/vendor/), run as the page runs it: what it makes. */
 function vendored(file: string): unknown {
   const m = { exports: {} };
-  new Function(
-    "module",
-    "exports",
-    fs.readFileSync(path.join(ROOT, "application_layer", "server", "vendor", file), "utf8"),
-  )(m, m.exports);
+  new Function("module", "exports", fs.readFileSync(path.join(ROOT, "frontend", "packages", "vendor", file), "utf8"))(
+    m,
+    m.exports,
+  );
   return m.exports;
 }
 

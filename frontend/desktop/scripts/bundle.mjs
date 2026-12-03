@@ -1,7 +1,7 @@
 // `pnpm start`'s app, on a Mac, as Galaxia (frontend/desktop/DESIGN.md, "Running it"): macOS names an app -- in the Dock, Cmd+Tab
 // and the menu bar -- and draws its icon from the bundle it runs from, which for `electron .` is Electron's own. So this
 // makes out/Galaxia.app: Electron's app (cloned, nearly no disk), named Galaxia with its own id and icon (icon.icns, drawn by
-// application_layer/server/art/logo.py), its code this folder (Contents/Resources/app, a link to it, so it runs this checkout's dist/ as
+// frontend/packages/ui/art/logo.py), its code this folder (Contents/Resources/app, a link to it, so it runs this checkout's dist/ as
 // built: a pull wants only `pnpm start` again), signed for this Mac alone (ad hoc). Made again when Electron, the icon,
 // this folder or this script changes. Then it runs the app, its arguments passed on (--home DIR, --port N), as
 // Electron's own command does. Elsewhere, `electron .` as it was.

@@ -7,14 +7,14 @@ where it is used:
   src/app/Chrome.tsx); it brings its own sky, so it is the same on the light and dark themes, and a frame in the robots'
   colours round it, so it stands apart from a bar as dark as it;
 - frontend/compositor/index.html, between <!--FAVICON--> and <!--/FAVICON-->: the same, framed, as the page's icon;
-- application_layer/server/icons/galaxia.svg: that icon, as a file;
+- frontend/compositor/public/icons/galaxia.svg: that icon, as a file;
 - the app's icon, the sky the icon itself (no frame: the Dock's own edge is its), as pictures (PNG, drawn by a headless Chrome: $CHROME, else where it is
-  installed): application_layer/server/icons/, what the page's manifest names -- the icon a browser installs the page as an app
+  installed): frontend/compositor/public/icons/, what the page's manifest names -- the icon a browser installs the page as an app
   with, as Chrome's "Install" does, and puts in the Dock or the task bar -- and frontend/desktop/icon.png, the desktop app's
   in the Dock, drawn as a macOS app's icon is (its rounded square inset, a shadow under it), with frontend/desktop/icon.icns,
   the same as its bundle's icon file (made by macOS's iconutil).
 
-    python3 application_layer/server/art/logo.py
+    python3 frontend/packages/ui/art/logo.py
 """
 
 import math
@@ -31,11 +31,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "avatars"))
 from kit import CREAM, P, face, shine  # noqa: E402
 
-ROOT = os.path.join(HERE, "..", "..", "..")
+ROOT = os.path.join(HERE, "..", "..", "..", "..")
 PAGE = os.path.join(ROOT, "frontend", "compositor", "index.html")
 MARK = os.path.join(ROOT, "frontend", "compositor", "src", "app", "logo.ts")
-ICON = os.path.join(ROOT, "application_layer", "server", "icons", "galaxia.svg")
-ICONS = os.path.join(ROOT, "application_layer", "server", "icons")
+ICON = os.path.join(ROOT, "frontend", "compositor", "public", "icons", "galaxia.svg")
+ICONS = os.path.join(ROOT, "frontend", "compositor", "public", "icons")
 DESKTOP_ICON = os.path.join(ROOT, "frontend", "desktop", "icon.png")
 DESKTOP_ICNS = os.path.join(ROOT, "frontend", "desktop", "icon.icns")
 

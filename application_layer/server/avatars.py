@@ -1,9 +1,10 @@
 """Each actor's avatar: a small picture of its own beside it in the page's list, so color alone tells
-the actors apart. The pictures are the SVGs in application_layer/server/avatars/<kind>/<name>.svg (drawn by
-application_layer/server/art/avatars/draw.py, or put there by hand: the README there), each in one hue, which its root
+the actors apart. The pictures are the SVGs in @galaxia/ui's avatars/<kind>/<name>.svg (frontend/packages/ui/avatars:
+drawn by its art/avatars/draw.py, or put there by hand: the README there), which the page's build puts beside the page
+(DIR: static/avatars/, frontend/compositor/vite.config.ts's besideThePage), each in one hue, which its root
 names (`data-hue`), as it does how the character moves while its actor works (`data-motion`: the
 Chat view's, the page's `.buddy`). What each can say before its actor's first message is in a file beside
-them, hello.toml (`LINES`), read again whenever it changes. Which actor has which is kept in the application's own database
+them, hello.toml (`LINES`), read again whenever it changes (the build's copy: changed in the source, built again). Which actor has which is kept in the application's own database
 (<home>/galaxia.db, store.py: next to hiding.py's tables), so every platform on this home shows the same. Table
 `avatars`, one row per actor given one:
 
@@ -38,9 +39,9 @@ from typing import Dict, List, Optional, Tuple
 
 from galaxia.agents.model.agent import COORDINATOR
 
-from . import store
+from . import page_build, store
 
-DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatars")
+DIR = os.path.join(page_build.STATIC, "avatars")    # the pictures, as the page's build puts them beside the page
 CLOSED = "closed"                        # data.CLOSED: an actor whose hue another may take
 NAME = re.compile(r"^[a-z0-9_-]+/[a-z0-9_-]+$")
 HUE = re.compile(rb'data-hue="([^"]+)"')

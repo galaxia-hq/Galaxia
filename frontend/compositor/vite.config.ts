@@ -1,6 +1,9 @@
 // The platform's front end (application_layer/server/DESIGN.md). Its build goes to application_layer/server/static/, which the server serves
-// and the Python package ships; `vite` alone serves it in development, the platform's own routes passed through to
-// the platform at GALAXIA_PLATFORM_URL (default: the one ag runs, http://127.0.0.1:4200).
+// and the Python package ships -- with what the platform serves beside the page (besideThePage, and public/: the icons
+// and the PWA manifest); `vite` alone serves it in development, the platform's own routes passed through to the
+// platform at GALAXIA_PLATFORM_URL (default: the one ag runs, http://127.0.0.1:4200).
+import fs from "node:fs";
+import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { runnerImport } from "vite";
 import { defineConfig, type Plugin } from "vitest/config";
@@ -18,6 +21,33 @@ const vendorInDev: Plugin = {
       VENDOR.map((f) => `<script src="/vendor/${f}"></script>`).join("\n") +
         '\n<link rel="stylesheet" href="/vendor/xterm.css">',
     ),
+};
+
+/** What the platform serves beside the page, put in its build (DESIGN.md, step 15, section 3: the page's assets are the
+ * front end's): the vendored scripts (@galaxia/vendor: those index.html has inside it where it says <!--VENDOR-->,
+ * which /vendor/<name> serves too, each with its licence) into vendor/, and the avatars' pictures and what they say
+ * (@galaxia/ui's avatars/: each <kind>/<name>.svg, and hello.toml) into avatars/ -- the platform's avatars.py gives
+ * its actors those found there, and serves them at /avatars/<kind>/<name>.svg. (The icons and the PWA manifest are
+ * public/'s, which Vite copies as they are.) */
+const PACKAGES = path.resolve(import.meta.dirname, "../packages");
+const besideThePage: Plugin = {
+  name: "galaxia-beside-the-page",
+  apply: "build",
+  generateBundle() {
+    const put = (fileName: string, file: string) =>
+      this.emitFile({ type: "asset", fileName, source: fs.readFileSync(file) });
+    const vendor = path.join(PACKAGES, "vendor");
+    for (const f of fs.readdirSync(vendor).sort())
+      if (f !== "package.json" && fs.statSync(path.join(vendor, f)).isFile()) put(`vendor/${f}`, path.join(vendor, f));
+    const avatars = path.join(PACKAGES, "ui", "avatars");
+    put("avatars/hello.toml", path.join(avatars, "hello.toml"));
+    for (const kind of fs.readdirSync(avatars).sort()) {
+      const folder = path.join(avatars, kind);
+      if (!fs.statSync(folder).isDirectory()) continue;
+      for (const f of fs.readdirSync(folder).sort())
+        if (f.endsWith(".svg")) put(`avatars/${kind}/${f}`, path.join(folder, f));
+    }
+  },
 };
 
 /** KaTeX's styles (@galaxia/ui's katex.ts) naming its fonts as woff2 only: every browser the page runs in reads woff2, so the
@@ -53,7 +83,7 @@ const chromeInHtml: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), vendorInDev, katexWoff2, chromeInHtml],
+  plugins: [react(), vendorInDev, besideThePage, katexWoff2, chromeInHtml],
   build: { outDir: "../../application_layer/server/static", emptyOutDir: true },
   server: {
     host: "127.0.0.1", // as the platform's own address

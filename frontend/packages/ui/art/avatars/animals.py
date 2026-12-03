@@ -303,7 +303,7 @@ def jellyfish(p):
 SINGLE = [red_panda, octopus, goldfish, shiba, hamster, koi, chick, pufferfish, mejiro, frog, turtle, whale,
           seal, penguin, shark, mochi_usagi, axolotl, capybara, bear, deer, tanuki, enaga, panda, koala]
 # How each moves while its actor works, in the platform's Chat view: a move, then an effect round it if
-# any (application_layer/server/avatars/README.md names them all).
+# any (frontend/packages/ui/avatars/README.md names them all).
 MOTIONS = {
     "red-panda": "hop", "octopus": "float bubbles", "goldfish": "swim bubbles", "shiba": "wag", "hamster": "patter",
     "koi": "swim ripple", "chick": "peck", "pufferfish": "puff bubbles", "mejiro": "hop notes", "frog": "hop ripple",

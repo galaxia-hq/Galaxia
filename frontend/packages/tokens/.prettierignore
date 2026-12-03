@@ -1,5 +1,5 @@
 node_modules/
 # the theme's lines as the page's base.css had them: its values as they were written, which a panel is handed as text
 theme.css
-# the mark of an actor at work, as application_layer/server/art/working.py writes it
+# the mark of an actor at work, as frontend/packages/ui/art/working.py writes it
 working.css

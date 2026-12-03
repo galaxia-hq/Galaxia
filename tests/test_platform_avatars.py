@@ -168,8 +168,8 @@ class AvatarsTest(AvatarsBase):
         avatars.DIR = self.saved[1]
         pool = avatars.pictures()
         page = page_source.text() + page_source.text(page_source.CHAT)       # the page's, and every agent pane's
-        with open(os.path.join(avatars.DIR, "README.md"), encoding="utf-8") as fh:
-            readme = fh.read()
+        with open(os.path.join(ROOT, "frontend", "packages", "ui", "avatars", "README.md"), encoding="utf-8") as fh:
+            readme = fh.read()                                               # (the pictures' source's: @galaxia/ui's)
         moves = set(re.findall(r"^\.m-([a-z-]+) \{ --m: b-\1;", page, re.M))
         effects = set(re.findall(r"\.buddy\.f-([a-z-]+)[ :]", page))
         listed = lambda kind: set(re.findall(r"`([a-z]+)`", re.search(rf"^- {kind}: (.*?)(?:^- |\n\n)", readme, re.M | re.S).group(1)))

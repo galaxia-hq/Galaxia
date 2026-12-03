@@ -279,7 +279,7 @@ You can keep `out/Galaxia.app` in the Dock. Opened from there, it runs `dist/` a
 `out/AGUI.app`, `io.github.ucbepic.agui` -- actor-gatherer's app's name and id too: macOS took them for one app. A
 checkout from before keeps that bundle in `out/`, unused: taken out of the Dock and deleted, the new one kept there
 instead. Its profile is the same, `<home>/desktop/`.) The icons are drawn by
-`application_layer/server/art/logo.py`. This is not the shipped app (step 5).
+`frontend/packages/ui/art/logo.py`. This is not the shipped app (step 5).
 
 ## Steps
 

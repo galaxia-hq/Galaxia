@@ -86,12 +86,12 @@ where = [".", "application_layer/interface", "application_layer/sdk"]
 # (ag and galaxia by name: "ag*" would take more than ag)
 include = ["ag", "ag.*", "galaxia", "galaxia.*", "application_layer*",
            "galaxia_interface*", "galaxia_app*"]
-# not shipped: the scripts that draw the platform's avatars and icons (art/), the sources a bundled page is built from
+# not shipped: the sources a bundled page is built from
 # (src/: the shared file editor's), and the interface's and the library's folders as packages of application_layer's
 # (they are `galaxia_interface` and `galaxia_app`). Galaxia comes with no app but its first party ones -- apps/, no
 # package: setup.py's build copies it into the wheel's application_layer/installer/apps/ (MANIFEST.in puts it in an
 # sdist) -- and a home installs those it starts with from git (application_layer/installer/index.toml)
-exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.src", "*.src.*",
+exclude = ["*.src", "*.src.*",
            "application_layer.interface", "application_layer.interface.*", "application_layer.sdk",
            "application_layer.sdk.*"]
 
@@ -103,7 +103,7 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 "galaxia.core.log" = ["*.json"]
 "galaxia.agents.execution.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/service/coordinator.md) (AgentAPI as data is the contracts':
-# galaxia/agents/protocols/agent_api.json, read at run time by api/declared.py); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: build.mjs), its actors' avatars and what they say, and its icons as an app
+# galaxia/agents/protocols/agent_api.json, read at run time by api/declared.py); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: build.mjs), with what the build puts beside the page -- the vendored scripts, its actors' avatars and what they say, its icons as an app and its manifest
 # the interface as data: the definition, the capabilities, the manifest's JSON Schema, and the test vectors
 galaxia_interface = ["data/*.json", "vectors/*.json"]
 "galaxia.agents.service" = ["coordinator.md"]
@@ -117,5 +117,5 @@ galaxia_interface = ["data/*.json", "vectors/*.json"]
 # and the recorded sessions its homes are built from
 "application_layer.testing" = ["README.md", "e2e/*.ts", "e2e/package.json", "lint_panels.mjs",
                                "fixtures/harnesses/*/*/conversation.json"]
-"application_layer.server" = ["static/*", "static/assets/*", "panel_kit/*", "vendor/*", "examples/*.js", "avatars/*/*.svg",
-                                 "avatars/hello.toml", "icons/*.png"]
+"application_layer.server" = ["static/*", "static/assets/*", "static/vendor/*", "static/icons/*",
+                                 "static/avatars/hello.toml", "static/avatars/*/*.svg", "panel_kit/*"]

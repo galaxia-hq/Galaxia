@@ -13,14 +13,14 @@ It moves itself: an SVG animation (SMIL) in the picture, not a turn the page giv
 it. A browser draws every copy of one picture from one document, so all of them go round in step: on the page, in a
 panel and across panels (their frames on 127.0.0.1's ports, one site to it).
 
-    python3 application_layer/server/art/working.py
+    python3 frontend/packages/ui/art/working.py
 """
 
 import os
 from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SHEET = os.path.join(HERE, "..", "..", "..", "frontend", "packages", "tokens", "working.css")
+SHEET = os.path.join(HERE, "..", "..", "tokens", "working.css")
 
 PINK, SKY, TEAL = "#f472b6", "#38bdf8", "#14b8a6"  # the robots' colours (avatars/kit.py's main shades)
 SILVER, SILVER_EDGE, SILVER_LIGHT = "#e2e8f0", "#64748b", "#ffffff"  # the sun: light grey, a slate edge, a white glint
@@ -87,7 +87,7 @@ def uri(svg):
 def sheet():
     return f"""/* AN ACTOR AT WORK, Galaxia's mark for it: three meteors in the robots' colours (pink, sky, teal)
    orbiting a small silver sun, each on an orbit of its own, the nearest fastest, each with a tail of where it just
-   was; no yellow (a waiting actor's). Written by application_layer/server/art/working.py (draw it there, not here).
+   was; no yellow (a waiting actor's). Written by frontend/packages/ui/art/working.py (draw it there, not here).
    Where an actor is at work, each place draws var(--orbit) in a box 1em square, and var(--orbit-still) instead under
    reduced motion. It moves itself (an animation in the picture), so every copy, on the page and in its panels, goes
    round in step. */

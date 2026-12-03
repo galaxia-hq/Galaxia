@@ -48,7 +48,7 @@ const NODE_ONLY = Object.keys(globals.node).filter(
 
 export default tseslint.config(
   // (the page's types.gen.ts: generated from the server's schema by its scripts/gen-types.mjs, over max-lines by far;
-  // what is built; and what is no package of the workspace's)
+  // what is built; the vendored scripts, as their authors built them; and what is no package of the workspace's)
   {
     ignores: [
       "**/node_modules/",
@@ -60,6 +60,7 @@ export default tseslint.config(
       "apps/*/backend/dist/",
       `${PAGE}/src/core/model/schema.gen.ts`,
       "frontend/packages/ui/src/home/types.gen.ts",
+      "frontend/packages/vendor/",
       "{ag,tests/context,agent_layer,application_layer,galaxia,tests}/",
     ],
   },

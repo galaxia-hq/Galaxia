@@ -46,7 +46,7 @@ STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.
 BUILD = page_build.COMMAND
 ASSET_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".map": "application/json",
                ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2"}
-_VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
+_VENDOR_DIR = os.path.join(STATIC, "vendor")       # (@galaxia/vendor, frontend/packages/vendor: the build puts them there)
 VENDOR = [os.path.join(_VENDOR_DIR, n) for n in ("marked.min.js", "purify.min.js")]
 TERMINAL = [os.path.join(_VENDOR_DIR, n) for n in ("xterm.js", "addon-fit.js", "addon-webgl.js", "xterm.css")]
 _VENDOR_FILES = {"/vendor/" + os.path.basename(p): p for p in VENDOR + TERMINAL}

@@ -40,7 +40,8 @@ import inside a function counts as much as one at the top.
                           Galaxia but itself; galaxia/core/services, the declared services, pools and jobs: of Galaxia
                           only core and the utilities
     the top level         holds no Python package of Galaxia's but ag, galaxia, application_layer, tests and tests/context
-                          (ag's), and agent_layer's one script: what is added goes into one of them (Galaxia comes
+                          (ag's), and agent_layer's one script, and Python scripts of apps/ and frontend/ (@galaxia/ui's
+                          drawing scripts, run by hand): what is added goes into one of them (Galaxia comes
                           with no app: each is a repository of its own)
 
 Each rule has a list of the imports still allowed while the code moves (DESIGN.md, "Plan"). An entry is a known
@@ -113,7 +114,8 @@ ROUTES_STILL_USE = set()
 # core, the supervisor), the tests: Galaxia's and ag's (tests/context, its CI job of their own); and agent_layer/, which
 # holds one script: the edit guard's old path, which agents launched before step 19b run by it.
 TOP_LEVEL = {"galaxia", "application_layer", "tests", "tests/context",
-             "apps"}            # the shipped apps: File activity's context source is Python (step 20)
+             "apps",            # the shipped apps: File activity's context source is Python (step 20)
+             "frontend"}        # @galaxia/ui's drawing scripts (art/: the avatars, the mark), a developer's, run by hand
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
 

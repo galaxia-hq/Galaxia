@@ -1,10 +1,10 @@
-"""draw.py: writes the platform's actor avatars, application_layer/server/avatars/<kind>/<name>.svg, from the
+"""draw.py: writes the platform's actor avatars, frontend/packages/ui/avatars/<kind>/<name>.svg, from the
 characters drawn here -- animals.py, food.py, charms.py and people.py (most in a hue of their own, a few in
 every hue), and roles.py's, the pictures of actors with a role -- and, with --preview, a page showing them all.
 
-    python3 application_layer/server/art/avatars/draw.py [--preview PATH]
+    python3 frontend/packages/ui/art/avatars/draw.py [--preview PATH]
 
-It writes only its own files: an SVG put in application_layer/server/avatars by hand is left as it is (see the
+It writes only its own files: an SVG put in frontend/packages/ui/avatars by hand is left as it is (see the
 README there). To add a character, write a function in the kind's module, list it in its ICONS and say
 how it moves while its actor works in its MOTIONS."""
 
