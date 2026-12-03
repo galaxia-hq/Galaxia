@@ -2,10 +2,11 @@
 # by name (`workspace:*`). frontend/compositor is the page; frontend/desktop the Electron app; frontend/packages/* what
 # they, the apps' panels and apps' backends in TypeScript are built on (ui, tokens, protocol, kit, app); apps/chat/panel,
 # apps/settings/panel, apps/monitor/panel, apps/notifications/panel, apps/groups/panel, apps/launcher/panel,
-# apps/sidebar/panel and apps/chat/backend the panels (Chat's, Settings', the Monitor's, Notifications', Groups', the
-# Launcher's, the Sidebar's) and the TypeScript backend (Chat's) of apps Galaxia ships (apps/), built with the page
-# (build.mjs); tests/apps/memo the test app of the backends' SDK (@galaxia/app). The package.json beside this holds
-# the tools they share and the scripts CI runs.
+# apps/sidebar/panel, apps/chat/backend and apps/monitor/backend the panels (Chat's, Settings', the Monitor's,
+# Notifications', Groups', the Launcher's, the Sidebar's) and the TypeScript backends (Chat's, the Monitor's) of apps
+# Galaxia ships (apps/), built with the page (build.mjs); tests/apps/memo the test app of the backends' SDK
+# (@galaxia/app); frontend/packages/turns an agent's turns made of its events, which Chat's and the Monitor's backends
+# use. The package.json beside this holds the tools they share and the scripts CI runs.
 packages:
   - frontend/compositor
   - frontend/desktop
@@ -14,6 +15,7 @@ packages:
   - apps/settings/panel
   - apps/launcher/panel
   - apps/chat/backend
+  - apps/monitor/backend
   - apps/monitor/panel
   - apps/notifications/panel
   - apps/groups/panel

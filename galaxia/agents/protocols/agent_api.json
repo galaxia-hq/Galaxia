@@ -7265,7 +7265,7 @@
   "values": "galaxia.agents.model.plain",
   "typescript": [
    {
-    "file": "../../../apps/chat/backend/src/view/agent_api.gen.ts",
+    "file": "../../../frontend/packages/turns/src/agent_api.gen.ts",
     "client": false
    }
   ]

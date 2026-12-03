@@ -1242,14 +1242,6 @@
       "stream": false,
       "doc": "the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps)"
     },
-    "home.monitor": {
-      "where": "both",
-      "params": {"actors": "array"},
-      "returns": "object",
-      "capability": "home",
-      "stream": false,
-      "doc": "what each actor named is doing and its latest turn (the Monitor's cards) -- `actors` [[group, channel, cwd?], ...], 120 at most -> {actors: [{gatherer, channel, turns, at, asked, more, said, now, work, steps, calls, files}]}, in their order: {turns: 0} before its first message, {error} where it could not be read"
-    },
     "home.seen": {
       "where": "both",
       "params": {"seen": "array"},

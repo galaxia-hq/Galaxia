@@ -1,10 +1,14 @@
-# Dies with the Python server: its own internals (tests/platform_conformance/sorted.py; DESIGN.md, "Step 15", 6.2).
-"""The Monitor's cards of every actor (application_layer/server/monitor.py): each actor's latest turn made small for its
-card -- what it was asked, what it is doing now, its newest calls, what it said last, how many files it worked on of
-each kind -- read for several actors at once (the system tier's home.monitor: tests/test_galaxia_shell.py)."""
+"""The Monitor's cards of every actor (apps/monitor/backend: cards.ts's `card`, the platform's monitor.py until step
+15): each actor's latest turn made small for its card -- what it was asked, what it is doing now, its newest calls, what
+it said last, how many files it worked on of each kind -- of recorded turns: the agent layer's pages of them (events.py,
+as AgentAPI's `events` answers), the turn's files and commands as @galaxia/turns makes them (tests/chat_backend.py: its
+driver), then the card as the Monitor's backend makes it, in Node. (The route, its refusals and several actors at once:
+the backend's own cards.test.ts.)"""
 import json
 import os
+import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,11 +16,28 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.core import home as platform_home  # noqa: E402
-from application_layer.server import monitor  # noqa: E402
 import chat_backend  # noqa: E402
 from test_platform_files import asked, call, result, said, thought  # noqa: E402
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CARDS = os.path.join(ROOT, "apps", "monitor", "backend", "src", "cards.ts")
+SAID_CHARS = 600                                         # (cards.ts's)
 
+
+def card(gatherer: str, channel: str, cwd: str = "") -> dict:
+    """The actor's card, as the Monitor's backend makes it of what @galaxia/turns read of its latest turn."""
+    got = chat_backend.files(gatherer, channel, None, cwd)
+    done = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e",
+                           f"import {{ card }} from {json.dumps(CARDS)}; let s = ''; process.stdin.on('data', (d) => "
+                           "(s += d)); process.stdin.on('end', () => console.log(JSON.stringify(card(JSON.parse(s)))));"],
+                          input=json.dumps(got), capture_output=True, text=True, timeout=60,
+                          cwd=os.path.dirname(os.path.dirname(CARDS)))
+    if done.returncode:
+        raise RuntimeError(done.stderr)
+    return json.loads(done.stdout)
+
+
+@unittest.skipUnless(shutil.which("node"), "no Node on PATH")
 class MonitorTest(unittest.TestCase):
     """Gatherer `g` of the test's own: c1 at work in its second turn, c2 done."""
 
@@ -25,7 +46,6 @@ class MonitorTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.saved = platform_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(setattr, platform_home, "HOME", self.saved)
-        self.host = chat_backend.Host()                  # (a turn's files: Chat's backend's, its pages read here)
         os.makedirs(os.path.join(platform_home.HOME, "groups"))
         open(os.path.join(platform_home.HOME, "groups", "g.toml"), "w").close()
         self.db = os.path.join(platform_home.HOME, "log.db")
@@ -56,7 +76,7 @@ class MonitorTest(unittest.TestCase):
         conn.close()
 
     def test_an_actor_at_work(self):
-        got = monitor.actor(self.host, "g", "c1", "/w")
+        got = card("g", "c1", "/w")
         self.assertEqual((got["turns"], got["asked"], got["more"]), (2, "make g return 3", 0))
         self.assertEqual(got["now"], {"kind": "call", "text": "Run the tests again"})
         self.assertEqual(got["said"], "A test fails; fixing it.")          # the last it said in this turn
@@ -70,18 +90,13 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(got["work"]["doing"], "test")
 
     def test_an_actor_done_and_one_with_nothing_yet(self):
-        got = monitor.actor(self.host, "g", "c2")
+        got = card("g", "c2")
         self.assertIsNone(got["now"])
+        self.assertEqual(got["asked"], "hello")
         self.assertTrue(got["said"].startswith("Hi! word") and got["said"].endswith("…"))
-        self.assertLessEqual(len(got["said"]), monitor.SAID_CHARS + 1)
+        self.assertLessEqual(len(got["said"]), SAID_CHARS + 1)
         self.assertEqual((got["steps"], got["calls"], got["files"]), ([], 0, {}))
-        self.assertEqual(monitor.actor(self.host, "g", "nobody"), {"turns": 0})
-
-    def test_several_at_once_each_named(self):
-        got = monitor.actors(self.host, [("g", "c1", "/w"), ("g", "c2", ""), ("g", "nobody", "")])
-        self.assertEqual([(a["gatherer"], a["channel"]) for a in got], [("g", "c1"), ("g", "c2"), ("g", "nobody")])
-        self.assertEqual(got[1]["asked"], "hello")
-        self.assertEqual(got[2]["turns"], 0)
+        self.assertEqual(card("g", "nobody"), {"turns": 0})
 
 
 if __name__ == "__main__":

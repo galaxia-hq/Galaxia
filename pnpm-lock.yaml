@@ -213,6 +213,9 @@ importers:
       '@galaxia/app':
         specifier: workspace:*
         version: link:../../../frontend/packages/app
+      '@galaxia/turns':
+        specifier: workspace:*
+        version: link:../../../frontend/packages/turns
     devDependencies:
       '@types/node':
         specifier: ^22.20.5
@@ -424,6 +427,28 @@ importers:
       vitest:
         specifier: ~5.0.5
         version: 5.0.5(@types/node@22.20.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@22.20.5)(jiti@2.7.0)(yaml@2.9.1))
+
+  apps/monitor/backend:
+    dependencies:
+      '@galaxia/app':
+        specifier: workspace:*
+        version: link:../../../frontend/packages/app
+      '@galaxia/turns':
+        specifier: workspace:*
+        version: link:../../../frontend/packages/turns
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
+      prettier:
+        specifier: ^3.9.10
+        version: 3.9.10
+      rolldown:
+        specifier: 1.2.16
+        version: 1.2.16
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
 
   apps/monitor/panel:
     dependencies:
@@ -822,6 +847,18 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
+  frontend/packages/turns:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
+      prettier:
+        specifier: ^3.9.10
+        version: 3.9.10
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
   frontend/packages/ui:
     dependencies:
       katex:
@@ -867,6 +904,8 @@ importers:
       vitest:
         specifier: ~5.0.5
         version: 5.0.5(@types/node@22.20.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@22.20.5)(jiti@2.7.0)(yaml@2.9.1))
+
+  frontend/packages/vendor: {}
 
   tests/apps/memo:
     dependencies:

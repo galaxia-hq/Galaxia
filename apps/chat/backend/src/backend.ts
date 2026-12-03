@@ -1,6 +1,7 @@
 // Chat's backend (DESIGN.md "Apps: plan" G.2): what only Chat keeps, moved into it from the server -- the History view's
 // records (records.ts; extracts.py's), the reader's own chat views (views.ts; galaxia_home.py's) and, step 11b, Chat's
-// view of each agent it shows (view/: made from the agent's events, kept from a cursor); and, step 19b, the History
+// view of each agent it shows (@galaxia/turns, Chat's view/ until step 15: made from the agent's events, kept from a
+// cursor); and, step 19b, the History
 // view's layout of a group's history (history/: of the agent layer's general reads, kept nowhere) -- kept in Chat's
 // own data folder, <home>/apps/chat/data/ (records/, views/, chats/). `setup(galaxia)` registers what it answers on the
 // `galaxia` object (connect()'s, in main.ts, or a test's FakeGalaxia's): its panel's requests, each a route, none
@@ -13,8 +14,8 @@
 //   GET    views                 the reader's views, by name                      Chat's host: ownViews
 //   GET    views/<name>          one's script (text/javascript), 404 for none     loadOwnView (galaxia.url's, a
 //                                                                                 <script src>)
-//   GET    chat/<agent>?group=G[&from=a&to=b]   its view (view/chat.ts): of its turns a to b, else the latest
-//   GET    chat/<agent>/files?group=G[&turn=n][&cwd=D]   a turn's files and commands (view/files.ts), its paths
+//   GET    chat/<agent>?group=G[&from=a&to=b]   its view (@galaxia/turns/chat): of its turns a to b, else the latest
+//   GET    chat/<agent>/files?group=G[&turn=n][&cwd=D]   a turn's files and commands (@galaxia/turns/files), its paths
 //                                               read from D: {turns, turn, files, commands, home, turns_from, ...}
 //   GET    chat/<agent>/changes?group=G&path=P&since=S[&cwd=D]   its calls that changed the file P since S
 //                                               (seconds): {path, changes, home} (the platform's docs.changes)
@@ -37,14 +38,14 @@ import { system } from "@galaxia/app/system";
 import * as history from "./history/history.ts";
 import { Records, type RecordsOptions } from "./records.ts";
 import { Views } from "./views.ts";
-import { Chats, type ChatsOptions } from "./view/keep.ts";
+import { Chats, type ChatsOptions } from "@galaxia/turns/keep";
 
 /** The data folder's folders: the records', the views'. */
 export const RECORDS = "records";
 export const VIEWS = "views";
 
 /** What a test changes: the records' owner, how a process is known to run, the clock (records.ts); how long an agent's
- * view is followed unasked, how soon what is kept is written (view/keep.ts). */
+ * view is followed unasked, how soon what is kept is written (@galaxia/turns/keep). */
 export type ChatOptions = RecordsOptions & { chats?: ChatsOptions; warm?: boolean };
 
 /** The agents' views kept by the backend set up last (a test's, to close). */

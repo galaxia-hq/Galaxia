@@ -65,9 +65,10 @@ def serve_at(port: int, merged: bool = False) -> None:
     first, with a second group (merge_lab)."""
     # the agents it starts: the stub in every harness's place (galaxia/agents/execution/harnesses/stub/), nothing real run
     os.environ.setdefault("GALAXIA_STUB_HARNESS", "1")
-    from node_apps import CHAT_BACKEND, MEMO, built
+    from node_apps import CHAT_BACKEND, MEMO, MONITOR_BACKEND, built
     built(MEMO)                                     # (its backend one built file, as a TypeScript app's is)
     built(CHAT_BACKEND)                             # and Chat's, Galaxia's own (apps/chat), for a platform that has it
+    built(MONITOR_BACKEND)                          # and the Monitor's (apps/monitor: its cards)
     served.serve(port, TEST_APPS, before=merge_lab if merged else None)
 
 

@@ -755,13 +755,6 @@ class SystemHome(parts.Part):
         fit closes the stream and opens it again: the home whole (capability `home`)"""
         return self._call("home.watch", {"topics": topics})
 
-    def monitor(self, actors: List[Any]) -> Dict[str, Any]:
-        """what each actor named is doing and its latest turn (the Monitor's cards) -- `actors` [[group, channel,
-        cwd?], ...], 120 at most -> {actors: [{gatherer, channel, turns, at, asked, more, said, now, work, steps,
-        calls, files}]}, in their order: {turns: 0} before its first message, {error} where it could not be read
-        (capability `home`)"""
-        return self._call("home.monitor", {"actors": actors})
-
     def seen(self, seen: List[Any]) -> Dict[str, Any]:
         """items of the home the user looked at -- `seen` [[group, item, last], ...], `item` an actor's channel or
         "app:<instance id>", `last` when what was seen happened -> every one seen ({group: {item: last}}): what an

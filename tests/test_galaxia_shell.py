@@ -4,7 +4,7 @@ place of the page's routes, and what the compositor reads the home through. As d
 its own system capability, a first party app's alone, the page's own (`layout`, the look, the computer's notifications)
 the panel's to make; checked by the one check; answered by FakeGalaxia (the Python one: the kit's and @galaxia/app's
 have their own tests). Through a real platform on a test home, as a first party panel makes them: the home read and
-followed (its open instances among it, by topic), the apps listed, the monitor, what was seen; the home arranged
+followed (its open instances among it, by topic), the apps listed, what was seen; the home arranged
 (actors started and saved, groups, folders, tasks, apps opened, named, closed) as the page's routes arrange it; an
 instance's word followed and a handler handed to its panel; a notification dismissed. The page's own calls (`where`
 "panel") are the compositor's: frontend/compositor's tests."""
@@ -294,9 +294,8 @@ class PlatformTest(HomeBase):
         #                                                 own, shipped, apart)
         self.assertEqual(set(listed) >= {"tasks", "now", "attached", "broken"}, True)
         self.assertEqual(self.value("apps.list")["instances"], [])                   # no group: none of a group's
-        got = self.value("home.monitor", {"actors": [["g", "c1"], ["g", "c2", None]]})["actors"]
-        self.assertEqual([a["channel"] for a in got], ["c1", "c2"])
-        self.assertEqual(self.error("home.monitor", {"actors": [["g"]]})["error"], "invalid")
+        self.assertEqual(self.error("home.monitor", {"actors": [["g", "c1"]]})["error"], "not_found")   # (the
+        #                                                 Monitor's backend's own since step 15: apps/monitor/backend)
         self.assertEqual(self.value("home.seen", {"seen": [["g", "c1", 5.0]]})["g"]["c1"], 5.0)
         self.assertEqual(self.error("home.seen", {"seen": [["g", "c1"]]})["error"], "invalid")
 

@@ -40,7 +40,7 @@ class CommandsTest(unittest.TestCase):
 
     def test_a_quoted_heredoc_marker_with_a_digit_after_it_stands_as_its_word(self):
         """`<<'EOF'1` is read `<< \\x0001`: no heredoc's body is the 1st, nor is `\\x000²` a number -- the word stands, as
-        Chat's port reads it (apps/chat/backend/src/view/shell.ts; the same cases in work.test.ts)."""
+        Chat's port reads it (frontend/packages/turns/src/shell.ts; the same cases in work.test.ts)."""
         from galaxia.utils.files import shell
         self.assertEqual(shell.simple_commands("cat <<'EOF'1 > f\nx\nEOF"), [(["cat"], [("<<", "\x0001"), (">", "f")])])
         self.assertEqual(shell.simple_commands("cat <<'EOF'²\nx\nEOF"), [(["cat"], [("<<", "\x000²")])])

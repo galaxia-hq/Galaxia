@@ -1,7 +1,7 @@
 """Checks over the views Chat is drawn from, in the order a run made them (application_layer/server/CHAT_VIEW.md): what a person
 would see as a glitch -- a blink, a message twice, a turn jumping -- found by a test instead.
 
-A view, as these read it (the shape Chat's view has: its backend's, apps/chat/backend/src/view):
+A view, as these read it (the shape Chat's view has: its backend's, frontend/packages/turns/src):
 
     {"turns": [{"n", "text", "cid"?, "began"?}, ...],      the conversation's turns, in order
      "opening": {"text", "cid"?, "began"} or None,          a turn sent, not yet stored

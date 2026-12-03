@@ -1,7 +1,7 @@
 // THE MONITOR'S VIEW-MODEL (every actor, full screen): every actor of the groups not hidden, a column for each group of
 // the list that has any -- those wanting the reader first, then those at work, then those at rest (MON_ORDER), Closed
 // last -- and in each, a card for each actor; Saved's under a heading for each folder. What a card shows of its actor's
-// turn is read (home.monitor: monitor.py's) for the cards in sight (app.ts's): `got`, by key. Each card has a signature
+// turn is read (its backend's `cards`: backend/src/cards.ts) for the cards in sight (app.ts's): `got`, by key. Each card has a signature
 // of all it shows, so the view draws it again only when that changes (Monitor.tsx).
 import { plural } from "@galaxia/ui/format";
 import {

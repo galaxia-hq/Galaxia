@@ -1,4 +1,4 @@
-"""Chat's Files view (Chat's backend's: apps/chat/backend/src/view/files.ts, of the calls' readings, readings.py): a
+"""Chat's Files view (Chat's backend's: frontend/packages/turns/src/files.ts, of the calls' readings, readings.py): a
 turn's files, each with the lines the agent saw -- by Read, or by a shell command that only prints part of a file --
 and its edits in place among them, by an edit tool or by a shell command whose change can be read from it; what git
 did as calls ran (readings.py's `git`); and harness_kit's reading of a shell command, which those are made of."""
@@ -122,7 +122,7 @@ EOF"""
 
 
 class CallKindTest(unittest.TestCase):
-    """What Chat's backend reads the kind of work a call does from (apps/chat/backend/src/view/work.ts: its work.test.ts
+    """What Chat's backend reads the kind of work a call does from (frontend/packages/turns/src/work.ts: its work.test.ts
     holds the kinds to these): each harness's rules' `action` and view's `shape` of its tools -- and for a shell
     command, its command and the part's `writes`."""
 

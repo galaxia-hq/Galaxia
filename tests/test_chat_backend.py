@@ -1,4 +1,4 @@
-"""Chat's backend's view (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan") is the same however it was kept:
+"""Chat's backend's view (frontend/packages/turns/src: DESIGN.md "Step 11b: the plan") is the same however it was kept:
 read on from its cursor, read first (its earlier turns by their messages alone), read back from what it wrote, what is
 kept moved on every turn -- each the same as the view read fresh from the session's start (by a backend of its own:
 tests/chat_backend.py), at every moment of every recorded run (tests/chat_runs, tests/esc_runs) -- in time, a source

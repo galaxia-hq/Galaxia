@@ -1,7 +1,7 @@
 // THE MONITOR'S PANEL at work: every actor of the groups not hidden, a column for each group of the list that has any,
 // Saved and Closed folded to a strip until opened (each column's fold kept in this browser) -- and in each, a card for
 // each actor (Monitor.tsx, from model.ts's model). It reaches the platform through its `galaxia` alone: the home
-// followed (home.ts: home.watch), each card's turn read with home.monitor -- for the cards in sight, again when the
+// followed (home.ts: home.watch), each card's turn read of its backend (`cards`) -- for the cards in sight, again when the
 // actor changes (sigOf), at most every GAP ms -- what the page shows (layout.watch: the cards open marked), the look
 // (ui.theme: its colours, and how an actor at work is drawn). A card pressed: the overlay closed (ui.close) and its
 // actor shown as a click on its row shows it (layout.show, the keys held), what could not be done said (notify.say).
@@ -201,7 +201,7 @@ export class MonitorApp {
     this.busy = true;
     this.last = performance.now();
     try {
-      const got = (await this.galaxia.system.home.monitor(batch.map((b) => b.ask))) as { actors?: MonData[] };
+      const got = (await this.galaxia.request("cards", { actors: batch.map((b) => b.ask) })) as { actors?: MonData[] };
       batch.forEach((b, i) => {
         const d = (got.actors || [])[i];
         this.got.set(b.k, { sig: b.sig, data: d && !d.error ? d : null });

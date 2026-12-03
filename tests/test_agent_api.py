@@ -245,7 +245,7 @@ class DataTest(unittest.TestCase):
         self.assertEqual((t.INTERFACE, t.VERSION), ("agent_api", DATA["version"]))
 
     def test_what_is_generated_is_what_the_data_makes(self):
-        """protocols/agent_api.py and Chat's backend's agent_api.gen.ts: rpc's generator's (`--check`)."""
+        """protocols/agent_api.py and @galaxia/turns' agent_api.gen.ts: rpc's generator's (`--check`)."""
         for path, text in generate.outputs(INTERFACE).items():
             with self.subTest(os.path.basename(path)), open(path, encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), text, f"stale: python -m galaxia.utils.rpc.generate {declared.DATA}")

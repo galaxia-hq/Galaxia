@@ -1,6 +1,6 @@
 // The Monitor's panel on a fake Galaxia (@galaxia/kit/testing): the home it follows (home.watch, its fields alone; its
 // changes made into it; one that doesn't fit, the stream opened again), each card's turn read once the card is in sight
-// (home.monitor), the actor shown and those open marked (layout.watch), a card pressed (the overlay closed, the actor
+// (its backend's `cards`), the actor shown and those open marked (layout.watch), a card pressed (the overlay closed, the actor
 // shown with the keys held; refused, said), the look's actor at work.
 import { failure } from "@galaxia/protocol";
 import { FakeGalaxia } from "@galaxia/kit/testing";
@@ -25,7 +25,11 @@ class SeeAll {
 let box: HTMLElement;
 let fake: FakeGalaxia;
 let app: MonitorApp;
-const MANIFEST = { name: "monitor", label: "Monitor", capabilities: { home: true, layout: true, notifications: true } };
+const MANIFEST = {
+  name: "monitor",
+  label: "Monitor",
+  capabilities: { home: true, chat: true, layout: true, notifications: true },
+};
 const home = () =>
   homeOf([
     gatherer("g", [
@@ -34,6 +38,12 @@ const home = () =>
     ]),
   ]);
 const cards = () => [...box.querySelectorAll<HTMLElement>(".m-card")];
+/** What its backend was asked for its cards (`cards`), each request's body. */
+const cardsAsked = () =>
+  fake
+    .made("request")
+    .filter((r) => r.path === "cards")
+    .map((r) => r.body);
 
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", SeeAll);
@@ -41,9 +51,12 @@ beforeEach(() => {
   box = document.createElement("div");
   document.body.append(box);
   fake = new FakeGalaxia({ manifest: MANIFEST, firstParty: true });
-  fake.answers["home.monitor"] = ({ actors }: { actors: string[][] }) => ({
-    actors: actors.map(([g, c]) => ({ gatherer: g, channel: c, turns: 2, said: `${c} done`, calls: 3 })),
-  });
+  fake.answers.request = ({ path, body }: { path: string; body: { actors: string[][] } }) => {
+    if (path !== "cards") throw new Error(`${path}: not the Monitor's`);
+    return {
+      actors: body.actors.map(([g, c]) => ({ gatherer: g, channel: c, turns: 2, said: `${c} done`, calls: 3 })),
+    };
+  };
   app = new MonitorApp(fake.galaxia, box);
   app.start();
 });
@@ -88,8 +101,8 @@ describe("the Monitor's panel", () => {
     await vi.waitFor(() => expect(fake.streams("home.watch")).toHaveLength(1));
     fake.push("home.watch", { home: home(), v: 1 });
     expect(box.querySelector(".m-card .c-wait")?.textContent).toBe("…"); // nothing read yet
-    await vi.waitFor(() => expect(fake.made("home.monitor")).toHaveLength(1));
-    expect(fake.made("home.monitor")[0]).toEqual({
+    await vi.waitFor(() => expect(cardsAsked()).toHaveLength(1));
+    expect(cardsAsked()[0]).toEqual({
       actors: [
         ["g", "a1", "/w"],
         ["g", "a2", null],
@@ -100,8 +113,8 @@ describe("the Monitor's panel", () => {
     expect(cards()[1].querySelector(".c-foot")?.textContent).toBe("3 callsturn 2");
     // an actor changed (its latest activity): it alone read again
     fake.push("home.watch", { v: 2, base: 1, changes: [{ kind: "agent", id: ["g", "a2"], set: { last: 200 } }] });
-    await vi.waitFor(() => expect(fake.made("home.monitor")).toHaveLength(2), { timeout: 3000 });
-    expect(fake.made("home.monitor")[1]).toEqual({ actors: [["g", "a2", null]] });
+    await vi.waitFor(() => expect(cardsAsked()).toHaveLength(2), { timeout: 3000 });
+    expect(cardsAsked()[1]).toEqual({ actors: [["g", "a2", null]] });
   });
 
   it("marks the actor shown and those open in a pane, as the page tells it", async () => {

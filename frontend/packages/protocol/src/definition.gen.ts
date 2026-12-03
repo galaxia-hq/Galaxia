@@ -252,7 +252,6 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "home.read": { where: "both", params: ["topics?"], capability: "home", stream: false },
   "home.watch": { where: "both", params: ["topics?"], capability: "home", stream: true },
   "apps.list": { where: "both", params: ["group?"], capability: "home", stream: false },
-  "home.monitor": { where: "both", params: ["actors"], capability: "home", stream: false },
   "home.seen": { where: "both", params: ["seen"], capability: "home", stream: false },
   "agents.create": {
     where: "both",
@@ -1053,13 +1052,6 @@ export const TYPED: Readonly<{
     "apps.list": {
       where: "both",
       params: { "group?": "string" },
-      returns: "object",
-      capability: "home",
-      stream: false,
-    },
-    "home.monitor": {
-      where: "both",
-      params: { actors: "array" },
       returns: "object",
       capability: "home",
       stream: false,

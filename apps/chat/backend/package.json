@@ -11,7 +11,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@galaxia/app": "workspace:*"
+    "@galaxia/app": "workspace:*",
+    "@galaxia/turns": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

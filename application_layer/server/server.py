@@ -59,8 +59,11 @@ MAX_ALSO = 8                # the most other actors one stream follows (the page
 THREADS = 1000              # the most requests and stream waits at once, each in a thread, as http.server's had one each
 STOP_SECONDS = 2.0          # how long a stop waits for requests still being answered (its streams end at once)
 IDLE_SECONDS = 120          # how long a connection is kept open with nothing asked: a terminal's keys reuse it
-MAX_HEAD = 1 << 20          # the largest request line and headers taken (a long query: the monitor's actors)
+MAX_HEAD = 1 << 20          # the largest request line and headers taken (a long query)
 READ_TRIES = 3              # the most times a home is read again for a change of groups made across its read
+#: The backends started with the platform, not on first need (_chat_started): Chat's, every pane's, and the Monitor's,
+#: its cards'.
+STARTED_WITH = ((chat_turns.CHAT, "Chat"), ("monitor", "the Monitor"))
 
 
 def built() -> Optional[str]:
@@ -268,12 +271,14 @@ class Server:
 
     def _chat_started(self) -> None:
         """Chat's backend started now (app_host.py's `backend`), so that the first pane after a restart waits for no
-        process to start: it reads back the views it kept as it starts (apps/chat/backend: view/keep.ts's `warm`)."""
-        try:
-            if chat_turns.CHAT in self.app_host.apps:                 # (found: a system slot's too)
-                self.app_host.backend(chat_turns.CHAT)
-        except Exception as exc:  # noqa: BLE001 - started on first need after all, as before
-            print(f"platform: Chat's backend not started with the platform ({exc})", file=sys.stderr, flush=True)
+        process to start: it reads back the views it kept as it starts (@galaxia/turns' keep.ts's `warm`); and the
+        Monitor's (STARTED_WITH), which makes the cards the platform's home.monitor made before step 15, likewise."""
+        for name, label in STARTED_WITH:
+            try:
+                if name in self.app_host.apps:                         # (found: a system slot's too)
+                    self.app_host.backend(name)
+            except Exception as exc:  # noqa: BLE001 - started on first need after all, as before
+                print(f"platform: {label}'s backend not started with the platform ({exc})", file=sys.stderr, flush=True)
         try:                                     # and the home read once now, as the page would read it first: what
             self.home_view(False)                # each view's agent's status (agents.now) is read from
         except Exception as exc:  # noqa: BLE001 - read as the page reads it, then

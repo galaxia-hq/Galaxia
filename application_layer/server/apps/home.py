@@ -9,11 +9,11 @@ by what answers the page's route:
                     whole first ({home, v}), then each read's changes from the one sent before ({v, base, changes}:
                     sync's Version.since, made once for every stream at that base), cut to `topics` (changes_of)
     apps.list       GET /api/apps: the host's `listed`, each app's on_task as the user chose it, the group's tasks
-    home.monitor    monitor.py's `actors` (the Monitor's cards: apps/monitor)
     home.seen       POST /api/seen: seen.py's `look`
 
 Each is `fn(c, args)`, c being calls.py's _Ctx: its host (the server's hub and home_view on it), AgentAPI (`c.agents`)
-and the call's `incoming` (a stream's cancel)."""
+and the call's `incoming` (a stream's cancel). (The Monitor's cards, home.monitor until step 15, are its backend's:
+apps/monitor/backend.)"""
 
 import sqlite3
 import sys
@@ -25,7 +25,7 @@ from galaxia_interface.protocol import Streamed
 
 from application_layer.server.app_backend import AppError
 
-from .. import app_policy, monitor, seen, sync, tasks
+from .. import app_policy, seen, sync, tasks
 
 LOOK_EVERY = 1.0              # home.watch with no hub to wake it (a host made alone): how often it reads the home
 
@@ -140,17 +140,6 @@ def apps_list(c: Any, a: dict) -> dict:
     return {**got, "tasks": tasks.of(group), "now": now}
 
 
-def monitored(c: Any, a: dict) -> dict:
-    """What each actor named is doing, its latest turn (the Monitor's cards): [[group, channel, cwd?], ...]."""
-    wanted = []
-    for p in a["actors"]:
-        if not (isinstance(p, list) and len(p) in (2, 3) and all(isinstance(x, str) for x in p[:2]) and p[0]
-                and (len(p) == 2 or p[2] is None or isinstance(p[2], str))):
-            raise AppError("actors: [[group, channel, cwd?], ...]", 400)
-        wanted.append((p[0], p[1], (p[2] if len(p) == 3 else None) or ""))
-    return {"actors": monitor.actors(c.host, wanted)}
-
-
 def looked(c: Any, a: dict) -> Dict[str, Dict[str, float]]:
     """Items of the home the user looked at (POST /api/seen): every one seen, after. Not rung, as the route's: the
     page that looked has it, the others with their next home."""
@@ -174,6 +163,5 @@ CALLS = {
     "home.read": read,
     "home.watch": watch,
     "apps.list": apps_list,
-    "home.monitor": monitored,
     "home.seen": looked,
 }

@@ -86,7 +86,7 @@ export default tseslint.config(
       ],
     },
   },
-  // what is generated (a *.gen.ts: the protocol's definition.gen.ts, from the interface's definition; Chat's backend's
+  // what is generated (a *.gen.ts: the protocol's definition.gen.ts, from the interface's definition; @galaxia/turns'
   // agent_api.gen.ts, from AgentAPI's data) is as long as what it is made from
   { files: ["frontend/**/*.gen.ts", "apps/*/backend/src/**/*.gen.ts"], rules: { "max-lines": "off" } },
   // the boundaries between the packages: every one's modules, the desktop app's and the apps' panels' and backends' too

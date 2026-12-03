@@ -1,4 +1,4 @@
-"""Chat's view (Chat's backend's: apps/chat/backend/src/view, through tests/chat_backend.py) where no recorded run
+"""Chat's view (Chat's backend's: frontend/packages/turns/src, through tests/chat_backend.py) where no recorded run
 reaches: a turn opening that a key typed into the terminal stopped before the harness recorded anything of it -- a
 codex session's first message, stopped before the call that makes its thread -- as the terminal's message box shows it
 after; a session whose process ended (its `ended`), before a turn, as it worked, or after it was over; whether a

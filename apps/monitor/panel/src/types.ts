@@ -1,6 +1,6 @@
 // What the Monitor reads of the home (home.watch's, of the fields it follows: home.ts's TOPICS): the server's own types,
 // generated from its schema (@galaxia/ui's home/types.gen.ts, named by @galaxia/ui/home/types' Schemas) -- each actor
-// given its key (home.ts) -- and of an actor's latest turn (home.monitor's: monitor.py's `actor`).
+// given its key (home.ts) -- and of an actor's latest turn (its backend's `cards`: backend/src/cards.ts's `card`).
 import type { Folder, Schemas, Tree } from "@galaxia/ui/home/types";
 import type { Work } from "@galaxia/ui/stage/model";
 
@@ -22,7 +22,7 @@ export type Home = Omit<
   "gatherers"
 > & { gatherers: Gatherer[] };
 
-/** What home.monitor read of an actor's turn (monitor.py's `actor`): {turns: 0} before its first message, {error} where
+/** What its backend read of an actor's turn (`cards`: backend/src/cards.ts's `card`): {turns: 0} before its first message, {error} where
  * it could not be read. */
 export interface MonData {
   gatherer?: string;

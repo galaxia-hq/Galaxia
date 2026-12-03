@@ -1,4 +1,4 @@
-// Chat's backend's views of agents (view/: DESIGN.md "Step 11b: the plan", phase 2) through its routes, given @galaxia/app's
+// Chat's backend's views of agents (@galaxia/turns: DESIGN.md "Step 11b: the plan", phase 2) through its routes, given @galaxia/app's
 // fake Galaxia: an agent's events paged from a log of the test's own as agents.events pages them, kept fresh by
 // agents.watch_events, its status from agents.now, kept on disk in the data folder and read on from its cursor by a
 // backend started again. That the view is chat_view.py's, event for event, is tests/test_chat_backend.py's to check
@@ -10,8 +10,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { FakeGalaxia } from "@galaxia/app/testing";
 import { chats, setup } from "./backend.ts";
-import { clip, pyLen, pySlice, said, words } from "./view/text.ts";
-import type { Event, Page, PageAsk, Read } from "./view/types.ts";
+import { clip, pyLen, pySlice, said, words } from "@galaxia/turns/text";
+import type { Event, Page, PageAsk, Read } from "@galaxia/turns/types";
 
 const FOLDER = path.resolve(import.meta.dirname, "..", ".."); // apps/chat: its app.toml
 process.env.GALAXIA_FIRST_PARTY_APPS = path.dirname(FOLDER); // (the system tier's: an app that comes with Galaxia)

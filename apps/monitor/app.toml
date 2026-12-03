@@ -7,8 +7,13 @@
 # the screen under the top bar while it is open -- the top bar's button, or the command palette's "Open Monitor" --
 # closed by Esc, by that button again, or by a card picked, whose actor the page then shows as a click on its row
 # shows it (layout.show). It follows the home itself (home.watch: the fields it reads alone), reads each card's turn as
-# the card comes into sight (home.monitor), marks the actors open in a pane (layout.watch), and says what it could not
-# do (notify.say).
+# the card comes into sight (its backend's `cards`), marks the actors open in a pane (layout.watch), and says what it
+# could not do (notify.say).
+#
+# Its backend (backend/, a TypeScript app's on @galaxia/app; step 15: the platform's home.monitor until then) makes each
+# actor's card of its latest turn, the turns made by @galaxia/turns of the agent's events as Chat's backend makes them,
+# kept in its data folder. Built into one file with the front end (build.mjs, at the repository's root), run on Node,
+# started with the platform.
 name = "monitor"
 label = "Monitor"
 version = "1"
@@ -19,7 +24,11 @@ galaxia = "1.4"
 entry = "panel/dist/index.html"
 slot = "overlay"
 
+[backend]
+command = ["node", "backend/dist/backend.mjs"]
+
 [capabilities]
-home = true            # (home.watch, home.monitor: the home followed, each card's turn read)
+home = true            # (home.watch: the home followed)
+chat = true            # (agents.events, agents.event_body, agents.watch_events, agents.now: each card's turn, its backend's)
 layout = true          # (layout.show, layout.watch: a card's actor shown; those open in a pane, marked)
 notifications = true   # (notify.say: a short note in the page, what was not done and why)

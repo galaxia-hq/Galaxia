@@ -13,7 +13,7 @@ path that still holds a variable is not a path known, and is left out. The file 
 each call's result is stored, before it checks what was found against the disk (touches.py); the agent layer's view
 reads them the same way for its readers (galaxia/agents/knowledge/history/calls.py: a call's `files`, and a shell
 call's `writes`). One copy, for both: a library of no layer (galaxia/utils/), standard library only. Chat's backend
-reads a command's simple commands itself, for the kind of work a call does (apps/chat/backend/src/view/shell.ts:
+reads a command's simple commands itself, for the kind of work a call does (frontend/packages/turns/src/shell.ts:
 `simple_commands` and Python's shlex, ported)."""
 import ast
 import fnmatch
@@ -349,7 +349,7 @@ def _heredocs(command: str):
 def _heredoc_body(word: str, bodies: List[str]) -> str:
     """The body of the heredoc a word stands for (`\\x00N`, as `_heredocs` put it in), or the word itself when it stands
     for none: a quoted marker with a digit after it (`<<'EOF'1`) makes `\\x00N1`, past the bodies, or `\\x00N²`, no
-    number at all. As Chat's port reads it (apps/chat/backend/src/view/shell.ts): a number of ASCII digits alone, within
+    number at all. As Chat's port reads it (frontend/packages/turns/src/shell.ts): a number of ASCII digits alone, within
     the bodies."""
     n = word[1:]
     if not (word.startswith("\x00") and n.isascii() and n.isdigit()):

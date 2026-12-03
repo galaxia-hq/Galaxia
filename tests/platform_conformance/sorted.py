@@ -84,7 +84,6 @@ SORTED: Dict[str, Tuple[str, str, str]] = {
     "test_page_build": ("python", "front", "page_build.py's `ensure` (the build is build.mjs since 15.1)"),
     "test_platform_app": ("python", "front", "the FastAPI app: its routes, threads, models, the schema"),
     "test_platform_apps": ("python", "apps", "no module of the Python server names an app"),
-    "test_platform_monitor": ("python", "home", "monitor.py's cards (the Monitor's backend's, 15.1)"),
     "test_sync_patch": ("python", "home", "sync/patch.py's diff and apply"),
     # -- what stays Python
     "test_app_venvs": ("stays", "installer", "an app's environment: the Python SDK's command (choice 9)"),

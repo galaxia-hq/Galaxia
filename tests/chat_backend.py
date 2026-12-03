@@ -1,4 +1,4 @@
-"""Chat's backend's view and a turn's files (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan") of a database
+"""Chat's backend's view and a turn's files (@galaxia/turns, frontend/packages/turns: DESIGN.md "Step 11b: the plan") of a database
 at a moment, for the tests: the backend run in Node (its driver.ts), its pages and bodies answered here from the
 database by the agent layer's own reading (galaxia/agents/knowledge/history/events.py, as AgentAPI's `events` and the
 system tier answer them, through JSON), and the agent's own now made as the home makes it (`agent_now`: status.py's
@@ -39,8 +39,8 @@ from galaxia.agents.knowledge.agents import records as view_records
 from galaxia.agents import db as store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BACKEND = os.path.join(ROOT, "apps", "chat", "backend")
-DRIVER = os.path.join(BACKEND, "src", "view", "driver.ts")
+TURNS = os.path.join(ROOT, "frontend", "packages", "turns")      # @galaxia/turns: what Chat's backend makes its views with
+DRIVER = os.path.join(TURNS, "src", "driver.ts")
 PREVIEW = 4000                  # a page's preview, unless asked otherwise (the system tier's)
 #: What each view makes its own way (module doc): left out of the comparison.
 OWN = ("version", "_took")
@@ -94,7 +94,7 @@ class Backend:
     """Chat's backend's views, made by its driver in a Node process of their own (module doc)."""
 
     def __init__(self):
-        self.proc = subprocess.Popen(["node", "--experimental-strip-types", "--no-warnings", DRIVER], cwd=BACKEND,
+        self.proc = subprocess.Popen(["node", "--experimental-strip-types", "--no-warnings", DRIVER], cwd=TURNS,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.n = 0
         self.asked: List[dict] = []              # the pages and bodies the last request asked for

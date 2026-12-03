@@ -3,8 +3,8 @@
 // message box stopped, or took back, before the harness recorded anything of it (`stopOn`).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { stopOn, took } from "./view/chat.ts";
-import type { AgentNow } from "./view/types.ts";
+import { stopOn, took } from "./chat.ts";
+import type { AgentNow } from "./types.ts";
 
 /** A hang-up (Esc) at 10.0 on the call of row 5, "Hello", stored at 9.0. */
 const SHOWN: [number | null, string, number | null][] = [[5, "Hello", 9.0]];

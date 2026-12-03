@@ -1,7 +1,8 @@
-// Chat's views of the agents it shows, kept (DESIGN.md "Step 11b: the plan", phase 2): for each agent asked for, its
+// An app's views of the agents it shows, kept (DESIGN.md "Step 11b: the plan", phase 2; @galaxia/turns since step 15:
+// Chat's backend's, the Monitor's): for each agent asked for, its
 // AgentView (agent.ts) read in through the system tier -- agents.events, agents.event_body -- and kept fresh from its
 // cursor by agents.watch_events, with what is its own now from agents.now (the home's record: its status, its
-// runtime's queue and sends, its terminal); on disk in Chat's data folder (<data>/chats/<group>/<agent>.json), so
+// runtime's queue and sends, its terminal); on disk in the app's data folder (<data>/chats/<group>/<agent>.json), so
 // that a restart reads on from the cursor kept. Every change to an agent's kept view is made in turn (one lock each):
 // a page taken in, the first read, a view made; the earlier turns are read once a view of the latest was made (`fill`),
 // apart, and taken in in turn.
@@ -14,8 +15,6 @@
 // the KEPT latest, on disk); asked for again, it is read on from its cursor.
 import fs from "node:fs";
 import path from "node:path";
-import type { GalaxiaStream } from "@galaxia/app";
-import type { SystemAgents } from "@galaxia/app/system";
 import os from "node:os";
 
 import { AgentView, SKIP_FOLLOW } from "./agent.ts";
@@ -23,6 +22,29 @@ import { windowed } from "./chat.ts";
 import { commandsFirst } from "./work.ts";
 import { fileChanges, turnFiles, type Read } from "./files-read.ts";
 import type { AgentNow, Obj, Page, Source } from "./types.ts";
+
+/** A stream an agents source gives (the protocol's GalaxiaStream): ended from this side; settled once it has ended. */
+export interface Followed {
+  close(): void;
+  readonly done: Promise<unknown>;
+}
+
+/** Where an agent's events and its own now are read: the system tier's (@galaxia/app/system's `system.of(galaxia).agents`,
+ * bound to no instance, as Chat's panels are), or anything that answers as it does. */
+export interface Agents {
+  /** A page of the agent's events (AgentAPI's EventPage). */
+  events(channel: string, args: { group?: string } & Record<string, unknown>): Promise<unknown>;
+  /** One body of its event of row `row`, whole: {value}. */
+  eventBody(channel: string, row: number, path: unknown[], options: { group?: string }): Promise<unknown>;
+  /** Its events as they are stored: items {page}, from the cursor `after`. */
+  watchEvents(
+    channel: string,
+    args: { group?: string } & Record<string, unknown>,
+    each: (item: Record<string, unknown>) => void,
+  ): Followed;
+  /** What is its own now: items {now}, at once and each time it changes. */
+  now(channel: string, options: { group?: string }, each: (item: Record<string, unknown>) => void): Followed;
+}
 
 export const FOLDER = "chats";
 export const IDLE_MS = 120_000;
@@ -50,8 +72,8 @@ class Entry {
   nowSeen: Promise<void>;
   sawNow!: () => void;
   #lock: Promise<unknown> = Promise.resolve();
-  events: GalaxiaStream<unknown> | null = null;
-  nowStream: GalaxiaStream<unknown> | null = null;
+  events: Followed | null = null;
+  nowStream: Followed | null = null;
   opened: Promise<void> | null = null;
   readonly listeners = new Set<() => void>();
   watching = 0;
@@ -78,7 +100,7 @@ class Entry {
 }
 
 export class Chats {
-  readonly #agents: SystemAgents;
+  readonly #agents: Agents;
   readonly #folder: Promise<string>;
   readonly #entries = new Map<string, Entry>();
   readonly #now: () => number;
@@ -86,8 +108,9 @@ export class Chats {
   readonly #save: number;
   #sweep: ReturnType<typeof setInterval> | null = null;
 
-  /** `agents`: the system tier's (system.of(galaxia).agents: bound to no instance, as Chat's panels are). */
-  constructor(agents: SystemAgents, folder: Promise<string>, o: ChatsOptions = {}) {
+  /** `agents`: the system tier's (system.of(galaxia).agents: bound to no instance, as Chat's panels are); `folder`,
+   * where what is kept is written (an app's data folder: <folder>/chats/). */
+  constructor(agents: Agents, folder: Promise<string>, o: ChatsOptions = {}) {
     this.#agents = agents;
     this.#folder = folder;
     this.#now = o.now || (() => Date.now() / 1000);

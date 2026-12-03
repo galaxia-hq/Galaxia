@@ -191,8 +191,6 @@ export interface GalaxiaSystem {
     /** the home as it changes (the page's stream's): items {home, v} -- the home whole, home.read's, first and again whenever its changes would not do -- then {v, base, changes}: the changes that make the item before's home (`base`, its `v`) this one, each {kind, id, set?, unset?, put?, delete?}: a record of the home by its kind (home, group, agent, app, notice, folders, folder, tasks, task, saved, seen, harness, app_group, app_request) and the keys on the way to it (sync/patch.py); `topics`, the home's fields followed (none: all) -- their records and changes alone, and `now`. A watcher whose home the changes don't fit closes the stream and opens it again: the home whole (capability `home`) */
     watch(options?: { topics?: unknown[] }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     watch(each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** what each actor named is doing and its latest turn (the Monitor's cards) -- `actors` [[group, channel, cwd?], ...], 120 at most -> {actors: [{gatherer, channel, turns, at, asked, more, said, now, work, steps, calls, files}]}, in their order: {turns: 0} before its first message, {error} where it could not be read (capability `home`) */
-    monitor(actors: unknown[]): Promise<JSONObject>;
     /** items of the home the user looked at -- `seen` [[group, item, last], ...], `item` an actor's channel or "app:<instance id>", `last` when what was seen happened -> every one seen ({group: {item: last}}): what an actor's Finished and an app's Notified are counted from (capability `home`) */
     seen(seen: unknown[]): Promise<JSONObject>;
   };

@@ -49,6 +49,9 @@ const INIT = () => {
   };
 };
 
+/** The Sidebar's frame: the list of actors, since it is an app (application_layer/testing/e2e/sidebar.ts's SIDEBAR). */
+const SIDEBAR = "#slot-side > .app-pane[data-app=sidebar] > iframe";
+
 /** The document the Monitor draws in: the page's own (#monitor), or the overlay's frame of the Monitor app's panel. */
 async function monitorDoc(page) {
   if (await page.locator("#monitor").count()) return page.mainFrame();
@@ -96,7 +99,7 @@ async function round(url) {
   await context.addInitScript(INIT);
   const page = await context.newPage();
   await page.goto(url);
-  await page.locator("#agents .agent", { hasText: CLAUDE }).waitFor();
+  await page.frameLocator(SIDEBAR).locator("#agents .agent", { hasText: CLAUDE }).waitFor(); // (the list: the Sidebar's)
   await page.waitForTimeout(1500); // (the page settled: its first draws over, the overlay's app placed)
   const doc = await monitorDoc(page);
   const full = () => page.locator("#top-full .lb-full").click();
@@ -140,7 +143,7 @@ async function round(url) {
   got.pick = await timed(
     page,
     new Function(
-      `return () => !document.querySelector("#monitor")?.offsetParent && !document.querySelector("#slot-overlay:not([hidden])") && !!document.querySelector('#agents .agent[data-current="true"][data-key$="${CLAUDE_CHANNEL}"]')`,
+      `return () => !document.querySelector("#monitor")?.offsetParent && !document.querySelector("#slot-overlay:not([hidden])") && (document.querySelector("#agents") ? !!document.querySelector('#agents .agent[data-current="true"][data-key$="${CLAUDE_CHANNEL}"]') : document.querySelector("#top-full .lb-full")?.getAttribute("aria-pressed") === "false")`,
     )(),
     { press: () => card.click(), pressIn: doc },
   );

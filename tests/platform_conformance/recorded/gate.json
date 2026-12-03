@@ -551,10 +551,6 @@
      "invalid",
      "history.stop: job is required"
     ],
-    "home.monitor": [
-     "invalid",
-     "home.monitor: actors is required"
-    ],
     "home.read": "answers",
     "home.seen": [
      "invalid",

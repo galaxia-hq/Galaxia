@@ -1,13 +1,14 @@
 """An agent's turns as only Chat's backend makes them (DESIGN.md "Step 11b: the plan", phase 3): the agent layer knows
-no turn, only events, and Chat's backend (apps/chat/backend: view/keep.ts) makes of them its view and a turn's files
-and commands -- so what the platform answers of a turn besides Chat's panel, it asks Chat's backend, through the app
-host, bound to no instance (as Chat's panels are):
+no turn, only events, and Chat's backend (apps/chat/backend, with @galaxia/turns' keep.ts) makes of them its view and
+a turn's files and commands -- so what the platform answers of a turn besides Chat's panel, it asks Chat's backend,
+through the app host, bound to no instance (as Chat's panels are):
 
     view(host, group, channel, start=None, stop=None)   Chat's view of its conversation (of its turns `start` to
                                                         `stop`; None: the latest WINDOW) -- GET /api/chat
     files(host, group, channel, turn=None, cwd="")      a turn's files and commands (None: the latest): {turns (the
                                                         latest WINDOW), turn, files, commands, home, turns_from,
-                                                        turns_count} -- the Monitor's cards (monitor.py)
+                                                        turns_count} -- GET /api/files (the Monitor's cards, monitor.py's
+                                                        until step 15, are the Monitor's backend's: @galaxia/turns)
     changes(host, group, channel, path, since, cwd="")  its calls that changed a file since `since`: {path, changes,
                                                         home} -- docs.changes (app_docs.py: the file editors' "what
                                                         this actor changed")

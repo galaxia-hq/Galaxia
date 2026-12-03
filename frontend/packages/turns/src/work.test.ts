@@ -3,9 +3,9 @@
 // ended, the failures in a row.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { simpleCommands } from "./view/shell.ts";
-import { commandsFirst, doing, doingOf, doings, ok, summary, TESTS_FAILED, type Act } from "./view/work.ts";
-import type { Event, Page } from "./view/types.ts";
+import { simpleCommands } from "./shell.ts";
+import { commandsFirst, doing, doingOf, doings, ok, summary, TESTS_FAILED, type Act } from "./work.ts";
+import type { Event, Page } from "./types.ts";
 
 /** A shell call's kind: its command, and the files the agent layer read it to change (a part's `writes`). */
 const shell = (command: string, writes: string[] = []) =>

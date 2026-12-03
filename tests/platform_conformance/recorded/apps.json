@@ -474,7 +474,10 @@
        "mark": false,
        "backend": {
         "python": null,
-        "command": []
+        "command": [
+         "node",
+         "backend/dist/backend.mjs"
+        ]
        },
        "panel": "panel/dist/index.html",
        "compact": false,
@@ -506,7 +509,7 @@
         "notify": false,
         "message_actors": false,
         "context": false,
-        "chat": false,
+        "chat": true,
         "home": true,
         "organize": false,
         "layout": true,
@@ -1625,7 +1628,10 @@
        "mark": false,
        "backend": {
         "python": null,
-        "command": []
+        "command": [
+         "node",
+         "backend/dist/backend.mjs"
+        ]
        },
        "panel": "panel/dist/index.html",
        "compact": false,
@@ -1657,7 +1663,7 @@
         "notify": false,
         "message_actors": false,
         "context": false,
-        "chat": false,
+        "chat": true,
         "home": true,
         "organize": false,
         "layout": true,
