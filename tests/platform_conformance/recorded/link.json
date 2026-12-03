@@ -194,7 +194,7 @@
    "its events",
    [
     {
-     "row_id": 170,
+     "row_id": 0,
      "type": "notepad.added",
      "payload": {
       "text": "milk"

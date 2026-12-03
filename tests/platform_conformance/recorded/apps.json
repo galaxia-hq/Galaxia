@@ -2605,5 +2605,413 @@
     ]
    }
   ]
+ ],
+ "its_backend_s_answers_as_they_come": [
+  [
+   "its events",
+   {
+    "status": 200,
+    "type": "text/event-stream",
+    "body": {
+     "text": "event: tick\ndata: {\"n\": 0}\n\nevent: tick\ndata: {\"n\": 1}\n\n"
+    },
+    "headers": {
+     "content-type": "text/event-stream",
+     "cache-control": "no-store"
+    }
+   }
+  ],
+  [
+   "its frames",
+   {
+    "status": 200,
+    "type": "application/vnd.galaxia.frames",
+    "body": {
+     "text": "\u0000\u0000\u0000\u0007\u0000\u0000\u0000\u0001{\"n\":0}\u0000\u0000\u0000\u0000\u0007\u0000\u0000\u0000\u0002{\"n\":1}\u0000\u0001\u0000\u0000\u0000\r����{\"done\":true}"
+    },
+    "headers": {
+     "content-type": "application/vnd.galaxia.frames",
+     "cache-control": "no-store"
+    }
+   }
+  ],
+  [
+   "a file",
+   {
+    "status": 200,
+    "type": "text/markdown",
+    "body": {
+     "text": "- milk\n- eggs\n- tea\n- milk\n"
+    },
+    "headers": {
+     "content-type": "text/markdown; charset=utf-8",
+     "cache-control": "no-store",
+     "content-range": null,
+     "content-disposition": "inline; filename=\"notes.md\"",
+     "accept-ranges": "bytes",
+     "content-length": "27"
+    }
+   }
+  ],
+  [
+   "its first bytes",
+   {
+    "status": 206,
+    "type": "text/markdown",
+    "body": {
+     "text": "- mi"
+    },
+    "headers": {
+     "content-type": "text/markdown; charset=utf-8",
+     "cache-control": "no-store",
+     "content-range": "bytes 0-3/27",
+     "content-disposition": "inline; filename=\"notes.md\"",
+     "accept-ranges": "bytes",
+     "content-length": "4"
+    }
+   }
+  ],
+  [
+   "a range past its end",
+   {
+    "status": 416,
+    "type": "text/plain",
+    "body": {
+     "text": ""
+    },
+    "headers": {
+     "content-type": "text/plain; charset=utf-8",
+     "cache-control": null,
+     "content-range": "bytes */27",
+     "content-disposition": null,
+     "accept-ranges": null,
+     "content-length": "0"
+    }
+   }
+  ],
+  [
+   "a download",
+   {
+    "status": 200,
+    "type": "text/markdown",
+    "body": {
+     "text": "- milk\n- eggs\n- tea\n- milk\n"
+    },
+    "headers": {
+     "content-type": "text/markdown; charset=utf-8",
+     "cache-control": "no-store",
+     "content-range": null,
+     "content-disposition": "attachment; filename=\"notes.md\"",
+     "accept-ranges": "bytes",
+     "content-length": "27"
+    }
+   }
+  ],
+  [
+   "a file it may not serve",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "/etc/hosts: not a file Notepad may serve (its data folder, the instance's folder, its own folder)"
+    }
+   }
+  ],
+  [
+   "a file not there",
+   {
+    "status": 404,
+    "type": "application/json",
+    "body": {
+     "error": "<home>/apps/notepad/data/none.md: no such file"
+    }
+   }
+  ],
+  [
+   "a panel not its",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "panel": null,
+     "last_add": {
+      "channel": null,
+      "panel": null
+     },
+     "home": "<home>"
+    }
+   }
+  ],
+  [
+   "its frames, over a panel",
+   {
+    "stream": 1
+   }
+  ],
+  [
+   "the frames",
+   [
+    {
+     "head": {
+      "n": 0
+     },
+     "data": {
+      "$bytes": 1
+     }
+    },
+    {
+     "head": {
+      "n": 1
+     },
+     "data": {
+      "$bytes": 2
+     }
+    },
+    {
+     "head": {
+      "done": true
+     },
+     "data": null
+    }
+   ]
+  ],
+  [
+   "no stream of frames",
+   {
+    "error": "invalid",
+    "message": "count: its answer is no stream of frames"
+   }
+  ],
+  [
+   "not a request",
+   {
+    "error": "invalid",
+    "message": "requests.stream: {path, query}"
+   }
+  ]
+ ],
+ "a_panel_s_instance_followed": [
+  [
+   "watched",
+   {
+    "stream": 1
+   }
+  ],
+  [
+   "its word",
+   {
+    "name": "",
+    "attached": [
+     "c1"
+    ]
+   }
+  ],
+  [
+   "POST /api/apps/rename",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "id": "<id:1>",
+     "app": "notepad",
+     "gatherer": "g",
+     "folder": "<work>",
+     "title": "work",
+     "data": {},
+     "name": "Shopping list"
+    }
+   }
+  ],
+  [
+   "named",
+   {
+    "name": "Shopping list",
+    "attached": [
+     "c1"
+    ]
+   }
+  ],
+  [
+   "POST /api/apps/close",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {}
+   }
+  ],
+  [
+   "closed",
+   {
+    "closed": "user"
+   }
+  ],
+  [
+   "handled",
+   {
+    "error": "not_found",
+    "message": "<id:1>: no such instance in g"
+   }
+  ]
+ ],
+ "notices_read_back": [
+  [
+   "notify, sent",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "id": "<hex:2>"
+    }
+   }
+  ],
+  [
+   "notify, of its key",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "id": "<hex:3>"
+    }
+   }
+  ],
+  [
+   "notify, no title",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "notify: a title, please"
+    }
+   }
+  ],
+  [
+   "notify, a show not known",
+   {
+    "status": 400,
+    "type": "application/json",
+    "body": {
+     "error": "notify: show is some of ag, system"
+    }
+   }
+  ],
+  [
+   "notify, an app that does not ask",
+   {
+    "status": 403,
+    "type": "application/json",
+    "body": {
+     "error": "Scribe does not ask to send notifications (capabilities.notify)"
+    }
+   }
+  ],
+  [
+   "cleared by its app",
+   {
+    "status": 200,
+    "type": "application/json",
+    "body": {}
+   }
+  ],
+  [
+   "dismissed by the user",
+   {
+    "value": null
+   }
+  ],
+  [
+   "its records",
+   [
+    {
+     "row_id": 191,
+     "type": "app_notified",
+     "payload": {
+      "at": "<time>",
+      "id": "<hex:2>",
+      "key": "k",
+      "show": [
+       "ag"
+      ],
+      "text": "milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk milk…",
+      "title": "Remind me",
+      "where": null
+     },
+     "text": null,
+     "at": "<time>",
+     "properties": {
+      "app": "notepad",
+      "instance": "<id:2>"
+     }
+    },
+    {
+     "row_id": 192,
+     "type": "app_notified",
+     "payload": {
+      "at": "<time>",
+      "id": "<hex:3>",
+      "key": "k",
+      "show": [],
+      "text": "",
+      "title": "Again",
+      "where": null
+     },
+     "text": null,
+     "at": "<time>",
+     "properties": {
+      "app": "notepad",
+      "instance": "<id:2>"
+     }
+    },
+    {
+     "row_id": 194,
+     "type": "app_notice_settled",
+     "payload": {
+      "at": "<time>",
+      "by": "app",
+      "how": "cleared",
+      "key": "k"
+     },
+     "text": null,
+     "at": "<time>",
+     "properties": {
+      "app": "notepad",
+      "instance": "<id:2>"
+     }
+    },
+    {
+     "row_id": 195,
+     "type": "app_notice_settled",
+     "payload": {
+      "at": "<time>",
+      "by": "user",
+      "how": "dismissed",
+      "key": "k"
+     },
+     "text": null,
+     "at": "<time>",
+     "properties": {
+      "app": "notepad",
+      "instance": "<id:2>"
+     }
+    }
+   ]
+  ]
+ ],
+ "its_backend_started_again": [
+  [
+   "answered after",
+   {
+    "content": [
+     {
+      "type": "text",
+      "text": "kept: tea"
+     }
+    ],
+    "isError": false
+   }
+  ],
+  [
+   "another process",
+   true
+  ]
  ]
 }

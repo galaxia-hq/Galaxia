@@ -28,7 +28,9 @@ def scenario_an_app_s_event_through_the_log(s):
     """Notepad's tool writes its event (the log service); the app reads it back (/api/apps/events)."""
     inst = s.d.open("notepad", "g", s.work)
     s.saw("the tool", s.d.tool("notepad", inst, "add", {"text": "milk"}, caller=None))
-    s.saw("its events", s.d.events("notepad", inst, ["notepad.added"]))
+    events = s.d.events("notepad", inst, ["notepad.added"])
+    first = events[0]["row_id"] if events else 0                 # (rows counted from its first: the scenarios before
+    s.saw("its events", [{**e, "row_id": e["row_id"] - first} for e in events])   # it may have written more or fewer)
 
 
 def scenario_a_name_given_reaches_the_home(s):

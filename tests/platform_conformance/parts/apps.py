@@ -8,7 +8,11 @@ Rules held: the apps found listed with their manifests, origins and instances; a
 agent (its result as MCP's); its backend's route answered; its events read as the app may read them, after a row, of
 its types; a panel's subscription given a new event; its settings set, checked, kept; a notification sent and
 settled; its schedules' state; its backend a process of its own; data.folder and instances.list as a panel asks them;
-the contributions the apps found make."""
+the contributions the apps found make (step 15.0) -- and (step 15.5) its backend's answers on its origin as they come
+(server-sent events, frames, a file with its ranges, as a download, one it may not serve, one not there, the panel a
+request names), the same frames over a panel's connection; the instance's word as its panels hear it (apps.watch: its
+name, its agents, its close) and a handler handed a panel not open; notifications sent, refused, cleared and dismissed,
+read back as the app reads the host's records; its backend killed and started again for the next call."""
 
 
 def scenario_the_apps_found(s):
@@ -65,3 +69,84 @@ def scenario_contributions(s):
     """What the apps found contribute (Beacon's commands, badge, status item), as the page follows it."""
     s.d.open("beacon", "g", s.work)
     s.stream("contributions.watch", {}, items=1)
+
+
+def scenario_its_backend_s_answers_as_they_come(s):
+    """Notepad's backend's answers on its origin (api/apps.py's Origins; apps/process.py's `request`): server-sent
+    events, a stream of frames, a file on disk with its ranges and as a download, a file it may not serve and one not
+    there, the panel a request names (none of the instance's: none); the same frames over a panel's connection
+    (requests.stream), and a request for a stream that is none."""
+    inst = s.d.open("notepad", "g", s.work)
+    s.d.tool("notepad", inst, "add", {"text": "milk"}, caller=None)
+    origin = s.d.origin("notepad")
+    port = int(origin.rsplit(":", 1)[1])
+    at = f"/api/w/g/{inst.id}"
+    seen = ("content-type", "cache-control", "content-range", "content-disposition", "accept-ranges",
+            "content-length")
+    s.http("GET", f"{at}/ticks?n=2", port=port, label="its events", keep=("content-type", "cache-control"))
+    s.http("GET", f"{at}/frames?n=2", port=port, label="its frames", keep=("content-type", "cache-control"))
+    s.http("GET", f"{at}/export", port=port, label="a file", keep=seen)
+    s.http("GET", f"{at}/export", port=port, headers={"Range": "bytes=0-3"}, label="its first bytes", keep=seen)
+    s.http("GET", f"{at}/export", port=port, headers={"Range": "bytes=999-"}, label="a range past its end", keep=seen)
+    s.http("GET", f"{at}/export?dl=1", port=port, label="a download", keep=seen)
+    s.http("GET", f"{at}/peek?path=/etc/hosts", port=port, label="a file it may not serve")
+    s.http("GET", f"{at}/peek?path={s.d.data_folder('notepad')}/none.md", port=port, label="a file not there")
+    s.http("GET", f"{at}/told", port=port, headers={"X-Galaxia-Panel": "nope"}, label="a panel not its")
+    p = s.panel("notepad", inst)
+    got = s.panel_call(p, "requests.stream", {"path": "frames", "query": {"n": "2"}}, label="its frames, over a panel")
+    if "stream" in got:
+        s.saw("the frames", [p.item(got["stream"]) for _ in range(3)])
+    s.panel_call(p, "requests.stream", {"path": "count", "query": {}}, label="no stream of frames")
+    s.panel_call(p, "requests.stream", {"path": 3}, label="not a request")
+
+
+def scenario_a_panel_s_instance_followed(s):
+    """apps.watch: the instance's word as the host tells its panels -- its name and agents, then each change (a name
+    given) -- and {closed: by} as it closes; apps.handle refused for a panel not open (api/panel_socket.py's
+    `deliver`)."""
+    inst = s.d.open("notepad", "g", s.work)
+    page = s.system()
+    got = page.call("apps.watch", {"group": "g", "id": inst.id})
+    s.saw("watched", got)
+    if "stream" in got:
+        s.saw("its word", page.item(got["stream"]))
+        s.http("POST", "/api/apps/rename", {"gatherer": "g", "instance": inst.id, "name": "  Shopping   list "})
+        s.saw("named", page.item(got["stream"]))
+        s.http("POST", "/api/apps/close", {"gatherer": "g", "instance": inst.id})
+        s.saw("closed", page.item(got["stream"]))
+    s.saw("handled", page.call("apps.handle", {"group": "g", "id": inst.id, "panel": "nope", "handler": "intent",
+                                               "args": {}}))
+
+
+def scenario_notices_read_back(s):
+    """A notification sent (its title and text one line each, cut to fit), another of its key in its place, refused
+    ones (no title, a show not known, an app that does not ask `notify`); the host's records of them as the app reads
+    them; one cleared by its app and dismissed by the user (notify.settle)."""
+    inst = s.d.open("notepad", "g", s.work)
+    for body, label in (({"title": "  Remind\nme ", "text": "milk " * 200, "key": "k"}, "sent"),
+                        ({"title": "Again", "key": "k", "show": []}, "of its key"),
+                        ({"title": ""}, "no title"),
+                        ({"title": "t", "show": ["nope"]}, "a show not known")):
+        s.http("POST", "/api/apps/notify", {"app": "notepad", "gatherer": "g", "instance": inst.id, **body},
+               label=f"notify, {label}")
+    scribe = s.d.open("scribe", "g", s.work)
+    s.http("POST", "/api/apps/notify", {"app": "scribe", "gatherer": "g", "instance": scribe.id, "title": "t"},
+           label="notify, an app that does not ask")
+    s.http("POST", "/api/apps/notices/settle", {"gatherer": "g", "instance": inst.id, "which": "k", "by": "app",
+                                                "app": "notepad"}, label="cleared by its app")
+    s.page("notify.settle", {"group": "g", "id": inst.id, "which": "k"}, label="dismissed by the user")
+    s.saw("its records", s.d.events("notepad", inst, ["app_notified", "app_notice_settled"]))
+
+
+def scenario_its_backend_started_again(s):
+    """Its backend's process ended (killed; its end seen): the next call waits for it to be started again, after its
+    backoff, and is answered."""
+    import os
+    import signal
+    import time
+    inst = s.d.open("notepad", "g", s.work)
+    pid = s.d.backend_pid("notepad")
+    os.kill(pid, signal.SIGKILL)
+    time.sleep(0.5)
+    s.saw("answered after", s.d.tool("notepad", inst, "add", {"text": "tea"}, caller=None))
+    s.saw("another process", s.d.backend_pid("notepad") != pid)

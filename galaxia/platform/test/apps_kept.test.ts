@@ -15,7 +15,10 @@ import { servedFile } from "../src/apps/served.ts";
 import { allowed, chooseOnTask, Settings } from "../src/apps/settings.ts";
 import { Writer, type Write } from "../src/apps/writes.ts";
 import type { Instance } from "../src/protocols/apps.ts";
-import type { AppError } from "../src/protocols/gate.ts";
+import { AppError } from "../src/protocols/gate.ts";
+import { STATUS } from "../src/apps/process.ts";
+import { PANEL_HEADER } from "../src/apps/routes.ts";
+import { kindOfError } from "../src/apps/words.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
 /** A manifest from its TOML's text. */
@@ -265,5 +268,70 @@ describe("notices, contributions, settings, schedules, a file served", () => {
       (e: AppError) => e.status === 404,
     );
     fs.rmSync(home, { recursive: true, force: true });
+  });
+});
+
+describe("ported from the Python server's own unit cases", () => {
+  it("contributions: what every app contributes with its values; nothing of an app gone (test_app_contributions)", () => {
+    const m = parseManifest(`
+name = "beacon"
+label = "Beacon"
+[backend]
+command = ["python", "backend.py"]
+[[commands]]
+name = "tidy"
+title = "Tidy up"
+icon = "sparkle"
+[[commands]]
+name = "sum"
+title = "Sum it"
+[[menus]]
+command = "sum"
+on = "actor.row"
+when = "status == 'idle'"
+[[badges]]
+name = "notes"
+title = "Notes about it"
+[[status]]
+name = "kept"
+title = "Kept"
+`);
+    let found = new Map([["beacon", m]]);
+    const c = new Contributions(() => found);
+    let now = c.now();
+    assert.deepEqual(
+      now.commands.map((x) => x.name),
+      ["tidy", "sum"],
+    );
+    assert.deepEqual(now.menus[0], { app: "beacon", command: "sum", on: "actor.row", when: "status == 'idle'" });
+    assert.deepEqual([now.badges, now.status], [[], []]);
+    c.setBadge("beacon", { id: "i1", gatherer: "g" }, "notes", "c1", "3", "three");
+    c.setStatus("beacon", "kept", "4 notes");
+    now = c.now();
+    assert.deepEqual(now.badges, [
+      {
+        app: "beacon",
+        label: "Beacon",
+        badge: "notes",
+        title: "Notes about it",
+        icon: "",
+        group: "g",
+        channel: "c1",
+        value: "3",
+        tip: "three",
+      },
+    ]);
+    assert.equal(now.status[0].text, "4 notes");
+    c.closed("i1");
+    assert.deepEqual(c.now().badges, []);
+    found = new Map();
+    assert.deepEqual(c.now(), { commands: [], menus: [], badges: [], status: [] });
+  });
+
+  it("a refusal's kind as the protocol says it: its own (busy), else its status's (test_galaxia_dx_platform)", () => {
+    assert.equal(kindOfError(new AppError("its terminal is busy", 409, "busy")), "busy");
+    assert.equal(kindOfError(new AppError("not yours", 409)), "refused");
+    assert.equal(STATUS.busy, 409);
+    assert.equal(PANEL_HEADER, "x-galaxia-panel");
   });
 });
