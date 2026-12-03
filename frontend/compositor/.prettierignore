@@ -16,3 +16,5 @@ src/features/page/layout.css
 src/features/terminal/terminal.css
 src/features/transcript/transcript.css
 index.html
+# The PWA manifest: served byte for byte as the platform's route made it before step 15.1 moved it here.
+public/manifest.webmanifest
