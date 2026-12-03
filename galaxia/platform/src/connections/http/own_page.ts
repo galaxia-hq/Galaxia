@@ -7,7 +7,7 @@
 //     elsewhere can send only after a preflight this server never answers -- from no other origin, to this host as
 //     named), its body no larger than MAX_BODY: else 403 -- or, a body too large from the page, 400 "a JSON object,
 //     please" -- its connection not used again. PUT, PATCH and DELETE never.
-//   any other method: 501 "Unsupported method ('X')", as http.server's handler answered it -- so no preflight is ever
+//   any other method: 501 "Unsupported method: X" -- so no preflight is ever
 //     answered
 //   the page's socket: from its own origin (a browser always says where a page is), to this host as named
 export const LOCAL = ["127.0.0.1", "localhost", "::1"];
@@ -60,7 +60,7 @@ export function refusal(
 ): { status: number; json?: string; text?: string; close?: boolean } | null {
   const named = namedHere(headers.host, listening);
   if (method === "GET") return named ? null : { status: 403, json: "only the platform's own page may do that" };
-  if (!WRITES.includes(method)) return { status: 501, text: `Unsupported method ('${method}')` };
+  if (!WRITES.includes(method)) return { status: 501, text: `Unsupported method: ${method}` };
   const said = headers["content-length"];
   const length = said === undefined || said === "" ? 0 : /^\s*[0-9]+\s*$/.test(said) ? Number(said) : -1;
   const large = !(length >= 0 && length <= MAX_BODY);

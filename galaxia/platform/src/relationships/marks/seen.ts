@@ -15,7 +15,6 @@ import { MOVE } from "../../shared/store.ts";
 import { isoNow } from "../../shared/clock.ts";
 import { MarkError } from "../errors.ts";
 import { hasTable, OWNER } from "./saved.ts";
-import { keyed } from "../../shared/keyed.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS seen (
     group_name TEXT NOT NULL,
@@ -40,13 +39,13 @@ export class Seen {
   stored(): SeenMarks | null {
     return this.store.reading((db) => {
       if (!db || !hasTable(db, "seen")) return null;
-      const found: SeenMarks = keyed();
+      const found: SeenMarks = {};
       const rows = db.prepare("SELECT group_name, channel, last FROM seen ORDER BY group_name, channel").all() as {
         group_name: string;
         channel: string;
         last: number;
       }[];
-      for (const r of rows) (found[r.group_name] ??= keyed())[r.channel] = r.last;
+      for (const r of rows) (found[r.group_name] ??= {})[r.channel] = r.last;
       return found;
     });
   }

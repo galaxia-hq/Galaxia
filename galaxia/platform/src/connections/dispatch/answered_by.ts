@@ -3,8 +3,6 @@
 // told ("not here yet": the TypeScript platform is built part by part, each phase registering its part's answers with
 // the gate). A call whose `where` is "panel" is the page's (postMessage): never the platform's.
 
-export { notHereYet, PHASES } from "../../shared/phases.ts";
-
 /** call -> the part that answers it, where it is not its prefix's (PREFIXES). */
 const CALLS: Readonly<Record<string, string>> = {
   "agents.attached": "relationships",

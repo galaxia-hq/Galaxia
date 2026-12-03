@@ -14,7 +14,6 @@ import { DROP } from "../../shared/store.ts";
 import { isoNow } from "../../shared/clock.ts";
 import { MarkError } from "../errors.ts";
 import { hasTable, OWNER } from "./saved.ts";
-import { keyed } from "../../shared/keyed.ts";
 
 export const CHOICES = ["hidden", "shown"];
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS hiding (
@@ -34,7 +33,7 @@ export class Hiding {
   /** {gatherer: "hidden" | "shown"}, read-only: {} when nothing is kept yet. */
   stored(): Record<string, string> {
     return this.store.reading((db) => {
-      const found: Record<string, string> = keyed();
+      const found: Record<string, string> = {};
       if (!db || !hasTable(db, "hiding")) return found;
       const rows = db.prepare("SELECT group_name, choice FROM hiding ORDER BY group_name").all() as {
         group_name: string;

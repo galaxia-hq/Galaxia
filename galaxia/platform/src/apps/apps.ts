@@ -44,7 +44,6 @@ import type { InstalledApps } from "../protocols/installer.ts";
 import type { AgentCalls, LogCalls } from "../protocols/services.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { Home } from "../shared/home_folder.ts";
-import { notHereYet } from "../shared/phases.ts";
 import type { Store } from "../shared/store.ts";
 import { Backend, type BackendResponse } from "./backends/backend.ts";
 import { Contributions } from "./contributions.ts";
@@ -86,7 +85,7 @@ export const NO_PLACES: AppPlaces = new Proxy({} as AppPlaces, {
     if (prop === "get") return () => null;
     if (prop === "all") return () => [];
     if (prop === "agentsOf") return () => [];
-    return () => Promise.reject(new AppError(notHereYet("an app's instance", "places"), 404, "not_found"));
+    return () => Promise.reject(new AppError("no app window here: nothing keeps them", 404, "not_found"));
   },
 });
 

@@ -1,7 +1,7 @@
 // connections/http/ over real HTTP and WebSockets (connections/http/server.ts), on built files of the test's own: the
 // page with its vendored scripts inside it, its files' types and caching, the own-page rules as a browser meets them (a
-// body too large: its connection closed), the routes a part registers before those not here yet, each app's origin (its
-// panel's files framed, the kit, a write from elsewhere refused, its backend not here yet), and the sockets' handshakes
+// body too large: its connection closed), the routes a part registers, each app's origin (its
+// panel's files framed, the kit, a write from elsewhere refused, no backend said so), and the sockets' handshakes
 // -- the page's from its own origin alone, an agent pane's panel's from its app's origin, the desktop link with the
 // home's token alone.
 import assert from "node:assert/strict";
@@ -142,24 +142,15 @@ describe("the platform's own origin", () => {
     assert.equal((await ask("GET", "/avatars/../x.svg")).status, 404);
   });
 
-  it("holds every request to the own-page rules, a part's route answered, one not here yet said so", async () => {
+  it("holds every request to the own-page rules, a part's route answered, one no part registered not found", async () => {
     const json = { "content-type": "application/json" };
     assert.deepEqual(JSON.parse((await ask("POST", "/api/echo", '{"a": 1}', json)).body), { got: { a: 1 } });
     assert.equal((await ask("POST", "/api/echo", "{}", { ...json, origin: "https://evil.example" })).status, 403);
     assert.equal((await ask("GET", "/", undefined, { host: "rebound.example:80" })).status, 403);
     const options = await ask("OPTIONS", "/api/home");
-    assert.deepEqual([options.status, options.body], [501, "Unsupported method ('OPTIONS')"]);
-    const later = await ask("GET", "/api/home");
-    assert.equal(later.status, 501);
-    assert.match(
-      JSON.parse(later.body).error,
-      /^GET \/api\/home: not here yet \(the TypeScript platform's overview\/, step 15.4\)$/,
-    );
-    const bad = await ask("POST", "/api/seen", "{nope", json);
-    assert.equal(bad.status, 400); // (its body read as the route would read it)
-    assert.deepEqual(JSON.parse((await ask("POST", "/api/seen", "[1]", json)).body), {
-      error: "a JSON object, please",
-    });
+    assert.deepEqual([options.status, options.body], [501, "Unsupported method: OPTIONS"]);
+    const none = await ask("GET", "/api/home");
+    assert.deepEqual([none.status, none.body], [404, "not found"]);
     assert.equal((await ask("GET", "//api/nope")).body, "not found");
   });
 
@@ -241,7 +232,7 @@ describe("the sockets", () => {
 });
 
 describe("an app's origin", () => {
-  it("serves its panel's files and the kit framed, refuses what is not its, and says its backend is not here yet", async () => {
+  it("serves its panel's files and the kit framed, refuses what is not its, and says when it has no backend", async () => {
     const port = Number(new URL(front.origin("pane") as string).port);
     const entry = await ask("GET", "/", undefined, {}, port);
     assert.equal(entry.status, 200);
@@ -263,10 +254,7 @@ describe("an app's origin", () => {
       (await ask("POST", "/api/x", "{}", { origin: "https://evil.example" }, port)).body,
       "only the app's own panel may do that",
     );
-    assert.match(
-      (await ask("GET", "/api/count", undefined, {}, port)).body,
-      /pane's backend: not here yet .*apps\/, step 15.5/,
-    );
+    assert.match((await ask("GET", "/api/count", undefined, {}, port)).body, /pane's backend: none here/);
     assert.equal((await ask("GET", "/", undefined, { host: "rebound.example" }, port)).status, 403);
     assert.ok(fs.readFileSync(front.o.home.portsFile, "utf8").includes(`"pane": ${port}`));
   });

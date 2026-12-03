@@ -33,7 +33,6 @@ import { cut, oneLine, quoted, textOf } from "../shared/text.ts";
 import { isoUtc } from "../shared/clock.ts";
 import { sortedStrings } from "../shared/order.ts";
 import { TaskError } from "./errors.ts";
-import { keyed } from "../shared/keyed.ts";
 
 export const OWNER = "relationships";
 export const TASK_CHARS = 80; // the longest name a task takes
@@ -131,20 +130,20 @@ export class Tasks {
    * when there is none yet. */
   stored(): Record<string, GroupTasks> {
     return this.store.reading((db) => {
-      const found: Record<string, GroupTasks> = keyed();
+      const found: Record<string, GroupTasks> = {};
       if (!db || !has(db, "tasks")) return found;
       for (const r of db.prepare("SELECT id, group_name, name FROM tasks ORDER BY id").all() as {
         id: number;
         group_name: string;
         name: string;
       }[])
-        (found[r.group_name] ??= { tasks: [], tasked: keyed() }).tasks.push({ id: r.id, name: r.name });
+        (found[r.group_name] ??= { tasks: [], tasked: {} }).tasks.push({ id: r.id, name: r.name });
       for (const r of db.prepare("SELECT group_name, channel, task FROM tasked ORDER BY at").all() as {
         group_name: string;
         channel: string;
         task: number;
       }[])
-        (found[r.group_name] ??= { tasks: [], tasked: keyed() }).tasked[r.channel] = r.task;
+        (found[r.group_name] ??= { tasks: [], tasked: {} }).tasked[r.channel] = r.task;
       return found;
     });
   }

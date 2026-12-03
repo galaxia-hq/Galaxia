@@ -31,7 +31,6 @@ import {
   type Transport,
 } from "../../protocols/dispatch.ts";
 import { COMPOSITOR, Dispatch, kindOf, panelCalls, SERVED, VERSION } from "./dispatch.ts";
-import { notHereYet } from "./answered_by.ts";
 
 type Message = Record<string, unknown>;
 
@@ -279,7 +278,7 @@ export function panelConnection(
         await c.send({
           reply: rid,
           error: "not_found",
-          message: notHereYet("requests.stream", "apps"),
+          message: "requests.stream: nothing answers it here",
         });
         return true;
       }

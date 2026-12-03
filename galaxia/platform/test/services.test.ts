@@ -157,9 +157,9 @@ describe("the link to a fake agent service", () => {
       assert.deepEqual(link.attachedNow(), { version: 7, supervised: true });
       assert.deepEqual((await fake.ask("application.marks", { group: "g" })).value, { c1: { folder: "/w/g" } });
       assert.equal((await fake.ask("application.runs_apps", {})).value, false);
-      const later = await fake.ask("application.place", { asker: "c1" }); // (a call of a service it answers, not here yet)
+      const later = await fake.ask("application.place", { asker: "c1" }); // (a call of a service it answers, none registered)
       assert.equal(later.error, "error");
-      assert.match(String(later.message), /application.place: not here yet/);
+      assert.match(String(later.message), /application.place: nothing answers it here/);
       assert.equal((await fake.ask("contributions.launch", { session: {} })).error, "invalid"); // (a service it does not answer)
       assert.ok(SERVICES.application.includes("marks") && SERVICES.contributions.includes("launch"));
     } finally {

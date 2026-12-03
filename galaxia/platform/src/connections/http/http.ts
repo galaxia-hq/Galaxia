@@ -15,7 +15,6 @@ import type { InstalledApps } from "../../protocols/installer.ts";
 import type { Built } from "../../shared/build_paths.ts";
 import type { Home } from "../../shared/home_folder.ts";
 import { dumps, failure, HttpError, send } from "../../shared/http_answers.ts";
-import { notHereYet } from "../../shared/phases.ts";
 import { desktopLink, NO_NATIVE_LINK, type NativeLink } from "./desktop_link.ts";
 import { addPageFiles } from "./page_files.ts";
 import { APP_MAX_BODY, panelFiles, plain } from "./app_origins.ts";
@@ -23,7 +22,6 @@ import { MAX_BODY, namedHere, ownPageSocket, refusal } from "./own_page.ts";
 import { HOST, listenOn, Ports } from "./app_ports.ts";
 import { firstValues, Router } from "./router.ts";
 import { serveFile } from "./file_ranges.ts";
-import { notHereYetRoutes } from "./routes.ts";
 import { follow, SocketTransport } from "./socket_frames.ts";
 
 export const PATH = "/_galaxia/ws";
@@ -84,7 +82,6 @@ export class Http implements Routes {
   /** Listening on its own port, and each found app's: its address (http://host:port). The routes no part registered
    * that the Python server answers, "not here yet", after every part's own. */
   async start(): Promise<string> {
-    notHereYetRoutes(this.router, !!this.o.testControl);
     this.port = await listenOn(this.server(), this.o.port, this.o.host);
     const host = this.o.host;
     this.listening = host;
@@ -263,7 +260,7 @@ export class Http implements Routes {
       } catch {
         return plain(413, "too large a request");
       }
-      if (!this.o.appApi) return failure(501, notHereYet(`${app}'s backend`, "apps"));
+      if (!this.o.appApi) return failure(501, `${app}'s backend: none here`);
       const raw = req.url || "/";
       return this.o.appApi({
         app,

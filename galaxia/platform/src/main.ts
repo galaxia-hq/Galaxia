@@ -4,17 +4,14 @@
 // that imports the parts (DESIGN.md, section 2, rule 1): it builds them in order and hands each the interfaces it
 // needs.
 //
-// Built so far: the frame (step 15.2) -- connections/http/ (HTTP and WebSockets, the page's files, each app's origin,
-// the desktop link), connections/dispatch/ (every call checked once and handed to its part), connections/services/ (the
-// agent service and the log service); step 15.3: relationships/ (titles, folders, coordinators' scopes, tasks, the
-// agent layer's asking) and reader/ (since step 15b relationships/marks/ and agents/: saved, seen, hidden, avatars);
-// step 15.9: installer/ (which apps are installed, the catalog, the first run, the agents' requests to install); step
-// 15.5: apps/ (the apps' backends, their events, notices, schedules, settings, contributions, own agents, native views,
-// the control routes); step 15.4: overview/ (the home assembled, its shared read, patches by topic, home.watch,
-// /api/home, /api/stream); step 15.6: agents/ (an agent's pane, the public agents.* calls, starts, `config`); step
-// 15.7: live_docs/ (files shared live, around @galaxia/livedocs' merge; the edit guard's answer); step 15.8:
-// tool_gateway/ (agents' way to the apps' tools: /mcp/<actor>, `galaxia apps`, agapps, what an agent is given at
-// launch). The other parts' calls and routes answer "not here yet" (shared/phases.ts).
+// The parts (DESIGN.md, Step 15b): connections/ (http: HTTP and WebSockets, the page's files, each app's origin, the
+// desktop link; dispatch: every call checked once and handed to its part; services: the agent service and the log
+// service), relationships/ (titles, the list's tree and its tasks, coordinators' scopes, marks, access, which window
+// serves a call), apps/ (the apps' backends and windows, their events, notices, schedules, settings, contributions,
+// own agents, native views, the control routes), overview/ (the home assembled, its shared read, patches by topic),
+// agents/ (an agent's pane, the public agents.* calls, starts, `config`, avatars, idle agents put away), live_docs/
+// (files shared live, the edit guard), tool_gateway/ (agents' way to the apps' tools), installer/ (which apps are
+// installed, the catalog, the first run, the agents' requests to install).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)

@@ -5,7 +5,8 @@ import fs from "node:fs";
 import { DocError } from "@galaxia/livedocs/room";
 
 import { MAX_BYTES, resolve } from "./files.ts";
-import { basename, code, mtimeOf, osError } from "./paths.ts";
+import path from "node:path";
+import { code, fileError, mtimeOf } from "./paths.ts";
 
 const SNIFF = 8192; // the bytes of a file looked at to tell what it is
 
@@ -111,7 +112,7 @@ export function about(file: string, root: string, max = MAX_BYTES): Record<strin
     st = fs.statSync(real, { bigint: true });
   } catch (err) {
     if (code(err) === "ENOENT") throw new DocError(`${file} does not exist`);
-    throw osError(err, real);
+    throw fileError(err, real);
   }
   if (!st.isFile()) throw new DocError(`${file} is not a file`);
   let head: Buffer;
@@ -132,9 +133,9 @@ export function about(file: string, root: string, max = MAX_BYTES): Record<strin
     }
   } catch (err) {
     if (code(err) === "EACCES" || code(err) === "EPERM") throw new DocError(`no permission to read ${file}`);
-    throw osError(err, real);
+    throw fileError(err, real);
   }
-  const name = basename(file.replace(/\/+$/, "")) || basename(real);
+  const name = path.basename(file.replace(/\/+$/, "")) || path.basename(real);
   const ext = extOf(name).slice(1).toLowerCase();
   const starts = (magic: number[]) => magic.every((b, i) => head[i] === b);
   let sniffed: string | null = MAGIC.find(([magic]) => starts(magic))?.[1] ?? null;

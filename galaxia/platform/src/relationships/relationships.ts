@@ -52,7 +52,6 @@ import { Answers as InstanceAnswers } from "./access/windows.ts";
 import { TaskLinks } from "./access/task_links.ts";
 import { Tasks } from "./tasks.ts";
 import { CoordinatorOver, Titles } from "./titles.ts";
-import { keyed } from "../shared/keyed.ts";
 
 export const PART = "relationships";
 
@@ -255,9 +254,9 @@ export class Relationships implements Offered {
       } catch {
         continue; // one group's records unreadable: the rest are still counted
       }
-    const out: Record<string, Record<string, number>> = keyed();
+    const out: Record<string, Record<string, number>> = {};
     for (const i of this.instances.all()) {
-      const per = (out[i.app] ??= keyed());
+      const per = (out[i.app] ??= {});
       per[i.gatherer] = (per[i.gatherer] ?? 0) + 1;
     }
     return out;

@@ -4,7 +4,7 @@
 // (@galaxia/protocol's pack and unpack). What an app's process reads from its stdin and writes to its stdout -- as
 // @galaxia/app's wire.ts reads it at the app's end.
 import { namesBytes, unpack, type Message } from "@galaxia/protocol";
-import { packed } from "../../shared/keyed.ts";
+import { pack } from "@galaxia/protocol";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -14,7 +14,7 @@ export const MAX_LINE = 256 * 1024 * 1024;
 
 /** A message as it goes: its line, and after it the bytes it holds. TypeError: not something JSON carries. */
 export function encode(message: Message): Uint8Array {
-  const [value, blob] = packed(message); // (@galaxia/protocol's pack, each object's keys in their order: keyed.ts)
+  const [value, blob] = pack(message);
   if (blob && blob.length) (value as Record<string, unknown>).bytes = blob.length;
   const line = encoder.encode(JSON.stringify(value) + "\n");
   if (!blob || !blob.length) return line;

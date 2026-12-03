@@ -23,7 +23,6 @@
 import { RpcClient, RpcError } from "../../../../utils/rpc/client.ts";
 import type { AgentCalls, CallbackAnswer, Callbacks, Feed } from "../../protocols/services.ts";
 import type { Home } from "../../shared/home_folder.ts";
-import { notHereYet } from "../../shared/phases.ts";
 import CONTRACT from "../../../../agents/protocols/agent_api.json" with { type: "json" };
 import { INTERFACE, VERSION } from "./agent_service_client.gen.ts";
 
@@ -129,7 +128,7 @@ export class AgentService implements AgentCalls, Callbacks {
       for (const call of SERVICES[service]) {
         const fn = answers[call];
         out[`${service}.${call}`] = async (args) => {
-          if (!fn) throw new RpcError("error", notHereYet(`${service}.${call}`, null));
+          if (!fn) throw new RpcError("error", `${service}.${call}: nothing answers it here`);
           try {
             const got = await fn(args);
             return got === undefined ? null : got;

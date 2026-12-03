@@ -98,7 +98,7 @@ describe("the own-page rules", () => {
     for (const method of ["PUT", "PATCH", "DELETE"]) assert.equal(refusal(method, json, "127.0.0.1")?.status, 403);
     assert.deepEqual(refusal("OPTIONS", json, "127.0.0.1"), {
       status: 501,
-      text: "Unsupported method ('OPTIONS')",
+      text: "Unsupported method: OPTIONS",
     });
     assert.ok(ownPage(json, true) && !ownPage(json, false));
   });

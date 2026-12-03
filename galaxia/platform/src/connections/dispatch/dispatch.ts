@@ -27,7 +27,7 @@ import {
   type Instances,
   type Principal,
 } from "../../protocols/dispatch.ts";
-import { notHereYet, ownerOf } from "./answered_by.ts";
+import { ownerOf } from "./answered_by.ts";
 
 export const VERSION = PROTOCOL;
 export const BOTH = "both";
@@ -124,12 +124,12 @@ export function backendCalls(system: readonly string[] = []): string[] {
 /** Where no part finds instances yet (before relationships/, step 15.3): a call naming one is told so. */
 export const NO_INSTANCES: Instances = {
   named: () => {
-    throw new AppError(notHereYet("an app's instance", "relationships"), 404, "not_found");
+    throw new AppError("no app window here: nothing keeps them", 404, "not_found");
   },
   of: () => {
-    throw new AppError(notHereYet("an app's instance", "relationships"), 404, "not_found");
+    throw new AppError("no app window here: nothing keeps them", 404, "not_found");
   },
-  found: () => Promise.reject(new AppError(notHereYet("an app's instance", "relationships"), 404, "not_found")),
+  found: () => Promise.reject(new AppError("no app window here: nothing keeps them", 404, "not_found")),
   agentsOf: () => [],
 };
 
@@ -170,10 +170,9 @@ export class Dispatch {
     } = {},
   ): Promise<unknown> {
     const got = this.answers.get(call);
-    // (a call of the definition no part answers yet: refused before anything of it is looked at, as the Python
-    // server's "no such call here" was)
+    // (a call of the definition no part answers: refused before anything of it is looked at)
     if (!got && (call in TYPED.calls || call in TYPED.system))
-      throw new AppError(notHereYet(call, ownerOf(call)), 404, "not_found");
+      throw new AppError(`${call}: ${ownerOf(call) ?? "no part"} answers none here`, 404, "not_found");
     const inst = this.checked(who, call, args, o.side ?? "backend");
     const given = Object.fromEntries(Object.entries(args).filter(([k]) => k !== "instance"));
     if (!got) throw new AppError(`${call}: no such call`, 404);

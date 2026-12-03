@@ -10,9 +10,10 @@ import fs from "node:fs";
 import { randomBytes } from "node:crypto";
 import { Changing, DocError, type Disk, type Signature } from "@galaxia/livedocs/room";
 import { compareKeys } from "../shared/order.ts";
-import { basename, code, dirname, isAbs, join, lexists, os_, osError, PyOSError, realpath, split } from "./paths.ts";
+import path from "node:path";
+import { code, FileError, fileError, lexists, onDisk, realpath } from "./paths.ts";
 
-export { abspath, home, mtimeOf, osError, PyOSError, realpath, user } from "./paths.ts";
+export { FileError, fileError, homeFolder, mtimeOf, realpath, userName } from "./paths.ts";
 export { about } from "./file_kinds.ts";
 
 export const MAX_ENTRIES = 2000; // the most entries listed of one directory
@@ -50,12 +51,12 @@ export function read(file: string, max = MAX_BYTES): { text: string; sig: Signat
     before = fs.statSync(file, { bigint: true });
   } catch (err) {
     if (code(err) === "ENOENT") throw new DocError(`${file} does not exist`);
-    throw osError(err, file);
+    throw fileError(err, file);
   }
   if (!before.isFile()) throw new DocError(`${file} is not a file`);
   if (before.size > BigInt(max))
     throw new DocError(`${file} is too large to edit here (${grouped(before.size)} bytes, limit ${grouped(max)})`);
-  const raw = os_(() => {
+  const raw = onDisk(() => {
     const fd = fs.openSync(file, "r");
     try {
       const buf = Buffer.alloc(max + 1);
@@ -71,7 +72,7 @@ export function read(file: string, max = MAX_BYTES): { text: string; sig: Signat
       fs.closeSync(fd);
     }
   }, file);
-  const after = os_(() => fs.statSync(file, { bigint: true }), file);
+  const after = onDisk(() => fs.statSync(file, { bigint: true }), file);
   if (signatureOf(before) !== signatureOf(after)) throw new Changing();
   if (raw.length > max) throw new DocError(`${file} is too large to edit here`);
   if (raw.subarray(0, 8192).includes(0)) throw new DocError(`${file} is not a text file`);
@@ -91,7 +92,7 @@ export function diskOf(file: string, max: () => number = () => MAX_BYTES): Disk 
         return signatureOf(fs.statSync(file, { bigint: true }));
       } catch (err) {
         if (code(err) === "ENOENT") return null;
-        throw osError(err, file);
+        throw fileError(err, file);
       }
     },
     read: () => read(file, max()),
@@ -107,23 +108,23 @@ export function write(file: string, text: string, expected: Signature | null): S
   try {
     mode = fs.statSync(file).mode & 0o7777;
   } catch (err) {
-    if (code(err) !== "ENOENT") throw osError(err, file);
+    if (code(err) !== "ENOENT") throw fileError(err, file);
     mode = 0o644;
   }
-  const dir = dirname(file);
+  const dir = path.dirname(file);
   let temp = "";
   let fd = -1;
   for (let n = 0; n < 100 && fd < 0; n++) {
     const letters = "abcdefghijklmnopqrstuvwxyz0123456789_";
     const pick = [...randomBytes(8)].map((b) => letters[b % letters.length]).join("");
-    temp = join(dir, `.${basename(file)}.${pick}${TEMP}`);
+    temp = path.join(dir, `.${path.basename(file)}.${pick}${TEMP}`);
     try {
       fd = fs.openSync(temp, "wx", 0o600);
     } catch (err) {
-      if (code(err) !== "EEXIST") throw osError(err, temp);
+      if (code(err) !== "EEXIST") throw fileError(err, temp);
     }
   }
-  if (fd < 0) throw osError(Object.assign(new Error("exists"), { code: "EEXIST", errno: -17 }), temp);
+  if (fd < 0) throw fileError(Object.assign(new Error("exists"), { code: "EEXIST", errno: -17 }), temp);
   try {
     try {
       const bytes = Buffer.from(text, "utf8");
@@ -131,29 +132,29 @@ export function write(file: string, text: string, expected: Signature | null): S
     } finally {
       fs.closeSync(fd);
     }
-    os_(() => fs.chmodSync(temp, mode), temp);
+    onDisk(() => fs.chmodSync(temp, mode), temp);
     let now: Signature | null;
     try {
       now = signatureOf(fs.statSync(file, { bigint: true }));
     } catch (err) {
-      if (code(err) !== "ENOENT") throw osError(err, file);
+      if (code(err) !== "ENOENT") throw fileError(err, file);
       now = null;
     }
     if (now !== expected) {
       fs.unlinkSync(temp);
       return null;
     }
-    os_(() => fs.renameSync(temp, file), temp);
+    onDisk(() => fs.renameSync(temp, file), temp);
   } catch (err) {
     if (fs.existsSync(temp)) fs.unlinkSync(temp);
     throw err;
   }
-  return os_(() => signatureOf(fs.statSync(file, { bigint: true })), file);
+  return onDisk(() => signatureOf(fs.statSync(file, { bigint: true })), file);
 }
 
 /** `path`, with its links followed, if it is under `root` (likewise): what the page may list, open or save. */
 export function resolve(file: string, root: string): string {
-  if (!file || !root || !isAbs(file) || !isAbs(root))
+  if (!file || !root || !path.isAbsolute(file) || !path.isAbsolute(root))
     throw new DocError("an absolute path and the directory it is under, please");
   const real = realpath(file);
   const top = realpath(root);
@@ -170,48 +171,38 @@ function isDirAt(p: string): boolean {
   }
 }
 
-/** os.makedirs(name, exist_ok=True), its errors as Python's. */
+/** The folder `name` made, with every folder above it; one already there is no error. */
 function makedirs(name: string): void {
-  let [head, tail] = split(name);
-  if (!tail) [head, tail] = split(head);
-  if (head && tail && !fs.existsSync(head)) {
-    try {
-      makedirs(head);
-    } catch (err) {
-      if ((err as PyOSError).code !== "EEXIST") throw err;
-    }
-    if (tail === ".") return;
-  }
   try {
-    fs.mkdirSync(name);
+    fs.mkdirSync(name, { recursive: true });
   } catch (err) {
-    if (!isDirAt(name)) throw osError(err, name);
+    if (!isDirAt(name)) throw fileError(err, name);
   }
 }
 
 /** A new file, empty -- or a folder -- at `path` under `root`, the folders above it made too (the Editor's New file,
  * New folder; a name such as "src/a.py" makes `src` as well): refused where anything is already. */
 export function create(file: string, root: string, folder = false): Record<string, unknown> {
-  if (!file || !root || !isAbs(file) || !isAbs(root))
+  if (!file || !root || !path.isAbsolute(file) || !path.isAbsolute(root))
     throw new DocError("an absolute path and the directory it is under, please");
   const trimmed = file.replace(/\/+$/, "");
-  const name = basename(trimmed);
+  const name = path.basename(trimmed);
   if (!name || name === "." || name === ".." || file.includes("\0")) throw new DocError("give it a name");
   const real = resolve(trimmed, root);
   if (lexists(real)) throw new DocError(`${name} already exists`);
   try {
-    makedirs(dirname(real));
+    makedirs(path.dirname(real));
     try {
       if (folder) fs.mkdirSync(real);
       else fs.closeSync(fs.openSync(real, "wx"));
     } catch (err) {
-      throw osError(err, real);
+      throw fileError(err, real);
     }
   } catch (err) {
-    const c = (err as PyOSError).code;
+    const c = (err as FileError).code;
     if (c === "EEXIST") throw new DocError(`${name} already exists, or a file is in the way`);
     if (c === "ENOTDIR") throw new DocError(`a file is in the way of ${name}`);
-    if (c === "EACCES" || c === "EPERM") throw new DocError(`no permission to write in ${dirname(real)}`);
+    if (c === "EACCES" || c === "EPERM") throw new DocError(`no permission to write in ${path.dirname(real)}`);
     throw err;
   }
   return { path: real, dir: folder };
@@ -233,7 +224,7 @@ export async function fileList(directory: string, root: string, max = FILES_MAX)
       .map((p) => p.f);
     const kept = sorted.slice(0, max).filter((f) => {
       try {
-        return fs.statSync(join(real, f)).isFile(); // not one deleted since, nor a submodule
+        return fs.statSync(path.join(real, f)).isFile(); // not one deleted since, nor a submodule
       } catch {
         return false;
       }
@@ -248,7 +239,7 @@ export async function fileList(directory: string, root: string, max = FILES_MAX)
     const rel = todo.shift() as string;
     let entries: fs.Dirent[];
     try {
-      entries = fs.readdirSync(join(real, rel), { withFileTypes: true });
+      entries = fs.readdirSync(path.join(real, rel), { withFileTypes: true });
     } catch {
       continue; // unreadable: left out
     }
@@ -261,7 +252,7 @@ export async function fileList(directory: string, root: string, max = FILES_MAX)
       const p = rel ? `${rel}/${entry.name}` : entry.name;
       try {
         if (entry.isDirectory()) todo.push(p);
-        else if (entry.isFile() || (entry.isSymbolicLink() && isFileAt(join(real, p)))) found.push(p);
+        else if (entry.isFile() || (entry.isSymbolicLink() && isFileAt(path.join(real, p)))) found.push(p);
       } catch {
         continue;
       }

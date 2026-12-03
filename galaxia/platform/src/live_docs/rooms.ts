@@ -18,22 +18,22 @@
 // edit typed meanwhile is applied after the merge, as the Python's waited for its lock).
 import { Room, putBy, DocError, Changing, answered, type Answer, type Conn } from "@galaxia/livedocs/room";
 import fs from "node:fs";
+import path from "node:path";
 import type { AgentCalls } from "../protocols/services.ts";
 import { compareKeys } from "../shared/order.ts";
 import { Merges } from "./merges.ts";
 import {
-  abspath,
   diskOf,
-  home,
+  homeFolder,
   MAX_BYTES,
   MAX_ENTRIES,
   mtimeOf,
-  osError,
+  fileError,
   realpath,
   resolve,
   SKIPPED,
   TEMP,
-  user,
+  userName,
 } from "./files.ts";
 
 export const POLL = 0.4; // seconds between looks at each open file
@@ -272,7 +272,7 @@ export class Rooms {
       const code = (err as NodeJS.ErrnoException).code;
       if (code === "ENOENT" || code === "ENOTDIR") throw new DocError(`${directory} is not a directory`);
       if (code === "EACCES" || code === "EPERM") throw new DocError(`no permission to read ${directory}`);
-      throw osError(err, real);
+      throw fileError(err, real);
     }
     for (const entry of found) {
       if (SKIPPED.has(entry.name) || entry.name.endsWith(TEMP)) continue;
@@ -304,7 +304,7 @@ export class Rooms {
     const byEntry = new Map<string, Writer[]>(); // by entry: its own writers, or those of what is in it
     const changed: Record<string, Writer[]> = this.agents
       ? ((await this.agents.call("writers", {
-          directories: [real, abspath(directory)],
+          directories: [real, path.resolve(directory)],
           since: since === null ? this.now() - RECENT : since,
         })) as Record<string, Writer[]>)
       : {};
@@ -325,7 +325,7 @@ export class Rooms {
       .map((e) => ({ e, k: [!e.dir, (e.name as string).toLowerCase()] }))
       .sort((p, q) => compareKeys(p.k, q.k))
       .map((p) => p.e);
-    return { dir: directory, entries: sorted, more, now: this.now(), user: user(), home: home() };
+    return { dir: directory, entries: sorted, more, now: this.now(), user: userName(), home: homeFolder() };
   }
 
   /** By entry of the directory `real`: the actors [gatherer, channel] with a change to a file open here (it, or one in

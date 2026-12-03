@@ -2,7 +2,7 @@
 // the apps' protocol (connections/dispatch/connection.ts), on a transport of the test's: the hellos (the page's calls,
 // a panel's by its app's capabilities, another major version refused), a call answered by the part that registered it,
 // refused by the check in the Python server's words (the interface's vectors pin the check itself: @galaxia/protocol's
-// tests), "not here yet" for a call no part answers, a stream's items until it is cancelled, a handler's call to the
+// tests), a call no part answers refused, a stream's items until it is cancelled, a handler's call to the
 // other side.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -98,7 +98,7 @@ describe("the gate's tables", () => {
 });
 
 describe("serve: checked once, answered by its part", () => {
-  it("refuses as the Python server does, and says what no part answers yet", async () => {
+  it("refuses what it may not take, and says what no part answers", async () => {
     const gate = new Dispatch();
     const page = COMPOSITOR;
     await assert.rejects(gate.serve(page, "nope.nothing", {}), /nope.nothing: no such call/);
@@ -111,7 +111,7 @@ describe("serve: checked once, answered by its part", () => {
     );
     await assert.rejects(gate.serve(page, "agents.send", { channel: 5 }), (e: AppError) => kindOf(e) === "invalid");
     await assert.rejects(gate.serve(page, "home.read", {}), (e: AppError) =>
-      /home.read: not here yet \(the TypeScript platform's overview\/, step 15.4\)/.test(e.message),
+      /home.read: overview answers none here/.test(e.message),
     );
     const notepad = app("notepad", {});
     await assert.rejects(
@@ -196,10 +196,7 @@ describe("a connection speaking the protocol", () => {
     });
     const later = await t.next((m) => m.reply === 11);
     assert.equal(later.error, "not_found");
-    assert.match(
-      String(later.message),
-      /groups.title: not here yet \(the TypeScript platform's relationships\/, step 15.3\)/,
-    );
+    assert.match(String(later.message), /groups.title: relationships answers none here/);
     const asked = c.ask("intent", { kind: "open" });
     const sent = await t.next((m) => m.call === "intent");
     assert.equal(sent.id, 2); // (the platform's own ids: even)
@@ -246,10 +243,7 @@ describe("a connection speaking the protocol", () => {
       stream: true,
     });
     c.receive({ id: 3, call: "requests.stream", args: { path: "x" } });
-    assert.match(
-      String((await t.next((m) => m.reply === 3)).message),
-      /requests.stream: not here yet .*apps\/, step 15.5/,
-    );
+    assert.match(String((await t.next((m) => m.reply === 3)).message), /requests.stream: nothing answers it here/);
     c.receive({ id: 5, call: "home.read", args: {} }); // (not its capability: refused by the check)
     const refused = await t.next((m) => m.reply === 5);
     assert.equal(refused.error, "refused");

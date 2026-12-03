@@ -11,7 +11,6 @@ import { DROP, has, type Store } from "../shared/store.ts";
 import { cut, oneLine } from "../shared/text.ts";
 import { isoNow } from "../shared/clock.ts";
 import { Mistake } from "./errors.ts";
-import { keyed } from "../shared/keyed.ts";
 
 export const OWNER = "relationships";
 export const TITLE_CHARS = 80;
@@ -32,7 +31,7 @@ export class Titles {
   /** {gatherer: title}, read-only: {} when nothing is kept yet. */
   stored(): Record<string, string> {
     return this.store.reading((db) => {
-      const found: Record<string, string> = keyed();
+      const found: Record<string, string> = {};
       if (!db || !has(db, "titles")) return found;
       for (const r of db.prepare("SELECT group_name, title FROM titles ORDER BY group_name").all() as {
         group_name: string;

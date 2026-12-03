@@ -27,7 +27,7 @@ import { AppError, Streamed, type Answer, type CallContext } from "../protocols/
 import type { AgentCalls } from "../protocols/services.ts";
 import type { DocsNeeds } from "../protocols/live_docs.ts";
 import type { Rooms } from "./rooms.ts";
-import { about, create, fileList, PyOSError } from "./files.ts";
+import { about, create, fileList, FileError } from "./files.ts";
 
 type Row = Record<string, unknown>;
 
@@ -47,7 +47,7 @@ function quote(text: string): string {
 function refused(err: unknown): unknown {
   if (err instanceof AppError) return err;
   const e = err as Error & { kind?: unknown };
-  if (err instanceof DocError || err instanceof PyOSError) return new AppError(e.message, 400);
+  if (err instanceof DocError || err instanceof FileError) return new AppError(e.message, 400);
   if (e && (e.name === "RpcError" || e.name === "Refused") && typeof e.kind === "string")
     return new AppError(e.message, 400);
   return err;
