@@ -20,8 +20,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.server.app_backend import AppError, Instance  # noqa: E402
-from application_layer.server.apps import calls, capabilities  # noqa: E402
 from application_layer.testing import Platform, HomeBase, Panel, until, write_app  # noqa: E402
 from galaxia_app import calls as public_calls  # noqa: E402
 from galaxia_app import system  # noqa: E402
@@ -120,13 +118,9 @@ class DefinitionTest(unittest.TestCase):
         """The agent slot's (Chat's): its pane told it (ui.pane), its view kept (ui.set_view), its agent's turn opened
         before ag stored it (ui.set_opened), every group's actors (ui.all_actors), the theme with how an actor at work is
         drawn (ui.theme, named as the public one), its moves (ui.move) -- answered by the page, never over a panel's
-        connection; refused to an app not first party."""
-        from application_layer.server.api import panel_socket
+        connection (PlatformTest: not in its hello); refused to an app not first party."""
         self.assertEqual({c.name for c in PAGE_ANSWERS},
                          {"ui.pane", "ui.set_view", "ui.set_opened", "ui.all_actors", "ui.theme", "ui.move"})
-        for c in PAGE_ANSWERS:
-            with self.subTest(c.name):
-                self.assertNotIn(c.name, panel_socket.served(("chat",)))
         self.assertEqual(definition.SYSTEM["ui.theme"].params, definition.CALLS["ui.theme"].params)
 
     def test_the_public_contract_has_none_of_it(self):
@@ -163,29 +157,10 @@ class DefinitionTest(unittest.TestCase):
             if name != "readonly system":
                 self.assertIn(name, system_dts)
 
-    def test_served_both_ways_in_to_galaxia_s_own_apps_alone(self):
-        from application_layer.server.api import panel_socket
-        for c in OWN:
-            self.assertIn(c.name, calls.served(("chat",)))
-            self.assertIn(c.name, panel_socket.served(("chat",)))
-            self.assertNotIn(c.name, calls.served())
-            self.assertNotIn(c.name, panel_socket.served())
-
-
-class StubHost:
-    def __init__(self, m):
-        self.m = m
-        self.inst = Instance("0123456789abcdef", m.name, "g")
-
-    def hosted(self, name):
-        return type("Hosted", (), {"manifest": self.m})()
-
-    def agents_of(self, instance):
-        return ["c-attached"]
-
 
 class CheckTest(unittest.TestCase):
-    """The one check (galaxia_interface's capabilities.py), as the platform makes it (apps/capabilities.py)."""
+    """The one check (galaxia_interface's capabilities.py), as the platform makes it: of an app's manifest, first party
+    or not, bound to an instance an agent `c-attached` is attached to."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
@@ -198,13 +173,11 @@ class CheckTest(unittest.TestCase):
         self.plain = load(app(first, "plain", "message_agents = true\ntranscript = true"))
 
     def check(self, m, call, args, side="backend"):
-        host = StubHost(m)
-        capabilities.check(host, m.name, host.inst, call, args, side)
+        rules.check(m, call, args, ["c-attached"], side, rules.first_party(m))
 
     def refused(self, m, call, args, said, side="backend"):
-        with self.assertRaises(AppError) as ctx:
+        with self.assertRaises(Refused) as ctx:                             # (a call's error "refused": 403)
             self.check(m, call, args, side)
-        self.assertEqual(ctx.exception.status, 403, call)
         self.assertIn(said, str(ctx.exception), call)
 
     def test_every_system_call_refused_to_an_app_not_first_party_whatever_it_asks(self):
@@ -227,9 +200,9 @@ class CheckTest(unittest.TestCase):
                            ("agents.transcript", {"channel": "c-other"})):
             with self.subTest(call):
                 self.check(self.pane, call, args)                                  # no other capability asked
-                with self.assertRaises(AppError):
+                with self.assertRaises(Refused):
                     self.check(self.plain, call, args)                             # not attached: refused, as before
-                with self.assertRaises(AppError):
+                with self.assertRaises(Refused):
                     self.check(self.elsewhere, call, args)
 
     def test_chat_s_own_arguments_need_it(self):
@@ -317,6 +290,30 @@ class FakeTest(unittest.TestCase):
             system.at(here).agents.detail("c9")
         with self.assertRaisesRegex(Refused, "only an app that comes with Galaxia"):
             system.at(here).agents.send("c9", "hi", cid="k1")
+
+
+#: The state's own code of a status in the page's words, for a record from before records carried it.
+CODES = {"running": "running", "background": "background", "asking": "asking", "idle": "idle", "error": "error",
+         "closed": "closed"}
+
+
+def record_now(group, record):
+    """An agent's record as the home lists it, as agents.now answers it (AgentNow's fields): its `status` and the rest,
+    its `state` (the state's own words), its `session` (the runtime's row)."""
+    state, s = record.get("state") or {}, record.get("session") or {}
+    status = str(record.get("status") or "idle")
+    return {"agent": str(record["channel"]), "group": group, "status": status,
+            "code": str(state.get("code") or CODES.get(status, "idle")),
+            "turn_over": bool(record.get("turn_over", True)), "running": bool(record.get("running")),
+            "stopped": record.get("stopped"), "cut_off": state.get("cut_off"), "cut": state.get("cut"),
+            "stop": state.get("stop"), "failing": record.get("failing"), "asking": record.get("asking"),
+            "background": list(record.get("background") or []), "taken_back": record.get("taken_back"),
+            "queued": [str(q) for q in s.get("queued") or []], "sent": list(s.get("sent") or []),
+            "ended": float(s.get("ended") or 0.0),
+            "terminal": {"open": bool(s.get("terminal")), "shown": s.get("shown"), "box": s.get("box"),
+                         "stopped_at": s.get("stopped_at"), "typed": s.get("typed")},
+            "harness": record.get("harness") or None, "esc_takes_back": bool(state.get("takes_back")),
+            "queue_ends_with_process": bool(state.get("queue_ends"))}
 
 
 class PlatformTest(HomeBase):
@@ -523,8 +520,6 @@ class PlatformTest(HomeBase):
         self.cancel(sid)
 
     def test_its_own_now_is_what_the_home_lists(self):
-        from application_layer.server.apps.pane import record_now
-
         def listed(channel):
             home = self.d.get("/api/home")
             record = next((a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]
@@ -616,6 +611,17 @@ class PlatformTest(HomeBase):
             self.assertEqual(self.value("agents.context", {"read": rid}),
                              self.page("agents.context", {"group": g, "read": rid}))
         self.assertEqual(self.error("agents.image", {"row": 1, "call": "nope"})["error"], "not_found")
+
+    def test_served_both_ways_in_to_galaxia_s_own_apps_alone(self):
+        """The pane's calls in its panel's hello (Galaxia's own app asking `chat`), the page's own (its slot's) never;
+        none of them in the hello of an app not first party, nor of one that does not ask `chat`."""
+        calls = set(self.p.hello["hello"]["calls"])
+        self.assertLessEqual({c.name for c in OWN}, calls)
+        self.assertEqual({c.name for c in PAGE_ANSWERS} & calls, set())
+        for name in ("notpane", "plainpane"):
+            inst = self.d.open(name, "g", self.work)
+            with Panel(self.d, name, inst) as p, self.subTest(name):
+                self.assertEqual({c.name for c in OWN} & set(p.hello["hello"]["calls"]), set())
 
     def test_a_pasted_file_kept_for_its_agent(self):
         path = self.value("agents.upload", {"data": b"\x89PNG\r\n", "name": "shot.png"})["path"]

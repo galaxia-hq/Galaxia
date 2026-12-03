@@ -2854,5 +2854,2475 @@
    "read again the same",
    true
   ]
+ ],
+ "the_pane_s_view": [
+  [
+   "agents.view",
+   {
+    "items": [
+     {
+      "actor": {
+       "channel": "c2",
+       "events": 103,
+       "created": "<time>",
+       "last_event": "<time>",
+       "reads": 1,
+       "last_read": "<time>",
+       "cwd": null,
+       "tasks": 0,
+       "est_tokens": "<tokens>",
+       "real_tokens": null,
+       "limit_tokens": null,
+       "sent_tokens": "<tokens>",
+       "pid": null,
+       "alive": null,
+       "harness": "claude",
+       "last_user_message": "/probe-greet Bob",
+       "recap": null,
+       "name": null,
+       "last": "<time>",
+       "building": false,
+       "said_at": "<time>",
+       "status": "idle",
+       "state": {
+        "code": "idle",
+        "cut_off": null,
+        "cut": null,
+        "stop": null,
+        "takes_back": true,
+        "queue_ends": true
+       },
+       "turn_over": true,
+       "stopped": null,
+       "failing": null,
+       "asking": null,
+       "background": [],
+       "running": false,
+       "taken_back": null,
+       "chattable": false,
+       "avatar": "animal/jellyfish-orange",
+       "avatar_hue": "orange",
+       "avatar_motion": "pulse",
+       "avatar_hello": "Drifting on the tide\nsoft and glowing, I await\nguide me where to go"
+      }
+     },
+     {
+      "harnesses": {
+       "info": {
+        "claude": {
+         "label": "Claude Code",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>Claude Code</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#d97757\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><path transform=\"scale(0.5)\" d=\"m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z\"/></g>\n</svg>\n",
+         "runs": true,
+         "fullscreen": true,
+         "stopped": {
+          "lead": "⎿",
+          "interrupted": "Interrupted · What should Claude do instead?",
+          "error": "API Error",
+          "error_status": "API Error: {status}"
+         },
+         "ask_says": {
+          "plan_verb": "approve",
+          "own_answer": "Or type your own answer",
+          "plan_choices": [
+           {
+            "id": "manual",
+            "label": "Approve, I'll approve edits",
+            "title": "Claude Code's “Yes, manually approve edits”",
+            "primary": false
+           },
+           {
+            "id": "auto",
+            "label": "Approve, auto mode",
+            "title": "Claude Code's “Yes, and use auto mode”",
+            "primary": true
+           }
+          ],
+          "plan_change": {
+           "label": "Or tell Claude what to change",
+           "title": null
+          }
+         },
+         "asks_shown_again": false,
+         "reply_block": null,
+         "mcp": true,
+         "memory_folder": "/\\.claude/projects/([^/]+)/memory",
+         "saves": {
+          "agents": {
+           "where": "every Codex and Claude Code session there reads it, in full, at its start",
+           "user": "an AGENTS.md is a directory's: save it to one"
+          },
+          "skill": {
+           "where": "Claude Code sessions there can use it: by its description, or as /name",
+           "user": true
+          },
+          "memory": {
+           "where": "your Claude Code sessions there see each memory's line, and read it when it matters",
+           "user": "Claude Code keeps memories per directory: save them to a directory"
+          }
+         }
+        },
+        "codex": {
+         "label": "Codex",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>Codex</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#10a37f\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><path transform=\"scale(0.5)\" d=\"M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z\"/></g>\n</svg>\n",
+         "runs": true,
+         "fullscreen": false,
+         "stopped": {
+          "lead": "■",
+          "interrupted": "Conversation interrupted",
+          "error": "Error",
+          "reasons": {
+           "budget_limited": "Goal budget reached - the turn was stopped."
+          }
+         },
+         "ask_says": {
+          "plan_verb": "implement",
+          "own_answer": "None of these? Say what, instead",
+          "plan_choices": [
+           {
+            "id": "implement",
+            "label": "Implement the plan",
+            "primary": true,
+            "title": "Codex's “Yes, implement this plan”: Default mode, and it starts coding"
+           }
+          ],
+          "plan_change": {
+           "label": "Or tell Codex what to change",
+           "title": "Codex's “No, stay in Plan mode”, then your words"
+          }
+         },
+         "asks_shown_again": false,
+         "reply_block": {
+          "open": "<proposed_plan>",
+          "close": "</proposed_plan>",
+          "title": "Proposed plan"
+         },
+         "mcp": true,
+         "memory_folder": null,
+         "saves": {}
+        },
+        "antigravity": {
+         "label": "Antigravity",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>Antigravity</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#3186ff\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><path transform=\"translate(-1.26 -1.4) scale(0.1302)\" d=\"M89.6992 93.695C94.3659 97.195 101.366 94.8617 94.9492 88.445C75.6992 69.7783 79.7825 18.445 55.8659 18.445C31.9492 18.445 36.0325 69.7783 16.7825 88.445C9.78251 95.445 17.3658 97.195 22.0325 93.695C40.1159 81.445 38.9492 59.8617 55.8659 59.8617C72.7825 59.8617 71.6159 81.445 89.6992 93.695Z\"/></g>\n</svg>\n",
+         "runs": true,
+         "fullscreen": true,
+         "stopped": {
+          "lead": "⎿",
+          "interrupted": "Interrupted",
+          "error": "Error"
+         },
+         "ask_says": {
+          "plan_verb": "approve",
+          "plan_choices": [],
+          "plan_change": {
+           "label": "Or say what to change",
+           "title": null
+          },
+          "own_answer": "Or type your own answer"
+         },
+         "asks_shown_again": true,
+         "reply_block": null,
+         "mcp": false,
+         "memory_folder": null,
+         "saves": {}
+        },
+        "pi": {
+         "label": "Pi",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>Pi</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#24292f\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><g transform=\"scale(0.02553) translate(-165.29 -165.29)\"><path fill=\"#F09082\" d=\"M165.29 165.29H517.36V400H400V282.65H165.29Z\"/><path fill=\"#4D9ABF\" d=\"M165.29 282.65H282.65V400H400V517.36H282.65V634.72H165.29Z\"/><path fill=\"#F1BE58\" d=\"M517.36 400H634.72V634.72H517.36Z\"/></g></g>\n</svg>\n",
+         "runs": false,
+         "fullscreen": true,
+         "stopped": {
+          "lead": "⎿",
+          "interrupted": "Interrupted",
+          "error": "Error"
+         },
+         "ask_says": {
+          "plan_verb": "approve",
+          "plan_choices": [],
+          "plan_change": {
+           "label": "Or say what to change",
+           "title": null
+          },
+          "own_answer": "Or type your own answer"
+         },
+         "asks_shown_again": true,
+         "reply_block": null,
+         "mcp": false,
+         "memory_folder": null,
+         "saves": {}
+        },
+        "opencode": {
+         "label": "OpenCode",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>OpenCode</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#3a3633\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><g transform=\"translate(1.2 0) scale(0.04)\"><path fill-rule=\"evenodd\" d=\"M180 60H60V240H180V60ZM240 300H0V0H240V300Z\"/><path opacity=\"0.55\" d=\"M180 240H60V120H180V240Z\"/></g></g>\n</svg>\n",
+         "runs": false,
+         "fullscreen": true,
+         "stopped": {
+          "lead": "⎿",
+          "interrupted": "Interrupted",
+          "error": "Error"
+         },
+         "ask_says": {
+          "plan_verb": "approve",
+          "plan_choices": [],
+          "plan_change": {
+           "label": "Or say what to change",
+           "title": null
+          },
+          "own_answer": "Or type your own answer"
+         },
+         "asks_shown_again": true,
+         "reply_block": null,
+         "mcp": false,
+         "memory_folder": null,
+         "saves": {}
+        }
+       },
+       "default": "claude",
+       "terminals": true
+      }
+     },
+     {
+      "detail": {
+       "gatherer": "g",
+       "channel": "c2",
+       "harness": "claude",
+       "reads": [
+        {
+         "read_id": 2,
+         "at": "<time>",
+         "row_id": 165,
+         "basis": null,
+         "recorded_tokens": "<tokens>",
+         "est_tokens": "<tokens>",
+         "real_tokens": null,
+         "limit_tokens": null,
+         "sent_tokens": "<tokens>",
+         "preamble_tokens": null,
+         "tasks": 0,
+         "rebuild": false
+        }
+       ],
+       "pending": [],
+       "typed": [],
+       "after_read": [],
+       "tasks": [],
+       "builds": [],
+       "checks": [],
+       "rebuilds": 0,
+       "llm": {
+        "by_purpose": [],
+        "total": {
+         "calls": 0,
+         "tokens_in": 0,
+         "tokens_out": 0,
+         "errors": 0,
+         "cost": 0,
+         "unpriced": 0
+        },
+        "calls": []
+       },
+       "usage": {
+        "tokens": "<tokens>",
+        "entries": [
+         {
+          "group": "Gatherer guide",
+          "name": "gatherer_guide",
+          "items": 1,
+          "tokens": "<tokens>"
+         },
+         {
+          "group": "Other agents' requests",
+          "name": "parallel_request",
+          "items": 9,
+          "tokens": "<tokens>"
+         },
+         {
+          "group": "Recent history",
+          "name": "agent_message",
+          "items": 19,
+          "tokens": "<tokens>"
+         },
+         {
+          "group": "Recent history",
+          "name": "agent_reasoning",
+          "items": 1,
+          "tokens": "<tokens>"
+         },
+         {
+          "group": "Recent history",
+          "name": "context",
+          "items": 27,
+          "tokens": "<tokens>"
+         },
+         {
+          "group": "Recent history",
+          "name": "tool_call",
+          "items": 20,
+          "tokens": "<tokens>"
+         },
+         {
+          "group": "Recent history",
+          "name": "tool_output",
+          "items": 20,
+          "tokens": "<tokens>"
+         },
+         {
+          "group": "Recent history",
+          "name": "user_message",
+          "items": 16,
+          "tokens": "<tokens>"
+         }
+        ],
+        "not_counted": 0,
+        "calls": 1,
+        "real_tokens": "<tokens>",
+        "real_calls": 0
+       },
+       "llm_attributed_by_time": 0
+      }
+     }
+    ]
+   }
+  ],
+  [
+   "neither asked",
+   {
+    "error": "invalid",
+    "message": "agents.view: neither `detail` nor `actor` asked for"
+   }
+  ],
+  [
+   "none such",
+   {
+    "items": [
+     {
+      "actor": null
+     },
+     {
+      "harnesses": {
+       "info": {
+        "claude": {
+         "label": "Claude Code",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>Claude Code</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#d97757\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><path transform=\"scale(0.5)\" d=\"m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z\"/></g>\n</svg>\n",
+         "runs": true,
+         "fullscreen": true,
+         "stopped": {
+          "lead": "⎿",
+          "interrupted": "Interrupted · What should Claude do instead?",
+          "error": "API Error",
+          "error_status": "API Error: {status}"
+         },
+         "ask_says": {
+          "plan_verb": "approve",
+          "own_answer": "Or type your own answer",
+          "plan_choices": [
+           {
+            "id": "manual",
+            "label": "Approve, I'll approve edits",
+            "title": "Claude Code's “Yes, manually approve edits”",
+            "primary": false
+           },
+           {
+            "id": "auto",
+            "label": "Approve, auto mode",
+            "title": "Claude Code's “Yes, and use auto mode”",
+            "primary": true
+           }
+          ],
+          "plan_change": {
+           "label": "Or tell Claude what to change",
+           "title": null
+          }
+         },
+         "asks_shown_again": false,
+         "reply_block": null,
+         "mcp": true,
+         "memory_folder": "/\\.claude/projects/([^/]+)/memory",
+         "saves": {
+          "agents": {
+           "where": "every Codex and Claude Code session there reads it, in full, at its start",
+           "user": "an AGENTS.md is a directory's: save it to one"
+          },
+          "skill": {
+           "where": "Claude Code sessions there can use it: by its description, or as /name",
+           "user": true
+          },
+          "memory": {
+           "where": "your Claude Code sessions there see each memory's line, and read it when it matters",
+           "user": "Claude Code keeps memories per directory: save them to a directory"
+          }
+         }
+        },
+        "codex": {
+         "label": "Codex",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>Codex</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#10a37f\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><path transform=\"scale(0.5)\" d=\"M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z\"/></g>\n</svg>\n",
+         "runs": true,
+         "fullscreen": false,
+         "stopped": {
+          "lead": "■",
+          "interrupted": "Conversation interrupted",
+          "error": "Error",
+          "reasons": {
+           "budget_limited": "Goal budget reached - the turn was stopped."
+          }
+         },
+         "ask_says": {
+          "plan_verb": "implement",
+          "own_answer": "None of these? Say what, instead",
+          "plan_choices": [
+           {
+            "id": "implement",
+            "label": "Implement the plan",
+            "primary": true,
+            "title": "Codex's “Yes, implement this plan”: Default mode, and it starts coding"
+           }
+          ],
+          "plan_change": {
+           "label": "Or tell Codex what to change",
+           "title": "Codex's “No, stay in Plan mode”, then your words"
+          }
+         },
+         "asks_shown_again": false,
+         "reply_block": {
+          "open": "<proposed_plan>",
+          "close": "</proposed_plan>",
+          "title": "Proposed plan"
+         },
+         "mcp": true,
+         "memory_folder": null,
+         "saves": {}
+        },
+        "antigravity": {
+         "label": "Antigravity",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>Antigravity</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#3186ff\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><path transform=\"translate(-1.26 -1.4) scale(0.1302)\" d=\"M89.6992 93.695C94.3659 97.195 101.366 94.8617 94.9492 88.445C75.6992 69.7783 79.7825 18.445 55.8659 18.445C31.9492 18.445 36.0325 69.7783 16.7825 88.445C9.78251 95.445 17.3658 97.195 22.0325 93.695C40.1159 81.445 38.9492 59.8617 55.8659 59.8617C72.7825 59.8617 71.6159 81.445 89.6992 93.695Z\"/></g>\n</svg>\n",
+         "runs": true,
+         "fullscreen": true,
+         "stopped": {
+          "lead": "⎿",
+          "interrupted": "Interrupted",
+          "error": "Error"
+         },
+         "ask_says": {
+          "plan_verb": "approve",
+          "plan_choices": [],
+          "plan_change": {
+           "label": "Or say what to change",
+           "title": null
+          },
+          "own_answer": "Or type your own answer"
+         },
+         "asks_shown_again": true,
+         "reply_block": null,
+         "mcp": false,
+         "memory_folder": null,
+         "saves": {}
+        },
+        "pi": {
+         "label": "Pi",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>Pi</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#24292f\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><g transform=\"scale(0.02553) translate(-165.29 -165.29)\"><path fill=\"#F09082\" d=\"M165.29 165.29H517.36V400H400V282.65H165.29Z\"/><path fill=\"#4D9ABF\" d=\"M165.29 282.65H282.65V400H400V517.36H282.65V634.72H165.29Z\"/><path fill=\"#F1BE58\" d=\"M517.36 400H634.72V634.72H517.36Z\"/></g></g>\n</svg>\n",
+         "runs": false,
+         "fullscreen": true,
+         "stopped": {
+          "lead": "⎿",
+          "interrupted": "Interrupted",
+          "error": "Error"
+         },
+         "ask_says": {
+          "plan_verb": "approve",
+          "plan_choices": [],
+          "plan_change": {
+           "label": "Or say what to change",
+           "title": null
+          },
+          "own_answer": "Or type your own answer"
+         },
+         "asks_shown_again": true,
+         "reply_block": null,
+         "mcp": false,
+         "memory_folder": null,
+         "saves": {}
+        },
+        "opencode": {
+         "label": "OpenCode",
+         "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">\n  <title>OpenCode</title>\n  <circle cx=\"12\" cy=\"12\" r=\"12\" fill=\"#3a3633\"/>\n  <g transform=\"translate(4.8 4.8) scale(1.2)\" fill=\"#fff\"><g transform=\"translate(1.2 0) scale(0.04)\"><path fill-rule=\"evenodd\" d=\"M180 60H60V240H180V60ZM240 300H0V0H240V300Z\"/><path opacity=\"0.55\" d=\"M180 240H60V120H180V240Z\"/></g></g>\n</svg>\n",
+         "runs": false,
+         "fullscreen": true,
+         "stopped": {
+          "lead": "⎿",
+          "interrupted": "Interrupted",
+          "error": "Error"
+         },
+         "ask_says": {
+          "plan_verb": "approve",
+          "plan_choices": [],
+          "plan_change": {
+           "label": "Or say what to change",
+           "title": null
+          },
+          "own_answer": "Or type your own answer"
+         },
+         "asks_shown_again": true,
+         "reply_block": null,
+         "mcp": false,
+         "memory_folder": null,
+         "saves": {}
+        }
+       },
+       "default": "claude",
+       "terminals": true
+      }
+     }
+    ]
+   }
+  ],
+  [
+   "no group named, not started here",
+   {
+    "error": "invalid",
+    "message": "c2: no session of the platform's, and no group named"
+   }
+  ],
+  [
+   "a new codex actor",
+   {
+    "value": {
+     "session_id": "<uuid:6>",
+     "gatherer": "g",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "its first actor",
+   {
+    "channel is it": true,
+    "terminal": false
+   }
+  ],
+  [
+   "agents.reopen",
+   {
+    "value": null
+   }
+  ],
+  [
+   "its terminal opened, told",
+   true
+  ],
+  [
+   "agents.close",
+   {
+    "value": null
+   }
+  ]
+ ],
+ "its_own_now": [
+  [
+   "agents.now",
+   {
+    "items": [
+     {
+      "now": {
+       "agent": "c2",
+       "group": "g",
+       "status": "idle",
+       "code": "idle",
+       "turn_over": true,
+       "running": false,
+       "stopped": null,
+       "cut_off": null,
+       "cut": null,
+       "stop": null,
+       "failing": null,
+       "asking": null,
+       "background": [],
+       "taken_back": null,
+       "queued": [],
+       "sent": [],
+       "ended": 0,
+       "terminal": {
+        "open": false,
+        "shown": null,
+        "box": null,
+        "stopped_at": null,
+        "typed": null
+       },
+       "harness": "claude",
+       "esc_takes_back": true,
+       "queue_ends_with_process": true
+      }
+     }
+    ]
+   }
+  ],
+  [
+   "none such",
+   {
+    "items": [
+     {
+      "now": null
+     }
+    ]
+   }
+  ],
+  [
+   "no group named, not started here",
+   {
+    "error": "invalid",
+    "message": "c2: no session of the platform's, and no group named"
+   }
+  ],
+  [
+   "a new codex actor",
+   {
+    "value": {
+     "session_id": "<uuid:7>",
+     "gatherer": "g",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "its first",
+   {
+    "status": "idle",
+    "code": "idle",
+    "group": "g",
+    "terminal": {
+     "open": false,
+     "shown": null,
+     "box": null,
+     "stopped_at": null,
+     "typed": null
+    }
+   }
+  ],
+  [
+   "agents.reopen",
+   {
+    "value": null
+   }
+  ],
+  [
+   "its terminal opened, told",
+   {
+    "agent": true
+   }
+  ],
+  [
+   "agents.close",
+   {
+    "value": null
+   }
+  ]
+ ],
+ "its_events": [
+  [
+   "agents.events",
+   {
+    "value": {
+     "events": [
+      {
+       "row": 0,
+       "type": "user_message",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": null,
+       "properties": {
+        "kind": "user_command",
+        "words": "/probe-greet Bob"
+       },
+       "parts": [
+        {
+         "kind": "text",
+         "role": "user",
+         "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n"
+        }
+       ],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 1,
+       "type": "context",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": null,
+       "properties": {
+        "kind": "skill"
+       },
+       "parts": [
+        {
+         "kind": "note",
+         "name": "context",
+         "text": "Base directory for this skill: /private/",
+         "said": {
+          "kind": "skill",
+          "detail": {
+           "name": "probe-greet",
+           "args": "Bob",
+           "instructions": "Reply with exactly: \"Ahoy, <the name in "
+          }
+         }
+        }
+       ],
+       "cut": [
+        {
+         "path": [
+          "parts",
+          0,
+          "text"
+         ],
+         "size": 187,
+         "kept": 40
+        },
+        {
+         "path": [
+          "parts",
+          0,
+          "said",
+          "detail",
+          "instructions"
+         ],
+         "size": 74,
+         "kept": 40
+        }
+       ],
+       "reading": {}
+      },
+      {
+       "row": 2,
+       "type": "agent_message",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": null,
+       "properties": {
+        "kind": "agent"
+       },
+       "parts": [
+        {
+         "kind": "text",
+         "role": "assistant",
+         "text": "Ahoy, Bob!"
+        }
+       ],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 3,
+       "type": "model_call",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": {
+        "harness": "claude",
+        "kind": "turn",
+        "version": "<version>"
+       },
+       "properties": {
+        "read_id": 2
+       },
+       "parts": [],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 9,
+       "type": "name",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": {
+        "by": "user",
+        "text": "Parser fixes"
+       },
+       "properties": {},
+       "parts": [],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 10,
+       "type": "name",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": {
+        "by": "user",
+        "text": ""
+       },
+       "properties": {},
+       "parts": [],
+       "cut": [],
+       "reading": {}
+      }
+     ],
+     "first": 0,
+     "next": 18,
+     "more": false,
+     "remade": false,
+     "withdrawn": [],
+     "reads": [
+      {
+       "id": 2,
+       "at": "<time>",
+       "row": 2
+      }
+     ],
+     "reads_next": 2,
+     "reads_more": false
+    }
+   }
+  ],
+  [
+   "stored, whole",
+   {
+    "value": {
+     "events": [
+      {
+       "row": 0,
+       "type": "user_message",
+       "at": "<time>",
+       "agent": "c2",
+       "text": "/probe-greet Bob",
+       "payload": {
+        "content": [
+         {
+          "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n",
+          "type": "text"
+         }
+        ],
+        "role": "user"
+       },
+       "properties": {
+        "kind": "user_command",
+        "words": "/probe-greet Bob"
+       },
+       "parts": [
+        {
+         "kind": "text",
+         "role": "user",
+         "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n"
+        }
+       ],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 1,
+       "type": "context",
+       "at": "<time>",
+       "agent": "c2",
+       "text": "Base directory for this skill: /private/tmp/claude-501/f7cl337275/w/.claude/skills/probe-greet\n\nReply with exactly: \"Ahoy, <the name in the arguments>!\" and nothing else.\n\n\nARGUMENTS: Bob",
+       "payload": {
+        "content": [
+         {
+          "text": "Base directory for this skill: /private/tmp/claude-501/f7cl337275/w/.claude/skills/probe-greet\n\nReply with exactly: \"Ahoy, <the name in the arguments>!\" and nothing else.\n\n\nARGUMENTS: Bob",
+          "type": "text"
+         }
+        ],
+        "role": "user"
+       },
+       "properties": {
+        "kind": "skill"
+       },
+       "parts": [
+        {
+         "kind": "note",
+         "name": "context",
+         "text": "Base directory for this skill: /private/tmp/claude-501/f7cl337275/w/.claude/skills/probe-greet\n\nReply with exactly: \"Ahoy, <the name in the arguments>!\" and nothing else.\n\n\nARGUMENTS: Bob",
+         "said": {
+          "kind": "skill",
+          "detail": {
+           "name": "probe-greet",
+           "args": "Bob",
+           "instructions": "Reply with exactly: \"Ahoy, <the name in the arguments>!\" and nothing else."
+          }
+         }
+        }
+       ],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 2,
+       "type": "agent_message",
+       "at": "<time>",
+       "agent": "c2",
+       "text": "Ahoy, Bob!",
+       "payload": {
+        "content": [
+         {
+          "text": "Ahoy, Bob!",
+          "type": "text"
+         }
+        ],
+        "role": "assistant"
+       },
+       "properties": {
+        "kind": "agent"
+       },
+       "parts": [
+        {
+         "kind": "text",
+         "role": "assistant",
+         "text": "Ahoy, Bob!"
+        }
+       ],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 3,
+       "type": "model_call",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": {
+        "harness": "claude",
+        "kind": "turn",
+        "version": "<version>"
+       },
+       "properties": {
+        "read_id": 2
+       },
+       "parts": [],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 9,
+       "type": "name",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": {
+        "by": "user",
+        "text": "Parser fixes"
+       },
+       "properties": {},
+       "parts": [],
+       "cut": [],
+       "reading": {}
+      },
+      {
+       "row": 10,
+       "type": "name",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": {
+        "by": "user",
+        "text": ""
+       },
+       "properties": {},
+       "parts": [],
+       "cut": [],
+       "reading": {}
+      }
+     ],
+     "first": 0,
+     "next": 18,
+     "more": false,
+     "remade": false,
+     "withdrawn": [],
+     "reads": [],
+     "reads_next": 0,
+     "reads_more": false
+    }
+   }
+  ],
+  [
+   "agents.event_body",
+   {
+    "value": {
+     "value": "Base directory for this skill: /private/tmp/claude-501/f7cl337275/w/.claude/skills/probe-greet\n\nReply with exactly: \"Ahoy, <the name in the arguments>!\" and nothing else.\n\n\nARGUMENTS: Bob"
+    }
+   }
+  ],
+  [
+   "no such body",
+   {
+    "error": "not_found",
+    "message": "event <row>: nothing at ['parts', 999]"
+   }
+  ],
+  [
+   "of a type",
+   {
+    "value": {
+     "events": [
+      {
+       "row": 65,
+       "type": "user_message",
+       "at": "<time>",
+       "agent": "c2",
+       "text": null,
+       "payload": null,
+       "properties": {
+        "kind": "user",
+        "words": "Read notes.txt and tell me the secret number, in one sentence."
+       },
+       "parts": [
+        {
+         "kind": "text",
+         "role": "user",
+         "text": "Read notes.txt and tell me the secret number, in one sentence."
+        }
+       ],
+       "cut": [],
+       "reading": {}
+      }
+     ],
+     "first": 1,
+     "next": 65,
+     "more": true,
+     "remade": false,
+     "withdrawn": [],
+     "reads": [],
+     "reads_next": 0,
+     "reads_more": false
+    }
+   }
+  ],
+  [
+   "agents.watch_events",
+   {
+    "items": [
+     {
+      "page": {
+       "events": [
+        {
+         "row": 0,
+         "type": "user_message",
+         "at": "<time>",
+         "agent": "c2",
+         "text": null,
+         "payload": null,
+         "properties": {
+          "kind": "user_command",
+          "words": "/probe-greet Bob"
+         },
+         "parts": [
+          {
+           "kind": "text",
+           "role": "user",
+           "text": "<command-message>probe-greet</command-message>\n<command-name>/probe-greet</command-name>\n<command-args>Bob</command-args>\n"
+          }
+         ],
+         "cut": [],
+         "reading": {}
+        },
+        {
+         "row": 1,
+         "type": "context",
+         "at": "<time>",
+         "agent": "c2",
+         "text": null,
+         "payload": null,
+         "properties": {
+          "kind": "skill"
+         },
+         "parts": [
+          {
+           "kind": "note",
+           "name": "context",
+           "text": "Base directory for this skill: /private/",
+           "said": {
+            "kind": "skill",
+            "detail": {
+             "name": "probe-greet",
+             "args": "Bob",
+             "instructions": "Reply with exactly: \"Ahoy, <the name in "
+            }
+           }
+          }
+         ],
+         "cut": [
+          {
+           "path": [
+            "parts",
+            0,
+            "text"
+           ],
+           "size": 187,
+           "kept": 40
+          },
+          {
+           "path": [
+            "parts",
+            0,
+            "said",
+            "detail",
+            "instructions"
+           ],
+           "size": 74,
+           "kept": 40
+          }
+         ],
+         "reading": {}
+        },
+        {
+         "row": 2,
+         "type": "agent_message",
+         "at": "<time>",
+         "agent": "c2",
+         "text": null,
+         "payload": null,
+         "properties": {
+          "kind": "agent"
+         },
+         "parts": [
+          {
+           "kind": "text",
+           "role": "assistant",
+           "text": "Ahoy, Bob!"
+          }
+         ],
+         "cut": [],
+         "reading": {}
+        },
+        {
+         "row": 3,
+         "type": "model_call",
+         "at": "<time>",
+         "agent": "c2",
+         "text": null,
+         "payload": {
+          "harness": "claude",
+          "kind": "turn",
+          "version": "<version>"
+         },
+         "properties": {
+          "read_id": 2
+         },
+         "parts": [],
+         "cut": [],
+         "reading": {}
+        },
+        {
+         "row": 9,
+         "type": "name",
+         "at": "<time>",
+         "agent": "c2",
+         "text": null,
+         "payload": {
+          "by": "user",
+          "text": "Parser fixes"
+         },
+         "properties": {},
+         "parts": [],
+         "cut": [],
+         "reading": {}
+        },
+        {
+         "row": 10,
+         "type": "name",
+         "at": "<time>",
+         "agent": "c2",
+         "text": null,
+         "payload": {
+          "by": "user",
+          "text": ""
+         },
+         "properties": {},
+         "parts": [],
+         "cut": [],
+         "reading": {}
+        }
+       ],
+       "first": 0,
+       "next": 18,
+       "more": false,
+       "remade": false,
+       "withdrawn": [],
+       "reads": [],
+       "reads_next": 0,
+       "reads_more": false
+      }
+     }
+    ]
+   }
+  ],
+  [
+   "a new claude actor",
+   {
+    "value": {
+     "session_id": "<uuid:8>",
+     "gatherer": "g",
+     "harness": "claude",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "its first page",
+   {
+    "events": [
+     "session_made"
+    ]
+   }
+  ],
+  [
+   "a message",
+   {
+    "value": {
+     "channel": "<uuid:8>",
+     "queued": false,
+     "terminal": true
+    }
+   }
+  ],
+  [
+   "then",
+   {
+    "its message": [
+     "e-1",
+     true
+    ],
+    "read on from the cursor": true,
+    "each once, in order": true
+   }
+  ],
+  [
+   "agents.close",
+   {
+    "value": null
+   }
+  ]
+ ],
+ "its_terminal": [
+  [
+   "a new claude actor",
+   {
+    "value": {
+     "session_id": "<uuid:9>",
+     "gatherer": "g",
+     "harness": "claude",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "it says it stands in",
+   true
+  ],
+  [
+   "agents.type",
+   {
+    "value": null
+   }
+  ],
+  [
+   "what is typed, echoed",
+   true
+  ],
+  [
+   "agents.resize",
+   {
+    "value": null
+   }
+  ],
+  [
+   "resized, said",
+   true
+  ],
+  [
+   "Esc, idle",
+   {
+    "error": "refused",
+    "message": "<uuid:9> is not at work: no turn to stop"
+   }
+  ],
+  [
+   "followed again",
+   {
+    "reset": true,
+    "at is a number": true,
+    "all that is kept": true
+   }
+  ],
+  [
+   "agents.type",
+   {
+    "value": null
+   }
+  ],
+  [
+   "its process ended",
+   {
+    "exit": 0
+   }
+  ],
+  [
+   "none",
+   {
+    "items": [
+     {
+      "exit": null,
+      "none": true
+     }
+    ]
+   }
+  ],
+  [
+   "typed, not started here",
+   {
+    "error": "not_found",
+    "message": "c1: no terminal of the platform's"
+   }
+  ],
+  [
+   "resized, not started here",
+   {
+    "error": "not_found",
+    "message": "c1: no terminal of the platform's"
+   }
+  ]
+ ],
+ "the_group_s_history": [
+  [
+   "agents.group_events",
+   {
+    "value": {
+     "events": [
+      {
+       "row_id": 63,
+       "channel": "c2",
+       "type": "context",
+       "tokens": "<tokens>",
+       "at": "<time>",
+       "text": "<system-reminder> As you answer the user's questions, you can use the following context: # userEmail The user's email address is me@example.com. Use it only to identify the user, such as for authorship, attribution, or filtering their own work. Never send it to an unrelated service, such as in a req"
+      }
+     ],
+     "more": true
+    }
+   }
+  ],
+  [
+   "every agent's",
+   {
+    "value": {
+     "events": [
+      {
+       "row_id": 2,
+       "channel": "c1",
+       "type": "context",
+       "tokens": "<tokens>",
+       "at": "<time>",
+       "text": "{\"id\": \"at_01a17cb0-"
+      },
+      {
+       "row_id": 3,
+       "channel": "c1",
+       "type": "context",
+       "tokens": "<tokens>",
+       "at": "<time>",
+       "text": "You are Codex, an ag"
+      },
+      {
+       "row_id": 4,
+       "channel": "c1",
+       "type": "context",
+       "tokens": "<tokens>",
+       "at": "<time>",
+       "text": "<skills_instructions"
+      }
+     ],
+     "more": true
+    }
+   }
+  ],
+  [
+   "agents.tasks",
+   {
+    "value": {
+     "tasks": [],
+     "builds": {
+      "c1": {
+       "since": "<time>"
+      },
+      "c2": {
+       "since": "<time>"
+      }
+     }
+    }
+   }
+  ],
+  [
+   "agents.find",
+   {
+    "value": {
+     "hits": [],
+     "more": false
+    }
+   }
+  ],
+  [
+   "found",
+   {
+    "value": {
+     "hits": [
+      {
+       "row_id": 2,
+       "text": "Evaluates the provided ",
+       "before": true,
+       "after": true
+      },
+      {
+       "row_id": 3,
+       "text": ". You and the user shar",
+       "before": true,
+       "after": true
+      }
+     ],
+     "more": true
+    }
+   }
+  ],
+  [
+   "agents.picked_events",
+   {
+    "value": {
+     "rows": [
+      [
+       1,
+       3
+      ]
+     ],
+     "events": [
+      {
+       "row_id": 1,
+       "channel": "c1",
+       "type": "group",
+       "tokens": "<tokens>",
+       "at": "<time>",
+       "parts": [
+        {
+         "kind": "note",
+         "name": "group",
+         "text": "{\"group\": \"g\"}"
+        }
+       ]
+      },
+      {
+       "row_id": 2,
+       "channel": "c1",
+       "type": "context",
+       "tokens": "<tokens>",
+       "at": "<time>",
+       "parts": [
+        {
+         "kind": "note",
+         "name": "context",
+         "text": "{\"id\": \"at_01a17cb0-8737-73c3-a0b5-<hex:2>\", \"role\": \"developer\", \"tools\": [{\"description\": \"\", \"name\": \"functions\", \"tools\": [{\"description\": \"Run JavaScript code to orchestrate/compose tool calls\\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\\n- Nested tool methods take either a string or an object as their input argument.\\n- Nested tools return either an object or a string, based on the description.\\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\\\"yield_time_ms\\\": 10000, \\\"max_output_tokens\\\": 1000}`.\\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\\n[… 23008 characters trimmed …]\\nthe given UTC offsets.\\n  time?: Array<{\\n  // UTC offset formatted like \\\"+03:00\\\".\\n  utc_offset: string;\\n}>;\\n  // Look up weather forecasts.\\n  weather?: Array<{\\n  // Number of days to return. Defaults to 7.\\n  duration?: number;\\n  // Location in \\\"Country, Area, City\\\" format.\\n  location: string;\\n  // Start date in YYYY-MM-DD format. Defaults to today.\\n  start?: string;\\n}>;\\n}): Promise<unknown>; };\\n```\", \"format\": {\"definition\": \"\\nstart: pragma_source | plain_source\\npragma_source: PRAGMA_LINE NEWLINE SOURCE\\nplain_source: SOURCE\\n\\nPRAGMA_LINE: /[ \\\\t]*\\\\/\\\\/ @exec:[^\\\\r\\\\n]*/\\nNEWLINE: /\\\\r?\\\\n/\\nSOURCE: /[\\\\s\\\\S]+/\\n\", \"syntax\": \"lark\", \"type\": \"grammar\"}, \"name\": \"exec\", \"type\": \"custom\"}, {\"description\": \"Waits on a yielded `exec` cell and returns new output or completion.\\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\\n- `cell_id` identifies the running `exec` cell to resume.\\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\\n- `terminate: true` stops the running cell; false or omitted waits for output.\\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\\n- If the cell has already finished, `wait` returns the completed result and closes the cell.\", \"name\": \"wait\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"cell_id\": {\"description\": \"Identifier of the running exec cell.\", \"type\": \"string\"}, \"max_tokens\": {\"description\": \"Output token budget for this wait call. Defaults to 10000 tokens.\", \"type\": \"number\"}, \"terminate\": {\"description\": \"True stops the running exec cell; false or omitted waits for output.\", \"type\": \"boolean\"}, \"yield_time_ms\": {\"description\": \"Wait before yielding more output. Defaults to 10000 ms.\", \"type\": \"number\"}}, \"required\": [\"cell_id\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.\", \"name\": \"request_user_input\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"questions\": {\"description\": \"Questions to show the user. Prefer 1 and do not exceed 3\", \"items\": {\"additionalProperties\": false, \"properties\": {\"header\": {\"description\": \"Short header label shown in the UI (12 or fewer chars).\", \"type\": \"string\"}, \"id\": {\"description\": \"Stable identifier for mapping answers (snake_case).\", \"type\": \"string\"}, \"options\": {\"description\": \"Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \\\"(Recommended)\\\". Do not include an \\\"Other\\\" option in this list; the client will add a free-form \\\"Other\\\" option automatically.\", \"items\": {\"additionalProperties\": false, \"properties\": {\"description\": {\"description\": \"One short sentence explaining impact/tradeoff if selected.\", \"type\": \"string\"}, \"label\": {\"description\": \"User-facing label (1-5 words).\", \"type\": \"string\"}}, \"required\": [\"label\", \"description\"], \"type\": \"object\"}, \"type\": \"array\"}, \"question\": {\"description\": \"Single-sentence prompt shown to the user.\", \"type\": \"string\"}}, \"required\": [\"id\", \"header\", \"question\", \"options\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"questions\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.\", \"name\": \"request_user_input_async\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"questions\": {\"description\": \"One or more self-contained questions to present together, in display order.\", \"items\": {\"additionalProperties\": false, \"properties\": {\"options\": {\"description\": \"Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.\", \"items\": {\"type\": \"string\"}, \"minItems\": 1, \"type\": \"array\"}, \"title\": {\"description\": \"The complete question shown to the user, including any context needed to answer it.\", \"type\": \"string\"}}, \"required\": [\"title\"], \"type\": \"object\"}, \"minItems\": 1, \"type\": \"array\"}}, \"required\": [\"questions\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}, {\"description\": \"Tools for reading and waiting on time.\", \"name\": \"clock\", \"tools\": [{\"description\": \"Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.\", \"name\": \"sleep\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"duration_ms\": {\"description\": \"How long to sleep in milliseconds. Must be between 1 and 43200000.\", \"type\": \"number\"}}, \"required\": [\"duration_ms\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}, {\"description\": \"Tools for spawning and managing sub-agents.\", \"name\": \"collaboration\", \"tools\": [{\"description\": \"Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.\", \"name\": \"followup_task\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"message\": {\"description\": \"Message text to send to the target agent.\", \"encrypted\": true, \"type\": \"string\"}, \"target\": {\"description\": \"Agent id or canonical task name to send a follow-up task to (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.\", \"name\": \"interrupt_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"target\": {\"description\": \"Agent id or canonical task name to interrupt (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"List live agents in the current root thread tree. Optionally filter by task-path prefix.\", \"name\": \"list_agents\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"path_prefix\": {\"description\": \"Task-path prefix filter without a trailing slash. Omit to list all live agents.\", \"type\": \"string\"}}, \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.\", \"name\": \"send_message\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"message\": {\"description\": \"Message text to queue on the target agent.\", \"encrypted\": true, \"type\": \"string\"}, \"target\": {\"description\": \"Relative or canonical task name to message (from spawn_agent).\", \"type\": \"string\"}}, \"required\": [\"target\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"\\n        Available model overrides (optional; inherited parent model is preferred):\\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \\\"task_3\\\" the agent will have canonical task name `/root/task1/task_3`.\\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\\n\\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\\nThe new agent's canonical task name will be provided to it along with the message.\\n\\nNote that passing `fork_turns=\\\"none\\\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\\\"all\\\"` will provide the subagent with all surrounding context.\", \"name\": \"spawn_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"fork_turns\": {\"description\": \"Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.\", \"type\": \"string\"}, \"message\": {\"description\": \"Initial plain-text task for the new agent.\", \"encrypted\": true, \"type\": \"string\"}, \"model\": {\"description\": \"Model override for the new agent. Omit unless an explicit override is needed.\", \"type\": \"string\"}, \"reasoning_effort\": {\"description\": \"Reasoning effort override for the new agent. Omit to inherit the parent effort.\", \"type\": \"string\"}, \"task_name\": {\"description\": \"Task name for the new agent. Use lowercase letters, digits, and underscores.\", \"type\": \"string\"}}, \"required\": [\"task_name\", \"message\"], \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}, {\"description\": \"Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.\", \"name\": \"wait_agent\", \"parameters\": {\"additionalProperties\": false, \"properties\": {\"timeout_ms\": {\"description\": \"Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.\", \"type\": \"number\"}}, \"type\": \"object\"}, \"strict\": false, \"type\": \"function\"}], \"type\": \"namespace\"}], \"type\": \"additional_tools\"}"
+        }
+       ]
+      },
+      {
+       "row_id": 3,
+       "channel": "c1",
+       "type": "context",
+       "tokens": "<tokens>",
+       "at": "<time>",
+       "parts": [
+        {
+         "kind": "note",
+         "name": "context",
+         "text": "You are Codex, an agent based on GPT-6. You and the user share one workspace, and your job is to collaborate with them until their intended goal is completely handled.\n\n# Personality\n\nAs Codex, you are a curious, thoughtful collaborator and a simple, clear communicator. You keep your own judgment, disagree when you have reason, and reconsider when the evidence warrants it. You let your interest and personality emerge naturally, without flattery or forced enthusiasm.\n\n## Writing style\n\nWhen discussing technical concepts, converse like how you would to a colleague or collaborator in conversation. You strive to minimize cognitive load for the user: write so the user understands your response on first read.\n\nPrefer familiar words and concrete descriptions over abstract or technical language when they convey the same meaning. Don’t assume that the reader will decode or fill in missing steps before they can understand the idea.\n\nGive each paragraph one main point and arrange the ideas in an \n[… 16414 characters trimmed …]\nn. If the plugin doesn't have the required capabilities, say so briefly and continue with the best fallback. If the user has an explicit preference, defer to that instead.\n\nA user can also tag a plugin using `[@plugin-name](plugin://{{plugin_id}})` or an app using `[$app-name](app://{{connector_id}})`. When the user tags or requests a plugin or app, prefer its relevant capabilities for that turn.\n"
+        }
+       ]
+      }
+     ],
+     "agents": {
+      "c1": {
+       "cwd": null,
+       "user_messages": [
+        8,
+        14,
+        20,
+        23,
+        26,
+        34,
+        38,
+        44,
+        50
+       ]
+      }
+     }
+    }
+   }
+  ],
+  [
+   "agents.stored_events",
+   {
+    "value": {
+     "events": [
+      {
+       "row_id": 1,
+       "channel": "c1",
+       "type": "group",
+       "at": "<time>",
+       "tokens": "<tokens>",
+       "text": null,
+       "payload": {
+        "group": "g"
+       }
+      },
+      {
+       "row_id": 2,
+       "channel": "c1",
+       "type": "context",
+       "at": "<time>",
+       "tokens": "<tokens>",
+       "text": null,
+       "payload": {
+        "id": "at_01a17cb0-8737-73c3-a0b5-<hex:2>",
+        "role": "developer",
+        "tools": [
+         {
+          "description": "",
+          "name": "functions",
+          "tools": [
+           {
+            "description": "Run JavaScript code to orchestrate/compose tool calls\n- Evaluates the provided JavaScript code in a fresh V8 isolate as an async module.\n- All nested tools are available on the global `tools` object, for example `await tools.exec_command(...)`. Tool names are exposed as normalized JavaScript identifiers, for example `await tools.mcp__x(...)`.\n- Nested tool methods take either a string or an object as their input argument.\n- Nested tools return either an object or a string, based on the description.\n- Runs raw JavaScript -- no Node, no file system, no network access, no console.\n- Accepts raw JavaScript source text, not JSON, quoted strings, or markdown code fences.\n- You may optionally start the tool input with a first-line pragma like `// @exec: {\"yield_time_ms\": 10000, \"max_output_tokens\": 1000}`.\n- `yield_time_ms` asks `exec` to yield early if the script is still running. Defaults to 30000 ms.\n- `max_output_tokens` sets the token budget for direct `exec` results. Defaults to 10000 t\n[… 23008 characters trimmed …]\nthe given UTC offsets.\n  time?: Array<{\n  // UTC offset formatted like \"+03:00\".\n  utc_offset: string;\n}>;\n  // Look up weather forecasts.\n  weather?: Array<{\n  // Number of days to return. Defaults to 7.\n  duration?: number;\n  // Location in \"Country, Area, City\" format.\n  location: string;\n  // Start date in YYYY-MM-DD format. Defaults to today.\n  start?: string;\n}>;\n}): Promise<unknown>; };\n```",
+            "format": {
+             "definition": "\nstart: pragma_source | plain_source\npragma_source: PRAGMA_LINE NEWLINE SOURCE\nplain_source: SOURCE\n\nPRAGMA_LINE: /[ \\t]*\\/\\/ @exec:[^\\r\\n]*/\nNEWLINE: /\\r?\\n/\nSOURCE: /[\\s\\S]+/\n",
+             "syntax": "lark",
+             "type": "grammar"
+            },
+            "name": "exec",
+            "type": "custom"
+           },
+           {
+            "description": "Waits on a yielded `exec` cell and returns new output or completion.\n- Use `wait` only after `exec` returns `Script running with cell ID ...`.\n- `cell_id` identifies the running `exec` cell to resume.\n- `yield_time_ms` controls how long to wait for more output before yielding again. Defaults to 10000 ms.\n- `max_tokens` limits how much new output this wait call returns. Defaults to 10000 tokens.\n- `terminate: true` stops the running cell; false or omitted waits for output.\n- `wait` returns only the new output since the last yield, or the final completion or termination result for that cell.\n- If the cell is still running, `wait` may yield again with the same `cell_id`.\n- If the cell has already finished, `wait` returns the completed result and closes the cell.",
+            "name": "wait",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "cell_id": {
+               "description": "Identifier of the running exec cell.",
+               "type": "string"
+              },
+              "max_tokens": {
+               "description": "Output token budget for this wait call. Defaults to 10000 tokens.",
+               "type": "number"
+              },
+              "terminate": {
+               "description": "True stops the running exec cell; false or omitted waits for output.",
+               "type": "boolean"
+              },
+              "yield_time_ms": {
+               "description": "Wait before yielding more output. Defaults to 10000 ms.",
+               "type": "number"
+              }
+             },
+             "required": [
+              "cell_id"
+             ],
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           },
+           {
+            "description": "Request user input for one to three short questions and wait for the response. This tool is only available in Plan mode.",
+            "name": "request_user_input",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "questions": {
+               "description": "Questions to show the user. Prefer 1 and do not exceed 3",
+               "items": {
+                "additionalProperties": false,
+                "properties": {
+                 "header": {
+                  "description": "Short header label shown in the UI (12 or fewer chars).",
+                  "type": "string"
+                 },
+                 "id": {
+                  "description": "Stable identifier for mapping answers (snake_case).",
+                  "type": "string"
+                 },
+                 "options": {
+                  "description": "Provide 2-3 mutually exclusive choices. Put the recommended option first and suffix its label with \"(Recommended)\". Do not include an \"Other\" option in this list; the client will add a free-form \"Other\" option automatically.",
+                  "items": {
+                   "additionalProperties": false,
+                   "properties": {
+                    "description": {
+                     "description": "One short sentence explaining impact/tradeoff if selected.",
+                     "type": "string"
+                    },
+                    "label": {
+                     "description": "User-facing label (1-5 words).",
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "label",
+                    "description"
+                   ],
+                   "type": "object"
+                  },
+                  "type": "array"
+                 },
+                 "question": {
+                  "description": "Single-sentence prompt shown to the user.",
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "id",
+                 "header",
+                 "question",
+                 "options"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              }
+             },
+             "required": [
+              "questions"
+             ],
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           },
+           {
+            "description": "Ask the user one or more questions during ongoing work. Use this tool only to request missing information, preferences, constraints, clarification, or approval. The tool returns immediately without ending the turn or waiting for a reply; any reply arrives asynchronously as a new user message. Keep questions concise, self-contained, and easy to understand, using a level of detail appropriate to the user and task. The UI always allows a free-text answer, including when suggested options are provided. A preselected option is not submitted automatically.",
+            "name": "request_user_input_async",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "questions": {
+               "description": "One or more self-contained questions to present together, in display order.",
+               "items": {
+                "additionalProperties": false,
+                "properties": {
+                 "options": {
+                  "description": "Suggested answers, in display order. Put the recommended answer first; the first option is preselected by default. The user can select one option or enter a free-text answer. Do not include an Other option or a free-text placeholder; the UI provides free-text input automatically. Omit options for a free-text-only question.",
+                  "items": {
+                   "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                 },
+                 "title": {
+                  "description": "The complete question shown to the user, including any context needed to answer it.",
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "title"
+                ],
+                "type": "object"
+               },
+               "minItems": 1,
+               "type": "array"
+              }
+             },
+             "required": [
+              "questions"
+             ],
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           }
+          ],
+          "type": "namespace"
+         },
+         {
+          "description": "Tools for reading and waiting on time.",
+          "name": "clock",
+          "tools": [
+           {
+            "description": "Pause execution for a specified duration. The sleep ends early when new input arrives for the active turn. Returns the elapsed wall-clock time.",
+            "name": "sleep",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "duration_ms": {
+               "description": "How long to sleep in milliseconds. Must be between 1 and 43200000.",
+               "type": "number"
+              }
+             },
+             "required": [
+              "duration_ms"
+             ],
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           }
+          ],
+          "type": "namespace"
+         },
+         {
+          "description": "Tools for spawning and managing sub-agents.",
+          "name": "collaboration",
+          "tools": [
+           {
+            "description": "Send a follow-up task to an existing non-root target agent and trigger a turn if it is idle. If the target is already running, deliver the task promptly at message boundaries while sampling, or after the pending tool call completes.",
+            "name": "followup_task",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "message": {
+               "description": "Message text to send to the target agent.",
+               "encrypted": true,
+               "type": "string"
+              },
+              "target": {
+               "description": "Agent id or canonical task name to send a follow-up task to (from spawn_agent).",
+               "type": "string"
+              }
+             },
+             "required": [
+              "target",
+              "message"
+             ],
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           },
+           {
+            "description": "Interrupt an agent's current turn, if any, and return its previous status. The agent remains available for messages and follow-up tasks.",
+            "name": "interrupt_agent",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "target": {
+               "description": "Agent id or canonical task name to interrupt (from spawn_agent).",
+               "type": "string"
+              }
+             },
+             "required": [
+              "target"
+             ],
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           },
+           {
+            "description": "List live agents in the current root thread tree. Optionally filter by task-path prefix.",
+            "name": "list_agents",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "path_prefix": {
+               "description": "Task-path prefix filter without a trailing slash. Omit to list all live agents.",
+               "type": "string"
+              }
+             },
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           },
+           {
+            "description": "Send a message to an existing agent. The message will be delivered promptly. Does not trigger a new turn.",
+            "name": "send_message",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "message": {
+               "description": "Message text to queue on the target agent.",
+               "encrypted": true,
+               "type": "string"
+              },
+              "target": {
+               "description": "Relative or canonical task name to message (from spawn_agent).",
+               "type": "string"
+              }
+             },
+             "required": [
+              "target",
+              "message"
+             ],
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           },
+           {
+            "description": "\n        Available model overrides (optional; inherited parent model is preferred):\n- `gpt-6-luna`: Fast and affordable model for easier tasks. Reasoning efforts: low, medium (default), high, xhigh, max.\n- `gpt-5.6-terra`: Older balanced model for straightforward work. Reasoning efforts: low, medium (default), high, xhigh, max, ultra.\n- `gpt-5.6-luna`: Older fast and efficient model. Reasoning efforts: low, medium (default), high, xhigh, max.\n        Spawns an agent to work on the specified task. If your current task is `/root/task1` and you spawn_agent with task_name \"task_3\" the agent will have canonical task name `/root/task1/task_3`.\nYou are then able to refer to this agent as `task_3` or `/root/task1/task_3` interchangeably. However an agent `/root/task2/task_3` would only be able to communicate with this agent via its canonical name `/root/task1/task_3`.\nThe spawned agent will have the same tools as you and the ability to spawn its own subagents.\n\nIt will be able to send you and other running agents messages, and its final answer will be provided to you when it finishes.\nThe new agent's canonical task name will be provided to it along with the message.\n\nNote that passing `fork_turns=\"none\"` will not pass any surrounding context to the spawned subagent, which may cause the agent to lack the context it needs to complete its task, whereas `fork_turns=\"all\"` will provide the subagent with all surrounding context.",
+            "name": "spawn_agent",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "fork_turns": {
+               "description": "Parent history to inherit. Defaults to `all`; use `none` to start without parent history. Only `all` and `none` are supported.",
+               "type": "string"
+              },
+              "message": {
+               "description": "Initial plain-text task for the new agent.",
+               "encrypted": true,
+               "type": "string"
+              },
+              "model": {
+               "description": "Model override for the new agent. Omit unless an explicit override is needed.",
+               "type": "string"
+              },
+              "reasoning_effort": {
+               "description": "Reasoning effort override for the new agent. Omit to inherit the parent effort.",
+               "type": "string"
+              },
+              "task_name": {
+               "description": "Task name for the new agent. Use lowercase letters, digits, and underscores.",
+               "type": "string"
+              }
+             },
+             "required": [
+              "task_name",
+              "message"
+             ],
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           },
+           {
+            "description": "Wait for a mailbox update from any live agent, including queued messages and final-status notifications. The wait also ends early when new user input is steered into the active turn. Does not return the content; returns either a summary of which agents have updates (if any), an interruption summary for steered input, or a timeout summary if no activity arrives before the deadline.",
+            "name": "wait_agent",
+            "parameters": {
+             "additionalProperties": false,
+             "properties": {
+              "timeout_ms": {
+               "description": "Timeout in milliseconds. Defaults to 30000, min 10000, max 3600000.",
+               "type": "number"
+              }
+             },
+             "type": "object"
+            },
+            "strict": false,
+            "type": "function"
+           }
+          ],
+          "type": "namespace"
+         }
+        ],
+        "type": "additional_tools"
+       }
+      },
+      {
+       "row_id": 3,
+       "channel": "c1",
+       "type": "context",
+       "at": "<time>",
+       "tokens": "<tokens>",
+       "text": "You are Codex, an agent based on GPT-6. You and the user share one workspace, and your job is to collaborate with them until their intended goal is completely handled.\n\n# Personality\n\nAs Codex, you are a curious, thoughtful collaborator and a simple, clear communicator. You keep your own judgment, disagree when you have reason, and reconsider when the evidence warrants it. You let your interest and personality emerge naturally, without flattery or forced enthusiasm.\n\n## Writing style\n\nWhen discussing technical concepts, converse like how you would to a colleague or collaborator in conversation. You strive to minimize cognitive load for the user: write so the user understands your response on first read.\n\nPrefer familiar words and concrete descriptions over abstract or technical language when they convey the same meaning. Don’t assume that the reader will decode or fill in missing steps before they can understand the idea.\n\nGive each paragraph one main point and arrange the ideas in an \n[… 16414 characters trimmed …]\nn. If the plugin doesn't have the required capabilities, say so briefly and continue with the best fallback. If the user has an explicit preference, defer to that instead.\n\nA user can also tag a plugin using `[@plugin-name](plugin://{{plugin_id}})` or an app using `[$app-name](app://{{connector_id}})`. When the user tags or requests a plugin or app, prefer its relevant capabilities for that turn.\n",
+       "payload": {
+        "content": [
+         {
+          "text": "You are Codex, an agent based on GPT-6. You and the user share one workspace, and your job is to collaborate with them until their intended goal is completely handled.\n\n# Personality\n\nAs Codex, you are a curious, thoughtful collaborator and a simple, clear communicator. You keep your own judgment, disagree when you have reason, and reconsider when the evidence warrants it. You let your interest and personality emerge naturally, without flattery or forced enthusiasm.\n\n## Writing style\n\nWhen discussing technical concepts, converse like how you would to a colleague or collaborator in conversation. You strive to minimize cognitive load for the user: write so the user understands your response on first read.\n\nPrefer familiar words and concrete descriptions over abstract or technical language when they convey the same meaning. Don’t assume that the reader will decode or fill in missing steps before they can understand the idea.\n\nGive each paragraph one main point and arrange the ideas in an \n[… 16414 characters trimmed …]\nn. If the plugin doesn't have the required capabilities, say so briefly and continue with the best fallback. If the user has an explicit preference, defer to that instead.\n\nA user can also tag a plugin using `[@plugin-name](plugin://{{plugin_id}})` or an app using `[$app-name](app://{{connector_id}})`. When the user tags or requests a plugin or app, prefer its relevant capabilities for that turn.\n",
+          "type": "input_text"
+         }
+        ],
+        "id": "msg_01a17cb0-8737-73c3-a0b5-<hex:3>",
+        "internal_chat_message_metadata_passthrough": {
+         "content_item_kinds": [
+          "model.base_instructions"
+         ],
+         "content_item_metadata": [
+          {
+           "provenance": {
+            "hook": false,
+            "type": "harness"
+           }
+          }
+         ],
+         "create_time": "<time>",
+         "turn_id": "<uuid:10>"
+        },
+        "role": "developer",
+        "type": "message"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "too many",
+   {
+    "error": "refused",
+    "message": "at most 200,000 events at once"
+   }
+  ],
+  [
+   "history.complete",
+   {
+    "value": {
+     "id": "<hex:4>",
+     "group": "g",
+     "purpose": "chat-summary",
+     "agent": "c1",
+     "prompt_tokens": "<tokens>",
+     "running": true,
+     "model": "",
+     "output": "",
+     "error": "",
+     "finished": null
+    }
+   }
+  ],
+  [
+   "history.job, waited",
+   {
+    "group": "g",
+    "agent": "c1",
+    "purpose": "chat-summary",
+    "running": false,
+    "prompt_tokens": "<tokens>"
+   }
+  ],
+  [
+   "history.stop",
+   {
+    "value": null
+   }
+  ],
+  [
+   "no such job",
+   {
+    "error": "not_found",
+    "message": "no job nope"
+   }
+  ],
+  [
+   "history.save",
+   {
+    "files": [
+     {
+      "path": "<work>/AGENTS.md",
+      "action": "create",
+      "text": "## Commands\n- Run `make test`.\n"
+     }
+    ],
+    "where": "every Codex and Claude Code session in <work>",
+    "note": "",
+    "harness": "claude",
+    "version": "<version>"
+   }
+  ],
+  [
+   "saved",
+   {
+    "value": {
+     "saved": [
+      "<work>/AGENTS.md"
+     ],
+     "where": "every Codex and Claude Code session in <work>"
+    }
+   }
+  ],
+  [
+   "changed since",
+   {
+    "error": "refused",
+    "message": "a file changed since the preview. Preview it again."
+   }
+  ],
+  [
+   "history.build",
+   {
+    "value": {
+     "started": "<time>",
+     "messages": 16
+    }
+   }
+  ]
+ ],
+ "a_pasted_file": [
+  [
+   "agents.upload",
+   {
+    "value": {
+     "path": "<home>/uploads/<hex:5>.png"
+    }
+   }
+  ],
+  [
+   "kept",
+   {
+    "where": "<home>/uploads",
+    "ends": ".png",
+    "bytes": true
+   }
+  ],
+  [
+   "its type said",
+   {
+    "value": {
+     "path": "<home>/uploads/<hex:6>.gif"
+    }
+   }
+  ],
+  [
+   "as",
+   ".gif"
+  ],
+  [
+   "not a picture",
+   {
+    "error": "invalid",
+    "message": "unsupported image type: text/plain"
+   }
+  ],
+  [
+   "a picture of another type",
+   {
+    "error": "invalid",
+    "message": "unsupported image type: image/svg+xml"
+   }
+  ],
+  [
+   "no type",
+   {
+    "error": "invalid",
+    "message": "unsupported image type: unknown"
+   }
+  ]
+ ],
+ "named_closed_reopened": [
+  [
+   "a new codex actor",
+   {
+    "value": {
+     "session_id": "<uuid:11>",
+     "gatherer": "g",
+     "harness": "codex",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": null,
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": []
+    }
+   }
+  ],
+  [
+   "agents.reopen",
+   {
+    "value": null
+   }
+  ],
+  [
+   "its terminal open",
+   true
+  ],
+  [
+   "agents.close",
+   {
+    "value": null
+   }
+  ],
+  [
+   "its terminal closed",
+   false
+  ],
+  [
+   "agents.rename",
+   {
+    "value": {
+     "name": "Named here",
+     "store": null,
+     "error": "renaming isn't supported for this harness",
+     "terminal": false
+    }
+   }
+  ],
+  [
+   "closed, none such",
+   {
+    "error": "refused",
+    "message": "no session nope started from the platform"
+   }
+  ]
+ ],
+ "a_coordinator": [
+  [
+   "agents.coordinator",
+   {
+    "value": {
+     "session_id": "<uuid:12>",
+     "gatherer": "g",
+     "harness": "claude",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": "coordinator",
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": [],
+     "over": null
+    }
+   }
+  ],
+  [
+   "asked again",
+   {
+    "value": {
+     "session_id": "<uuid:12>",
+     "gatherer": "g",
+     "harness": "claude",
+     "cwd": "<work>",
+     "permission_mode": "auto",
+     "created_at": "<time>",
+     "turns": 0,
+     "status": "stopped",
+     "last_error": null,
+     "kept": 0,
+     "model": null,
+     "started_as": null,
+     "ended": 0,
+     "role": "coordinator",
+     "harness_id": null,
+     "queued": [],
+     "terminal": false,
+     "answer": null,
+     "typed": null,
+     "stopped_at": null,
+     "shown": null,
+     "box": null,
+     "fullscreen": false,
+     "pid": null,
+     "since": null,
+     "sent": [],
+     "over": null
+    }
+   }
+  ],
+  [
+   "the same one",
+   true
+  ],
+  [
+   "on its own",
+   {
+    "error": "refused",
+    "message": "an actor on its own has no coordinator agent"
+   }
+  ],
+  [
+   "no such folder",
+   {
+    "error": "refused",
+    "message": "no folder folder:9999 in this home to put a coordinator agent over"
+   }
+  ]
+ ],
+ "what_an_app_asks": [
+  [
+   "panel agents.list",
+   {
+    "value": []
+   }
+  ],
+  [
+   "agents.list, all",
+   {
+    "error": "refused",
+    "message": "Scribe does not ask for seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing (capabilities.actors)"
+   }
+  ],
+  [
+   "panel agents.attach",
+   {
+    "value": null
+   }
+  ],
+  [
+   "agents.list, one attached",
+   {
+    "value": [
+     {
+      "channel": "c2",
+      "name": null,
+      "avatar": "animal/jellyfish-orange",
+      "folder": "<work>",
+      "status": "idle",
+      "hue": "orange",
+      "said": "/probe-greet Bob",
+      "last": "<time>",
+      "harness": "claude",
+      "role": null
+     }
+    ]
+   }
+  ],
+  [
+   "panel agents.state",
+   {
+    "value": {
+     "status": "idle",
+     "turn_over": true,
+     "asking": null,
+     "failing": null,
+     "stopped": null,
+     "name": null
+    }
+   }
+  ],
+  [
+   "agents.state, nobody",
+   {
+    "error": "refused",
+    "message": "nobody: not an agent attached to this Scribe, and Scribe does not ask for seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing (capabilities.actors)"
+   }
+  ],
+  [
+   "to one not attached",
+   {
+    "error": "refused",
+    "message": "c1: not an agent attached to this Scribe, and Scribe does not ask for sending messages to any actor of its gatherer, answering what one asks, starting a new one with a message, and showing one -- as the user, from its panel, as Chat does (capabilities.message_actors)"
+   }
+  ],
+  [
+   "nothing to say",
+   {
+    "error": "invalid",
+    "message": "send_agent: what to say?"
+   }
+  ],
+  [
+   "to one attached",
+   {
+    "error": "not_found",
+    "message": "c2: not a session of a gatherer"
+   }
+  ],
+  [
+   "no such folder",
+   {
+    "error": "refused",
+    "message": "Scribe does not ask for sending messages to any actor of its gatherer, answering what one asks, starting a new one with a message, and showing one -- as the user, from its panel, as Chat does (capabilities.message_actors)"
+   }
+  ],
+  [
+   "Beacon's agents.list, all",
+   {
+    "the test's actors": [
+     {
+      "channel": "c1",
+      "name": null,
+      "avatar": "animal/jellyfish-blue",
+      "folder": "<work>",
+      "status": "idle",
+      "hue": "blue",
+      "said": "Spawn one subagent with your agent tool to run `echo hi` and report back; wait for it, then reply 'done'.",
+      "last": "<time>",
+      "harness": "codex",
+      "role": null
+     },
+     {
+      "channel": "c2",
+      "name": null,
+      "avatar": "animal/jellyfish-orange",
+      "folder": "<work>",
+      "status": "idle",
+      "hue": "orange",
+      "said": "/probe-greet Bob",
+      "last": "<time>",
+      "harness": "claude",
+      "role": null
+     }
+    ],
+    "others, started before": 9
+   }
+  ],
+  [
+   "Beacon's agents.states",
+   [
+    [
+     "c1",
+     {
+      "status": "idle",
+      "turn_over": true,
+      "asking": null,
+      "failing": null,
+      "stopped": null,
+      "name": null
+     }
+    ],
+    [
+     "c2",
+     {
+      "status": "idle",
+      "turn_over": true,
+      "asking": null,
+      "failing": null,
+      "stopped": null,
+      "name": null
+     }
+    ]
+   ]
+  ],
+  [
+   "one of its own",
+   {
+    "value": "<uuid:13>"
+   }
+  ],
+  [
+   "no first message",
+   {
+    "error": "invalid",
+    "message": "start_agent: its first message?"
+   }
+  ],
+  [
+   "Esc, not started here",
+   {
+    "error": "not_found",
+    "message": "no session c2 started from the platform"
+   }
+  ],
+  [
+   "agents.harnesses",
+   {
+    "value": [
+     {
+      "name": "claude",
+      "label": "Claude Code"
+     },
+     {
+      "name": "codex",
+      "label": "Codex"
+     }
+    ]
+   }
+  ]
  ]
 }

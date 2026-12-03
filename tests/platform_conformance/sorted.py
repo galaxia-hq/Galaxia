@@ -27,7 +27,6 @@ SORTED: Dict[str, Tuple[str, str, str]] = {
     "test_app_notifications": ("harness", "gateway", "tool_gateway's constants"),
     "test_galaxia_dx_platform": ("harness", "apps", "app_settings, api.apps, apps.calls and process, for unit cases"),
     "test_galaxia_instances_close": ("harness", "apps", "server.serve for an in-process case"),
-    "test_galaxia_pane": ("harness", "agents", "panel_socket, calls, capabilities, pane.record_now"),
     "test_page_socket": ("harness", "gate", "calls, capabilities, compositor: the call lists compared"),
     "test_platform_editor": ("harness", "docs", "livedocs, for its merge's unit cases (15.7: ported to @galaxia/livedocs' "
                              "and docs/' tests; its panels' cases black box on either server)"),
