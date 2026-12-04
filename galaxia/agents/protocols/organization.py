@@ -3,7 +3,7 @@ reach (DESIGN.md, "Step 22: the agent layer by its parts"; "As built (22.4a)") -
 the others: in-process contracts, typed, as `Protocol`s.
 
     Organization   its operations: the changes of groups (`group_changes`: GroupChanges, for an application's side and
-                   execution's Runtime), an agent started on its own, a coordinator agent's scope kept, the home's
+                   execution's Runtime), an agent started on its own, a coordinator agent's scope kept or dropped, the home's
                    groups and each channel's, the group a write runs under, a change of groups waited out (`settled`),
                    an agent's name kept, its records put in, the coordinator agents named after their scopes, the words
                    a coordinator agent's instructions are filled with, its role record; who reaches whom (`reacher`:
@@ -157,6 +157,10 @@ class Organization(Protocol):
         """A coordinator agent's scope from now on, whole -> whether it differs from the one it had."""
         ...
 
+    def drop_scope(self, agent: str) -> bool:
+        """The agent's scope gone (a coordinator agent no more) -> whether it had one."""
+        ...
+
     def group_names(self, every: bool = ...) -> List[str]:
         """The home's groups, by name (but those merged into another, unless `every`)."""
         ...
@@ -200,6 +204,10 @@ class Organization(Protocol):
 
     def role_recorded(self, group: GroupId, channel: str) -> Optional[Dict[str, Any]]:
         """The latest role record the channel holds; None for none."""
+        ...
+
+    def role_ordinary(self, row: Agent) -> Dict[str, Any]:
+        """The role record of an agent that is a coordinator agent no more."""
         ...
 
 

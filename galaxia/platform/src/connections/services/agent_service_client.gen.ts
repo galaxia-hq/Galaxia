@@ -1918,6 +1918,12 @@ export interface SetScopeArgs {
 	scope: Scope;
 }
 
+/** set_role's arguments. */
+export interface SetRoleArgs {
+	agent: AgentId;
+	role: string | null;
+}
+
 /** scopes's arguments. */
 export interface ScopesArgs {
 }
@@ -2508,6 +2514,19 @@ export class AgentApiClient {
 	 */
 	set_scope(args: SetScopeArgs, options: CallOptions = {}): Promise<Version> {
 		return this.rpc.call("set_scope", args, options) as Promise<Version>;
+	}
+
+	/** The running agent `agent` made a coordinator agent (`role` "coordinator") or an ordinary one again (null), from now
+	 * on -- besides `start`, where a role is given as an agent starts. Its stored role and its role record follow: made
+	 * one, the record says `lead`, and its scope is the platform's to set (`set_scope`): till then it covers no one;
+	 * ordinary again, its scope is dropped and its record says it is one no longer ({role: null}). Nothing at launch
+	 * changes: no restart, and an agent made a coordinator agent so is told nothing of its role at launch -- not
+	 * coordinator.md, which is for the coordinator agents the user starts (DESIGN.md, "Step 26": a lead, told what to do
+	 * as it is made one). A repeat changes nothing. Invalid for another role; NotFound for no agent of that id started
+	 * here.
+	 */
+	set_role(args: SetRoleArgs, options: CallOptions = {}): Promise<Version> {
+		return this.rpc.call("set_role", args, options) as Promise<Version>;
 	}
 
 	/** Every coordinator agent's scope (an empty one where none is set). */

@@ -27,10 +27,11 @@ from galaxia.agents.service.handlers.lifecycle import LifecycleCalls
 from galaxia.agents.service.handlers.organization import OrganizationCalls
 from galaxia.agents.service.handlers.parts import AgentParts
 from galaxia.agents.service.handlers.settings import SettingsCalls
+from galaxia.agents.service.handlers.subagents import SubagentCalls
 from galaxia.agents.service.handlers.terminal import TerminalCalls
 
 
-class LocalAgentAPI(AgentsCalls, ActorsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, EventsCalls,
+class LocalAgentAPI(AgentsCalls, ActorsCalls, SubagentCalls, TerminalCalls, OrganizationCalls, HistoryCalls, EventsCalls,
                     AppEventsCalls, SettingsCalls, FeedsCalls, LifecycleCalls):
     """AgentAPI over today's code (module doc)."""
 

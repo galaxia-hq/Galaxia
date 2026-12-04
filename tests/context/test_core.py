@@ -999,6 +999,21 @@ class PrivateTest(Base):
         self.put([user("what do the others do?", "q2")], "c2")
         self.assertIn("question 1", "\n".join(self.texts(self.read("c2"))))     # it sees c1's
 
+    def test_a_channel_no_longer_a_coordinator_agent_s_is_shown_again(self):
+        """Step 26's `set_role`: a role record saying none ({role: null}) after one that made the channel private -- a
+        coordinator agent made an ordinary one again -- leaves it shown to the others like any channel."""
+        from replies import insert
+        self.cfg.keep_temporal_relevant_tokens = 0
+        self.private("c2")
+        insert(self.m, "s", ch("c2"), [{"type": "role", "id": "role:c2:none", "payload": {"role": None}}])
+        self.put(PREAMBLE + conversation(6, prefix="shared "), "c2")
+        self.run_build("s", channel_id="c2")
+        self.put(PREAMBLE + conversation(8))
+        self.run_build("s", channel_id="c1")
+        self.put([user("shared late question", "late")], "c2")     # after c1's build: a parallel request
+        self.put([user("mine", 99)])
+        self.assertIn("shared late question", "\n".join(self.texts(self.read())))
+
     def test_messages_the_actors_send_one_another_are_not_shown_to_the_others(self):
         self.put(PREAMBLE + conversation(3))
         self.put([user('Message from the gatherer agent (answer it with: galaxia actors send gatherer "..."):\n\nStop editing x.py.', "g1"),

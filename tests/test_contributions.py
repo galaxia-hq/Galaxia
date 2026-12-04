@@ -54,6 +54,9 @@ class ArgsTest(unittest.TestCase):
                                                                *claude.edit_guard_args(GUARD)])
         app_agent = {**s, "role": json.dumps({"app": "notes", "key": "k"})}  # an app's agent: these are its own
         self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, Agent.from_session(app_agent))))
+        lead = Agent.from_session(s)            # a coordinator agent made so while it ran, told nothing of its role
+        self.assertEqual(sessions.contributed_args(GIVEN, lead, own=False),
+                         sessions.contributed_args(GIVEN, Agent.from_session({**s, "role": None})))
 
     def test_an_edit_hook_given_a_url_is_the_agent_layer_s_guard_asking_it(self):
         """The application names where to ask (its url); the agent layer runs its own guard as the harness runs one,

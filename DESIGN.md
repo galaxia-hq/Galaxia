@@ -210,7 +210,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
-| Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's). |
+| Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
@@ -294,7 +294,7 @@ step; "now" what changed.
 | `output_after` | terminal, since, wait | (bytes, end, reset, exit code) or None | no: bytes | bytes as base64 |
 | `move_plan`, `merge_plan` | groups, agents | dict | yes | step 19b, phase 4: no folder in them |
 | `runs_under`, `has_calls`, `group_names` | group, or agent and group | text, bool, [text] | yes | |
-| `set_role(agent, role)` | agent, role | `v` | yes | gone, step 20c phase 5 (AgentAPI 7): an app's own agent is the platform's to record, the agent layer's role coordinator or none |
+| `set_role(agent, role)` | agent, role | `v` | yes | step 26 (AgentAPI 10.4): a running agent made a coordinator agent (a lead) or ordinary again. The transitional one of that name went at step 20c phase 5 (AgentAPI 7): an app's own agent is the platform's to record, the agent layer's role coordinator or none |
 | `writers` | directories, since | {path: [dict]} | yes | |
 | `has_log`, `merged` | group, or nothing | bool | new | gone, step 19: the home's paths, core's (galaxia/core/home.py's `log_db`), read by the platform itself; before, step 13a: what the apps' host read of ag's files itself (home_kit's `db_path`, `merged`): whether a group has its log yet, to write its records held till then; whether the home's groups are in its one database, to name a context event's group |
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |

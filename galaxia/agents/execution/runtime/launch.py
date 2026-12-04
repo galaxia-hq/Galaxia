@@ -281,14 +281,14 @@ def taken_tools(given: Contributions, s: Agent) -> List[ToolServer]:
     return [server for server in given.tools if h.mcp_args(server.name, server.url) is not None]
 
 
-def contributed_args(given: Contributions, s: Agent) -> List[str]:
+def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None) -> List[str]:
     """What the agent `s` is started with for what the application gives it (`given`), besides
     its harness's own options: each tool server as an MCP server, where its harness takes one (`mcp_args`) -- where it
     takes none, what the server says to do instead is told; as its own instructions (`instruction_args`), what it is
-    told of them, unless it has instructions of its own (a role of the agent layer's: a coordinator's); and the hook it
-    is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or, given a
-    url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no rules
-    for. Where its machine tools go (`executor`) is the launch's to apply (`machine_of`, `launched`): what its harness's
+    told of them, unless it has instructions of its own (`own`; None: a role of the agent layer's, a coordinator's); and
+    the hook it is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or,
+    given a url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no
+    rules for. Where its machine tools go (`executor`) is the launch's to apply (`machine_of`, `launched`): what its harness's
     machine part adds -- Claude Code's `--tools` and stand-ins, Codex's CODEX_EXEC_SERVER_URL -- points it at its relay,
     which only its launch starts."""
     h = harnesses.get(s.harness)
@@ -303,7 +303,7 @@ def contributed_args(given: Contributions, s: Agent) -> List[str]:
         else:
             out += served
     told = [t for t in (*told, given.instructions) if t]
-    own = bool(s.role)                       # a role of its own (an app's attachment is none): instructions of its own
+    own = bool(s.role) if own is None else own   # a role of its own (an app's attachment is none): instructions of its own
     if told and not own:
         out += list(h.instruction_args("\n\n".join(told)) or [])
     for hook in given.hooks:

@@ -18,12 +18,12 @@ class Organized:
 
     CALLS: Dict[str, Tuple[ModuleType, str]] = {
         "group_changes": (groups, "Groups"), "reacher": (reach, "Reacher"), "start_alone": (groups, "start_alone"),
-        "put_scope": (kept_scopes, "put"),
+        "put_scope": (kept_scopes, "put"), "drop_scope": (kept_scopes, "drop"),
         "group_names": (members, "group_names"), "now": (members, "now"), "runs_under": (members, "runs_under"),
         "insert": (members, "insert"), "settled": (members, "settled"),
         "clean_name": (names, "clean"), "record_name": (names, "record"),
         "scope_names": (scopes, "names"), "told": (scopes, "told"),
-        "role": (roles, "payload"), "role_recorded": (roles, "recorded"),
+        "role": (roles, "payload"), "role_recorded": (roles, "recorded"), "role_ordinary": (roles, "ordinary"),
     }
 
     def __getattr__(self, name: str) -> Any:

@@ -1870,6 +1870,17 @@ class Handlers(Protocol):
         no coordinator agent of that id."""
         ...
 
+    def set_role(self, agent: AgentId, role: Optional[str]) -> Version:
+        """The running agent `agent` made a coordinator agent (`role` "coordinator") or an ordinary one again (null),
+        from now on -- besides `start`, where a role is given as an agent starts. Its stored role and its role record
+        follow: made one, the record says `lead`, and its scope is the platform's to set (`set_scope`): till then it
+        covers no one; ordinary again, its scope is dropped and its record says it is one no longer ({role: null}).
+        Nothing at launch changes: no restart, and an agent made a coordinator agent so is told nothing of its role at
+        launch -- not coordinator.md, which is for the coordinator agents the user starts (DESIGN.md, "Step 26": a lead,
+        told what to do as it is made one). A repeat changes nothing. Invalid for another role; NotFound for no agent of
+        that id started here."""
+        ...
+
     def scopes(self) -> Dict[str, Scope]:
         """Every coordinator agent's scope (an empty one where none is set)."""
         ...
@@ -2489,6 +2500,17 @@ class Client:
         no coordinator agent of that id."""
         return typed(Version, self.rpc.call("set_scope", plain({"coordinator": coordinator, "scope": scope}),
                                                          timeout=timeout))
+
+    def set_role(self, agent: AgentId, role: Optional[str], *, timeout: Optional[float] = None) -> Version:
+        """The running agent `agent` made a coordinator agent (`role` "coordinator") or an ordinary one again (null),
+        from now on -- besides `start`, where a role is given as an agent starts. Its stored role and its role record
+        follow: made one, the record says `lead`, and its scope is the platform's to set (`set_scope`): till then it
+        covers no one; ordinary again, its scope is dropped and its record says it is one no longer ({role: null}).
+        Nothing at launch changes: no restart, and an agent made a coordinator agent so is told nothing of its role at
+        launch -- not coordinator.md, which is for the coordinator agents the user starts (DESIGN.md, "Step 26": a lead,
+        told what to do as it is made one). A repeat changes nothing. Invalid for another role; NotFound for no agent of
+        that id started here."""
+        return typed(Version, self.rpc.call("set_role", plain({"agent": agent, "role": role}), timeout=timeout))
 
     def scopes(self, *, timeout: Optional[float] = None) -> Dict[str, Scope]:
         """Every coordinator agent's scope (an empty one where none is set)."""

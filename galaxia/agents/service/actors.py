@@ -20,7 +20,9 @@ The reads (`list`, `coordinators`, `show`, `who`, and the application's `reach` 
 
 A COORDINATOR AGENT has a SCOPE (scopes.py, the model's Scope): whom it coordinates, as the application set it
 (AgentAPI's `set_scope`) -- every group, some groups, some agents -- with the application's name for it, its label.
-There is none until the user starts one (`start`); one with no scope set covers no one. It is a session like any other
+There is none until the user starts one (`start`), or the application makes a running agent one (`set_role`: a lead,
+over its subagents' folder -- told nothing at launch, its role record saying `lead`; or ordinary again, its scope
+dropped); one with no scope set covers no one. It is a session like any other
 -- one in a group (the application starts one over a group, or over part of one, there) is of that group, so its
 context holds what the user asked the group's actors; one on its own (`self:<channel>`, started so over several groups)
 READS the groups its scope covers -- kept in the platform's table with the role COORDINATOR, and run with what its role
@@ -54,10 +56,10 @@ import os
 import threading
 import time
 import uuid
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from galaxia.agents.execution import harnesses
-from galaxia.agents.organization import reach as reaching
+from galaxia.agents.organization import reach as reaching, roles
 from galaxia.agents.organization.names import NamingError
 from galaxia.agents.organization.part import ORGANIZED
 from galaxia.agents.organization.scopes import alone as _alone, Scopes
@@ -102,6 +104,7 @@ class Coordination:
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.marked: Dict[str, Dict[str, Any]] = {}        # each coordinator agent's role record, as last put in (`_mark_roles`)
+        self.leads: Set[str] = set()                       # the coordinator agents made so while they ran (`set_role`)
         self.marking = threading.Lock()                    # one `_mark_roles` at a time: read, compared and put in whole
         self.thread: Optional[threading.Thread] = None
         self.records = records
@@ -140,6 +143,39 @@ class Coordination:
         if changed:
             self._mark_roles([row])
         return changed
+
+    def set_role(self, agent: str, role: Optional[str]) -> bool:
+        """The running agent `agent` made a coordinator agent (`role` COORDINATOR) or an ordinary one again (None) from
+        now on -> whether it changed. Its row's role follows (execution's `set_role`: its process goes on as it was),
+        and its role record: made one, `payload`'s with LEAD (organization's roles.py) -- so its launches tell it
+        nothing of its role (guide.py's `instructions`: nothing at launch changes for it), what it is to do being the
+        platform's to tell it (`actors_new`'s `lead`) -- its scope the application's to set (`set_scope`), till then
+        an empty one, covering no one (not its group, as a coordinator agent's never set does); ordinary again, its scope dropped and its role record saying it is no longer one
+        (`role_ordinary`). Written before it returns: its next launch reads it. CoordinationError: no agent `agent`
+        started here, or a role other than those."""
+        role = str(role) if role else None
+        if role not in (None, reaching.COORDINATOR):
+            raise reaching.CoordinationError(f"a role is {reaching.COORDINATOR!r} or none, not {role!r}")
+        row, _ = kept_agents.named([r.agent for r in self.started.list()], agent, start=False)
+        if row is None:
+            raise reaching.CoordinationError(f"no agent {agent} started here")
+        if (row.role or None) == role:
+            return False
+        with self.marking:                                 # (its record and `marked`, as `_mark_roles` keeps them)
+            self.started.set_role(row.id, role)
+            row = next((r.agent for r in self.started.list() if r.agent.id == row.id), row)
+            if role is None:
+                self.organization.drop_scope(row.id)
+                want = self.organization.role_ordinary(row)
+                with self.lock:
+                    self.leads.discard(row.id)
+            else:
+                self.organization.put_scope(row.id, Scope())      # none yet: no one, till the application sets it
+                with self.lock:
+                    self.leads.add(row.id)
+                want = self._role_payload(row)
+            self._put_role(row, want)
+        return True
 
     def start(self, group: GroupId, cwd: Optional[str], harness: HarnessName, model: Optional[str] = None,
               alone: bool = False) -> Agent:
@@ -360,7 +396,17 @@ class Coordination:
         """The role record a coordinator agent's channel should hold now (organization's roles.py `payload`): its role;
         on its own, the groups its scope covers whole, which it reads, and their names where the user gave them
         others."""
-        return self.organization.role(row, lambda: sc or self.scopes(), self.application.group_titles)
+        said = self.organization.role(row, lambda: sc or self.scopes(), self.application.group_titles)
+        with self.lock:
+            lead = row.id in self.leads
+        return {**said, roles.LEAD: True} if lead else said
+
+    def _put_role(self, row: Agent, want: Dict[str, Any]) -> None:
+        """The role record `want` put in the agent's channel, waited for, and kept as its last (`marked`)."""
+        self.runtime.record(row.group, row.id, [{"type": ROLE, "id": f"{ROLE}:{row.id}:{uuid.uuid4().hex[:12]}",
+                                                 "payload": want}], wait=True)
+        with self.lock:
+            self.marked[row.id] = want
 
     def _mark_roles(self, rows: Optional[List[Agent]] = None) -> None:
         """Each coordinator agent's channel marked as one and, on its own, with the groups it reads: a `role` record in
@@ -386,19 +432,19 @@ class Coordination:
             ch, group = r.id, r.group
             if not os.path.exists(home.db_path(self.organization.runs_under(group))):
                 continue
-            want = self._role_payload(r, sc)
             with self.lock:
                 had = self.marked.get(ch)
             if had is None:
                 had = self.organization.role_recorded(group, ch)
+                if had is not None and had.get("role") == reaching.COORDINATOR and had.get(roles.LEAD):
+                    with self.lock:                # a lead of before this process: one still
+                        self.leads.add(ch)
+            want = self._role_payload(r, sc)
             if had == want:
                 with self.lock:
                     self.marked[ch] = want
                 continue
-            self.runtime.record(group, ch, [{"type": ROLE, "id": f"{ROLE}:{ch}:{uuid.uuid4().hex[:12]}",
-                                             "payload": want}], wait=True)
-            with self.lock:
-                self.marked[ch] = want
+            self._put_role(r, want)
 
     def _run(self) -> None:
         while not self.stop.wait(watching.WATCH_CHECK):

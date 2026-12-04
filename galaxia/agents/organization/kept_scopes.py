@@ -9,7 +9,8 @@ coordinator agent whose scope the application set (AgentAPI's `set_scope`), type
     at          when it was set (epoch seconds)
 
 A coordinator agent with no row has none set: it covers nothing. Set again whole each time (`put`): a repeat changes
-nothing but `at`. An agent forgotten (agents.py's `discard`) takes its row with it (`forget`). Nothing else reads or
+nothing but `at`. An agent forgotten (agents.py's `discard`) takes its row with it (`forget`); one made an ordinary
+agent again (AgentAPI's `set_role`), too (`drop`). Nothing else reads or
 writes this table: the agent layer asks these calls."""
 
 import json
@@ -67,6 +68,12 @@ def every() -> Dict[str, Scope]:
             return {}
         return {agent: _scope(*rest) for agent, *rest in
                 conn.execute("SELECT agent, every, groups, agents, label FROM scopes")}
+
+
+def drop(agent: str) -> bool:
+    """The agent's scope gone (a coordinator agent no more) -> whether it had one."""
+    with db.transaction(TABLE) as conn:
+        return conn.execute("DELETE FROM scopes WHERE agent = ?", (agent,)).rowcount > 0
 
 
 def forget(conn: sqlite3.Connection, agent: str) -> None:

@@ -193,6 +193,7 @@ class CoordinationBase(SessionsBase):
                                             application=self.side))
         self.delivered = []                                             # the runtime's records of who sent what
         self.starts = []                                                # and of who started an actor: (group, it, payload)
+        self.roles = []                                                 # and the role records put in: (group, it, payload)
 
     def start_crew(self, group, cwd=None):
         """A coordinator agent over the group `group`, as the platform starts one for the user (AgentAPI's start of
@@ -224,6 +225,8 @@ class CoordinationBase(SessionsBase):
             assert crew_senders.opened(payload["text"]) == payload["sender"], (payload["text"], payload["sender"])
         elif events[0]["type"] == "started_by":       # who started an actor, in its channel
             self.starts.append((gatherer, channel, events[0]["payload"]))
+        elif events[0]["type"] == "role":
+            self.roles.append((gatherer, channel, events[0]["payload"]))
 
     def _latest(self, g, channel, cwd=""):
         return LatestTurn(turns=1, asked="write the docs", said="The docs are written.", now=None,
@@ -382,6 +385,57 @@ class RoleRecordTest(CoordinationBase):
         said = self.coordination._role_payload(row)
         self.assertEqual(said.get("role"), "coordinator")
         self.assertNotIn("private", said)
+
+
+class SetRoleTest(CoordinationBase):
+    """Step 26's `set_role`: a running actor made a coordinator agent (a lead), and an ordinary one again."""
+
+    def records_of(self, channel):
+        return [said for _, ch, said in self.roles if ch == channel]
+
+    def test_an_actor_made_a_coordinator_agent_while_it_runs_is_told_nothing_at_launch(self):
+        from galaxia.agents.organization import roles
+        from galaxia.agents.model.scope import Scope
+        self.api.set_role(self.a, "coordinator")
+        self.assertEqual(self.api.session(self.a)["role"], "coordinator")
+        self.assertEqual(self.records_of(self.a), [{"role": "coordinator", "lead": True}])
+        self.assertEqual(view_actors.coordinators_of(self.coordination, self.b)["over"], [])   # no scope: no one
+        self.coordination.set_scope(self.a, Scope(agents=[self.b], label="Docs"))
+        self.assertEqual([x["id"] for x in view_actors.coordinators_of(self.coordination, self.b)["over"]], [self.a])
+        self.assertEqual(len(self.records_of(self.a)), 1)              # its scope set: still a lead's record
+        self.api.set_role(self.a, "coordinator")                         # a repeat: nothing
+        self.coordination._mark_roles()                                  # nor the look of every coordinator agent
+        self.assertEqual(len(self.records_of(self.a)), 1)
+        with unittest.mock.patch.object(roles, "recorded", return_value=self.records_of(self.a)[-1]):
+            self.assertEqual(guide.instructions("g", self.a), "")        # coordinator.md: never, at any launch
+            again = coordination.Coordination(self.s, watch=False, application=self.side,
+                                              records=view_actors.Records())   # the agent service started again
+            again._mark_roles()
+        self.assertEqual(len(self.records_of(self.a)), 1)                # a lead still, its record as it was
+        self.assertNotEqual(guide.instructions("g", self.b), "")            # (any other's: its instructions)
+
+    def test_one_made_ordinary_again_loses_its_scope_and_its_record_says_so(self):
+        from galaxia.agents.organization import kept_scopes
+        from galaxia.agents.model.scope import Scope
+        crew = self.start_crew("g")["session_id"]                       # the user's, from its start
+        self.coordination.set_scope(crew, Scope(agents=[self.b], label="Docs"))
+        self.api.set_role(crew, None)
+        self.assertIsNone(self.api.session(crew)["role"])
+        self.assertEqual(self.records_of(crew)[-1], {"role": None})
+        self.assertIsNone(kept_scopes.get(crew))
+        self.assertEqual(view_actors.coordinators_of(self.coordination, self.b)["over"], [])
+        self.coordination._mark_roles()
+        self.assertEqual(self.records_of(crew)[-1], {"role": None})          # not a coordinator agent's to look at
+        self.api.set_role(crew, None)                                    # a repeat: nothing
+        self.assertEqual(len([r for r in self.records_of(crew) if r == {"role": None}]), 1)
+
+    def test_another_role_or_agent_is_refused(self):
+        from galaxia.agents.model.errors import Invalid, NotFound
+        with self.assertRaises(Invalid):
+            self.api.set_role(self.a, "manager")
+        with self.assertRaises(NotFound):
+            self.api.set_role("nobody-at-all", "coordinator")
+        self.assertIsNone(self.api.session(self.a)["role"])
 
 
 class WatchTest(CoordinationBase):

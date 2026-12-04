@@ -112,10 +112,12 @@ class Sessions:
     def extra_args(self, s: Agent) -> List[str]:
         """What the agent `s` is started with besides its harness's own options: what the application gives it
         (`contributions`, asked with the agent as AgentAPI's `session` gives it), as its harness takes it (launch.py's
-        `contributed_args`); where its machine tools go kept for its launch (`machine`)."""
+        `contributed_args`: instructions of its own where its role tells it some -- a coordinator agent made so while it
+        ran is told none, and takes the application's as an actor does); where its machine tools go kept for its launch
+        (`machine`)."""
         given = self.contributions.launch(s.session())
         self.machines[s.id] = launch.machine_of(given, s)
-        return launch.contributed_args(given, s)
+        return launch.contributed_args(given, s, own=bool(self.told(s)) if s.role else False)
 
     def machine(self, s: Agent) -> Optional[Machine]:
         """Where the agent `s`'s machine tools go, as what it was last given said (`extra_args`, asked as it is
@@ -139,6 +141,11 @@ class Sessions:
             if row is not None:
                 facts.state(row.group, session_id, row)
         self.stopped_at_start = []
+
+    def set_role(self, session_id: str, role: Optional[str]) -> None:
+        """Its role from now on (the table's: COORDINATOR, or None): what it is, not how it runs -- its process goes on
+        as it was, and what a later launch tells it is its role's (`told`)."""
+        self.set_fields(session_id, role=role)
 
     def set_fields(self, session_id: str, **values: Any) -> None:
         row = agents.change(session_id, **values)

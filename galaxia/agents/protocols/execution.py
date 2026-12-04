@@ -65,6 +65,10 @@ class Execution(Started, Protocol):
         """Its turn cut off, its idle agent ended, or its terminal closed."""
         ...
 
+    def set_role(self, session_id: str, role: Optional[str]) -> None:
+        """Its role from now on ("coordinator", or None): what it is, not how it runs -- its process goes on as it was."""
+        ...
+
     def answer(self, session_id: str, ask: Asked, choice: Choice) -> Answered:
         """What its harness asks in its terminal, answered by keys."""
         ...

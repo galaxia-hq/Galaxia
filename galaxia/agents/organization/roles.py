@@ -1,5 +1,5 @@
 """A coordinator agent's role record (DESIGN.md, "Step 22": organization's roles): a `role` record in its channel --
-{role: "coordinator", reads, names} -- which the policy reads to show it the groups it reads (proactive_context_manager's
+{role: "coordinator", reads, names, lead} -- which the policy reads to show it the groups it reads (proactive_context_manager's
 `unseen`). A coordinator agent's channel is its group's like any actor's (DESIGN.md, "Step 26"): no longer `private`,
 which the policy still honours in a record of before, until the agent service puts in the record of now.
 The agent service puts it in (service/actors.py's Coordination: as one starts, and again whenever what it should say
@@ -11,7 +11,14 @@ coordination's actors.py until step 22.4a).
                                          its scope covers whole, which it reads (`reads`), and their names where the
                                          user gave them others (`names`) -- `scopes()` every coordinator agent's
                                          scope, `titles()` the user's titles of groups, asked only for one on its own
+    ordinary(row)                        what it says once the agent is a coordinator agent no more (AgentAPI's
+                                         `set_role`): {role: null}, and, on its own, that it reads no group
     recorded(group, channel)             the latest the channel holds, as the log keeps it; None for none (or not read)
+    led(group, channel)                  whether that one says `lead`: a coordinator agent made so while it ran
+
+A coordinator agent made so while it ran (`set_role`, DESIGN.md "Step 26": a lead, over its subagents' folder) says
+`lead`: true -- what the agent service adds to `payload`'s, and what tells its launches to tell it nothing of its role
+(service/guide.py's `instructions`), as nothing at launch changes for it.
 """
 
 import sqlite3
@@ -26,6 +33,7 @@ from galaxia.agents.organization.reach import COORDINATOR
 from galaxia.agents.organization.scopes import Scopes, alone
 
 ROLE = event_types.ROLE                     # the record that says a channel is a coordinator agent's
+LEAD = "lead"                               # its key that says it was made one while it ran (module doc)
 
 
 def payload(row: Agent, scopes: Callable[[], Scopes], titles: Callable[[], Dict[str, str]]) -> Dict[str, Any]:
@@ -39,6 +47,21 @@ def payload(row: Agent, scopes: Callable[[], Scopes], titles: Callable[[], Dict[
         if names:
             said["names"] = names
     return said
+
+
+def ordinary(row: Agent) -> Dict[str, Any]:
+    """The role record of an agent that is a coordinator agent no more (module doc): no role; on its own, no group read
+    (so a policy that showed it the groups it read sees the change)."""
+    said: Dict[str, Any] = {"role": None}
+    if alone(row.group):
+        said["reads"] = []
+    return said
+
+
+def led(group: GroupId, channel: str) -> bool:
+    """Whether the channel's latest role record says it is a coordinator agent made so while it ran (LEAD)."""
+    got = recorded(group, channel)
+    return bool(got and got.get("role") == COORDINATOR and got.get(LEAD))
 
 
 def recorded(group: GroupId, channel: str) -> Optional[Dict[str, Any]]:
