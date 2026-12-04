@@ -193,6 +193,10 @@ export function platform(root = ROOT) {
  * are built into). */
 function newest(root) {
   let most = 0;
+  // the page's and the panel kit's builds, and a wheel's copy of the apps, beside the platform's source in
+  // galaxia/platform/ (since step 15.12b): what is built, not its source
+  const at = places(root);
+  const built = new Set([at.static, at.kit, path.join(root, PLATFORM, "apps")]);
   const walk = (dir) => {
     let entries;
     try {
@@ -203,7 +207,7 @@ function newest(root) {
     for (const e of entries) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) {
-        if (!NOT_SOURCES.includes(e.name)) walk(p);
+        if (!NOT_SOURCES.includes(e.name) && !built.has(p)) walk(p);
       } else {
         try {
           most = Math.max(most, mtime(p));

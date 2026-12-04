@@ -69,6 +69,20 @@ describe("wrong", () => {
     assert.equal(wrong(root), null);
   });
 
+  test("the builds beside the platform's source are not its source", () => {
+    write(at("galaxia", "platform", "package.json"), "{}");
+    write(at("galaxia", "platform", "src", "main.ts"));
+    touch(at("galaxia", "platform", "src", "main.ts"), now - 120);
+    write(at("galaxia", "platform", "dist", "platform.mjs"));
+    touch(at("galaxia", "platform", "dist", "platform.mjs"), now + 60);
+    builtAt(now + 60);
+    for (const p of [KIT_INDEX(), at("galaxia", "platform", "apps", "notes", "app.toml")]) {
+      write(p);
+      touch(p, now + 120); // (the kit built again after the page; a wheel's copy of apps/)
+    }
+    assert.equal(wrong(root), null);
+  });
+
   test("a source changed since the build", () => {
     builtAt(now - 60);
     assert.equal(wrong(root), "the platform's page is older than its source in frontend/ or apps/");
