@@ -1,11 +1,12 @@
 // What an app may read of a folder's files, for its panel (livedocs.py's `resolve`, `create`, `file_list`, `about`):
-// only under the root it names, its links followed -- a new file or folder, Go to file's list (git's, in a git project;
-// and, file_kinds.ts, what an editor shows a file as when not its text). Each refusal a FileRefused; an OS error's
-// words as the OS says them. (The files' live documents are the editor apps' own: galaxia-fileedit's.)
-import { execFile } from "node:child_process";
+// only under the root it names, its links followed -- a new file or folder, Go to file's list (git's, in a git project,
+// git a job of the home's supervisor: `jobs`, connections/services/jobs.ts; and, file_kinds.ts, what an editor shows a
+// file as when not its text). Each refusal a FileRefused; an OS error's words as the OS says them. (The files' live
+// documents are the editor apps' own: galaxia-fileedit's.)
 import fs from "node:fs";
 import { compareKeys } from "../shared/order.ts";
 import path from "node:path";
+import type { Jobs } from "../interfaces/services.ts";
 import { code, FileError, fileError, FileRefused, lexists, realpath } from "./paths.ts";
 
 export { FileError, fileError, FileRefused, homeFolder, mtimeOf, realpath, userName } from "./paths.ts";
@@ -26,6 +27,7 @@ export const SKIPPED = new Set([
 ]);
 export const FILES_MAX = 20000; // the most files Go to file is given of one folder
 export const FILES_S = 2.0; // seconds a folder's walk for them may take
+export const GIT_FILES_WAIT = 10; // seconds git's list of them may take
 export const MAX_BYTES = 2_000_000; // the largest file opened
 export const TEMP = ".ag-edit"; // what a file being saved is written as first, beside it: not listed
 
@@ -89,13 +91,19 @@ export function create(file: string, root: string, folder = false): Record<strin
 }
 
 /** The files under `directory`, as paths from it, for the Editor's Go to file: in a git project, git's list of them
- * (those it tracks, and new ones it does not ignore); else a walk, the nearest first, of the folders but those listings
- * leave out (SKIPPED), links to folders not followed. At most FILES_MAX of them, the walk at most FILES_S seconds:
- * `more`, there were more. */
-export async function fileList(directory: string, root: string, max = FILES_MAX): Promise<Record<string, unknown>> {
+ * (those it tracks, and new ones it does not ignore; git a job of `jobs`); else -- not one, or git not run (not there,
+ * a platform under no supervisor) -- a walk, the nearest first, of the folders but those listings leave out (SKIPPED),
+ * links to folders not followed. At most FILES_MAX of them, the walk at most FILES_S seconds: `more`, there were
+ * more. */
+export async function fileList(
+  directory: string,
+  root: string,
+  jobs: Jobs,
+  max = FILES_MAX,
+): Promise<Record<string, unknown>> {
   const real = resolve(directory, root);
   if (!isDirAt(real)) throw new FileRefused(`${directory} is not a directory`);
-  const got = await gitFiles(real);
+  const got = await gitFiles(real, jobs);
   if (got !== null) {
     const listed = got.filter((f) => !f.endsWith(TEMP) && !f.split("/").some((part) => SKIPPED.has(part)));
     const sorted = listed
@@ -155,19 +163,18 @@ function isFileAt(p: string): boolean {
 }
 
 /** git's list of the files under `real`, as paths from it -- those it tracks and the new ones it does not ignore --
- * if `real` is in a git work tree; else null. */
-function gitFiles(real: string): Promise<string[] | null> {
-  return new Promise((done) => {
-    execFile(
-      "git",
-      ["-C", real, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-      { encoding: "buffer", timeout: 10_000, maxBuffer: 1 << 30 },
-      (err, stdout) => {
-        if (err) return done(null);
-        const seen = new Set<string>();
-        for (const f of stdout.toString("utf8").split("\0")) if (f) seen.add(f);
-        done([...seen]);
-      },
-    );
-  });
+ * if `real` is in a git work tree (git a job of `jobs`); else, or git not run or not in time, null. */
+async function gitFiles(real: string, jobs: Jobs): Promise<string[] | null> {
+  let got;
+  try {
+    got = await jobs.run(["git", "-C", real, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      wait: GIT_FILES_WAIT,
+    });
+  } catch {
+    return null; // (git not there, or no supervisor to run it)
+  }
+  if (got.code !== 0 || got.timedOut) return null;
+  const seen = new Set<string>();
+  for (const f of got.stdout.split("\0")) if (f) seen.add(f);
+  return [...seen];
 }

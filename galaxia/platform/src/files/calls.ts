@@ -12,7 +12,7 @@
 //   docs.listing {dir, root, since?}    the folder's entries (listing.ts)
 //   docs.about {path, root}             what the file is (file_kinds.ts's `about`)
 //   docs.create {path, root, folder?}   a new empty file, or folder
-//   docs.files {dir, root}              Go to file's list
+//   docs.files {dir, root}              Go to file's list (git's, a job of the home's supervisor: needs.jobs)
 //   docs.changes {channel, path, since, cwd?}   what the actor changed of the file since then: Chat's backend's
 //   docs.writers {dirs, since}          who changed each entry of the folders (AgentAPI's `writers`)
 //   docs.branches, docs.approve, docs.decide   agent branches were removed (they stay in protocol 1.x): none, refused
@@ -143,7 +143,7 @@ export function answers(needs: DocsNeeds, agents: AgentCalls | null, now: () => 
     ),
     "docs.about": wrap((c, a) => (use(c), about(s(a.path), s(a.root), MAX_BYTES))),
     "docs.create": wrap((c, a) => (use(c), create(s(a.path), s(a.root), !!a.folder))),
-    "docs.files": wrap((c, a) => (use(c), fileList(s(a.dir), s(a.root)))),
+    "docs.files": wrap((c, a) => (use(c), fileList(s(a.dir), s(a.root), needs.jobs))),
     ...Object.fromEntries(LIVE_CALLS.map((name) => [name, notHere])),
     "docs.branches": () => [], // agent branches were removed: none (definition.py)
     "docs.approve": noBranch,

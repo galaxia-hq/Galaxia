@@ -1,7 +1,9 @@
 // What files/ asks of the other parts (DESIGN.md, step 15, section 2: files/ reads a folder's files for an app's panel,
-// says what the actors changed of them, and answers the edit guard -- a file's live document is its editor app's own).
+// says what the actors changed of them, and answers the edit guard -- a file's live document is its editor app's own;
+// git's list of a folder's files a job of the home's supervisor, connections/'s Jobs).
 // A service no part imports: it registers its answers with the gate and its routes with
 // connections/http/, and main.ts hands it these, so it could be a process of its own.
+import type { Jobs } from "./services.ts";
 
 /** An app's backend's answer to a request (apps/': a backend's `request`), as files/ reads one. */
 export interface AppAnswer {
@@ -16,6 +18,8 @@ export interface DocsNeeds {
   /** App `app`'s backend asked `method path?query`, bound to no instance (apps/' Host.request): what Chat's backend
    * makes of an agent's turns (chat_turns.py's `ask`). Throws what its start or its answer throws. */
   request(app: string, method: string, path: string, query: Record<string, string>): Promise<AppAnswer>;
+  /** programs run as jobs of the home's supervisor (connections/services/jobs.ts): git, for Go to file's list */
+  jobs: Jobs;
 }
 
 /** What files/ asks of apps/' Host, in its shape (main.ts hands apps/' own): its guard, and a backend asked a

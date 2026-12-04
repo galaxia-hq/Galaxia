@@ -1,5 +1,5 @@
 // The apps' protocol over a backend's two ends, Galaxia's side (galaxia_interface's protocol.py's Connection; process.ts's
-// module doc): a process spawned here -- its stdin and stdout -- or a supervisor's, over its `stream` (supervised.ts).
+// module doc): a supervisor's process, its stdin and stdout over the supervisor's `stream` (supervised.ts).
 // The app's hello read first, Galaxia's sent after -- `refused` in it where the app speaks another major -- then
 // requests both ways (@galaxia/protocol's Peer, Galaxia's ids even), each call the app makes served as it comes; the
 // other side gone fails every call waiting ("gone"), ends every stream, cancels every stream being answered.
@@ -15,8 +15,8 @@ export const g = (s: number): string => String(Number(s.toPrecision(6)));
 /** A GalaxiaError of `kind`. */
 export const failed = (kind: string, message: string): GalaxiaError => failure(kind, message);
 
-/** What a connection reads and writes: a child's stdout and stdin, or one socket both ways (a supervisor's `stream`);
- * `close`, how it lets go of them (none: its output ended). */
+/** What a connection reads and writes: one socket both ways (a supervisor's `stream`), or a readable and a writable
+ * apart; `close`, how it lets go of them (none: its output ended). */
 export interface Ends {
   input: Readable;
   output: Writable;

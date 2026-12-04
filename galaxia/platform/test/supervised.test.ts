@@ -1,20 +1,16 @@
 // An app's backend as a supervisor's process (apps/backends/supervised.ts, step 23), against a real supervisor
-// (galaxia/core/supervisor/supervisor.py, run here on a home of its own) and its client (connections/services/
+// (galaxia/core/supervisor/supervisor.py, run on a home of its own: test/supervisor.ts) and its client (connections/services/
 // supervisor.ts): started behind its gate, its hello read over the supervisor's `stream`, calls answered; started again
 // by the supervisor when it dies, and attached again; let go of by one platform and attached by the next -- reattached
 // where its library takes it, else restarted.
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { Log } from "../src/apps/backends/process.ts";
 import { SupervisedProcess } from "../src/apps/backends/supervised.ts";
 import { Supervisor, type SupervisorAt } from "../src/connections/services/supervisor.ts";
-
-const ROOT = path.resolve(import.meta.dirname, "../../..");
-const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
+import { startSupervisor, type TestSupervisor } from "./supervisor.ts";
 
 /** A backend speaking the protocol by hand: "echo" answers its args with its pid, "die" ends it; a reattach
  * (`FAKE_REATTACH`) said in its hello and answered with its hello again. */
@@ -38,25 +34,16 @@ rl.on("line", (line) => {
 `;
 
 let home = "";
-let sup: ChildProcess | null = null;
+let sup: TestSupervisor;
 let at: SupervisorAt = { socket: "", token: "" };
 
 before(async () => {
-  home = fs.mkdtempSync(path.join(TMP, "gx-supervised-"));
+  sup = await startSupervisor("gx-supervised-");
+  home = sup.home;
+  at = sup.at;
   fs.writeFileSync(path.join(home, "fake.mjs"), FAKE);
-  const script = path.join(ROOT, "galaxia/core/supervisor/supervisor.py");
-  sup = spawn(process.env.GALAXIA_TEST_PYTHON || "python3", ["-I", "-S", script, "--home", home, "--watch-stdin"], {
-    stdio: ["pipe", "ignore", "inherit"],
-  });
-  const pidFile = path.join(home, "run", "supervisor.pid");
-  for (let i = 0; i < 200 && !fs.existsSync(pidFile); i++) await new Promise((ok) => setTimeout(ok, 50));
-  const said = JSON.parse(fs.readFileSync(pidFile, "utf8")) as { socket: string };
-  at = { socket: said.socket, token: fs.readFileSync(path.join(home, "run", "supervisor.token"), "utf8").trim() };
 });
-after(() => {
-  sup?.stdin?.end(); // (--watch-stdin: it ends, and everything it ran)
-  fs.rmSync(home, { recursive: true, force: true });
-});
+after(() => sup.stop());
 
 function backend(client: Supervisor, env: NodeJS.ProcessEnv = {}): SupervisedProcess {
   return new SupervisedProcess({

@@ -1,11 +1,12 @@
-// files/: Go to file's list and what a file is shown as (tests/test_platform_editor_open.py's FileListTest and
+// files/: Go to file's list -- git's a job of a real supervisor (test/supervisor.ts), the walk's where git can't be run
+// -- and what a file is shown as (tests/test_platform_editor_open.py's FileListTest and
 // test_platform_editor_view.py's AboutTest, ported), a new file or folder, a folder's listing and who changed what is
 // in it, and the files' calls as the gate hands them (calls.ts): a refusal in its words, what an actor changed asked
 // of Chat's backend, a file's live document's calls refused (its editor app's own: galaxia-fileedit's).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { execFileSync } from "node:child_process";
 import { answers, LIVE_CALLS } from "../src/files/calls.ts";
 import { about } from "../src/files/file_kinds.ts";
@@ -14,6 +15,8 @@ import { FileRefused } from "../src/files/paths.ts";
 import { create, fileList, TEMP } from "../src/files/reads.ts";
 import { AppError, type CallContext } from "../src/interfaces/dispatch.ts";
 import type { AgentCalls } from "../src/interfaces/services.ts";
+import { NO_JOBS } from "../src/connections/services/jobs.ts";
+import { startSupervisor, type TestSupervisor } from "./supervisor.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || (await import("node:os")).tmpdir());
 
@@ -29,8 +32,13 @@ function refuses(f: () => unknown, said: RegExp | string): void {
 let tmp = "";
 let root = "";
 
-describe("Go to file's list", () => {
+describe("Go to file's list (git's a job of a real supervisor's)", () => {
   let proj = "";
+  let sup: TestSupervisor;
+  before(async () => {
+    sup = await startSupervisor("gx-files-sup-");
+  });
+  after(() => sup.stop());
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(TMP, "gx-files-"));
     proj = path.join(tmp, "proj");
@@ -50,21 +58,21 @@ describe("Go to file's list", () => {
   afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
   it("walks the nearest first", async () => {
-    const got = await fileList(proj, proj);
+    const got = await fileList(proj, proj, sup.jobs);
     assert.ok(!got.git && !got.more);
     assert.deepEqual(got.files, ["a.py", ".git_not/x.txt", "build/out.txt", "src/b.py", "src/deep/c.py"]);
-    assert.deepEqual((await fileList(path.join(proj, "src"), proj)).files, ["b.py", "deep/c.py"]);
+    assert.deepEqual((await fileList(path.join(proj, "src"), proj, sup.jobs)).files, ["b.py", "deep/c.py"]);
   });
 
   it("stops a walk at its most", async () => {
-    const got = await fileList(proj, proj, 2);
+    const got = await fileList(proj, proj, sup.jobs, 2);
     assert.equal((got.files as string[]).length, 2);
     assert.equal(got.more, true);
   });
 
   it("does not follow a link to a folder", async () => {
     fs.symlinkSync(proj, path.join(proj, "src", "loop"));
-    assert.ok(!((await fileList(proj, proj)).files as string[]).includes("src/loop/a.py"));
+    assert.ok(!((await fileList(proj, proj, sup.jobs)).files as string[]).includes("src/loop/a.py"));
   });
 
   it("is git's in a git project", async () => {
@@ -73,16 +81,20 @@ describe("Go to file's list", () => {
     fs.writeFileSync(path.join(proj, ".gitignore"), "build/\n");
     git("add", "a.py", "src/b.py");
     fs.rmSync(path.join(proj, "src", "b.py")); // deleted since it was added: not listed
-    const got = await fileList(proj, proj);
+    const got = await fileList(proj, proj, sup.jobs);
     assert.equal(got.git, true);
     // tracked, and new ones git does not ignore; not build/ (ignored) nor node_modules (left out of listings)
     assert.deepEqual(got.files, [".gitignore", "a.py", ".git_not/x.txt", "src/deep/c.py"]);
-    assert.deepEqual((await fileList(path.join(proj, "src"), proj)).files, ["deep/c.py"]);
+    assert.deepEqual((await fileList(path.join(proj, "src"), proj, sup.jobs)).files, ["deep/c.py"]);
+    // a platform under no supervisor runs no git: the walk's list
+    const walked = await fileList(proj, proj, NO_JOBS);
+    assert.equal(walked.git, false);
+    assert.ok((walked.files as string[]).includes("build/out.txt"));
   });
 
   it("refuses what is not a folder under its root", async () => {
-    await assert.rejects(fileList(path.join(proj, "a.py"), proj), /not a directory/);
-    await assert.rejects(fileList("/etc", proj), /not under/);
+    await assert.rejects(fileList(path.join(proj, "a.py"), proj, sup.jobs), /not a directory/);
+    await assert.rejects(fileList("/etc", proj, sup.jobs), /not under/);
   });
 });
 
@@ -363,6 +375,7 @@ describe("the calls, as the gate hands them", () => {
   const needs = {
     guard: async () => null,
     request: async () => ({ status: 200, body: Buffer.from('{"path": "p", "changes": [], "home": "/h"}') }),
+    jobs: NO_JOBS,
   };
 
   it("lists a folder, says what a file is, and makes one", async () => {
@@ -413,6 +426,7 @@ describe("the calls, as the gate hands them", () => {
     const calls = answers(
       {
         guard: async () => null,
+        jobs: NO_JOBS,
         request: async (app, method, p, query) => {
           asked.push([app, method, p, query]);
           return { status: 200, body: Buffer.from('{"path": "x", "changes": [], "home": "/h"}') };
@@ -429,6 +443,7 @@ describe("the calls, as the gate hands them", () => {
     const failing = answers(
       {
         guard: async () => null,
+        jobs: NO_JOBS,
         request: async () => {
           throw new AppError("chat: no such app", 404);
         },

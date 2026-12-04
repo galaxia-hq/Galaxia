@@ -10,8 +10,9 @@
 //
 // The apps found are the installer's finding (InstalledApps): an app already running from the same folder, whose
 // manifest is the same, is kept as it is; one no longer found (uninstalled) or changed (updated) has its backend
-// stopped (`find`). A backend is a process of its own (`[backend] command`: process.ts), started the first time it is
-// needed; a backend in the platform's process (`[backend] python`) is no longer served (choice 10): it fails, with why.
+// stopped (`find`). A backend is a process of its own (`[backend] command`: process.ts) -- the supervisor's, the
+// platform starting none itself -- started the first time it is needed; a backend in the platform's process
+// (`[backend] python`) is no longer served (choice 10): it fails, with why.
 //
 // What it keeps, as events of the group an instance is in (HOST_RECORDS; records no policy groups) -- written behind,
 // in order (writes.ts) -- and an app's backend told of its agents attached and detached behind too, in order
@@ -101,7 +102,7 @@ export interface AppsOptions {
   /** the folder this Galaxia's galaxia_app is in, in a checkout (built.ts's `sdk`) */
   sdk?: string | null;
   /** the supervisor the platform runs under (step 23): each app's backend its process, attached to by its stream; none
-   * (a platform started on its own), each spawned here */
+   * (a platform started on its own), no backend started (NO_SUPERVISOR) */
   supervisor?: SupervisorCalls | null;
   /** (step 23) the machines: an instance's backend on the machine it runs on, through that machine's supervisor */
   machines?: MachinesOffered | null;
@@ -305,7 +306,7 @@ export class Apps implements Host {
     if (this.over) return;
     this.over = true;
     this.live.over = true;
-    // (a supervisor's process let go of, to be attached again by the next platform; one spawned here, stopped)
+    // (each a supervisor's process, let go of, to be attached again by the next platform)
     await Promise.all(
       [...this.hostedApps.values()].flatMap((h) => h.backends().map((b) => b.detach().catch(() => {}))),
     );

@@ -1,6 +1,7 @@
-// apps/: an app's backend as a process of its own (apps/process.ts, apps/backend.ts) -- its hello, a call each way, a
-// backend ending mid-call (the call fails "gone", the process started again after its backoff and asked again), one
-// speaking another major refused and not started again; a panel's connection as apps/ follows it (apps/panels.ts over
+// apps/: an app's backend as a process of a real supervisor's (test/supervisor.ts; apps/backends/supervised.ts,
+// backend.ts) -- its hello, a call each way, a backend ending mid-call (the call fails "gone", the supervisor starts it
+// again and it is asked again), one speaking another major refused and not started again; a platform under no
+// supervisor starting none, saying so; a panel's connection as apps/ follows it (apps/panels.ts over
 // connections/dispatch/connection.ts) -- a tool its panel answers, the panel hanging up before it answers (the call's
 // error "the panel went"), what its backend tells its panels, a handler the page hands a panel gone. (What the host
 // keeps and checks: apps_kept.test.ts.)
@@ -15,7 +16,9 @@ import { Backend } from "../src/apps/backends/backend.ts";
 import { Apps } from "../src/apps/apps.ts";
 import { Panels } from "../src/apps/panels.ts";
 import { refusal } from "../src/apps/backends/connection.ts";
-import { AppProcess, BACKOFF, environment, Log } from "../src/apps/backends/process.ts";
+import { environment, Log } from "../src/apps/backends/process.ts";
+import { SupervisedProcess } from "../src/apps/backends/supervised.ts";
+import { Hosted, backendOf, type Starts } from "../src/apps/hosted.ts";
 import { encode, LineReader } from "../src/apps/backends/pipe.ts";
 import { Dispatch } from "../src/connections/dispatch/dispatch.ts";
 import { panelConnection } from "../src/connections/dispatch/protocol_connection.ts";
@@ -24,6 +27,8 @@ import { AppError, type Bound, type Principal, type Transport } from "../src/int
 import { Clock } from "../src/shared/clock.ts";
 import { Home } from "../src/shared/home_folder.ts";
 import { Store } from "../src/shared/store.ts";
+import { NO_SUPERVISOR } from "../src/interfaces/services.ts";
+import { startSupervisor, type TestSupervisor } from "./supervisor.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
 /** A manifest from its TOML's text. */
@@ -59,11 +64,16 @@ rl.on("line", (line) => {
 `;
 
 let dir = "";
-before(() => {
+let sup: TestSupervisor;
+before(async () => {
   dir = fs.mkdtempSync(path.join(TMP, "gx-apps-"));
   fs.writeFileSync(path.join(dir, "fake.mjs"), FAKE);
+  sup = await startSupervisor("gx-apps-sup-");
 });
-after(() => fs.rmSync(dir, { recursive: true, force: true }));
+after(() => {
+  sup.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 const inst = (id = "0123456789abcdef", app = "fake"): Instance => ({
   id,
@@ -75,17 +85,21 @@ const inst = (id = "0123456789abcdef", app = "fake"): Instance => ({
   name: "",
 });
 
-function fakeProcess(env: NodeJS.ProcessEnv = {}, serve?: AppProcess["serve"]): AppProcess {
-  return new AppProcess({
+function fakeProcess(env: NodeJS.ProcessEnv = {}, serve?: SupervisedProcess["serve"]): SupervisedProcess {
+  return new SupervisedProcess({
     name: "fake",
     folder: dir,
     command: [process.execPath, path.join(dir, "fake.mjs")],
     serve: serve ?? (async (call) => (call === "data.home" ? "/the/home" : null)),
     calls: ["data.home", "panels.count"],
-    log: new Log(path.join(dir, "log")),
-    env: { ...process.env, ...env },
+    log: new Log(path.join(dir, "log"), Infinity),
+    env: { PATH: process.env.PATH, ...env },
+    supervisor: sup.client,
   });
 }
+
+/** The fake's log, as the platform and the supervisor wrote it. */
+const logged = () => fs.readFileSync(path.join(dir, "log"), "utf8");
 
 describe("the wire", () => {
   it("carries a message's bytes after its line, read back cut anywhere", () => {
@@ -102,7 +116,7 @@ describe("the wire", () => {
   });
 });
 
-describe("an app's backend, a process of its own", () => {
+describe("an app's backend, a supervisor's process", () => {
   it("says hello, answers a tool, and calls the platform back meanwhile", async () => {
     const p = fakeProcess();
     const b = new Backend("fake", p, () => {
@@ -120,16 +134,18 @@ describe("an app's backend, a process of its own", () => {
       const opened = await b.open(inst(), {});
       assert.equal(opened.title, "Fake 0123");
       assert.deepEqual(opened.data, { n: 1 });
-      const log = fs.readFileSync(path.join(dir, "log"), "utf8");
-      assert.match(log, /started: .*fake\.mjs \(pid \d+\)/);
-      assert.match(log, /connected: fake 1, protocol 1\.5/);
-      assert.match(log, /calls: 2/); // (its stderr, its log)
+      const log = logged();
+      assert.match(log, /started by the supervisor: .*fake\.mjs \(pid \d+\)/);
+      assert.match(log, /connected: fake 1, protocol 1\.5 \(pid \d+\)/);
+      assert.match(log, /calls: 2/); // (its stderr, its log: the supervisor's to append to)
     } finally {
       await b.stop();
+      await sup.client.collect("app-fake").catch(() => null);
     }
   });
 
-  it("ending mid-call: the call fails, gone (502); started again after its backoff, it answers again", async () => {
+  it("ending mid-call: the call fails, gone (502); started again by the supervisor, it answers again", async () => {
+    fs.rmSync(path.join(dir, "log"), { force: true });
     const p = fakeProcess();
     const b = new Backend("fake", p, () => {
       throw new Error("no file");
@@ -142,17 +158,14 @@ describe("an app's backend, a process of its own", () => {
         (err: AppError) =>
           err instanceof AppError && err.status === 502 && /fake: the other side ended/.test(err.message),
       );
-      const began = Date.now();
       const again = await b.call(inst(), "echo", { b: 2 }, { channel: null, gatherer: "g" });
       assert.deepEqual(again.content, [{ type: "text", text: '{"b":2}' }]);
-      assert.ok(Date.now() - began >= BACKOFF[0] * 1000 - 100, "after its backoff");
       assert.notEqual(p.pid, first);
-      assert.equal(p.starts, 2);
-      const log = fs.readFileSync(path.join(dir, "log"), "utf8");
-      assert.match(log, /ended: exit status 3/);
-      assert.match(log, /restarting in 1 s/);
+      assert.equal(p.starts, 1); // (started once by the platform, again by the supervisor)
+      assert.equal(logged().match(/connected: fake 1/g)?.length, 2);
     } finally {
       await b.stop();
+      await sup.client.collect("app-fake").catch(() => null);
     }
   });
 
@@ -168,6 +181,7 @@ describe("an app's backend, a process of its own", () => {
       );
       await assert.rejects(b.start(), (err: AppError) => err.status === 403);
       assert.equal(p.starts, 1);
+      assert.match(logged(), /not connected: .*a different major version/);
       assert.equal(
         refusal("1.5", "2.0", "fake (its galaxia_app)", "this Galaxia"),
         "fake (its galaxia_app) speaks Galaxia's app protocol 2.0 and this Galaxia speaks 1.5: a different major version, so they refuse each other. Update whichever is older (the platform, or the app's galaxia_app).",
@@ -175,7 +189,19 @@ describe("an app's backend, a process of its own", () => {
       assert.equal(refusal("1.5", "1.9", "a", "b"), null);
     } finally {
       await b.stop();
+      await sup.client.collect("app-fake").catch(() => null);
     }
+  });
+
+  it("is not started where the platform runs under no supervisor, saying so", async () => {
+    const h = new Hosted(parseManifest(`name = "fake"\nlabel = "Fake"\n[backend]\ncommand = ["node", "fake.mjs"]\n`));
+    const starts = { supervisor: null, machines: null } as unknown as Starts;
+    await assert.rejects(backendOf(h, starts), (err: AppError) => {
+      assert.equal(err.status, 503);
+      assert.equal(err.message, `fake's backend can't be started: ${NO_SUPERVISOR}`);
+      return true;
+    });
+    assert.equal(h.app, null);
   });
 
   it("is started on Galaxia's Python with this Galaxia's galaxia_app first on its path, or its own environment", () => {
@@ -258,6 +284,7 @@ function hostOf(home: string): { host: Apps; panels: Panels; m: Manifest; instan
     serve: async () => null,
     callsServed: () => [],
     origin: () => null,
+    supervisor: sup.client,
   });
   const places: Partial<AppPlaces> = {
     get: (id) => instances.get(id) ?? null,

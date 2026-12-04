@@ -1,13 +1,14 @@
 // An app as the host holds it (apps.ts's): its manifest, and its backends once started -- the home's, and (step 23)
 // one on each other machine an instance of it runs on -- each started the first time it is needed: a process of the
-// supervisor the platform runs under, else spawned here (backends/supervised.ts's `backendProcess`); on another
-// machine, that machine's supervisor's (backends/on_machine.ts), refused while it is unreachable, saying so.
+// supervisor the platform runs under (backends/supervised.ts's `backendProcess`), refused where it runs under none
+// (DESIGN.md, "Step 15b", step 5: the platform starts no process itself; NO_SUPERVISOR); on another machine, that
+// machine's supervisor's (backends/on_machine.ts), refused while it is unreachable, saying so.
 import path from "node:path";
 import type { Manifest } from "@galaxia/protocol";
 import type { HostedApp, Instance } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
-import type { SupervisorCalls } from "../interfaces/services.ts";
+import { NO_SUPERVISOR, type SupervisorCalls } from "../interfaces/services.ts";
 import { Backend, type Served } from "./backends/backend.ts";
 import type { Serve } from "./backends/connection.ts";
 import { machineBackend, placedThere } from "./backends/on_machine.ts";
@@ -48,7 +49,8 @@ export interface Starts {
 }
 
 /** App `h`'s backend, started the first time it is needed -- for instance `on`, the one on the machine it runs on.
- * AppError: none, or it failed to start; another machine's unreachable now ("gone", saying so). */
+ * AppError: none, or it failed to start; another machine's unreachable now, or the platform under no supervisor
+ * ("gone", saying so). */
 export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | null = null): Promise<Backend> {
   if (on?.machine && on.machine !== LOCAL) return backendOn(h, s, on.machine);
   const m = h.manifest;
@@ -63,6 +65,8 @@ export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | 
       "which this platform no longer runs: give it a process of its own ([backend] command)";
     return Promise.reject(new AppError(`${name}'s backend failed to start: ${h.failed}`, 502));
   }
+  if (s.supervisor === null)
+    return Promise.reject(new AppError(`${name}'s backend can't be started: ${NO_SUPERVISOR}`, 503, "gone"));
   const proc = backendProcess(
     {
       name,

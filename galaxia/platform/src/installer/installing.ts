@@ -23,9 +23,9 @@
 //                             needs}]
 //
 // An app whose manifest asks a newer protocol than this Galaxia speaks is refused as it is staged, saying which; so is
-// one asking a system capability, which only an app that comes with Galaxia may (`chat`), saying so. git runs as a
-// process of its own (never a password prompt nobody sees), as pip does in the environment the SDK's command makes.
-import { spawn } from "node:child_process";
+// one asking a system capability, which only an app that comes with Galaxia may (`chat`), saying so. git runs as a job
+// of the home's supervisor (`jobs`, handed in: connections/services/jobs.ts -- never a password prompt nobody sees),
+// as the SDK's command does (environment.ts); a platform under no supervisor stages nothing from git, saying so.
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -42,6 +42,7 @@ import {
 import { truthy } from "../shared/arguments.ts";
 import { firstParty, loadManifest, realpath } from "@galaxia/protocol/node";
 import { parse as parseToml } from "smol-toml";
+import type { Jobs, Ran } from "../interfaces/services.ts";
 import type { Clock } from "../shared/clock.ts";
 import { dumps } from "../shared/http_answers.ts";
 
@@ -87,49 +88,6 @@ export interface IndexEntry {
   source: string;
   default: boolean;
   needs: string;
-}
-
-/** What a process said, and how it ended. */
-export interface Ran {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-}
-
-/** A program run to its end, its words kept (`wait` seconds at most: then killed, `timedOut`); none there: ENOENT. */
-export function run(
-  argv: readonly string[],
-  o: { wait: number; env?: NodeJS.ProcessEnv; cwd?: string },
-): Promise<Ran & { timedOut: boolean }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(argv[0], argv.slice(1), {
-      cwd: o.cwd,
-      env: o.env,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, o.wait * 1000);
-    child.stdout.on("data", (b: Buffer) => out.push(b));
-    child.stderr.on("data", (b: Buffer) => err.push(b));
-    child.on("error", (e) => {
-      clearTimeout(timer);
-      reject(e);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({
-        code,
-        stdout: Buffer.concat(out).toString("utf8"),
-        stderr: Buffer.concat(err).toString("utf8"),
-        timedOut,
-      });
-    });
-  });
 }
 
 /** os.path.expanduser, for "~" and "~/..." */
@@ -220,7 +178,7 @@ function move(src: string, dst: string): void {
 
 /** What the installer does on the disk of a home (module doc). `env`: where GALAXIA_APPS_INDEX is read; `index`:
  * Galaxia's own index's file; `environment`: an app's own Python made (the SDK's command, environment.ts) -- its
- * failure an Error whose words the user reads. */
+ * failure an Error whose words the user reads; `jobs`: git run (the home's supervisor's). */
 export class Installing {
   readonly home: string;
   readonly shipped: string;
@@ -228,6 +186,7 @@ export class Installing {
   private env: NodeJS.ProcessEnv;
   private indexFile: string;
   private makeEnvironment: (folder: string) => Promise<void>;
+  private jobs: Jobs;
 
   constructor(o: {
     home: string;
@@ -235,6 +194,7 @@ export class Installing {
     clock: Clock;
     index: string;
     environment: (folder: string) => Promise<void>;
+    jobs: Jobs;
     env?: NodeJS.ProcessEnv;
   }) {
     this.home = o.home;
@@ -242,6 +202,7 @@ export class Installing {
     this.clock = o.clock;
     this.indexFile = o.index;
     this.makeEnvironment = o.environment;
+    this.jobs = o.jobs;
     this.env = o.env ?? process.env;
   }
 
@@ -426,17 +387,18 @@ export class Installing {
     }
   }
 
+  /** git run with `args`, `wait` seconds at most -> what it said. InstallError: not there, not run, not in time. */
   private async git(args: string[], wait: number): Promise<Ran> {
-    let got: Ran & { timedOut: boolean };
+    let got: Ran;
     try {
-      got = await run(["git", ...args], {
+      got = await this.jobs.run(["git", ...args], {
         wait,
         env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, // never a password prompt nobody sees
       });
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT")
         throw new InstallError("git isn't installed, so an app can't be installed from a git URL");
-      throw err;
+      throw new InstallError(`git couldn't be run: ${(err as Error).message}`);
     }
     if (got.timedOut) throw new InstallError(`git timed out after ${Math.trunc(wait)} s`);
     return got;

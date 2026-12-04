@@ -31,6 +31,7 @@ import { answers } from "../src/files/calls.ts";
 import { checkedInsert } from "../src/apps/events.ts";
 import { Apps } from "../src/apps/apps.ts";
 import { Messenger } from "../src/apps/own_agents.ts";
+import { NO_JOBS } from "../src/connections/services/jobs.ts";
 import type { AgentCalls } from "../src/interfaces/services.ts";
 import { Clock } from "../src/shared/clock.ts";
 import { Home } from "../src/shared/home_folder.ts";
@@ -259,6 +260,7 @@ describe("edits.check (files/)", () => {
           return path.endsWith(".tex") ? "LaTeX has it open" : null;
         },
         request: async () => ({ status: 200, body: Buffer.alloc(0) }),
+        jobs: NO_JOBS,
       },
       null,
       () => 0,

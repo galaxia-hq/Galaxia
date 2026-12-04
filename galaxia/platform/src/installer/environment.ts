@@ -1,6 +1,7 @@
 // An app's own Python environment, made as it is installed (DESIGN.md, step 15, choice 9): by the Python SDK's command
 // -- `python -P -m galaxia_app.environment make FOLDER --if-needed`, on Galaxia's Python with this Galaxia's
-// galaxia_app first on its path (shared/python.ts) -- as the Python installer makes it
+// galaxia_app first on its path (shared/app_python.ts), a job of the home's supervisor (`jobs`:
+// connections/services/jobs.ts; a platform under none makes none, saying so) -- as the Python installer makes it
 // (application_layer/installer/venvs.py, the same code in its own process): for an app with dependencies (its
 // requirements.txt, or its pyproject.toml's), at <its folder>/.venv, galaxia_app installed in it first, its
 // dependencies after; for one with none, nothing -- and no Python started either (`needsOne`, the SDK's `dependencies`
@@ -16,8 +17,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parse as parseToml } from "smol-toml";
+import type { Jobs } from "../interfaces/services.ts";
 import { galaxiaPython, pythonEnv } from "../shared/app_python.ts";
-import { run, VENV } from "./installing.ts";
+import { VENV } from "./installing.ts";
 
 export const REQUIREMENTS = "requirements.txt";
 
@@ -61,6 +63,7 @@ export const MAKE_WAIT = 960;
 /** The SDK's command, run for an app's folder (module doc). */
 export function makeEnvironment(o: {
   sdk: string | null;
+  jobs: Jobs;
   env?: NodeJS.ProcessEnv;
   python?: string;
 }): (folder: string) => Promise<void> {
@@ -70,7 +73,7 @@ export function makeEnvironment(o: {
     const python = o.python ?? galaxiaPython(env);
     let got;
     try {
-      got = await run([python, "-P", "-m", "galaxia_app.environment", "make", folder, "--if-needed"], {
+      got = await o.jobs.run([python, "-P", "-m", "galaxia_app.environment", "make", folder, "--if-needed"], {
         wait: MAKE_WAIT,
         env: pythonEnv(o.sdk, env),
         cwd: folder,

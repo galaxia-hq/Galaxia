@@ -26,14 +26,15 @@
 //   --live-updates        (default) its address told the agent service (`serve_at`) and kept in run/address.json
 //   --watch-stdin         stopped once its standard input closes (a test's server)
 //   --test-control        the harness's control routes (/_test/...)
-//   --build, --no-build   in a checkout, the page built first where it is missing or older than its source
+//   --build, --no-build   in a checkout, the page built first where it is missing or older than its source: a job of
+//                         the supervisor it runs under (under none -- a platform started on its own -- not checked,
+//                         said so)
 //   --routes              its routes listed, and stop
 //   --first-run           (default) the home's first run: the apps of Galaxia's index it never had installed, in the
 //                         background (installer/first_run.ts; --no-first-run: none, as the harness's platforms)
 //   --out FILE            the page written to FILE with its data inside it (the home's snapshot, the avatars as kept),
 //                         and stop: the agent service asked as a client, nothing else written
 //   --open                not done here: said and let be
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -61,6 +62,7 @@ import { Installer } from "./installer/installer.ts";
 import { AgentService } from "./connections/services/agent_service.ts";
 import { LogService } from "./connections/services/log_service.ts";
 import { Supervisor, supervisorFrom } from "./connections/services/supervisor.ts";
+import { jobsOf } from "./connections/services/jobs.ts";
 import { MachinesService } from "./connections/services/machines_service.ts";
 import { PortForwards } from "./connections/forwards/forwards.ts";
 import { Machines, PART as MACHINES } from "./machines/machines.ts";
@@ -69,7 +71,7 @@ import { instanceDict, Instances } from "./apps/instances.ts";
 import { Relationships } from "./relationships/relationships.ts";
 import { AppError, type Principal, type Sockets } from "./interfaces/dispatch.ts";
 import type { Notices } from "./interfaces/overview.ts";
-import { built, rootFrom } from "./shared/build_paths.ts";
+import { built, ensureBuilt, rootFrom } from "./shared/build_paths.ts";
 import { Changes } from "./shared/changes.ts";
 import { Clock, CLOCK_ENV } from "./shared/clock.ts";
 import { Home, homeFolder, UPLOADS } from "./shared/home_folder.ts";
@@ -99,6 +101,11 @@ export async function build(o: {
   const gate = new Dispatch();
   const agents = new AgentService({ home, say: o.say });
   const log = new LogService(home);
+  // connections/services/: the supervisor the platform runs under, if one -- each app's backend its process, and each
+  // program the platform runs its job (git, the SDK's command, tar, the page's build); under none, none of them
+  const supervised = supervisorFrom(process.env);
+  const homeSupervisor = supervised === null ? null : new Supervisor(supervised);
+  const jobs = jobsOf(homeSupervisor);
   let apps: Apps | null = null; // (built below, on what the installer found)
   const installer = new Installer({
     home: home.folder,
@@ -106,6 +113,7 @@ export async function build(o: {
     clock,
     changes,
     agents,
+    jobs,
     parts: {
       onTask: (m): string => places.policy.of(m), // relationships/' rule
       onTaskAllowed: (m, value): boolean => places.policy.allowed(m, value),
@@ -133,8 +141,6 @@ export async function build(o: {
   const avatars = new Avatars(store, path.join(at.static, "avatars")); // agents/': each actor's avatar
   // apps/: the apps' backends and what they keep -- each backend's calls served by the gate as its app's
   let front: Http | null = null;
-  const supervised = supervisorFrom(process.env); // (the supervisor the platform runs under, if one)
-  const homeSupervisor = supervised === null ? null : new Supervisor(supervised); // (each app's backend its process)
   // machines/: the machines the home reaches (step 23), each one's supervisor reached through its link with the
   // platform's own token, as the home's is; followed from the serve (`main`), not by a build alone
   const machinesService = new MachinesService(home.machinesSocket);
@@ -303,7 +309,7 @@ export async function build(o: {
 
   // files/: a folder's files read for an app's panel, the edit guard -- a service no part imports, what it needs of
   // apps/ handed in
-  const docs = new Files({ apps, agents, now: () => clock.now() });
+  const docs = new Files({ apps, agents, now: () => clock.now(), jobs });
   // agents/: what apps ask of agents -- an agent's pane, the public agents.* calls, starts, ag's settings
   const agentsPart = new Agents({
     agents,
@@ -376,6 +382,7 @@ export async function build(o: {
     agentsPart,
     machines,
     machinesService,
+    jobs,
   };
 }
 
@@ -476,7 +483,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     parts.front.router.list().forEach(([m, p, owner]) => console.log(`${m.padEnd(6)}  ${p.padEnd(40)}  ${owner}`));
     return 0;
   }
-  if (a.build) ensureBuilt(parts.at.root);
+  if (a.build) await ensureBuilt(parts.at.root, parts.jobs, say);
   if (a.out)
     return await writeOut(parts.at, a.out, { link: parts.agents, snapshot: () => parts.homeView.snapshot(), say });
   if (a.agents === "supervised") lifeline(say);
@@ -540,19 +547,6 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   if (a["first-run"]) parts.installer.startFirstRun(); // (the index's defaults, in the background)
   if (a.open) say(`galaxia: open ${url}/ yourself (the TypeScript platform opens no browser)`);
   return -1; // serving: the process goes on until stopped
-}
-
-/** In a checkout, the page built where it is missing or older than its source (build.mjs --ensure), said as the
- * Python platform says it. */
-function ensureBuilt(root: string): void {
-  const script = path.join(root, "build.mjs");
-  if (!fs.existsSync(path.join(root, "pnpm-workspace.yaml")) || !fs.existsSync(script)) return;
-  const got = spawnSync(process.execPath, [script, "--ensure"], {
-    cwd: root,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  for (const line of (got.stdout || "").split("\n")) if (line.trim()) say(`galaxia: ${line.trim()}`);
 }
 
 // (run as the program)

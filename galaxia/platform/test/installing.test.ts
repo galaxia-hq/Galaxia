@@ -5,13 +5,14 @@
 // said in git's words; the refusals; Galaxia's index; a home's first run in the background, its mark, a retry; the
 // agents' requests answered once; the catalog's words of an app (what it costs, its schedules, what an update changes);
 // an app's own Python made by the Python SDK's command only for an app with dependencies (GALAXIA_TEST_PYTHON: the
-// command run; tests/test_platform_ts.py gives one).
+// command run; tests/test_platform_ts.py gives one). git and the SDK's command run as jobs of a real supervisor
+// (test/supervisor.ts); under none, an install from git is refused, saying so.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { parseManifest } from "@galaxia/protocol";
 import { cost, changes, saidSchedule } from "../src/installer/catalog.ts";
 import { makeEnvironment, needsOne, ownPython } from "../src/installer/environment.ts";
@@ -22,8 +23,16 @@ import { Requests } from "../src/installer/requests.ts";
 import { AppError } from "../src/interfaces/dispatch.ts";
 import { built, rootFrom } from "../src/shared/build_paths.ts";
 import { Clock } from "../src/shared/clock.ts";
+import { NO_JOBS } from "../src/connections/services/jobs.ts";
+import { NO_SUPERVISOR, type Jobs } from "../src/interfaces/services.ts";
+import { startSupervisor, type TestSupervisor } from "./supervisor.ts";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gxw-")));
+let sup: TestSupervisor;
+before(async () => {
+  sup = await startSupervisor("gxw-sup-");
+});
+after(() => sup.stop());
 const GIT_ENV = {
   ...process.env,
   GIT_AUTHOR_NAME: "t",
@@ -57,7 +66,7 @@ function repository(folder: string): string {
   return "file://" + folder;
 }
 
-function installer(home: string, o: { index?: string; environment?: (f: string) => Promise<void> } = {}) {
+function installer(home: string, o: { index?: string; environment?: (f: string) => Promise<void>; jobs?: Jobs } = {}) {
   const env = { ...process.env, GALAXIA_APPS_INDEX: o.index ?? "", GALAXIA_APPS_PATH: "" };
   const shipped = path.join(tmp, "shipped");
   fs.mkdirSync(shipped, { recursive: true });
@@ -67,6 +76,7 @@ function installer(home: string, o: { index?: string; environment?: (f: string) 
     clock: new Clock(),
     index: "",
     environment: o.environment ?? (async () => undefined),
+    jobs: o.jobs ?? sup.jobs,
     env,
   });
   return { installing, finding: new Finding(home, shipped, env) };
@@ -174,6 +184,11 @@ describe("the installer's writing", () => {
     });
     installing.discard(st.id);
     assert.equal(fs.existsSync(st.folder), false);
+    // a platform under no supervisor runs no git: refused, saying so; a folder is staged all the same
+    const alone = installer(path.join(tmp, "h3-alone"), { jobs: NO_JOBS }).installing;
+    await assert.rejects(alone.stage(url), { message: `git couldn't be run: ${NO_SUPERVISOR}` });
+    assert.equal(await alone.latest(url), null);
+    alone.discard((await alone.stage(src)).id);
   });
 
   it("says which sources are git's, and why git failed", () => {
@@ -342,7 +357,7 @@ describe("the installer's writing", () => {
     fs.writeFileSync(path.join(plain, "pyproject.toml"), '[project]\nname = "p"\ndependencies = []\n');
     assert.equal(needsOne(plain), false);
     let ran = 0;
-    await makeEnvironment({ sdk: null, python: "/no/python/at/all" })(plain).then(() => ran++);
+    await makeEnvironment({ sdk: null, python: "/no/python/at/all", jobs: NO_JOBS })(plain).then(() => ran++);
     assert.equal(ran, 1); // (none needed: no Python started)
     assert.equal(ownPython(plain), null);
   });
@@ -354,7 +369,7 @@ describe("the installer's writing", () => {
     async () => {
       const at = built(rootFrom(import.meta.dirname));
       const home = path.join(tmp, "h6");
-      const make = makeEnvironment({ sdk: at.sdk ?? null, python: PYTHON });
+      const make = makeEnvironment({ sdk: at.sdk ?? null, python: PYTHON, jobs: sup.jobs });
       const { installing } = installer(home, { environment: make });
       const wheels = path.join(tmp, "wheels");
       fs.mkdirSync(wheels);

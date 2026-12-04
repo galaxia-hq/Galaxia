@@ -14,17 +14,19 @@
 // first REATTACHED (connection.ts's `reattach`: Galaxia's hello with `reattach`, the app's hello again; its state and
 // what it runs kept), or restarted where its library takes none.
 //
-//     SupervisedProcess   AppProcess's face (process.ts: connection, request, stop, conn, up), the process the
-//                         supervisor's: its stream attached, the hellos said -- the gate opened and its hello read, for
+//     SupervisedProcess   a BackendProcess (process.ts: connection, request, stop, detach, conn, up), the process
+//                         the supervisor's: its stream attached, the hellos said -- the gate opened and its hello read, for
 //                         a process that has said none; and one that has, another attachment's -- then served until
 //                         its stream ends, and attached again while it is not stopped
+//     backendProcess(o, sup)   an app's backend on the home: the process of the supervisor the platform runs under
+//                         (hosted.ts refuses where it runs under none: the platform starts no process itself)
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { failure, type GalaxiaError } from "@galaxia/protocol";
 import type { SupervisorCalls } from "../../interfaces/services.ts";
 import { Connection, g, refusal, type Serve } from "./connection.ts";
-import { AppProcess, Log, START_WAIT, STOP_WAIT, VERSION, type BackendProcess } from "./process.ts";
+import { Log, START_WAIT, STOP_WAIT, VERSION, type BackendProcess } from "./process.ts";
 
 /** The gate a backend starts behind (module doc): its first line read, then the backend run in its place. */
 export const GATE = ["/bin/sh", "-c", 'IFS= read -r _ || exit 0; exec "$@"', "galaxia-app"];
@@ -293,9 +295,9 @@ export class SupervisedProcess implements BackendProcess {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** An app's backend's process: its supervisor's where the platform runs under one (`supervisor`), its log the
- * supervisor's to append to (the platform's own lines among it; rotated by none); else spawned here (AppProcess), its
- * log rotated as it grows. `client`: its own supervisor token (an app asking `processes`). */
+/** An app's backend's process: the supervisor's the platform runs under (`supervisor`), its log the supervisor's to
+ * append to (the platform's own lines among it; rotated by none). `client`: its own supervisor token (an app asking
+ * `processes`). */
 export function backendProcess(
   o: {
     name: string;
@@ -307,8 +309,7 @@ export function backendProcess(
     log: string;
     client: boolean;
   },
-  supervisor: SupervisorCalls | null,
+  supervisor: SupervisorCalls,
 ): BackendProcess {
-  if (supervisor === null) return new AppProcess({ ...o, log: new Log(o.log) });
   return new SupervisedProcess({ ...o, log: new Log(o.log, Infinity), supervisor });
 }

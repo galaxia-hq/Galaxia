@@ -1,8 +1,10 @@
 // THE INSTALLER (DESIGN.md, step 15, section 2): the only part that changes which apps are installed -- found
 // (finding.ts), staged, installed from a folder, a git URL or Galaxia's index, updated, uninstalled (installing.ts,
 // each Python app's environment by the Python SDK's command: environment.ts), a home's first run (first_run.ts), the
-// Apps page's catalog (catalog.ts), the agents' requests to install waiting for the user (requests.ts). It owns
-// <home>/apps/<name>/ (all but data/), <home>/apps/.incoming/, <home>/first_run.json and the index.
+// Apps page's catalog (catalog.ts), the agents' requests to install waiting for the user (requests.ts), an app placed
+// on another machine (on_machine.ts). It owns <home>/apps/<name>/ (all but data/), <home>/apps/.incoming/,
+// <home>/first_run.json and the index. What it runs -- git, the SDK's command, tar -- runs as jobs of the home's
+// supervisor (`jobs`, handed in by main.ts: connections/services/jobs.ts).
 //
 // What it answers (the Python server's apps/manage_apps.py and api/app_catalog.py):
 //
@@ -29,7 +31,7 @@ import { truthy } from "../shared/arguments.ts";
 import { AppError, type Answer } from "../interfaces/dispatch.ts";
 import type { Req, Res, Routes } from "../interfaces/http.ts";
 import type { CatalogParts, Found, FoundChanges, InstallRequest, Installed } from "../interfaces/installer.ts";
-import type { AgentCalls } from "../interfaces/services.ts";
+import type { AgentCalls, Jobs } from "../interfaces/services.ts";
 import type { Built } from "../shared/build_paths.ts";
 import type { Changes } from "../shared/changes.ts";
 import type { Clock } from "../shared/clock.ts";
@@ -79,6 +81,7 @@ export class Installer implements Installed {
   private agents: AgentCalls;
   private parts: CatalogParts;
   private sdk: string | null;
+  private jobs: Jobs;
 
   constructor(o: {
     home: string;
@@ -87,6 +90,7 @@ export class Installer implements Installed {
     changes: Changes;
     agents: AgentCalls;
     parts: CatalogParts;
+    jobs: Jobs;
     env?: NodeJS.ProcessEnv;
     environment?: (folder: string) => Promise<void>;
   }) {
@@ -95,6 +99,7 @@ export class Installer implements Installed {
     this.agents = o.agents;
     this.parts = o.parts;
     this.sdk = o.built.sdk ?? null;
+    this.jobs = o.jobs;
     this.finding = new Finding(o.home, o.built.shipped, env);
     this.finding.follow(list);
     this.installing = new Installing({
@@ -102,7 +107,8 @@ export class Installer implements Installed {
       shipped: o.built.shipped,
       clock: o.clock,
       index: o.built.appsIndex ?? "",
-      environment: o.environment ?? makeEnvironment({ sdk: o.built.sdk ?? null, env }),
+      environment: o.environment ?? makeEnvironment({ sdk: o.built.sdk ?? null, jobs: o.jobs, env }),
+      jobs: o.jobs,
       env,
     });
     this.firstRun = new FirstRun({
@@ -231,6 +237,7 @@ export class Installer implements Installed {
           protocols: sdkProtocols(this.sdk),
           machine: String(a.machine),
           ...at,
+          jobs: this.jobs,
         });
       }),
     };

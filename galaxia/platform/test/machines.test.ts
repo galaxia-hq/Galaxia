@@ -4,10 +4,9 @@
 // app's backend refused on a machine that can't be reached, saying so; an app placed on a machine
 // (installer/on_machine.ts); an instance's machine in its JSON.
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
-import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
@@ -16,6 +15,7 @@ import { backendOf, Hosted, type Starts } from "../src/apps/hosted.ts";
 import { placedThere } from "../src/apps/backends/on_machine.ts";
 import { PortForwards } from "../src/connections/forwards/forwards.ts";
 import { Supervisor, type SupervisorAt } from "../src/connections/services/supervisor.ts";
+import { startSupervisor, type TestSupervisor } from "./supervisor.ts";
 import { placeOn, sdkFiles, sdkFolders, sdkProtocols, tarOf } from "../src/installer/on_machine.ts";
 import { Machines } from "../src/machines/machines.ts";
 import type { CallContext } from "../src/interfaces/dispatch.ts";
@@ -23,7 +23,6 @@ import { appFolderOn, LOCAL } from "../src/interfaces/machines.ts";
 import type { Feed, MachinesCalls } from "../src/interfaces/services.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
 
 /** A machines service: `vm` listed, its states as the test pushes them. */
 function service() {
@@ -77,24 +76,15 @@ const until = async (ok: () => boolean) => {
 };
 
 let home = "";
-let sup: ChildProcess | null = null;
+let sup: TestSupervisor;
 let at: SupervisorAt = { socket: "", token: "" };
 
 before(async () => {
-  home = fs.mkdtempSync(path.join(TMP, "gx-machines-"));
-  const script = path.join(ROOT, "galaxia/core/supervisor/supervisor.py");
-  sup = spawn(process.env.GALAXIA_TEST_PYTHON || "python3", ["-I", "-S", script, "--home", home, "--watch-stdin"], {
-    stdio: ["pipe", "ignore", "inherit"],
-  });
-  const pidFile = path.join(home, "run", "supervisor.pid");
-  for (let i = 0; i < 200 && !fs.existsSync(pidFile); i++) await new Promise((ok) => setTimeout(ok, 50));
-  const said = JSON.parse(fs.readFileSync(pidFile, "utf8")) as { socket: string };
-  at = { socket: said.socket, token: fs.readFileSync(path.join(home, "run", "supervisor.token"), "utf8").trim() };
+  sup = await startSupervisor("gx-machines-");
+  home = sup.home;
+  at = sup.at;
 });
-after(() => {
-  sup?.stdin?.end();
-  fs.rmSync(home, { recursive: true, force: true });
-});
+after(() => sup.stop());
 
 describe("machines/: the machines as the platform sees them", () => {
   it("lists the home and each machine, reachable or not as the service says, and answers machines.*", async () => {
@@ -228,7 +218,16 @@ describe("an app on another machine", () => {
     fs.writeFileSync(path.join(protocols, "vectors", "wire.json"), "[]");
     const there = path.join(home, "there");
     const client = new Supervisor(at);
-    const got = await placeOn({ app: "probe", folder: app, sdk: [sdk], protocols, machine: "vm", there, sup: client });
+    const got = await placeOn({
+      app: "probe",
+      folder: app,
+      sdk: [sdk],
+      protocols,
+      machine: "vm",
+      there,
+      sup: client,
+      jobs: sup.jobs,
+    });
     assert.equal(got.folder, appFolderOn(there, "probe"));
     assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(1)\n");
     assert.ok(!fs.existsSync(path.join(got.folder, ".venv"))); // (its environment stays here)
@@ -238,7 +237,7 @@ describe("an app on another machine", () => {
     assert.equal(fs.readFileSync(path.join(data, "vectors", "wire.json"), "utf8"), "[]");
     fs.writeFileSync(path.join(app, "pkg", "x.py"), "print(2)\n");
     fs.writeFileSync(path.join(got.folder, "log"), "its backend said\n"); // (its backend's log there)
-    await placeOn({ app: "probe", folder: app, sdk: [sdk], machine: "vm", there, sup: client }); // (again: replaced)
+    await placeOn({ app: "probe", folder: app, sdk: [sdk], machine: "vm", there, sup: client, jobs: sup.jobs }); // (again)
     assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(2)\n");
     assert.equal(fs.readFileSync(path.join(got.folder, "log"), "utf8"), "its backend said\n"); // (kept)
     client.close();
@@ -265,11 +264,12 @@ describe("an app on another machine", () => {
         machine: "vm",
         there: path.join(home, "there-executor"),
         sup: client,
+        jobs: sup.jobs,
       });
       client.close();
       // no AppleDouble entry of a Mac's extended attributes in what is sent (a Mac's tar merges them back as it unpacks:
       // so the tar itself is read)
-      assert.ok(!(await tarOf(["-C", app, "."])).includes("._app.toml"));
+      assert.ok(!(await tarOf(sup.jobs, ["-C", app, "."])).includes("._app.toml"));
       // its backend's imports on a Python given the SDK there and its own folder alone (-S: no site-packages, so no
       // Galaxia installed here is found)
       const ran = spawnSync(
