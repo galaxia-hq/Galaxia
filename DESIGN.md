@@ -9466,7 +9466,7 @@ in its own session and is ended whole (`service.py`'s `_end`).
 | The reattach hello | `apps/backends/backend.ts` (`apps/backend.ts`) |
 | The machines part: the list and reachability (the machines service's `watch`), `machines.add/remove/list/port`, a machine's supervisor | `machines/` (new); `connections/services/supervisor.ts`, `machines.ts` (new) |
 | `edits.check` | `live_docs/` (`docs/`) |
-| Live documents of a file on another machine, through its executor | `live_docs/files.ts` (`docs/files.ts`) |
+| ~~Live documents of a file on another machine, through its executor~~ -- dropped: live documents left the platform for the editor apps' own backends (galaxia-fileedit); an editor app placed on a machine reads its files there | ~~`live_docs/files.ts`~~ |
 | The capabilities `processes`, `machines`, `agent_files`; the new calls' owners | `connections/dispatch/` (`gate/`) |
 | Installing an app on a machine (its folder copied, its environment made there by a job) | `installer/` |
 | Machines, and each instance's and agent's machine, in the snapshot | `overview/assemble.ts` (`home/view.ts`) |
@@ -9485,7 +9485,10 @@ library predates 1.6 is restarted instead. Both libraries: `galaxia_app` (Python
 ##### 7. Apps on another machine
 
 - **A file is (machine, path)**, never a bare path: in `file_touched`, links (`ag://files/file/...?machine=`), the edit
-  guard, live documents. An app acting on an agent's files does so through that agent's executor (`agent_files`).
+  guard. An app acting on an agent's files does so through that agent's executor (`agent_files`). Live documents of
+  a file on another machine are not the platform's (dropped, 2026-12-03: live documents moved out of the platform
+  into the editor apps' backends, galaxia-fileedit): an editor app on another machine is opened there (apps.open's
+  `machine`) and reads its files there, never through the platform.
 - **Ports**: an app opening `http://localhost:<p>` for an agent whose executor is on another machine gets the port
   forwarded (`machines.port`) and opens the forwarded address (the Browser).
 - **An app instance on a machine**: opening one, the user picks the machine, or the app's manifest says it follows its
@@ -9503,7 +9506,7 @@ library predates 1.6 is restarted instead. Both libraries: `galaxia_app` (Python
 | 23.3 | The translations (Claude Code, Codex) and the relay's `/x/<agent>/` routes; the launch options (`--tools`, `CODEX_EXEC_SERVER_URL`) when an agent is given an executor | after 23.0 |
 | 23.4 | The platform (section 6) | after `relationships/` lands |
 | 23.5 | Local the default executor for every agent | when real use shows no loss; the user's word |
-| 23.6 | The Sandboxes app | after 23.4 |
+| 23.6 | The Sandboxes app | built (As built (23.6), below) |
 | 23.7 | Section 7: files and ports on other machines, instances on a machine, instruction files mirrored | after 23.6 |
 
 ##### As built (23.0, 2026-12-03)
@@ -9651,6 +9654,87 @@ The platform's side (section 6), in six commits:
 - **The executor wired in**: app.toml, protocol 1.6, `processes`, its `file_touched` taken into its caller's channel
   with its id as it gives it, its writes asking `edits.check`. A command it left running is watched, and its end told
   the agent that ran it (a context_stream from "Executor"): Claude Code's stand-ins say so (`NOTIFIES`).
+
+**Left**: section 6's "live documents of a file on another machine, through its executor" -- dropped (2026-12-03):
+live documents moved out of the platform into the editor apps' backends (galaxia-fileedit); an editor app placed on a
+machine reads its files there. `edits.check` and the edit guard stay the platform's as they are (to move into the
+executor later). Placing an app on a machine copies the supervisor's client with the SDK, and no Mac metadata
+(96e611f1).
+
+##### As built (23.6, 2026-12-03)
+
+**Sandboxes** (`apps/sandboxes/`, dd9ed0af; first party, shipped): the machines agents' commands run on. On no tool
+call's path: it adds machines (`machines.add`) and puts executor windows in tasks; the platform routes the calls. Its
+backend is Python on the SDK, on the home (`sandboxes/`: reach.py, runner.py, copying.py, kept.py, sandboxes.py,
+backend.py); its panel a package of the workspace in the **overlay slot** -- the command palette's "Open Sandboxes",
+or a task's menu. Capabilities: `machines` (list, add, remove); `home` (the home followed, to pick a task; apps.list's
+windows of a group); `organize` (apps.open, apps.close, tree.move, tree.task); `manage_apps` for `apps.place` alone
+(the executor copied onto a machine). The user chose existing machines and containers only (no cloud VM made).
+
+- **Four kinds**, each a reach (the command that runs Python there) and a **transport** (the reach without its last
+  word: what runs any other command there, `docker`, `mkdir`, `tar`; through a shell there -- ssh's, gcloud's -- each
+  word quoted for it):
+  - a server over SSH: `ssh [-i key] [-p port] -o BatchMode=yes [user@]host python3` -- BatchMode, since a password
+    asked would wait on a terminal no one sees; the user's own keys and known hosts (a host never connected to is
+    refused by ssh: connect once in a terminal);
+  - a gcloud VM: `gcloud compute ssh --zone Z VM --project P --quiet -- python3`;
+  - a container, on this Mac or on a machine added already (not on a container): `docker run -d --name
+    galaxia-<name> --label galaxia.sandboxes=<name> <image> sleep infinity` through the host's transport
+    (`python:3.11-slim` by default); its reach the host's transport, then `docker exec -i galaxia-<name> python3`;
+  - any command that runs Python there (its words, shell-like; a trailing `-` dropped).
+- **Adding one** is a job of steps the panel follows (`GET state`, faster while one runs): the container started
+  first; Python tested (`reach -` given a small program: 3.9 or newer, the host's name, the home folder there, whether
+  Galaxia's folder there exists already); a folder of this Mac copied in if asked; `machines.add`; the link watched
+  coming up. A container started for an add that then fails is deleted.
+- **Copying a folder in**: a tar made here (Python's tarfile: no Mac metadata, owners zeroed), streamed over the
+  transport into `sh -c 'mkdir -p D && tar -x -C D'`. **What**: in a git repository, the files git would carry --
+  tracked, and untracked but not ignored (`git ls-files --cached --others --exclude-standard`): the work without its
+  history (.git) or what the project ignores (builds, environments, node_modules); any other folder, all of it. To
+  `<home folder there>/<the folder's name>` unless said.
+- **What it keeps** (its data folder, sandboxes.json): each machine it added -- reach, transport, Galaxia's folder there
+  and whether adding made it, what Python said, the container (its name, its host, the host's transport, the image),
+  the copy -- and each executor window it opened. It removes only that: a machine it did not add is refused (`galaxia
+  machines remove` takes it off); a container is deleted only if it still carries the app's label for that machine
+  (`docker inspect`), through the host's transport kept (so after its host is removed too); on a server or VM,
+  Galaxia is stopped there and its folder deleted only where adding the machine made that folder; a folder copied onto
+  a server stays. Removing a machine closes the executor windows the app opened there first. No credentials are kept.
+- **A task's commands on a machine**: the folder made there (`mkdir -p`), the executor placed (`apps.place`), its
+  window opened at that folder on that machine (`apps.open` with `machine`), put in the task (`tree.move` to
+  `task:<n>`; an actor on its own made a task with it, `tree.task`), then the task's executor window before closed (once
+  the new one is in: a task of one actor and one window would otherwise end). "Back to this Mac" closes the window.
+  Agents launched with an executor (the every-agent setting) switch at once; one launched with its own tools keeps
+  them until it starts again (an agent's executor is given at launch, 23.4) -- the panel says so.
+- **Both places to choose**: the panel (a task, a machine, a folder there; each machine's "Run a task here"), and the
+  task's menu in the list -- `[[menus]] on = "task"` ("Run commands on a machine…", when the task has actors), whose
+  command answers `{link: "ag://sandboxes/task/<group>/t<n>"}`, which the list opens: the overlay shown on that task.
+
+**The platform** (a34e7f54), what the task's menu needed and nothing drew: the Sidebar draws the point `task` ("⋯" on
+a task's row, `{group, task: "t<n>", actors}`); a command's answer naming a place in its own app, `{link:
+"ag://<app>/<path>"}`, is opened by whoever ran it (the Sidebar and Chat through ui.link, the page directly;
+@galaxia/protocol's `answeredLink`) -- a backend cannot show its own panel, so a command hands the user on to it; and
+a link to an app of the overlay slot opens the overlay on it (`slots.ts`'s `openOverlayAt`), which `openAppLink` never
+found (one instance, the home's own). Beacon offers a task command; the platform's browser tests pick it.
+
+**Tests**: tests/test_app_sandboxes.py (reach per kind, transports and quoting, a container's life with Docker faked,
+what is kept, never removing what it did not make, a task's commands moved, git's files through a real tar, Python
+probed for real, its requests and command on the fake Galaxia); the panel's model (vitest); e2e/sandboxes.spec.ts
+(the palette, the task menu opening it on a task, a task sent to a folder of this Mac and back, the form) and
+platform-contributions.spec.ts's task menu, Chromium; the Sidebar's and the page's unit tests of the task menu and an
+answered link.
+
+**Live check** (a scratch home here, a stub harness; the GCP VM): the VM added as a gcloud machine in 5.6 s (Python
+3.11.2 tested, listed, connected); a container on it, a 5-file git folder copied in, in 10.7 s (`python:3.11-slim`,
+Python 3.11.16; 4 files, 52 bytes, the ignored one left out); a task of two agents sent to the container's copy in
+4.1 s (mkdir, apps.place, apps.open, tree.move); an agent's `executor_run` through the platform answered in 0.16 s
+with the container's host name and the copied files, `executor_write` and `executor_read` there in 0.19 s and
+0.12 s; the container removed in 5.1 s (its window closed, unlisted, deleted by its label), the VM in 3.6 s (unlisted,
+Galaxia stopped there and ~/.galaxia-sbx-vm deleted); nothing of it left on the VM. Found there: the executor placed
+on a machine could not start without the supervisor's client (fixed in 96e611f1).
+
+**Left, for the user's word**: restarting a task's running agents so they switch at once (needs `chat`; today they
+switch at their next start); `apps.place` asked through `manage_apps` (apps.open with a `machine` could place the app
+itself, 23.7); a cloud VM made by the app (not chosen); copying into a server's folder that exists already merges
+into it (no question asked).
 
 ##### 9. Open choices
 
