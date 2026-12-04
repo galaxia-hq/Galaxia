@@ -295,6 +295,22 @@ class HelloTest(unittest.TestCase):
         self.assertTrue(c.closed.is_set())
 
 
+def files_past_select_limit(test):
+    """Files held open till `test` ends, so the next file opened is numbered past 1024 -- select()'s limit -- as late in
+    a whole run of the suite (raising this process's limit for it, where it may)."""
+    import resource
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft < 1200:
+        if hard != resource.RLIM_INFINITY and hard < 1200:
+            test.skipTest(f"no more than {hard} files may be open")
+        resource.setrlimit(resource.RLIMIT_NOFILE, (1200, hard))
+        test.addCleanup(resource.setrlimit, resource.RLIMIT_NOFILE, (soft, hard))
+    held = []
+    test.addCleanup(lambda: [os.close(fd) for fd in held])
+    while not held or held[-1] < 1030:
+        held.append(os.open(os.devnull, os.O_RDONLY))
+
+
 class RawGalaxia:
     """Galaxia's side played by hand over a pipe: each message written, and each the app sends read back -- or none
     within a time (what a test of what the app must not send needs)."""
@@ -326,9 +342,11 @@ class RawGalaxia:
         self.out.flush()
 
     def read(self, wait=WAIT):
-        import select
-        if not select.select([self.fd], [], [], wait)[0]:
-            return None
+        import selectors
+        with selectors.DefaultSelector() as ready:  # (not select.select: late in a whole run its pipe is past fd 1024)
+            ready.register(self.fd, selectors.EVENT_READ)
+            if not ready.select(wait):
+                return None
         return protocol.read_message(self.reader)
 
 
@@ -425,6 +443,16 @@ class ReattachTest(unittest.TestCase):
         again = g.read()
         self.assertIn("2.0", again["hello"]["refused"])
         self.assertTrue(g.app.wait(WAIT))
+
+    def test_its_files_numbered_past_select_s_limit(self):
+        """Late in a whole run the process has many files open, so the pipes here are numbered past 1024, which
+        select() refuses ("filedescriptor out of range in select()"): RawGalaxia waits on them as a selector does."""
+        files_past_select_limit(self)
+        g = RawGalaxia(self, lambda call, args, inc: call)
+        self.assertGreater(g.fd, 1024)
+        g.send({"id": 1, "call": "fast", "args": {}})
+        self.assertEqual(g.read(), {"reply": 1, "value": "fast"})
+        self.assertIsNone(g.read(0.2))
 
 
 if __name__ == "__main__":

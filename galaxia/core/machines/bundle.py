@@ -20,7 +20,7 @@ import base64
 import hashlib
 import json
 import os
-import select
+import selectors
 import time
 import zlib
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -71,6 +71,15 @@ def boot_line() -> bytes:
     return (f'exec(__import__("zlib").decompress(__import__("base64").b64decode("{packed}")))\n').encode()
 
 
+def _ready(fd: int, events: int, wait: float) -> bool:
+    """Whether `fd` is ready for `events` within `wait` seconds -- a selector's wait, not select.select's, which refuses
+    a file numbered past 1024 (a process of many files: the machines service with many connections, a whole test
+    run)."""
+    with selectors.DefaultSelector() as ready:
+        ready.register(fd, events)
+        return bool(ready.select(wait))
+
+
 class _Lines:
     """A pipe's lines as they come, waited for up to a deadline; what is left after them kept."""
 
@@ -83,8 +92,7 @@ class _Lines:
             left = self.deadline - time.monotonic()
             if left <= 0:
                 raise Failed(f"no answer in {START_WAIT:g} s" + (f"; it said: {self._said()}" if self.buf else ""))
-            ready, _, _ = select.select([self.fd], [], [], left)
-            if not ready:
+            if not _ready(self.fd, selectors.EVENT_READ, left):
                 continue
             chunk = os.read(self.fd, 65536)
             if not chunk:
@@ -102,8 +110,7 @@ class _Lines:
 def _write(fd: int, data: bytes) -> None:
     view = memoryview(data)
     while view:
-        _, ready, _ = select.select([], [fd], [], 30.0)
-        if not ready:
+        if not _ready(fd, selectors.EVENT_WRITE, 30.0):
             raise Failed("its pipe takes nothing")
         try:
             n = os.write(fd, view)

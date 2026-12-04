@@ -27,6 +27,7 @@ again. It detaches when:
 import os
 import re
 import select
+import selectors
 import signal
 import sys
 import termios
@@ -126,6 +127,17 @@ def detach_key() -> str:
     return agent_settings.cli(config.path())[0].detach_key
 
 
+def _readable(fd: int, terminal: bool, wait: float) -> bool:
+    """Whether `fd` has something to read within `wait` seconds. A terminal: select.select, which takes one on every
+    system (a Mac's kqueue and poll may not); anything else -- a pipe, as the tests give it -- a selector's wait, as
+    select.select refuses a file numbered past 1024 (a process of many files, late in a whole test run)."""
+    if terminal:
+        return bool(select.select([fd], [], [], wait)[0])
+    with selectors.DefaultSelector() as ready:
+        ready.register(fd, selectors.EVENT_READ)
+        return bool(ready.select(wait))
+
+
 def attach(agent: str, detach: Optional[str] = None, api=None) -> int:
     """This terminal attached to `agent` until it detaches (module doc) -> 0. `detach`: "ctrl-\\" or "none" (None:
     [start] detach_key's); `api`: AgentAPI (None: the home's agent service's)."""
@@ -178,8 +190,7 @@ def attach(agent: str, detach: Optional[str] = None, api=None) -> int:
         resize()
         threading.Thread(target=output, name="attach-output", daemon=True).start()
         while not done.is_set():
-            ready, _, _ = select.select([stdin], [], [], HOLD if keys.held else POLL)
-            if not ready:
+            if not _readable(stdin, tty_in, HOLD if keys.held else POLL):
                 if keys.held:                              # Esc alone, or a sequence cut short: the agent's
                     api.type(terminal, keys.flush())
                 continue

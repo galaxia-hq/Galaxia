@@ -64,6 +64,37 @@ def free_port():
     raise unittest.SkipTest("no free port in 47000-47099")
 
 
+def files_past_select_limit(test):
+    """Files held open till `test` ends, so the next file opened is numbered past 1024 -- select()'s limit -- as late in
+    a whole run of the suite (raising this process's limit for it, where it may)."""
+    import resource
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft < 1200:
+        if hard != resource.RLIM_INFINITY and hard < 1200:
+            test.skipTest(f"no more than {hard} files may be open")
+        resource.setrlimit(resource.RLIMIT_NOFILE, (1200, hard))
+        test.addCleanup(resource.setrlimit, resource.RLIMIT_NOFILE, (soft, hard))
+    held = []
+    test.addCleanup(lambda: [os.close(fd) for fd in held])
+    while not held or held[-1] < 1030:
+        held.append(os.open(os.devnull, os.O_RDONLY))
+
+
+class BundlePipesTest(unittest.TestCase):
+    """The bundle's sending and its answer's lines over pipes numbered past 1024 (a process of many files: the machines
+    service with many connections, a whole run of the suite), which select() refuses."""
+
+    def test_its_pipes_numbered_past_select_s_limit(self):
+        files_past_select_limit(self)
+        r, w = os.pipe()
+        self.addCleanup(os.close, r)
+        self.addCleanup(os.close, w)
+        self.assertGreater(r, 1024)
+        bundle._write(w, b"one\ntwo\n")
+        lines = bundle._Lines(r, time.monotonic() + 10)
+        self.assertEqual((lines.line(), lines.line()), (b"one", b"two"))
+
+
 class Home(unittest.TestCase):
     """A home (its supervisor) and a machine's Galaxia folder, both the test's own; each test's ended with it."""
 

@@ -163,6 +163,22 @@ class FakeAPI:
         return [b"", since, False, None]
 
 
+def files_past_select_limit(test):
+    """Files held open till `test` ends, so the next file opened is numbered past 1024 -- select()'s limit -- as late in
+    a whole run of the suite (raising this process's limit for it, where it may)."""
+    import resource
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft < 1200:
+        if hard != resource.RLIM_INFINITY and hard < 1200:
+            test.skipTest(f"no more than {hard} files may be open")
+        resource.setrlimit(resource.RLIMIT_NOFILE, (1200, hard))
+        test.addCleanup(resource.setrlimit, resource.RLIMIT_NOFILE, (soft, hard))
+    held = []
+    test.addCleanup(lambda: [os.close(fd) for fd in held])
+    while not held or held[-1] < 1030:
+        held.append(os.open(os.devnull, os.O_RDONLY))
+
+
 class AttachTest(unittest.TestCase):
     """attach() on a pipe for its terminal (not a tty: no raw mode), the reads as they come; the pipe closed after the
     last (the terminal gone: detached, whatever came before)."""
@@ -206,6 +222,13 @@ class AttachTest(unittest.TestCase):
         with mock.patch.object(attach, "HOLD", 5.0):            # (its rest comes long after: held still)
             code, typed, _ = self.run_attach([b"x\x1b[92", b";5u", b"never\r"])
         self.assertEqual((code, b"".join(typed)), (0, b"x"))
+
+    def test_its_terminal_numbered_past_select_s_limit(self):
+        """Its input a pipe numbered past 1024 (a whole run's many files): waited on as a selector does, as select()
+        refuses it."""
+        files_past_select_limit(self)
+        code, typed, _ = self.run_attach([b"hello", b"\x1c", b"never"])
+        self.assertEqual((code, b"".join(typed)), (0, b"hello"))
 
     def test_none_every_key_goes_to_the_agent_and_closing_detaches(self):
         code, typed, said = self.run_attach([b"a\x1c", b"\x1b[92;5u", b"b"], detach="none")
