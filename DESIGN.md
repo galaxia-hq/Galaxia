@@ -10167,7 +10167,7 @@ each with what it is), each opened from there. Later the agent's settings.
 
 | | Piece | Depends on |
 |---|---|---|
-| 25.1 | The machines service adds and removes by kind; Settings -> Machines; Sandboxes retired | -- |
+| 25.1 | The machines service adds and removes by kind; Settings -> Machines; Sandboxes retired | -- (built: As built (25.1), below) |
 | 25.2 | An agent started with its executor; routing per agent; "+ Agent" and `[start] harness`; `every_agent` gone | -- |
 | 25.3 | Panel-less apps out of the list, rail and tabs; the hover card's Chat and executor with the picker | 25.2 (25.1 for the machines it lists) |
 | 25.4 | Chat's agent section | 25.2, 25.3's picker |
@@ -10178,6 +10178,77 @@ each with what it is), each opened from there. Later the agent's settings.
 2. An executor per agent (not per task).
 3. Adding machines in the machines service (Python), not the platform's TypeScript.
 4. Hidden: any app with no panel (not the executor alone).
+
+##### As built (25.1, 2026-12-04)
+
+**The machines service adds and removes by kind** (91b4464f). What the Sandboxes app's backend did moved into
+galaxia/core/machines, its own modules beside the link's: `kinds.py` (each kind's reach and transport: reach.py's),
+`runner.py` (commands run from the home as its user's, Python probed there, the programs sent there 3.9-compatible),
+`copying.py` (git's files in a repository, else all; a tar streamed over the transport), `made.py` (what it made) and
+`jobs.py` (Job and Jobs: the add and remove as jobs of steps). Its interface, machines.json 1.1, gains:
+
+| Op | What |
+|---|---|
+| `create {name, kind, fields, folder?, to?, home?}` | a job: a container started first (`fields.on`: `local` or a machine listed, not a container), Python checked (3.9 or newer), the folder copied in -- something at the copy's place already: the job asks (`asking`) and waits -- the machine listed (the service's own `add`), its link watched coming up |
+| `answer {job, choice, folder?}` | what a job asks, answered: `into`, `other` (a full path there: asked again if that is there too), `skip` |
+| `delete {name}` | a job removing what adding made: unlisted, its container deleted only if it still carries its label, else Galaxia stopped there and its folder deleted where adding made it; a folder copied onto a server stays. One not added by kind: refused, `galaxia machines remove` named |
+| `jobs` | each job running or ended in the last ten minutes |
+| `details` | what is known of each machine listed (its Python and host name from its link where nothing was made) and of each made and listed no more (an add cut off) |
+
+What it made is kept in `<home>/machines_made.json` (0600): each machine's kind, reach and transport, Galaxia's folder
+there and whether adding made it, what its Python said, its container (name, host, the host's transport, image, label)
+and the folder copied. A container is labelled `galaxia.machine=<name>`. The Sandboxes app's sandboxes.json is carried
+over once, as the service starts on a home with none of its own (its containers known by their `galaxia.sandboxes`
+label); its executor windows are not (they are the platform's, and 25.2 gives each agent its own). `galaxia machines
+add NAME REACH...` is as it was: a machine listed with no job (no Python checked, nothing made, so Settings says to take
+it off with `galaxia machines remove`). Jobs are the service's, in its memory: a restart of the service ends one under
+way (what it made by then is kept, and Remove takes it away).
+
+**The platform passes them through** (beb49acc): the system tier's `machines.create`, `delete`, `jobs`, `answer`,
+`details`, answered by the machines part as calls of the service. **They need `manage_apps`, not `machines`**: a system
+call needs a system capability (galaxia_interface's `check`), and `machines` is the public tier's (1.6); `manage_apps`
+is the installer's, which `apps.place` -- copying an app onto a machine -- needs already. So the public contract is
+unchanged and the protocol stays 1.6. The part reads its list again when a machine's last state says it was removed
+(a job's remove is told only by `watch`), dropping its supervisor's client and forwards; the service's refusals keep
+their kinds (refused 403, invalid 400, not_found 404). The conformance recordings of the page's hello and of every
+call's arguments gained the five calls.
+
+**Settings -> Machines** (0ae1ebbd; apps/settings/panel/src/machines/, `ag://settings/machines`): beside General and
+Apps. The machines, This Mac first: each its kind in words, connected or unreachable and since when (why, where it is
+unreachable), its Python and host name, its image, the folder copied, Galaxia's folder there. Add: the four kinds as
+cards (a server, a gcloud VM, a container -- on This Mac or a connected machine that is not a container -- any command),
+the name and the kind's fields, a folder of this Mac to copy, and under More where to copy it and Galaxia's folder
+there. Remove on a machine Galaxia made, asked first saying what goes with it ("Its container is deleted", or that
+the copy stays); others say `galaxia machines remove NAME`. A job's steps are shown as it runs -- the page reads again
+each second while one runs -- and what it asks is answered there: Copy into it, Another folder (a full path there),
+Don't copy. Settings' manifest asks `machines` too (machines.list; `galaxia = "1.6"`). The plan's "the agents running
+there" waits for 25.2 (an executor per agent).
+
+**The Sandboxes app is retired** (fa61dc68): apps/sandboxes, its tests (test_app_sandboxes.py, e2e/sandboxes.spec.ts),
+its parts, its workspace package and lockfile entry, its README line and its place in the screen's own apps' lists. Its
+task menu's "Run commands on a machine..." goes with it (25.3's hover card and 25.4's section do that); the platform's
+task menu point and a command's `{link}` answer (a34e7f54) stay, Beacon's task command still on them.
+
+**Tests**: tests/test_machines_kinds.py (each kind's reach and transport; a container's life with Docker faked;
+nothing removed that was not made; the folder-there question; the copy through a real tar; Python probed for real; the
+carry-over; and the whole through the service over its socket, a local Python the other machine: added by the command
+kind with a folder copied in, connected, removed with Galaxia's folder there, the copy left); the platform's
+machines.test.ts (the five passed through, the refusals' kinds, a job's removal dropped from the list); Settings'
+vitest (its rules, its rows, the form's arguments, a refusal, a removal asked first, a job's question answered); and
+e2e/settings-machines.spec.ts in Chromium, the machines calls played by the test.
+
+**Live check** (a scratch home here, the page in Chrome): a machine added by the command kind (this Mac's Python, its
+Galaxia folder `~/.galaxia-m25cmd`) with a git folder copied to a folder that was there already -- asked, answered with
+another folder -- in 3.2 s (Python 3.13 checked, 4 files of git's, the ignored one left out, connected); removed in 1.3
+s (unlisted, Galaxia stopped there and its folder deleted, the copy left, the page's list without it). **Not run on the
+GCP VM**: gcloud's credentials had expired (`gcloud auth login` needed, which cannot prompt here), so the gcloud kind
+and a container on the VM are checked by the unit tests (commands faked) and by step 23.6's live check of the same
+code; Docker does not answer on this Mac.
+
+**Going live**: the platform's machines client says 1.1, which a machines service of 1.0 refuses -- no machine but This
+Mac reachable until the service runs the new code. The service is started again with it by a full restart (`galaxia
+restart` restarts the web server and the other services it names, not the machines service), or by ending its process
+(the supervisor starts it again: `restart: always`); what runs on the machines runs on meanwhile.
 
 #### Step 26: subagents are actors, the plan
 
