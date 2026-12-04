@@ -12,14 +12,16 @@ import {
   test,
 } from "./galaxia/test";
 import { CLAUDE, GATHERER, openActor } from "./galaxia/home";
+import { sidebar, sidebarPopupPage } from "./galaxia/sidebar";
 
 async function openNotepad(
   page: Page,
 ): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
-  const row = page.locator("#agents .gatherer-row").first();
+  // the list is the Sidebar's (its frame in the screen's side slot), a row's menu a popup of its own
+  const row = sidebar(page).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  await page
+  await sidebarPopupPage(page)
     .locator(".row-menu[role=menu]")
     .getByText("Notepad", { exact: true })
     .click();
@@ -116,7 +118,9 @@ test("the keyboard asked for by its script: the page gives the panel's frame the
 }) => {
   await openActor(page, CLAUDE);
   const { pane, panel } = await openNotepad(page);
-  await page.locator("#agents").click({ position: { x: 5, y: 5 } }); // the keys the page's, not the panel's
+  await sidebar(page)
+    .locator("#agents")
+    .click({ position: { x: 5, y: 5 } }); // the keys the page's, not the panel's
   expect(
     await pane.locator("iframe").evaluate((f) => document.activeElement === f),
   ).toBe(false);
