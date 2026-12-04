@@ -7,7 +7,7 @@
 // driven by it alone, and shown only over its own panels; a browser's own keys on them are that app's to do. No app is
 // named here: any app asking `native_view` is served alike. This app opens no debugging port: Google refuses a sign-in
 // in a browser that has one (frontend/desktop/DESIGN.md, "Rules the app keeps").
-import { dialog, Menu, session, WebContentsView, type BaseWindow, type IpcMainEvent, type WebContents } from "electron";
+import { dialog, Menu, session, WebContentsView, type BaseWindow, type DownloadItem, type IpcMainEvent, type WebContents } from "electron";
 import { editItems, spellingItems, tidy } from "./menu.ts";
 import { browserKey, keepsKeys, zoomStep } from "./keys.ts";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -37,6 +37,8 @@ const RESTILL_WAIT = 100;
 // ms after the window comes in front before a page that took the keys meanwhile is decided on (`keysHome`): the click
 // that brought it, if on that page, told by then
 const STRAY_WAIT = 50;
+// ms between two words to the platform of how far a download has got (Electron says so many times a second)
+const DOWNLOAD_SAID = 250;
 
 export type Stage = { x: number; y: number; w: number; h: number; key?: string; target: string; covered?: boolean; app?: string };
 export type Size = { width: number; height: number };
@@ -140,7 +142,7 @@ export class Pages {
     findBar?: (id: string, app: string) => void;
     dialog?: (id: string, d: Dialog) => void;
     download?: (app: string, begun: Record<string, string>) => void;
-    downloaded?: (app: string, done: Record<string, string>) => void;
+    downloaded?: (app: string, moved: Record<string, string | number | boolean>) => void;
   } = {};
   /** The user's press on a page (or on the shield over a held one), told to the platform: its page never hears it. */
   onPress: (() => void) | null = null;
@@ -154,6 +156,7 @@ export class Pages {
   private lastSize: Size | null = null; // the last pane's a page was shown in: a new page's, if ag gives none
   private static current: Pages | null = null; // the pages the profiles' downloads and permission asks are for
   private static served = new Set<string>(); // the apps whose profile is set up (`serve`)
+  private static downloading = new Map<string, { app: string; item: DownloadItem }>(); // under way, by guid (`cancelDownload`)
   private drawing = new Map<string, () => void>(); // a pane's still picture sent, until the platform has drawn it
 
   constructor(
@@ -167,7 +170,9 @@ export class Pages {
   }
 
   /** An app's pages' profile's downloads, into the home's downloads folder, told to the app as Chrome tells them (so
-   * the platform lists them, as for its own Chrome); and sites' permission asks, put to the user. Once per app. */
+   * the platform lists them, as for its own Chrome): begun, how far each has got (at most every DOWNLOAD_SAID ms), and
+   * its end -- one cut off ("interrupted") told as canceled with `interrupted`, Chrome having no word for it; and sites'
+   * permission asks, put to the user. Once per app. */
   private static serve(app: string): void {
     if (Pages.served.has(app)) return;
     Pages.served.add(app);
@@ -179,10 +184,22 @@ export class Pages {
       mkdirSync(folder, { recursive: true });
       const guid = randomUUID(), file = freshPath(folder, item.getFilename());
       item.setSavePath(file);
+      Pages.downloading.set(guid, { app, item });
       pages.hooks.download?.(app, { guid, url: item.getURL(), suggestedFilename: path.basename(file), frameId: pages.idOf(wc) ?? "" });
-      item.once("done", (_e, state) =>
-        pages.hooks.downloaded?.(app, { guid, state: state === "completed" ? "completed" : "canceled", filePath: file }),
-      );
+      let said = 0;
+      item.on("updated", (_e, state) => {
+        const now = Date.now();
+        if (state !== "progressing" || now - said < DOWNLOAD_SAID) return;
+        said = now;
+        Pages.current?.hooks.downloaded?.(app, { guid, state: "inProgress", receivedBytes: item.getReceivedBytes(), totalBytes: item.getTotalBytes() });
+      });
+      item.once("done", (_e, state) => {
+        Pages.downloading.delete(guid);
+        Pages.current?.hooks.downloaded?.(app, {
+          guid, state: state === "completed" ? "completed" : "canceled", filePath: file, receivedBytes: item.getReceivedBytes(),
+          totalBytes: item.getTotalBytes(), ...(state === "interrupted" ? { interrupted: true } : {}),
+        });
+      });
     });
     profile.setPermissionCheckHandler((_wc, permission, origin) => GRANTED.has(permission) || Pages.current?.kept(origin, permission) === true);
     profile.setPermissionRequestHandler((wc, permission, callback, details) => {
@@ -191,6 +208,14 @@ export class Pages {
       if (!ASKED[permission]) return callback(false);
       void pages.ask(wc, permission, details).then(callback);
     });
+  }
+
+  /** Download `guid` of `app`'s pages, under way, canceled (Chrome's Browser.cancelDownload): whether there was one. */
+  static cancelDownload(app: string, guid: string): boolean {
+    const d = Pages.downloading.get(guid);
+    if (!d || d.app !== app) return false;
+    d.item.cancel();
+    return true;
   }
 
   private remembered(): Record<string, boolean> {
@@ -909,6 +934,8 @@ export class Link {
           case "App.find":
             if (!mine(String(p.targetId))) return fail("No target with given id found");
             return answer({ result: await this.pages.find(String(p.targetId), String(p.q || ""), !!p.back, !!p.again) });
+          case "Browser.cancelDownload":
+            return Pages.cancelDownload(app, String(p.guid ?? "")) ? answer({ result: {} }) : fail("No download with given guid");
           case "Browser.getVersion":
             return answer({
               result: { protocolVersion: "1.3", product: `Chrome/${process.versions.chrome}`, revision: "", userAgent: "", jsVersion: process.versions.v8 },
