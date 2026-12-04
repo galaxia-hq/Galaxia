@@ -361,6 +361,18 @@ def available(environ: Optional[Dict[str, str]] = None) -> List[str]:
     return found
 
 
+def start_harness(environ: Optional[Dict[str, str]] = None) -> HarnessName:
+    """The harness a new session starts on where its start names none (step 25): the home's `[start] harness` where it
+    runs here (`available`), else Claude Code (DEFAULT_HARNESS) where it runs, else the first that runs; none runs:
+    DEFAULT_HARNESS."""
+    runs = available(environ)
+    chosen = home_settings.start_harness(home.HOME)
+    for name in (chosen, DEFAULT_HARNESS, *runs):
+        if name and name in runs:
+            return HarnessName(name)
+    return DEFAULT_HARNESS
+
+
 def chat_mode() -> str:
     """What a message opens for a session with no terminal open, of CHAT_MODES: the home's config.toml's
     `[agents] chat`; "terminal" when it says none (or none of them), or cannot be read -- and always

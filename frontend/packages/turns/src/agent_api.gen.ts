@@ -1,4 +1,4 @@
-// agent_api 10.2's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.3's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -120,7 +120,9 @@ export interface Harness {
   name: string;
   /** what the user calls it */
   label: string;
-  /** the one an agent starts on when its StartSpec names none ("") */
+  /** the one an agent starts on when its StartSpec names none (""): the home's [start] harness where it runs here, else
+   * Claude Code where it runs, else the first that runs (10.3)
+   */
   default: boolean;
   /** it runs in a terminal here, its own screen */
   terminal: boolean;
@@ -190,7 +192,7 @@ export interface Contributions {
 export interface StartSpec {
   group: string;
   cwd: string;
-  /** the default one, Claude Code, where a start names none (Harness's `default`) */
+  /** "": the home's default (Harness's `default`: [start] harness, 10.3); none given, Claude Code */
   harness: HarnessName;
   model: string | null;
   name: string | null;
@@ -206,10 +208,16 @@ export interface StartSpec {
   contributions: Contributions | null;
 }
 
-/** What `start` answers: the new agent, and the version it appears at. */
+/** What `start` answers: the new agent, the version it appears at, and whether its harness can give its machine tools to
+ * an executor.
+ */
 export interface Started {
   agent: AgentId;
   v: Version;
+  /** (10.3) its harness has a machine part (DESIGN.md, step 23: Claude Code, Codex): its commands and edits can run in
+   * an executor, which the platform opens for it as it starts (step 25)
+   */
+  machine: boolean;
 }
 
 /** What `send` answers: the version the message appears at, and whether it waits for the agent's turn to end. */
@@ -1340,9 +1348,13 @@ export interface PollersSettings {
   available: string[];
 }
 
-/** ag's [cli]: the group it runs in, and each harness's entry (its plain values). */
+/** ag's [cli]: the group it runs in, the harness a new agent starts on, and each harness's entry (its plain values). */
 export interface CliSettings {
   gatherer: string;
+  /** (10.3) [start] harness as written: the harness a new agent starts on where it names none ("": none set, Claude Code
+   * where it runs)
+   */
+  harness: string;
   harnesses: Record<string, Record<string, unknown>>;
 }
 
@@ -1377,12 +1389,16 @@ export interface Models {
 }
 
 /** What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal, the
- * harnesses it can run on.
+ * harnesses it can run on, and the one it starts on by default.
  */
 export interface StartOptions {
   permission_modes: string[];
   terminals: boolean;
   harnesses: string[];
+  /** (10.3) the harness a new agent starts on where it names none: [start] harness where it runs here, else Claude Code
+   * where it runs, else the first that runs; "": none runs
+   */
+  start_harness: string;
 }
 
 /** what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the policy's

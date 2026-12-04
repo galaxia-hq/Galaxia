@@ -1,11 +1,11 @@
-// agent_api 10.2's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.3's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.2";
+export const VERSION = "10.3";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -124,7 +124,9 @@ export interface Harness {
 	name: string;
 	/** what the user calls it */
 	label: string;
-	/** the one an agent starts on when its StartSpec names none ("") */
+	/** the one an agent starts on when its StartSpec names none (""): the home's [start] harness where it runs here, else
+	 * Claude Code where it runs, else the first that runs (10.3)
+	 */
 	default: boolean;
 	/** it runs in a terminal here, its own screen */
 	terminal: boolean;
@@ -194,7 +196,7 @@ export interface Contributions {
 export interface StartSpec {
 	group: string;
 	cwd: string;
-	/** the default one, Claude Code, where a start names none (Harness's `default`) */
+	/** "": the home's default (Harness's `default`: [start] harness, 10.3); none given, Claude Code */
 	harness: HarnessName;
 	model: string | null;
 	name: string | null;
@@ -210,10 +212,16 @@ export interface StartSpec {
 	contributions: Contributions | null;
 }
 
-/** What `start` answers: the new agent, and the version it appears at. */
+/** What `start` answers: the new agent, the version it appears at, and whether its harness can give its machine tools to
+ * an executor.
+ */
 export interface Started {
 	agent: AgentId;
 	v: Version;
+	/** (10.3) its harness has a machine part (DESIGN.md, step 23: Claude Code, Codex): its commands and edits can run in an
+	 * executor, which the platform opens for it as it starts (step 25)
+	 */
+	machine: boolean;
 }
 
 /** What `send` answers: the version the message appears at, and whether it waits for the agent's turn to end. */
@@ -1344,9 +1352,13 @@ export interface PollersSettings {
 	available: string[];
 }
 
-/** ag's [cli]: the group it runs in, and each harness's entry (its plain values). */
+/** ag's [cli]: the group it runs in, the harness a new agent starts on, and each harness's entry (its plain values). */
 export interface CliSettings {
 	gatherer: string;
+	/** (10.3) [start] harness as written: the harness a new agent starts on where it names none ("": none set, Claude Code
+	 * where it runs)
+	 */
+	harness: string;
 	harnesses: Record<string, Record<string, unknown>>;
 }
 
@@ -1381,12 +1393,16 @@ export interface Models {
 }
 
 /** What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal, the
- * harnesses it can run on.
+ * harnesses it can run on, and the one it starts on by default.
  */
 export interface StartOptions {
 	permission_modes: string[];
 	terminals: boolean;
 	harnesses: string[];
+	/** (10.3) the harness a new agent starts on where it names none: [start] harness where it runs here, else Claude Code
+	 * where it runs, else the first that runs; "": none runs
+	 */
+	start_harness: string;
 }
 
 /** what the group's policy says came of what it was asked (a build of an agent's history): a JSON object of the policy's
@@ -2041,6 +2057,7 @@ export interface SetDefaultsArgs {
 	policy?: string | null;
 	pollers?: string[] | null;
 	gatherer?: string | null;
+	harness?: string | null;
 }
 
 /** save_config's arguments. */
@@ -2623,9 +2640,10 @@ export class AgentApiClient {
 		return this.rpc.call("set_model", args, options) as Promise<ModelSet>;
 	}
 
-	/** What a new group gets -- its policy, its pollers -- and the group ag files a harness it starts into when none is
-	 * named, each given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings now.
-	 * Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read.
+	/** What a new group gets -- its policy, its pollers -- the group ag files a harness it starts into when none is named,
+	 * and the harness a new agent starts on (`harness`, one of the harnesses Galaxia has; "": none set), each given set in
+	 * ag's settings as they were read (`version`, as `config` answers it): ag's settings now. Invalid: one ag does not
+	 * take. Refused: no settings yet, or they changed since they were read.
 	 */
 	set_defaults(args: SetDefaultsArgs, options: CallOptions = {}): Promise<Config> {
 		return this.rpc.call("set_defaults", args, options) as Promise<Config>;

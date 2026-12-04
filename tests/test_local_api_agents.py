@@ -61,6 +61,16 @@ class StartTest(AgentsBase):
                          ["g", self.work, harnesses.DEFAULT, "plan", "sonnet", None])
         self.assertEqual(got.v, self.hub.version)
 
+    def test_one_naming_none_runs_on_the_home_s_harness_and_says_whether_an_executor_can_run_its_tools(self):
+        """Step 25: "" is the home's harness (the runtime's `start_harness`: [start] harness where it runs); `machine`,
+        whether the harness has a machine part -- Claude Code and Codex have one, Antigravity none -- so the platform
+        opens the agent's own executor."""
+        with unittest.mock.patch.object(sessions, "start_harness", return_value=HarnessName("codex")):
+            got = self.api.start(StartSpec(group="g", cwd=self.work, harness=""))
+        self.assertEqual((self.api.session(got.agent)["harness"], got.machine), ("codex", True))
+        for harness, machine in (("claude", True), ("antigravity", False)):
+            self.assertEqual(self.api.start(StartSpec(group="g", cwd=self.work, harness=harness)).machine, machine)
+
     def test_today_s_refusals_are_refused(self):
         with self.assertRaisesRegex(Refused, "a gatherer name can only contain"):
             self.made(group="a b")
@@ -236,6 +246,21 @@ class QueriesTest(AgentsBase):
         self.assertEqual((got[1].label, got[1].default), (harnesses.get("codex").label, False))
         with unittest.mock.patch.object(sessions, "available", return_value=[]):
             self.assertEqual(self.api.harnesses(), [])
+
+    def test_the_default_is_the_home_s_start_harness_where_it_runs(self):
+        """Step 25: [start] harness where it runs here, else Claude Code where it runs, else the first that runs -- what
+        `harnesses` puts first and `start_options` says."""
+        cases = (("codex", ["claude", "codex"], "codex"), ("", ["claude", "codex"], "claude"),
+                 ("codex", ["claude"], "claude"), ("", ["codex", "pi"], "codex"), ("nope", ["pi"], "pi"))
+        for chosen, runs, default in cases:
+            with unittest.mock.patch.object(sessions, "available", return_value=runs), \
+                    unittest.mock.patch.object(sessions.home_settings, "start_harness", return_value=chosen):
+                self.assertEqual(sessions.start_harness(), default, (chosen, runs))
+                self.assertEqual([(h.name, h.default) for h in self.api.harnesses()][0], (default, True))
+                self.assertEqual(self.api.start_options()["start_harness"], default)
+        with unittest.mock.patch.object(sessions, "available", return_value=[]):
+            self.assertEqual((sessions.start_harness(), self.api.start_options()["start_harness"]),
+                             (harnesses.DEFAULT, ""))
 
     def test_sessions_and_one_session_as_the_table_has_them(self):
         older, newer = self.made(), self.made()

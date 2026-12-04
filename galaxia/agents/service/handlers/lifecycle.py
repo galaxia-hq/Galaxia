@@ -74,11 +74,12 @@ class LifecycleCalls:
                                if agent.get("turn_over") and agent.get("status") not in (status_words.ASKING, status_words.RUNNING))
 
     def start_options(self) -> Dict[str, Any]:
-        """What a new agent can start with: permission modes, whether a terminal can be opened, the harnesses
-        (execution's)."""
+        """What a new agent can start with: permission modes, whether a terminal can be opened, the harnesses, and the
+        one it starts on where it names none (execution's; step 25)."""
         runtime = self.parts.runtime
+        runs = runtime.available()
         return {"permission_modes": list(runtime.PERMISSION_MODES), "terminals": runtime.TERMINALS,
-                "harnesses": runtime.available()}
+                "harnesses": runs, "start_harness": runtime.start_harness() if runs else ""}
 
     def snapshot(self) -> Optional[Dict[str, Any]]:
         """The agents' part of a page with no server (knowledge's home.py `snapshot`), of the agents the runtime's

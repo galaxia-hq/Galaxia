@@ -3,8 +3,9 @@ HarnessSection), and the file whole as AgentAPI's `config` shows it and its writ
 settings read in one place; 3.11). Read from the file by files.py alone; standard library and the model only.
 
 Each reader reads the file anew at each call, as it always has, so a change applies without a restart: an agent's
-start (`agents`: its folder trusted; what a message opens), the harnesses a start offers (`listed`), a launch's
-harness (`harness_sections`), `ag`'s own run (`cli`), AgentAPI's `config`.
+start (`agents`: its folder trusted; what a message opens), the harnesses a start offers (`listed`) and the one it
+starts on by default (`start_harness`), a launch's harness (`harness_sections`), `ag`'s own run (`cli`), AgentAPI's
+`config`.
 
 Named as step 21's home move will name the sections, read from today's keys here (KEYS).
 
@@ -15,13 +16,15 @@ Named as step 21's home move will name the sections, read from today's keys here
     listed(home, names)          of `names`, the harnesses whose section there is, {name: HarnessSection} -- every one,
                                  its section empty, where there is no file or no [cli]; None where it cannot be read or
                                  is not TOML (none runs)
+    start_harness(home)          [start] harness as written (step 25): the harness a new agent starts on where its start
+                                 names none -- "" where none is set, or the file cannot be read or is not TOML
     cli(path)                    `ag`'s: [cli] and its harnesses, (StartSettings, {name: HarnessSection}) -- none where
                                  there is no file; ConfigError where it is not TOML, or not shaped as they must be (a
                                  detach_key not one of DETACH_KEYS among them)
     cli_written(path)            whether the file has a [cli] (`ag` adds one where it has none)
     view(path, env)              the file as AgentAPI's `config` answers it: its text, `version`, why it does not parse,
                                  what it says
-    set_defaults(path, version, policy, pollers, group), save(path, text, version)   AgentAPI's writes
+    set_defaults(path, version, policy, pollers, group, harness), save(path, text, version)   AgentAPI's writes
 """
 
 import hashlib
@@ -95,6 +98,15 @@ def listed(home: str, names: Sequence[str]) -> Optional[Dict[str, HarnessSection
     return out
 
 
+def start_harness(home: str) -> str:
+    try:
+        cfg = files.load(files.config_file(home))
+    except (OSError, ValueError):
+        return ""
+    value: Any = _table(cfg, "start").get("harness")
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _read(path: str) -> Dict[str, Any]:
     """The file parsed; {} where there is none; ConfigError where it is not TOML."""
     if not files.exists(path):
@@ -137,7 +149,11 @@ def cli(path: str) -> Tuple[StartSettings, Dict[str, HarnessSection]]:
     if key not in DETACH_KEYS:
         raise ConfigError(f"{path}: [start] detach_key = {json.dumps(key, default=str)}: one of "
                           + " or ".join(json.dumps(k) for k in DETACH_KEYS))
-    start = StartSettings(table["group"], key) if "group" in table else StartSettings(detach_key=key)
+    harness: Any = table.get("harness", "")
+    if not isinstance(harness, str):
+        raise ConfigError(f"{path}: [start] harness = {json.dumps(harness, default=str)}: a harness's name")
+    start = StartSettings(table["group"], key, harness.strip()) if "group" in table \
+        else StartSettings(detach_key=key, harness=harness.strip())
     return start, {name: HarnessSection(name, dict(entry)) for name, entry in cast(Dict[str, Dict[str, Any]], harnesses).items()}
 
 
@@ -178,7 +194,9 @@ def view(path: str, env: Dict[str, str], sources: Sequence[str] = ()) -> Dict[st
     out["pollers"] = {"default": [str(p) for p in cast(List[Any], on)] if isinstance(on, list) else [],
                       "available": sorted(sources)}
     start_ = _table(cfg, "start")
+    harness: Any = start_.get("harness")
     out["cli"] = {"gatherer": str(start_.get("group") or ""),
+                  "harness": harness.strip() if isinstance(harness, str) else "",
                   "harnesses": {name: {k: v for k, v in cast(Dict[str, Any], entry).items()
                                        if isinstance(v, (str, int, float, bool, list))}
                                 for name, entry in _table(cfg, "harnesses").items() if isinstance(entry, dict)}}
@@ -196,9 +214,11 @@ def _write(path: str, source: str, at: str) -> None:
 
 
 def set_defaults(path: str, at: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
-                 group: Optional[str] = None, sources: Optional[Sequence[str]] = None) -> None:
-    """[context] policy, [groups] context_sources, [start] group: each given set, the rest of the file kept. A context
-    source not among `sources` (those there are; None: not checked) is refused, as an unknown poller was."""
+                 group: Optional[str] = None, sources: Optional[Sequence[str]] = None, harness: Optional[str] = None,
+                 harnesses: Optional[Sequence[str]] = None) -> None:
+    """[context] policy, [groups] context_sources, [start] group and harness: each given set, the rest of the file
+    kept. A context source not among `sources` (those there are; None: not checked) is refused, as an unknown poller
+    was; a harness not among `harnesses` (those Galaxia has; None: not checked) too -- "" sets none."""
     source = files.text(path)
     if source is None:
         raise ConfigError("there is no config.toml yet. Set the model first, or start Galaxia once.")
@@ -219,6 +239,11 @@ def set_defaults(path: str, at: str, policy: Optional[str] = None, pollers: Opti
         if group != "." and not GROUP_NAME.fullmatch(group):
             raise BadSetting("a gatherer name can only contain letters, digits, '.', '_' and '-' (or \".\" for one per session)")
         source = set_key(source, "start", "group", group)
+    if harness is not None:
+        harness = harness.strip()
+        if harness and harnesses is not None and harness not in harnesses:
+            raise BadSetting(f"no harness {harness!r}: one of {', '.join(harnesses) or 'none'}")
+        source = set_key(source, "start", "harness", harness)
     _write(path, source, at)
 
 

@@ -49,13 +49,14 @@ class SettingsCalls:
         return ModelSet(v=self._version(), said=said)
 
     def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
-                     gatherer: Optional[str] = None) -> Dict[str, Any]:
+                     gatherer: Optional[str] = None, harness: Optional[str] = None) -> Dict[str, Any]:
         """(`gatherer`: AgentAPI's name for the group, its wire's until a protocol renames it.) What a new group gets -- [context] policy, [groups] context_sources -- and [cli] group, each given set in
         config.toml as it was read (`version`), the rest of the file kept: config.toml as `config` answers it. Invalid:
         a policy or poller it does not have, a group's name ag would not take. Refused: there is no config.toml yet,
-        or it changed since it was read."""
+        or it changed since it was read. `harness` (step 25): [start] harness, the harness a new agent starts on where
+        its start names none -- one of those Galaxia has, "" none set."""
         with _config_errors():
-            return self.parts.runtime.set_defaults(version, policy, pollers, gatherer)
+            return self.parts.runtime.set_defaults(version, policy, pollers, gatherer, harness)
 
     def save_config(self, text: str, version: str) -> Dict[str, Any]:
         """config.toml replaced by `text`, as the reader edited the one they read (`version`): as `config` answers it.

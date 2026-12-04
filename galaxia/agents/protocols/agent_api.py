@@ -1,4 +1,4 @@
-"""agent_api 10.2's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.3's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.2"
+VERSION = "10.3"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -313,7 +313,8 @@ class Harness(Base):
     label: str
     """what the user calls it"""
     default: bool = False
-    """the one an agent starts on when its StartSpec names none ("")"""
+    """the one an agent starts on when its StartSpec names none (""): the home's [start] harness where it runs here,
+    else Claude Code where it runs, else the first that runs (10.3)"""
     terminal: bool = True
     """it runs in a terminal here, its own screen"""
     headless: bool = False
@@ -383,7 +384,7 @@ class StartSpec(Base):
     group: str
     cwd: str
     harness: HarnessName = "claude"
-    """the default one, Claude Code, where a start names none (Harness's `default`)"""
+    """"": the home's default (Harness's `default`: [start] harness, 10.3); none given, Claude Code"""
     model: Optional[str] = None
     name: Optional[str] = None
     permission_mode: str = "auto"
@@ -399,9 +400,13 @@ class StartSpec(Base):
 
 @dataclass
 class Started(Base):
-    """What `start` answers: the new agent, and the version it appears at."""
+    """What `start` answers: the new agent, the version it appears at, and whether its harness can give its machine
+    tools to an executor."""
     agent: AgentId
     v: Version
+    machine: bool = False
+    """(10.3) its harness has a machine part (DESIGN.md, step 23: Claude Code, Codex): its commands and edits can run in
+    an executor, which the platform opens for it as it starts (step 25)"""
 
 
 @dataclass
@@ -1365,8 +1370,12 @@ class PollersSettings(TypedDict):
 
 
 class CliSettings(TypedDict):
-    """ag's [cli]: the group it runs in, and each harness's entry (its plain values)."""
+    """ag's [cli]: the group it runs in, the harness a new agent starts on, and each harness's entry (its plain values).
+    """
     gatherer: str
+    harness: str
+    """(10.3) [start] harness as written: the harness a new agent starts on where it names none ("": none set, Claude
+    Code where it runs)"""
     harnesses: Dict[str, Dict[str, Any]]
 
 
@@ -1401,10 +1410,13 @@ class Models(TypedDict):
 
 class StartOptions(TypedDict):
     """What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal,
-    the harnesses it can run on."""
+    the harnesses it can run on, and the one it starts on by default."""
     permission_modes: List[str]
     terminals: bool
     harnesses: List[str]
+    start_harness: str
+    """(10.3) the harness a new agent starts on where it names none: [start] harness where it runs here, else Claude
+    Code where it runs, else the first that runs; "": none runs"""
 
 
 class JobNow(TypedDict):
@@ -1972,10 +1984,11 @@ class Handlers(Protocol):
         ...
 
     def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[Sequence[str]] = None,
-                     gatherer: Optional[str] = None) -> Config:
-        """What a new group gets -- its policy, its pollers -- and the group ag files a harness it starts into when none
-        is named, each given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings
-        now. Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read."""
+                     gatherer: Optional[str] = None, harness: Optional[str] = None) -> Config:
+        """What a new group gets -- its policy, its pollers -- the group ag files a harness it starts into when none is
+        named, and the harness a new agent starts on (`harness`, one of the harnesses Galaxia has; "": none set), each
+        given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings now. Invalid:
+        one ag does not take. Refused: no settings yet, or they changed since they were read."""
         ...
 
     def save_config(self, text: str, version: str) -> Config:
@@ -2604,11 +2617,13 @@ class Client:
                                                           timeout=timeout))
 
     def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[Sequence[str]] = None,
-                     gatherer: Optional[str] = None, timeout: Optional[float] = None) -> Config:
-        """What a new group gets -- its policy, its pollers -- and the group ag files a harness it starts into when none
-        is named, each given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings
-        now. Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read."""
-        return typed(Config, self.rpc.call("set_defaults", plain({"version": version, "policy": policy, "pollers": pollers, "gatherer": gatherer}),
+                     gatherer: Optional[str] = None, harness: Optional[str] = None, timeout: Optional[float] = None
+                     ) -> Config:
+        """What a new group gets -- its policy, its pollers -- the group ag files a harness it starts into when none is
+        named, and the harness a new agent starts on (`harness`, one of the harnesses Galaxia has; "": none set), each
+        given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings now. Invalid:
+        one ag does not take. Refused: no settings yet, or they changed since they were read."""
+        return typed(Config, self.rpc.call("set_defaults", plain({"version": version, "policy": policy, "pollers": pollers, "gatherer": gatherer, "harness": harness}),
                                                            timeout=timeout))
 
     def save_config(self, text: str, version: str, *, timeout: Optional[float] = None) -> Config:

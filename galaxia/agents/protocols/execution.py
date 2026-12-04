@@ -157,6 +157,11 @@ class Runtime(Protocol):
         """The harnesses a new agent can run on here: listed in the home's settings, its command on the PATH."""
         ...
 
+    def start_harness(self, environ: Optional[Dict[str, str]] = None) -> HarnessName:
+        """The harness a new agent starts on where its start names none: [start] harness where it runs here, else
+        Claude Code where it runs, else the first that runs."""
+        ...
+
     def models(self, harness: HarnessName) -> Dict[str, Any]:
         """The models a new agent of `harness` can run on: {models, default}."""
         ...
@@ -221,8 +226,8 @@ class Runtime(Protocol):
         ...
 
     def set_defaults(self, version: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
-                     group: Optional[GroupId] = None) -> Dict[str, Any]:
-        """A new group's defaults set (or `group`'s own)."""
+                     group: Optional[GroupId] = None, harness: Optional[str] = None) -> Dict[str, Any]:
+        """A new group's defaults set (or `group`'s own), and the harness a new agent starts on."""
         ...
 
     def set_model(self, model: str, api_base: Optional[str] = None, key_env: Optional[str] = None) -> str:

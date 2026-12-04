@@ -107,6 +107,22 @@ class WriteTest(CallsBase):
         with self.assertRaisesRegex(Refused, "changed since it was loaded"):
             self.api.set_defaults(before["version"], gatherer="other")
 
+    def test_the_harness_a_new_agent_starts_on_is_set_in_start(self):
+        """Step 25: [start] harness, one of the harnesses Galaxia has ("" none), shown as `cli`'s `harness`; read by the
+        settings as written."""
+        from galaxia.agents.settings import agents as home_settings
+        self.api.set_model("claude-code/haiku")
+        self.assertEqual(self.api.config()["cli"]["harness"], "")
+        got = self.api.set_defaults(self.api.config()["version"], harness="codex")
+        self.assertEqual(got["cli"]["harness"], "codex")
+        self.assertIn('harness = "codex"', got["text"])
+        self.assertEqual(home_settings.start_harness(self.home), "codex")
+        self.assertEqual(home_settings.cli(config.path())[0].harness, "codex")
+        with self.assertRaisesRegex(Invalid, "no harness 'nope'"):
+            self.api.set_defaults(got["version"], harness="nope")
+        got = self.api.set_defaults(got["version"], harness="")
+        self.assertEqual((got["cli"]["harness"], home_settings.start_harness(self.home)), ("", ""))
+
     def test_the_file_is_saved_as_edited(self):
         self.api.set_model("claude-code/haiku")
         got = self.api.config()

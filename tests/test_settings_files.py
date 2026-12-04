@@ -583,6 +583,8 @@ RENAMED = {
                                        **{n: (n, f, mod, c, {**o}) for n, (n, f, mod, c, o) in v.items()}},
     "ag's group": lambda v: (v[0], v[1], sources_for(v[2]), v[3], v[4]),   # its pollers as its context sources
     "AgentAPI's config": lambda v: {**{k: x for k, x in v.items() if k not in ("text", "version")},
+                                    "cli": {"gatherer": v["cli"]["gatherer"], "harness": "",  # (step 25: [start] harness,
+                                            "harnesses": v["cli"]["harnesses"]},              # none in the old)
                                     "pollers": {"default": sources_for(v["pollers"]["default"]),
                                                 "available": ["file_activity"]},   # the sources there are
                                     "policies": {"default": v["policies"]["default"],

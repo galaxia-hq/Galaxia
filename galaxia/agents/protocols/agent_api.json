@@ -1,7 +1,7 @@
 {
  "interface": "agent_api",
- "version": "10.2",
- "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c; the command refused by one of 9 the same way): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added); `home_agents`' and `snapshot`'s app records gone -- which group each app instance sits in, and its notifications, the platform's own to read. 10.1 (step 23): Contributions' `executor` -- where an agent's machine tools go: its executor app's tools, reached through one of its tool servers (none: its harness runs its own). 10.2: AgentNow's and StateWords' `as_of` -- the newest row of the agent's events its state has stepped, so a reader of its events (Chat's view) puts the status beside the events it came of, not ahead of or behind them.",
+ "version": "10.3",
+ "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c; the command refused by one of 9 the same way): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added); `home_agents`' and `snapshot`'s app records gone -- which group each app instance sits in, and its notifications, the platform's own to read. 10.1 (step 23): Contributions' `executor` -- where an agent's machine tools go: its executor app's tools, reached through one of its tool servers (none: its harness runs its own). 10.2: AgentNow's and StateWords' `as_of` -- the newest row of the agent's events its state has stepped, so a reader of its events (Chat's view) puts the status beside the events it came of, not ahead of or behind them. 10.3 (step 25): Started's `machine` -- whether the new agent's harness can give its machine tools to an executor, so the platform opens the agent's own as it starts; the harness a start naming none (\"\") runs on, the home's [start] harness (StartOptions' `start_harness`, Harness's `default`, set_defaults' and CliSettings' `harness`).",
  "groups": {
   "agents": "Agents",
   "actors": "What agents ask of one another",
@@ -430,7 +430,7 @@
      "name": "default",
      "type": "boolean",
      "default": false,
-     "doc": "the one an agent starts on when its StartSpec names none (\"\")"
+     "doc": "the one an agent starts on when its StartSpec names none (\"\"): the home's [start] harness where it runs here, else Claude Code where it runs, else the first that runs (10.3)"
     },
     {
      "name": "terminal",
@@ -584,7 +584,7 @@
      "name": "harness",
      "type": "HarnessName",
      "default": "claude",
-     "doc": "the default one, Claude Code, where a start names none (Harness's `default`)"
+     "doc": "\"\": the home's default (Harness's `default`: [start] harness, 10.3); none given, Claude Code"
     },
     {
      "name": "model",
@@ -641,7 +641,7 @@
    ]
   },
   "Started": {
-   "doc": "What `start` answers: the new agent, and the version it appears at.",
+   "doc": "What `start` answers: the new agent, the version it appears at, and whether its harness can give its machine tools to an executor.",
    "class": true,
    "fields": [
     {
@@ -651,6 +651,12 @@
     {
      "name": "v",
      "type": "Version"
+    },
+    {
+     "name": "machine",
+     "type": "boolean",
+     "default": false,
+     "doc": "(10.3) its harness has a machine part (DESIGN.md, step 23: Claude Code, Codex): its commands and edits can run in an executor, which the platform opens for it as it starts (step 25)"
     }
    ]
   },
@@ -3995,11 +4001,16 @@
    ]
   },
   "CliSettings": {
-   "doc": "ag's [cli]: the group it runs in, and each harness's entry (its plain values).",
+   "doc": "ag's [cli]: the group it runs in, the harness a new agent starts on, and each harness's entry (its plain values).",
    "fields": [
     {
      "name": "gatherer",
      "type": "string"
+    },
+    {
+     "name": "harness",
+     "type": "string",
+     "doc": "(10.3) [start] harness as written: the harness a new agent starts on where it names none (\"\": none set, Claude Code where it runs)"
     },
     {
      "name": "harnesses",
@@ -4091,7 +4102,7 @@
    ]
   },
   "StartOptions": {
-   "doc": "What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal, the harnesses it can run on.",
+   "doc": "What a new agent can start with here (`start_options`): the permission modes, whether it can run in a terminal, the harnesses it can run on, and the one it starts on by default.",
    "fields": [
     {
      "name": "permission_modes",
@@ -4108,6 +4119,11 @@
      "type": {
       "list": "string"
      }
+    },
+    {
+     "name": "start_harness",
+     "type": "string",
+     "doc": "(10.3) the harness a new agent starts on where it names none: [start] harness where it runs here, else Claude Code where it runs, else the first that runs; \"\": none runs"
     }
    ]
   },
@@ -6377,7 +6393,7 @@
   },
   "set_defaults": {
    "group": "settings",
-   "doc": "What a new group gets -- its policy, its pollers -- and the group ag files a harness it starts into when none is named, each given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings now. Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read.",
+   "doc": "What a new group gets -- its policy, its pollers -- the group ag files a harness it starts into when none is named, and the harness a new agent starts on (`harness`, one of the harnesses Galaxia has; \"\": none set), each given set in ag's settings as they were read (`version`, as `config` answers it): ag's settings now. Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read.",
    "params": [
     {
      "name": "version",
@@ -6403,6 +6419,14 @@
     },
     {
      "name": "gatherer",
+     "type": {
+      "optional": "string"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "harness",
      "type": {
       "optional": "string"
      },

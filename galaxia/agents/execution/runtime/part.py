@@ -36,6 +36,7 @@ class Runtimes:
         "HARNESSES": (sessions, "HARNESSES"), "PERMISSION_MODES": (sessions, "PERMISSION_MODES"),
         "TERMINALS": (sessions, "TERMINALS"),
         "stored": (sessions, "stored"), "row": (agents, "get"), "available": (sessions, "available"),
+        "start_harness": (sessions, "start_harness"),
         "models": (sessions, "models"), "has_calls": (sessions, "has_calls"), "new_group": (sessions, "new_group"),
         "agent_env": (sessions, "agent_env"), "tell_name": (sys.modules[__name__], "tell_name"),
         "record": (actions, "record"), "serve_at": (launch, "serve_at"), "build": (builds, "build"),

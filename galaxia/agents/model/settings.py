@@ -12,7 +12,9 @@ KEYS, the one place that maps them):
     StartSettings     [cli] (step 21: [start]): `group`, the group `galaxia <harness>` files a run into when none is
                       named (today's key `gatherer`; "." one per session); `detach_key`, the key that detaches a
                       terminal attached to an agent (`galaxia <harness>`, `galaxia attach`): "ctrl-\\" (DETACH_KEYS'
-                      first, the default) or "none" (no key: closing the terminal detaches)
+                      first, the default) or "none" (no key: closing the terminal detaches); `harness` (step 25), the
+                      harness a new agent starts on where its start names none -- the page's "+ Agent" -- as written
+                      ("": none set, Claude Code where it runs: the runtime's `start_harness`)
     HarnessSection    [harnesses.<name>] (step 21: [harnesses.<name>]): one harness's section as written -- its
                       launcher's options and, for a harness of the user's own, its class -- over which the harness's
                       class's shipped defaults apply (launching.py's `settings`)
@@ -51,9 +53,11 @@ class AgentSettings:
 @dataclass(frozen=True)
 class StartSettings:
     """[cli]'s own settings (module doc). `group` is the value as written (TOML may hold any type there), else
-    DEFAULT_GROUP; `detach_key` one of DETACH_KEYS (the settings module refuses another)."""
+    DEFAULT_GROUP; `detach_key` one of DETACH_KEYS (the settings module refuses another); `harness` as written, "" for
+    none."""
     group: object = DEFAULT_GROUP
     detach_key: str = DEFAULT_DETACH_KEY
+    harness: str = ""
 
 
 @dataclass(frozen=True)

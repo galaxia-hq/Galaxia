@@ -7,6 +7,7 @@ application's Settings page shows and edits them through AgentAPI:
     [context] policy  the policy a new group gets       (`set_defaults`: AgentAPI's `set_defaults`)
     [groups] context_sources   the pollers a new group gets
     [cli] group      the group `ag <harness>` files into when none is named
+    [start] harness  the harness a new agent starts on where its start names none (step 25: Settings' General)
     the rest            the catalog of policies and pollers, and each harness's launcher: shown,
                         and edited as the file itself      (`save_text`: AgentAPI's `save_config`)
 
@@ -66,9 +67,12 @@ def _sources() -> List[str]:
 
 
 def set_defaults(version: str, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
-                 group: Optional[GroupId] = None) -> Dict[str, Any]:
-    """[context] policy, [groups] context_sources, [start] group: each given set, the rest of the file kept."""
-    home_settings.set_defaults(path(), version, policy, pollers, group, _sources())
+                 group: Optional[GroupId] = None, harness: Optional[str] = None) -> Dict[str, Any]:
+    """[context] policy, [groups] context_sources, [start] group and harness (one of the harnesses Galaxia has; "":
+    none set): each given set, the rest of the file kept."""
+    from galaxia.agents.execution import harnesses
+    home_settings.set_defaults(path(), version, policy, pollers, group, _sources(), harness,
+                               list(harnesses.HARNESSES))
     return read()
 
 

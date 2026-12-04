@@ -61,14 +61,16 @@ class AgentsCalls:
 
     def start(self, spec: StartSpec) -> Started:
         """A new session in the platform's table (execution's `create`), on the harness `spec` names (StartSpec's
-        default where its maker named none); its agent starts with its first message. In a group of its own (`alone`), run under `group`
+        default where its maker named none; "": the home's, the runtime's `start_harness`, step 25); its agent starts
+        with its first message -- `machine`, whether its harness can give its machine tools to an executor (it has a
+        machine part), which the platform then opens for it. In a group of its own (`alone`), run under `group`
         (groups.py's `start_alone`). A coordinator agent (role COORDINATOR): a new one in `group`, or on its own run
         under it (`alone`), with no message yet, its harness the first that runs here where `spec` names none
         (coordination's actors.py `start`) -- covering no one until its scope is set (`set_scope`). Of `spec`, today's code
         does not take the message, the name, the driver or the contributions: the platform sends the first message
         itself, and gives every agent its tools (stage 5)."""
         started = self.parts.execution
-        harness = HarnessName(spec.harness)
+        harness = HarnessName(spec.harness or self.parts.runtime.start_harness())
         with _refused():
             if spec.role == COORDINATOR:
                 if self.parts.coordination is None:
@@ -81,7 +83,8 @@ class AgentsCalls:
             else:
                 made = started.create(spec.group, spec.cwd, spec.permission_mode, harness=harness, model=spec.model,
                                       role=spec.role)
-        return Started(agent=made.id, v=self._version())
+        rules = harnesses.get(made.harness)
+        return Started(agent=made.id, v=self._version(), machine=rules is not None and bool(rules.machine_route))
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
              group: Optional[GroupId] = None, cols: int = 120, rows: int = 32,
@@ -177,12 +180,16 @@ class AgentsCalls:
 
     def harnesses(self) -> List[Harness]:
         """Those a new agent can run on here (execution's `available`), as each harness's class knows it: its label,
-        whether it runs in a terminal and headless; the harnesses' DEFAULT first, the one `start` takes for none."""
+        whether it runs in a terminal and headless; the default first -- the one `start` takes for "" (the runtime's
+        `start_harness`: [start] harness, else Claude Code, where each runs; step 25)."""
+        runtime = self.parts.runtime
+        runs = runtime.available()
+        default = runtime.start_harness() if runs else harnesses.DEFAULT
         out: List[Harness] = []
-        for name in sorted(self.parts.runtime.available(), key=lambda n: n != harnesses.DEFAULT):
+        for name in sorted(runs, key=lambda n: n != default):
             h = harnesses.get(HarnessName(name))
             if h is not None:
-                out.append(Harness(name=name, label=h.label or name, default=name == harnesses.DEFAULT,
+                out.append(Harness(name=name, label=h.label or name, default=name == default,
                                    terminal=h.runs_in_terminal, headless=bool(h.headless)))
         return out
 
