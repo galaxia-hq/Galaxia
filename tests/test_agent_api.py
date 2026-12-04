@@ -234,6 +234,22 @@ class DataTest(unittest.TestCase):
         self.assertEqual(named - PRIMITIVES - set(DATA["types"]), set())
         self.assertEqual(set(DATA["types"]) - named, set(), "described, named by nothing")
 
+    def test_each_call_an_agent_makes_says_itself_to_the_model(self):
+        """Step 26: each op an agent may call has `for_agents` -- what a model is told of it as a tool, apart from its
+        developers' `doc` -- naming each parameter but `actor` (the gateway's to fill), and no other op has one."""
+        from galaxia.utils import rpc
+        made = rpc.Interface.load(declared.DATA)
+        for name, op in made.ops.items():
+            with self.subTest(name):
+                if "agent" not in (op.callers or ()):
+                    self.assertEqual(op.for_agents, "")
+                    continue
+                self.assertTrue(op.for_agents.strip())
+                self.assertNotEqual(op.for_agents, op.doc)
+                for p in op.params:
+                    if p.name != "actor":
+                        self.assertIn(f"`{p.name}`", op.for_agents)
+
     def test_each_call_s_group_is_one_the_data_names(self):
         for name, call in DATA["calls"].items():
             self.assertIn(call["group"], DATA["groups"], name)

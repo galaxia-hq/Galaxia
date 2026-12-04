@@ -38,6 +38,9 @@ itself: galaxia/agents/protocols/agent_api.json), whose type expressions it take
                                         left out of the generated clients
           "inline"?: true               answered on its connection's reading thread, as it is read: a handler that
                                         never waits (server.py, "Inline and later")
+          "for_agents"?: "..."         what a model is told of it where it is a tool an agent calls -- what it
+                                        does, when to use it, its parameters, in plain words (the `doc` stays its
+                                        developers'); the generated clients carry none of it
       }},
       "callbacks"?: {"<service>": {"doc", "ops": {"<name>": {...}}}}
                                         what the server asks of its client (calls back, over the client's connection:
@@ -107,6 +110,7 @@ class Op:
     served: bool = True
     group: str = ""
     inline: bool = False
+    for_agents: str = ""        # what a model is told of it, as an agent's tool (module doc)
 
     def param(self, name: str) -> Optional[Param]:
         return next((p for p in self.params if p.name == name), None)
@@ -207,7 +211,8 @@ def _op(name: str, spec: Mapping[str, Any]) -> Op:
     return Op(name, str(spec.get("doc") or ""), params, spec.get("returns", "null"), bool(spec.get("feed")),
               bool(spec.get("tell")), spec.get("ordered", True) is not False, spec.get("key"), spec.get("lane"),
               tuple(spec.get("errors") or ()), tuple(callers) if callers is not None else None,
-              spec.get("served", True) is not False, str(spec.get("group") or ""), bool(spec.get("inline")))
+              spec.get("served", True) is not False, str(spec.get("group") or ""), bool(spec.get("inline")),
+              str(spec.get("for_agents") or ""))
 
 
 # -------------------------------------------------------------------------------------------- the data's own check
@@ -287,6 +292,8 @@ def _op_faults(where: str, name: str, spec: Any, types: Dict[str, Any], callers:
         out.append(f"{where}: a feed or a tell, not both")
     if spec.get("inline") and spec.get("feed"):
         out.append(f"{where}: inline, a feed: a feed's items wait")
+    if "for_agents" in spec and not (isinstance(spec["for_agents"], str) and spec["for_agents"].strip()):
+        out.append(f"{where}: its for_agents is what a model is told of it: text")
     for header in ("key", "lane"):
         if header in spec and spec[header] not in seen:
             out.append(f"{where}: its {header} names no parameter of its")

@@ -596,13 +596,14 @@ class InterfaceTest(unittest.TestCase):
                "ops": {"ping": {"params": []},
                        "a": {"params": [{"name": "k", "type": "integer", "default": 0}, {"name": "j", "type": "nope"}],
                              "key": "k", "errors": ["what"], "callers": ["who"]},
-                       "b": {"params": [], "feed": True, "tell": True, "returns": {"list": "T", "map": "T"}}}}
+                       "b": {"params": [], "feed": True, "tell": True, "returns": {"list": "T", "map": "T"}},
+                       "c": {"params": [], "for_agents": ["not", "text"]}}}
         with self.assertRaises(ValueError) as caught:
             rpc.Interface(bad)
         said = str(caught.exception)
         for fault in ("<major>.<minor>", "union member 'U'", "op ping: not a name", "j, required, after",
                       "no type 'nope'", "its key, k, is text", "no error 'what'", "no caller 'who'",
-                      "a feed or a tell", "not a type expression"):
+                      "a feed or a tell", "not a type expression", "op c: its for_agents is what a model is told"):
             self.assertIn(fault, said)
 
     def test_versions(self):
