@@ -15,6 +15,7 @@ their order -- the agent, the actors, the home -- and its home-patch; an `agent`
 
 import json
 import re
+import time
 
 
 def _home(s) -> dict:
@@ -278,6 +279,11 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
         s.page("tree.make", {"name": name, "kind": "group"})
     made = {}
     for group in ("g", "10", "9"):
+        # Each group's actors started in a second of their own: a session's start is kept to the second (sessions.py's
+        # `timestamp`), and the home lists groups newest first by it, tied ones by name -- so "10"'s and "9"'s started
+        # in one second listed "10" first, and in two, "9": either, by where a second's turn fell. Now "9" first.
+        if made:
+            time.sleep(1.05 - time.time() % 1)
         for _ in range(2):
             _, got = s.http("POST", "/api/sessions", {"gatherer": group, "cwd": s.work, "harness": "codex"})
             made.setdefault(group, []).append((got or {}).get("session_id"))
