@@ -4,7 +4,10 @@
 // (`machines`: the home's first, then each the machines service lists; none where none other is listed). An agent's
 // executor is its own executor window; else its task's executor window that is no agent's own; else the Local one, on
 // this machine at its folder (opened on its first command). And the machines it can be moved to (the hover card's
-// picker, Chat's agent section: agents.executor), This Mac first, each its state, and the folder offered on each.
+// picker, Chat's agent section: agents.executor), This Mac first, each its state, and the folder offered on each
+// (`executorChoices`: what the picker, ../ExecutorPicker.tsx, offers); and the other apps given to it (Chat's agent
+// section, step 25.4: `appsGiven`).
+import { tildePath } from "../highlight/command";
 import { appItem } from "./keys";
 import { listViews } from "./list";
 import type { Actor, Ctx, Schemas } from "./types";
@@ -82,6 +85,65 @@ export function folderOn(a: Actor, machine: string): string {
   if (!machine || machine === LOCAL) return cwd;
   const name = cwd.replace(/\/+$/, "").split("/").pop() || "";
   return name ? `~/${name}` : "~";
+}
+
+/** What the executor picker offers for an agent's executor (../ExecutorPicker.tsx): its head; the machines, This Mac
+ * first -- each its name as said, what is wrong with reaching it ("" none), the folder offered there (where its
+ * executor is, that folder; else folderOn's), whether its executor is there now; the machine picked first and its
+ * executor's folder now. */
+export interface ExecutorChoices {
+  title: string;
+  machines: { name: string; label: string; trouble: string; folder: string; now: boolean }[];
+  machine: string;
+  folder: string;
+}
+/** The picker's choices for agent `a` whose executor is `x` (executorOf's), over the home's machines; `ago` says a
+ * time. */
+export function executorChoices(
+  home: { machines?: readonly MachineSeen[] | null; home_dir?: string | null },
+  a: Actor,
+  x: ExecutorAt,
+  ago: (t: number | null | undefined) => string = () => "",
+): ExecutorChoices {
+  const machines = machinesOf(home).map((m) => ({
+    name: m.name,
+    label: machineLabel(m.name),
+    trouble: machineTrouble(home, m.name, ago),
+    folder: m.name === x.machine && x.folder ? x.folder : folderOn(a, m.name),
+    now: m.name === x.machine,
+  }));
+  const at = x.machine === LOCAL && x.folder ? tildePath(x.folder, home.home_dir) : x.folder || "";
+  return {
+    title: `Where ${a.name?.text || "this agent"} runs its commands · now ${machineLabel(x.machine)}${at ? ` · ${at}` : ""}`,
+    machines,
+    machine: x.machine,
+    folder: x.folder || "",
+  };
+}
+
+/** The other apps given to agent `a` of `gname` (Chat's agent section, step 25.4): the open instances of its group that
+ * are its own (`agent`), attached to it, in its task, or of an app every agent of the group may use (`isGroupApp`: its
+ * manifest's access "group") -- panel-less ones too -- but an executor that is some agent's own (its own is its
+ * executor; another's runs that agent's commands, not its). In the home's order. */
+export function appsGiven(
+  ctx: Ctx,
+  gname: string,
+  a: Actor,
+  isExecutor: (app: string) => boolean,
+  isGroupApp: (app: string) => boolean = () => false,
+): Schemas["OpenInstance"][] {
+  const mine = channelsOf(a);
+  const tasked = listViews(ctx.home).tasks[gname]?.tasked || {};
+  const task = mine.map((c) => tasked[c]).find((t) => t !== undefined);
+  return Object.values(ctx.home.instances || {}).filter(
+    (i) =>
+      i.gatherer === gname &&
+      !(i.agent && isExecutor(i.app)) &&
+      ((!!i.agent && mine.includes(i.agent)) ||
+        (i.attached || []).some((c) => mine.includes(c)) ||
+        (task !== undefined && tasked[appItem(i.id)] === task) ||
+        isGroupApp(i.app)),
+  );
 }
 
 /** The agents of the home whose own executor runs on machine `name` (Settings -> Machines' "agents running there"):

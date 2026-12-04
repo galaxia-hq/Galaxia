@@ -1,6 +1,8 @@
 // What the Sidebar's panel hands its popups' page (the manifest's [panel] popups: "card", "menu", "start"; popup/), and what the
 // reader's doing there hands back -- over the port the two frames share, their messages structured clones: no function,
 // no node, a group by its name, an actor by its channel. Types alone: imported by both sides, drawing nothing.
+import type { ExecutorPicked } from "@galaxia/ui/ExecutorPicker";
+import type { ExecutorChoices } from "@galaxia/ui/home/executors";
 import type { CardEdit, StartInfo } from "./CardParts";
 import type { TabAt } from "./rows";
 import type { AppItem, AppManifest, ListHome } from "./types";
@@ -90,20 +92,16 @@ export interface StartBoxTold {
 }
 /** What the reader did in a start box: a harness chosen (Enter: the box's own), the directory typed. */
 export type StartBoxSaid = { go: { harness: string; dir: string } };
-/** (step 25.3) The picker of where an agent's executor runs, in the start box's popup: its machines, This Mac first --
- * each its name as said, what is wrong with reaching it ("" none), the folder offered there, whether its executor is
- * there now -- the one picked first, and why the panel's last try failed. */
-export interface ExecutorBoxWire {
+/** (step 25.3) The picker of where an agent's executor runs, in the start box's popup (@galaxia/ui's ExecutorPicker):
+ * what it offers (its machines, This Mac first -- each its name as said, what is wrong with reaching it ("" none), the
+ * folder offered there, whether its executor is there now -- the one picked first: @galaxia/ui's executorChoices), and
+ * why the panel's last try failed. */
+export interface ExecutorBoxWire extends ExecutorChoices {
   kind: "executor";
-  title: string;
-  machines: { name: string; label: string; trouble: string; folder: string; now: boolean }[];
-  machine: string;
-  /** its executor's folder now, on the machine it is on */
-  folder: string;
   error: string;
 }
 /** What the reader did in the picker: a machine and a folder there, moved to. */
-export type ExecutorBoxSaid = { move: { machine: string; folder: string } };
+export type ExecutorBoxSaid = ExecutorPicked;
 /** The keys held at a press, as layout.show takes them. */
 export interface Keys {
   alt: boolean;

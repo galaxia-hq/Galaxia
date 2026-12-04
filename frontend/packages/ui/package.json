@@ -11,6 +11,7 @@
     "./highlight": "./src/highlight/index.ts",
     "./Code": "./src/Code.tsx",
     "./Icon": "./src/Icon.tsx",
+    "./ExecutorPicker": "./src/ExecutorPicker.tsx",
     "./glyphs": "./src/glyphs.ts",
     "./contribution-icons": "./src/contribution-icons.ts",
     "./stage/Stage": "./src/stage/Stage.tsx",

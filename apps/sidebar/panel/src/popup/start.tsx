@@ -8,6 +8,7 @@ import type { GalaxiaPopupSelf } from "@galaxia/kit/galaxia";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { ExecutorPicker } from "@galaxia/ui/ExecutorPicker";
 import { lastPart } from "@galaxia/ui/start-rules";
 import type { ExecutorBoxSaid, ExecutorBoxWire, StartBoxSaid, StartBoxTold, StartBoxWire } from "../list/card-wire";
 import { takeKeys } from "./keys";
@@ -95,87 +96,6 @@ function Box({ w, told, go }: { w: StartBoxWire; told: StartBoxTold; go: (said: 
   );
 }
 
-/** (step 25.3) The picker of where an agent's executor runs: its machines, This Mac first, the one picked marked (each
- * its state, and "now" where its executor is), then the folder there -- offered per machine, as typed kept per
- * machine -- then Move (Enter too); none typed, it asks which. */
-function ExecutorBox({ w, told, go }: { w: ExecutorBoxWire; told: StartBoxTold; go: (said: ExecutorBoxSaid) => void }) {
-  const [machine, setMachine] = useState(w.machine);
-  const [folders, setFolders] = useState<Record<string, string>>(() =>
-    Object.fromEntries(w.machines.map((m) => [m.name, m.folder])),
-  );
-  const [asked, setAsked] = useState("");
-  const [cleared, setCleared] = useState<StartBoxTold | null>(null);
-  const err = asked || (cleared === told ? "" : told.error);
-  const setErr = (why: string) => {
-    setAsked(why);
-    setCleared(told);
-  };
-  const input = useRef<HTMLInputElement>(null);
-  const on = w.machines.find((m) => m.name === machine);
-  const folder = folders[machine] ?? "";
-  const move = () => {
-    if (!folder.trim()) {
-      setErr(`Which folder on ${on?.label || machine}?`);
-      input.current?.focus();
-      return;
-    }
-    go({ move: { machine, folder: folder.trim() } });
-  };
-  return (
-    <>
-      <div className="head">{w.title}</div>
-      <div className="folders machines" role="radiogroup" aria-label="Machine">
-        <div className="lbl">Machine</div>
-        {w.machines.map((m) => (
-          <button
-            key={m.name}
-            type="button"
-            role="radio"
-            aria-checked={m.name === machine}
-            data-machine={m.name}
-            onClick={() => {
-              setMachine(m.name);
-              setErr("");
-              input.current?.focus();
-            }}
-          >
-            <span className="nm">{m.label}</span>
-            <span className="at">{[m.now ? "now" : "", m.trouble].filter(Boolean).join(" · ")}</span>
-          </button>
-        ))}
-      </div>
-      <label>
-        {`Folder on ${on?.label || machine}`}
-        <input
-          ref={input}
-          type="text"
-          value={folder}
-          spellCheck={false}
-          aria-label="Folder"
-          placeholder="/a/full/path, or ~/a/folder"
-          onChange={(ev) => {
-            setFolders({ ...folders, [machine]: ev.target.value });
-            setErr("");
-          }}
-          onKeyDown={(ev) => {
-            if (ev.key !== "Enter") return;
-            ev.preventDefault();
-            move();
-          }}
-        />
-      </label>
-      <div className="on">
-        <button type="button" className="go move" disabled={told.busy} onClick={move}>
-          {told.busy ? "Moving…" : "Move"}
-        </button>
-      </div>
-      <div className="err" role="alert">
-        {err}
-      </div>
-    </>
-  );
-}
-
 /** The box drawn from what the panel hands it, its word since (starting, why not) drawn in it; a harness chosen handed
  * back. */
 export function startBox(popup: GalaxiaPopupSelf): void {
@@ -202,7 +122,7 @@ export function startBox(popup: GalaxiaPopupSelf): void {
     node.classList.toggle("executor-box", "kind" in w);
     flushSync(() =>
       root.render(
-        "kind" in w ? <ExecutorBox key={n} w={w} told={told} go={go} /> : <Box key={n} w={w} told={told} go={go} />,
+        "kind" in w ? <ExecutorPicker key={n} w={w} told={told} go={go} /> : <Box key={n} w={w} told={told} go={go} />,
       ),
     );
     if (first) takeKeys(() => node.querySelector<HTMLInputElement>("input")); // the keys asked of the page, its box given them

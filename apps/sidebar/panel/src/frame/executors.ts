@@ -5,8 +5,7 @@
 // not yet, opens it at that folder for the agent and closes the one before. The agent goes on, its next command run
 // there. What the platform refuses (the machine unreachable, the folder no full path) is said in the picker.
 import { ago } from "@galaxia/ui/format";
-import { tildePath } from "@galaxia/ui/highlight";
-import { executorOf, folderOn, LOCAL, machineLabel, machinesOf, machineTrouble } from "@galaxia/ui/home/executors";
+import { executorChoices, executorOf, machineLabel } from "@galaxia/ui/home/executors";
 import { actorTitle } from "@galaxia/ui/home/tasks";
 import type { ExecutorBoxSaid, ExecutorBoxWire, StartBoxSaid } from "../list/card-wire";
 import { CTX } from "../list/list";
@@ -21,24 +20,8 @@ const say = (text: string) => void galaxia.system.notify.say(text).catch(() => {
 
 /** The picker's wire for agent `a` of `g`: its executor now, and each machine with the folder offered there. */
 export function executorWire(g: Gatherer, a: Actor): ExecutorBoxWire {
-  const home = state.home!;
   const x = executorOf(CTX, g.name, a, (app) => !!appNamed(app)?.executor);
-  const machines = machinesOf(home).map((m) => ({
-    name: m.name,
-    label: machineLabel(m.name),
-    trouble: machineTrouble(home, m.name, ago),
-    folder: m.name === x.machine && x.folder ? x.folder : folderOn(a, m.name),
-    now: m.name === x.machine,
-  }));
-  const at = x.machine === LOCAL && x.folder ? tildePath(x.folder, home.home_dir) : x.folder || "";
-  return {
-    kind: "executor",
-    title: `Where ${a.name?.text || "this agent"} runs its commands · now ${machineLabel(x.machine)}${at ? ` · ${at}` : ""}`,
-    machines,
-    machine: x.machine,
-    folder: x.folder || "",
-    error: "",
-  };
+  return { kind: "executor", ...executorChoices(state.home!, a, x, ago), error: "" };
 }
 
 /** The picker opened for agent `a` of `g`, hung at `at`: a machine and folder picked, its executor moved there. */

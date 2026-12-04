@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { agentsOn, executorOf, folderOn, LOCAL, machineLabel, machinesOf, machineTrouble } from "./executors";
+import {
+  agentsOn,
+  appsGiven,
+  executorChoices,
+  executorOf,
+  folderOn,
+  LOCAL,
+  machineLabel,
+  machinesOf,
+  machineTrouble,
+} from "./executors";
 import { listFrom } from "./list";
 import { actorOf, openInstanceOf } from "./testing";
 import type { Ctx, Home } from "./types";
@@ -70,5 +80,52 @@ describe("an agent's executor, as the home says it (step 25)", () => {
   it("finds the agents whose own executor runs on a machine", () => {
     expect(agentsOn({ instances }, "vm", isExecutor)).toEqual([{ group: "g", channel: "a1" }]);
     expect(agentsOn({ instances }, LOCAL, isExecutor)).toEqual([{ group: "h", channel: "a2" }]);
+  });
+
+  it("offers the picker the machines, the folder on each, the one it is on now, under a head saying where", () => {
+    const machines = [
+      { name: LOCAL, reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/h" },
+      { name: "vm", reach: ["ssh"], home: "~/.g", state: "unreachable", since: 1000, why: null, there: null },
+    ];
+    const ago = (t: number | null | undefined) => `${t} s`;
+    const named = actorOf("a3", { cwd: "/Users/me/three", name: { text: "Parser", by: "user" } });
+    const here = executorChoices(
+      { machines, home_dir: "/Users/me" },
+      named,
+      executorOf(ctxOf({}), "g", named, isExecutor),
+      ago,
+    );
+    expect(here).toEqual({
+      title: "Where Parser runs its commands · now This Mac · ~/three",
+      machines: [
+        { name: LOCAL, label: "This Mac", trouble: "", folder: "/Users/me/three", now: true },
+        { name: "vm", label: "vm", trouble: "unreachable since 1000 s", folder: "~/three", now: false },
+      ],
+      machine: LOCAL,
+      folder: "/Users/me/three",
+    });
+    // on another machine now: its folder there offered there, the head saying it as it is there
+    const there = executorChoices({ machines }, a1, executorOf(ctxOf({ instances }), "g", a1, isExecutor));
+    expect(there.title).toBe("Where this agent runs its commands · now vm · ~/one");
+    expect(there.machines.map((m) => [m.name, m.folder, m.now])).toEqual([
+      [LOCAL, "/w/one", false],
+      ["vm", "~/one", true],
+    ]);
+  });
+
+  it("lists the other apps given to an agent: attached, in its task, its group's; no executor that is an agent's own", () => {
+    const given = {
+      ...instances,
+      n1: openInstanceOf("n1", "notes", "g"), // (a group app: every agent of the group's)
+      b1: openInstanceOf("b1", "browser", "g", { attached: ["a1"] }),
+      f1: openInstanceOf("f1", "file_activity", "g", { attached: ["a2"] }),
+      b2: openInstanceOf("b2", "browser", "h", { attached: ["a1"] }), // (another group's)
+    };
+    const ctx = ctxOf({ instances: given, ...tree });
+    const groupApp = (app: string) => app === "notes";
+    const ids = (a: typeof a1) => appsGiven(ctx, "g", a, isExecutor, groupApp).map((i) => i.id);
+    expect(ids(a1)).toEqual(["n1", "b1"]); // its own executor (x1) is its executor, not one of these
+    expect(ids(a2)).toEqual(["x2", "p1", "n1", "f1"]); // its task's: the executor that is no agent's, and the rest
+    expect(appsGiven(ctx, "g", a3, isExecutor).map((i) => i.id)).toEqual([]);
   });
 });
