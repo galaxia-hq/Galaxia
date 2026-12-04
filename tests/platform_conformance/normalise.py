@@ -14,7 +14,8 @@ counts (the agent layer's estimates) -> "<tokens>"; a port of this machine's
 (VOLATILE) -> "<pid>", "<token>", "<time>"; a path under one of `paths` -> its placeholder and the rest; a folder's
 size in a listing (an entry {dir: true, size}: what the file system gives a folder, 64 a name on macOS's, 4096 on
 Linux's) -> "<a folder's size>"; the machine's user, as a `user` -> "<user>"; an `id` of 12 to 40 hexadecimal digits
-that happen to be digits alone (a notice's, made at random) -> "<hex:N>", as one with a letter among them."""
+that happen to be digits alone (a notice's, made at random) -> "<hex:N>", as one with a letter among them, and the
+same placeholder where text says such an id once taken (a refusal's message: "<hex:N>: no request waiting")."""
 
 import getpass
 import re
@@ -26,6 +27,7 @@ HEX = re.compile(r"\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{12,40}\b")    
 APPS_DIR = re.compile(r"/[^\s\"']*/galaxia-apps-[A-Za-z0-9_]+")                # the harness's folder of the apps installed
 UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
 PORT = re.compile(r"\b(127\.0\.0\.1|localhost):(\d{2,5})\b")
+DIGITS = re.compile(r"\b[0-9]{12,40}\b")      # an id of hexadecimal digits that are digits alone, said in text
 #: Keys whose values are a process's, a secret, a time or a duration -- however they are written.
 VOLATILE = {
     "pid": "<pid>", "server": "<pid>", "token": "<token>", "desktop_token": "<token>", "conn": "<conn>",
@@ -64,6 +66,9 @@ class Norm:
         s = UUID.sub(lambda m: self._named("uuid", m.group(0)), s)
         s = HEX16.sub(lambda m: self._named("id", m.group(0)), s)
         s = HEX.sub(lambda m: self._named("hex", m.group(0)), s)
+        # one that happens to be digits alone, once taken as an `id` (value()): the same placeholder where text says it
+        # (a refusal's message naming it) -- a number of as many digits that is no id seen (a time in a name) left be
+        s = DIGITS.sub(lambda m: self.seen["hex"].get(m.group(0), m.group(0)), s)
         s = PORT.sub(lambda m: f"{m.group(1)}:{self._named('port', m.group(2))}", s)
         return s
 
