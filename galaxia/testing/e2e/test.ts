@@ -249,26 +249,39 @@ export function modKey(at: Page | Frame): Promise<"Meta" | "Control"> {
 
 /** An app's panel's menu (the page's: where it can be moved, and "Close panel"), opened as the reader opens it -- an
  * app's panel has no head: its row in the list right-clicked (an app in a task: its row in the task's card, the task's
- * row hovered) -- the list the Sidebar's, in its frame, its card a popup of its own. */
+ * row hovered) -- the list the Sidebar's, in its frame, its card a popup of its own. The list may still be catching up
+ * with what the test did last (an agent detached from the app: their task gone, the app a row of its own; a task shown
+ * in another's place: the rows moved), so the row is looked for again, and right-clicked again, until the menu opens. */
 export async function panelMenu(page: Page, pane: Locator): Promise<Locator> {
   const src = (await pane.locator("iframe").getAttribute("src")) || "";
   const id = new URL(src).searchParams.get("instance") || "";
-  let row = sidebar(page).locator(`#agents .app-row[data-instance="${id}"]`);
-  if (!(await row.count())) {
-    const tasks = sidebar(page).locator("#agents .agent.task");
-    for (let i = 0; i < (await tasks.count()); i++) {
-      await page.mouse.move(0, 0); // the pointer come from off the list: the card shown afresh
-      await tasks.nth(i).hover();
-      const card = sidebarPopupPage(page).locator(".actor-card.live");
-      await expect(card).toBeVisible();
-      row = card.locator(`.c-app-row[data-instance="${id}"] .c-row`);
-      if (await row.count()) break;
-    }
-  }
-  await row.click({ button: "right" });
   const menu = page.locator(".row-menu[role=menu]");
-  await expect(menu).toHaveCount(1);
+  await expect(async () => {
+    const row = await appRow(page, id);
+    await row.click({ button: "right", timeout: 2000 });
+    await expect(menu).toHaveCount(1, { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   return menu;
+}
+
+/** App instance `id`'s row as the list has it now: its own, or, the app in a task, its row in the task's card (each
+ * task's row hovered in turn, the pointer coming from off the list, till the card that has it). Throws where neither
+ * is (yet): panelMenu looks again. */
+async function appRow(page: Page, id: string): Promise<Locator> {
+  const own = sidebar(page).locator(`#agents .app-row[data-instance="${id}"]`);
+  if (await own.count()) return own;
+  const tasks = sidebar(page).locator("#agents .agent.task");
+  for (let i = 0; i < (await tasks.count()); i++) {
+    await page.mouse.move(0, 0); // the pointer come from off the list: the card shown afresh
+    await tasks.nth(i).hover({ timeout: 2000 });
+    const card = sidebarPopupPage(page).locator(".actor-card.live");
+    await expect(card).toBeVisible({ timeout: 2000 });
+    const row = card.locator(`.c-app-row[data-instance="${id}"] .c-row`);
+    if (await row.count()) return row;
+  }
+  throw new Error(
+    `app instance ${id}: no row of its in the list, nor in a task's card`,
+  );
 }
 
 /** An app's panel (`pane`) closed, the app left open: "Close panel" picked from its menu (panelMenu). */
