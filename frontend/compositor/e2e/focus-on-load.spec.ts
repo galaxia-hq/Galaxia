@@ -39,7 +39,7 @@ async function openHeld(page: Page): Promise<{ go: () => void; coming: Promise<v
       later = listed.filter((a) => a.first_party && a.panel && LATER_SLOTS.includes(a.slot));
       return later.map((a) => a.name).sort();
     })
-    .toEqual(["groups", "launcher", "monitor", "notifications", "sandboxes"]);
+    .toEqual(["groups", "launcher", "monitor", "notifications"]);
   await page.addInitScript(
     ([origins, ms]: [string[], number]) => {
       if (!origins.includes(location.origin) || location.pathname !== "/") return; // (a panel's page alone)

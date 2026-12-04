@@ -121,8 +121,7 @@ async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend
   }
   if (!placed)
     throw new AppError(
-      `${m.label} is not on machine ${machine} yet: place it there first (apps.place -- the Sandboxes app places ` +
-        `the executor when it sends a task's commands to a machine)`,
+      `${m.label} is not on machine ${machine} yet: place it there first (apps.place)`,
       409,
     );
   if (h.on.get(machine)) return h.on.get(machine) as Backend; // (started there meanwhile)

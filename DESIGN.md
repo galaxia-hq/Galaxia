@@ -9663,7 +9663,7 @@ Chats (Chat's and the Monitor's backends) follow an open view's events and statu
 | 23.3 | The translations (Claude Code, Codex) and the relay's `/x/<agent>/` routes; the launch options (`--tools`, `CODEX_EXEC_SERVER_URL`) when an agent is given an executor | after 23.0 |
 | 23.4 | The platform (section 6) | after `relationships/` lands |
 | 23.5 | Local the default executor for every agent | when real use shows no loss; the user's word |
-| 23.6 | The Sandboxes app | built (As built (23.6), below) |
+| 23.6 | The Sandboxes app | built (As built (23.6), below); retired in 25.1 (Settings -> Machines, the machines service) |
 | 23.7 | Section 7: files and ports on other machines, instances on a machine, instruction files mirrored | after 23.6 |
 
 ##### As built (23.0, 2026-12-03)
@@ -9821,9 +9821,12 @@ executor later). Placing an app on a machine copies the supervisor's client with
 
 ##### As built (23.6, 2026-12-03)
 
-**Sandboxes** (`apps/sandboxes/`, dd9ed0af; first party, shipped): the machines agents' commands run on. On no tool
-call's path: it adds machines (`machines.add`) and puts executor windows in tasks; the platform routes the calls. Its
-backend is Python on the SDK, on the home (`sandboxes/`: reach.py, runner.py, copying.py, kept.py, sandboxes.py,
+(Retired in step 25.1: what adds and removes machines moved into the machines service, and its page into Settings ->
+Machines -- "As built (25.1)". Kept below as it was built.)
+
+**Sandboxes** (`apps/sandboxes/`, dd9ed0af; first party, shipped until 25.1): the machines agents' commands run on.
+On no tool call's path: it adds machines (`machines.add`) and puts executor windows in tasks; the platform routes the
+calls. Its backend is Python on the SDK, on the home (`sandboxes/`: reach.py, runner.py, copying.py, kept.py, sandboxes.py,
 backend.py); its panel a package of the workspace in the **overlay slot** -- the command palette's "Open Sandboxes",
 or a task's menu. Capabilities: `machines` (list, add, remove); `home` (the home followed, to pick a task; apps.list's
 windows of a group); `organize` (apps.open, apps.close, tree.move, tree.task); `manage_apps` for `apps.place` alone

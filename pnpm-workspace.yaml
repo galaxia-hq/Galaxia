@@ -2,8 +2,8 @@
 # by name (`workspace:*`). frontend/compositor is the page; frontend/desktop the Electron app; frontend/packages/* what
 # they, the apps' panels and apps' backends in TypeScript are built on (ui, tokens, protocol, kit, app); apps/chat/panel,
 # apps/settings/panel, apps/monitor/panel, apps/notifications/panel, apps/groups/panel, apps/launcher/panel,
-# apps/sidebar/panel, apps/sandboxes/panel, apps/chat/backend and apps/monitor/backend the panels (Chat's, Settings',
-# the Monitor's, Notifications', Groups', the Launcher's, the Sidebar's, Sandboxes') and the TypeScript backends
+# apps/sidebar/panel, apps/chat/backend and apps/monitor/backend the panels (Chat's, Settings', the Monitor's,
+# Notifications', Groups', the Launcher's, the Sidebar's) and the TypeScript backends
 # (Chat's, the Monitor's) of apps Galaxia ships (apps/), built with the page (build.mjs); tests/apps/memo the test app of the backends' SDK
 # (@galaxia/app); frontend/packages/turns an agent's turns made of its events, which Chat's and the Monitor's backends
 # use; galaxia/platform the platform in TypeScript (DESIGN.md, "Step 15"), its bundle built with the page;
@@ -23,7 +23,6 @@ packages:
   - apps/notifications/panel
   - apps/groups/panel
   - apps/sidebar/panel
-  - apps/sandboxes/panel
   - tests/apps/memo
   - tests/apps/notepad
   - galaxia/platform

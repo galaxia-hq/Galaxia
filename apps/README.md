@@ -4,8 +4,9 @@ The apps Galaxia ships with itself (DESIGN.md, "The end: Galaxia as a platform, 
 Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each moves out of the page. Here now:
 
 - `chat/` -- Chat: every agent's pane (its panel in `chat/panel/`, its backend in `chat/backend/`).
-- `settings/` -- Settings: ag's settings (config.toml), the page's look and the app manager, in a panel the page opens
-  from its logo's menu (its manifest's [[links]]: a place in it), the home's own instance.
+- `settings/` -- Settings: ag's settings (config.toml), the page's look, the app manager and the machines Galaxia
+  reaches (adding and removing one: the machines service's work, galaxia/core/machines), in a panel the page opens from
+  its logo's menu (its manifest's [[links]]: a place in it), the home's own instance.
 - `monitor/` -- the Monitor: every actor's latest turn, full screen, in the overlay slot (its panel in
   `monitor/panel/`), the home's own instance.
 - `notifications/` -- Notifications: what wants the reader, popped up in the screen's corner (its panel in
@@ -16,10 +17,6 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
   tab instead), in the new_tab slot (its panel in `launcher/panel/`), the home's own instance.
 - `sidebar/` -- the Sidebar: the list of actors, or the rail, in the side slot (its panel in `sidebar/panel/`), the
   home's own instance; drawn in the list's column where the page asks for it (`?sidebar`; step 11, before its switch).
-- `sandboxes/` -- Sandboxes: the machines Galaxia runs agents' commands on -- a server over SSH, a gcloud VM, a
-  container, any command that runs Python there -- added and removed, and a task's commands run on one (an executor
-  window there, in the task), in the overlay slot (its panel in `sandboxes/panel/`, its backend Python on the SDK,
-  `sandboxes/`; DESIGN.md, "Step 23", 23.6), the home's own instance.
 - `executor/` -- the Executor: agents' commands and file tools as an app's tools, on the machine its backend runs on
   (DESIGN.md, "Step 23", 4; its backend Python, `executor/`). Not found by any home yet: its manifest is
   `app.pending.toml` until phase 23.4 wires it in (renamed `app.toml` then), so no list shows it and nothing starts it.

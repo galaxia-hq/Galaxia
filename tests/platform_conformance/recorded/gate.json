@@ -209,14 +209,6 @@
         "title": "Which panel is this",
         "icon": "eye",
         "palette": false
-       },
-       {
-        "app": "sandboxes",
-        "label": "Sandboxes",
-        "name": "run_on_machine",
-        "title": "Run commands on a machine…",
-        "icon": "play",
-        "palette": false
        }
       ],
       "menus": [
@@ -248,12 +240,6 @@
         "app": "beacon",
         "command": "panel_info",
         "on": "panel",
-        "when": "<time>"
-       },
-       {
-        "app": "sandboxes",
-        "command": "run_on_machine",
-        "on": "task",
         "when": "<time>"
        }
       ],
