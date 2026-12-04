@@ -8,6 +8,12 @@ through its link (galaxia/core/link). Standard library, galaxia.core and galaxia
                   (the home's supervisor's `whois`, then hello `as` that client there)
     bundle.py     what a machine is sent: the loader (loader.py, run there from one line), then the bundle -- the
                   supervisor, its terminal library, the link's far end -- so a machine needs only Python 3
+    jobs.py       machines added and removed by kind, as jobs of steps (step 25): a server over SSH, a gcloud VM, a
+                  container, any command; Python checked, a folder copied in (asking first where one is there)
+    kinds.py      how each kind is reached: its reach and its transport
+    runner.py     commands run from the home (ssh, gcloud, docker, as its user's own); a machine's Python tested
+    copying.py    a folder copied onto a machine: git's files, else all, a tar streamed over the transport
+    made.py       what it made for each machine it added by kind, <home>/machines_made.json: the only things removed
 
 Nothing is imported here.
 """

@@ -1,11 +1,11 @@
-// machines 1.0's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.1's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.0";
+export const VERSION = "1.1";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -48,6 +48,81 @@ export interface State {
 	machine: string | null;
 }
 
+/** a step of a job */
+export interface Step {
+	/** what it does, in words */
+	text: string;
+	/** doing, done or failed */
+	state: string;
+	/** what came of it, in words ('' for nothing yet) */
+	said: string;
+}
+
+/** what a job asks, waiting for its answer (`answer`): `folder` is there already on `machine`, where `source` (a folder
+ * of the home's machine) was to be copied
+ */
+export interface Asking {
+	/** this question's own */
+	id: string;
+	/** folder_there */
+	kind: string;
+	/** the path there that is there already */
+	folder: string;
+	machine: string;
+	/** the folder to be copied */
+	source: string;
+}
+
+/** an add or a remove, as it goes */
+export interface Job {
+	id: string;
+	/** add or remove */
+	what: string;
+	/** the machine's name */
+	machine: string;
+	/** what it does, in words: "Adding vm" */
+	title: string;
+	/** running, done or failed */
+	state: string;
+	/** why it failed ('' for none) */
+	error: string;
+	steps: Step[];
+	/** when (time.time()) */
+	started: number;
+	ended: number | null;
+	/** an add's: {machine, folder} -- the folder copied in, else the home folder there */
+	result: Record<string, unknown>;
+	/** what it asks now, waiting */
+	asking: Asking | null;
+}
+
+/** what is known of a machine: each one listed, and each added by kind and not listed (an add cut off, or listed no
+ * more)
+ */
+export interface Details {
+	name: string;
+	/** whether machines.json lists it */
+	listed: boolean;
+	/** whether it was added by kind (`create`): `delete` removes it, and what adding it made */
+	made: boolean;
+	/** ssh, gcloud, container or command (one added by kind) */
+	kind: string | null;
+	/** its Python's version: "3.11.2" */
+	python: string | null;
+	/** its host name, as it says */
+	hostname: string | null;
+	/** its user's home folder there */
+	home_dir: string | null;
+	/** whether adding it made Galaxia's folder there (removing it deletes that folder only then) */
+	made_home: boolean | null;
+	/** when it was added by kind */
+	added: number | null;
+	/** the container started for it: {name, host, image} */
+	container: Record<string, unknown> | null;
+	/** the folder copied in: {from, to, how, files, bytes} */
+	copied: Record<string, unknown> | null;
+}
+
 /** add's arguments. */
 export interface AddArgs {
 	name: string;
@@ -71,6 +146,36 @@ export interface StateArgs {
 
 /** watch's arguments. */
 export interface WatchArgs {
+}
+
+/** create's arguments. */
+export interface CreateArgs {
+	name: string;
+	kind: string;
+	fields?: Record<string, unknown>;
+	folder?: string | null;
+	to?: string | null;
+	home?: string;
+}
+
+/** delete's arguments. */
+export interface DeleteArgs {
+	name: string;
+}
+
+/** jobs's arguments. */
+export interface JobsArgs {
+}
+
+/** answer's arguments. */
+export interface AnswerArgs {
+	job: string;
+	choice: string;
+	folder?: string | null;
+}
+
+/** details's arguments. */
+export interface DetailsArgs {
 }
 
 /** machines's ops, typed, over client.ts's RpcClient: `MachinesClient.connect(path)`, connected on its first call. A
@@ -115,6 +220,43 @@ export class MachinesClient {
 	 */
 	watch(args: WatchArgs = {}, options: CallOptions = {}): Promise<RpcFeed<State>> {
 		return this.rpc.feed("watch", args, options) as Promise<RpcFeed<State>>;
+	}
+
+	/** A machine added by kind, as a job: a container started first (kind container, on `fields.on`: local or a machine
+	 * listed), Python tested there (3.9 or newer), the folder `folder` of the home's machine copied in (to `to`, else <its
+	 * home folder there>/<its name>; something there already: the job asks first -- `answer`), then the machine listed and
+	 * its link watched coming up. `fields`, each kind's: ssh {host, user?, key?, port?}, gcloud {zone, instance, project},
+	 * container {image?, on?}, command {command}. Invalid: a name taken or not one, a kind or field not one, a folder not
+	 * there.
+	 */
+	create(args: CreateArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("create", args, options) as Promise<Job>;
+	}
+
+	/** A machine added by kind removed, as a job: taken off the list, its container deleted (only one started for it, still
+	 * carrying its label) -- or, where adding it made Galaxia's folder there, Galaxia stopped there and that folder
+	 * deleted; a folder copied onto a server stays. Refused: one not added by kind (`remove` takes it off the list);
+	 * not_found: no such machine.
+	 */
+	delete(args: DeleteArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("delete", args, options) as Promise<Job>;
+	}
+
+	/** Each job running, and each ended in the last ten minutes, oldest first. */
+	jobs(args: JobsArgs = {}, options: CallOptions = {}): Promise<Job[]> {
+		return this.rpc.call("jobs", args, options) as Promise<Job[]>;
+	}
+
+	/** The answer to what job `job` asks now: `choice` into (copy into the folder there), other (into `folder`, a full path
+	 * there: asked again if that is there too) or skip (no copy) -> the job. not_found: it asks nothing now.
+	 */
+	answer(args: AnswerArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("answer", args, options) as Promise<Job>;
+	}
+
+	/** What is known of each machine listed, and of each added by kind and not listed. */
+	details(args: DetailsArgs = {}, options: CallOptions = {}): Promise<Details[]> {
+		return this.rpc.call("details", args, options) as Promise<Details[]>;
 	}
 }
 

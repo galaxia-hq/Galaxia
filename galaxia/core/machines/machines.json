@@ -1,7 +1,7 @@
 {
  "interface": "machines",
- "version": "1.0",
- "doc": "The machines service (galaxia/core/machines/service.py): the machines other than the home, as <home>/machines.json lists them, and a link kept up to each (DESIGN.md, \"Step 23\", 5). A machine's supervisor is reached at run/machines/<name>/supervisor.sock (core's home.py's `machine_socket`), through its link, as the client one is of the home's supervisor. The home itself is `local`, never listed.",
+ "version": "1.1",
+ "doc": "The machines service (galaxia/core/machines/service.py): the machines other than the home, as <home>/machines.json lists them, and a link kept up to each (DESIGN.md, \"Step 23\", 5). A machine's supervisor is reached at run/machines/<name>/supervisor.sock (core's home.py's `machine_socket`), through its link, as the client one is of the home's supervisor. The home itself is `local`, never listed. Machines added and removed by kind (1.1; DESIGN.md, \"Step 25\", 1): a server over SSH, a gcloud VM, a container, any command that runs Python there -- each add and remove a job of steps a caller follows (`jobs`) and answers where it asks (`answer`); what it made kept in <home>/machines_made.json (jobs.py, made.py).",
  "types": {
   "Machine": {
    "doc": "a machine, as machines.json lists it",
@@ -34,6 +34,56 @@
     {"name": "python", "type": {"optional": {"list": "integer"}}, "doc": "its Python's version"},
     {"name": "there", "type": {"optional": "string"}, "doc": "its Galaxia folder's real path there"},
     {"name": "machine", "type": {"optional": "string"}, "doc": "its host name, as it says"}
+   ]
+  },
+  "Step": {
+   "doc": "a step of a job",
+   "fields": [
+    {"name": "text", "type": "string", "doc": "what it does, in words"},
+    {"name": "state", "type": "string", "doc": "doing, done or failed"},
+    {"name": "said", "type": "string", "doc": "what came of it, in words ('' for nothing yet)"}
+   ]
+  },
+  "Asking": {
+   "doc": "what a job asks, waiting for its answer (`answer`): `folder` is there already on `machine`, where `source` (a folder of the home's machine) was to be copied",
+   "fields": [
+    {"name": "id", "type": "string", "doc": "this question's own"},
+    {"name": "kind", "type": "string", "doc": "folder_there"},
+    {"name": "folder", "type": "string", "doc": "the path there that is there already"},
+    {"name": "machine", "type": "string"},
+    {"name": "source", "type": "string", "doc": "the folder to be copied"}
+   ]
+  },
+  "Job": {
+   "doc": "an add or a remove, as it goes",
+   "fields": [
+    {"name": "id", "type": "string"},
+    {"name": "what", "type": "string", "doc": "add or remove"},
+    {"name": "machine", "type": "string", "doc": "the machine's name"},
+    {"name": "title", "type": "string", "doc": "what it does, in words: \"Adding vm\""},
+    {"name": "state", "type": "string", "doc": "running, done or failed"},
+    {"name": "error", "type": "string", "doc": "why it failed ('' for none)"},
+    {"name": "steps", "type": {"list": "Step"}},
+    {"name": "started", "type": "number", "doc": "when (time.time())"},
+    {"name": "ended", "type": {"optional": "number"}},
+    {"name": "result", "type": "object", "doc": "an add's: {machine, folder} -- the folder copied in, else the home folder there"},
+    {"name": "asking", "type": {"optional": "Asking"}, "doc": "what it asks now, waiting"}
+   ]
+  },
+  "Details": {
+   "doc": "what is known of a machine: each one listed, and each added by kind and not listed (an add cut off, or listed no more)",
+   "fields": [
+    {"name": "name", "type": "string"},
+    {"name": "listed", "type": "boolean", "doc": "whether machines.json lists it"},
+    {"name": "made", "type": "boolean", "doc": "whether it was added by kind (`create`): `delete` removes it, and what adding it made"},
+    {"name": "kind", "type": {"optional": "string"}, "doc": "ssh, gcloud, container or command (one added by kind)"},
+    {"name": "python", "type": {"optional": "string"}, "doc": "its Python's version: \"3.11.2\""},
+    {"name": "hostname", "type": {"optional": "string"}, "doc": "its host name, as it says"},
+    {"name": "home_dir", "type": {"optional": "string"}, "doc": "its user's home folder there"},
+    {"name": "made_home", "type": {"optional": "boolean"}, "doc": "whether adding it made Galaxia's folder there (removing it deletes that folder only then)"},
+    {"name": "added", "type": {"optional": "number"}, "doc": "when it was added by kind"},
+    {"name": "container", "type": {"optional": "object"}, "doc": "the container started for it: {name, host, image}"},
+    {"name": "copied", "type": {"optional": "object"}, "doc": "the folder copied in: {from, to, how, files, bytes}"}
    ]
   }
  },
@@ -71,6 +121,50 @@
    "params": [],
    "returns": "State",
    "feed": true,
+   "ordered": false
+  },
+  "create": {
+   "doc": "A machine added by kind, as a job: a container started first (kind container, on `fields.on`: local or a machine listed), Python tested there (3.9 or newer), the folder `folder` of the home's machine copied in (to `to`, else <its home folder there>/<its name>; something there already: the job asks first -- `answer`), then the machine listed and its link watched coming up. `fields`, each kind's: ssh {host, user?, key?, port?}, gcloud {zone, instance, project}, container {image?, on?}, command {command}. Invalid: a name taken or not one, a kind or field not one, a folder not there.",
+   "params": [
+    {"name": "name", "type": "string"},
+    {"name": "kind", "type": "string"},
+    {"name": "fields", "type": "object", "default": {}},
+    {"name": "folder", "type": {"optional": "string"}, "default": null},
+    {"name": "to", "type": {"optional": "string"}, "default": null},
+    {"name": "home", "type": "string", "default": "~/.galaxia-node"}
+   ],
+   "returns": "Job",
+   "errors": ["invalid", "refused"],
+   "ordered": false
+  },
+  "delete": {
+   "doc": "A machine added by kind removed, as a job: taken off the list, its container deleted (only one started for it, still carrying its label) -- or, where adding it made Galaxia's folder there, Galaxia stopped there and that folder deleted; a folder copied onto a server stays. Refused: one not added by kind (`remove` takes it off the list); not_found: no such machine.",
+   "params": [{"name": "name", "type": "string"}],
+   "returns": "Job",
+   "errors": ["refused", "not_found"],
+   "ordered": false
+  },
+  "jobs": {
+   "doc": "Each job running, and each ended in the last ten minutes, oldest first.",
+   "params": [],
+   "returns": {"list": "Job"},
+   "ordered": false
+  },
+  "answer": {
+   "doc": "The answer to what job `job` asks now: `choice` into (copy into the folder there), other (into `folder`, a full path there: asked again if that is there too) or skip (no copy) -> the job. not_found: it asks nothing now.",
+   "params": [
+    {"name": "job", "type": "string"},
+    {"name": "choice", "type": "string"},
+    {"name": "folder", "type": {"optional": "string"}, "default": null}
+   ],
+   "returns": "Job",
+   "errors": ["invalid", "not_found"],
+   "ordered": false
+  },
+  "details": {
+   "doc": "What is known of each machine listed, and of each added by kind and not listed.",
+   "params": [],
+   "returns": {"list": "Details"},
    "ordered": false
   }
  },

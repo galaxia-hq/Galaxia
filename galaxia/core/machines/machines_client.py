@@ -1,4 +1,4 @@
-"""machines 1.0's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.1's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.0"
+VERSION = "1.1"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -65,6 +65,79 @@ class State(TypedDict):
     """its host name, as it says"""
 
 
+class Step(TypedDict):
+    """a step of a job"""
+    text: str
+    """what it does, in words"""
+    state: str
+    """doing, done or failed"""
+    said: str
+    """what came of it, in words ('' for nothing yet)"""
+
+
+class Asking(TypedDict):
+    """what a job asks, waiting for its answer (`answer`): `folder` is there already on `machine`, where `source` (a
+    folder of the home's machine) was to be copied"""
+    id: str
+    """this question's own"""
+    kind: str
+    """folder_there"""
+    folder: str
+    """the path there that is there already"""
+    machine: str
+    source: str
+    """the folder to be copied"""
+
+
+class Job(TypedDict):
+    """an add or a remove, as it goes"""
+    id: str
+    what: str
+    """add or remove"""
+    machine: str
+    """the machine's name"""
+    title: str
+    """what it does, in words: "Adding vm\""""
+    state: str
+    """running, done or failed"""
+    error: str
+    """why it failed ('' for none)"""
+    steps: List[Step]
+    started: Number
+    """when (time.time())"""
+    ended: Optional[Number]
+    result: Dict[str, Any]
+    """an add's: {machine, folder} -- the folder copied in, else the home folder there"""
+    asking: Optional[Asking]
+    """what it asks now, waiting"""
+
+
+class Details(TypedDict):
+    """what is known of a machine: each one listed, and each added by kind and not listed (an add cut off, or listed no
+    more)"""
+    name: str
+    listed: bool
+    """whether machines.json lists it"""
+    made: bool
+    """whether it was added by kind (`create`): `delete` removes it, and what adding it made"""
+    kind: Optional[str]
+    """ssh, gcloud, container or command (one added by kind)"""
+    python: Optional[str]
+    """its Python's version: "3.11.2\""""
+    hostname: Optional[str]
+    """its host name, as it says"""
+    home_dir: Optional[str]
+    """its user's home folder there"""
+    made_home: Optional[bool]
+    """whether adding it made Galaxia's folder there (removing it deletes that folder only then)"""
+    added: Optional[Number]
+    """when it was added by kind"""
+    container: Optional[Dict[str, Any]]
+    """the container started for it: {name, host, image}"""
+    copied: Optional[Dict[str, Any]]
+    """the folder copied in: {from, to, how, files, bytes}"""
+
+
 ERRORS: Dict[str, Type[rpc.Error]] = {}
 
 
@@ -92,6 +165,37 @@ class Handlers(Protocol):
     def watch(self) -> Iterator[State]:
         """Each machine's State, then each again as it changes (a machine removed: its last State, `unreachable`, its
         `why` saying so), until the watcher hangs up."""
+        ...
+
+    def create(self, name: str, kind: str, fields: Dict[str, Any] = {}, folder: Optional[str] = None,
+               to: Optional[str] = None, home: str = "~/.galaxia-node") -> Job:
+        """A machine added by kind, as a job: a container started first (kind container, on `fields.on`: local or a
+        machine listed), Python tested there (3.9 or newer), the folder `folder` of the home's machine copied in (to
+        `to`, else <its home folder there>/<its name>; something there already: the job asks first -- `answer`), then
+        the machine listed and its link watched coming up. `fields`, each kind's: ssh {host, user?, key?, port?}, gcloud
+        {zone, instance, project}, container {image?, on?}, command {command}. Invalid: a name taken or not one, a kind
+        or field not one, a folder not there."""
+        ...
+
+    def delete(self, name: str) -> Job:
+        """A machine added by kind removed, as a job: taken off the list, its container deleted (only one started for
+        it, still carrying its label) -- or, where adding it made Galaxia's folder there, Galaxia stopped there and that
+        folder deleted; a folder copied onto a server stays. Refused: one not added by kind (`remove` takes it off the
+        list); not_found: no such machine."""
+        ...
+
+    def jobs(self) -> List[Job]:
+        """Each job running, and each ended in the last ten minutes, oldest first."""
+        ...
+
+    def answer(self, job: str, choice: str, folder: Optional[str] = None) -> Job:
+        """The answer to what job `job` asks now: `choice` into (copy into the folder there), other (into `folder`, a
+        full path there: asked again if that is there too) or skip (no copy) -> the job. not_found: it asks nothing now.
+        """
+        ...
+
+    def details(self) -> List[Details]:
+        """What is known of each machine listed, and of each added by kind and not listed."""
         ...
 
 
@@ -125,6 +229,38 @@ class Client:
         `why` saying so), until the watcher hangs up."""
         return self.rpc.feed("watch", {}, timeout=timeout)
 
+    def create(self, name: str, kind: str, fields: Dict[str, Any] = {}, folder: Optional[str] = None,
+               to: Optional[str] = None, home: str = "~/.galaxia-node", *, timeout: Optional[float] = None) -> Job:
+        """A machine added by kind, as a job: a container started first (kind container, on `fields.on`: local or a
+        machine listed), Python tested there (3.9 or newer), the folder `folder` of the home's machine copied in (to
+        `to`, else <its home folder there>/<its name>; something there already: the job asks first -- `answer`), then
+        the machine listed and its link watched coming up. `fields`, each kind's: ssh {host, user?, key?, port?}, gcloud
+        {zone, instance, project}, container {image?, on?}, command {command}. Invalid: a name taken or not one, a kind
+        or field not one, a folder not there."""
+        return cast(Job, self.rpc.call("create", {"name": name, "kind": kind, "fields": fields, "folder": folder, "to": to, "home": home},
+                                                 timeout=timeout))
+
+    def delete(self, name: str, *, timeout: Optional[float] = None) -> Job:
+        """A machine added by kind removed, as a job: taken off the list, its container deleted (only one started for
+        it, still carrying its label) -- or, where adding it made Galaxia's folder there, Galaxia stopped there and that
+        folder deleted; a folder copied onto a server stays. Refused: one not added by kind (`remove` takes it off the
+        list); not_found: no such machine."""
+        return cast(Job, self.rpc.call("delete", {"name": name}, timeout=timeout))
+
+    def jobs(self, *, timeout: Optional[float] = None) -> List[Job]:
+        """Each job running, and each ended in the last ten minutes, oldest first."""
+        return cast(List[Job], self.rpc.call("jobs", {}, timeout=timeout))
+
+    def answer(self, job: str, choice: str, folder: Optional[str] = None, *, timeout: Optional[float] = None) -> Job:
+        """The answer to what job `job` asks now: `choice` into (copy into the folder there), other (into `folder`, a
+        full path there: asked again if that is there too) or skip (no copy) -> the job. not_found: it asks nothing now.
+        """
+        return cast(Job, self.rpc.call("answer", {"job": job, "choice": choice, "folder": folder}, timeout=timeout))
+
+    def details(self, *, timeout: Optional[float] = None) -> List[Details]:
+        """What is known of each machine listed, and of each added by kind and not listed."""
+        return cast(List[Details], self.rpc.call("details", {}, timeout=timeout))
+
 
 class AsyncClient:
     """machines's ops, typed, over aio.AsyncClient (connected on its first call)."""
@@ -155,6 +291,41 @@ class AsyncClient:
         """Each machine's State, then each again as it changes (a machine removed: its last State, `unreachable`, its
         `why` saying so), until the watcher hangs up."""
         return await self.rpc.feed("watch", {}, timeout=timeout)
+
+    async def create(self, name: str, kind: str, fields: Dict[str, Any] = {}, folder: Optional[str] = None,
+                     to: Optional[str] = None, home: str = "~/.galaxia-node", *, timeout: Optional[float] = None
+                     ) -> Job:
+        """A machine added by kind, as a job: a container started first (kind container, on `fields.on`: local or a
+        machine listed), Python tested there (3.9 or newer), the folder `folder` of the home's machine copied in (to
+        `to`, else <its home folder there>/<its name>; something there already: the job asks first -- `answer`), then
+        the machine listed and its link watched coming up. `fields`, each kind's: ssh {host, user?, key?, port?}, gcloud
+        {zone, instance, project}, container {image?, on?}, command {command}. Invalid: a name taken or not one, a kind
+        or field not one, a folder not there."""
+        return cast(Job, await self.rpc.call("create", {"name": name, "kind": kind, "fields": fields, "folder": folder, "to": to, "home": home},
+                                                       timeout=timeout))
+
+    async def delete(self, name: str, *, timeout: Optional[float] = None) -> Job:
+        """A machine added by kind removed, as a job: taken off the list, its container deleted (only one started for
+        it, still carrying its label) -- or, where adding it made Galaxia's folder there, Galaxia stopped there and that
+        folder deleted; a folder copied onto a server stays. Refused: one not added by kind (`remove` takes it off the
+        list); not_found: no such machine."""
+        return cast(Job, await self.rpc.call("delete", {"name": name}, timeout=timeout))
+
+    async def jobs(self, *, timeout: Optional[float] = None) -> List[Job]:
+        """Each job running, and each ended in the last ten minutes, oldest first."""
+        return cast(List[Job], await self.rpc.call("jobs", {}, timeout=timeout))
+
+    async def answer(self, job: str, choice: str, folder: Optional[str] = None, *, timeout: Optional[float] = None
+                     ) -> Job:
+        """The answer to what job `job` asks now: `choice` into (copy into the folder there), other (into `folder`, a
+        full path there: asked again if that is there too) or skip (no copy) -> the job. not_found: it asks nothing now.
+        """
+        return cast(Job, await self.rpc.call("answer", {"job": job, "choice": choice, "folder": folder}, timeout=timeout
+                                                       ))
+
+    async def details(self, *, timeout: Optional[float] = None) -> List[Details]:
+        """What is known of each machine listed, and of each added by kind and not listed."""
+        return cast(List[Details], await self.rpc.call("details", {}, timeout=timeout))
 
 
 def connect(path: str, **options: Any) -> Client:

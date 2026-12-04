@@ -7,7 +7,8 @@ DECLARED (`declared()`): core's service "machines", needing none, restarted if i
 the rest (galaxia/cli/supervised.py). With no machine listed it holds nothing but its socket.
 
 ITS INTERFACE: utils/rpc's, machines.json (its client generated beside it, machines_client.py): add, remove, list,
-state, watch (a feed: each machine's State, then each change).
+state, watch (a feed: each machine's State, then each change); and (1.1) machines added and removed by kind, as jobs
+(jobs.py): create, delete, jobs, answer, details -- what it made for each kept in <home>/machines_made.json (made.py).
 
 A MACHINE'S LINK. For each machine listed it keeps a link up (Machine): runs its `reach` -- the command that runs a
 Python 3 there, given -I -S -q -i so that it runs each line as it comes --, sends the loader and, where the machine has
@@ -43,6 +44,9 @@ from galaxia.core.services import process
 from galaxia.utils import rpc
 
 from . import bundle, store
+from .jobs import Jobs
+from .made import Made
+from .runner import Runner
 
 NAME = "machines"                   # its name in the supervisor
 SOCKET = homes.MACHINES_SOCKET      # in the home's run/
@@ -257,9 +261,10 @@ class Machine:
 
 
 class Machines:
-    """machines.json's ops (machines_client.Handlers), and each machine listed kept (module doc)."""
+    """machines.json's ops (machines_client.Handlers), and each machine listed kept (module doc). `runner`: what runs
+    the commands of an add or a remove by kind (a test's own)."""
 
-    def __init__(self, home: str):
+    def __init__(self, home: str, runner: Any = None):
         self.home = home
         self.lock = threading.Lock()
         self.machines: Dict[str, Machine] = {}
@@ -281,6 +286,11 @@ class Machines:
                 say(f"{entry['name']} not kept: {exc}")
         say(f"keeping {len(listed)} machine{'s' if len(listed) != 1 else ''}"
             + (f": {', '.join(e['name'] for e in listed)}" if listed else ""))
+        self.made = Made(home)
+        if self.made.carried:
+            say(f"{self.made.carried} machine{'s' if self.made.carried != 1 else ''} the Sandboxes app added carried "
+                f"over into {self.made.path}")
+        self.work = Jobs(self, runner or Runner(), self.made)
 
     def _keep(self, entry: store.Entry) -> Machine:
         m = Machine(self, entry)
@@ -338,6 +348,30 @@ class Machines:
 
     def list(self) -> List[store.Entry]:
         return store.load(self.home)
+
+    def listed(self) -> Dict[str, Dict[str, Any]]:
+        """Each machine listed, by name: its entry and its link's state (jobs.py's view of the list)."""
+        with self.lock:
+            states = {name: m.current() for name, m in self.machines.items()}
+        return {e["name"]: {**(states.get(e["name"]) or {"state": "connecting"}), **e} for e in store.load(self.home)}
+
+    # -- by kind, as jobs (jobs.py)
+
+    def create(self, name: str, kind: str, fields: Optional[Dict[str, Any]] = None, folder: Optional[str] = None,
+               to: Optional[str] = None, home: str = store.DEFAULT_HOME) -> Dict[str, Any]:
+        return self.work.create(name, kind, fields or {}, folder, to, home)
+
+    def delete(self, name: str) -> Dict[str, Any]:
+        return self.work.delete(name)
+
+    def jobs(self) -> List[Dict[str, Any]]:
+        return self.work.jobs()
+
+    def answer(self, job: str, choice: str, folder: Optional[str] = None) -> Dict[str, Any]:
+        return self.work.answer(job, choice, folder)
+
+    def details(self) -> List[Dict[str, Any]]:
+        return self.work.details()
 
     def state(self, name: Optional[str] = None) -> List[Dict[str, Any]]:
         with self.lock:
