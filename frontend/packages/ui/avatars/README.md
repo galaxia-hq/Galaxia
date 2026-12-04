@@ -50,8 +50,8 @@ edited line, built again (`node build.mjs`), shows from the next update, or a re
 
 A platform running sees a new one once the page is built again. Removing one gives its actors another.
 
-`roles/` holds the pictures of actors with a role, which are never given out: every actor in the role has its role's
-picture (galaxia/platform/src/agents/avatars.ts's `ROLES`). A gatherer's gatherer agent, the actor that coordinates the others, is the
-manager, `roles/manager.svg` (drawn by frontend/packages/ui/art/avatars/roles.py); what it says is under `manager` in hello.toml.
-A role's picture is drawn on a gold-edged hexagon, not a circle, so it is never taken for another actor's: its first
-shape is that badge, in a group `<g data-frame="1">`, which the platform takes away to show the character alone.
+A coordinator agent (one the user started, or an actor made the lead of its subagents' folder) is given one of these
+like any actor, and keeps it; the page draws it in a hexagon in its circle's place, which tells it from the actors: the
+platform serves that too, `/avatars/<kind>/<name>.svg?frame=hexagon` (the circle made a hexagon of its fill, framed in
+a darker line of it, the same centre, its corners on the circle: what reaches past the hexagon's sides is drawn over the
+page), and the stage draws the hexagon behind its character at work (@galaxia/ui's stage/model.ts `hexagonOf`).

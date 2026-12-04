@@ -9,7 +9,8 @@
 //   /vendor/<name>           a vendored script or stylesheet the page has inside it, on its own (the page in
 //                            development)
 //   /manifest.webmanifest    the page as an app; /icons/<name> its icons (APP_ICONS, Safari's TOUCH_ICON)
-//   /avatars/<kind>/<name>.svg   an avatar's picture; ?bare=1 without its circle; its scripts never run
+//   /avatars/<kind>/<name>.svg   an avatar's picture; ?bare=1 without its circle; ?frame=hexagon in a hexagon in its
+//                            circle's place (a coordinator agent's, as the page draws one); its scripts never run
 //   /apps/mark/<name>.svg    an app's mark (its manifest's `mark`): the badge on an agent it started
 import fs from "node:fs";
 import path from "node:path";
@@ -33,7 +34,17 @@ const APP_ICONS = ["galaxia-192.png", "galaxia-512.png", "galaxia-maskable-192.p
 const TOUCH_ICON = "apple-touch-icon.png";
 const AVATAR_NAME = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
 const CIRCLE = /<circle cx="32" cy="32" r="32"[^>]*\/>/;
-const FRAME = /<g data-frame="1">[\s\S]*?<\/g>/;
+const FILL = /\sfill="([^"]*)"/;
+/** The hexagon a coordinator agent's avatar is drawn in, in its circle's place (`framed`): pointed at its top and foot,
+ * centred where the circle is, its corners on the circle (rounded by an edge of its own fill), framed by a darker line
+ * of its hue -- so the character drawn on the circle sits on it as it did, and it reads as a hexagon at a list's size.
+ * The same as @galaxia/ui's stage/model.ts `hexagonOf`, which frames a snapshot's pictures and draws the hexagon behind
+ * a coordinator agent's character at work. */
+export const HEXAGON = "M32 2L57.98 17V47L32 62L6.02 47V17Z";
+/** The hexagon's markup, filled with `fill`. */
+export const hexagonOf = (fill: string): string =>
+  `<path d="${HEXAGON}" fill="${fill}" stroke="${fill}" stroke-width="4" stroke-linejoin="round"/>` +
+  `<path d="${HEXAGON}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="2.4" stroke-linejoin="round"/>`;
 
 function read(file: string): Buffer | null {
   try {
@@ -164,9 +175,19 @@ export function avatarFile(at: Built, name: string): string | null {
   return read(file) ? file : null;
 }
 
-/** The picture without the circle it is drawn on -- or a role's without its badge -- its character alone. */
+/** The picture without the circle it is drawn on: its character alone. */
 export function bare(svg: Buffer): Buffer {
-  return Buffer.from(svg.toString("latin1").replace(FRAME, "").replace(CIRCLE, ""), "latin1");
+  return Buffer.from(svg.toString("latin1").replace(CIRCLE, ""), "latin1");
+}
+
+/** The picture in `frame`: "hexagon", the circle it is drawn on made the hexagon (HEXAGON) of the circle's own hue; any
+ * other, as it is. */
+export function framed(svg: Buffer, frame: string): Buffer {
+  if (frame !== "hexagon") return svg;
+  return Buffer.from(
+    svg.toString("latin1").replace(CIRCLE, (circle) => hexagonOf(FILL.exec(circle)?.[1] ?? "#000")),
+    "latin1",
+  );
 }
 
 /** The page's files' routes (module doc), on the router of the page's own origin. */
@@ -207,6 +228,7 @@ export function addPageFiles(router: Router, at: Built, apps: InstalledApps): vo
     if (!file) return notFound();
     let body: Buffer = fs.readFileSync(file);
     if (req.query.bare) body = bare(body);
+    else if (req.query.frame) body = framed(body, String(req.query.frame));
     return send(200, body, "image/svg+xml", "max-age=3600", {
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
     });

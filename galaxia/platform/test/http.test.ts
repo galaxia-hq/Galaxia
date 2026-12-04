@@ -139,6 +139,17 @@ describe("the platform's own origin", () => {
     const avatar = await ask("GET", "/avatars/robots/ada.svg?bare=1");
     assert.equal(avatar.body, "<svg><g/></svg>");
     assert.equal(avatar.headers["content-security-policy"], "default-src 'none'; style-src 'unsafe-inline'");
+    // a coordinator agent's: its circle a hexagon of the circle's hue; a frame not known, as it is
+    assert.equal(
+      (await ask("GET", "/avatars/robots/ada.svg?frame=hexagon")).body,
+      '<svg><path d="M32 2L57.98 17V47L32 62L6.02 47V17Z" fill="red" stroke="red" stroke-width="4" ' +
+        'stroke-linejoin="round"/><path d="M32 2L57.98 17V47L32 62L6.02 47V17Z" fill="none" stroke="#000" ' +
+        'stroke-opacity=".16" stroke-width="2.4" stroke-linejoin="round"/><g/></svg>',
+    );
+    assert.equal(
+      (await ask("GET", "/avatars/robots/ada.svg?frame=star")).body,
+      '<svg><circle cx="32" cy="32" r="32" fill="red"/><g/></svg>',
+    );
     assert.equal((await ask("GET", "/avatars/../x.svg")).status, 404);
   });
 

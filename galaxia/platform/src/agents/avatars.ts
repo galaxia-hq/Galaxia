@@ -19,9 +19,10 @@
 // the actor's harness's mark. Each actor carries its picture's hue and motion too (`avatar_hue`, `avatar_motion`), for
 // the page to draw it at work, and the line it says before its first message (`avatar_hello`).
 //
-// An actor with a role (the agent layer's COORDINATOR) has its role's picture instead, always the same, never kept nor
-// given to any other actor (ROLES): a gatherer agent, the manager. Those pictures are in DIR's ROLE_KIND folder, which
-// the pool leaves out.
+// A coordinator agent -- one the user started, or a lead (relationships/leads.ts) -- is given a picture and keeps it
+// like any actor (step 26: the fixed manager picture gone): the page draws it in a hexagon in its circle's place
+// (connections/http/page_files.ts's `framed`, `?frame=hexagon`), which is what tells one. A lead keeps the picture it
+// had as an ordinary actor.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -39,8 +40,6 @@ export const CLOSED = "closed"; // an actor whose hue another may take
 const NAME = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
 const HUE = /data-hue="([^"]+)"/;
 const MOTION = /data-motion="([^"]*)"/;
-const CIRCLE = /<circle cx="32" cy="32" r="32"[^>]*\/>/; // the circle of its hue a picture is drawn on
-const FRAME = /<g data-frame="1">[\s\S]*?<\/g>/; // a role's picture's badge, in its circle's place
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS avatars (
     group_name TEXT NOT NULL,
     channel    TEXT NOT NULL,
@@ -51,8 +50,6 @@ export const SCHEMA = `CREATE TABLE IF NOT EXISTS avatars (
 )`;
 export const STYLES = 4; // the lines a drawn picture says, one of each style (LINES)
 export const LINES = "hello.toml"; // in DIR: what each says before its actor's first message, by its name
-export const ROLE_KIND = "roles"; // DIR's folder of the pictures of actors with a role: not in the pool
-export const ROLES: Readonly<Record<string, string>> = { coordinator: `${ROLE_KIND}/manager` };
 
 type Agent = Record<string, unknown>;
 
@@ -113,7 +110,7 @@ export class Avatars implements AvatarsOffered {
     const found = new Map<string, string>();
     for (const kind of folder(this.dir) ? fs.readdirSync(this.dir).sort(compare) : []) {
       const at = path.join(this.dir, kind);
-      if (!folder(at) || kind === ROLE_KIND) continue;
+      if (!folder(at)) continue;
       for (const entry of fs.readdirSync(at).sort(compare)) {
         const name = `${kind}/${entry.slice(0, -4)}`;
         if (!entry.endsWith(".svg") || !NAME.test(name)) continue;
@@ -121,15 +118,6 @@ export class Avatars implements AvatarsOffered {
       }
     }
     return found;
-  }
-
-  /** (the picture, its hue) of the actor `a` by its role: null for an actor with none, or a role whose picture is
-   * not there. */
-  rolePicture(a: Agent): [string, string] | null {
-    const name = ROLES[String(a.role ?? "")];
-    const p = name ? this.path(name) : null;
-    if (!name || p === null) return null;
-    return [name, this.readPicture(p, name)[1]];
   }
 
   /** How the picture `name` moves while its actor works, as its root names it: "" for none, or a picture not read. */
@@ -173,12 +161,6 @@ export class Avatars implements AvatarsOffered {
     const own = table[base];
     if (own && own.length) return own;
     return hue && base.endsWith(`-${hue}`) ? (table[base.slice(0, -hue.length - 1)] ?? []) : [];
-  }
-
-  /** The picture `svg` without the circle it is drawn on -- or a role's picture without its badge (FRAME) -- its
-   * character alone, to move on the page. */
-  static bare(svg: string): string {
-    return svg.replace(FRAME, "").replace(CIRCLE, "");
   }
 
   /** The file of the picture `name` ("<kind>/<name>"), or null: no such picture. */
@@ -258,15 +240,6 @@ export class Avatars implements AvatarsOffered {
     for (const g of home.gatherers)
       for (const a of g.agents) {
         const channel = String(a.channel);
-        const role = this.rolePicture(a);
-        if (role !== null) {
-          // its role's, whatever was kept for it
-          a.avatar = role[0];
-          a.avatar_hue = role[1];
-          a.avatar_motion = this.motion(role[0]);
-          a.avatar_hello = Avatars.says(channel, this.hello(role[0]), null);
-          continue;
-        }
         const got = kept.get(key(g.name, channel));
         const mine = got !== undefined && pool.has(got) ? got : null;
         a.avatar = mine;
@@ -284,14 +257,12 @@ export class Avatars implements AvatarsOffered {
     let [has, said] = this.kept();
     if (
       !pool.size ||
-      home.gatherers.every((g) =>
-        g.agents.every((a) => pool.has(has.get(key(g.name, String(a.channel))) ?? "\u0000") || this.rolePicture(a)),
-      )
+      home.gatherers.every((g) => g.agents.every((a) => pool.has(has.get(key(g.name, String(a.channel))) ?? "\u0000")))
     )
       return this.attach(home, has, pool, said); // each has its own: nothing to write
     const created = (a: Agent) => (a.created || a.last || 0) as number;
     const actors = home.gatherers
-      .flatMap((g) => g.agents.filter((a) => !this.rolePicture(a)).map((a) => [g, a] as const))
+      .flatMap((g) => g.agents.map((a) => [g, a] as const))
       .map((ga, i) => ({ ga, i }))
       .sort((p, q) => created(q.ga[1]) - created(p.ga[1]) || p.i - q.i)
       .map((x) => x.ga);

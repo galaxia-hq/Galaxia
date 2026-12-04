@@ -391,6 +391,50 @@ describe("the marks (relationships/marks/) and the avatars (agents/avatars.ts)",
     assert.ok(["meow", "purr", "hiss", "mrrp"].includes(cat.avatar_hello as string));
   });
 
+  it("gives a coordinator agent a picture of the pool and keeps it; an actor made a lead keeps the one it had", () => {
+    const { home, store } = platform();
+    const dir = path.join(home, "pics");
+    for (const [kind, name, hue] of [
+      ["animal", "cat-red", "red"],
+      ["animal", "dog-blue", "blue"],
+    ]) {
+      fs.mkdirSync(path.join(dir, kind), { recursive: true });
+      fs.writeFileSync(path.join(dir, kind, `${name}.svg`), `<svg data-hue="${hue}"></svg>`);
+    }
+    const pictures = new Avatars(store, dir);
+    const first = {
+      gatherers: [
+        {
+          name: "g",
+          agents: [
+            { channel: "crew", role: "coordinator", last: 1 },
+            { channel: "p", last: 2 },
+          ],
+        },
+      ],
+    };
+    pictures.avatars(first);
+    const [crew, p] = first.gatherers[0].agents as Row[];
+    assert.ok(["animal/cat-red", "animal/dog-blue"].includes(crew.avatar as string));
+    assert.notEqual(crew.avatar, p.avatar);
+    const later = {
+      gatherers: [
+        {
+          name: "g",
+          agents: [
+            { channel: "crew", role: "coordinator" },
+            { channel: "p", role: "coordinator", lead: true },
+          ],
+        },
+      ],
+    };
+    pictures.avatars(later);
+    assert.deepEqual(
+      later.gatherers[0].agents.map((x: Row) => x.avatar),
+      [crew.avatar, p.avatar],
+    );
+  });
+
   it("keeps a look's newest `last`, refuses a malformed one", () => {
     const { reader } = platform();
     assert.equal(reader.seen(), null);
