@@ -90,9 +90,30 @@
        "name": "Lab",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:1",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
       }
      ],
-     "items": {},
+     "items": {
+      "<uuid:1>": "task:1",
+      "app:<id:1>": "task:1",
+      "<uuid:2>": "task:2",
+      "app:<id:2>": "task:2"
+     },
      "now": "<time>"
     }
    }
@@ -215,7 +236,7 @@
      "properties": {
       "app": "notepad",
       "by": "user",
-      "instance": "<id:1>"
+      "instance": "<id:3>"
      }
     }
    ]

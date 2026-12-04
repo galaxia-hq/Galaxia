@@ -5532,7 +5532,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/ (group g)\n  a/ -- folder\n  Drafts/ -- folder\n  Notes/ -- folder\n  Own/ -- folder · 1 item(s) directly in it\n  Plots/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  actor <uuid:1> (you) -- idle · codex · <work>\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/ (group g)\n  a/ -- folder\n  Drafts/ -- folder\n  Notes/ -- folder\n  Own/ -- folder · 1 item(s) directly in it\n  Plots/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  task:4 \"\" -- task · 1 actor(s), 1 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -5548,7 +5548,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/ (group g)\n  a/ -- folder\n  Drafts/ -- folder\n  Notes/ -- folder\n  Own/ -- folder · 1 item(s) directly in it\n  Plots/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  actor <uuid:1> (you) -- idle · codex · <work>\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/ (group g)\n  a/ -- folder\n  Drafts/ -- folder\n  Notes/ -- folder\n  Own/ -- folder · 1 item(s) directly in it\n  Plots/ -- folder\n  Side/ -- folder · 1 item(s) directly in it\n  task:4 \"\" -- task · 1 actor(s), 1 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
       }
      ],
      "isError": false

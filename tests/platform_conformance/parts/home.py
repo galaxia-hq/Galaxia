@@ -253,11 +253,17 @@ def _ordered(v):
 _KEYED = ("saved", "nodes", "items", "seen")
 
 
-def _but_apps(listed):
-    """An apps' listing but the manifests' (each app its name alone): its instances, those attached, its tasks."""
+def _but_apps(listed, order=None):
+    """An apps' listing but the manifests' (each app its name alone): its instances, those attached -- each instance's
+    agents in `order` (their channels' places in it), not by their random ids: an agent's executor in a task of two
+    agents (step 25) is attached to both --, its tasks."""
     if not isinstance(listed, dict):
         return listed
-    return {**listed, "apps": [a.get("name") for a in listed.get("apps") or []]}
+    out = {**listed, "apps": [a.get("name") for a in listed.get("apps") or []]}
+    if order is not None and isinstance(listed.get("attached"), dict):
+        out["attached"] = {i: sorted(cs, key=lambda c: order.get(c, len(order))) if isinstance(cs, list) else cs
+                           for i, cs in listed["attached"].items()}
+    return out
 
 
 def scenario_groups_and_an_instance_named_as_numbers(s):
@@ -315,7 +321,7 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
             s.saw("then, each group's look", [[c.get("kind"), c.get("id")] for c in then.get("changes") or []
                                               if c.get("kind") != "home"])
             page.panel.say({"cancel": got["stream"]})
-        s.saw("apps.list of 10", _ordered(_but_apps(page.call("apps.list", {"group": "10"}).get("value"))))
+        s.saw("apps.list of 10", _ordered(_but_apps(page.call("apps.list", {"group": "10"}).get("value"), made_order)))
     for label, path, body in (("galaxia groups list", "/api/groups/manage", {"op": "list"}),
                               ("galaxia groups show 10", "/api/groups/manage", {"op": "show", "group": "10"}),
                               ("galaxia actors folders", "/api/actors/folders", {"actor": me}),
@@ -328,4 +334,4 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
         if isinstance(got, dict) and isinstance(got.get("said"), list):     # (an actor's id, its first 8 letters)
             got = {**got, "said": [re.sub(r"^- [0-9a-f]{8} -- ", "- <actor> -- ", line) for line in got["said"]]}
         s.saw(label, [status, _ordered(got)])
-    s.saw("GET /api/apps?gatherer=10", _ordered(_but_apps(s.d.get("/api/apps?gatherer=10"))))
+    s.saw("GET /api/apps?gatherer=10", _ordered(_but_apps(s.d.get("/api/apps?gatherer=10"), made_order)))

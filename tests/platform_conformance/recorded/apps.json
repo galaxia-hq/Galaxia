@@ -4171,14 +4171,18 @@
      ],
      "tasked": {
       "<uuid:1>": 2,
-      "app:<id:3>": 2
+      "app:<id:3>": 2,
+      "app:<id:4>": 2
      }
     },
     "attached": {
-     "<id:4>": [],
-     "<id:2>": [],
      "<id:5>": [],
+     "<id:2>": [],
+     "<id:6>": [],
      "<id:3>": [
+      "<uuid:1>"
+     ],
+     "<id:4>": [
       "<uuid:1>"
      ]
     }
@@ -4219,7 +4223,7 @@
    "apps.start",
    {
     "instance": {
-     "id": "<id:6>",
+     "id": "<id:7>",
      "app": "scribe",
      "gatherer": "g",
      "folder": "<work>/page",
@@ -4233,7 +4237,7 @@
      "gatherer": "g",
      "cwd": "<work>/page",
      "harness": "codex",
-     "role": "{\"app\": \"scribe\", \"key\": \"<id:6>\"}"
+     "role": "{\"app\": \"scribe\", \"key\": \"<id:7>\"}"
     }
    }
   ],

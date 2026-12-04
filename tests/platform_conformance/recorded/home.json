@@ -302,6 +302,7 @@
       "claude",
       "codex"
      ],
+     "start_harness": "claude",
      "home_dir": "<user's home>",
      "app_requests": [],
      "apps_version": 1
@@ -608,6 +609,7 @@
       "claude",
       "codex"
      ],
+     "start_harness": "claude",
      "home_dir": "<user's home>",
      "app_requests": [],
      "apps_version": 1
@@ -5048,11 +5050,71 @@
        "name": "Pair",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:2",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:3",
+       "kind": "task",
+       "parent": "group:g",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:10",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:5",
+       "kind": "task",
+       "parent": "group:10",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:6",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:7",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
       }
      ],
      "items": {
       "c1": "task:1",
-      "c2": "task:1"
+      "c2": "task:1",
+      "<uuid:1>": "task:2",
+      "app:<id:2>": "task:2",
+      "<uuid:2>": "task:3",
+      "app:<id:3>": "task:3",
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:5",
+      "app:<id:5>": "task:5",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:7",
+      "app:<id:7>": "task:7"
      },
      "now": "<time>"
     }
@@ -5063,6 +5125,42 @@
    {
     "value": {
      "tasks": {
+      "9": {
+       "tasks": [
+        {
+         "id": 6,
+         "name": ""
+        },
+        {
+         "id": 7,
+         "name": ""
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 6,
+        "app:<id:6>": 6,
+        "<uuid:6>": 7,
+        "app:<id:7>": 7
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 4,
+         "name": ""
+        },
+        {
+         "id": 5,
+         "name": ""
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 4,
+        "app:<id:4>": 4,
+        "<uuid:4>": 5,
+        "app:<id:5>": 5
+       }
+      },
       "g": {
        "tasks": [
         {
@@ -5078,13 +5176,22 @@
         "c1": 1,
         "c2": 1,
         "<uuid:1>": 2,
-        "<uuid:2>": 2
+        "app:<id:2>": 2,
+        "<uuid:2>": 2,
+        "app:<id:3>": 2
        }
       }
      },
      "now": "<time>",
      "task": 2,
-     "attached": {},
+     "attached": {
+      "<uuid:1>": [
+       "<id:3>"
+      ],
+      "<uuid:2>": [
+       "<id:2>"
+      ]
+     },
      "nodes": [
       {
        "id": "group:g",
@@ -5125,13 +5232,55 @@
        "name": "Task g",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:10",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:5",
+       "kind": "task",
+       "parent": "group:10",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:6",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:7",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
       }
      ],
      "items": {
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:2>": "task:2"
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:5",
+      "app:<id:5>": "task:5",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:7",
+      "app:<id:7>": "task:7",
+      "app:<id:2>": "task:2",
+      "<uuid:2>": "task:2",
+      "app:<id:3>": "task:2"
      }
     }
    }
@@ -5180,13 +5329,55 @@
        "name": "Task g",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:10",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:5",
+       "kind": "task",
+       "parent": "group:10",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:6",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:7",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
       }
      ],
      "items": {
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:2>": "task:2"
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:5",
+      "app:<id:5>": "task:5",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:7",
+      "app:<id:7>": "task:7",
+      "app:<id:2>": "task:2",
+      "<uuid:2>": "task:2",
+      "app:<id:3>": "task:2"
      },
      "now": "<time>"
     }
@@ -5302,13 +5493,55 @@
        "name": "Task g",
        "hidden": null,
        "closed": null
+      },
+      {
+       "id": "task:4",
+       "kind": "task",
+       "parent": "group:10",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:5",
+       "kind": "task",
+       "parent": "group:10",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:6",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:7",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
       }
      ],
      "items": {
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
-      "<uuid:2>": "task:2"
+      "<uuid:3>": "task:4",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:5",
+      "app:<id:5>": "task:5",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:7",
+      "app:<id:7>": "task:7",
+      "app:<id:2>": "task:2",
+      "<uuid:2>": "task:2",
+      "app:<id:3>": "task:2"
      },
      "now": "<time>"
     }
@@ -5319,16 +5552,36 @@
    {
     "value": {
      "tasks": {
+      "9": {
+       "tasks": [
+        {
+         "id": 6,
+         "name": ""
+        },
+        {
+         "id": 7,
+         "name": ""
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 6,
+        "app:<id:6>": 6,
+        "<uuid:6>": 7,
+        "app:<id:7>": 7
+       }
+      },
       "10": {
        "tasks": [
         {
-         "id": 3,
+         "id": 4,
          "name": "Task 10"
         }
        ],
        "tasked": {
-        "<uuid:3>": 3,
-        "<uuid:4>": 3
+        "<uuid:3>": 4,
+        "app:<id:4>": 4,
+        "<uuid:4>": 4,
+        "app:<id:5>": 4
        }
       },
       "g": {
@@ -5346,13 +5599,22 @@
         "c1": 1,
         "c2": 1,
         "<uuid:1>": 2,
-        "<uuid:2>": 2
+        "app:<id:2>": 2,
+        "<uuid:2>": 2,
+        "app:<id:3>": 2
        }
       }
      },
      "now": "<time>",
-     "task": 3,
-     "attached": {},
+     "task": 4,
+     "attached": {
+      "<uuid:3>": [
+       "<id:5>"
+      ],
+      "<uuid:4>": [
+       "<id:4>"
+      ]
+     },
      "nodes": [
       {
        "id": "group:g",
@@ -5403,10 +5665,26 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:6",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:7",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
        "hidden": null,
        "closed": null
       }
@@ -5415,9 +5693,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:7",
+      "app:<id:7>": "task:7",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4"
      }
     }
    }
@@ -5484,10 +5770,26 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:6",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:7",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
        "hidden": null,
        "closed": null
       }
@@ -5496,9 +5798,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:7",
+      "app:<id:7>": "task:7",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4"
      },
      "now": "<time>"
     }
@@ -5649,10 +5959,26 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:6",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
+       "hidden": null,
+       "closed": null
+      },
+      {
+       "id": "task:7",
+       "kind": "task",
+       "parent": "group:9",
+       "name": "",
        "hidden": null,
        "closed": null
       }
@@ -5661,9 +5987,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:7",
+      "app:<id:7>": "task:7",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4"
      },
      "now": "<time>"
     }
@@ -5677,25 +6011,29 @@
       "9": {
        "tasks": [
         {
-         "id": 4,
+         "id": 6,
          "name": "Task 9"
         }
        ],
        "tasked": {
-        "<uuid:5>": 4,
-        "<uuid:6>": 4
+        "<uuid:5>": 6,
+        "app:<id:6>": 6,
+        "<uuid:6>": 6,
+        "app:<id:7>": 6
        }
       },
       "10": {
        "tasks": [
         {
-         "id": 3,
+         "id": 4,
          "name": "Task 10"
         }
        ],
        "tasked": {
-        "<uuid:3>": 3,
-        "<uuid:4>": 3
+        "<uuid:3>": 4,
+        "app:<id:4>": 4,
+        "<uuid:4>": 4,
+        "app:<id:5>": 4
        }
       },
       "g": {
@@ -5713,13 +6051,22 @@
         "c1": 1,
         "c2": 1,
         "<uuid:1>": 2,
-        "<uuid:2>": 2
+        "app:<id:2>": 2,
+        "<uuid:2>": 2,
+        "app:<id:3>": 2
        }
       }
      },
      "now": "<time>",
-     "task": 4,
-     "attached": {},
+     "task": 6,
+     "attached": {
+      "<uuid:6>": [
+       "<id:6>"
+      ],
+      "<uuid:5>": [
+       "<id:7>"
+      ]
+     },
      "nodes": [
       {
        "id": "group:10",
@@ -5786,7 +6133,7 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
@@ -5794,7 +6141,7 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:6",
        "kind": "task",
        "parent": "group:9",
        "name": "Task 9",
@@ -5806,11 +6153,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3",
-      "<uuid:5>": "task:4",
-      "<uuid:6>": "task:4"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:6",
+      "app:<id:7>": "task:6"
      }
     }
    }
@@ -5893,7 +6246,7 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
@@ -5901,7 +6254,7 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:6",
        "kind": "task",
        "parent": "group:9",
        "name": "Task 9",
@@ -5913,11 +6266,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3",
-      "<uuid:5>": "task:4",
-      "<uuid:6>": "task:4"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:6",
+      "app:<id:7>": "task:6"
      },
      "now": "<time>"
     }
@@ -5968,7 +6327,7 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "id": "<id:2>",
+     "id": "<id:8>",
      "app": "notepad",
      "gatherer": "10",
      "folder": "<work>",
@@ -6066,7 +6425,7 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
@@ -6074,7 +6433,7 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:6",
        "kind": "task",
        "parent": "group:9",
        "name": "Task 9",
@@ -6086,11 +6445,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3",
-      "<uuid:5>": "task:4",
-      "<uuid:6>": "task:4"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:6",
+      "app:<id:7>": "task:6"
      },
      "now": "<time>"
     }
@@ -6174,7 +6539,7 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
@@ -6182,7 +6547,7 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:6",
        "kind": "task",
        "parent": "group:9",
        "name": "Task 9",
@@ -6194,11 +6559,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3",
-      "<uuid:5>": "task:4",
-      "<uuid:6>": "task:4"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:6",
+      "app:<id:7>": "task:6"
      },
      "now": "<time>"
     }
@@ -6357,7 +6728,7 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
@@ -6365,7 +6736,7 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:6",
        "kind": "task",
        "parent": "group:9",
        "name": "Task 9",
@@ -6377,11 +6748,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3",
-      "<uuid:5>": "task:4",
-      "<uuid:6>": "task:4"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:6",
+      "app:<id:7>": "task:6"
      },
      "now": "<time>"
     }
@@ -6500,7 +6877,7 @@
        "closed": null
       },
       {
-       "id": "task:3",
+       "id": "task:4",
        "kind": "task",
        "parent": "group:10",
        "name": "Task 10",
@@ -6508,7 +6885,7 @@
        "closed": null
       },
       {
-       "id": "task:4",
+       "id": "task:6",
        "kind": "task",
        "parent": "group:9",
        "name": "Task 9",
@@ -6520,11 +6897,17 @@
       "c1": "task:1",
       "c2": "task:1",
       "<uuid:1>": "task:2",
+      "<uuid:3>": "task:4",
+      "<uuid:5>": "task:6",
+      "app:<id:2>": "task:2",
       "<uuid:2>": "task:2",
-      "<uuid:3>": "task:3",
-      "<uuid:4>": "task:3",
-      "<uuid:5>": "task:4",
-      "<uuid:6>": "task:4"
+      "app:<id:3>": "task:2",
+      "app:<id:4>": "task:4",
+      "<uuid:4>": "task:4",
+      "app:<id:5>": "task:4",
+      "app:<id:6>": "task:6",
+      "<uuid:6>": "task:6",
+      "app:<id:7>": "task:6"
      },
      "now": "<time>"
     }
@@ -6633,7 +7016,7 @@
       "closed": null
      },
      {
-      "id": "task:3",
+      "id": "task:4",
       "kind": "task",
       "parent": "group:10",
       "name": "Task 10",
@@ -6641,7 +7024,7 @@
       "closed": null
      },
      {
-      "id": "task:4",
+      "id": "task:6",
       "kind": "task",
       "parent": "group:9",
       "name": "Task 9",
@@ -6653,11 +7036,17 @@
      "c1": "task:1",
      "c2": "task:1",
      "<uuid:1>": "task:2",
+     "<uuid:3>": "task:4",
+     "<uuid:5>": "task:6",
+     "app:<id:2>": "task:2",
      "<uuid:2>": "task:2",
-     "<uuid:3>": "task:3",
-     "<uuid:4>": "task:3",
-     "<uuid:5>": "task:4",
-     "<uuid:6>": "task:4"
+     "app:<id:3>": "task:2",
+     "app:<id:4>": "task:4",
+     "<uuid:4>": "task:4",
+     "app:<id:5>": "task:4",
+     "app:<id:6>": "task:6",
+     "<uuid:6>": "task:6",
+     "app:<id:7>": "task:6"
     },
     "seen": {
      "9": {
@@ -6806,7 +7195,7 @@
       "closed": null
      },
      {
-      "id": "task:3",
+      "id": "task:4",
       "kind": "task",
       "parent": "group:10",
       "name": "Task 10",
@@ -6814,7 +7203,7 @@
       "closed": null
      },
      {
-      "id": "task:4",
+      "id": "task:6",
       "kind": "task",
       "parent": "group:9",
       "name": "Task 9",
@@ -6826,11 +7215,17 @@
      "c1": "task:1",
      "c2": "task:1",
      "<uuid:1>": "task:2",
+     "<uuid:3>": "task:4",
+     "<uuid:5>": "task:6",
+     "app:<id:2>": "task:2",
      "<uuid:2>": "task:2",
-     "<uuid:3>": "task:3",
-     "<uuid:4>": "task:3",
-     "<uuid:5>": "task:4",
-     "<uuid:6>": "task:4"
+     "app:<id:3>": "task:2",
+     "app:<id:4>": "task:4",
+     "<uuid:4>": "task:4",
+     "app:<id:5>": "task:4",
+     "app:<id:6>": "task:6",
+     "<uuid:6>": "task:6",
+     "app:<id:7>": "task:6"
     },
     "seen": {
      "9": {
@@ -6979,7 +7374,7 @@
       "closed": null
      },
      {
-      "id": "task:3",
+      "id": "task:4",
       "kind": "task",
       "parent": "group:10",
       "name": "Task 10",
@@ -6987,7 +7382,7 @@
       "closed": null
      },
      {
-      "id": "task:4",
+      "id": "task:6",
       "kind": "task",
       "parent": "group:9",
       "name": "Task 9",
@@ -6999,11 +7394,17 @@
      "c1": "task:1",
      "c2": "task:1",
      "<uuid:1>": "task:2",
+     "<uuid:3>": "task:4",
+     "<uuid:5>": "task:6",
+     "app:<id:2>": "task:2",
      "<uuid:2>": "task:2",
-     "<uuid:3>": "task:3",
-     "<uuid:4>": "task:3",
-     "<uuid:5>": "task:4",
-     "<uuid:6>": "task:4"
+     "app:<id:3>": "task:2",
+     "app:<id:4>": "task:4",
+     "<uuid:4>": "task:4",
+     "app:<id:5>": "task:4",
+     "app:<id:6>": "task:6",
+     "<uuid:6>": "task:6",
+     "app:<id:7>": "task:6"
     },
     "seen": {
      "9": {
@@ -7115,7 +7516,31 @@
     "broken": [],
     "instances": [
      {
-      "id": "<id:2>",
+      "id": "<id:4>",
+      "app": "executor",
+      "gatherer": "10",
+      "folder": "<work>",
+      "title": "work",
+      "data": {
+       "folders": []
+      },
+      "name": "",
+      "agent": "<uuid:3>"
+     },
+     {
+      "id": "<id:5>",
+      "app": "executor",
+      "gatherer": "10",
+      "folder": "<work>",
+      "title": "work",
+      "data": {
+       "folders": []
+      },
+      "name": "",
+      "agent": "<uuid:4>"
+     },
+     {
+      "id": "<id:8>",
       "app": "notepad",
       "gatherer": "10",
       "folder": "<work>",
@@ -7125,7 +7550,15 @@
      }
     ],
     "attached": {
-     "<id:2>": []
+     "<id:4>": [
+      "<uuid:3>",
+      "<uuid:4>"
+     ],
+     "<id:5>": [
+      "<uuid:3>",
+      "<uuid:4>"
+     ],
+     "<id:8>": []
     },
     "nodes": [
      {
@@ -7209,7 +7642,7 @@
       "closed": null
      },
      {
-      "id": "task:3",
+      "id": "task:4",
       "kind": "task",
       "parent": "group:10",
       "name": "Task 10",
@@ -7217,7 +7650,7 @@
       "closed": null
      },
      {
-      "id": "task:4",
+      "id": "task:6",
       "kind": "task",
       "parent": "group:9",
       "name": "Task 9",
@@ -7229,11 +7662,17 @@
      "c1": "task:1",
      "c2": "task:1",
      "<uuid:1>": "task:2",
+     "<uuid:3>": "task:4",
+     "<uuid:5>": "task:6",
+     "app:<id:2>": "task:2",
      "<uuid:2>": "task:2",
-     "<uuid:3>": "task:3",
-     "<uuid:4>": "task:3",
-     "<uuid:5>": "task:4",
-     "<uuid:6>": "task:4"
+     "app:<id:3>": "task:2",
+     "app:<id:4>": "task:4",
+     "<uuid:4>": "task:4",
+     "app:<id:5>": "task:4",
+     "app:<id:6>": "task:6",
+     "<uuid:6>": "task:6",
+     "app:<id:7>": "task:6"
     },
     "now": "<time>"
    }
@@ -7388,7 +7827,7 @@
      "content": [
       {
        "type": "text",
-       "text": "/ (group 9)\n  In 9/ -- folder\n  task:4 \"Task 9\" -- task · 2 actor(s), 0 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
+       "text": "/ (group 9)\n  In 9/ -- folder\n  task:6 \"Task 9\" -- task · 2 actor(s), 2 app(s) · your task\nA folder: platform_ls <its path>. A task: platform_ls task:<id>. The top: platform_ls /."
       }
      ],
      "isError": false
@@ -7431,7 +7870,31 @@
     "broken": [],
     "instances": [
      {
-      "id": "<id:2>",
+      "id": "<id:4>",
+      "app": "executor",
+      "gatherer": "10",
+      "folder": "<work>",
+      "title": "work",
+      "data": {
+       "folders": []
+      },
+      "name": "",
+      "agent": "<uuid:3>"
+     },
+     {
+      "id": "<id:5>",
+      "app": "executor",
+      "gatherer": "10",
+      "folder": "<work>",
+      "title": "work",
+      "data": {
+       "folders": []
+      },
+      "name": "",
+      "agent": "<uuid:4>"
+     },
+     {
+      "id": "<id:8>",
       "app": "notepad",
       "gatherer": "10",
       "folder": "<work>",
@@ -7441,18 +7904,28 @@
      }
     ],
     "attached": {
-     "<id:2>": []
+     "<id:4>": [
+      "<uuid:3>",
+      "<uuid:4>"
+     ],
+     "<id:5>": [
+      "<uuid:3>",
+      "<uuid:4>"
+     ],
+     "<id:8>": []
     },
     "tasks": {
      "tasks": [
       {
-       "id": 3,
+       "id": 4,
        "name": "Task 10"
       }
      ],
      "tasked": {
-      "<uuid:3>": 3,
-      "<uuid:4>": 3
+      "<uuid:3>": 4,
+      "app:<id:4>": 4,
+      "<uuid:4>": 4,
+      "app:<id:5>": 4
      }
     },
     "now": "<time>"
