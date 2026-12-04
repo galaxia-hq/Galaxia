@@ -63,9 +63,9 @@ describe("mcp.ts: the protocol's answers", () => {
       { jsonrpc: "2.0", id: null, error: { code: -32600, message: "not a JSON-RPC 2.0 message" } },
     ]);
     const [, got] = await handle(json({ jsonrpc: "2.0", id: 2, method: "resources/list" }), served, listings);
-    assert.deepEqual(got, { jsonrpc: "2.0", id: 2, error: { code: -32601, message: "no method 'resources/list'" } });
+    assert.deepEqual(got, { jsonrpc: "2.0", id: 2, error: { code: -32601, message: 'no method "resources/list"' } });
     const [, none] = await handle(json({ jsonrpc: "2.0", id: 3 }), served, listings);
-    assert.equal((none as { error: { message: string } }).error.message, "no method None");
+    assert.equal((none as { error: { message: string } }).error.message, "no method null");
   });
 
   it("answers a batch with its answers, notifications alone with nothing", async () => {
@@ -117,14 +117,14 @@ describe("mcp.ts: the protocol's answers", () => {
       served,
       listings,
     );
-    assert.deepEqual((got as { error: unknown }).error, { code: -32602, message: "no tool 'u'" });
+    assert.deepEqual((got as { error: unknown }).error, { code: -32602, message: 'no tool "u"' });
     [, got] = await handle(
       json({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: null } }),
       { ...served, unknown: (n) => `${n}: gone` },
       listings,
     );
     assert.deepEqual((got as { result: unknown }).result, {
-      content: [{ type: "text", text: "None: gone" }],
+      content: [{ type: "text", text: "null: gone" }],
       isError: true,
     });
     [, got] = await handle(
