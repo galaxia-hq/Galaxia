@@ -9540,6 +9540,45 @@ background command); the read-before-write relaxation 23.0 suggested (not tried:
 command reads, and it wants measuring before it ships). The live relay serves the new routes after `galaxia restart
 --hooks`.
 
+##### As built (23.4, 2026-12-03)
+
+The platform's side (section 6), in six commits:
+
+- **The contract, protocol 1.6** (ad58a60c): `[executor]`, a table of no keys (the role; its tools in no agent's
+  lists; it may insert `file_touched` with `context`); `edits.check`; `machines.list/add/remove/port` (capability
+  `machines`); the capabilities `processes`, `machines`, `agent_files` -- in the manifest's JSON only where asked, so
+  every app's JSON from before is the same. `[placement]` is not in it yet: nothing reads it until 23.7.
+- **The executor rule** (43e58d81): `relationships/access/serving.ts`'s `executorOf` -- the task's executor window,
+  else the agent's own Local executor (the `executor` app's window in its group at its folder, opened on its first
+  machine call where none is open); access.ts lets an agent use its own Local executor ("your executor"). An agent has
+  an executor (its Contributions' `executor`, the gateway's server and `executor_`) when its task has an executor
+  window, or when the **setting "a Local executor for every agent"** is on: `every_agent` on the Local executor's line
+  of app_settings.json (`{"executor": {"every_agent": true}}`), set by apps.choose's `every_agent`, **off** unless set
+  (23.5 makes it the default); with it on, agents/starts.ts opens a new agent's Local executor. Before turning it on:
+  in a permission mode other than bypass, Claude Code's stand-ins ask permission as any MCP tool does, and a user's
+  `Bash(...)` rules do not apply to them. `edits.check` is live_docs/'s, the rule /api/apps/guard applies.
+- **Backends as the supervisor's processes** (adf2fc5d): the TypeScript web service is a supervisor client
+  (`client: true`; `connect: true` since d303cb82, for machines.port's forwards); each backend `output: "stream"`,
+  `framing: "messages"`, `restart: "always"`, `client: true` for an app asking `processes`, its stderr appended to
+  apps/<name>/log. A process's output reaches a stream only while one is attached, so each starts behind a gate (`sh -c
+  'read -r _; exec "$@"'`) that the platform's first message, `{}`, opens: its hello always finds the stream. What the
+  platform knows of a process is in its labels (the pid that said hello, whether it takes a reattach, a hash of its
+  command and folder). Spawning here (AppProcess) is kept for a platform under no supervisor (the platform's own tests).
+  A backend's parent is the supervisor now, so the platform says its own process (5adbb9dd): GALAXIA_PLATFORM_PID in a
+  backend's environment and `pid` in Galaxia's hello -- a reattach's the new platform's -- read by @galaxia/app's
+  `platformPid()` (Chat's running records).
+- **The reattach** (9743134f): a process that said hello to an attachment before is reattached where its first hello
+  said `reattach`, else restarted.
+- **Machines** (c0cf247a): `machines/` (the service's `watch`, machines.*, a machine's supervisor at
+  run/machines/<name>/supervisor.sock with the platform's own token, port forwards through `connect`), its client
+  generated from machines.json; an instance's `machine` (app_opened's, apps.open's `machine`, the record `app_machine`);
+  an instance's backend on its machine (the app's folder there, `.galaxia/sdk` beside it, python3), refused while the
+  machine is unreachable; `machines` in the home where another machine is listed; `apps.place {app, machine}` copies an
+  app and the SDK there (no environment of its own packages yet).
+- **The executor wired in**: app.toml, protocol 1.6, `processes`, its `file_touched` taken into its caller's channel
+  with its id as it gives it, its writes asking `edits.check`. A command it left running is watched, and its end told
+  the agent that ran it (a context_stream from "Executor"): Claude Code's stand-ins say so (`NOTIFIES`).
+
 ##### 9. Open choices
 
 1. **An executor per task** (recommended): an agent's executor is its task's executor window, else its own Local one.
