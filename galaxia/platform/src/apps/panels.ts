@@ -102,7 +102,7 @@ export class Panels implements PanelSide {
     const bound = p.instance ? full(this.host, p.instance) : null; // (an agent pane's: none)
     const q: Record<string, string> = {};
     for (const [k, v] of Object.entries(query as Record<string, unknown>))
-      if (v !== null && v !== undefined) q[String(k)] = pyStr(v);
+      if (v !== null && v !== undefined) q[String(k)] = typeof v === "string" ? v : JSON.stringify(v);
     Object.assign(q, {
       gatherer: bound ? bound.gatherer : "",
       instance: bound ? bound.id : "",
@@ -260,12 +260,4 @@ export class Panels implements PanelSide {
     o.link.ask(handler, args).catch(() => {}); // asked, its answer not waited for
     return null;
   }
-}
-
-/** A query's value as Python's str() says it. */
-function pyStr(v: unknown): string {
-  if (typeof v === "string") return v;
-  if (v === true) return "True";
-  if (v === false) return "False";
-  return typeof v === "object" ? JSON.stringify(v) : String(v);
 }

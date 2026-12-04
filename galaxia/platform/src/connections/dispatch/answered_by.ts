@@ -1,7 +1,6 @@
 // Which part answers each call of the apps' contract (DESIGN.md, step 15, section 2, rule 5: every call answered by
-// exactly one part, or by the page), and the phase of the port that brings it -- what a call no part answers yet is
-// told ("not here yet": the TypeScript platform is built part by part, each phase registering its part's answers with
-// the gate). A call whose `where` is "panel" is the page's (postMessage): never the platform's.
+// exactly one part, or by the page) -- named in what a call no part has answered is told. A call whose `where` is
+// "panel" is the page's (postMessage): never the platform's.
 
 /** call -> the part that answers it, where it is not its prefix's (PREFIXES). */
 const CALLS: Readonly<Record<string, string>> = {

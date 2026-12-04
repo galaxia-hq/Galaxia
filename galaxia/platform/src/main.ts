@@ -29,7 +29,7 @@
 //                         background (installer/first_run.ts; --no-first-run: none, as the harness's platforms)
 //   --out FILE            the page written to FILE with its data inside it (the home's snapshot, the avatars as kept),
 //                         and stop: the agent service asked as a client, nothing else written
-//   --open                not here yet: said and let be
+//   --open                not done here: said and let be
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -520,7 +520,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     fs.renameSync(`${file}.tmp`, file);
   }
   if (a["first-run"]) parts.installer.startFirstRun(); // (the index's defaults, in the background)
-  if (a.open) say(`galaxia: open ${url}/ yourself (--open is not here yet in the TypeScript platform)`);
+  if (a.open) say(`galaxia: open ${url}/ yourself (the TypeScript platform opens no browser)`);
   return -1; // serving: the process goes on until stopped
 }
 

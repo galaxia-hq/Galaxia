@@ -23,7 +23,8 @@
 //
 // An app installed or uninstalled is found again at once (`refind`): those that follow the apps told (its backend
 // stopped, its port listened on), the page told (the list read again).
-import { pyStrip, pyTruthy, type Manifest } from "@galaxia/protocol";
+import type { Manifest } from "@galaxia/protocol";
+import { truthy } from "../shared/arguments.ts";
 import { AppError, type Answer } from "../protocols/dispatch.ts";
 import type { Req, Res, Routes } from "../protocols/http.ts";
 import type { CatalogParts, Found, FoundChanges, InstallRequest, Installed } from "../protocols/installer.ts";
@@ -57,9 +58,11 @@ export function who(home: Record<string, unknown>, actor: string, group: string)
       if (actor !== a.channel && actor !== session.started_as) continue;
       let name = a.name;
       if (name && typeof name === "object" && !Array.isArray(name)) name = (name as Record<string, unknown>).text;
-      const first = pyStrip(String(pyTruthy(a.last_user_message) ? a.last_user_message : "")).split("\n")[0];
+      const first = String(truthy(a.last_user_message) ? a.last_user_message : "")
+        .trim()
+        .split("\n")[0];
       const words = [...first].slice(0, 40).join("");
-      const shown = pyTruthy(name) ? said(name) : words || `Agent ${[...actor].slice(0, 8).join("")}`;
+      const shown = truthy(name) ? said(name) : words || `Agent ${[...actor].slice(0, 8).join("")}`;
       return `${shown} (${said(g.name)})`;
     }
   }
@@ -126,7 +129,7 @@ export class Installer implements Installed {
             if (!about) throw new AppError(`${said(args.name)}: not installed`, 404);
             return about;
           }
-          return this.catalog.staged(String(pyTruthy(args.id) ? args.id : ""));
+          return this.catalog.staged(String(truthy(args.id) ? args.id : ""));
         },
       },
     });
@@ -194,21 +197,21 @@ export class Installer implements Installed {
           }
           waiting = waiting.map((r) => ({
             ...r,
-            who: who(home, String(r.actor ?? ""), String(pyTruthy(r.gatherer) ? r.gatherer : "")),
+            who: who(home, String(r.actor ?? ""), String(truthy(r.gatherer) ? r.gatherer : "")),
           }));
         }
         return { ...got, requests: waiting };
       }),
       "apps.updates": installing(() => this.catalog.updates()),
       "apps.stage": installing((a) => this.catalog.stage(String(a.source))),
-      "apps.install": installing((a) => this.catalog.install(String(a.id), pyTruthy(a.update))),
+      "apps.install": installing((a) => this.catalog.install(String(a.id), truthy(a.update))),
       "apps.retry": installing((a) => this.catalog.retry(String(a.name))),
       "apps.discard": installing((a) => {
         this.catalog.discard(String(a.id));
         return null;
       }),
-      "apps.uninstall": installing((a) => this.catalog.uninstall(String(a.name), pyTruthy(a.data))),
-      "apps.decide": (_c, a) => this.asked.settle(String(a.id), pyTruthy(a.approve)),
+      "apps.uninstall": installing((a) => this.catalog.uninstall(String(a.name), truthy(a.data))),
+      "apps.decide": (_c, a) => this.asked.settle(String(a.id), truthy(a.approve)),
     };
   }
 
@@ -227,7 +230,7 @@ export class Installer implements Installed {
           throw err;
         }
       };
-    const text = (v: unknown): string => String(pyTruthy(v) ? v : "");
+    const text = (v: unknown): string => String(truthy(v) ? v : "");
     r.add(
       "GET",
       "/api/apps/catalog",
@@ -248,14 +251,14 @@ export class Installer implements Installed {
       "/api/apps/install",
       async (req) => {
         const body = jsonBody(req.body);
-        if (pyTruthy(body.actor)) {
+        if (truthy(body.actor)) {
           // an agent's: the user's to approve
-          const op = pyTruthy(body.update) ? "update" : "install";
+          const op = truthy(body.update) ? "update" : "install";
           return route(async () => ({
             waiting: await this.asked.ask(await this.sessions(), String(body.actor), op, { id: text(body.id) }),
           }))(req);
         }
-        return route(() => this.catalog.install(text(body.id), pyTruthy(body.update)))(req);
+        return route(() => this.catalog.install(text(body.id), truthy(body.update)))(req);
       },
       PART,
     );
@@ -273,13 +276,13 @@ export class Installer implements Installed {
       "/api/apps/uninstall",
       async (req) => {
         const body = jsonBody(req.body);
-        if (pyTruthy(body.actor)) {
-          const args = { name: text(body.name), data: pyTruthy(body.data) };
+        if (truthy(body.actor)) {
+          const args = { name: text(body.name), data: truthy(body.data) };
           return route(async () => ({
             waiting: await this.asked.ask(await this.sessions(), String(body.actor), "uninstall", args),
           }))(req);
         }
-        return route(() => this.catalog.uninstall(text(body.name), pyTruthy(body.data)))(req);
+        return route(() => this.catalog.uninstall(text(body.name), truthy(body.data)))(req);
       },
       PART,
     );

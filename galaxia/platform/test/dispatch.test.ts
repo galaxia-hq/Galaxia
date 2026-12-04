@@ -102,7 +102,7 @@ describe("serve: checked once, answered by its part", () => {
     const gate = new Dispatch();
     const page = COMPOSITOR;
     await assert.rejects(gate.serve(page, "nope.nothing", {}), /nope.nothing: no such call/);
-    await assert.rejects(gate.serve(page, "events.read", { types: 5 }), /events.read: not here yet/); // (first)
+    await assert.rejects(gate.serve(page, "events.read", { types: 5 }), /events.read: apps answers none here/); // (first)
     gate.answer("apps", { "events.read": () => [] });
     gate.answer("agents", { "agents.send": () => ({}) });
     await assert.rejects(

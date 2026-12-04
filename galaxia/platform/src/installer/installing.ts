@@ -36,11 +36,10 @@ import {
   ManifestError,
   MANIFEST_FILE as FILE,
   pyRepr,
-  pyStrip,
-  pyTruthy,
   tooNew,
   type Manifest,
 } from "@galaxia/protocol";
+import { truthy } from "../shared/arguments.ts";
 import { firstParty, loadManifest, realpath } from "@galaxia/protocol/node";
 import { parse as parseToml } from "smol-toml";
 import type { Clock } from "../shared/clock.ts";
@@ -165,14 +164,14 @@ function removeTree(p: string): void {
 function lastLine(text: string): string {
   const lines = (text || "")
     .split(/\r?\n/)
-    .map((l) => pyStrip(l))
+    .map((l) => l.trim())
     .filter((l) => l);
   return lines.length ? lines[lines.length - 1] : "";
 }
 
 /** A source that is a git repository's URL, as git takes it (a bare github.com/... gets https://); null: not one. */
 export function gitUrl(source: string): string | null {
-  const s = pyStrip(source);
+  const s = source.trim();
   if (HOST_PATH.test(s)) return "https://" + s;
   return GIT_URL.test(s) && !isDir(expanduser(s)) ? s : null;
 }
@@ -257,9 +256,9 @@ export class Installing {
 
   /** `source` -- a folder, a git URL, or an app of the index by its name -- copied aside and its manifest read. */
   async stage(source: string): Promise<Staged> {
-    if (!pyStrip(source || "")) throw new InstallError("say where the app is: a folder, or a git URL");
-    const named = this.index().find((e) => e.name === pyStrip(source));
-    if (named && !isDir(expanduser(pyStrip(source)))) source = named.source; // `galaxia apps install notes`
+    if (!(source || "").trim()) throw new InstallError("say where the app is: a folder, or a git URL");
+    const named = this.index().find((e) => e.name === source.trim());
+    if (named && !isDir(expanduser(source.trim()))) source = named.source; // `galaxia apps install notes`
     this.sweep();
     const id = randomUUID().replace(/-/g, ""); // (uuid4().hex)
     const dest = this.incoming(id);
@@ -271,11 +270,11 @@ export class Installing {
       if (url) {
         const got = await this.git(["clone", "--depth", "1", "--quiet", url, dest], GIT_WAIT);
         if (got.code !== 0) throw new InstallError(gitFailed(url, got.stderr));
-        const commit = pyStrip((await this.git(["-C", dest, "rev-parse", "HEAD"], 10)).stdout);
+        const commit = (await this.git(["-C", dest, "rev-parse", "HEAD"], 10)).stdout.trim();
         removeTree(path.join(dest, ".git"));
         where = { kind: "git", source: url, commit };
       } else {
-        const from = realpath(path.resolve(expanduser(pyStrip(source))));
+        const from = realpath(path.resolve(expanduser(source.trim())));
         if (!isDir(from)) throw new InstallError(`${source} isn't a folder or a git URL`);
         if (!isFile(path.join(from, FILE))) throw new InstallError(`${source}: no ${FILE} in it, so it isn't an app`);
         copyTree(from, dest);
@@ -402,11 +401,11 @@ export class Installing {
       if (typeof d.name !== "string" || typeof d.source !== "string") continue;
       out.push({
         name: d.name,
-        label: str(pyTruthy(d.label) ? d.label : d.name),
-        description: str(pyTruthy(d.description) ? d.description : ""),
+        label: str(truthy(d.label) ? d.label : d.name),
+        description: str(truthy(d.description) ? d.description : ""),
         source: d.source,
         default: d.default === true,
-        needs: str(pyTruthy(d.needs) ? d.needs : ""),
+        needs: str(truthy(d.needs) ? d.needs : ""),
       });
     }
     return out;
