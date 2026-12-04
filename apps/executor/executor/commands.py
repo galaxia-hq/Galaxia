@@ -4,11 +4,12 @@ GALAXIA_SUPERVISOR_TOKEN in its environment) -- so a command runs on while the b
 its output kept in its ring until read, its exit until collected; the backend keeps nothing of them that the
 supervisor does not (each command's labels say what it was started as).
 
-    run {command, cwd?, env?, timeout?, background?, stdin?, call?}
+    run {command, cwd?, env?, timeout?, background?, stdin?, shown?, call?}
         `bash -lc <command>`, in `cwd` (the instance's folder by default; inside its folders), its environment the
         backend's own (less the supervisor's word to it) with `env` over it (a null: unset), its own process group,
         its output (stdout and stderr) a ring; its stdin a pipe `input` writes to (`stdin`; by default a background
-        command's), else none. Waited for up to `timeout` s (TIMEOUT; MOST_TIMEOUT at most) -> {id, output, code,
+        command's), else none; `shown`, the command as the agent gave it where `command` wraps it (a translation's
+        own lines around it), what its labels, records and the note of its end say. Waited for up to `timeout` s (TIMEOUT; MOST_TIMEOUT at most) -> {id, output, code,
         seconds, cut?} once it ended within it; {id, output, next, running: true, cut?} if it runs on -- or,
         `background`, at once: {id, output: "", next: 0, running: true}
     output {id, after?, wait?}
@@ -31,6 +32,7 @@ recorded. An id names a command of the instance asking only.
 A command LEFT RUNNING -- started in the background, or still running when `run` stopped waiting -- is watched
 (`_watch`: the supervisor's `wait`, on a thread of its own): its end recorded as it comes, and the agent that ran it
 told in its conversation (records.ran's note), as a harness tells its model of its own background command's end."""
+import hashlib
 import os
 import secrets
 import shutil
@@ -89,6 +91,17 @@ def from_environment() -> Callable[[], "sv.Client"]:
                           "23.4")
         return sv.Client(*found)
     return connect
+
+
+def line_mark(args: dict) -> str:
+    """A `run`'s command line, marked (its sha256's first 16 hex digits): what tells a call asked again from another."""
+    return hashlib.sha256(str(args.get("command") or "").encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+
+def shown_of(args: dict) -> str:
+    """A `run`'s command as its agent gave it: its `shown`, else the command line itself."""
+    shown = args.get("shown")
+    return shown if isinstance(shown, str) and shown.strip() else str(args.get("command") or "")
 
 
 def user_environment() -> Dict[str, str]:
@@ -214,9 +227,9 @@ class Commands:
             if again is not None:
                 return again
         name = f"executor-{secrets.token_hex(6)}"
-        labels = {LABEL: "command", "instance": here.instance.id, "command": command[:2000], "cwd": cwd,
+        labels = {LABEL: "command", "instance": here.instance.id, "command": shown_of(args)[:2000], "cwd": cwd,
                   "background": background, "started": time.time(), "channel": getattr(caller, "channel", None),
-                  "call": records.call_id(args)}
+                  "call": records.call_id(args), "line": line_mark(args)}
         spec = {"name": name, "argv": [self.bash, "-lc", command], "env": env, "cwd": cwd,
                 "stdin": "pipe" if stdin else "null",
                 "output": "ring", "keep": KEEP, "restart": "never", "stop_wait": STOP_WAIT, "labels": labels}
@@ -261,11 +274,11 @@ class Commands:
 
     @staticmethod
     def _asked(here, args: dict, caller) -> Optional[Tuple[str, str, str, str]]:
-        """The call a `run` answers, where its agent gave one: (instance, channel, call, the command as its labels keep
-        it) -- the same call asking another command is another; else None."""
+        """The call a `run` answers, where its agent gave one: (instance, channel, call, its command line's mark) -- the
+        same call asking another command is another; else None."""
         call, channel = args.get("call"), getattr(caller, "channel", None)
         if isinstance(call, str) and call and isinstance(channel, str) and channel:
-            return here.instance.id, channel, call, str(args.get("command"))[:2000]
+            return here.instance.id, channel, call, line_mark(args)
         return None
 
     def _again(self, here, asked: Tuple[str, str, str, str], timeout: float, background: bool) -> Optional[dict]:
@@ -298,7 +311,7 @@ class Commands:
     def _started_for(self, asked: Tuple[str, str, str, str]) -> Optional[str]:
         def matches(labels: Dict[str, Any]) -> bool:
             return (labels.get(LABEL) == "command" and
-                    (labels.get("instance"), labels.get("channel"), labels.get("call"), labels.get("command")) == asked)
+                    (labels.get("instance"), labels.get("channel"), labels.get("call"), labels.get("line")) == asked)
         for name, labels in list(self._labels.items()):
             if matches(labels):
                 return name

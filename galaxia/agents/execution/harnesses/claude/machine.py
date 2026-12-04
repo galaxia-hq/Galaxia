@@ -369,7 +369,8 @@ class StandIns:
         wait = max(1, min(int(a.get("timeout") or WAIT), MOST_WAIT))
         marker = f"__galaxia_cwd_{secrets.token_hex(4)}__"
         wrapped = f"{command}\n__galaxia_rc=$?; printf '\\n{marker}%s' \"$PWD\"; exit $__galaxia_rc"
-        got = await self._run(call, command=wrapped, cwd=self.cwd, env=self.env or None, timeout=wait / 1000)
+        got = await self._run(call, command=wrapped, shown=command, cwd=self.cwd, env=self.env or None,
+                              timeout=wait / 1000)
         output = str(got.get("output") or "")
         if got.get("running"):                       # past its timeout: it runs on, moved to the background
             tid = task_id()
@@ -418,7 +419,8 @@ class StandIns:
         path = self._task_file(tid)
         folder = os.path.dirname(path)
         wrapped = f"mkdir -p {shlex.quote(folder)} && exec > {shlex.quote(path)} 2>&1 || exit 1\n{command}"
-        got = await self._run(call, command=wrapped, cwd=self.cwd, env=self.env or None, background=True)
+        got = await self._run(call, command=wrapped, shown=command, cwd=self.cwd, env=self.env or None,
+                              background=True)
         self.tasks[tid] = Task(tid, str(got.get("id")), command, path, written=True)
         return (f"Command running in background with ID: {tid}. Output is being written to: {path}. {self._later()} "
                 f"To check interim output, use Read on that file path.")

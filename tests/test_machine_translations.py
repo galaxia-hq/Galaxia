@@ -242,6 +242,22 @@ class StandInsTest(Supervised):
         self.assertIn("1\tearly", got)
         self.assertFalse((await self.tool("TaskStop", task_id=tid))[1])
 
+    async def test_its_records_and_the_note_of_its_end_say_the_agent_s_command(self):
+        # (not the stand-in's own lines around it: its folder carried, its output to a file)
+        await self.tool("Bash", command="echo hi")
+        text, _ = await self.tool("Bash", command="sleep 0.6; echo late", timeout=200)     # moved to the background
+        self.assertIn("moved to the background", text)
+        await self.tool("Bash", command="sleep 0.2", run_in_background=True)
+        deadline = time.time() + WAIT
+        while time.time() < deadline and len([r for r in self.fake.rows if r["type"] == "context_stream"]) < 2:
+            await asyncio.sleep(0.05)
+        notes = sorted(r["payload"]["text"] for r in self.fake.rows if r["type"] == "context_stream")
+        self.assertEqual(len(notes), 2)
+        self.assertTrue(notes[0].startswith('Background command "sleep 0.2" completed'), notes[0])
+        self.assertTrue(notes[1].startswith('Background command "sleep 0.6; echo late" completed'), notes[1])
+        ran = [r["payload"]["command"] for r in self.fake.rows if r["type"] == "executor.ran"]
+        self.assertEqual(sorted(ran), ["echo hi", "sleep 0.2", "sleep 0.6; echo late"])
+
     async def test_read_numbered_its_slices_and_what_it_says_of_no_file(self):
         with open(self.path("a.txt"), "w") as fh:
             fh.write("one\ntwo\nthree\n")

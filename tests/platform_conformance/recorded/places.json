@@ -3712,6 +3712,10 @@
             "type": "boolean",
             "description": "keep its input open for `input` (a background command's is, by default)"
            },
+           "shown": {
+            "type": "string",
+            "description": "the command as the agent gave it, where `command` wraps it: what its records and the note of its end say"
+           },
            "call": {
             "type": "string"
            }

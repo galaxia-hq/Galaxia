@@ -140,10 +140,10 @@ def ran(here, command: dict, code: Optional[int], seconds: Optional[float]) -> N
 
 
 def told(command: dict, code: Optional[int], seconds: Optional[float]) -> str:
-    """What the agent is told of a command it left running, as it ends: which, how it ended, after how long -- and, for
-    one its harness's translation started in the background, the command as given (its last line: what came before it
-    is the translation's own, sending its output to a file)."""
-    shown = str(command.get("command") or "").strip().split("\n")[-1][:300]
+    """What the agent is told of a command it left running, as it ends: which (as the agent gave it: `run`'s `shown`;
+    its first line), how it ended, after how long."""
+    lines = str(command.get("command") or "").strip().split("\n")
+    shown = lines[0][:300] + (" ..." if len(lines) > 1 or len(lines[0]) > 300 else "")
     how = "completed" if code == 0 else "failed" if code is not None else "ended"
     took = f", after {seconds:.0f} s" if isinstance(seconds, (int, float)) else ""
     return (f'Background command "{shown}" {how} (exit code {code}{took}; executor command {command.get("id")}): '
