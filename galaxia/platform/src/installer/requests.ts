@@ -14,7 +14,7 @@
 // A request: {id, actor, gatherer, op ("install", "update", "uninstall"), args (what the catalog's call takes), about
 // (the staged app, or the installed one, as the Apps page shows it), state ("waiting", "approved", "declined",
 // "failed"), said, at}. Kept in the platform's memory: a restart forgets those waiting (their agents ask again).
-// (DESIGN.md's parts table put them in tool_gateway/; they are the installer's: what it installs waits on them, and
+// (DESIGN.md's parts table put them in the tool gateway; they are the installer's: what it installs waits on them, and
 // only its routes and calls ask or answer one.)
 import { randomBytes } from "node:crypto";
 import { AppError } from "../interfaces/dispatch.ts";

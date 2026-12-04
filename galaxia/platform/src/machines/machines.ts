@@ -2,7 +2,7 @@
 // those the machines service (galaxia/core/machines) lists and keeps a link up to -- each reachable or not, as the
 // service's `watch` says; a machine's supervisor (its socket on the home, run/machines/<name>/supervisor.sock, the
 // platform its client there with its own token, as on the home); a port of a machine reached from the home. No other
-// part imports it: main.ts hands apps/ what it offers (protocols/machines.ts) and registers its answers with the gate.
+// part imports it: main.ts hands apps/ what it offers (interfaces/machines.ts) and registers its answers with the gate.
 //
 //     machines.list                   every machine, the home first: {name, reach, home, state, since, why}
 //     machines.add {name, reach, home?}   one listed (the service's `add`), its link kept up from then on -> it
@@ -117,7 +117,7 @@ export class Machines implements MachinesOffered {
     }
   }
 
-  // -- what it offers (protocols/machines.ts)
+  // -- what it offers (interfaces/machines.ts)
 
   list(): MachineSeen[] {
     const home: MachineSeen = {

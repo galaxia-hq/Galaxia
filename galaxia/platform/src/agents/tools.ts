@@ -1,31 +1,34 @@
-// THE TOOL GATEWAY (application_layer/server/tool_gateway.py; DESIGN.md, "Apps: the platform"): the apps' tools for
-// every agent, through one MCP server each -- /mcp/<actor>, given to every session at launch whose harness takes one
-// (the agent layer's to say: Claude Code, codex) -- and the same calls through `galaxia apps` in the agent's shell, for
-// any harness (galaxia/cli/apps.py), and agapps from its Python (galaxia/cli/pylib/agapps.py).
+// The apps' tools for every agent (moved from the tool gateway, tool_gateway/tools.ts: DESIGN.md "Step 15b", step 4;
+// before it application_layer/server/tool_gateway.py): what an agent is given and told of the apps, and its calls of
+// them. connections/mcp/ carries them -- each agent's MCP server, /mcp/<actor>, given to every session at launch whose
+// harness takes one (the agent layer's to say: Claude Code, codex), the same calls through `galaxia apps` in the
+// agent's shell, for any harness (galaxia/cli/apps.py), and agapps from its Python (galaxia/cli/pylib/agapps.py); the
+// words an agent reads are told.ts's; which apps an agent may be told of, and the executors, apps/' (for_agents.ts).
 //
 // Who may use an app's instance is relationships/' access, asked at every call: the agents in the instance's task, or
 // every agent of its group (an app whose manifest says `access = "group"`), or the group's coordinator agent. What an
 // agent is given by name when it starts is only what it may use then.
 //
-//     on(gatherer)                 the apps on for a gatherer: every app installed (found), in every group alike
+//     on()                         the apps an agent may be told of: every app installed (found), in every group alike
+//                                  (apps/' forAgents)
 //     offered(gatherer, channels)  those whose tools an agent is given by name when it starts: each "group" app, and
 //                                  each "task" app it may use an instance of then (every one, for a coordinator agent)
-//     tools(gatherer, channels)    the tools for the apps themselves (AG_TOOLS: apps_list, apps_help, apps_mine,
-//                                  apps_call, platform_ls), and the offered apps' own, as MCP lists them:
+//     tools(gatherer, channels)    the tools for the apps themselves (told.ts's AG_TOOLS: apps_list, apps_help,
+//                                  apps_mine, apps_call, platform_ls), and the offered apps' own, as MCP lists them:
 //                                  `<app>_<tool>`, each with the host's `instance` argument
-//     instructions(cli, head)     what every agent is told of the apps: the MCP server's `instructions` (Claude Code
-//                                  adds them to its system prompt), and `galaxia apps`'s list -- every app installed,
-//                                  and who may use it; the "group" apps' own words. A "task" app's own words are the
-//                                  agent's own instructions (`contributions`), when it may use one as it starts
+//     instructions(cli, head)     what every agent is told of the apps (told.ts): the MCP server's `instructions`
+//                                  (Claude Code adds them to its system prompt), and `galaxia apps`'s list. A "task"
+//                                  app's own words are the agent's own instructions (`launchKit`), when it may use one
+//                                  as it starts
 //     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS, else an app's, to the instance it may use
 //                                  (`resolve`) -- then as apps/ calls any (asking relationships/' access again)
-//     contributions(session)       what a session's agent is given for them at launch (the agent layer makes its
-//                                  harness's options of it): the MCP server -- and, for a harness that takes none
-//                                  (Antigravity), instructions naming `galaxia apps` instead; the "task" apps'
-//                                  instructions; and, for one asking `edit_guard`, the guard on its own edit tools (an
-//                                  EDIT hook asking /api/apps/guard, which the agent layer runs); nothing if no app is
-//                                  installed; and, for an agent that has an executor (step 23), where its machine
-//                                  tools go: `executor`, this server and its executor's tools' prefix
+//     launchKit(session)           what a session's agent is given for them at launch (AgentAPI's Contributions: the
+//                                  agent layer makes its harness's options of it): the MCP server -- and, for a harness
+//                                  that takes none (Antigravity), instructions naming `galaxia apps` instead; the "task"
+//                                  apps' instructions; and, for one asking `edit_guard`, the guard on its own edit
+//                                  tools (an EDIT hook asking /api/apps/guard, which the agent layer runs); nothing if
+//                                  no app is installed; and, for an agent that has an executor (step 23), where its
+//                                  machine tools go: `executor`, this server and its executor's tools' prefix
 //
 // An EXECUTOR's tools (an app with the [executor] role: DESIGN.md, step 23) are offered to no agent by name -- left
 // out of every list (`on`) -- and called only by the agent layer's translations of a harness's own machine tools, as
@@ -33,149 +36,28 @@
 // serving.ts's executor rule.
 //
 // `origin` (where the platform serves) is set by main.ts once it listens.
+import { INSTANCE_ARG, toolMcp, toolName, told, type Manifest } from "@galaxia/protocol";
 import {
-  INSTANCE_ARG,
-  splitToolName,
-  SYSTEM_SLOTS,
-  toolMcp,
-  toolName,
-  toolOf,
-  told,
-  type Manifest,
-} from "@galaxia/protocol";
+  actorOf,
+  APPS_SERVER,
+  channelsOf,
+  lead,
+  type AgentToolsOffered,
+  type AgentToolsParts,
+  type LaunchKit,
+  type ListedTool,
+  type Row,
+} from "../interfaces/agents.ts";
 import type { Instance, ToolResult } from "../interfaces/apps.ts";
 import { AppError } from "../interfaces/dispatch.ts";
-import type { ToolGatewayParts, Row } from "../interfaces/tool_gateway.ts";
 import { asText, textOf } from "../shared/text.ts";
-import { sortedStrings } from "../shared/order.ts";
 import { truthy } from "../shared/arguments.ts";
-import type { ListedTool } from "../connections/mcp/mcp.ts";
+import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, TASK } from "./told.ts";
 
-/** the MCP server's name: harnesses show its tools as mcp__ag-apps__<app>_<tool> */
-export const NAME = "ag-apps";
 /** a Hook's `when`: before each of the harness's own file edits (galaxia/agents/model/ports.py's EDIT) */
 export const EDIT = "edit";
-/** a session's role as its group's coordinator agent (AgentAPI's COORDINATOR) */
-export const COORDINATOR = "coordinator";
-export const TASK = "task";
-export const GROUP = "group";
-export const GROUP_WHY = "your group";
 
-export const ABOUT =
-  "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, " +
-  "the user sees there; what the user does there, you are told as a message from its stream. You may use an " +
-  "app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and " +
-  "each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may " +
-  "use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use " +
-  "it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), " +
-  "apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) " +
-  "and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness " +
-  "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).";
-export const CLI =
-  "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
-  "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";
-export const PYTHON =
-  "From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` " +
-  '(on PYTHONPATH in your shell): `agapps.app("<app>").<tool>(...)` calls <app>_<tool>, checked as any call ' +
-  "is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.";
-export const LEAD =
-  "You coordinate this group: you may use every instance of its apps without being in their tasks. A call goes " +
-  "to the one you name with `instance`, when several are open (a refusal lists them), and, none open, to one " +
-  "opened for you. Install, uninstall or update an app only when the user asks you to.";
-export const WHO: Readonly<Record<string, string>> = {
-  [TASK]: "the agents in its task",
-  [GROUP]: "every agent of the group",
-};
-
-/** The tools for the apps themselves. */
-export const AG_TOOLS: readonly ListedTool[] = [
-  {
-    name: "apps_list",
-    inputSchema: { type: "object", properties: {} },
-    description:
-      "Every app installed in this platform: what each is, who may use its instances (the agents in its " +
-      "task, or every agent of the group), whether it can start with an agent of its own, and its tools' " +
-      "names.",
-  },
-  {
-    name: "apps_help",
-    inputSchema: {
-      type: "object",
-      required: ["app"],
-      properties: { app: { type: "string", description: "The app's name, as apps_list gives it." } },
-    },
-    description: "An app's instructions, and each of its tools with what it takes.",
-  },
-  {
-    name: "apps_mine",
-    inputSchema: { type: "object", properties: {} },
-    description:
-      "The app instances you may use now: each one's app, id, name and folder, why you may use it (your " +
-      "task, your group), and who else is in that task.",
-  },
-  {
-    name: "apps_call",
-    inputSchema: {
-      type: "object",
-      required: ["app", "tool"],
-      properties: {
-        app: { type: "string", description: "The app's name, as apps_list gives it." },
-        tool: { type: "string", description: "Its tool's name, as apps_help lists it." },
-        arguments: { type: "object", description: "The tool's arguments." },
-        instance: { type: "string", description: "Which instance, if you may use more than one (its id)." },
-      },
-    },
-    description:
-      "Call a tool of an app you may use but were not given by name: one put in your task after you " +
-      "started. The same check as any app tool's: you must be able to use the instance.",
-  },
-  {
-    name: "platform_ls",
-    inputSchema: {
-      type: "object",
-      properties: {
-        path: {
-          type: "string",
-          description:
-            "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your " + "group's top; none: where you are.",
-        },
-      },
-    },
-    description:
-      "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a " +
-      "folder or a task, with each actor's status and each app instance's id. Read only.",
-  },
-];
-export const AG_TOOL_NAMES: readonly string[] = AG_TOOLS.map((t) => t.name);
-
-/** What a session's agent is given for the apps at launch (AgentAPI's Contributions, as JSON has it). */
-export interface Contributions {
-  tools: { name: string; url: string; instead: string }[];
-  hooks: { when: string; url: string; command: string }[];
-  instructions: string;
-  pollers: unknown[];
-  /** (AgentAPI 10.1) where its machine tools go: this server, and its executor's tools' prefix; none, its harness's */
-  executor?: { server: string; prefix: string };
-}
-
-const NONE = (): Contributions => ({ tools: [], hooks: [], instructions: "", pollers: [] });
-
-/** The id an actor is known by: the one it was started under (a codex session's, before its thread had one). */
-export function actorOf(s: Row): string {
-  return String(s.started_as || s.session_id);
-}
-
-/** The channels a session's agent is known by in its gatherer's tasks: its session's, and the one it was started
- * under (a codex session's, before its thread had one). */
-export function channelsOf(s: Row): string[] {
-  return [s.session_id, s.started_as].filter((c) => c).map(String);
-}
-
-/** Whether the session `s` is its gatherer's own agent (AgentAPI's COORDINATOR role): given every app on, and may use
- * every instance of its group. */
-export function lead(s: Row): boolean {
-  return s.role === COORDINATOR;
-}
+const NONE = (): LaunchKit => ({ tools: [], hooks: [], instructions: "", pollers: [] });
 
 /** MCP's result of a text (ToolResult.text, .error). */
 const text = (t: string): ToolResult => ({ content: [{ type: "text", text: t }], isError: false });
@@ -199,68 +81,42 @@ export function urlencode(pairs: Record<string, string>): string {
     .join("&");
 }
 
-export class AgentTools {
+export class AgentTools implements AgentToolsOffered {
   /** where the platform serves (http://127.0.0.1:<port>): "" until it listens */
   origin = "";
-  private p: ToolGatewayParts;
+  private p: AgentToolsParts;
 
-  constructor(parts: ToolGatewayParts) {
+  constructor(parts: AgentToolsParts) {
     this.p = parts;
   }
 
-  /** The apps on for `gatherer` (module doc): every app installed (found), the same for every group -- there is no
-   * turning one off in a group -- but those the page shows itself (a system slot's) and those that come with Galaxia
-   * and give agents nothing (no tool, no instructions: Settings), which agents are not told of. By name. (The same
-   * for every group: Python's `on(gatherer)` took one it did not read.) */
+  /** The apps an agent may be told of (apps/' forAgents): every app installed (found), the same for every group,
+   * but the page's own, Galaxia's that give agents nothing, and the executors. By name. */
   on(): Manifest[] {
-    const apps = this.p.apps();
-    const out: Manifest[] = [];
-    for (const name of sortedStrings(apps.keys())) {
-      const m = apps.get(name) as Manifest;
-      const firstParty = this.p.firstParty(m);
-      if ((SYSTEM_SLOTS as readonly string[]).includes(m.slot) && firstParty) continue; // (the page's own)
-      if (firstParty && !m.tools.length && !m.instructions.trim()) continue;
-      if (m.executor) continue; // (an executor's tools: its translations', no agent's by name)
-      out.push(m);
-    }
-    return out;
+    return this.p.forAgents();
   }
 
   /** The apps found with the [executor] role, by name: whose tools run agents' machine tools (`machine`). */
   executors(): Manifest[] {
-    const apps = this.p.apps();
-    return [...apps.keys()]
-      .sort()
-      .map((n) => apps.get(n) as Manifest)
-      .filter((m) => m.executor);
+    return this.p.executors();
   }
 
   /** Whether `name` is an executor's tool (`<app>_<tool>`): called by an agent's translations, listed to none. */
   isMachine(name: string): boolean {
-    const executors = this.executors();
-    const split = splitToolName(
-      name,
-      executors.map((m) => m.name),
-    );
-    return split !== null && toolOf(executors.find((m) => m.name === split[0]) as Manifest, split[1]) !== null;
+    return this.p.isExecutorTool(name);
   }
 
-  /** Where the machine tools of the session `s` go (its Contributions' `executor`): this server, and the tools' prefix
+  /** Where the machine tools of the session `s` go (its launch kit's `executor`): this server, and the tools' prefix
    * of its executor's app -- its task's executor window's, else the Local executor's where every agent has one; null:
    * it has none (relationships/' serving.ts). */
   async executor(s: Row): Promise<{ server: string; prefix: string } | null> {
     const app = await this.p.executorApp(this.executors(), s);
-    return app === null ? null : { server: NAME, prefix: toolName(app, "") };
+    return app === null ? null : { server: APPS_SERVER, prefix: toolName(app, "") };
   }
 
-  /** What an agent is told of a call of a tool it isn't given now: one it was given when its session started, its app
-   * uninstalled (or updated without it) since -- the agent's list of tools is only read again then. */
+  /** What an agent is told of a call of a tool it isn't given now (told.ts). */
   gone(name: string): string {
-    const names = this.on().map((m) => m.name); // (the same in every group; not Galaxia's own: `on`)
-    return (
-      `${name}: no such tool now. Its app was uninstalled, or changed, after your session started; the apps ` +
-      `installed now: ${names.join(", ") || "none"}.`
-    );
+    return gone(name, this.on());
   }
 
   /** The apps whose tools an agent of `gatherer` (any of `channels`) is given by name (relationships/' serving.ts:
@@ -270,7 +126,7 @@ export class AgentTools {
   }
 
   /** The "task" apps an agent may use an instance of now: their instructions its own, and their edit guard on it,
-   * when it starts (`contributions`). */
+   * when it starts (`launchKit`). */
   async taskApps(gatherer: string, channels: readonly string[] = []): Promise<Manifest[]> {
     return (await this.offered(gatherer, channels)).filter((m) => m.access === TASK);
   }
@@ -284,23 +140,9 @@ export class AgentTools {
     return [...AG_TOOLS.map((t) => ({ ...t })), ...own];
   }
 
-  /** What every agent is told of the apps (module doc): how they are used, every app installed and who may use it,
-   * and the "group" apps' own words, each under its name -- for `head`, the gatherer's own agent, every app's. `cli`:
-   * with how to reach them through `galaxia apps`, for a harness given no MCP server. "" with no app installed. */
+  /** What every agent is told of the apps (told.ts): `cli`, with `galaxia apps`; `head`, for its coordinator. */
   instructions(cli = false, head = false): string {
-    const apps = this.on();
-    if (!apps.length) return "";
-    const parts = [
-      ABOUT + (cli ? " " + CLI : "") + " " + PYTHON + (head ? " " + LEAD : ""),
-      "Installed:\n" +
-        apps.map((m) => `- ${m.label} (${m.name}): ${m.description || m.label} -- used by ${WHO[m.access]}`).join("\n"),
-    ];
-    for (const m of apps)
-      if (m.access === GROUP || head) {
-        const about = (told(m) || m.description).trim();
-        parts.push(about ? `## ${m.label} (${m.name})\n${about}` : `## ${m.label} (${m.name})`);
-      }
-    return parts.join("\n\n");
+    return instructions(this.on(), cli, head);
   }
 
   /** What the session `s` (a row of sessions' table) is given for the apps at launch, which the agent layer makes its
@@ -310,7 +152,7 @@ export class AgentTools {
    * guard on its harness's own edit tools: an EDIT hook whose url is /api/apps/guard, which the agent layer runs as its
    * harness takes one. Nothing when no app is installed. (What a harness takes of it -- none of it, for one the agent
    * layer has no rules for -- is the agent layer's to say.) */
-  async contributions(s: Row): Promise<Contributions> {
+  async launchKit(s: Row): Promise<LaunchKit> {
     const gatherer = textOf(s.gatherer);
     if (!this.origin || !gatherer) return NONE();
     const executor = await this.executor(s);
@@ -319,11 +161,11 @@ export class AgentTools {
     const head = lead(s);
     const mine = head ? [] : await this.taskApps(gatherer, channels);
     const server = {
-      name: NAME,
+      name: APPS_SERVER,
       url: `${this.origin}/mcp/${actorOf(s)}`,
       instead: this.instructions(true, head),
     };
-    const hooks: Contributions["hooks"] = [];
+    const hooks: LaunchKit["hooks"] = [];
     if (mine.some((m) => m.capabilities.edit_guard)) {
       const q = urlencode({ gatherer, channel: channels[0] });
       hooks.push({ when: EDIT, url: `${this.origin}/api/apps/guard?${q}`, command: "" });
@@ -429,41 +271,11 @@ export class AgentTools {
   }
 
   appsList(): string {
-    const apps = this.on();
-    if (!apps.length) return "No app is installed.";
-    const lines = apps.map((m) => {
-      const tools = m.tools.map((t) => toolName(m.name, t.name)).join(", ") || "none";
-      return (
-        `- ${m.label} (${m.name}): ${m.description || m.label}. Used by ${WHO[m.access]}. ` +
-        (m.agent.offered ? "It can start with an agent of its own. " : "") +
-        `Tools: ${tools}.`
-      );
-    });
-    return "Apps installed:\n" + lines.join("\n") + "\n\napps_help <app> gives one's instructions and its tools.";
+    return appsList(this.on());
   }
 
   appsHelp(name: string): string {
-    const m = this.on().find((x) => x.name === name || x.label.toLowerCase() === name.toLowerCase());
-    if (m === undefined)
-      throw new AppError(
-        `${name || "(none)"}: no such app installed (${
-          this.on()
-            .map((x) => x.name)
-            .join(", ") || "none"
-        })`,
-      );
-    const tools = m.tools.map((t) => ({
-      name: toolName(m.name, t.name),
-      description: t.description,
-      arguments: t.input_schema,
-    }));
-    const about = (told(m) || m.description).trim();
-    return (
-      `# ${m.label} (${m.name})\nUsed by ${WHO[m.access]}.\n\n${about}\n\n## Tools\n` +
-      JSON.stringify(tools, null, 1) +
-      "\n\nEach also takes `instance`: which one, if you may use more than one. A tool you were not given by " +
-      "name: apps_call with `app`, `tool` and `arguments`."
-    );
+    return appsHelp(this.on(), name);
   }
 
   async appsMine(row: Row): Promise<string> {

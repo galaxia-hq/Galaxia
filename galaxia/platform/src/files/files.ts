@@ -2,7 +2,7 @@
 // panel -- a listing, what a file is, Go to file's list, a new file -- what the actors changed of a file (Chat's
 // backend's), and the edit guard's answer. A file's live document is its editor app's own (galaxia-fileedit's). A
 // service no part imports: its answers registered with the gate, its routes with connections/http/; what it needs of
-// apps/ (the guard, a backend asked) handed in by main.ts (protocols/files.ts), so it could be a process of its own.
+// apps/ (the guard, a backend asked) handed in by main.ts (interfaces/files.ts), so it could be a process of its own.
 import type { Calls } from "../interfaces/dispatch.ts";
 import type { AppsAsked, DocsNeeds } from "../interfaces/files.ts";
 import type { Routes } from "../interfaces/http.ts";

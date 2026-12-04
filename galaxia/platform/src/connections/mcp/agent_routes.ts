@@ -1,7 +1,8 @@
-// GATEWAY (DESIGN.md, step 15, section 2): serves agents the apps' tools -- the only part that does; a service, like
-// files/, which no other part imports (it registers its routes with connections/http/ and its calls back with
-// connections/services/), so it could become a process of its own. Its routes, on the platform's own origin
-// (application_layer/server/api/apps.py's):
+// Agents' way to the apps' tools (DESIGN.md "Step 15b", step 4: the tool gateway's routes, moved from
+// tool_gateway/tool_gateway.ts; before it application_layer/server/api/apps.py's): it carries an agent's calls to
+// agents/' tools (agents/tools.ts: what it is given and told, each call to the instance it may use) and decides
+// nothing. No part imports it (it registers its routes with connections/http/ and its calls back with
+// connections/services/), so it could become a process of its own. Its routes, on the platform's own origin:
 //
 //     POST /mcp/<actor>             the apps' MCP server for an actor (mcp.ts): its group's apps' tools and the
 //                                   platform's five, their instructions, each call to the instance the actor may use
@@ -11,22 +12,21 @@
 //                                   agapps): MCP's result, as its MCP server would give it
 //
 // and what the agent service calls back of it (`contributions`, agent_api.json's callbacks): `launch`, what a session's
-// agent is given at launch (tools.ts's `contributions`); `listed`, when its MCP server last listed its tools -- which
-// the agent service answers itself, from what this part tells it of each listing (its op `listed`, told: the agent
-// layer types a session's first message only once its endpoints have listed their tools).
+// agent is given at launch (agents/tools.ts's `launchKit`); `listed`, when its MCP server last listed its tools --
+// which the agent service answers itself, from what this part tells it of each listing (its op `listed`, told: the
+// agent layer types a session's first message only once its endpoints have listed their tools).
 //
 // A refusal of a route is the page's {"error": message} with its status (an AppError's); the agent layer's refusal 400
 // {error, ...its details}; an actor the platform does not run, on its MCP server, a JSON-RPC error -32001 (404).
 // (Kept in memory: when each endpoint listed its tools. An agent's asking to install is the installer's.)
 import type { Callbacks } from "../../interfaces/services.ts";
-import type { ToolGatewayParts, Row } from "../../interfaces/tool_gateway.ts";
+import { actorOf, APPS_SERVER, channelsOf, lead, type AgentToolsOffered, type Row } from "../../interfaces/agents.ts";
 import type { Req, Res, Routes } from "../../interfaces/http.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
 import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
 import { endpoint as mcpEndpoint, handle, Listings } from "./mcp.ts";
-import { actorOf, channelsOf, lead, NAME, AgentTools } from "../../agents/tools.ts";
 
-export const PART = "tool_gateway";
+export const PART = "mcp";
 
 /** The id of an actor's MCP server for the apps, as mcp.ts's `listed` keeps it. */
 export function endpoint(actor: string): string {
@@ -58,14 +58,16 @@ function asRoute(err: unknown): never {
   throw err;
 }
 
-export class ToolGateway {
-  readonly tools: AgentTools;
+export class AgentRoutes {
+  readonly tools: AgentToolsOffered;
   readonly listings: Listings;
-  private p: ToolGatewayParts;
+  private sessions: () => Promise<Row[]>;
 
-  constructor(o: { parts: ToolGatewayParts; now: () => number }) {
-    this.p = o.parts;
-    this.tools = new AgentTools(o.parts);
+  /** `tools`: agents/' (agents/tools.ts); `sessions`: the sessions the agent layer runs, each its row
+   * (connections/services/' AgentAPI's transitional `sessions`). */
+  constructor(o: { tools: AgentToolsOffered; sessions: () => Promise<Row[]>; now: () => number }) {
+    this.tools = o.tools;
+    this.sessions = o.sessions;
     this.listings = new Listings(o.now);
   }
 
@@ -86,10 +88,10 @@ export class ToolGateway {
     routes.add("POST", "/api/apps/agent", (req) => this.agent(req), PART);
     routes.add("POST", "/api/apps/agent/call", (req) => this.agentCall(req), PART);
     callbacks.answer("contributions", {
-      launch: (a) => this.tools.contributions((a.session ?? {}) as Row),
+      launch: (a) => this.tools.launchKit((a.session ?? {}) as Row),
       listed: (a) => {
         const server = (a.server ?? {}) as Row;
-        return server.name === NAME ? this.listings.listed(endpoint(actorOf((a.session ?? {}) as Row))) : null;
+        return server.name === APPS_SERVER ? this.listings.listed(endpoint(actorOf((a.session ?? {}) as Row))) : null;
       },
     });
     const prefix = endpoint("");
@@ -104,7 +106,7 @@ export class ToolGateway {
     try {
       let row: Row;
       try {
-        row = this.tools.rowOf(await this.p.sessions(), actor);
+        row = this.tools.rowOf(await this.sessions(), actor);
       } catch (err) {
         if (err instanceof AppError)
           return answer({ jsonrpc: "2.0", id: null, error: { code: -32001, message: err.message } }, 404);
@@ -119,8 +121,8 @@ export class ToolGateway {
         req.body,
         {
           tools,
-          call: async (name, args) => ({ ...(await this.tools.call(await this.p.sessions(), actor, name, args)) }),
-          name: NAME,
+          call: async (name, args) => ({ ...(await this.tools.call(await this.sessions(), actor, name, args)) }),
+          name: APPS_SERVER,
           at: endpoint(actor),
           instructions,
           unknown: (name) => this.tools.gone(name),
@@ -139,7 +141,7 @@ export class ToolGateway {
     const body = jsonBody(req.body);
     try {
       const [actor] = need(body, "actor");
-      return answer(await this.tools.listed(await this.p.sessions(), actor));
+      return answer(await this.tools.listed(await this.sessions(), actor));
     } catch (err) {
       if (err instanceof AppError) return failed(err);
       return asRoute(err);
@@ -154,7 +156,7 @@ export class ToolGateway {
       const given = body.args;
       const args =
         given && typeof given === "object" && !Array.isArray(given) ? (given as Record<string, unknown>) : {};
-      return answer(await this.tools.call(await this.p.sessions(), actor, tool, args));
+      return answer(await this.tools.call(await this.sessions(), actor, tool, args));
     } catch (err) {
       if (err instanceof AppError) return failed(err);
       return asRoute(err);

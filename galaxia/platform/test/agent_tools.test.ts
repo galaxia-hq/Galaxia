@@ -1,15 +1,18 @@
-// tool_gateway/ (step 15.8), what the conformance suite does not reach: the gateway on fake parts (tools.ts, with
-// relationships/' serving.ts): a coordinator's every app, an edit guard given at launch, `instance` refused or taken, a
-// group's app opened, `galaxia apps`' lists, listings told, the calls back. (MCP's answers: tool_gateway_mcp.test.ts.)
+// The apps' tools for an agent (step 15.8's tool gateway; since step 15b's step 4 agents/tools.ts and told.ts, and
+// connections/mcp/agent_routes.ts), what the conformance suite does not reach, on fake parts (with relationships/'
+// serving.ts): a coordinator's every app, an edit guard given at launch, `instance` refused or taken, a group's app
+// opened, `galaxia apps`' lists, listings told, the calls back. (MCP's answers: mcp.test.ts.)
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
-import { endpoint, ToolGateway } from "../src/connections/mcp/agent_routes.ts";
-import { AG_TOOL_NAMES, LEAD, NAME, AgentTools, urlencode } from "../src/agents/tools.ts";
+import { endpoint, AgentRoutes } from "../src/connections/mcp/agent_routes.ts";
+import { AgentTools, urlencode } from "../src/agents/tools.ts";
+import { AG_TOOL_NAMES, LEAD } from "../src/agents/told.ts";
+import { executorsOf, forAgents, isExecutorTool } from "../src/apps/for_agents.ts";
 import { Serving, type ServingParts } from "../src/relationships/access/serving.ts";
 import type { Caller, Instance, ToolResult } from "../src/interfaces/apps.ts";
 import { AppError } from "../src/interfaces/dispatch.ts";
-import type { ToolGatewayParts, Row } from "../src/interfaces/tool_gateway.ts";
+import { APPS_SERVER, type AgentToolsParts, type Row } from "../src/interfaces/agents.ts";
 import type { Req } from "../src/interfaces/http.ts";
 
 const json = (v: unknown) => Buffer.from(JSON.stringify(v));
@@ -74,11 +77,13 @@ function parts(
     everyAgent: () => false,
   };
   const serving = new Serving(sp);
-  const p: ToolGatewayParts = {
-    ...sp, // (usable, shown: the gateway's too)
-    sessions: async () => o.rows ?? [],
-    apps: () => apps,
-    firstParty: (m) => m.name === "settings" || m.name === "chat",
+  const firstParty = (m: Manifest) => m.name === "settings" || m.name === "chat";
+  const p: AgentToolsParts & { sessions(): Promise<Row[]> } = {
+    ...sp, // (usable, shown: the tools' too)
+    sessions: async () => o.rows ?? [], // (agent_routes.ts's)
+    forAgents: () => forAgents(apps, firstParty),
+    executors: () => executorsOf(apps),
+    isExecutorTool: (name) => isExecutorTool(name, executorsOf(apps)),
     call: async (a, i, tool, args, caller, all): Promise<ToolResult> => {
       calls.push([a, i.id, tool, args, caller, all]);
       return { content: [{ type: "text", text: `${a}_${tool} on ${i.id}` }], isError: false };
@@ -144,20 +149,20 @@ describe("tools.ts: the apps' tools for an agent", () => {
       usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] },
     });
     const g = new AgentTools(p);
-    assert.deepEqual(await g.contributions(ROWS[0]), { tools: [], hooks: [], instructions: "", pollers: [] });
+    assert.deepEqual(await g.launchKit(ROWS[0]), { tools: [], hooks: [], instructions: "", pollers: [] });
     g.origin = "http://127.0.0.1:4999";
-    const got = await g.contributions({ ...ROWS[0], gatherer: "g h*~" });
+    const got = await g.launchKit({ ...ROWS[0], gatherer: "g h*~" });
     assert.equal(got.tools[0].url, "http://127.0.0.1:4999/mcp/c1");
-    assert.equal(got.tools[0].name, NAME);
+    assert.equal(got.tools[0].name, APPS_SERVER);
     assert.ok(got.tools[0].instead.includes("galaxia apps call"));
     assert.equal(got.instructions, ""); // (no instance of its group "g h*~")
-    const mine = await g.contributions(ROWS[0]);
+    const mine = await g.launchKit(ROWS[0]);
     assert.deepEqual(mine.hooks, [
       { when: "edit", url: "http://127.0.0.1:4999/api/apps/guard?gatherer=g&channel=c1", command: "" },
     ]);
     assert.equal(mine.instructions, "Use book.");
-    assert.equal((await g.contributions(ROWS[1])).tools[0].url, "http://127.0.0.1:4999/mcp/tmp-2"); // as it started
-    assert.deepEqual((await g.contributions(ROWS[2])).hooks, []); // a coordinator: instructions of its own
+    assert.equal((await g.launchKit(ROWS[1])).tools[0].url, "http://127.0.0.1:4999/mcp/tmp-2"); // as it started
+    assert.deepEqual((await g.launchKit(ROWS[2])).hooks, []); // a coordinator: instructions of its own
     assert.equal(urlencode({ gatherer: "g h*~", channel: "é/x" }), "gatherer=g+h%2A~&channel=%C3%A9%2Fx");
   });
 
@@ -327,10 +332,10 @@ const req = (path: string, body: unknown, actor = ""): Req => ({
   client: "127.0.0.1",
 });
 
-describe("gateway.ts: its routes and calls back", () => {
+describe("agent_routes.ts: its routes and calls back", () => {
   function made() {
     const { p } = parts({ rows: ROWS, usable: { c1: [[inst("b1", "book"), "your task (task:1)"]] } });
-    const gw = new ToolGateway({ parts: p, now: () => 77 });
+    const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
     const routes = new Map<string, (r: Req) => unknown>();
     const answers: Record<string, (a: Row) => unknown> = {};
     const told: [string, number][] = [];
@@ -384,7 +389,7 @@ describe("gateway.ts: its routes and calls back", () => {
       (given.tools as Row[]).map((t) => t.url),
       ["http://127.0.0.1:4999/mcp/c1"],
     );
-    const server = { name: NAME, url: "http://127.0.0.1:4999/mcp/c1", instead: "" };
+    const server = { name: APPS_SERVER, url: "http://127.0.0.1:4999/mcp/c1", instead: "" };
     assert.equal(answers.listed({ session: ROWS[0], server }), null);
     const mcp = routes.get("/mcp/{actor}") as (r: Req) => Promise<unknown>;
     await mcp(req("/mcp/c1", { jsonrpc: "2.0", id: 1, method: "tools/list" }, "c1"));

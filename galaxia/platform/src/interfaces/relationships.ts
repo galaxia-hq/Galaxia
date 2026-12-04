@@ -1,6 +1,6 @@
 // What relationships/ offers the other parts (DESIGN.md, step 15, section 2: `Relationships`): the list's tree folded
 // into the home (overview/, step 15.4), the tasks and titles, a coordinator agent started over a node (agents/'
-// agents.coordinator, step 15.6), what is in a place of the list for an agent (tool_gateway/'s platform_ls, step 15.8)
+// agents.coordinator, step 15.6), what is in a place of the list for an agent (agents/tools.ts's platform_ls, step 15.8)
 // -- and what it asks of apps/ for an app's instance (`AppsHost`, step 15.5: apps/' Host is one).
 import type { Manifest } from "@galaxia/protocol";
 

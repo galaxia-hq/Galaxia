@@ -82,7 +82,7 @@ export const OFFERS: Readonly<Record<string, string>> = { always: "group", attac
  * otherwise, app by app, on the Apps page (application_layer/server/app_policy.py). */
 export const ON_TASK: readonly string[] = TOP.on_task.enum;
 /** Names no app may take: the tools agents are given for the apps themselves are named <name>_<what> (`apps_list`,
- * `platform_ls`: galaxia/platform/src/tool_gateway/tool_gateway.ts's AG_TOOLS), as an app's are <app>_<tool>. */
+ * `platform_ls`: galaxia/platform/src/agents/told.ts's AG_TOOLS), as an app's are <app>_<tool>. */
 export const RESERVED: readonly string[] = TOP.name.not.enum;
 /** Who answers a tool's calls: the app's backend, or its open panel (the call waits for one to be open). */
 export const HANDLED_BY: readonly string[] = DEFS.tool.properties.handled_by.enum;

@@ -10,7 +10,7 @@
 // serves a call), apps/ (the apps' backends and windows, their events, notices, schedules, settings, contributions,
 // own agents, native views, the control routes), overview/ (the home assembled, its shared read, patches by topic),
 // agents/ (an agent's pane, the public agents.* calls, starts, `config`, avatars, idle agents put away), files/
-// (a folder's files read for an app's panel, what the actors changed of them, the edit guard), tool_gateway/ (agents' way to the apps' tools), installer/ (which apps are
+// (a folder's files read for an app's panel, what the actors changed of them, the edit guard), connections/mcp/ (agents' way to agents/' tools for the apps), installer/ (which apps are
 // installed, the catalog, the first run, the agents' requests to install).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
@@ -51,7 +51,8 @@ import { writeOut } from "./connections/http/page_files.ts";
 import { Http } from "./connections/http/http.ts";
 import { backendCalls, Dispatch, systemOf } from "./connections/dispatch/dispatch.ts";
 import { pageConnection, panelConnection } from "./connections/dispatch/protocol_connection.ts";
-import { ToolGateway } from "./connections/mcp/agent_routes.ts";
+import { AgentRoutes } from "./connections/mcp/agent_routes.ts";
+import { AgentTools } from "./agents/tools.ts";
 import { Overview } from "./overview/overview.ts";
 import { Installer } from "./installer/installer.ts";
 import { AgentService } from "./connections/services/agent_service.ts";
@@ -316,26 +317,29 @@ export async function build(o: {
 
   places.register(gate, front, agents);
   theHome.register(gate, front);
-  // tool_gateway/: agents' way to the apps' tools -- a service no part imports, handed what it asks of the others
-  const gateway = new ToolGateway({
-    now: () => clock.now(),
-    parts: {
-      sessions: async () => (await agents.call("sessions", {})) as Record<string, unknown>[],
-      apps: () => new Map([...apps.apps()].map(([name, h]) => [name, h.manifest])),
-      firstParty: (m) => installer.firstParty(m),
-      usable: (row, app = null) => places.access.usable(row, app),
-      shown: (instance) => places.access.shown(instance),
-      call: (app, instance, tool, args, caller, reachesAll) =>
-        apps.call(app, instance, tool, args, caller, false, reachesAll),
-      tasks: (gatherer) => places.tasksKept.of(gatherer),
-      treeText: (actor, where) => places.treeText(actor, where),
-      offered: (on, gatherer, channels, head) => places.serving.offered(on, gatherer, channels, head),
-      resolve: (on, row, name, given) => places.serving.resolve(on, row, name, given),
-      executorApp: (executors, row) => places.serving.executorApp(executors, row),
-      machine: (executors, row, name, given) => places.serving.machine(executors, row, name, given),
-    },
+  // agents/' tools: what an agent is given and told of the apps, and its calls of them -- handed what they ask of the
+  // others; connections/mcp/: agents' way to them (an agent's MCP server, `galaxia apps`, the agent service's calls back)
+  const agentTools = new AgentTools({
+    forAgents: () => apps.forAgents(),
+    executors: () => apps.executors(),
+    isExecutorTool: (name) => apps.isExecutorTool(name),
+    usable: (row, app = null) => places.access.usable(row, app),
+    shown: (instance) => places.access.shown(instance),
+    call: (app, instance, tool, args, caller, reachesAll) =>
+      apps.call(app, instance, tool, args, caller, false, reachesAll),
+    tasks: (gatherer) => places.tasksKept.of(gatherer),
+    treeText: (actor, where) => places.treeText(actor, where),
+    offered: (on, gatherer, channels, head) => places.serving.offered(on, gatherer, channels, head),
+    resolve: (on, row, name, given) => places.serving.resolve(on, row, name, given),
+    executorApp: (executors, row) => places.serving.executorApp(executors, row),
+    machine: (executors, row, name, given) => places.serving.machine(executors, row, name, given),
   });
-  gateway.register(front, agents, (url, at) => agents.tell("listed", { url, at }, { key: url }));
+  const mcp = new AgentRoutes({
+    tools: agentTools,
+    sessions: async () => (await agents.call("sessions", {})) as Record<string, unknown>[],
+    now: () => clock.now(),
+  });
+  mcp.register(front, agents, (url, at) => agents.tell("listed", { url, at }, { key: url }));
   docs.register(gate, front);
   agentsPart.register(gate, front);
   installer.routes(front);
@@ -361,7 +365,8 @@ export async function build(o: {
     avatars,
     places,
     homeView: theHome,
-    gateway,
+    mcp,
+    agentTools,
     docs,
     agentsPart,
     machines,
@@ -490,7 +495,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     parts.agents.close();
     return 1;
   }
-  parts.gateway.origin = `http://127.0.0.1:${parts.front.port}`; // (the url each agent is given its tools at)
+  parts.mcp.origin = `http://127.0.0.1:${parts.front.port}`; // (the url each agent is given its tools at)
   const stopLive = liveStart(parts, say, live);
   parts.machines.start(); // (the machines service followed: each machine's state as it changes)
   let addressFile: string | null = null;

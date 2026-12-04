@@ -3,13 +3,16 @@
 // coordinator), settings (`config`), models), handed in by main.ts. It writes no table: an agent is the agent layer's
 // (AgentAPI), the home it lists agents from overview/'s, where instances are and who is attached relationships/', an
 // app's own messages and agents apps/'. What it keeps is the files pasted into a message (`<home>/uploads`).
-import type { Instance } from "./apps.ts";
+import type { Manifest } from "@galaxia/protocol";
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Caller, Instance, ToolResult } from "./apps.ts";
 import type { Bound } from "./dispatch.ts";
 import type { HomeView } from "./overview.ts";
 import type { AgentCalls } from "./services.ts";
 import type { SavedMarks } from "./relationships.ts";
 
-type Row = Record<string, unknown>;
+/** A session as the agent layer's table has it (AgentAPI's transitional `sessions`): its row. */
+export type Row = Record<string, unknown>;
 
 /** What apps/ does for agents/ (the Python server's AppHost's `send_agent`, `start_agent`, and app_agents.py's
  * Messenger), each refusal an AppError of its status: apps/' Host is one. */
@@ -64,4 +67,119 @@ export interface AvatarsOffered {
   avatarsKept<H extends { gatherers: { name: string; agents: Record<string, unknown>[] }[] }>(
     home: H,
   ): [H, Record<string, string>];
+}
+
+// ---- the apps' tools for an agent (agents/tools.ts), and its way to them (connections/mcp/)
+
+/** a session's role as its group's coordinator agent (AgentAPI's COORDINATOR) */
+export const COORDINATOR = "coordinator";
+/** the apps' MCP server's name: harnesses show its tools as mcp__ag-apps__<app>_<tool> */
+export const APPS_SERVER = "ag-apps";
+
+/** The id an actor is known by: the one it was started under (a codex session's, before its thread had one). */
+export function actorOf(s: Row): string {
+  return String(s.started_as || s.session_id);
+}
+
+/** The channels a session's agent is known by in its gatherer's tasks: its session's, and the one it was started
+ * under (a codex session's, before its thread had one). */
+export function channelsOf(s: Row): string[] {
+  return [s.session_id, s.started_as].filter((c) => c).map(String);
+}
+
+/** Whether the session `s` is its gatherer's own agent (AgentAPI's COORDINATOR role): given every app on, and may use
+ * every instance of its group. */
+export function lead(s: Row): boolean {
+  return s.role === COORDINATOR;
+}
+
+/** A tool as MCP lists it: its name, description and input schema. */
+export type ListedTool = Pick<Tool, "name" | "description" | "inputSchema">;
+
+/** What a session's agent is given for the apps at launch (AgentAPI's `Contributions`, as JSON has it -- its own word;
+ * not the apps' contributions to the screen, apps/contributions.ts): its tools' servers, hooks, instructions. */
+export interface LaunchKit {
+  tools: { name: string; url: string; instead: string }[];
+  hooks: { when: string; url: string; command: string }[];
+  instructions: string;
+  pollers: unknown[];
+  /** (AgentAPI 10.1) where its machine tools go: this server, and its executor's tools' prefix; none, its harness's */
+  executor?: { server: string; prefix: string };
+}
+
+/** What agents/' tools (agents/tools.ts) ask of the other parts, handed in by main.ts: the apps agents are given and
+ * the executors (apps/), who may use which instance and the instances themselves (relationships/' access, instances,
+ * tasks, the list as an agent walks it, serving.ts's rules), and an app's tool called (apps/'). */
+export interface AgentToolsParts {
+  /** the apps an agent may be told of (apps/' `forAgents`): every app found but the page's own, Galaxia's that give
+   * agents nothing, and the executors -- by name */
+  forAgents(): Manifest[];
+  /** the apps found with the [executor] role, by name (apps/' `executors`) */
+  executors(): Manifest[];
+  /** whether `name` is an executor's tool (`<app>_<tool>`): its translations', listed to no agent (apps/') */
+  isExecutorTool(name: string): boolean;
+  /** the instances the session `row` may use now (of `app`), as they were opened, each with why (access.py's
+   * `usable`) */
+  usable(row: Row, app?: string | null): Promise<[Instance, string][]>;
+  /** an instance as an agent reads it: its app's label, its name, its id (access.py's `shown`) */
+  shown(instance: Instance): string;
+  /** the apps whose tools an agent is given by name, of those `on` (relationships/' serving.ts) */
+  offered(on: Manifest[], gatherer: string, channels: readonly string[], head: boolean): Promise<Manifest[]>;
+  /** [app, tool, instance, its own arguments]: the window that serves a call by the actor of `row` (relationships/'
+   * serving.ts: its access asked now, a "group" app's window opened on first use; a refusal an AppError) */
+  resolve(
+    on: Manifest[],
+    row: Row,
+    name: string,
+    given: Record<string, unknown>,
+  ): Promise<[string, string, Instance, Record<string, unknown>]>;
+  /** a tool of app `app` called on `instance` by `caller` (app_host.py's `call`: asked again whether it may);
+   * `reachesAll`, a group's own agent, attached to none */
+  call(
+    app: string,
+    instance: Instance,
+    tool: string,
+    args: Record<string, unknown>,
+    caller: Caller,
+    reachesAll: boolean,
+  ): Promise<ToolResult>;
+  /** the app of the executor that runs the machine tools of the agent of `row` -- its task's executor window's, else
+   * the Local executor's where every agent is given one; null: none (relationships/' serving.ts) */
+  executorApp(executors: readonly Manifest[], row: Row): Promise<string | null>;
+  /** [app, tool, instance, its own arguments]: the window that runs a machine tool's call (an executor's tool, as its
+   * translation calls it) by the agent of `row` (serving.ts's executor rule; a refusal an AppError) */
+  machine(
+    executors: readonly Manifest[],
+    row: Row,
+    name: string,
+    given: Record<string, unknown>,
+  ): Promise<[string, string, Instance, Record<string, unknown>]>;
+  /** the group's tasks: {tasks: [{id, name}], tasked: {item: task id}} (tasks.py's `of`) */
+  tasks(gatherer: string): { tasks: { id: number; name: string }[]; tasked: Record<string, number> };
+  /** platform_ls for `actor` (its id): what is in one place of the list, as text an agent reads -- a refusal an Error
+   * of the list's words (a ValueError's, or the agent layer's) */
+  treeText(actor: string, where: string): Promise<string>;
+}
+
+/** What agents/' tools offer connections/mcp/, which carries an agent's calls to them (its MCP server, `galaxia apps`'s
+ * routes, the agent service's calls back): agents/tools.ts's AgentTools is one. */
+export interface AgentToolsOffered {
+  /** where the platform serves (http://127.0.0.1:<port>), set once it listens: "" until then */
+  origin: string;
+  /** the session an actor's id names, of `rows`, else AppError 404 */
+  rowOf(rows: readonly Row[], actor: string): Row;
+  /** the tools an agent of `gatherer` (any of `channels`; `head`, its coordinator) is given, as MCP lists them */
+  tools(gatherer: string, channels?: readonly string[], head?: boolean): Promise<ListedTool[]>;
+  /** what every agent is told of the apps (`cli`: with how to reach them through `galaxia apps`) */
+  instructions(cli?: boolean, head?: boolean): string;
+  /** a tool called by an actor: MCP's result, a refusal one too */
+  call(rows: readonly Row[], actor: string, name: string, args: Record<string, unknown>): Promise<ToolResult>;
+  /** what an agent is told of a call of a tool it isn't given now */
+  gone(name: string): string;
+  /** whether `name` is an executor's tool: called by an agent's translations, listed to none */
+  isMachine(name: string): boolean;
+  /** what `galaxia apps` shows an actor */
+  listed(rows: readonly Row[], actor: string): Promise<Record<string, unknown>>;
+  /** what the session `s` is given for the apps at launch */
+  launchKit(s: Row): Promise<LaunchKit>;
 }

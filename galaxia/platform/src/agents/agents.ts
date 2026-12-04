@@ -3,7 +3,7 @@
 // agents.* (list, state, send, start, ...), starts (an actor, a coordinator), settings (`config`), the harnesses and
 // models offered. It writes no table: every answer is the agent layer's (AgentAPI, through connections/services/), the
 // home's (overview/'s shared read, the hub a pane's stream waits on), relationships/' (who is attached, a coordinator
-// started) or apps/' (an app's messages and agents of its own) -- handed in by main.ts (protocols/agents.ts). What it
+// started) or apps/' (an app's messages and agents of its own) -- handed in by main.ts (interfaces/agents.ts). What it
 // keeps: the files pasted into a message, `<home>/uploads`.
 //
 //     pane.ts      the system tier's `chat` calls (apps/pane.py, agent_pane.py: agent_pane.ts)

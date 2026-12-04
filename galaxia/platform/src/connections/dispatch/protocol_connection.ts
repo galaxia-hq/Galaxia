@@ -293,7 +293,7 @@ export function panelConnection(
   return c;
 }
 
-/** The connection as the part that follows it sees it (protocols/gate.ts's PanelLink). */
+/** The connection as the part that follows it sees it (interfaces/gate.ts's PanelLink). */
 function linkOf(c: ProtocolConnection, app: string, instance: Bound | null, here: boolean): PanelLink {
   return {
     id: c.id,

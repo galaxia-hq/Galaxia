@@ -1,11 +1,11 @@
 // The platform's import rules (DESIGN.md, step 15, section 2, "The rules"), held over its sources (src/):
-//   1. a part imports protocols/, the shared modules and libraries -- never another part; main.ts alone imports parts
+//   1. a part imports interfaces/, the shared modules and libraries -- never another part; main.ts alone imports parts
 //   2. only connections/services/ imports the generated clients of agent_api.json and log.json (and utils/rpc's client.ts under them)
 //   3. only connections/http/ imports node:http and ws; only apps/ and installer/ start processes (main.ts, the process's own
 //      start, may run the page's build; files/, git's list of a folder's files for Go to file, as livedocs.py's
 //      `file_list` asked it)
-//   6. no part imports files/ or tool_gateway/ (rule 1 holds it: no part imports any other)
-// protocols/ and shared/ import no part either. A module's imports are read from its text: `import ... from "x"`,
+//   6. no part imports files/ or connections/mcp/ (rule 1 holds it: no part imports any other)
+// interfaces/ and shared/ import no part either. A module's imports are read from its text: `import ... from "x"`,
 // `export ... from "x"`, `import("x")`.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -87,7 +87,7 @@ export function broken(src = SRC): string[] {
       )
         out.push(`${rel}: imports ${spec} (apps/ and installer/ alone start processes)`);
     }
-    if (at === "?") out.push(`${rel}: a module outside the parts, protocols/, shared/ and main.ts`);
+    if (at === "?") out.push(`${rel}: a module outside the parts, interfaces/, shared/ and main.ts`);
     if (!PARTS.includes(at) && !SHARED.includes(at) && at !== "main" && at !== "?")
       out.push(`${rel}: in ${at}/, no part of the platform's`);
   }
@@ -124,7 +124,7 @@ describe("the platform's import rules", () => {
         "connections/http/b.ts: imports ../services/agent_service_client.gen.ts (connections/services/ is another part's)",
         "connections/http/b.ts: imports node:child_process (apps/ and installer/ alone start processes)",
         "shared/d.ts: imports ../relationships/e.ts (relationships/ is another part's)",
-        "stray.ts: a module outside the parts, protocols/, shared/ and main.ts",
+        "stray.ts: a module outside the parts, interfaces/, shared/ and main.ts",
       ]);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

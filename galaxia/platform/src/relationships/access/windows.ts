@@ -7,7 +7,7 @@
 //                         instance for the group (and folder, for an app with one per folder or checkout): the open
 //                         one, or a new one -- `reuse`, for an app with any number, one open at that folder and in no
 //                         task, if there is one (`reusable`: an agent's call of a group's app takes the same,
-//                         tool_gateway/). With `channel`, that agent attached to it when they come to be in one task
+//                         agents/tools.ts). With `channel`, that agent attached to it when they come to be in one task
 //                         (task_links.ts's `link`) -- unless adding the app to an actor doesn't put it in a task
 //                         (app_policy: "folder", "no"): then only opened -> the instance. `gatherer` "": the home's own
 //     apps.close {group, id}       POST /api/apps/close {gatherer, instance}: closed -- its agents detached, its backend
@@ -84,7 +84,7 @@ export class Answers {
 
   /** An instance of app `name` -- one with any number (`instances = "many"`) -- open in `group` at `folder` (null: one
    * with none) and in no task: the one a caller that would open one there takes instead -- the page's `reuse`, an
-   * agent's call of a group's app (tool_gateway/'s `resolve`; access.py's `reusable`); null: none, or an app whose own
+   * agent's call of a group's app (agents/tools.ts's `resolve`; access.py's `reusable`); null: none, or an app whose own
    * `instances` rule finds the one open there (instances.ts's `open`). AppError 404: no such app. */
   async reusable(group: string, name: string, folder: string | null): Promise<Instance | null> {
     const m = this.d.instances.app(name);

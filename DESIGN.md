@@ -9339,6 +9339,35 @@ So:
 - **Not built:** step 23's "live documents of a file on another machine" (`files.ts` reaching an executor) -- an
   editor app placed on that machine reads its files there.
 
+**Step 4: the tool gateway split, `interfaces/`** (the user's decision, 2026-12-03; as built, no behaviour changed).
+`tool_gateway/` was three things in one part: MCP's transport and its routes, the facts of which apps agents are
+given, and everything an agent is given and told of the apps. Each went to the part it belongs to, and
+`src/protocols/` was renamed, since `galaxia/platform/protocols/` (the apps' contract as data, since 15.12b) and
+`galaxia/agents/protocols/` (the agent layer's contracts) name the contracts other programs rely on, and this folder
+holds the platform's parts' interfaces to one another. A commit of renames first (each import path rewritten with
+it), then the split:
+
+```
+connections/mcp/        was tool_gateway/: agents' way to the apps' tools; decides nothing
+  mcp.ts                MCP's streamable HTTP transport (unchanged)
+  agent_routes.ts       was tool_gateway.ts: /mcp/<actor>, `galaxia apps`'s routes, the agent service's calls back
+                        (`contributions`: launch, listed), each asking agents/' tools (AgentToolsOffered)
+agents/tools.ts         was tool_gateway/tools.ts: an agent's tool list, its calls (to the window serving.ts says),
+                        the five platform tools' answers, `galaxia apps`'s listing, the launch kit (was
+                        `Contributions`: AgentAPI's word, which the wire keeps; apps/contributions.ts is another thing)
+agents/told.ts          the words an agent reads of the apps: ABOUT, CLI, PYTHON, LEAD, the "Installed:" list, AG_TOOLS,
+                        apps_list's and apps_help's answers -- each a function of the apps an agent may be told of
+apps/for_agents.ts      which apps agents are given (`forAgents`: but the page's own, Galaxia's that give agents nothing,
+                        and the executors), the executors, an executor's tool: Apps' forAgents, executors, isExecutorTool
+interfaces/             was protocols/; tool_gateway.ts folded into agents.ts (AgentToolsParts, AgentToolsOffered,
+                        LaunchKit, ListedTool, APPS_SERVER, and the session-row helpers actorOf, channelsOf, lead --
+                        relationships/access/access.ts's own copies now these)
+```
+
+relationships/access/serving.ts (which window serves a call, which apps an agent is offered, its executor) stays,
+as step 1 placed it. The test selection's `platform.tool_gateway` is `platform.mcp`; the tests tagged with it take
+`platform.agents` too. Tests: tool_gateway.test.ts is agent_tools.test.ts, tool_gateway_mcp.test.ts mcp.test.ts.
+
 #### Step 23: agents' tools run by apps, on any machine, the plan
 
 **Approved by the user on 2026-12-03.** Order (the coordinator agent's, the user's word): the platform's

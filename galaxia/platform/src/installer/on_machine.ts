@@ -1,5 +1,5 @@
 // An app placed on another machine (DESIGN.md, step 23, 7; `apps.place`): its folder copied to its place there
-// (protocols/machines.ts's `appFolderOn`: <its Galaxia folder there>/apps/<app>), what was there before replaced once
+// (interfaces/machines.ts's `appFolderOn`: <its Galaxia folder there>/apps/<app>), what was there before replaced once
 // the copy is whole -- but its backend's log there (`log`, apps/backends/on_machine.ts's), kept -- and Galaxia's SDK beside it (.galaxia/sdk: galaxia_app and galaxia_interface, the standard
 // library alone, galaxia_interface with its own copy of the contract as data, data/, which in a checkout is
 // galaxia/platform/protocols/; and the supervisor's Python client, galaxia/core/clients/supervisor.py, which stands

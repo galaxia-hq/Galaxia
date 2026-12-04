@@ -51,7 +51,7 @@ def content(path, binary=False):
 
 def served(fake, inst, tool, args):
     """The executor's tool called as the platform's gateway calls it: its answer MCP's result, a refusal an error
-    result in its words (tool_gateway/tools.ts's `toolError`)."""
+    result in its words (apps/tools.ts's `toolError`)."""
     try:
         return fake.tool(inst, tool, args, "c1")
     except GalaxiaError as exc:

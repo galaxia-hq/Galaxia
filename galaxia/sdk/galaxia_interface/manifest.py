@@ -88,7 +88,7 @@ OFFERS = {"always": "group", "attached": "task"}
 #: otherwise, app by app, on the Apps page (application_layer/server/app_policy.py).
 ON_TASK: Tuple[str, ...] = tuple(_TOP["on_task"]["enum"])
 #: Names no app may take: the tools agents are given for the apps themselves are named <name>_<what> (`apps_list`,
-#: `platform_ls`: galaxia/platform/src/tool_gateway/tool_gateway.ts's AG_TOOLS), as an app's are <app>_<tool>.
+#: `platform_ls`: galaxia/platform/src/agents/told.ts's AG_TOOLS), as an app's are <app>_<tool>.
 RESERVED: Tuple[str, ...] = tuple(_TOP["name"]["not"]["enum"])
 #: Who answers a tool's calls: the app's backend, or its open panel (the call waits for one to be open).
 HANDLED_BY: Tuple[str, ...] = tuple(_DEFS["tool"]["properties"]["handled_by"]["enum"])

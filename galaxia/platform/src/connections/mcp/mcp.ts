@@ -1,5 +1,5 @@
 // The MCP server an actor reaches the platform's tools by (application_layer/server/mcp.py, ported by hand: DESIGN.md,
-// step 15, choice 3) -- the apps' tools (tools.ts), and the platform's own: MCP's streamable HTTP transport, the least
+// step 15, choice 3) -- the apps' tools (agents/tools.ts), and the platform's own: MCP's streamable HTTP transport, the least
 // of it -- each JSON-RPC request POSTed, answered with JSON, no stream of the server's own -- which Claude Code
 // (`"type": "http"` in --mcp-config) and codex (`mcp_servers.<name>.url`) both speak. Only the MCP SDK's types are
 // used: its server and transport answer some requests otherwise (the headers they require, the protocol version they
@@ -15,7 +15,7 @@
 // A harness asks for `tools/list` once it has connected, and a turn it starts before that has none of the server's
 // tools: Claude Code and codex both start one without waiting for their MCP servers. So each endpoint's last list is
 // kept (`listed`, by `endpoint`), and the agent layer types a session's first message only once its actor's endpoints
-// have listed their tools (it is told each listing: tools.ts's `contributions`, gateway.ts's `listed` told).
+// have listed their tools (it is told each listing: agents/tools.ts's `launchKit`, agent_routes.ts's `listed` told).
 import type {
   CallToolResult,
   EmptyResult,
@@ -25,10 +25,10 @@ import type {
   ListToolsResult,
   RequestId,
   Result,
-  Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { asText, quoted } from "../../shared/text.ts";
 import { truthy } from "../../shared/arguments.ts";
+import type { ListedTool } from "../../interfaces/agents.ts";
 
 export const PROTOCOL = "2025-06-18"; // the version answered to a client that names none
 /** a server's name, where none is given (`handle`): its tools' names, as harnesses show them, carry it -- the apps'
@@ -43,7 +43,7 @@ export type Answer =
     });
 
 /** A tool as the server lists it. */
-export type ListedTool = Pick<Tool, "name" | "description" | "inputSchema">;
+export type { ListedTool };
 
 /** What one POST asks of the server (`handle`). */
 export interface Served {

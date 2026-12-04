@@ -76,7 +76,7 @@ export class Overview implements HomeView {
     this.stopFollowing = null;
   }
 
-  // -- what it offers the other parts (protocols/home.ts)
+  // -- what it offers the other parts (interfaces/home.ts)
 
   /** The home as the page gets it (`readHome`). One read serves every stream woken by the same change (`woken`): read
    * again only once another is rung (the hub's `version`), so a read begun after the ring that woke a stream has what

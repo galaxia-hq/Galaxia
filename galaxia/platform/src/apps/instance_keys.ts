@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Instance } from "../interfaces/relationships.ts";
 
-/** The home's own machine (protocols/machines.ts's LOCAL): an instance's where it says none. */
+/** The home's own machine (interfaces/machines.ts's LOCAL): an instance's where it says none. */
 export const LOCAL = "local";
 
 /** An instance as listed (Instance.to_dict). */

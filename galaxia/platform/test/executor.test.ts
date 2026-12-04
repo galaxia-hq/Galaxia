@@ -1,7 +1,7 @@
 // The executor rule (DESIGN.md, step 23, 6) on fake parts: which window runs an agent's machine tools -- its task's
 // executor window, else its own Local executor at its folder (relationships/' serving.ts, and access.ts's "your
 // executor") -- an executor's tools offered to no agent by name, called through the agent's MCP server all the same
-// (tool_gateway/), the executor an agent is given at launch, and edits.check (files/).
+// (agents/tools.ts, through connections/mcp/), the executor an agent is given at launch, and edits.check (files/).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -23,9 +23,10 @@ import type { GroupTasks, Tasks } from "../src/relationships/tasks.ts";
 import type { Host } from "../src/interfaces/relationships.ts";
 import type { AppPlaces, Caller, Instance, ToolResult } from "../src/interfaces/apps.ts";
 import type { CallContext } from "../src/interfaces/dispatch.ts";
-import type { Row, ToolGatewayParts } from "../src/interfaces/tool_gateway.ts";
+import { APPS_SERVER, type AgentToolsParts, type Row } from "../src/interfaces/agents.ts";
+import { executorsOf, forAgents, isExecutorTool } from "../src/apps/for_agents.ts";
 import { handle, Listings } from "../src/connections/mcp/mcp.ts";
-import { AgentTools, NAME } from "../src/agents/tools.ts";
+import { AgentTools } from "../src/agents/tools.ts";
 import { answers } from "../src/files/calls.ts";
 import { checkedInsert } from "../src/apps/events.ts";
 import { Apps } from "../src/apps/apps.ts";
@@ -126,10 +127,10 @@ const ROWS: Row[] = [
 
 function gateway(h: ReturnType<typeof home>) {
   const calls: [string, string, string, Record<string, unknown>, Caller][] = [];
-  const p: ToolGatewayParts = {
-    sessions: async () => ROWS,
-    apps: () => h.manifests,
-    firstParty: () => true,
+  const p: AgentToolsParts = {
+    forAgents: () => forAgents(h.manifests, () => true),
+    executors: () => executorsOf(h.manifests),
+    isExecutorTool: (name) => isExecutorTool(name, executorsOf(h.manifests)),
     usable: async () => [],
     shown: h.sp.shown,
     offered: (on, g, channels, head) => h.serving.offered(on, g, channels, head),
@@ -186,7 +187,7 @@ describe("the executor rule (serving.ts)", () => {
   });
 });
 
-describe("an executor's tools (tool_gateway/)", () => {
+describe("an executor's tools (agents/tools.ts)", () => {
   it("are offered to none by name, and called all the same: each to the agent's executor", async () => {
     const h = home();
     const { g, calls } = gateway(h);
@@ -232,11 +233,11 @@ describe("an executor's tools (tool_gateway/)", () => {
 
   it("gives an agent an executor at launch when its task has one, or when every agent is given one", async () => {
     const off = gateway(home()).g;
-    assert.deepEqual((await off.contributions(ROWS[0])).executor, { server: NAME, prefix: "executor_" });
-    assert.equal((await off.contributions(ROWS[1])).executor, undefined); // (the setting off: its harness's own)
-    assert.equal((await off.contributions(ROWS[2])).executor, undefined);
+    assert.deepEqual((await off.launchKit(ROWS[0])).executor, { server: APPS_SERVER, prefix: "executor_" });
+    assert.equal((await off.launchKit(ROWS[1])).executor, undefined); // (the setting off: its harness's own)
+    assert.equal((await off.launchKit(ROWS[2])).executor, undefined);
     const on = gateway(home({ every: true })).g;
-    assert.deepEqual((await on.contributions(ROWS[3])).executor, { server: NAME, prefix: "executor_" });
+    assert.deepEqual((await on.launchKit(ROWS[3])).executor, { server: APPS_SERVER, prefix: "executor_" });
   });
 
   it("opens a new agent's Local executor where every agent is given one (openLocal)", async () => {

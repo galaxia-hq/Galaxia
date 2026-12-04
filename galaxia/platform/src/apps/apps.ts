@@ -6,7 +6,7 @@
 //
 // Where an instance is, who is attached and who may use it are relationships/' (AppPlaces, handed it by main.ts); a
 // call bound to an instance is given the instance relationships/ holds. What the host does for an instance
-// relationships/ asks of it as the instance opens, closes, sleeps, moves and is attached (protocols/apps.ts's Host).
+// relationships/ asks of it as the instance opens, closes, sleeps, moves and is attached (interfaces/apps.ts's Host).
 //
 // The apps found are the installer's finding (InstalledApps): an app already running from the same folder, whose
 // manifest is the same, is kept as it is; one no longer found (uninstalled) or changed (updated) has its backend
@@ -58,6 +58,7 @@ import { servedAs, servedFile } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
 import { peerAnswer } from "./backends/streamed.ts";
 import { Tools } from "./tools.ts";
+import { executorsOf, forAgents, isExecutorTool } from "./for_agents.ts";
 import { Writer } from "./event_writes.ts";
 import { format, kindOfError } from "./words.ts";
 
@@ -200,6 +201,27 @@ export class Apps implements Host {
 
   apps(): Map<string, HostedApp> {
     return new Map(this.hostedApps);
+  }
+
+  /** The manifests of the apps found, by name. */
+  private manifests(): Map<string, Manifest> {
+    return new Map([...this.hostedApps].map(([name, h]) => [name, h.manifest]));
+  }
+
+  /** The apps an agent may be told of (for_agents.ts): every app found but the page's own, Galaxia's that give agents
+   * nothing, and the executors -- by name. */
+  forAgents(): Manifest[] {
+    return forAgents(this.manifests(), (m) => this.o.installed.firstParty(m));
+  }
+
+  /** The apps found with the [executor] role, by name (for_agents.ts). */
+  executors(): Manifest[] {
+    return executorsOf(this.manifests());
+  }
+
+  /** Whether `name` (`<app>_<tool>`) is an executor's tool: an agent's translations', listed to none. */
+  isExecutorTool(name: string): boolean {
+    return isExecutorTool(name, this.executors());
   }
 
   /** The app found, or AppError 404. */

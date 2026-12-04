@@ -26,6 +26,7 @@
 // model call yet (`started`), which is given what it may use as it starts. The first settle of a group after the
 // platform starts only takes note.
 import { sortedStrings } from "../../shared/order.ts";
+import { channelsOf, lead } from "../../interfaces/agents.ts";
 import type { Agents, Row } from "../agent_calls.ts";
 import type { Host, Instance } from "../apps_seen.ts";
 import { appItem, appOf, type GroupTasks, type Tasks } from "../tasks.ts";
@@ -39,17 +40,9 @@ export const GROUP_WHY = "your group";
 export const EXECUTOR_WHY = "your executor";
 export const STREAM = "Apps"; // the stream an access change is told in, as the agent reads it
 export const AUTHOR = "ag";
-const COORDINATOR = "coordinator";
-
-/** The channels a session is known by: its own, and the one it was started under (a codex session's). */
-export function channelsOf(row: Row): string[] {
-  return [row.session_id, row.started_as].filter((c) => c).map(String);
-}
-
-/** Whether a session is its group's coordinator agent (the gateway's `lead`): every instance of its group. */
-export function lead(row: Row): boolean {
-  return row.role === COORDINATOR;
-}
+// The channels a session is known by (its own, and the one it was started under: a codex session's), and whether it
+// is its group's coordinator agent (every instance of its group): interfaces/agents.ts's, as agents/' tools read them.
+export { channelsOf, lead };
 
 type Told = Map<string, [string, string, string]>; // instance id -> [app, its name, as shown]
 

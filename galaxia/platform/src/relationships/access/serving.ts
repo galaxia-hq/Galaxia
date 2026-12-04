@@ -1,5 +1,5 @@
 // Which app window serves an agent's tool call, and which apps' tools an agent is given by name when it starts
-// (moved from the tool gateway, tool_gateway/tools.ts, which carries the call): both read off access.ts -- who may use
+// (moved from the tool gateway; agents/tools.ts carries the call): both read off access.ts -- who may use
 // which window -- and the "+" rule (placing.ts), and a "group" app's window opened for the agent's group and folder on
 // its first use. `on` is every app on (the tool gateway's list: installed, but the page's own and those that give
 // agents nothing, and the executors).

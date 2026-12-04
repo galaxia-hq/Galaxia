@@ -30,7 +30,7 @@ CALL_WAIT = 900.0
 
 class Executor:
     """The executor's tools, called through an MCP endpoint over HTTP (`url`, its tools named `prefix` + the tool's):
-    each `tools/call` POSTed and answered with JSON (the platform's gateway: tool_gateway/mcp.ts). `session`: an aiohttp
+    each `tools/call` POSTed and answered with JSON (the platform's MCP server for agents: connections/mcp/mcp.ts). `session`: an aiohttp
     ClientSession to call with (one is made, and closed with `close`, when none is given)."""
 
     def __init__(self, url: str, prefix: str, session: Optional[ClientSession] = None):

@@ -1,4 +1,4 @@
-// tool_gateway/mcp.ts (step 15.8), what the conformance suite does not reach: MCP's answers no harness asks -- and,
+// connections/mcp/mcp.ts (step 15.8's tool gateway), what the conformance suite does not reach: MCP's answers no harness asks -- and,
 // step 23, a tool no list shows called all the same (an executor's: its translations call it).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

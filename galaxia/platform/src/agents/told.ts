@@ -1,0 +1,162 @@
+// What an agent is told of the apps (moved from the tool gateway's tools.ts, DESIGN.md "Step 15b", step 4): the
+// apps' MCP server's instructions (Claude Code adds them to its system prompt), `galaxia apps`'s words for a harness
+// given no MCP server, the platform's five tools for the apps themselves (AG_TOOLS: apps_list, apps_help, apps_mine,
+// apps_call, platform_ls) and the answers of the two that only read the apps found. Each a function of the apps an
+// agent may be told of (apps/' forAgents); agents/tools.ts gives them to agents.
+import { told, toolName, type Manifest } from "@galaxia/protocol";
+import { AppError } from "../interfaces/dispatch.ts";
+import type { ListedTool } from "../interfaces/agents.ts";
+
+export const TASK = "task";
+export const GROUP = "group";
+
+export const ABOUT =
+  "The apps of this platform: each a panel the user may have open beside your conversation. What you do in one, " +
+  "the user sees there; what the user does there, you are told as a message from its stream. You may use an " +
+  "app's instance when it is in your task -- or, for an app every agent of your group shares, always -- and " +
+  "each call is checked when you make it. An app's tools are named <app>_<tool>; give `instance` when you may " +
+  "use more than one of its instances. For the apps themselves: apps_list (every app installed, and who may use " +
+  "it), apps_help (an app's instructions and tools), apps_mine (the instances you may use now, and why), " +
+  "apps_call (a tool of an app you may use but were not given by name: one put in your task after you started) " +
+  "and platform_ls (the platform's folders, tasks, actors and apps, walked like a directory). Your harness " +
+  "may show these tools, and the apps', with a prefix for this server (mcp__ag-apps__apps_list).";
+export const CLI =
+  "Run them in your shell, where they reach the platform on this machine: `galaxia apps list`, `galaxia apps help <app>`, " +
+  "`galaxia apps mine`, `galaxia apps call <app>_<tool> '<JSON arguments>' [--instance ID]` and `galaxia tasks [path]`.";
+export const PYTHON =
+  "From Python -- to loop over an app's tools, or keep what they return out of your context -- `import agapps` " +
+  '(on PYTHONPATH in your shell): `agapps.app("<app>").<tool>(...)` calls <app>_<tool>, checked as any call ' +
+  "is, and returns its text, or its JSON parsed; `help(agapps)` says the rest.";
+export const LEAD =
+  "You coordinate this group: you may use every instance of its apps without being in their tasks. A call goes " +
+  "to the one you name with `instance`, when several are open (a refusal lists them), and, none open, to one " +
+  "opened for you. Install, uninstall or update an app only when the user asks you to.";
+export const WHO: Readonly<Record<string, string>> = {
+  [TASK]: "the agents in its task",
+  [GROUP]: "every agent of the group",
+};
+
+/** The tools for the apps themselves. */
+export const AG_TOOLS: readonly ListedTool[] = [
+  {
+    name: "apps_list",
+    inputSchema: { type: "object", properties: {} },
+    description:
+      "Every app installed in this platform: what each is, who may use its instances (the agents in its " +
+      "task, or every agent of the group), whether it can start with an agent of its own, and its tools' " +
+      "names.",
+  },
+  {
+    name: "apps_help",
+    inputSchema: {
+      type: "object",
+      required: ["app"],
+      properties: { app: { type: "string", description: "The app's name, as apps_list gives it." } },
+    },
+    description: "An app's instructions, and each of its tools with what it takes.",
+  },
+  {
+    name: "apps_mine",
+    inputSchema: { type: "object", properties: {} },
+    description:
+      "The app instances you may use now: each one's app, id, name and folder, why you may use it (your " +
+      "task, your group), and who else is in that task.",
+  },
+  {
+    name: "apps_call",
+    inputSchema: {
+      type: "object",
+      required: ["app", "tool"],
+      properties: {
+        app: { type: "string", description: "The app's name, as apps_list gives it." },
+        tool: { type: "string", description: "Its tool's name, as apps_help lists it." },
+        arguments: { type: "object", description: "The tool's arguments." },
+        instance: { type: "string", description: "Which instance, if you may use more than one (its id)." },
+      },
+    },
+    description:
+      "Call a tool of an app you may use but were not given by name: one put in your task after you " +
+      "started. The same check as any app tool's: you must be able to use the instance.",
+  },
+  {
+    name: "platform_ls",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: {
+          type: "string",
+          description:
+            "A folder's path (`Figures/Plots`), `task:<id>`, or `/` for your " + "group's top; none: where you are.",
+        },
+      },
+    },
+    description:
+      "The platform's folders, tasks, actors and app instances, walked like a directory: what is in a " +
+      "folder or a task, with each actor's status and each app instance's id. Read only.",
+  },
+];
+export const AG_TOOL_NAMES: readonly string[] = AG_TOOLS.map((t) => t.name);
+
+/** What an agent is told of a call of a tool it isn't given now: one it was given when its session started, its app
+ * uninstalled (or updated without it) since -- the agent's list of tools is only read again then. `apps`: those an
+ * agent is told of (apps/' forAgents). */
+export function gone(name: string, apps: readonly Manifest[]): string {
+  const names = apps.map((m) => m.name);
+  return (
+    `${name}: no such tool now. Its app was uninstalled, or changed, after your session started; the apps ` +
+    `installed now: ${names.join(", ") || "none"}.`
+  );
+}
+
+/** What every agent is told of the apps (`apps`: apps/' forAgents): how they are used, every app installed and who may
+ * use it, and the "group" apps' own words, each under its name -- for `head`, the gatherer's own agent, every app's.
+ * `cli`: with how to reach them through `galaxia apps`, for a harness given no MCP server. "" with no app installed. */
+export function instructions(apps: readonly Manifest[], cli = false, head = false): string {
+  if (!apps.length) return "";
+  const parts = [
+    ABOUT + (cli ? " " + CLI : "") + " " + PYTHON + (head ? " " + LEAD : ""),
+    "Installed:\n" +
+      apps.map((m) => `- ${m.label} (${m.name}): ${m.description || m.label} -- used by ${WHO[m.access]}`).join("\n"),
+  ];
+  for (const m of apps)
+    if (m.access === GROUP || head) {
+      const about = (told(m) || m.description).trim();
+      parts.push(about ? `## ${m.label} (${m.name})\n${about}` : `## ${m.label} (${m.name})`);
+    }
+  return parts.join("\n\n");
+}
+
+/** apps_list's answer: every app an agent is told of (`apps`), who may use it, whether it has an agent of its own, its
+ * tools. */
+export function appsList(apps: readonly Manifest[]): string {
+  if (!apps.length) return "No app is installed.";
+  const lines = apps.map((m) => {
+    const tools = m.tools.map((t) => toolName(m.name, t.name)).join(", ") || "none";
+    return (
+      `- ${m.label} (${m.name}): ${m.description || m.label}. Used by ${WHO[m.access]}. ` +
+      (m.agent.offered ? "It can start with an agent of its own. " : "") +
+      `Tools: ${tools}.`
+    );
+  });
+  return "Apps installed:\n" + lines.join("\n") + "\n\napps_help <app> gives one's instructions and its tools.";
+}
+
+/** apps_help's answer: app `name`'s instructions and its tools, of those an agent is told of (`apps`); an AppError
+ * naming them, none such. */
+export function appsHelp(apps: readonly Manifest[], name: string): string {
+  const m = apps.find((x) => x.name === name || x.label.toLowerCase() === name.toLowerCase());
+  if (m === undefined)
+    throw new AppError(`${name || "(none)"}: no such app installed (${apps.map((x) => x.name).join(", ") || "none"})`);
+  const tools = m.tools.map((t) => ({
+    name: toolName(m.name, t.name),
+    description: t.description,
+    arguments: t.input_schema,
+  }));
+  const about = (told(m) || m.description).trim();
+  return (
+    `# ${m.label} (${m.name})\nUsed by ${WHO[m.access]}.\n\n${about}\n\n## Tools\n` +
+    JSON.stringify(tools, null, 1) +
+    "\n\nEach also takes `instance`: which one, if you may use more than one. A tool you were not given by " +
+    "name: apps_call with `app`, `tool` and `arguments`."
+  );
+}
