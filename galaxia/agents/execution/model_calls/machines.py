@@ -9,6 +9,10 @@ executor's tool server, the tools' prefix, the agent's folder).
                        commands) is the agent's, as the harness's own process keeps it
     /x/<agent>/exec    a WebSocket, the harness's own protocol (Codex's exec-server): a server a connection, its
                        commands its own
+    /x/<agent>/shell   a command typed with ! (Claude Code runs those itself, through CLAUDE_CODE_SHELL_PREFIX: its
+                       bang.py POSTs {command, cwd}): run by the executor, answered with a line of JSON at a time as it
+                       runs -- {out} as its output comes, then {code, cwd} (or {error, code}); stopped where the client
+                       goes (the harness's `machine_shell`)
 
 An agent with no registration, or whose harness has no route of that kind, is answered 404. The executor's tools are
 called through Executor, one an agent. The relay is given these routes by its command line (`--routes
@@ -132,6 +136,40 @@ class Machines:
             await ws.close()
         return ws
 
+    async def shell(self, request: web.Request) -> web.StreamResponse:
+        agent = request.match_info.get("agent", "")
+        machine = registered(self.home, agent) if AGENT.match(agent) else None
+        if machine is None:
+            raise web.HTTPNotFound(text=f"no executor for agent {agent}: its launch gave it none")
+        from galaxia.agents.execution.harnesses import registry
+        h = registry.harness(machine.harness, self.home)
+        if h is None or not hasattr(h, "machine_shell"):
+            raise web.HTTPNotFound(text=f"{machine.harness or 'its harness'} has no shell translation")
+        try:
+            asked = await request.json()
+        except ValueError:
+            raise web.HTTPBadRequest(text="not JSON") from None
+        if not isinstance(asked, dict) or not isinstance(asked.get("command"), str):
+            raise web.HTTPBadRequest(text="{command, cwd}, please")
+        answer = web.StreamResponse(headers={"Content-Type": "application/x-ndjson"})
+        await answer.prepare(request)
+        gone = lambda: request.transport is None or request.transport.is_closing()     # noqa: E731
+        executor = Executor(machine.url, machine.prefix)
+        try:
+            async for said in h.machine_shell(executor, machine).run(asked["command"], asked.get("cwd"), gone):
+                await answer.write((json.dumps(said) + "\n").encode())
+        except ExecutorError as exc:
+            await answer.write((json.dumps({"error": str(exc), "code": 1}) + "\n").encode())
+        except ConnectionResetError:
+            pass
+        finally:
+            await executor.close()
+        try:
+            await answer.write_eof()
+        except ConnectionResetError:
+            pass
+        return answer
+
     async def close(self) -> None:
         for _, _, executor in self._mcp.values():
             await executor.close()
@@ -147,6 +185,7 @@ def add_routes(app: web.Application, home: Optional[str] = None) -> Optional[Mac
     machines = Machines(home)
     app.router.add_route("*", "/x/{agent}/mcp", machines.mcp)
     app.router.add_route("GET", "/x/{agent}/exec", machines.exec)
+    app.router.add_route("POST", "/x/{agent}/shell", machines.shell)
 
     async def closing(_app):
         await machines.close()

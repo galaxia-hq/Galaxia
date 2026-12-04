@@ -9979,6 +9979,25 @@ its process runs (the list's "1 in background"): Claude Code's transcript has th
 which no stand-in command produces. The executor's `executor.ran` (its `call`, the stand-in's tool call) says when it
 ended: the state's reducer could take that as the task's end -- the agent layer's state, not done here.
 
+**A command typed with ! (2026-12-04).** Claude Code runs a `!` command itself: it calls its own Bash code (its
+`processBashCommand`, `Zs.call` in 2.1.327), not through the model's tools -- `--tools` without Bash does not stop it,
+and no hook sees it (neither UserPromptSubmit nor PreToolUse fired for one, checked). So with an executor elsewhere it
+still ran where Claude Code runs. What it does go through is CLAUDE_CODE_SHELL_PREFIX, as hooks do too (a SessionStart
+hook's command came through it, checked; Claude Code splits its words and starts it itself, with the command its one
+argument). So `machine_launch` sets it to `harnesses/claude/bang_prefix.sh` (and GALAXIA_BANG_URL, the relay's new
+`/x/<agent>/shell`; GALAXIA_BANG_PYTHON; GALAXIA_BANG_NEXT, a prefix of the user's own): a command in the shape of
+Claude Code's script around a `!` command (`... && eval <the command, shlex-quoted> < /dev/null && pwd -P >| <its
+file>`) goes to `bang.py`, a standard-library client that POSTs it and writes back what comes; anything else -- a hook
+-- runs with `/bin/sh -c`, as Claude Code runs a hook without a prefix (checked). The relay's `Bang` runs it by the
+executor: the script without its first part (the snapshot of this computer's shell: another machine's is not this
+one's), in the executor's folder (Where's `there` of Claude Code's), with `followed` (its end tells the agent nothing:
+the user sees it), its output streamed as lines of JSON, stopped if the client hangs up (Esc), and the folder it ended in
+read from Claude Code's file there and mapped back (Where's new `here`), so a `cd` in one `!` command holds for the
+next. Live, with Claude Code 2.1.336 in a terminal and an executor at another folder: `!pwd` gave the executor's folder,
+`!cd sub && pwd` its sub, the next `!pwd` the same, a command with `'` in it as typed; the SessionStart hook ran here.
+The script's shape is Claude Code's, per version (as the stand-ins are): tests/test_machine_translations.py builds it as
+2.1.336 does. Codex's `!` is not looked at yet.
+
 ##### 9. Open choices
 
 1. **An executor per task** (recommended): an agent's executor is its task's executor window, else its own Local one.

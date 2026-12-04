@@ -218,6 +218,20 @@ class Where:
         """Whether `path` (absolute) is in the executor's folder, as learned."""
         return isinstance(path, str) and os.path.isabs(path) and _inside(os.path.normpath(path), self.folder)
 
+    def here(self, path: str) -> Optional[str]:
+        """`path` (absolute), the executor's, as the harness's (there's other way): in the executor's folder, the same
+        path in the harness's own; another as it is where the two folders are one; None where they are not (no path of
+        the harness's names it)."""
+        if not isinstance(path, str) or not os.path.isabs(path):
+            return None
+        path = os.path.normpath(path)
+        if not self.moved:
+            return path
+        if not _inside(path, self.folder):
+            return None
+        rel = os.path.relpath(path, self.folder)
+        return self.mine if rel == "." else os.path.join(self.mine, rel)
+
     def there(self, path: str) -> str:
         """`path` (absolute) as the executor's: in the harness's own folder, or a former executor's, the same path in
         the executor's."""

@@ -46,7 +46,7 @@ PARTS = ("__init__.py", "info.py", "files.py", "launcher.py", "calls.py", "mark.
 RULES = ("terminal.py", "transcript.py", "record.py", "tests")
 HAS_RULES = ("codex", "claude", "antigravity")
 #: A harness whose machine tools can go to an executor (step 23.3): its machine part, and Claude Code's stand-ins' data.
-MACHINE = {"claude": ("machine.py", "machine_tools.json"), "codex": ("machine.py",)}
+MACHINE = {"claude": ("machine.py", "machine_tools.json", "bang.py", "bang_prefix.sh"), "codex": ("machine.py",)}
 #: A harness driven headless through its own protocol (DESIGN.md, "Headless drivers"): its driver.
 DRIVER = {"claude": ("driver.py",), "codex": ("driver.py",)}
 HALVES = {".py": ("adaptor.py", "hook.py"),

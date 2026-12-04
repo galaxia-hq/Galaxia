@@ -48,8 +48,19 @@ other machine tools, and Bash in the background with Read does its work).
 executor (NOTIFIES): it watches each command left running and, as it ends, puts a note in the agent's conversation
 (apps/executor's commands.py `_watch`, records.py's `told`: a context_stream from "Executor"). `StandIns.ended` and
 `task_notification` say each ended command in Claude Code's words, for whatever would tell it so instead.
+
+**A command typed with !** (its user's own, in its terminal or from Chat) Claude Code runs itself: no tool call, no hook
+(neither UserPromptSubmit nor PreToolUse sees it). It goes through CLAUDE_CODE_SHELL_PREFIX, as hooks do: `machine_launch`
+sets it to bang_prefix.sh, which sends a command in the shape of Claude Code's script around a ! command (SCRIPT_END) to
+bang.py -- a client of the relay's /x/<agent>/shell (model_calls/machines.py) -- and runs anything else (a hook) with
+/bin/sh -c, as Claude Code does without one (or through the user's own prefix: GALAXIA_BANG_NEXT). There `Bang` runs it by
+the executor: Claude Code's script without its snapshot of this computer's shell (another machine's is not this one's),
+in the executor's folder (Where's `there` of where Claude Code ran it), its output as it comes, stopped if the client
+goes (Esc), and the folder it ended in (Claude Code's file of it) as Claude Code's (Where's `here`), which bang.py writes
+where Claude Code reads it. Its end tells the agent nothing (`followed`): the user sees it in their terminal.
 """
 
+import asyncio
 import http.server
 import json
 import os
@@ -62,7 +73,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Tuple
 
 from ..base import MachineBase
 from ..executor import ExecutorError, Machine, Moved, Where, again, route
@@ -197,7 +208,9 @@ class ClaudeMachine(MachineBase):
 
     def machine_launch(self, run, relay: str) -> Tuple[List[str], Dict[str, str], List[str]]:
         """`--tools` without its machine tools, the stand-ins' server at the relay's route for its agent
-        (`--mcp-config`, its tools always loaded and given TIMEOUT), their Read allowed (module doc)."""
+        (`--mcp-config`, its tools always loaded and given TIMEOUT), their Read allowed; a command typed with ! sent
+        to its executor too, through CLAUDE_CODE_SHELL_PREFIX (module doc; GALAXIA_BANG_NEXT: the user's own prefix,
+        for the rest)."""
         url = route(relay, run.machine.agent if run.machine is not None else "", self.machine_route or "mcp")
         version = installed_version(list(run.command), run.env)
         used, data, said = tools_for(version)
@@ -210,14 +223,108 @@ class ClaudeMachine(MachineBase):
                 "--allowedTools", f"mcp__{SERVER}__Read"]
         notes = [f"its machine tools go to its executor: stand-ins at {url} ({said}); its own built-in tools but "
                  f"those: {', '.join(builtin) or 'none'}"]
+        env: Dict[str, str] = {}
+        if run.machine is not None:
+            env = {"CLAUDE_CODE_SHELL_PREFIX": BANG_PREFIX, "GALAXIA_BANG_PYTHON": sys.executable,
+                   "GALAXIA_BANG_URL": route(relay, run.machine.agent, "shell")}
+            own = (run.env or {}).get("CLAUDE_CODE_SHELL_PREFIX") or os.environ.get("CLAUDE_CODE_SHELL_PREFIX")
+            if own and own != BANG_PREFIX:
+                env["GALAXIA_BANG_NEXT"] = own
+            notes.append(f"a command typed with ! goes to its executor too: {env['GALAXIA_BANG_URL']}")
         if version and used != version:
             notes.append(f"Claude Code {version}'s own machine tools are not captured: its stand-ins are {used}'s")
-        return args, {}, notes
+        return args, env, notes
+
+    def machine_shell(self, executor, machine: Machine) -> "Bang":
+        """What runs a command typed with ! for the agent (module doc; the relay's /x/<agent>/shell)."""
+        return Bang(executor, machine)
 
     def machine_server(self, executor, machine: Machine) -> "StandIns":
         """Its stand-ins for the agent: its launch's version's tools (`machine.version`), else the newest captured."""
         _, data, _ = tools_for(machine.version or None)
         return StandIns(executor, machine, data.get("tools") or {})
+
+
+# ---------------------------------------------------------------- a command typed with !
+
+#: Claude Code's script around a command (a ! command's, its Bash tool's), as CLAUDE_CODE_SHELL_PREFIX is given it:
+#: first its snapshot of this computer's shell read (SNAPSHOT), the command eval'ed (EVAL: one word of the shell's,
+#: quoted only where it needs to be -- `eval pwd`, `eval 'cd sub && pwd'`), the folder it ended in written last to a file
+#: Claude Code reads (CWD_FILE). bang_prefix.sh knows its end (SCRIPT_END) as the shape of a ! command.
+SNAPSHOT = re.compile(r"^source (?:'[^']*'|\S+) 2>/dev/null \|\| true && ")
+EVAL = re.compile(r"(?:^|&& )eval (.+) < /dev/null && pwd -P >\| \S+\s*$", re.S)
+CWD_FILE = re.compile(r" && pwd -P >\| (\S+)\s*$")
+SCRIPT_END = " < /dev/null && pwd -P >| "
+#: The prefix Claude Code is given (`machine_launch`), beside its client of the relay's /x/<agent>/shell.
+BANG_PREFIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bang_prefix.sh")
+#: How long one read of a command's output waits for some (s): how soon a client gone is seen too.
+BANG_WAIT = 1.0
+
+
+def unwrapped(script: str) -> Tuple[str, Optional[str], Optional[str]]:
+    """Claude Code's script of a command -> (what the executor runs: the script without its snapshot of this
+    computer's shell; the command as typed; the file Claude Code reads the folder it ended in from)."""
+    body = SNAPSHOT.sub("", script, count=1)
+    end = CWD_FILE.search(script)
+    found, typed = EVAL.search(script), None
+    if found:
+        try:
+            words = shlex.split(found.group(1))
+            typed = words[0] if len(words) == 1 else None
+        except ValueError:
+            pass
+    return body, typed, (end.group(1) if end else None)
+
+
+class Bang:
+    """A command typed with ! run by the agent's executor (module doc): `run` yields {out} as its output comes, then
+    {code, cwd} -- its exit code, and the folder it ended in as Claude Code's (None: none of Claude Code's names it)."""
+
+    def __init__(self, executor, machine: Machine):
+        self.executor, self.machine = executor, machine
+
+    async def run(self, script: str, cwd: Optional[str], gone: Callable[[], bool]) -> AsyncIterator[Dict[str, Any]]:
+        body, typed, cwd_file = unwrapped(script if isinstance(script, str) else "")
+        where = await Where.learn(self.executor, self.machine.cwd)
+        call = lambda tool, **a: self.executor.call(tool, {**a, "at": where.at})          # noqa: E731
+        start = where.there(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) else where.folder
+        asked = {"command": body, "background": True, "followed": True, "stdin": False, "shown": typed or body}
+        try:
+            got = await call("run", cwd=start, **asked)
+        except ExecutorError as exc:
+            if "outside" not in str(exc) or start == where.folder:
+                raise
+            got = await call("run", cwd=where.folder, **asked)                         # (as Claude Code's shell does)
+            yield {"out": f"Shell cwd was reset to {where.here(where.folder) or where.folder}\n"}
+        eid, after, code, done = str(got.get("id")), 0, None, False
+        try:
+            while True:
+                if gone():
+                    return
+                got = await call("output", id=eid, after=after, wait=BANG_WAIT)
+                if got.get("output"):
+                    yield {"out": got["output"]}
+                after = int(got.get("next") or after)
+                if not got.get("running"):
+                    code, done = got.get("code"), True
+                    break
+        finally:
+            if not done:                                  # the client gone (Esc), or this cut off: it is stopped there
+                await asyncio.shield(self._stop(call, eid))
+        ended = None
+        if cwd_file:
+            try:
+                ended = where.here(str((await call("read", path=cwd_file)).get("content") or "").strip())
+            except ExecutorError:
+                pass
+        yield {"code": code if isinstance(code, int) else 1, "cwd": ended}
+
+    @staticmethod
+    async def _stop(call, eid: str) -> None:
+        try:
+            await call("stop", id=eid)
+        except Exception:  # noqa: BLE001 - gone already, or its machine with it
+            pass
 
 
 # ---------------------------------------------------------------- the stand-ins

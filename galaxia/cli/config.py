@@ -76,6 +76,12 @@ ENVIRONMENT = (
                                     "`\"path.ts:Export\"`."),
     ("GALAXIA_JOB", "", "set by the worker", "The job a worker runs (gatherer, job, id, properties), as JSON: each "
                                         "of its model calls' logs names it, for a platform to show."),
+    ("GALAXIA_BANG_URL", "", "set by Galaxia", "Where a Claude Code agent with an executor sends a command its user types "
+                                          "with ! (the relay's /x/<agent>/shell), read by the CLAUDE_CODE_SHELL_PREFIX "
+                                          "Galaxia gives it."),
+    ("GALAXIA_BANG_PYTHON", "", "set by Galaxia", "The Python that sends such a command there."),
+    ("GALAXIA_BANG_NEXT", "", "set by Galaxia", "The user's own CLAUDE_CODE_SHELL_PREFIX, for what Galaxia's does not "
+                                           "send (hooks)."),
     ("GALAXIA_AGENT", "", "set by the platform", "The actor `galaxia actors` asks as, where its harness does not say "
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
     ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `galaxia actors`, `galaxia apps`, `galaxia tasks` and `galaxia groups` "

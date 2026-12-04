@@ -9,6 +9,7 @@ import asyncio
 import base64
 import json
 import os
+import shlex
 import shutil
 import sys
 import tempfile
@@ -706,6 +707,81 @@ class RelayRoutesTest(Supervised):
         touched = [r["payload"] for r in self.fake.rows if r["type"] == "file_touched"]
         self.assertTrue(any(t["path"] == self.path("n.txt") and t["how"] == "read" for t in touched), touched)
 
+    def wrapped(self, command, cwd_file):
+        """`command` in Claude Code's script around a ! command (2.1.336's, its middle cut short), as
+        CLAUDE_CODE_SHELL_PREFIX is given it: the command quoted only where it needs to be, as shlex.quote does (seen:
+        `eval pwd`, `eval 'echo "it'"'"'s here" && hostname'`)."""
+        quoted = shlex.quote(command)
+        return (f"source '{self.tmp}/no-snapshot.sh' 2>/dev/null || true && {{ \\builtin shopt -u extglob || "
+                f"\\builtin setopt NO_EXTENDED_GLOB; }} >/dev/null 2>&1 || true && eval {quoted} < /dev/null && "
+                f"pwd -P >| {cwd_file}")
+
+    async def bang(self, script, cwd, *, prefix=True, kill_after=None, env=None):
+        """Claude Code's way of running a ! command with CLAUDE_CODE_SHELL_PREFIX set (bang_prefix.sh, its one
+        argument), `cwd` its folder -> (exit code, stdout, stderr)."""
+        argv = [claude_machine.BANG_PREFIX, script] if prefix else [sys.executable, os.path.join(
+            os.path.dirname(claude_machine.BANG_PREFIX), "bang.py"), script]
+        proc = await asyncio.create_subprocess_exec(
+            *argv, cwd=cwd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "SHELL": "/bin/sh",
+                 "GALAXIA_BANG_PYTHON": sys.executable,
+                 "GALAXIA_BANG_URL": str(self.client.make_url(f"/x/{AGENT}/shell")), **(env or {})})
+        if kill_after is not None:
+            await asyncio.sleep(kill_after)
+            proc.terminate()
+        out, err = await asyncio.wait_for(proc.communicate(), WAIT)
+        return proc.returncode, out.decode(), err.decode()
+
+    async def test_a_command_typed_with_bang_runs_by_the_executor_as_claude_code_s_shell_would(self):
+        """Claude Code runs a ! command itself, through CLAUDE_CODE_SHELL_PREFIX: bang_prefix.sh sends it to the
+        relay's /x/<agent>/shell, run by the executor -- its output, its code; the command as typed in its records."""
+        self.register("claude")
+        cwd_file = os.path.join(self.tmp, "claude-ab12-cwd")
+        code, out, err = await self.bang(self.wrapped("echo \"it's\" $((6*7)); echo to-err >&2; exit 3", cwd_file),
+                                         self.folder)
+        self.assertEqual((code, out), (3, "it's 42\nto-err\n"), err)  # (the executor keeps one stream)
+        ran = [r["payload"] for r in self.fake.rows if r["type"] == "executor.ran"]
+        self.assertEqual(ran[-1]["command"], "echo \"it's\" $((6*7)); echo to-err >&2; exit 3")
+        code, out, err = await self.bang(self.wrapped("pwd", cwd_file), self.folder)   # (a word: not quoted)
+        self.assertEqual((code, out), (0, self.folder + "\n"), err)
+        told = [r for r in self.fake.rows if r["type"] == "context_stream"]
+        self.assertEqual(told, [])                                   # (followed: the agent is told nothing)
+
+    async def test_its_folder_is_the_executor_s_and_where_it_ended_comes_back_as_claude_code_s(self):
+        """An executor at another folder (another machine's): Claude Code's folder is the same folder there; a cd
+        comes back as Claude Code's own path, written where Claude Code reads it."""
+        mine = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-mine-"))
+        self.addCleanup(shutil.rmtree, mine, True)
+        os.makedirs(os.path.join(mine, "sub"))
+        os.makedirs(self.path("sub"))
+        m = Machine(agent=AGENT, url=str(self.gateway.make_url(f"/mcp/{AGENT}")), prefix="executor_", cwd=mine,
+                    harness="claude", version="2.1.336")
+        executors.register(self.relay_home, m)
+        cwd_file = os.path.join(self.tmp, "claude-cd12-cwd")
+        code, out, err = await self.bang(self.wrapped("pwd && cd sub", cwd_file), os.path.join(mine))
+        self.assertEqual((code, out.strip()), (0, self.folder), err)  # it ran in the executor's folder
+        self.assertEqual(content(cwd_file).strip(), os.path.join(mine, "sub"))  # and ended in Claude Code's sub
+
+    async def test_a_hang_up_stops_it_there(self):
+        self.register("claude")
+        marker = self.path("finished")
+        code, _, _ = await self.bang(self.wrapped(f"sleep 4; touch {marker}", os.path.join(self.tmp, "c-cwd")),
+                                     self.folder, kill_after=1.5)
+        self.assertEqual(code, 143)                                  # (SIGTERM, as Esc's)
+        await asyncio.sleep(4.5)
+        self.assertFalse(os.path.exists(marker))
+
+    async def test_anything_else_runs_here_as_claude_code_runs_it_and_no_executor_runs_nothing(self):
+        """A hook (not a ! command's script) runs here with /bin/sh -c, as Claude Code runs it without a prefix; a !
+        command with no executor's address does not run."""
+        hook_out = os.path.join(self.tmp, "hook")
+        code, _, _ = await self.bang(f"echo hook-ran > {hook_out}", self.tmp)
+        self.assertEqual((code, content(hook_out)), (0, "hook-ran\n"))
+        code, _, err = await self.bang(self.wrapped("echo never", os.path.join(self.tmp, "c")), self.folder,
+                                       prefix=False, env={"GALAXIA_BANG_URL": ""})
+        self.assertEqual(code, 1)
+        self.assertIn("did not run", err)
+
     async def test_codex_s_exec_server_through_the_relay(self):
         self.register("codex")
         ws = await self.client.ws_connect(f"/x/{AGENT}/exec")
@@ -774,6 +850,14 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual((server["type"], server["url"], server["alwaysLoad"]), ("http", url, True))
         self.assertEqual(args[args.index("--allowedTools") + 1], "mcp__machine__Read")
         self.assertEqual(run.machine.version, "2.1.336")
+        self.assertEqual(env, {"CLAUDE_CODE_SHELL_PREFIX": claude_machine.BANG_PREFIX,
+                               "GALAXIA_BANG_PYTHON": sys.executable,
+                               "GALAXIA_BANG_URL": f"http://127.0.0.1:47392/x/{AGENT}/shell"})
+        self.assertTrue(os.access(claude_machine.BANG_PREFIX, os.X_OK))
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_SHELL_PREFIX": "/my/logger.sh --x"}), \
+                mock.patch.object(claude_machine, "installed_version", return_value="2.1.336"):
+            _, env, _ = h.machine_launch(run, "http://127.0.0.1:47392")
+        self.assertEqual(env["GALAXIA_BANG_NEXT"], "/my/logger.sh --x")            # the user's own, for the rest
         from galaxia.agents.execution.harnesses.claude.launcher import before_prompt
         self.assertEqual(before_prompt(["--session-id", AGENT, "--", "hi"], ["--x"]),
                          ["--session-id", AGENT, "--x", "--", "hi"])

@@ -100,6 +100,8 @@ exclude = ["*.src", "*.src.*", "galaxia.sdk", "galaxia.sdk.*", "galaxia.platform
 "galaxia.core.log" = ["*.json"]
 "galaxia.core.machines" = ["*.json"]
 "galaxia.agents.execution.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
+# Claude Code's CLAUDE_CODE_SHELL_PREFIX for an agent with an executor: a command typed with ! sent to it (step 23)
+"galaxia.agents.execution.harnesses.claude" = ["bang_prefix.sh"]
 # what a coordinator agent is told (galaxia/agents/service/coordinator.md) (AgentAPI as data is the contracts':
 # galaxia/agents/protocols/agent_api.json, read at run time by api/declared.py)
 # the contract as data, in galaxia_interface's own copy (data/: setup.py's build copies galaxia/platform/protocols/ in)
