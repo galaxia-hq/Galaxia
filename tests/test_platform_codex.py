@@ -22,8 +22,9 @@ from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 
 THREAD = "01a16f39-7f0a-7531-a545-d854579d7d68"
-# A fake `ag ... codex`: writes its arguments (and an exec's stdin) to $FAKE_AG_LOG. `exec` answers as
-# codex exec --json does: the thread (THREAD, or the one resumed), the reply, the turn's end. Run
+# A fake `ag ... codex`: writes its arguments to $FAKE_AG_LOG. `app-server` speaks its app server's JSON-RPC as its
+# driver drives it (the stub's `codex_app_server`): a new thread is THREAD, a resumed one the one named; each message,
+# and each thread started or resumed, logged; a turn failing with model_not_found where $FAKE_AG_FAIL says. Run
 # interactively it records its turn's call in the gatherer's database as ag's hook would: in the channel
 # ag was given (`--channel`, else the thread's own), naming the thread where that is not the channel --
 # and ag's read for it -- through ag's store, into the database as it finds it: where processes can be
@@ -34,16 +35,16 @@ FAKE_AG = textwrap.dedent("""
     argv = sys.argv[1:]
     gatherer = argv[argv.index("--group") + 1]
     thread = argv[argv.index("resume") + 1] if "resume" in argv else %(thread)r
-    if "exec" in argv:
-        message = sys.stdin.read()
-        log.write(json.dumps({"argv": argv, "cwd": os.getcwd(), "stdin": message}) + "\\n"); log.flush()
-        time.sleep(float(os.environ.get("FAKE_AG_DELAY", "0")))
-        print(json.dumps({"type": "thread.started", "thread_id": thread}), flush=True)
-        if os.environ.get("FAKE_AG_FAIL"):
-            print(json.dumps({"type": "turn.failed", "error": {"message": "model_not_found"}}), flush=True)
-            sys.exit(1)
-        print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "pong"}}), flush=True)
-        print(json.dumps({"type": "turn.completed", "usage": {}}), flush=True)
+    if "app-server" in argv:
+        log.write(json.dumps({"argv": argv, "cwd": os.getcwd()}) + "\\n"); log.flush()
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("stand_in", %(stand_in)r)
+        stand_in = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(stand_in)
+        def said(**what):
+            log.write(json.dumps(what) + "\\n"); log.flush()
+        stand_in.codex_app_server(sys.stdin, sys.stdout, said, float(os.environ.get("FAKE_AG_DELAY", "0")), thread,
+                                  "model_not_found" if os.environ.get("FAKE_AG_FAIL") else None)
         sys.exit(0)
     log.write(json.dumps({"argv": argv, "cwd": os.getcwd()}) + "\\n"); log.flush()
     channel = argv[argv.index("--channel") + 1] if "--channel" in argv else thread
@@ -62,7 +63,9 @@ FAKE_AG = textwrap.dedent("""
         got = os.read(0, 1024)
         if not got or got == b"\\x04":
             sys.exit(0)
-""") % {"thread": THREAD, "root": os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}
+""") % {"thread": THREAD, "root": os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "stand_in": os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents",
+                                 "execution", "harnesses", "stub", "stand_in.py")}
 
 
 def stored():
@@ -83,7 +86,7 @@ class CodexBase(unittest.TestCase):
         self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
                                                          "FAKE_AG_DELAY": "0"})
         self.env.start()
-        os.makedirs(platform_home.HOME, exist_ok=True)   # a message to codex exec; ChatTerminalTest: the default
+        os.makedirs(platform_home.HOME, exist_ok=True)   # a message to its app server; ChatTerminalTest: the default
         with open(os.path.join(platform_home.HOME, "config.toml"), "w") as fh:
             fh.write('[agents]\nchat = "headless"\n')
         self.s = sessions.Sessions()
@@ -147,30 +150,40 @@ class CreateTest(CodexBase):
 
 
 class ExecTest(CodexBase):
-    def test_a_message_is_a_codex_exec_turn_its_session_keeping_its_id_and_resumed_by_its_thread(self):
+    def runs(self):
+        """The fake's runs of codex: each one's argv."""
+        return [x["argv"] for x in self.logged() if "argv" in x]
+
+    def test_a_message_starts_its_app_server_a_thread_its_session_keeping_its_id_and_resumed_by_its_thread(self):
         sid = self.s.create("g", self.work, harness="codex", model="gpt-5.6-luna").id
         self.s.send(sid, "Reply with pong")
         done = self.until(lambda: self.session(sid)["turns"] == 1 and self.session(sid))
-        self.until(lambda: self.session(sid)["pid"] is None)
-        run = self.logged()[0]
-        self.assertEqual(run["argv"][:7], ["--group", "g", "--channel", sid, "codex", "exec", "--json"])
-        self.assertEqual(run["argv"][run["argv"].index("-m") + 1], "gpt-5.6-luna")
-        self.assertIn("--approve-for-me", run["argv"])
-        self.assertNotIn("resume", run["argv"])
-        self.assertEqual((run["argv"][-1], run["stdin"]), ("-", "Reply with pong"))
-        self.assertEqual(os.path.realpath(run["cwd"]), os.path.realpath(self.work))   # macOS: /var is /private/var
+        [run] = self.runs()
+        self.assertEqual(run[:5], ["--group", "g", "--channel", sid, "codex"])
+        self.assertEqual(run[-1], "app-server")                            # its thread, model and permissions: below
+        self.assertEqual(os.path.realpath(run_cwd(self.logged())), os.path.realpath(self.work))
+        [started] = [x for x in self.logged() if x.get("thread")]
+        self.assertEqual(started["thread"], "thread/start")
+        self.assertEqual(started["params"]["model"], "gpt-5.6-luna")
+        self.assertEqual(started["params"]["approvalsReviewer"], "auto_review")    # --approve-for-me's, auto
+        self.assertEqual(os.path.realpath(started["params"]["cwd"]), os.path.realpath(self.work))
+        self.assertEqual([x["message"] for x in self.logged() if "message" in x], ["Reply with pong"])
         self.assertEqual((done["harness_id"], done["started_as"]), (THREAD, None))   # codex's thread, named by it
         self.assertIsNone(self.session(THREAD))                                     # no session of the thread's id
-        self.assertEqual(self.session(sid)["status"], "stopped")
-        self.assertGreater(self.session(sid)["kept"], 0)  # its process gone with its turn: Idle, not Closed
-        self.assertEqual(self.session(sid)["ended"], 0)
+        self.assertIsNotNone(done["pid"])                                           # its process goes on: Idle
         self.assertTrue(os.path.exists(sessions.log_path(sid)))
 
-        self.s.send(sid, "again")                        # the next: the thread resumed, in the same channel
+        self.s.send(sid, "again")                        # the next: a turn of the same process
         self.until(lambda: self.session(sid)["turns"] == 2)
-        again = self.logged()[1]["argv"]
+        self.assertEqual(len(self.runs()), 1)
+        self.s.stop(sid)                                 # closed, then sent to: its thread resumed, in its channel
+        self.until(lambda: self.session(sid)["pid"] is None)
+        self.s.send(sid, "and again")
+        self.until(lambda: self.session(sid)["turns"] == 3)
+        again = self.runs()[1]
         self.assertEqual(again[again.index("--channel") + 1], sid)
-        self.assertEqual(again[again.index("resume") + 1:], [THREAD, "-"])
+        resumed = [x for x in self.logged() if x.get("thread")][-1]
+        self.assertEqual((resumed["thread"], resumed["params"]["threadId"]), ("thread/resume", THREAD))
 
     def test_a_message_from_chat_is_kept_in_its_channel_at_once(self):
         with unittest.mock.patch.object(actions, "chat_sent") as kept:
@@ -185,25 +198,34 @@ class ExecTest(CodexBase):
             self.assertEqual(kept.call_args_list[-1].args[:3], ("g", sid, "again"))
             self.assertEqual(len({a.args[4] for a in kept.call_args_list}), 2)   # each send with an id of its own
 
-    def test_a_message_sent_while_a_turn_runs_is_the_next_turn(self):
+    def test_a_message_sent_while_a_turn_runs_is_steered_into_it(self):
         os.environ["FAKE_AG_DELAY"] = "0.4"
         sid = self.s.create("g", self.work, harness="codex").id
         self.s.send(sid, "one")
+        self.until(lambda: self.session(sid)["status"] == "running")
         self.s.send(sid, "two")
-        self.until(lambda: self.session(sid)["turns"] == 2)
-        self.assertEqual([r["stdin"] for r in self.logged()], ["one", "two"])
-        self.assertIn("resume", self.logged()[1]["argv"])
-        self.assertNotIn("-m", self.logged()[0]["argv"])            # no model chosen: codex's own
+        self.until(lambda: self.session(sid)["turns"] == 1 and self.session(sid)["status"] != "running")
+        self.assertEqual([x["message"] for x in self.logged() if "message" in x], ["one", "two"])
+        self.assertEqual(len(self.runs()), 1)
+        [started] = [x for x in self.logged() if x.get("thread")]
+        self.assertNotIn("model", started["params"])                # no model chosen: codex's own
 
     def test_a_failed_turn_says_why(self):
         os.environ["FAKE_AG_FAIL"] = "1"
         try:
             sid = self.s.create("g", self.work, harness="codex").id
             self.s.send(sid, "hi")
-            s = self.until(lambda: self.session(sid)["status"] == "failed" and self.session(sid))
-            self.assertEqual((s["last_error"], s["turns"]), ("model_not_found", 0))
+            s = self.until(lambda: self.session(sid)["last_error"] and self.session(sid))
+            # a turn of its thread, ended failed: its process goes on, the thread there to resume, the error said
+            self.assertEqual((s["last_error"], s["turns"]), ("model_not_found", 1))
+            self.assertIsNotNone(s["pid"])
         finally:
             del os.environ["FAKE_AG_FAIL"]
+
+
+def run_cwd(logged):
+    """The folder the fake's first run of codex ran in."""
+    return next(x["cwd"] for x in logged if "argv" in x)
 
 
 class OwnIdTest(CodexBase):

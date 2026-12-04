@@ -16,7 +16,6 @@ from galaxia.agents.execution.harnesses import driver as drive  # noqa: E402
 from galaxia.agents.execution.harnesses.base import AnswerError  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.driver import DENIED  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.launcher import DRIVER_ARGS  # noqa: E402
-from galaxia.agents.execution.harnesses.codex.driver import app_server_args  # noqa: E402
 from galaxia.agents.execution.harnesses.codex.terminal import IMPLEMENT  # noqa: E402
 
 RUNS = os.path.join(HERE, "headless_runs")
@@ -203,7 +202,7 @@ class AppServerDriverTest(unittest.TestCase):
 
     def test_its_app_server_is_opened_with_a_thread_of_its_model_and_permissions(self):
         h = harnesses.get("codex")
-        args = app_server_args(("--enable", "x"), tuple(h.instruction_args("be brief")))
+        args = h.headless_args("s1", model="gpt-x", permission_mode="auto", instructions="be brief", extra=("--enable", "x"))
         self.assertEqual(args, ["--enable", "x", "-c", "developer_instructions=" + json.dumps("be brief"), "app-server"])
         self.driver()
         self.assertEqual([x["method"] for x in self.opened], ["initialize", "initialized", "thread/start"])

@@ -1,9 +1,8 @@
-"""Codex run headless through its app server (driver.py's Driver; DESIGN.md, "Headless drivers"): `codex app-server`,
-JSON-RPC one object a line with no "jsonrpc" member, driven as its IDE extension drives it.
+"""Codex run headless through its app server (driver.py's Driver; DESIGN.md, "Headless drivers"): `codex app-server`
+(the launcher's `headless_args`), JSON-RPC one object a line with no "jsonrpc" member, driven as its IDE extension
+drives it.
 
     AppServerDriver     one process's protocol: its thread, messages as turns or steers, interrupts, what it asks
-    app_server_args     the options it runs with, driven (the launcher's `headless_args` takes them once the runtime
-                        drives it: until then its headless runs are `codex exec`, a process a turn, as before)
     THREAD_PERMISSIONS  the session's permission mode, as its app server takes it for a thread
     APPROVALS, QUESTIONS, ELICITATION   the requests it makes of its client
 
@@ -32,6 +31,10 @@ from ..base import other_view
 from .transcript import ASK, questions_of, view_of
 
 NO_METHOD = -32601                    # JSON-RPC's code for a request its receiver does not answer
+#: The client's name it is told (`initialize`): its User-Agent's first word on each model call (`codex_galaxia/<v>`), as
+#: its terminal's is `codex-tui/<v>` -- transcript.py's VERSION reads its version from it.
+CLIENT = "codex_galaxia"
+
 #: The session's permission mode as its app server takes it for a thread (thread/start, thread/resume): its terminal's
 #: --approve-for-me routes approval requests through its automatic review, in the workspace-write sandbox.
 THREAD_PERMISSIONS: Dict[str, Dict[str, str]] = {
@@ -42,12 +45,6 @@ APPROVALS = {"item/commandExecution/requestApproval": "shell", "item/fileChange/
              "item/permissions/requestApproval": "permissions"}
 QUESTIONS = "item/tool/requestUserInput"
 ELICITATION = "mcpServer/elicitation/request"
-
-
-def app_server_args(extra: Tuple[str, ...] = (), instruction_args: Tuple[str, ...] = ()) -> List[str]:
-    """Its options run driven: the starter's, the instructions', and `app-server` -- the thread, its model and its
-    permissions are given over its protocol (AppServerDriver)."""
-    return [*extra, *instruction_args, "app-server"]
 
 
 class AppServerDriver(drive.Driver):
@@ -83,7 +80,7 @@ class AppServerDriver(drive.Driver):
             self._request("thread/start", given)
 
     def opening(self) -> List[str]:
-        return [self._request("initialize", {"clientInfo": {"name": "galaxia", "title": None, "version": "0"},
+        return [self._request("initialize", {"clientInfo": {"name": CLIENT, "title": None, "version": "0"},
                                              "capabilities": {"experimentalApi": True}}),
                 drive.line({"method": "initialized"}), self._thread(self.resume)]
 

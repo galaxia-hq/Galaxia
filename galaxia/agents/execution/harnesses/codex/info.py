@@ -25,4 +25,4 @@ class CodexInfo(InfoBase):
     stopped_says = {"lead": "■", "interrupted": "Conversation interrupted", "error": "Error",    # 0.164's tui, less its
                     "reasons": {"budget_limited": "Goal budget reached - the turn was stopped."}}  # pointer to /feedback
     asks_recorded = True          # its asks, and their answers, are in its rollout (Rollout)
-    headless = "turn"                # `codex exec`: a process per turn, the message its stdin
+    headless = "session"             # `codex app-server`: one process, driven by its JSON-RPC (AppServerDriver)

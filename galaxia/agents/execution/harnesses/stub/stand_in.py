@@ -9,9 +9,10 @@ $GALAXIA_STUB_LOG, if set, then each message or what is typed -- and behaves as 
                     rules above and below, codex's and agy's prompt), so a message is typed into it as into the
                     harness's; what is typed is echoed under it ("[got ...]"), the box drawn again; resized, it clears
                     its screen and says its size. Ctrl-D, or its terminal closed, ends it
-    headless        Claude Code's stream-json control protocol, as its driver speaks it (`claude_driven`); codex exec's
-                    text, a turn: its thread.started, its answer, turn.completed. A message is answered after
-                    $GALAXIA_STUB_DELAY seconds (none by default). It ends with its input
+    headless        Claude Code's stream-json control protocol, as its driver speaks it (`claude_driven`); codex's app
+                    server's JSON-RPC (`codex_app_server`); codex exec's text, a turn: its thread.started, its answer,
+                    turn.completed. A message is answered after $GALAXIA_STUB_DELAY seconds (none by default). It ends
+                    with its input
 
 Standard library only, on any Python: it is run as a script."""
 
@@ -43,9 +44,12 @@ def main(argv):
 
     say(argv=list(argv), harness=harness, group=group, channel=channel, cwd=os.getcwd(), at=time.time())
     delay = float(os.environ.get("GALAXIA_STUB_DELAY") or 0)
-    headless = "-p" in args or (harness == "codex" and "exec" in args)
+    headless = "-p" in args or (harness == "codex" and ("exec" in args or "app-server" in args))
     if not headless and os.isatty(0):
         return terminal(harness, say)
+    if harness == "codex" and "app-server" in args:
+        codex_app_server(sys.stdin, sys.stdout, say, delay)
+        return 0
     if harness == "codex":
         thread = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == "resume"), None) or str(uuid.uuid4())
         text = sys.stdin.read()
@@ -131,6 +135,103 @@ def claude_driven(stdin, stdout, say, delay=0.0, replay=True):
             if replay:
                 out({**got, "isReplay": True})
             work.put(message)
+    work.put(None)
+    worker.join()
+
+
+def codex_app_server(stdin, stdout, say, delay=0.0, thread=None, fail=None):
+    """codex's app server, as its driver drives it (harnesses/codex/driver.py), enough for the platform: JSON-RPC a line.
+    `initialize` answered; `thread/start` a thread (`thread`, else a new id), `thread/resume` the one named -- each said
+    (`say(thread=..., params=...)`); `turn/start` a message (said) as a turn: its answer `delay` seconds later and
+    `turn/completed` (failed, `fail` its error, where given); `turn/steer` a message taken into the turn under way;
+    `turn/interrupt` the turn ended at once (interrupted). A message with "[ask]" in it asks first to run a command
+    (item/commandExecution/requestApproval), and goes on once answered. Its input closed, the turns given finish."""
+    lock = threading.Lock()
+    work = queue.Queue()
+    stop = threading.Event()
+    answered = {}                          # its requests' ids -> an Event set once answered
+    state = {"thread": None, "turn": None, "turns": 0, "asks": 0}
+
+    def out(obj):
+        with lock:
+            stdout.write(json.dumps(obj) + "\n")
+            stdout.flush()
+
+    def turns():
+        while True:
+            got = work.get()
+            if got is None:
+                return
+            turn, message = got
+            out({"method": "turn/started", "params": {"threadId": state["thread"], "turn": {"id": turn}}})
+            if "[ask]" in message:
+                with lock:
+                    state["asks"] += 1
+                    rid = 1000 + state["asks"]
+                answered[rid] = threading.Event()
+                out({"id": rid, "method": "item/commandExecution/requestApproval", "params": {
+                    "threadId": state["thread"], "turnId": turn, "itemId": "call_%d" % rid, "command": "echo asked"}})
+                while not (answered[rid].wait(0.05) or stop.is_set()):
+                    pass
+            if stop.wait(delay):
+                done = {"id": turn, "status": "interrupted"}
+            elif fail:
+                done = {"id": turn, "status": "failed", "error": {"message": fail}}
+            else:
+                out({"method": "item/completed", "params": {"threadId": state["thread"], "turnId": turn,
+                                                            "item": {"type": "agentMessage", "text": "pong"}}})
+                done = {"id": turn, "status": "completed"}
+            with lock:
+                state["turn"] = None
+                stop.clear()
+            out({"method": "turn/completed", "params": {"threadId": state["thread"], "turn": done}})
+
+    worker = threading.Thread(target=turns, daemon=True)
+    worker.start()
+
+    def text_of(params):
+        return "".join(i.get("text") or "" for i in params.get("input") or [] if isinstance(i, dict))
+
+    for line in stdin:
+        try:
+            got = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(got, dict):
+            continue
+        method, rid, params = got.get("method"), got.get("id"), got.get("params") or {}
+        if method is None:                  # its client's answer to a request of its own
+            if rid in answered:
+                answered[rid].set()
+            continue
+        if rid is None:                     # a notification (`initialized`)
+            continue
+        if method == "initialize":
+            out({"id": rid, "result": {"userAgent": "stub"}})
+        elif method in ("thread/start", "thread/resume"):
+            state["thread"] = params.get("threadId") if method == "thread/resume" else thread or str(uuid.uuid4())
+            say(thread=method, params=params)
+            out({"id": rid, "result": {"thread": {"id": state["thread"]}}})
+        elif method == "turn/start":
+            say(message=text_of(params))
+            with lock:
+                state["turns"] += 1
+                state["turn"] = turn = "turn-%d" % state["turns"]
+            out({"id": rid, "result": {"turn": {"id": turn}}})
+            work.put((turn, text_of(params)))
+        elif method == "turn/steer":
+            say(message=text_of(params))
+            if state["turn"] is None:
+                out({"id": rid, "error": {"code": -32600, "message": "no active turn"}})
+            else:
+                out({"id": rid, "result": {"turnId": state["turn"]}})
+        elif method == "turn/interrupt":
+            with lock:
+                if state["turn"] is not None:
+                    stop.set()
+            out({"id": rid, "result": {}})
+        else:
+            out({"id": rid, "error": {"code": -32601, "message": "%s is not answered here" % method}})
     work.put(None)
     worker.join()
 

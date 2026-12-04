@@ -461,11 +461,9 @@ class CodexLauncher(LauncherBase):
     def headless_args(self, session: str, resume: bool = False, model: Optional[str] = None,
                       permission_mode: Optional[str] = None, instructions: Optional[str] = None,
                       extra: Tuple[str, ...] = ()) -> List[str]:
-        """`exec --json`, the starter's options, the model, its permissions (PERMISSIONS), the instructions, `resume
-        <thread>`, and `-`: the message from its stdin."""
-        return ["exec", "--json", "--skip-git-repo-check", *extra, *(["-m", model] if model else []),
-                *PERMISSIONS.get(permission_mode or "", []), *(self.instruction_args(instructions) if instructions else []),
-                *(["resume", session] if resume else []), "-"]
+        """Its app server, driven (driver.py's AppServerDriver): the starter's options, the instructions, and `app-server`
+        -- its thread, model and permissions are given over its protocol (`thread/start`, `thread/resume`)."""
+        return [*extra, *(self.instruction_args(instructions) if instructions else []), "app-server"]
 
     def models(self, env: Optional[Dict[str, str]] = None) -> dict:
         """Its catalog (`codex debug models`, the ones it lists), and the model its config.toml names."""

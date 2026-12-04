@@ -100,7 +100,9 @@ CWD = re.compile(r"<cwd>\s*(.*?)\s*</cwd>", re.S)
 ROOT = re.compile(r"<workspace_roots>\s*<root>\s*(.*?)\s*</root>", re.S)
 
 
-VERSION = re.compile(r"codex[_-][\w-]+/([\d.]+)")  # its User-Agent: codex-tui/0.164.0 (its terminal), codex_exec/...
+#: Its version, from its User-Agent: codex-tui/0.164.0 (its terminal), codex_exec/..., codex_galaxia/... (its app server,
+#: driven: codex/driver.py's CLIENT).
+VERSION = re.compile(r"codex[_-][\w-]+/([\d.]+)")
 
 
 #: Its tools: each one's action, and the input key that names the file it works on.

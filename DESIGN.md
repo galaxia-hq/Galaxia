@@ -9950,8 +9950,7 @@ Found, for part 2:
 ##### As built (part 2: the runtime drives Claude Code)
 
 - **The launch**: Claude Code's `headless_args` are its driver's (claude/launcher.py's DRIVER_ARGS:
-  `--replay-user-messages`, `--permission-prompt-tool stdio`; no `--permission-prompts none`). Codex is still a
-  `codex exec` a turn until its own piece.
+  `--replay-user-messages`, `--permission-prompt-tool stdio`; no `--permission-prompts none`). Codex's: below.
 - **The runtime** (runner.py): a session's process ("session") is made with its harness's `headless_driver` -- its
   opening written -- and each line it prints read by it (`_read`): a reply its protocol needs written; a message taken
   in or dropped; a turn's begin (one the harness begins by itself too: the wake of a background command's end) and end,
@@ -9973,6 +9972,20 @@ Found, for part 2:
   one under way or the next to begin; "[ask]" asks a permission first), and the runtime tests' fake runs it.
 - **The wake** (step 23's, platform side: `send` to an idle agent, `agent_now` for its state) needs nothing more: a
   message to an idle headless agent opens its turn through its driver.
+
+##### As built (part 2: Codex through its app server)
+
+- **The launch**: Codex's `headless` is "session" and its `headless_args` `codex [overrides] app-server` (its thread,
+  model, cwd and permissions given over the protocol: `thread/start`, or `thread/resume` of the thread it keeps as
+  `harness_id`). No harness is left on "turn", which stays a mode a harness may choose.
+- **Its version**: the app server names each model call after its client (`initialize`'s `clientInfo`), so the
+  driver says it is `codex_galaxia`: its calls are `codex_galaxia/<v>`, read by transcript.py's VERSION as its
+  terminal's `codex-tui/<v>` is.
+- **A failed turn** is a turn of its thread: its process goes on, the thread there to resume, `last_error` its error
+  (`codex exec` exited with it, its turn not counted).
+- **Its questions**: in its default mode Codex asks none (Plan mode's `request_user_input` needs the feature flag
+  `default_mode_request_user_input`, under development) -- not turned on.
+- **The stub** speaks its app server's JSON-RPC (stand_in.py's `codex_app_server`), and the Codex tests' fake runs it.
 
 ### Apps: the contract (protocol 1.3)
 
