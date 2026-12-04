@@ -30,6 +30,7 @@ from executor import backend  # noqa: E402
 from galaxia.agents.execution.harnesses import executor as executors, launching, registry  # noqa: E402
 from galaxia.agents.execution.harnesses.claude import machine as claude_machine  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.transcript import tool_call  # noqa: E402
+from galaxia.agents.execution.harnesses.codex import machine as codex_machine  # noqa: E402
 from galaxia.agents.execution.harnesses.executor import ExecutorError, Machine, result_of  # noqa: E402
 from galaxia.agents.execution.model_calls import machines, relays  # noqa: E402
 from galaxia.agents.execution.model_calls.machines import Executor  # noqa: E402
@@ -269,6 +270,128 @@ class StandInsTest(Supervised):
         self.assertEqual(tool_call({"id": "t", "name": "mcp__other__Bash", "input": {}}).action, "other")
 
 
+class ExecServerTest(Supervised):
+    """Codex's exec-server protocol over the relay's /x/<agent>/exec, each call the executor's."""
+
+    async def asyncSetUp(self):
+        self.machine.harness = "codex"
+        self.machine.version = "0.169.1"
+        server = codex_machine.ExecServer(self.local(), self.machine)
+
+        async def ws(request):
+            sock = web.WebSocketResponse()
+            await sock.prepare(request)
+            await server.serve(sock)
+            return sock
+        app = web.Application()
+        app.router.add_get("/x/{agent}/exec", ws)
+        self.client = TestClient(TestServer(app))
+        await self.client.start_server()
+        self.ws = await self.client.ws_connect(f"/x/{AGENT}/exec")
+        self.ids = iter(range(1, 10_000))
+        self.notes = []
+
+    async def asyncTearDown(self):
+        await self.ws.close()
+        await self.client.close()
+
+    async def ask(self, method, **params):
+        mid = next(self.ids)
+        await self.ws.send_str(json.dumps({"id": mid, "method": method, "params": params}))
+        while True:
+            got = json.loads((await asyncio.wait_for(self.ws.receive(), WAIT)).data)
+            if got.get("id") == mid:
+                return got
+            self.notes.append(got)
+
+    async def until(self, method, pid):
+        deadline = time.time() + WAIT
+        while time.time() < deadline:
+            found = [n for n in self.notes if n.get("method") == method and n["params"].get("processId") == pid]
+            if found:
+                return found[0]
+            try:
+                self.notes.append(json.loads((await asyncio.wait_for(self.ws.receive(), 2)).data))
+            except asyncio.TimeoutError:
+                pass
+        self.fail(f"no {method} for {pid}")
+
+    def uri(self, *parts):
+        return "file://" + self.path(*parts)
+
+    async def test_initialize_and_a_command_streamed_and_read(self):
+        init = (await self.ask("initialize", clientName="codex-environment", resumeSessionId=None))["result"]
+        self.assertEqual(init["environmentInfo"]["cwd"], "file://" + self.folder)
+        self.assertEqual(init["environmentInfo"]["executorVersion"], "0.169.1")
+        await self.ws.send_str(json.dumps({"method": "initialized", "params": {}}))
+        started = await self.ask("process/start", processId="p1", argv=["/bin/bash", "-lc", "echo hello; exit 4"],
+                                 cwd="file://" + self.folder, env={"X": "1"}, tty=False, pipeStdin=False, arg0=None)
+        self.assertEqual(started["result"]["processId"], "p1")
+        exited = await self.until("process/exited", "p1")
+        self.assertEqual(exited["params"]["exitCode"], 4)
+        out = b"".join(base64.b64decode(n["params"]["chunk"]) for n in self.notes
+                       if n.get("method") == "process/output")
+        self.assertEqual(out, b"hello\n")
+        await self.until("process/closed", "p1")
+        read = (await self.ask("process/read", processId="p1", afterSeq=None, maxBytes=None, waitMs=0))["result"]
+        self.assertEqual((read["exited"], read["exitCode"], read["closed"]), (True, 4, True))
+        self.assertEqual(base64.b64decode(read["chunks"][0]["chunk"]), b"hello\n")
+        self.assertIn("error", await self.ask("process/start", processId="p1", argv=["true"], cwd=self.uri(), env={},
+                                              tty=False, pipeStdin=False, arg0=None))
+
+    async def test_input_written_and_a_process_terminated(self):
+        await self.ask("process/start", processId="cat", argv=["cat"], cwd=self.uri(), env={}, tty=False,
+                       pipeStdin=True, arg0=None)
+        wrote = await self.ask("process/write", processId="cat", chunk=base64.b64encode(b"ping\n").decode(), writeId="w1")
+        self.assertEqual(wrote["result"], {"status": "accepted"})
+        deadline = time.time() + WAIT
+        while time.time() < deadline and not any(n.get("method") == "process/output" for n in self.notes):
+            try:
+                self.notes.append(json.loads((await asyncio.wait_for(self.ws.receive(), 2)).data))
+            except asyncio.TimeoutError:
+                pass
+        self.assertEqual(base64.b64decode(self.notes[0]["params"]["chunk"]), b"ping\n")
+        self.assertEqual((await self.ask("process/terminate", processId="cat"))["result"], {"running": True})
+        await self.until("process/exited", "cat")
+        self.assertEqual((await self.ask("process/write", processId="nope", chunk="", writeId="w"))["result"],
+                         {"status": "unknownProcess"})
+
+    async def test_files_through_the_executor(self):
+        data = base64.b64encode(b"one\n").decode()
+        self.assertEqual((await self.ask("fs/writeFile", path=self.uri("b.txt"), dataBase64=data, sandbox=None))
+                         ["result"], {})
+        self.assertEqual((await self.ask("fs/readFile", path=self.uri("b.txt"), sandbox=None))["result"],
+                         {"dataBase64": data})
+        meta = (await self.ask("fs/getMetadata", path=self.uri("b.txt"), sandbox=None))["result"]
+        self.assertEqual((meta["isFile"], meta["isDirectory"], meta["size"]), (True, False, 4))
+        self.assertEqual((await self.ask("fs/getMetadata", path=self.uri(".git"), sandbox=None))["error"]["code"],
+                         -32004)
+        self.assertEqual((await self.ask("fs/getMetadata", path="file:///.git", sandbox=None))["error"]["code"],
+                         -32004)                                       # outside its folders: nothing there
+        self.assertEqual((await self.ask("fs/readFile", path=self.uri("AGENTS.md"), sandbox=None))["error"]["code"],
+                         -32004)
+        await self.ask("fs/createDirectory", path=self.uri("d", "e"), recursive=True, sandbox=None)
+        entries = (await self.ask("fs/readDirectory", path=self.uri(), sandbox=None))["result"]["entries"]
+        self.assertEqual(sorted((e["fileName"], e["isDirectory"]) for e in entries), [("b.txt", False), ("d", True)])
+        await self.ask("fs/copy", sourcePath=self.uri("b.txt"), destinationPath=self.uri("c.txt"), recursive=False,
+                       sandbox=None)
+        self.assertEqual(content(self.path("c.txt"), True), b"one\n")
+        self.assertEqual((await self.ask("fs/remove", path=self.uri("d"), recursive=True, force=False,
+                                         sandbox=None))["result"], {})
+        self.assertEqual((await self.ask("fs/remove", path=self.uri("gone"), recursive=False, force=True,
+                                         sandbox=None))["result"], {})
+        canon = (await self.ask("fs/canonicalize", path=self.uri("b.txt"), sandbox=None))["result"]["path"]
+        self.assertEqual(canon, self.uri("b.txt"))
+        opened = await self.ask("fs/open", handleId="h1", path=self.uri("b.txt"), mode="read", sandbox=None)
+        self.assertEqual(opened["result"], {"handleId": "h1"})
+        block = (await self.ask("fs/readBlock", handleId="h1", offset=1, len=2))["result"]
+        self.assertEqual((base64.b64decode(block["chunk"]), block["eof"]), (b"ne", False))
+        config = (await self.ask("environmentConfig/read", cwd=self.uri(), configPaths=[["mcp_servers"]],
+                                 requirementsPaths=[]))["result"]
+        self.assertEqual(config["config"], {"layers": [], "cloudInsertionIndex": 0})
+        self.assertEqual((await self.ask("fs/walk", path=self.uri(), options={}))["error"]["code"], -32601)
+
+
 class RelayRoutesTest(Supervised):
     """The relay's /x/<agent>/ routes, for the agent a launch registered, the executor reached through an MCP endpoint
     as the platform's gateway serves one (executor.py's Executor)."""
@@ -328,6 +451,18 @@ class RelayRoutesTest(Supervised):
         self.assertEqual(got["result"]["content"][0]["text"], "1\t42\n2\t")
         touched = [r["payload"] for r in self.fake.rows if r["type"] == "file_touched"]
         self.assertTrue(any(t["path"] == self.path("n.txt") and t["how"] == "read" for t in touched), touched)
+
+    async def test_codex_s_exec_server_through_the_relay(self):
+        self.register("codex")
+        ws = await self.client.ws_connect(f"/x/{AGENT}/exec")
+        await ws.send_str(json.dumps({"id": 1, "method": "initialize", "params": {"clientName": "t"}}))
+        got = json.loads((await asyncio.wait_for(ws.receive(), WAIT)).data)
+        self.assertEqual(got["result"]["environmentInfo"]["cwd"], "file://" + self.folder)
+        await ws.send_str(json.dumps({"id": 2, "method": "fs/getMetadata",
+                                      "params": {"path": "file://" + self.folder, "sandbox": None}}))
+        got = json.loads((await asyncio.wait_for(ws.receive(), WAIT)).data)
+        self.assertTrue(got["result"]["isDirectory"])
+        await ws.close()
 
     async def test_the_executor_s_refusal_is_its_error(self):
         e = Executor(str(self.gateway.make_url(f"/mcp/{AGENT}")), "executor_")
@@ -392,6 +527,15 @@ class LaunchTest(unittest.TestCase):
             _, _, notes = h.machine_launch(run, "http://127.0.0.1:47392")
         self.assertTrue(any("9.9.9" in n and "2.1.336" in n for n in notes), notes)
 
+    def test_codex_pointed_at_the_relay_s_exec_server(self):
+        h = registry.harness("codex")
+        run = launching.Run(["exec", "-"], ["codex"], {}, "g", "/w",
+                            machine=Machine(agent=AGENT, url="u", prefix="executor_", cwd="/w"))
+        with mock.patch.object(codex_machine, "codex_version", return_value="0.169.1"):
+            args, env, notes = h.machine_launch(run, "http://127.0.0.1:47393")
+        self.assertEqual((args, env), ([], {"CODEX_EXEC_SERVER_URL": f"ws://127.0.0.1:47393/x/{AGENT}/exec"}))
+        self.assertEqual(run.machine.version, "0.169.1")
+
     def test_every_hook_server_is_given_the_routes(self):
         argv = relays.arguments("m:H", "http://up", 47394)
         self.assertEqual(argv[argv.index("--routes") + 1], "galaxia.agents.execution.model_calls.machines:add_routes")
@@ -402,6 +546,7 @@ class LaunchTest(unittest.TestCase):
             self.assertIsNone(h.machine_route, name)
             self.assertIsNone(registry.get(name).machine, name)
         self.assertIsNotNone(registry.get("claude").machine)
+        self.assertIsNotNone(registry.get("codex").machine)
 
 
 if __name__ == "__main__":

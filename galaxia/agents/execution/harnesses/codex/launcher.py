@@ -55,6 +55,9 @@ Codex is run without its shared background server (`--no-daemon`, where its vers
 `-c` overrides need it to run embedded anyway, and with the server running, codex otherwise starts
 every session with a warning that it does not use it. Not added when the arguments have it.
 
+A run whose machine side goes to an executor (`run.machine`) has CODEX_EXEC_SERVER_URL at the relay's exec-server for
+its agent (machine.py).
+
 A run that resumes a thread by its id -- `resume <id>`, interactive or `exec ... resume <id>` -- has it
 known to ag (`Launch.session`), which claims it, so no other process -- a terminal, the platform's
 chat -- runs it at once. A new thread's id is codex's to choose, and is not known until its first call:
@@ -412,8 +415,12 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
     if p.compaction_off:
         notes.append(f"codex's own automatic compaction: off for the run ({COMPACT_LIMIT}={NO_COMPACTION})")
     notes.append(f"codex's own limit: {p.limit} tokens, {how}; the context manager keeps under it")
-    return Launch(p.argv(run.command, server_url, run.group), p.env(run.env, server_url, run.group), notes,
-                  p.session)
+    env = p.env(run.env, server_url, run.group)
+    if run.machine is not None:                         # its machine side an executor's: the relay's exec-server
+        _, set_env, said = h.machine_launch(run, server_url)
+        env.update(set_env)
+        notes += said
+    return Launch(p.argv(run.command, server_url, run.group), env, notes, p.session)
 
 
 def describe(settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:

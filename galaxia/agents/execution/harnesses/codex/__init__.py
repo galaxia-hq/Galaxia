@@ -3,7 +3,8 @@
     its plugin's parts (DESIGN.md, "Step 20c": harnesses/contract.py), a module each, moved at step 20c from its old
     facts and launch modules: info.py, files.py, transcript.py (its calls, items, tools), record.py (its record of a session),
     terminal.py (its screen), launcher.py (one run of it), calls.py (its adaptor, adaptor.py, and its hook, hook.py, by
-    name)
+    name), machine.py (its machine side run by an executor app: CODEX_EXEC_SERVER_URL at the relay, which speaks its
+    exec-server protocol)
 
 Its quirks, each in its place: it picks its thread's id at its first call, so a session the platform starts is kept
 under the platform's id (`picks_session_id`: the hook's /a/<channel>/); it compacts anyway past 90% of its model's
@@ -20,10 +21,12 @@ from .calls import CodexCalls
 from .files import CodexFiles
 from .info import CodexInfo
 from .launcher import CodexLauncher
+from .machine import CodexMachine
 from .record import CodexRecord
 from .terminal import CodexTerminal
 from .transcript import CodexTranscript
 
 
-class Codex(CodexLauncher, CodexTerminal, CodexRecord, CodexTranscript, CodexFiles, CodexCalls, CodexInfo, Harness):
+class Codex(CodexLauncher, CodexTerminal, CodexRecord, CodexTranscript, CodexFiles, CodexCalls, CodexMachine, CodexInfo,
+            Harness):
     """Its parts together, each of its own module (DESIGN.md, "Step 20c": the harness one plugin)."""

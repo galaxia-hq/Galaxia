@@ -9323,6 +9323,78 @@ the same with a relay renaming the stand-ins so the model saw `Bash`, `Read`, `E
   the read-before-write check counting a file the agent's commands read (the executor sees it), and the stand-ins'
   results in Claude Code's own words.
 
+##### As built (23.3, 2026-12-03)
+
+**The part.** `MachineBase` (harnesses/base.py; the contract's seventh part, `machine`, contract 2): `machine_route`
+("mcp" or "exec"; None: the harness runs its own tools), `machine_launch(run, relay)` (its options and environment
+once its relay is known), `machine_server(executor, machine)` (the route's translation for one agent). Claude Code and
+Codex have one; Antigravity, OpenCode and Pi do not, and a launch given an executor for one says in the agent's log
+that it runs its own tools. `harnesses/executor.py`: `Machine` (the agent, the tool server's url, the tools' prefix,
+its folder, its commands' own variables: who it is, its platform, the home), its registration for the relay
+(`run/executors/<agent>.json`, written once the harness's launch leaves it, before the harness runs), `route`, and
+`ExecutorError` (a refusal, in the executor's words). The runtime:
+`machine_of(given, s)` reads the contributions' `executor` (its server among `tools`), the registry keeps it as it asks
+the contributions for `extra_args`, and `launched(..., machine)` gives it to `Run.machine`. `contributed_args` itself
+adds nothing for it: the options point at the relay, which only the launch starts.
+
+**The relay** knows HTTP alone still: it takes `--routes module:attr` (a callable given its application, its routes
+served before the relay's), and every hook server is given model_calls/machines.py's (relays.py's ROUTES):
+`/x/<agent>/mcp` (POSTed JSON-RPC, answered with JSON; one translation an agent, kept while its registration is the
+same), `/x/<agent>/exec` (a WebSocket, a translation a connection), 404 for an agent not registered or a harness
+without that route; and `Executor`, the client of the executor's tools (aiohttp's: the harnesses' modules stay the
+standard library alone). A hook server running now serves them once declared again (`galaxia restart --hooks`).
+
+**Claude Code** (claude/machine.py): `--tools` naming its built-in tools but Bash, Read, Edit, Write, NotebookEdit,
+Monitor, TaskStop and EnterWorktree/ExitWorktree (a worktree it goes into would not be the stand-ins' shell's) -- the
+names its requests carry, plus those only an interactive session shows (questions, plans, to-dos: `ELSEWHERE`; a name
+it does not have it ignores) -- one more MCP server, `machine`, at the relay's route (`alwaysLoad`, `timeout` 900 s),
+and `--allowedTools mcp__machine__Read`. The stand-ins' names, schemas and descriptions are data a version
+(`machine_tools.json`, 2.1.336 captured), `python -m galaxia.agents.execution.harnesses.claude.machine capture
+[--write]` asks the installed one (a stub of the Messages API answering 400; twice, its tool search off and on; no
+model called); a version not captured gets the newest captured, said in its log. Their semantics, Claude Code's
+2.1.336 words checked in its binary and its transcripts: Bash's folder carried where the command succeeded inside the
+agent's folders, put back with "Shell cwd was reset to" outside them; "Exit code N" before a failure's output; output
+past 30,000 characters cut ("... [N lines truncated] ..."); in the background, its output to
+/tmp/galaxia-tasks/<agent>/<id>.output on the executor's machine; past its timeout it runs on, "moved to the
+background" as 2.1.336 does (not stopped); TaskStop's JSON; Read's "N\t" lines (2.1.336 pads none), offset and limit,
+a line over 2,000 characters cut, more than 25,000 tokens refused, images as images, notebooks as cells, a command
+moved to the background read through `output`; Edit through `replace` and Write through `write`, each with
+`if_sha256` the sha256 the agent last read or wrote: "File has not been read yet", "File has been modified since
+read". Each call's `claudecode/toolUseId` is the executor's `call`, so its `file_touched` names Claude Code's own call.
+Monitor is taken away and not served (its events reach the model only as Claude Code's own notices). A background
+command's end is the platform's to tell: `StandIns.ended` and `task_notification` say it in Claude Code's words, and
+until something calls them (`NOTIFIES`) the start's result says to read the output file rather than wait. Chat and
+file activity read `mcp__machine__Bash` and the others as Claude Code's own tools (files.py's `own_tool`).
+
+**Codex** (codex/machine.py): `CODEX_EXEC_SERVER_URL=ws://127.0.0.1:<relay>/x/<agent>/exec`, and its version kept
+for `executorVersion` (checked with 0.169.1; another is noted in the log). The route speaks the exec-server protocol of
+codex-rs/exec-server 0.169.1 (no "jsonrpc" member, one message a frame): `initialize`/`initialized`,
+`environment/info`, `environmentConfig/read` (no layers), `process/start` (a background `run`; `bash -lc X` sent as
+X; `env` and an `envPolicy`'s `set` over the executor's; its input open for a terminal or `pipeStdin`) with its output
+pumped into `process/output` and then `process/exited`, `process/closed`, `process/read` (after a seq, waiting),
+`process/write`, `process/terminate` and `process/signal` (a stop); `fs/readFile`, `fs/writeFile`, `fs/getMetadata`,
+`fs/createDirectory`, `fs/readDirectory`, `fs/remove`, `fs/copy`, `fs/canonicalize`, `fs/open`/`fs/readBlock`/
+`fs/close` (reading only). A path outside the executor's folders is "nothing there" (-32004), which Codex's walks up
+the tree for `.git` and AGENTS.md meet. Not served (-32601): `fs/walk`, `fs/watchMissing`, capability discovery,
+`http/request`. Codex's own sandbox for a command or a write is not applied: the executor's folders are the bound.
+
+**Live** (outside Galaxia: scratch folders, a clean environment, the real executor app on the fake Galaxia with a real
+supervisor, behind an MCP endpoint standing in for the gateway, the relay's application with its routes):
+- Claude Code 2.1.336 (`-p`, haiku, 8 turns, $0.007): its tools listed only the stand-ins of its machine tools
+  (`mcp__machine__Bash`, ...: no Bash, Read, Edit or Write of its own); it wrote, read and edited a file and ran a
+  command, in the foreground and the background, its output file read back -- each the executor's (its marker
+  variable, set only in the executor's environment, printed; `file_touched` naming Claude Code's own tool call ids).
+- Codex 0.169.1: `codex exec` (one turn) ran its command in the executor (the marker printed) and `apply_patch`'s
+  file through `read`/`write`, AGENTS.md read through `read`, its look up the tree through `stat`; `codex app-server`
+  (thread/start, no turn) and its interactive terminal (`--no-daemon`, past its update menu, no turn) each reached the
+  exec-server at once (its walk for `.git`, AGENTS.md, skills). So all three modes take the variable.
+
+**Left**: a background command's end told (23.4, from `executor.ran`); the platform's routing and the agent's
+executor in its contributions (23.4); Monitor; Bash's background `timeout` (the executor has no time limit for a
+background command); the read-before-write relaxation 23.0 suggested (not tried: the executor does not see what a
+command reads, and it wants measuring before it ships). The live relay serves the new routes after `galaxia restart
+--hooks`.
+
 ##### 9. Open choices
 
 1. **An executor per task** (recommended): an agent's executor is its task's executor window, else its own Local one.

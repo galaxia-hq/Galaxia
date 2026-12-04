@@ -46,7 +46,7 @@ PARTS = ("__init__.py", "info.py", "files.py", "launcher.py", "calls.py", "mark.
 RULES = ("terminal.py", "transcript.py", "record.py", "tests")
 HAS_RULES = ("codex", "claude", "antigravity")
 #: A harness whose machine tools can go to an executor (step 23.3): its machine part, and Claude Code's stand-ins' data.
-MACHINE = {"claude": ("machine.py", "machine_tools.json")}
+MACHINE = {"claude": ("machine.py", "machine_tools.json"), "codex": ("machine.py",)}
 HALVES = {".py": ("adaptor.py", "hook.py"),
           ".ts": ("adaptor.ts", "to_events.ts", "to_messages.ts", "context_manager.ts", "setup.ts")}
 #: What the harnesses share, beside their folders.

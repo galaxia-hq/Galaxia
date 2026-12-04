@@ -496,6 +496,8 @@ FOLDERS_STILL_NAMED = {
     (os.path.join(AGENTS, "model", "event_types.py"), "filed"),
     # the field `galaxia actors list` and `show` give each actor, None here: the platform fills it (folders/actors.py)
     (os.path.join(AGENTS, "service", "listing.py"), "folder"),
+    # the executor app's word for a directory (its `stat` and `list` types), which Codex's exec-server translation reads
+    (os.path.join(AGENTS, "execution", "harnesses", "codex", "machine.py"), "folder"),
 }
 #: galaxia/utils/ (DESIGN.md, "Utilities: `galaxia/utils/`, the plan"): the plain libraries of no layer. A utility
 #: imports nothing of Galaxia but other utilities, and of the rest the standard library and the packages pyproject.toml
