@@ -25,7 +25,7 @@ import type { Changes } from "../shared/changes.ts";
 import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
 import { asText, textOf } from "../shared/text.ts";
 import type { Store } from "../shared/store.ts";
-import { Access } from "./access/access.ts";
+import { Access, channelsOf } from "./access/access.ts";
 import { Agents, type Row } from "./agent_calls.ts";
 import { AppPolicy } from "./access/placing.ts";
 import { Application } from "./callbacks.ts";
@@ -47,10 +47,10 @@ import type { InstanceHooks } from "../interfaces/relationships.ts";
 import { Lock } from "./lock.ts";
 import { Tree } from "./tree/walk.ts";
 import { Marks } from "./marks/marks.ts";
-import { EVERY_AGENT, heldExecutor, LOCAL_EXECUTOR, Serving } from "./access/serving.ts";
+import { heldExecutor, Serving } from "./access/serving.ts";
 import { Answers as InstanceAnswers } from "./access/windows.ts";
 import { TaskLinks } from "./access/task_links.ts";
-import { Tasks } from "./tasks.ts";
+import { appItem, appOf, Tasks } from "./tasks.ts";
 import { CoordinatorOver, Titles } from "./titles.ts";
 
 export const PART = "relationships";
@@ -208,13 +208,20 @@ export class Relationships implements Offered {
       holders: (gatherer, app) => this.access.holders(gatherer, app),
       shown: (instance) => this.access.shown(instance),
       instancesOf: (gatherer, app) => this.instances.instancesOf(gatherer, app),
-      open: (app, gatherer, folder, args, by) => this.instanceAnswers.appPlaces().open(app, gatherer, folder, args, by),
+      open: (app, gatherer, folder, args, by, agent = null) =>
+        this.instanceAnswers.appPlaces().open(app, gatherer, folder, args, by, agent),
       reusable: (gatherer, app, folder) => this.instanceAnswers.reusable(gatherer, app, folder),
       onTask: (m) => this.policy.of(m),
       host: () => this.instances,
       tasksOf: (g) => this.tasksKept.of(g),
-      everyAgent: () => this.policy.choice(LOCAL_EXECUTOR, EVERY_AGENT) === true,
+      link: (gatherer, instance, channel) => this.links.link(gatherer, instance, channel),
     });
+  }
+
+  /** (step 25) A new agent's own executor, opened at its folder in its task (serving.ts's `openOwn`), for a start
+   * whose harness has a machine part: the session row -> it; null: none could be. */
+  ownExecutor(row: Row): Promise<unknown> {
+    return this.serving.openOwn(row);
   }
 
   /** Every open page's list told to read the home again (the Python server's lists_changed). */
@@ -249,8 +256,13 @@ export class Relationships implements Offered {
     return this.titlesKept.stored();
   }
 
-  startCoordinator(node: string, cwd: string | null = null, harness: string | null = null): Promise<Row> {
-    return this.coordinators.start(node, cwd, harness);
+  /** The coordinator agent over `node`, started if it has none (coordinators.ts) -> its session; one started now whose
+   * harness has a machine part given its own executor (step 25: in no task -- a coordinator agent is in none). */
+  async startCoordinator(node: string, cwd: string | null = null, harness: string | null = null): Promise<Row> {
+    const started: { machine?: boolean } = {};
+    const row = await this.coordinators.start(node, cwd, harness, started);
+    if (started.machine) await this.serving.openOwn(row).catch(() => null); // (its own tools, then)
+    return row;
   }
 
   withOver(row: Row): Row {
@@ -303,7 +315,9 @@ export class Relationships implements Offered {
    * `name`, none: named by what is in it -- each agent among them attached to the task's apps before its agent starts,
    * so it is given their tools as it starts: `attached`, {channel: [instance ids]}), out {items} (taken out of their
    * tasks), rename {id, to} ("": named by what is in it again). `channels` is `items`, as it was called before apps
-   * were items. An app among `items` is put in the task only if that is what adding it to an actor or a task does. */
+   * were items. An app among `items` is put in the task only if that is what adding it to an actor or a task does.
+   * An agent's own executor (step 25) goes with it: into the task it is put in, and out of one with it -- the two a
+   * task of their own then. */
   async taskChange(body: Row): Promise<Row> {
     const g = textOf(body.gatherer);
     const doing = textOf(body.do);
@@ -313,23 +327,47 @@ export class Relationships implements Offered {
     let got: Row = {};
     const { links, tasksKept } = this;
     if (doing === "add") {
-      const added = (items as unknown[]).map(asText);
+      const named = (items as unknown[]).map(asText);
       const to = textOf(body.to);
-      for (const c of [to, ...added])
+      for (const c of [to, ...named])
         if (await links.coordinator(c)) throw new Mistake("the coordinator agent can't be in a task");
-      if ((await links.untaskable(g, [to, ...added])).length)
+      if ((await links.untaskable(g, [to, ...named])).length)
         throw new Mistake("an app every agent of the group can use isn't put in a task");
-      const out = links.keptOut(g, added); // an app added to an actor or a task: only one that joins it
+      const out = links.keptOut(g, named); // an app added to an actor or a task: only one that joins it
       if (out.length)
         throw new Mistake(`${out.join(", ")} isn't added to a task: the Apps page says what adding it does`);
-      const [tid, attached] = await links.change(g, () => tasksKept.add(g, to, added, body.name ?? null));
+      const own = (await this.ownOf(g, [to, ...named])).filter((x) => x !== to && !named.includes(x));
+      const [tid, attached] = await links.change(g, () => tasksKept.add(g, to, [...named, ...own], body.name ?? null));
       got = { task: tid, attached };
-    } else if (doing === "out") await links.change(g, () => tasksKept.takeOut(g, (items as unknown[]).map(asText)));
-    else if (doing === "rename") {
+    } else if (doing === "out") {
+      const named = (items as unknown[]).map(asText);
+      const own = new Map<string, string[]>();
+      for (const c of named) own.set(c, await this.ownOf(g, [c]));
+      await links.change(g, () => {
+        tasksKept.takeOut(g, [...named, ...[...own.values()].flat()]);
+        for (const [c, its] of own) if (its.length) tasksKept.add(g, c, its); // (an agent and its own executor: a task)
+      });
+    } else if (doing === "rename") {
       tasksKept.rename(g, body.id, textOf(body.to));
       this.ring();
     } else throw new Mistake("do what? One of add, out, rename");
     return { tasks: tasksKept.stored(), now: this.now(), ...got };
+  }
+
+  /** Of `items` of group `g`, the agents' own executor windows (step 25: each opened for one agent, its `agent`, by any
+   * channel its session is known by), as items, "app:<id>": what goes with an agent into a task or out of one, so an
+   * agent's own executor stays in its task. */
+  private async ownOf(g: string, items: readonly string[]): Promise<string[]> {
+    const agents = new Set(items.filter((x) => x && appOf(x) === null));
+    if (!agents.size) return [];
+    const held = this.instances
+      .heldOf(g)
+      .map(([i]) => i)
+      .filter((i) => !!i.agent);
+    if (!held.length) return [];
+    for (const row of await this.agents.sessions().catch(() => [] as Row[]))
+      if (channelsOf(row).some((c) => agents.has(c))) for (const c of channelsOf(row)) agents.add(c);
+    return held.filter((i) => agents.has(i.agent as string)).map((i) => appItem(i.id));
   }
 
   /** The calls it answers, registered with the gate; its routes, with connections/http/; its calls back, with

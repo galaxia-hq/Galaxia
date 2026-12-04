@@ -20,6 +20,8 @@
 //                       agent's terminal as Chat sends a message, the terminal opened and the agent started if they are
 //                       not), an agent of its own started with a message (`start`), and (1.6) a message that starts an
 //                       agent's next turn only where its turn is over (`wake`: an executor's note of a command's end)
+//   withExecutor        (step 25) an agent started here given its own executor, in its task with the app, where its
+//                       harness has a machine part -- before its first message, so it is launched with it
 //   adoptAll            each session an app started attached to that app's instance -- made, if it is not yet, on the
 //                       session's folder (relationships/' `adopt`), once each; one whose app is no longer found, whose instance
 //                       another app took over (its manifest `replaces` the one gone), recorded as that app's first
@@ -234,8 +236,9 @@ export class Messenger {
     cwd: string,
   ): Promise<string> {
     let agent: string;
+    let machine: boolean;
     try {
-      agent = await startAgent(this.agents, instance.gatherer, cwd, harness, model);
+      ({ agent, machine } = await startAgent(this.agents, instance.gatherer, cwd, harness, model));
     } catch (err) {
       throw new AppError((err as Error).message);
     }
@@ -243,14 +246,16 @@ export class Messenger {
     const places = this.places();
     if (await places.link(instance.gatherer, instance.id, agent))
       await places.attach(instance.gatherer, instance.id, agent, "app"); // the app and its agent: one task
+    await withExecutor(places, instance.gatherer, agent, cwd, machine); // (in that task: before its first message)
     void named(this.agents, instance.gatherer, agent, name);
     await this.send(instance.gatherer, agent, text, instance.app);
     return agent;
   }
 }
 
-/** A new agent started (AgentAPI's `start`, StartSpec's defaults but those given, its permission mode "auto") -> its
- * id. */
+/** A new agent started (AgentAPI's `start`, StartSpec's defaults but those given, its permission mode "auto"; its
+ * harness the home's default where none is named, step 25) -> its id, and whether its harness has a machine part
+ * (Started's `machine`). */
 export async function startAgent(
   agents: AgentCalls,
   group: string,
@@ -258,11 +263,11 @@ export async function startAgent(
   harness: string | null,
   model: string | null,
   name: string | null = null,
-): Promise<string> {
+): Promise<{ agent: string; machine: boolean }> {
   const spec = {
     group,
     cwd,
-    harness: harness || "claude",
+    harness: harness || "",
     model: model ?? null,
     name,
     permission_mode: "auto",
@@ -272,8 +277,26 @@ export async function startAgent(
     alone: false,
     contributions: null,
   };
-  const got = (await agents.call("start", { spec })) as { agent: string };
-  return got.agent;
+  const got = (await agents.call("start", { spec })) as { agent: string; machine?: boolean };
+  return { agent: got.agent, machine: !!got.machine };
+}
+
+/** (step 25) The new agent `agent` of `gatherer` given its own executor -- the Local executor's window at its folder
+ * `cwd`, in its task (relationships/' `ownExecutor`) -- where its harness has a machine part (`machine`). One that does
+ * not open is said on stderr: the agent runs its own tools then. */
+export async function withExecutor(
+  places: AppPlaces,
+  gatherer: string,
+  agent: string,
+  cwd: string,
+  machine: boolean,
+): Promise<void> {
+  if (!machine || !places.ownExecutor) return;
+  try {
+    await places.ownExecutor({ gatherer, session_id: agent, cwd });
+  } catch (err) {
+    process.stderr.write(`platform: ${agent}'s executor did not open (${(err as Error)?.message ?? String(err)})\n`);
+  }
 }
 
 /** The new actor named `said` once its gatherer has it (its first call: AgentAPI's transitional `has_calls`) -- else
@@ -366,14 +389,16 @@ export async function startWithAgent(
   if (!isDir) throw new AppError(`no directory ${where}`);
   const inst = await o.places.open(app, gatherer, where, {}, "user");
   let agent: string;
+  let machine: boolean;
   try {
-    agent = await startAgent(o.agents, gatherer, where, harness || null, model);
+    ({ agent, machine } = await startAgent(o.agents, gatherer, where, harness || null, model));
   } catch (err) {
     await o.places.close(gatherer, inst.id, "user");
     throw new AppError((err as Error).message);
   }
   o.own.put(agent, app, inst.id); // the instance's own agent
   if (await o.places.link(gatherer, inst.id, agent)) await o.places.attach(gatherer, inst.id, agent, "user"); // one task
+  await withExecutor(o.places, gatherer, agent, where, machine); // (its own executor, in that task)
   const folder = path.basename(where.replace(/\/+$/, "")) || where;
   void named(o.agents, gatherer, agent, name || format(m.agent.name, { app: m.label, folder }));
   const session = (await o.agents.call("session", { agent })) as Record<string, unknown>;

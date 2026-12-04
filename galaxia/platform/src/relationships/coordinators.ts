@@ -95,8 +95,14 @@ export class Coordinators {
   }
 
   /** The coordinator agent over `node` (module doc), started if it has none -> its session (`withOver`). Refused: an
-   * actor on its own (no coordinator agent is over one), a node not there; or the agent layer's refusal. */
-  async start(node: string, cwd: string | null = null, harness: string | null = null): Promise<Row> {
+   * actor on its own (no coordinator agent is over one), a node not there; or the agent layer's refusal. `started`, told
+   * of one started now: whether its harness has a machine part (AgentAPI's Started `machine`). */
+  async start(
+    node: string,
+    cwd: string | null = null,
+    harness: string | null = null,
+    started: { machine?: boolean } = {},
+  ): Promise<Row> {
     let n = String(node || "").trim();
     if (n.startsWith(ALONE)) throw new Refused("an actor on its own has no coordinator agent");
     n = kind(n) ? n : groupNode(n);
@@ -121,11 +127,12 @@ export class Coordinators {
         if (!under) throw new Refused("no group in this home to run a coordinator agent under");
         spec = { group: under, cwd: cwd ?? "", role: COORDINATOR, alone: true };
       }
-      if (harness) spec.harness = harness; // (none named: StartSpec's default)
-      const started = (await this.agents.start(spec)).agent;
-      if (kind(n) !== "group") this.over.setOver([started], n);
+      if (harness) spec.harness = harness; // (none named: the home's default)
+      const made = await this.agents.start(spec);
+      started.machine = !!made.machine;
+      if (kind(n) !== "group") this.over.setOver([made.agent], n);
       await this.follow();
-      return { row: undefined, agent: started };
+      return { row: undefined, agent: made.agent };
     });
     if (agent.row) return agent.row;
     return this.withOver(await this.agents.session(agent.agent as string));

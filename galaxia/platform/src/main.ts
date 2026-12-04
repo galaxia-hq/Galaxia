@@ -195,7 +195,8 @@ export async function build(o: {
     instances: (hooks, calls) => new Instances(store, calls, apps as Apps, hooks), // apps/' instances
   });
   gate.instances = places.instanceAnswers.gateInstances(); // the instance a call names: relationships/'s
-  apps.places = places.instanceAnswers.appPlaces(); // where instances are, who may use them: relationships/'
+  apps.places = { ...places.instanceAnswers.appPlaces(), ownExecutor: (row) => places.serving.openOwn(row) }; // where
+  //                                    instances are, who may use them, and a new agent's own executor: relationships/'
   const principal = (app: string, instanced: boolean): Principal | null => {
     const m = installer.found().apps.get(app);
     if (!m) return null;
@@ -323,7 +324,7 @@ export async function build(o: {
     now: () => clock.now(),
     say: o.say ?? say,
     saved: () => places.marks.saved(),
-    localExecutor: (session) => places.serving.openLocal(session),
+    ownExecutor: (session) => places.ownExecutor(session),
   });
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
 

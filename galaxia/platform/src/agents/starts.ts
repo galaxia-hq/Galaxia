@@ -3,8 +3,9 @@
 // organize.py's `start` and `coordinator`, api/sessions.py's routes, rule by rule):
 //
 //     agents.create, POST /api/sessions   {group | gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new
-//                                         actor (AgentAPI's start) -> its session; where the platform setting gives
-//                                         every agent a Local executor (step 23), its own opened at its folder, behind
+//                                         actor (AgentAPI's start; no harness named, the home's default) -> its
+//                                         session; one whose harness has a machine part (Started's `machine`) with its
+//                                         own executor (step 25), opened at its folder, in its task, before it answers
 //     agents.coordinator                  {over | gatherer, cwd?, harness?}: the coordinator agent over a node of the
 //                                         list, started (with no message yet) if it has none (relationships/' coordinators)
 //                                         -> its session
@@ -24,13 +25,15 @@ import { textOrNone, truthy } from "../shared/arguments.ts";
 
 type Row = Record<string, unknown>;
 
-/** {gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session (harness claude, the default, or
- * codex) -> the session. `alone`: an actor on its own from its start, run under `gatherer`. */
+/** {gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session (on the harness named; none, the home's
+ * default: [start] harness, else Claude Code) -> the session. `alone`: an actor on its own from its start, run under
+ * `gatherer`. Its own executor opened first, where its harness has a machine part (step 25): its first message, which
+ * launches it, finds it there. */
 export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
   const spec = {
     group: truthy(body.gatherer) ? asText(body.gatherer) : "",
     cwd: truthy(body.cwd) ? asText(body.cwd) : "",
-    harness: truthy(body.harness) ? asText(body.harness) : "claude", // (none named: StartSpec's default)
+    harness: truthy(body.harness) ? asText(body.harness) : "", // (none named: the home's default)
     model: textOrNone(body, "model"),
     name: null,
     permission_mode: truthy(body.permission_mode) ? asText(body.permission_mode) : "auto",
@@ -40,13 +43,14 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
     alone: truthy(body.alone),
     contributions: null,
   };
-  const agent = ((await parts.agents.call("start", { spec })) as Row).agent;
+  const started = (await parts.agents.call("start", { spec })) as Row;
+  const agent = started.agent;
   const session = await parts.agents.call("session", { agent });
-  if (parts.localExecutor && session && typeof session === "object")
-    void parts
-      .localExecutor(session as Row)
+  if (started.machine === true && parts.ownExecutor && session && typeof session === "object")
+    await parts
+      .ownExecutor(session as Row)
       .catch((err: unknown) =>
-        parts.say(`${String(agent)}: its Local executor did not open: ${(err as Error)?.message ?? String(err)}`),
+        parts.say(`${String(agent)}: its executor did not open: ${(err as Error)?.message ?? String(err)}`),
       );
   return session;
 }

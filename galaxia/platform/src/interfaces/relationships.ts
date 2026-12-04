@@ -41,6 +41,8 @@ export interface Instance {
   name: string;
   /** (step 23) the machine it runs on -- where its backend runs: none, the home's own (`local`) */
   machine?: string;
+  /** (step 25) the agent whose own it is (an executor opened for it as it started), by its channel; none, no one's */
+  agent?: string;
 }
 
 /** What relationships/ asks of apps/ for an instance as it opens, closes, sleeps, moves and is attached (apps/' Host,

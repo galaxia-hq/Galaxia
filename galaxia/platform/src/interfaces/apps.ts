@@ -27,9 +27,13 @@ export interface Instance {
   name: string;
   /** (step 23) the machine it runs on -- where its backend runs: none, the home's own (`local`) */
   machine?: string;
+  /** (step 25) the agent whose own it is, by its channel: an executor opened for one agent as it started, which runs
+   * that agent's machine tools alone (relationships/access/serving.ts); none, no one agent's */
+  agent?: string;
 }
 
-/** An instance as its JSON says it (Instance.to_dict): its machine only where it is not the home (step 23). */
+/** An instance as its JSON says it (Instance.to_dict): its machine only where it is not the home (step 23), its agent
+ * only where it is one agent's own (step 25). */
 export function instanceDict(i: Instance): Record<string, unknown> {
   return {
     id: i.id,
@@ -40,6 +44,7 @@ export function instanceDict(i: Instance): Record<string, unknown> {
     data: i.data,
     name: i.name,
     ...(i.machine && i.machine !== "local" ? { machine: i.machine } : {}),
+    ...(i.agent ? { agent: i.agent } : {}),
   };
 }
 
@@ -56,6 +61,7 @@ export function instanceOf(d: Record<string, unknown>): Instance {
     data: d.data && typeof d.data === "object" && !Array.isArray(d.data) ? { ...(d.data as object) } : {},
     name: typeof d.name === "string" ? d.name : "",
     ...(typeof d.machine === "string" && d.machine && d.machine !== "local" ? { machine: d.machine } : {}),
+    ...(typeof d.agent === "string" && d.agent ? { agent: d.agent } : {}),
   };
 }
 
@@ -129,14 +135,18 @@ export interface AppPlaces {
   /** the app instance `id` is now once its group is read (another, if one took it over); null: none open */
   moved(gatherer: string, id: string): Promise<string | null>;
   /** app `app`'s instance for `gatherer` and `folder`: the open one where there is one to be, else a new one, opened
-   * by its backend (app_host.py's `open`) */
+   * by its backend (app_host.py's `open`); `agent` (step 25), one agent's own (an executor), kept apart from any other */
   open(
     app: string,
     gatherer: string,
     folder: string | null,
     args: Record<string, unknown>,
     by: string,
+    agent?: string | null,
   ): Promise<Instance>;
+  /** (step 25) a new agent's own executor opened, in its task (relationships/' serving.ts's `openOwn`): the session
+   * row's {gatherer, session_id, cwd} -> it; null: none could be */
+  ownExecutor?(row: Record<string, unknown>): Promise<Instance | null>;
   /** the instance closed (`by`): its backend told, its agents detached (app_host.py's `close_instance`) */
   close(gatherer: string, id: string, by: string): Promise<void>;
 }
@@ -221,6 +231,7 @@ export interface AppInstances extends InstancesSeen {
     args?: Record<string, unknown>,
     by?: string,
     machine?: string | null,
+    agent?: string | null,
   ): Promise<Instance>;
   /** (step 23) the instance run on machine `machine` from now on (`app_machine`) */
   toMachine(group: string, id: string, machine: string, by?: string): Promise<Instance>;

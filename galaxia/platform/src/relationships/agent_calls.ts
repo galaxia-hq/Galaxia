@@ -64,10 +64,12 @@ export class Agents {
     return this.call("discard", { agent });
   }
 
-  start(spec: StartSpec): Promise<{ agent: string }> {
+  /** A new agent (AgentAPI's `start`) -> its id, and whether its harness has a machine part (Started's `machine`). Its
+   * harness "" where none is named: the home's default (step 25). */
+  start(spec: StartSpec): Promise<{ agent: string; machine?: boolean }> {
     return this.call("start", {
       spec: {
-        harness: "claude",
+        harness: "",
         model: null,
         name: null,
         permission_mode: "auto",

@@ -5,7 +5,8 @@
 //
 // What it keeps, as the host's records of the group an instance is in (written through apps/' `record`):
 //
-//     app_opened    {instance}: the instance (its id, folder, title, data), no channel -- its group's
+//     app_opened    {instance}: the instance (its id, folder, title, data; step 25: `agent`, the one agent's whose own
+//                   it is), no channel -- its group's
 //     app_named     {name, by}: what the user called it ("": its own title again) -- the page shows it over its title
 //     app_regrouped {group, was}: it moved to another group with its task's or folder's actors (groups.ts): listed,
 //                   reached and heard there from then on, as if opened there
@@ -157,7 +158,8 @@ export class Instances implements AppInstances {
 
   /** The app's instance for `group` and `folder`, as its manifest's `instances` says: the open one where there is one
    * to be (one per group, folder or checkout), else a new one, opened by its backend (when it has one) and kept
-   * (`app_opened`). */
+   * (`app_opened`). `agent` (step 25): one agent's own -- an executor opened for it as it started -- the open one
+   * being that agent's own there, never another's or one of no one's. */
   async open(
     name: string,
     group: string,
@@ -165,6 +167,7 @@ export class Instances implements AppInstances {
     args: Record<string, unknown> = {},
     by = "user",
     machine: string | null = null,
+    agent: string | null = null,
   ) {
     const m = this.hosted(name).manifest;
     const on = machine && machine !== LOCAL ? machine : null; // (step 23: another machine's folder, as given)
@@ -179,7 +182,8 @@ export class Instances implements AppInstances {
     if (m.instances !== "many") {
       const key = keyOf(where);
       for (const i of [...this.byId.values()].filter((x) => x.app === name && x.gatherer === group))
-        if ((i.machine ?? LOCAL) === (on ?? LOCAL) && keyOf(i.folder) === key) return i;
+        if ((i.machine ?? LOCAL) === (on ?? LOCAL) && keyOf(i.folder) === key && (i.agent ?? null) === (agent || null))
+          return i;
     }
     let made: Instance = {
       id: crypto.randomBytes(8).toString("hex"),
@@ -190,6 +194,7 @@ export class Instances implements AppInstances {
       data: {},
       name: "",
       ...(on ? { machine: on } : {}),
+      ...(agent ? { agent } : {}),
     };
     if (this.apps.hasBackend(name)) {
       const got = await this.apps.opened(made, { ...args });

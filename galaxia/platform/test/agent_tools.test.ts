@@ -74,7 +74,7 @@ function parts(
     onTask: (m) => (m.name === "book" ? "join" : "no"),
     host: () => null,
     tasksOf: () => ({ tasks: [], tasked: {} }),
-    everyAgent: () => false,
+    link: async () => true,
   };
   const serving = new Serving(sp);
   const firstParty = (m: Manifest) => m.name === "settings" || m.name === "chat";

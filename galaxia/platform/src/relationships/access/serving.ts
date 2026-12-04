@@ -4,13 +4,15 @@
 // its first use. `on` is every app on (the tool gateway's list: installed, but the page's own and those that give
 // agents nothing, and the executors).
 //
-// And THE EXECUTOR RULE (DESIGN.md, step 23, 6): an agent's machine tools -- its harness's own shell and file tools,
-// translated by the agent layer into an executor's tools -- run in its executor: the window of its task whose app has
-// the [executor] role, else its own Local executor, the Local executor's window at its folder (`executorOf`). An
-// executor's tools are offered to no agent by name; its translations call them (`machine`). An agent has an executor
-// (its Contributions' `executor`: `executorApp`) when its task has an executor window, or when the platform setting
-// gives every agent a Local one (EVERY_AGENT: off unless set) -- which agents/starts.ts opens as an agent starts
-// (`openLocal`). No record of its own: read off the tasks and the windows held.
+// And THE EXECUTOR RULE (DESIGN.md, step 23, 6; step 25): an agent's machine tools -- its harness's own shell and file
+// tools, translated by the agent layer into an executor's tools -- run in its executor: the executor window that is
+// its own (an instance whose `agent` is it: opened as it started), else its task's executor window (one that is no
+// agent's own), else its own Local executor, the Local executor's window at its folder (`executorOf`). So two agents of
+// one task each keep their own. An executor's tools are offered to no agent by name; its translations call them
+// (`machine`). An agent has an executor (its Contributions' `executor`: `executorApp`) when it has its own or its task
+// has one: every agent started from step 25 on whose harness has a machine part (AgentAPI's Started `machine`) has its
+// own, which agents/starts.ts and the other starts open as it starts (`openOwn`) -- at its folder, on this machine, in
+// its task (a task of the two where it is in none). No record of its own: read off the windows held and the tasks.
 import fs from "node:fs";
 import path from "node:path";
 import { INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
@@ -37,6 +39,7 @@ export interface ServingParts {
     folder: string | null,
     args: Record<string, unknown>,
     by: string,
+    agent?: string | null,
   ): Promise<Instance>;
   reusable(gatherer: string, app: string, folder: string | null): Promise<Instance | null>;
   onTask(m: Manifest): string;
@@ -44,29 +47,26 @@ export interface ServingParts {
   host(): Host | null;
   /** a group's tasks (tasks.ts's `of`) */
   tasksOf(group: string): GroupTasks;
-  /** whether every agent is given a Local executor: the platform setting (EVERY_AGENT) */
-  everyAgent(): boolean;
+  /** an app's instance and an agent put in one task, where either is in none (task_links.ts's `link`) */
+  link(gatherer: string, instance: string, channel: string): Promise<boolean>;
 }
 
 // ---- the executor rule (DESIGN.md, step 23, 6): which window runs an agent's machine tools
 
-/** The app an agent's Local executor is a window of: the executor that comes with Galaxia, at the agent's folder, on
- * this computer (its instances one per folder). */
+/** The app an agent's own executor and its Local executor are windows of: the executor that comes with Galaxia, at the
+ * agent's folder, on this computer (its instances one per folder -- and, one agent's own, per agent). */
 export const LOCAL_EXECUTOR = "executor";
-/** The platform setting that gives every agent a Local executor: a choice kept on the Local executor's line of
- * app_settings.json, {"executor": {"every_agent": true}} (relationships/' placing.ts reads it; apps.choose's
- * `every_agent` sets it). Off unless set. */
-export const EVERY_AGENT = "every_agent";
 
-/** THE EXECUTOR RULE: of the windows of the agent's task (`windows`: the tree's windowsOf(taskOf(agent))), the one
- * whose app has the [executor] role; else its own Local executor (`local`: the Local executor's window at its
- * folder; null: none open). */
+/** THE EXECUTOR RULE: the agent's own executor window (`own`: one whose `agent` is it); else, of the windows of its
+ * task (`windows`: the tree's windowsOf(taskOf(agent))), the one whose app has the [executor] role and that is no
+ * agent's own; else its own Local executor (`local`: the Local executor's window at its folder; null: none open). */
 export function executorOf(
+  own: Instance | null,
   windows: readonly Instance[],
   isExecutor: (app: string) => boolean,
   local: Instance | null,
 ): Instance | null {
-  return windows.find((w) => isExecutor(w.app)) ?? local;
+  return own ?? windows.find((w) => isExecutor(w.app) && !w.agent) ?? local;
 }
 
 /** A folder as an instance keeps it (apps/instances.ts's `folderOf`: its links followed), to compare an agent's with
@@ -80,15 +80,17 @@ function realFolder(folder: string): string {
 }
 
 /** The window that runs the machine tools of the agent of `row`, as held now (no read: its group's records read
- * before), by the executor rule: its task's windows (the tasks' table, as the tree's taskOf and windowsOf read it),
- * and -- `withLocal` -- its Local executor, the Local executor's window open in its group at its folder. Null: none. */
+ * before), by the executor rule: its own executor window, open in its group; its task's windows (the tasks' table, as
+ * the tree's taskOf and windowsOf read it); and -- `withLocal` -- its Local executor, the Local executor's window open in
+ * its group at its folder that is no agent's own. Null: none. */
 export function heldExecutor(host: Host | null, row: Row, known: GroupTasks, withLocal = true): Instance | null {
   const group = String(row.gatherer ?? "");
   if (host === null || !group) return null;
   const isExecutor = (app: string) => !!host.app(app)?.executor;
-  const tid = channelsOf(row)
-    .map((c) => known.tasked[c])
-    .find((t) => t !== undefined);
+  const channels = channelsOf(row);
+  const held = host.heldOf(group).map(([i]) => i);
+  const own = held.find((i) => !!i.agent && channels.includes(i.agent) && isExecutor(i.app)) ?? null;
+  const tid = channels.map((c) => known.tasked[c]).find((t) => t !== undefined);
   const windows: Instance[] = [];
   if (tid !== undefined)
     for (const [item, t] of Object.entries(known.tasked)) {
@@ -100,11 +102,10 @@ export function heldExecutor(host: Host | null, row: Row, known: GroupTasks, wit
   const local =
     cwd === null
       ? null
-      : (host
-          .heldOf(group)
-          .map(([i]) => i)
-          .find((i) => i.app === LOCAL_EXECUTOR && i.folder !== null && realFolder(i.folder) === cwd) ?? null);
-  return executorOf(windows, isExecutor, local);
+      : (held.find(
+          (i) => i.app === LOCAL_EXECUTOR && !i.agent && i.folder !== null && realFolder(i.folder) === cwd,
+        ) ?? null);
+  return executorOf(own, windows, isExecutor, local);
 }
 
 export class Serving {
@@ -201,15 +202,14 @@ export class Serving {
   // ---- an agent's executor
 
   /** The app of the window that runs the machine tools of the agent of `row` -- its Contributions' executor, its
-   * tools' prefix: its task's executor window's; else, where the setting gives every agent a Local executor, the Local
-   * executor's; null: none, its harness runs its own. `executors`: the apps found with the [executor] role. */
+   * tools' prefix: its own executor window's (opened as it started: `openOwn`), else its task's executor window's;
+   * null: none, its harness runs its own (an agent started before step 25 keeps what it had). `executors`: the apps
+   * found with the [executor] role. */
   async executorApp(executors: readonly Manifest[], row: Row): Promise<string | null> {
     const group = typeof row.gatherer === "string" ? row.gatherer : "";
     if (!group || !executors.length) return null;
     await this.p.instancesOf(group, null);
-    const inTask = heldExecutor(this.p.host(), row, this.p.tasksOf(group), false);
-    if (inTask !== null) return inTask.app;
-    return this.p.everyAgent() && executors.some((m) => m.name === LOCAL_EXECUTOR) ? LOCAL_EXECUTOR : null;
+    return heldExecutor(this.p.host(), row, this.p.tasksOf(group), false)?.app ?? null;
   }
 
   /** [app, tool, instance, the tool's own arguments] of a machine tool's call by the agent of `row` -- `name` an
@@ -244,13 +244,19 @@ export class Serving {
     return [window.app, tool, window, args];
   }
 
-  /** A new agent's Local executor (agents/starts.ts), where the setting gives every agent one: the Local executor's
-   * window at its folder, opened if none is -> it; null: the setting off, no Local executor found, or no folder. */
-  async openLocal(row: Row): Promise<Instance | null> {
+  /** A new agent's own executor (step 25: agents/starts.ts and the other starts, for an agent whose harness has a
+   * machine part -- AgentAPI's Started `machine`, the caller's to know): the Local executor's window at its folder, on
+   * this machine, opened for it alone (its `agent`), and put in its task -- a task of the two where it is in none
+   * (task_links.ts's `link`; a coordinator agent is in none, ever) -> it; null: no Local executor found, or no group,
+   * folder or agent. */
+  async openOwn(row: Row): Promise<Instance | null> {
     const group = typeof row.gatherer === "string" ? row.gatherer : "";
     const cwd = typeof row.cwd === "string" && row.cwd ? row.cwd : null;
-    if (!group || cwd === null || !this.p.everyAgent() || !this.p.host()?.app(LOCAL_EXECUTOR)?.executor) return null;
-    return this.p.open(LOCAL_EXECUTOR, group, cwd, {}, String(row.session_id));
+    const agent = typeof row.session_id === "string" ? row.session_id : "";
+    if (!group || cwd === null || !agent || !this.p.host()?.app(LOCAL_EXECUTOR)?.executor) return null;
+    const window = await this.p.open(LOCAL_EXECUTOR, group, cwd, {}, agent, agent);
+    await this.p.link(group, window.id, agent);
+    return window;
   }
 
   private async noneYours(gatherer: string, m: Manifest): Promise<string> {

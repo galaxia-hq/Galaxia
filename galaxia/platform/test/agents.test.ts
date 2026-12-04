@@ -13,6 +13,7 @@ import { describe, it } from "node:test";
 import { detailOf, signature, terminalOutput, type Printed } from "../src/agents/pane/details.ts";
 import { asking, Calls, failing, stateOf } from "../src/agents/calls.ts";
 import { refusals } from "../src/agents/errors.ts";
+import { answers } from "../src/agents/starts.ts";
 import { Pane } from "../src/agents/pane/pane.ts";
 import { guessType, saveUpload } from "../src/agents/uploads.ts";
 import { bytesOf, decimal } from "../src/shared/arguments.ts";
@@ -400,6 +401,38 @@ describe("the public agents.* calls", () => {
       ["attached", "scribe", "c-attached", "hi"],
       ["any", "g", "coord", "lead", "scribe"],
     ]);
+  });
+
+  it("start an agent with its own executor, opened before they answer, where its harness has a machine part", async () => {
+    const opened: Row[] = [];
+    let machine = true;
+    const { p, asked } = parts({
+      calls: {
+        start: () => ({ agent: "new1", v: 1, machine }),
+        session: (a) => ({ session_id: a.agent, gatherer: "g", cwd: "/w", harness: "claude" }),
+      },
+    });
+    p.ownExecutor = async (row) => void opened.push(row);
+    const create = answers(p)["agents.create"];
+    assert.deepEqual(await create(ctx(), { group: "g", cwd: "/w" }), {
+      session_id: "new1",
+      gatherer: "g",
+      cwd: "/w",
+      harness: "claude",
+    });
+    assert.equal((asked[0][1].spec as Row).harness, ""); // (none named: the home's default)
+    assert.deepEqual(opened, [{ session_id: "new1", gatherer: "g", cwd: "/w", harness: "claude" }]);
+    machine = false; // (a harness that runs its own tools: none)
+    await create(ctx(), { group: "g", cwd: "/w", harness: "antigravity" });
+    assert.equal(opened.length, 1);
+    machine = true; // an app's actor of the group, unattached: its executor before its first message
+    const sent: string[] = [];
+    p.apps.messenger.send = async (_g, channel) => void sent.push(`sent ${channel} after ${opened.length}`);
+    const inst = { id: "i", app: "scribe", gatherer: "g", folder: os.tmpdir() };
+    const app = ctx(inst, { message_actors: true }, false, "scribe");
+    await new Calls(p, new Pane(p)).answers()["agents.start"](app, { text: "hi", attach: false });
+    assert.deepEqual(opened.at(-1), { gatherer: "g", session_id: "new1", cwd: fs.realpathSync(os.tmpdir()) });
+    assert.deepEqual(sent, ["sent new1 after 2"]);
   });
 
   it("refuse Esc with no terminal of the platform's, while it starts, and while it is idle", async () => {

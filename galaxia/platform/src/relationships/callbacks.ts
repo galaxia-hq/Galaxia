@@ -27,7 +27,8 @@
 // Told an agent was discarded (`agent_discarded`: one that never started, forgotten), it lets go of its own rows of it
 // -- its saved mark, seen mark, avatar, its place in a task (shared/store.ts's `discardActor`) -- as the agent layer
 // did of its own, and of its attachments: detached from each instance of its group (its task's executor window, any
-// app of its task), which listed it as attached to it otherwise.
+// app of its task), which listed it as attached to it otherwise; and its own executor (step 25: opened for it as it
+// started) closed.
 //
 // What `galaxia actors` shows of the platform's own: each agent's folder in the list (`marks`: {agent: {"folder": its
 // path}}), an app's own agent's app (`app_agents`: own_agents', of the apps found), and where a new actor an agent
@@ -185,7 +186,11 @@ export class Application {
     const host = this.d.host();
     if (!host) return;
     for (const instance of await host.instancesOf(group))
-      if (host.agentsOf(instance.id).includes(agent)) await host.detach(group, instance.id, agent, "discarded");
+      if (instance.agent === agent) {
+        await host.closeInstance(group, instance.id, "discarded"); // (its own executor: no one else's)
+        this.d.links.closed(group, instance.id);
+      } else if (host.agentsOf(instance.id).includes(agent))
+        await host.detach(group, instance.id, agent, "discarded");
   }
 
   private async moved(change: Row): Promise<void> {

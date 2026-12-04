@@ -1,6 +1,6 @@
 // An app instance's JSON and where it is (apps/instances.ts's): its dict as listed and read back -- its machine
-// (step 23) only where it is not the home's -- and its folder as kept, and what instance of an app with one per
-// folder, checkout or repository a folder is.
+// (step 23) only where it is not the home's, its agent (step 25) only where it is one agent's own -- and its folder as
+// kept, and what instance of an app with one per folder, checkout or repository a folder is.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,6 +21,7 @@ export function instanceDict(i: Instance): Record<string, unknown> {
     data: i.data,
     name: i.name,
     ...on,
+    ...(i.agent ? { agent: i.agent } : {}), // (step 25: one agent's own)
   };
 }
 
@@ -36,6 +37,7 @@ export function instanceOf(d: Record<string, unknown>): Instance {
     data: d.data && typeof d.data === "object" ? { ...(d.data as Record<string, unknown>) } : {},
     name: (d.name as string) || "",
     ...(typeof d.machine === "string" && d.machine && d.machine !== LOCAL ? { machine: d.machine } : {}),
+    ...(typeof d.agent === "string" && d.agent ? { agent: d.agent } : {}),
   };
 }
 

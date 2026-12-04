@@ -16,7 +16,8 @@
 //     agents.interrupt           Esc typed (AgentAPI's `type`) as Chat types it, only while it works
 //     agents.transcript          AgentAPI's `transcript`
 //     agents.start               apps/' startAgent (attached); attach=false, an actor of the group started and sent its
-//                                first message, as the page's message_actors does
+//                                first message, as the page's message_actors does -- its own executor opened first
+//                                where its harness has a machine part (step 25)
 import fs from "node:fs";
 import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../interfaces/dispatch.ts";
 import type { AgentsParts } from "../interfaces/agents.ts";
@@ -349,10 +350,11 @@ export class Calls {
     const where = truthy(a.folder) ? (a.folder as string) : inst.folder;
     if (!where || !isDirectory(where))
       throw new AppError(`agents.start: which folder it works in${where ? ` (${where}: no such folder)` : ""}`, 400);
+    const cwd = fs.realpathSync(where);
     const spec = {
       group: inst.gatherer,
-      cwd: fs.realpathSync(where),
-      harness: truthy(a.harness) ? a.harness : "claude", // (none named: StartSpec's default)
+      cwd,
+      harness: truthy(a.harness) ? a.harness : "", // (none named: the home's default)
       model: a.model ?? null,
       name: a.name ?? null,
       permission_mode: "auto",
@@ -362,7 +364,10 @@ export class Calls {
       alone: false,
       contributions: null,
     };
-    const agent = asText(((await this.agents.call("start", { spec })) as Row).agent);
+    const started = (await this.agents.call("start", { spec })) as Row;
+    const agent = asText(started.agent);
+    if (started.machine === true && this.parts.ownExecutor)
+      await this.parts.ownExecutor({ gatherer: inst.gatherer, session_id: agent, cwd }).catch(() => null); // (step 25)
     await this.parts.apps.messenger.send(inst.gatherer, agent, text as string, c.who.name);
     return agent;
   }

@@ -8,7 +8,8 @@
 //     lead     the agent is its group's coordinator agent: every instance of its group
 //
 // And one for an executor's window (the [executor] role, step 23): the window that runs the agent's machine tools, as
-// serving.ts's executor rule picks it (`executorOf`, handed in) -- its own Local executor, in no task of its.
+// serving.ts's executor rule picks it (`executorOf`, handed in) -- its own executor (step 25) or its Local executor,
+// in no task of its.
 //
 // Nothing else gives access: an agent attached to an instance outside its task (what `task_links.link` once made when
 // an agent used an app another task held) is detached when its group is read (task_links.ts's `onLoad`).
@@ -36,7 +37,7 @@ export const TASK = "task";
 export const LEAD_WHY = "you coordinate this group";
 export const GROUP_WHY = "your group";
 /** Why an agent may use the window that runs its machine tools (serving.ts's executor rule), where nothing else lets
- * it: its own Local executor, in no task of its. */
+ * it: its own executor or its Local executor, in no task of its. */
 export const EXECUTOR_WHY = "your executor";
 export const STREAM = "Apps"; // the stream an access change is told in, as the agent reads it
 export const AUTHOR = "ag";
