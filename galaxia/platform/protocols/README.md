@@ -199,6 +199,9 @@ value empty or holding NUL is no match. `file/<path...>` is a file by its absolu
 form that says `paths = true` takes a file's path an agent writes with no app named. Building a link: each segment of
 the path %-encoded (nothing kept), the part %-encoded, the instance after `?instance=`.
 
+`ag://actors/<id>` is a link to an actor, not to an app (`actors` is no app's name): `<id>` its id or its first
+characters, one segment of at least 8 of the word characters, no `?instance=`; a `#<part>` is read past.
+
 ## Schedules
 
 An app's `[[schedules]]`: work its backend does on its own. `at` (times of day `HH:MM`, 24-hour) or `every` (`Ns`, `Nm`,

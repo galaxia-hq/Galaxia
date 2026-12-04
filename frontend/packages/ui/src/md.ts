@@ -1,9 +1,11 @@
 // Markdown, as the page draws a message: marked (GFM) and DOMPurify, the vendored scripts index.html loads before the
 // page (window.marked, window.DOMPurify); raw HTML in a message shown as the agent wrote it, not rendered; links
 // opening apart, a link to something in an app (`ag://<app>/...`, features/apps/links.ts) kept and marked with the app's
-// mark (.ag-link: the page opens it there, src/features/layout/pane-links.ts); fenced code coloured (codeFence); LaTeX
-// math drawn by KaTeX (tex.ts). And a block a harness's model writes in a reply that its own
+// mark (.ag-link: the page opens it there, src/features/layout/pane-links.ts) -- a link to an actor
+// (`ag://actors/<id>`), and an actor's id named bare, with the actor's avatar instead (actor-links.ts); fenced code
+// coloured (codeFence); LaTeX math drawn by KaTeX (tex.ts). And a block a harness's model writes in a reply that its own
 // terminal draws apart (harness_kit's `reply_block`), drawn as a card. Without the vendored scripts, the text as it is.
+import { ACTOR_LINK, linkActors } from "./actor-links";
 import { escapeHtml } from "./html";
 import { codeFence, foldKept } from "./highlight/fence";
 import { hasTex, loadTex, mathBlock, onTexLoaded, TEX_PURIFY, texExtensions, texLoaded, typeset } from "./tex";
@@ -42,6 +44,15 @@ const APP_LINK = /^ag:\/\/([a-z][a-z0-9_]{0,23})(?:[/?#]|$)/;
 // it is read by, features/apps/links.ts's filePath) -- not a link the platform draws itself, as /api/image?…
 const FILE_LIKE = /^(?:file:\/\/|(?![a-z][a-z0-9+.-]*:|\/\/|[#?~]))./i;
 
+/** `s` %-decoded, as written where it isn't. */
+const decoded = (s: string): string => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
 let ready: boolean | undefined;
 /** Where the apps' marks are served: the platform's origin -- "" on its page; a panel of Galaxia's own, on its app's
  * origin, names the platform's (setMarkOrigin). */
@@ -68,6 +79,13 @@ function setUp(): boolean {
       DOMPurify.addHook("afterSanitizeAttributes", (n) => {
         if (n.tagName !== "A") return;
         const app = APP_LINK.exec(n.getAttribute("href") || "");
+        if (app && app[1] === "actors") {
+          // a link to an actor: opened by the page, never by the browser; its avatar before it (linkActors)
+          n.classList.add("ag-link", "ag-actor");
+          n.setAttribute("data-actor", ACTOR_LINK.exec(decoded(n.getAttribute("href") || ""))?.[1] || "");
+          n.removeAttribute("target");
+          return;
+        }
         if (app) {
           // a link to something in an app: opened by the page, never by the browser; its app's mark before it
           n.classList.add("ag-link");
@@ -226,12 +244,14 @@ export function markdown(text: string, breaks = false): HTMLDivElement {
   }
   box.innerHTML = html; // sanitized by DOMPurify, raw HTML escaped before it
   foldKept(box);
+  linkActors(box);
   if (texWaiting(html)) {
     // its math typeset once KaTeX loads: the box drawn again
     const stop = onTexLoaded(() => {
       stop();
       box.innerHTML = markdownHtml(text, breaks) ?? box.innerHTML;
       foldKept(box);
+      linkActors(box);
     });
   }
   return box;

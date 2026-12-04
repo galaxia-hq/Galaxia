@@ -1,8 +1,10 @@
 // Markdown as the page draws a message (md.ts's markdown(), which the old page calls): the same HTML in the same boxes
 // (.md; a harness's reply block as a .proposed-plan card), a code block folded by a click before drawn folded again.
 // Its code blocks' buttons work by the page's one listener (highlight/fence.ts's codeClick, on the document). Its math
-// typeset once KaTeX loads (tex.ts): each box drawn again then.
+// typeset once KaTeX loads (tex.ts): each box drawn again then. Its links to actors drawn as the actors are now
+// (actor-links.ts): again each time they change.
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { actorsVersion, linkActors, onActors } from "./actor-links";
 import { foldKept } from "./highlight/fence";
 import { markdownHtml, splitReply } from "./md";
 import { onTexLoaded, texLoaded } from "./tex";
@@ -31,6 +33,7 @@ export function Markdown({ text, breaks = false }: MarkdownProps) {
 
 function MarkdownBox({ text, breaks }: Required<MarkdownProps>) {
   useSyncExternalStore(onTexLoaded, texLoaded); // drawn again once KaTeX loads, its math typeset
+  const actors = useSyncExternalStore(onActors, actorsVersion); // its links to actors drawn again as they change
   const html = markdownHtml(text, breaks);
   const ref = useRef<HTMLDivElement>(null);
   // Its HTML is set again only when it changes, so a block folded or opened since stays so; when it does change, the
@@ -38,6 +41,9 @@ function MarkdownBox({ text, breaks }: Required<MarkdownProps>) {
   useLayoutEffect(() => {
     if (ref.current) foldKept(ref.current);
   }, [html]);
+  useLayoutEffect(() => {
+    if (ref.current) linkActors(ref.current);
+  }, [html, actors]);
   if (html === null)
     return (
       <div className="md" style={{ whiteSpace: "pre-wrap" }}>

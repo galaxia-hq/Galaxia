@@ -10719,6 +10719,12 @@ of the forms an app's `[[links]]` lists, told to agents with its instructions an
 draws one with the app's mark; a click opens the app's panel there -- the instance the link names, else the writing
 agent's task's, else one shown, else one of the group's -- and hands it the link; a file's path is a link to the app
 whose form says `paths = true` (Files). A click is only the user looking: no tool called, no event.
+**A link to an actor**, `ag://actors/<id>` (`actors` is the platform's own, as `apps` and `platform` are: no app may
+take the name), names it by its id or its first characters (8 at least); Chat draws it with the actor's avatar, its
+name, group and status on hover -- the actor's name for a link whose words are only its id -- and makes an actor's id a
+message names bare (outside code blocks and links) such a link too, where it names one actor (`@galaxia/ui`'s
+`actor-links.ts`, from the panel's `ui.all_actors`). A click shows the actor as a plain click on its row in the list
+does (the page's `openActorLink` -> `showItem`), whichever group it is of; one no actor here has: a note saying so.
 
 **Installing** (`installer/`): an app found is installed and on in every group. Installed from a folder, a git URL or
 the name of an app of Galaxia's index: staged into `<home>/apps/.incoming/<id>`, its manifest checked, then

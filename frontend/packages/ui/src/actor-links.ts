@@ -1,0 +1,138 @@
+// LINKS TO ACTORS in a message drawn (md.ts's box): an agent's `[words](ag://actors/<id>)` -- md.ts marks it
+// .ag-link.ag-actor, its id in data-actor -- and an actor's id its words name bare (a whole id, or its first 8 or more
+// characters, as `galaxia actors` and the actors_* tools name actors), made such a link where it names one actor the
+// panel knows, and not in a block of code. Each drawn with the actor's avatar before its words (the mark an app's link
+// has: --ag-mark) and its name, group and status on hover; a link whose words are only the actor's id shows its name
+// instead -- a bare id keeps its words, as written. The page opens one as a click on the actor's row in the list does
+// (the compositor's features/layout/pane-links.ts, openActorLink).
+//
+// What a panel knows of the actors it is told (setActors: the panel's ui.all_actors), and drawn again when they change
+// (actorsChanged; onActors and actorsVersion for a view to follow): linkActors, on a box drawn, after its HTML is set.
+import { avatarUrl } from "./stage/model";
+
+/** What a link to an actor starts with (the protocol's links.ts: `ag://actors/<id>`). */
+export const ACTORS_SCHEME = "ag://actors/";
+/** A link to an actor: its id, as written (an id, or its first characters: 8 at least, one segment). */
+export const ACTOR_LINK = /^ag:\/\/actors\/([A-Za-z0-9._~-]{8,128})(?:[#]|$)/;
+
+/** An actor as a link to it is drawn: its id (channel), name, avatar, group and status, as the panel is told them. */
+export interface KnownActor {
+  channel: string;
+  name?: string | null;
+  avatar?: string | null;
+  group?: string | null;
+  status?: string | null;
+}
+
+let known: () => readonly KnownActor[] = () => [];
+let version = 0;
+const listeners = new Set<() => void>();
+
+/** Where the actors are read from, from now (a panel's: ui.all_actors'); its links drawn again. */
+export function setActors(read: () => readonly KnownActor[]): void {
+  known = read;
+  actorsChanged();
+}
+/** The actors changed: every view following them told (onActors) to draw its links again. */
+export function actorsChanged(): void {
+  version++;
+  for (const l of [...listeners]) l();
+}
+/** `l` called each time the actors change, from now; what it returns stops that. */
+export function onActors(l: () => void): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+/** How many times the actors have changed: a view's snapshot of them (useSyncExternalStore's). */
+export const actorsVersion = (): number => version;
+
+/** The actor an id names: the one whose id it is, else the one alone whose id starts with it. Case is not read. */
+export function actorNamed(id: string): KnownActor | null {
+  const want = id.toLowerCase();
+  let start: KnownActor | null = null,
+    starts = 0;
+  for (const a of known()) {
+    const c = String(a.channel || "").toLowerCase();
+    if (c === want) return a;
+    if (want.length >= 8 && c.startsWith(want) && start?.channel !== a.channel) {
+      start = a;
+      starts++;
+    }
+  }
+  return starts === 1 ? start : null;
+}
+
+// An actor's id as its words name it bare: a whole one (a UUID) or its first characters (hex, 8 at least), not part
+// of a longer word.
+const BARE = /(?<![\w-])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{8,32})(?![\w-])/gi;
+const HAS_BARE = new RegExp(BARE.source, "i"); // (BARE's own .test would move its lastIndex)
+// Where a bare id is left as words: in a link already, a block of code, math.
+const NOT_IN = "a, pre, .katex, .proposed-plan .pp-head, script, style";
+
+/** The links to actors in `box` (a message drawn) drawn: each bare id of an actor known made a link to it first. */
+export function linkActors(box: HTMLElement): void {
+  if (known().length) linkBare(box);
+  for (const a of box.querySelectorAll<HTMLAnchorElement>("a.ag-actor")) drawLink(a);
+}
+
+function linkBare(box: HTMLElement): void {
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) =>
+      n.parentElement?.closest(NOT_IN) || !HAS_BARE.test(n.nodeValue || "")
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT,
+  });
+  const texts: Text[] = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) texts.push(n as Text);
+  for (const t of texts) {
+    const s = t.nodeValue || "",
+      out: Node[] = [];
+    let at = 0,
+      any = false;
+    for (const m of s.matchAll(BARE)) {
+      const who = actorNamed(m[0]);
+      if (!who) continue;
+      if (m.index > at) out.push(document.createTextNode(s.slice(at, m.index)));
+      const a = document.createElement("a");
+      a.href = `${ACTORS_SCHEME}${m[0]}`;
+      a.className = "ag-link ag-actor ag-bare";
+      a.dataset.actor = m[0];
+      a.textContent = m[0];
+      out.push(a);
+      at = m.index + m[0].length;
+      any = true;
+    }
+    if (!any) continue;
+    if (at < s.length) out.push(document.createTextNode(s.slice(at)));
+    t.replaceWith(...out);
+  }
+}
+
+/** One link to an actor drawn as the actor is now: its avatar, its name on hover, its name for words that are only
+ * its id; an actor not known, its words as written. */
+function drawLink(a: HTMLAnchorElement): void {
+  const id = a.dataset.actor || ACTOR_LINK.exec(a.getAttribute("href") || "")?.[1] || "";
+  const who = id ? actorNamed(id) : null;
+  if (a.dataset.named !== undefined) {
+    a.textContent = a.dataset.named; // its words as written, before it is named again
+    delete a.dataset.named;
+  }
+  a.classList.toggle("ag-unknown", !who);
+  a.classList.toggle("ag-no-mark", !who?.avatar);
+  if (!who) {
+    a.style.removeProperty("--ag-mark");
+    a.title = `No actor ${id} here`;
+    return;
+  }
+  if (who.avatar) a.style.setProperty("--ag-mark", `url("${avatarUrl(who.avatar)}")`);
+  else a.style.removeProperty("--ag-mark");
+  const name = (who.name || "").trim();
+  a.title = [name || who.channel, who.group ? `in ${who.group}` : "", who.status || ""].filter(Boolean).join(" · ");
+  const words = (a.textContent || "").trim();
+  const onlyId =
+    a.children.length === 0 && words.length >= 8 && who.channel.toLowerCase().startsWith(words.toLowerCase());
+  if (name && onlyId && !a.classList.contains("ag-bare")) {
+    a.dataset.named = a.textContent || "";
+    a.textContent = name;
+  }
+}

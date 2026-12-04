@@ -2,7 +2,9 @@
 // for it, whether it can be minimized now), every group's actors (ui.all_actors: whom a message between actors names),
 // the theme (ui.theme: its mode, colours and how an actor at work is drawn), the panel's mode (ui.mode: whole, or
 // minimized to its own small form), and Chat's own setting (settings.get: how its earlier turns start). Each kept in
-// `frameState`; a change handed to what draws with it (`told`).
+// `frameState`; a change handed to what draws with it (`told`). The actors are also what a link to one in a message is
+// drawn with (@galaxia/ui's actor-links.ts: its avatar, its name): those links drawn again as they change.
+import { actorsChanged, setActors, type KnownActor } from "@galaxia/ui/actor-links";
 import { galaxia } from "../core/features";
 import type { PageGatherer, PageHome } from "../core/page/types";
 import { harnessesOf } from "../chat/data";
@@ -78,8 +80,30 @@ export interface Told {
   earlier(): void;
 }
 
+/** An actor as a link to it is drawn: its id, its name (else what it was asked first), avatar, group and status. */
+function knownActor(group: string, a: Record<string, unknown>): KnownActor {
+  const name = a.name as { text?: string } | string | null | undefined,
+    status = a.status as readonly string[] | null | undefined;
+  return {
+    channel: String(a.channel || ""),
+    name: (typeof name === "string" ? name : name?.text) || String(a.last_user_message || "").split("\n")[0] || null,
+    avatar: (a.avatar as string | null) || null,
+    group,
+    status: Array.isArray(status) ? status[1] || null : null,
+  };
+}
+let linked: { from: AllActors | null; list: KnownActor[] } = { from: null, list: [] };
+/** Every group's actors as links to them are drawn: read again only when the page has told new ones. */
+function knownActors(): KnownActor[] {
+  const all = frameState.actors;
+  if (linked.from !== all)
+    linked = { from: all, list: (all?.gatherers || []).flatMap((g) => g.agents.map((a) => knownActor(g.name, a))) };
+  return linked.list;
+}
+
 /** Each followed, from now: what is now first, then each change. */
 export function follow(told: Told): void {
+  setActors(knownActors);
   galaxia.system.ui.pane((item) => {
     const was = frameState.pane,
       now = (item as unknown as PaneSaid | null) || null;
@@ -91,6 +115,7 @@ export function follow(told: Told): void {
   galaxia.system.ui.allActors((item) => {
     frameState.actors = (item as unknown as AllActors | null) || null;
     told.actors();
+    actorsChanged(); // (the links to them drawn again)
   });
   galaxia.system.ui.theme((item) => {
     const t = item as unknown as ThemeSaid;

@@ -212,3 +212,57 @@ test("a link to an app another task holds shows that task, as the app's row woul
   await expect(panel.frameLocator("iframe").locator("#agents")).toContainText(CODEX_CHANNEL); // Claude not attached
   expect(await instances(page, "notepad")).toEqual([pad]);
 });
+
+// LINKS TO ACTORS (`ag://actors/<id>`, @galaxia/protocol's links.ts; and an actor's id a message names bare: @galaxia/ui's
+// actor-links.ts): drawn with the actor's avatar and its name on hover, and shown by a click as a click on its row in the
+// list shows it (features/layout/pane-links.ts's openActorLink), whichever pane or panel it is in.
+const current = (page: Page, text: string) =>
+  side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: text });
+
+test("a link to an actor, or its id named bare, shows it as a click on its row does", async ({ page }) => {
+  await openActor(page, CLAUDE);
+  const link = await says(page, "said-a1", `Ask [the other one](ag://actors/${CODEX_CHANNEL.slice(0, 8)}).`);
+  await expect(link).toHaveClass(/ag-actor/);
+  await expect(link).toHaveText("the other one"); // its words, as written
+  await expect(link).toHaveAttribute("title", new RegExp(`^${CODEX}.* · in ${GATHERER}`));
+  expect(await link.evaluate((a) => getComputedStyle(a, "::before").backgroundImage)).toContain("/avatars/");
+  const pages = page.context().pages().length;
+  await link.click();
+  await expect(current(page, CODEX)).toHaveCount(1);
+  await expect(current(page, CLAUDE)).toHaveCount(0);
+  expect(page.context().pages().length).toBe(pages);
+  expect(page.url()).not.toContain("ag:");
+  // the Claude actor's id, named bare in the Codex actor's pane: a link to it, its words as written
+  const bare = await says(page, "said-a2", `Done by ${CLAUDE_CHANNEL}, not by 2b8bba82.`);
+  await expect(bare).toHaveCount(1);
+  await expect(bare).toHaveText(CLAUDE_CHANNEL);
+  await expect(bare).toHaveAttribute("title", /^Parser fixes/);
+  await bare.click();
+  await expect(current(page, CLAUDE)).toHaveCount(1);
+  // a link whose words are only the id: the actor's name
+  await expect(
+    await says(page, "said-a3", `[${CLAUDE_CHANNEL.slice(0, 8)}](ag://actors/${CLAUDE_CHANNEL})`),
+  ).toHaveText("Parser fixes");
+});
+
+test("a link to no actor here opens nothing and says so; a panel's link to an actor shows it", async ({ page }) => {
+  await openActor(page, CLAUDE);
+  const none = await says(page, "said-a4", "Ask [someone](ag://actors/deadbeef00).");
+  await expect(none).toHaveClass(/ag-unknown/);
+  await none.click();
+  await expect(page.locator(".pane-note")).toHaveText("No actor deadbeef00 here");
+  await expect(current(page, CLAUDE)).toHaveCount(1);
+  // from a panel (galaxia.ui.link), as a click on it in a message
+  await (await says(page, "said-a5", "[note 1](ag://notepad/note/1)")).click();
+  await expect(notepad(page).frameLocator("iframe").locator("#intent")).toHaveText('link note/<n> {"n":"1"}');
+  await notepadFrame(page).evaluate(
+    (c) =>
+      (window as unknown as { notes: { ui: { link: (h: string) => Promise<unknown> } } }).notes.ui.link(
+        `ag://actors/${c}`,
+      ),
+    CODEX_CHANNEL,
+  );
+  await expect(current(page, CODEX)).toHaveCount(1);
+  await openActor(page, CLAUDE);
+  if (await notepad(page).count()) await closePanel(page, notepad(page));
+});
