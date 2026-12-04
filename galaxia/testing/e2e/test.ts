@@ -105,7 +105,12 @@ export async function fakePanelSocket(page: Page, instance: string) {
  * platform's blank page there, which the page loads first for an app it places later (slots.ts). */
 export function appFrame(page: Page, name: string): Frame | undefined {
   const o = appOrigin(name);
-  return page.frames().find((f) => f.url().startsWith(`${o}/`) && !f.url().startsWith(`${o}/_galaxia/`));
+  return page
+    .frames()
+    .find(
+      (f) =>
+        f.url().startsWith(`${o}/`) && !f.url().startsWith(`${o}/_galaxia/`),
+    );
 }
 /** What a helper changed in the home, undone after the test that called it -- as the test itself would at its end, had
  * it got there (editor-home.ts's startEditor: its actor forgotten), and after the test's own undoing if it did. */
@@ -117,10 +122,7 @@ export function atEnd(undo: (page: Page) => Promise<unknown>) {
  * task one of its row's, in the tests after it. */
 async function clearApps(page: Page) {
   type Listed = { instances: { id: string; gatherer: string }[] };
-  type Home = {
-    gatherers: { name: string }[];
-    tasks?: Record<string, { tasked: Record<string, number> }>;
-  };
+  type Home = { gatherers: { name: string }[] } & Tree;
   const home = (await (await page.request.get("/api/home")).json()) as Home;
   for (const g of home.gatherers) {
     const got = (await (
@@ -131,13 +133,42 @@ async function clearApps(page: Page) {
         data: { gatherer: g.name, instance: i.id },
       });
   }
-  const left =
-    ((await (await page.request.get("/api/home")).json()) as Home).tasks || {};
-  for (const [g, t] of Object.entries(left))
-    if (Object.keys(t.tasked).length)
-      await page.request.post("/api/tasks", {
-        data: { gatherer: g, do: "out", items: Object.keys(t.tasked) },
-      });
+  const left = tasked(
+    (await (await page.request.get("/api/home")).json()) as Home,
+  );
+  for (const [g, items] of Object.entries(left))
+    await page.request.post("/api/tasks", {
+      data: { gatherer: g, do: "out", items },
+    });
+}
+
+/** The list's tree as the home has it: its folders, its tasks, and its groups with a place, title or hidden mark
+ * (`nodes`), each with the node it is in (`parent`); and the folder or task node each item is under (`items`: an
+ * actor by its channel, an app as "app:<id>"). */
+type Tree = {
+  nodes?: { id: string; parent: string | null }[];
+  items?: Record<string, string>;
+};
+/** The items in a task, by their group's name: each item under a "task:<n>" node, its group the "group:<name>" node
+ * above it. */
+function tasked(home: Tree): Record<string, string[]> {
+  const parent = new Map((home.nodes || []).map((n) => [n.id, n.parent]));
+  const groupOf = (node: string): string | null => {
+    const seen = new Set<string>();
+    let at: string | null = node;
+    while (at && !seen.has(at)) {
+      seen.add(at);
+      if (at.startsWith("group:")) return at.slice("group:".length);
+      at = parent.get(at) ?? null;
+    }
+    return null;
+  };
+  const out: Record<string, string[]> = {};
+  for (const [item, node] of Object.entries(home.items || {})) {
+    const g = node.startsWith("task:") ? groupOf(node) : null;
+    if (g !== null) (out[g] ??= []).push(item);
+  }
+  return out;
 }
 export { expect };
 export { holdCalls, Refusal, type HeldCall } from "./calls";

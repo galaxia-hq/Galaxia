@@ -87,7 +87,7 @@ test("a move made in Manage groups is followed by the page: its list read again,
     if (c.call === "tree.move" && c.plan)
       return { actors: c.items, from: GATHERER, to: LAB, folder: null, before: {}, after: {} };
     moved.channel = claude;
-    return { moved: { actors: c.items, apps: [], joined: {}, from: GATHERER, to: LAB }, folders: {}, tasks: {} };
+    return { moved: { actors: c.items, apps: [], joined: {}, from: GATHERER, to: LAB } };
   });
   await open(page);
   claude = (await side(page).locator("#agents .agent", { hasText: CLAUDE }).getAttribute("data-key"))!.slice(

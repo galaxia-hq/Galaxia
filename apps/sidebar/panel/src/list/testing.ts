@@ -2,6 +2,7 @@
 // choices with nothing shown (ListView).
 import { actorOf, appListedOf, gathererOf, homeOf } from "../core/api/testing";
 import type { ListView } from "./rows";
+import { listFrom, type ListViews } from "@galaxia/ui/home/list";
 import type { Actor, AppItem, Gatherer, ListCtx, ListHome } from "./types";
 
 /** An actor of gatherer `g`, at rest, seen: its key set as the page sets it. */
@@ -17,10 +18,14 @@ export const gatherer = (name: string, agents: Actor[], more: Partial<Gatherer> 
   ...more,
 });
 
-/** The context of `home`: every actor seen as of its last activity unless `seenAt` says otherwise; no turn opened ahead
- * (`opened`), no apps unless given. */
+/** The list's tree as the views had it (folders, folders of groups, places, tasks, titles, hiding), a test's way to
+ * give it: the home's `nodes` and `items` made of them (@galaxia/ui's listFrom). */
+export type OldTree = Partial<ListViews>;
+
+/** The context of `home` -- the list's tree given as `nodes` and `items`, or as the views (OldTree) --: every actor seen
+ * as of its last activity unless `seenAt` says otherwise; no turn opened ahead (`opened`), no apps unless given. */
 export function ctxOf(
-  home: Partial<ListHome> & { gatherers: Gatherer[] },
+  given: Partial<ListHome> & OldTree & { gatherers: Gatherer[] },
   more: {
     seenAt?: Record<string, number>;
     opened?: string[];
@@ -28,6 +33,10 @@ export function ctxOf(
     snapshot?: boolean;
   } = {},
 ): ListCtx {
+  const { folders, gatherer_folders, places, tasks, titles, hiding, ...rest } = given;
+  const views = { folders, gatherer_folders, places, tasks, titles, hiding };
+  const old = Object.values(views).some((v) => v !== undefined);
+  const home = { ...rest, ...(old ? listFrom(views) : {}) } as Partial<ListHome> & { gatherers: Gatherer[] };
   const seenAt: Record<string, number> = {};
   for (const g of home.gatherers) for (const a of g.agents) if (a.key && a.last) seenAt[a.key] = a.last;
   return {

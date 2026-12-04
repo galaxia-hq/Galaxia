@@ -3,18 +3,15 @@
 // reads it too.
 
 /** The home's fields the list reads: its groups, their actors and apps' notifications; what the reader keeps of them
- * (hiding, titles, saved, folders and folders of groups, places, tasks, seen); the harnesses; the group each open app is
+ * (saved; the list's tree -- its folders, groups, tasks, titles and hidden marks, and where each item is --; seen); the
+ * harnesses; the group each open app is
  * in and every open instance; the apps installed's version; where a new actor starts; whether the home is merged. */
 export const TOPICS = [
   "merged",
   "gatherers",
-  "hiding",
-  "titles",
   "saved",
-  "folders",
-  "gatherer_folders",
-  "places",
-  "tasks",
+  "nodes",
+  "items",
   "seen",
   "harness_info",
   "harness_default",

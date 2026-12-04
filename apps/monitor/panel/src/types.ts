@@ -18,7 +18,7 @@ export type { Folder, Tree };
 export type Harness = Schemas["HarnessInfo"];
 /** The home's fields the Monitor follows (home.ts's TOPICS), and `now` (the server's clock). */
 export type Home = Omit<
-  Partial<Pick<Schemas["Home"], "now" | "hiding" | "titles" | "saved" | "folders" | "seen" | "harness_info">>,
+  Partial<Pick<Schemas["Home"], "now" | "saved" | "nodes" | "items" | "seen" | "harness_info">>,
   "gatherers"
 > & { gatherers: Gatherer[] };
 

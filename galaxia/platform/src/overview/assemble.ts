@@ -2,12 +2,11 @@
 // `home_agents`), with what is the platform's own folded in (the Python server's
 // application_layer/server/views/home.py, rule by rule) --
 //
-//     hiding      which groups the reader hid or kept in view (relationships/' marks)
-//     titles      the reader's names for groups (relationships/)
-//     folders     the list's folders, the platform's own: in groups, of groups, the groups placed in another's, the
-//                 node each coordinator agent is over (relationships/' `join`)
+//     nodes       the list's tree (relationships/' `join`): its folders -- in groups, of groups --, its tasks, and each
+//                 group with a place, a title or a hidden mark (and the top, "all", with a hidden mark), each a node
+//                 with its parent; and the node each coordinator agent is over
+//     items       where each actor and app window is: {item: its node} (none: its group's top)
 //     saved       the actors saved for later (relationships/' marks)
-//     tasks       the tasks actors and apps are kept in (relationships/)
 //     seen        when the reader last looked at each actor (relationships/' marks; null, never kept): what the page shows an actor
 //                 FINISHED by, and an app's instance NOTIFIED
 //     apps        each group's apps' open notifications, from the app host's records of its instances and of where
@@ -36,13 +35,9 @@ export const FIELDS = [
   "running_seconds",
   "gatherers",
   "hook_servers",
-  "hiding",
-  "titles",
   "saved",
-  "folders",
-  "gatherer_folders",
-  "places",
-  "tasks",
+  "nodes",
+  "items",
   "seen",
   "harness_info",
   "harness_default",
@@ -92,10 +87,7 @@ export function assembled(agentHome: Row, parts: HomeParts): Row {
   const listed: Row = {
     ...withFolders,
     gatherers: ((withFolders.gatherers as Row[] | undefined) ?? []).map((g) => withNotices(g, parts, read)),
-    hiding: parts.marks.hiding(),
-    titles: parts.places.titles(),
     saved: parts.marks.saved(),
-    tasks: parts.places.tasks(),
     seen: parts.marks.seen(),
   };
   const inOrder: Row = {};

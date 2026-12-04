@@ -3,6 +3,7 @@
 // Sidebar's, once it is an app). The directory a new actor starts in, the folders a box offers a click away, what a start
 // button's value names, which apps open with an agent of their own, the harnesses that can start one here; and the
 // PLACES things start in -- a group (a folder of one), or on its own -- where one starts to begin with, and its name.
+import { listViews } from "./home/list";
 import { tildePath } from "./highlight/command";
 import type { Actor, AppManifest, Folder, Group, Home } from "./home/types";
 
@@ -120,7 +121,7 @@ export const everyActor = (home: StartHome): { agents: StartActor[] } => ({
   agents: home.gatherers.flatMap((g) => g.agents),
 });
 
-const treeOf = (home: StartHome, gname: string) => (home.folders || {})[gname] || { folders: [], filed: {} };
+const treeOf = (home: StartHome, gname: string) => listViews(home).folders[gname] || { folders: [], filed: {} };
 export const folderById = (home: StartHome, gname: string, id: number | null | undefined): StartFolder | null =>
   id === null || id === undefined ? null : treeOf(home, gname).folders.find((f) => f.id === id) || null;
 /** The folders in folder `id` of group `gname` (null: its top). */
@@ -151,7 +152,7 @@ export function folderClosed(home: StartHome, g: StartGroup, f: StartFolder): bo
 }
 /** The reader's name for a group (titles.py), shown in place of its own. */
 export const groupTitle = (home: StartHome, g: StartGroup): string =>
-  g.alone ? "On its own" : (home.titles || {})[g.name] || g.name;
+  g.alone ? "On its own" : listViews(home).titles[g.name] || g.name;
 /** A name for a person, by name (case aside), then as written. */
 export const byName = (x: string, y: string): number =>
   x.localeCompare(y, undefined, { sensitivity: "base" }) || (x < y ? -1 : x > y ? 1 : 0);

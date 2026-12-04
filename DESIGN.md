@@ -9217,6 +9217,19 @@ turn their requests into nodes, a made folder's node back into the number the li
 kit's and @galaxia/app's declarations generated again; the routes (/api/folders, /api/gatherer-folders, /api/tasks,
 /api/groups/manage) stay, for `galaxia groups` and the tests.
 
+**2c-3 as built** (2026-12-03). The home gives the list's tree as two fields, `nodes` (every folder, task, and group
+or the top with a place, title or hidden mark: {id, kind, parent, name, hidden, closed}) and `items` ({item: node}) --
+two, not one `tree`, so the stream patches them record by record (@galaxia/protocol's HOME: kinds `node`, keyed by id,
+and `item`; `folders`/`folder`/`tasks`/`task` gone) -- in place of `folders`, `gatherer_folders`, `places`, `tasks`,
+`titles` and `hiding`; the tree.* answers and a group's apps.list carry them too, with their `now`. `@galaxia/ui/home/list`
+makes the views the list's helpers read (`listViews`, once a home: each group's folders and what is filed, the folders
+of groups, places, tasks, titles, hidden marks), so `treeOf`, `tasksOf`, `titleOf`, `choiceOf`, `placeOf` keep their
+signatures; a page's own edits made at once change the tree (`withGroupTree`, `withMark`, `withTitle`); a page keeps
+the newer of the tree it has and one just read (its `now`), as it kept each group's tasks before. The four hand-kept
+types files (ui's, the Sidebar's, Chat's, the compositor's `schema.gen.ts`) and every panel's topics follow; the
+home-patch fixtures' homes carry the tree and their cases are the TypeScript platform's diff. Not done: the Sidebar's
+drawing of the folders of groups (`GF`) is as it was, reading its view of the tree.
+
 **Step 3, Python's habits (the plan).** `shared/habits.ts`, `shared/keyed.ts`, `live_docs/paths.ts`,
 `agents/values.ts`, `apps/words.ts`' format and the three media-type tables (`apps/types.ts`, `agents/uploads.ts`,
 `live_docs/file_kinds.ts`) go, with the "not here yet" scaffolding (`shared/phases.ts`, `connections/http/routes.ts`);

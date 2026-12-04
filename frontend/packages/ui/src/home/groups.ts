@@ -2,6 +2,7 @@
 // folder of groups (gatherer_folders.py), inside another group's folder (groups.py's `place`), or at the list's top;
 // an actor on its own (a group of one); the coordinator agents over the list's nodes; and what each group's actors do,
 // counted.
+import { listViews } from "./list";
 import { appsNotified, byName, folderById, GF, treeOf } from "./tree";
 import { groupOf, isCoordinator, savedAs } from "./status";
 import type { Actor, ActorOf, Ctx, Group } from "./types";
@@ -10,7 +11,7 @@ import type { Actor, ActorOf, Ctx, Group } from "./types";
 // those the reader hid ("hidden"), and those with nothing for a week (STALE_SECONDS) unless the reader kept them in view
 // ("shown") -- nothing: no actor's work (`last`), and no change made to what it holds (`changed`).
 export const STALE_SECONDS = 7 * 86400;
-export const choiceOf = (ctx: Ctx, g: Group): string => (ctx.home.hiding || {})[g.name] || "";
+export const choiceOf = (ctx: Ctx, g: Group): string => listViews(ctx.home).hiding[g.name] || "";
 /** When it was last active; none: no actor yet, never stale. */
 export const lastOf = (g: Group): number | null => (g.last ? Math.max(g.last, g.changed || 0) : null);
 export const stale = (ctx: Ctx, g: Group): boolean =>
@@ -24,7 +25,7 @@ export const isHidden = (ctx: Ctx, g: Group): boolean =>
     (stale(ctx, g) && choiceOf(ctx, g) !== "shown" && !g.agents.some((a) => savedAs(ctx, g.name, a))));
 /** The reader's name for a gatherer (titles.py, `home.titles`), shown in place of its own; an actor on its own's. */
 export const titleOf = (ctx: Ctx, g: Group): string =>
-  g.alone ? "On its own" : (ctx.home.titles || {})[g.name] || g.name;
+  g.alone ? "On its own" : listViews(ctx.home).titles[g.name] || g.name;
 export const gathererNamed = <G extends Group>(ctx: Ctx<G>, name: string): G | null =>
   ctx.home.gatherers.find((x) => x.name === name) || null;
 
@@ -91,7 +92,7 @@ export function crewPlace(ctx: Ctx, node: string, g: Group | null = null): strin
 
 // GROUPS INSIDE ANOTHER GROUP'S FOLDER (groups.py's `place`; home.places: {group: {in, folder}}): drawn there, its row
 // set in as a folder's line is.
-const placesOf = (ctx: Ctx) => ctx.home.places || {};
+const placesOf = (ctx: Ctx) => listViews(ctx.home).places;
 /** Where the group `name` is drawn: {in, folder} -- a folder of a group drawn (null: its top), that folder gone: its
  * top -- or null, at the list's top: placed nowhere, in a group hidden or gone, or in a ring of groups each inside the
  * next. */

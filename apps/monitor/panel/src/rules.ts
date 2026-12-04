@@ -2,6 +2,7 @@
 // features/list/status.ts, groups.ts and tree.ts; core/model/session.ts), so a card is put where the list puts its row:
 // an actor's status and the group of the list it is in; whether it is saved, its group hidden, its group's name; the
 // folder it is filed in. Read from the home the Monitor follows (MonCtx), not the page's.
+import { listViews } from "@galaxia/ui/home/list";
 import type { Actor, Folder, Gatherer, Home, Session, Status, Tree } from "./types";
 
 /** What the rules read: the home, when the reader last looked at each actor (by its key), the time now (seconds). */
@@ -121,7 +122,7 @@ const stale = (ctx: MonCtx, g: Gatherer): boolean =>
   !!lastOf(g) && (ctx.home.now || ctx.now()) - lastOf(g)! > STALE_SECONDS;
 /** Whether the list hides the group: never an actor on its own. */
 export const isHidden = (ctx: MonCtx, g: Gatherer): boolean => {
-  const choice = (ctx.home.hiding || {})[g.name] || "";
+  const choice = listViews(ctx.home).hiding[g.name] || "";
   return (
     !g.alone &&
     (choice === "hidden" || (stale(ctx, g) && choice !== "shown" && !g.agents.some((a) => savedAs(ctx, g.name, a))))
@@ -129,12 +130,12 @@ export const isHidden = (ctx: MonCtx, g: Gatherer): boolean => {
 };
 /** The reader's name for a group (titles.py, the home's `titles`), shown in place of its own; an actor on its own's. */
 export const titleOf = (ctx: MonCtx, g: Gatherer): string =>
-  g.alone ? "On its own" : (ctx.home.titles || {})[g.name] || g.name;
+  g.alone ? "On its own" : listViews(ctx.home).titles[g.name] || g.name;
 
 // FOLDERS (folders.py's): a group's tree, and where its actors are filed.
 export const byName = (x: string, y: string): number =>
   x.localeCompare(y, undefined, { sensitivity: "base" }) || (x < y ? -1 : x > y ? 1 : 0);
-const treeOf = (ctx: MonCtx, gname: string): Tree => (ctx.home.folders || {})[gname] || { folders: [], filed: {} };
+const treeOf = (ctx: MonCtx, gname: string): Tree => listViews(ctx.home).folders[gname] || { folders: [], filed: {} };
 const folderById = (ctx: MonCtx, gname: string, id: number | null | undefined): Folder | null =>
   id === null || id === undefined ? null : treeOf(ctx, gname).folders.find((f) => f.id === id) || null;
 /** The folder the actor is filed in (by its own channel, or the one it was started under); null: its group's top. */

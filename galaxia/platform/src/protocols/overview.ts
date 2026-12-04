@@ -70,10 +70,10 @@ export interface HomeParts {
   agents: AgentCalls;
   /** the agent layer's changes as they come, from version `since` (connections/services/'s `rings`) */
   rings(since: number | null): AsyncIterable<Row>;
-  /** relationships/: the list's folders folded in, the changes of groups and folders counted, the tasks, the titles */
-  places: Pick<Relationships, "join" | "changes" | "changesTold" | "tasks" | "titles">;
+  /** relationships/: the list's tree folded in, the changes of groups and folders counted; the tree alone */
+  places: Pick<Relationships, "join" | "changes" | "changesTold" | "listTree">;
   /** relationships/' marks: saved, seen, hidden */
-  marks: Pick<Marks, "saved" | "seen" | "hiding">;
+  marks: Pick<Marks, "saved" | "seen">;
   /** agents/' avatars: each actor's */
   avatars: AvatarsOffered;
   /** each app's own agents, {agent: [app, instance]} (galaxia.db's `own_agents`: apps/') */

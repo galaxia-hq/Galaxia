@@ -6,6 +6,8 @@ import type { Locator } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
+import { withViews } from "./list-tree";
+import { panelRouted } from "./panel-as";
 import { drag, side, sidebarAs } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
@@ -67,14 +69,27 @@ test("in the rail, a change of the home between a press and the drag it starts l
   page,
 }) => {
   // the home the Sidebar follows, once `moved`: the actor in another folder -- its tile drawn anew there, if the list is
-  // drawn while the press is down
-  const now = { moved: false, channel: "", to: 0 };
-  const routed = await sidebarAs(page, {
-    home: (home) => {
-      const tree = (home.folders as Record<string, { filed: Record<string, number> }> | undefined)?.[GATHERER];
-      if (now.moved && tree) tree.filed[now.channel] = now.to;
-      return home;
-    },
+  // drawn while the press is down. The home as read after the move: its `now` no earlier than the Sidebar's last read of
+  // its apps' lists (`read`), whose tree it would leave for theirs if it were (seen.ts's takeTree); and so in the list's
+  // tree those carry, read after it.
+  const now = { moved: false, channel: "", to: 0, read: 0 };
+  const moved = (home: Record<string, unknown>) => {
+    if (!now.moved) return home;
+    withViews(home, (had) => {
+      const tree = had.folders[GATHERER];
+      return tree
+        ? { folders: { ...had.folders, [GATHERER]: { ...tree, filed: { ...tree.filed, [now.channel]: now.to } } } }
+        : {};
+    });
+    home.now = Math.max(Number(home.now) || 0, now.read);
+    return home;
+  };
+  const routed = await sidebarAs(page, { home: moved });
+  (await panelRouted(page, "sidebar")).replies.push((call, args, value) => {
+    if (call !== "apps.list" || typeof args.group !== "string" || !args.group || !value || typeof value !== "object")
+      return value;
+    now.read = Math.max(now.read, Number((value as { now?: number }).now) || 0);
+    return moved(structuredClone(value) as Record<string, unknown>);
   });
   await open(page);
   const later = await newFolder(page, "Later");

@@ -9,6 +9,7 @@
 // (groups.place), a folder moved or actors filed within their group (folders.move, folders.file), a new folder
 // (folders.create; at the top, a group of its own: groups.create). The list does the same changes at once, by the
 // default rule (the page's features/list/group-moves.ts, the Sidebar's): only Manage groups asks.
+import { listViews, type ListNode } from "@galaxia/ui/home/list";
 import { host, type Follow } from "./host";
 import { CTX } from "./ctx";
 import * as H from "./model/home";
@@ -352,9 +353,9 @@ export function endNaming(keep: boolean): void {
       const got = (await calls().tree.make(
         text,
         given({ kind: "group", parent: n.parent === null ? undefined : `folder:${n.parent}` }),
-      )) as { made: string; titles: Record<string, string> };
+      )) as { made: string; nodes: ListNode[] };
       const made = got.made.slice("group:".length);
-      return { said: `Made the group ${got.titles[made] || made}` };
+      return { said: `Made the group ${listViews({ nodes: got.nodes }).titles[made] || made}` };
     }, "Not made");
     return;
   }

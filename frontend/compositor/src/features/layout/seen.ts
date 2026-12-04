@@ -2,10 +2,11 @@
 // of actors is the Sidebar's (apps/sidebar, its frame following the home itself): each home the page reads or the stream
 // sends taken into the page's state, its actors keyed, the tasks taken from whichever answer is newest; what the reader
 // looks at in the page's panes and panels kept as seen, by the server.
+import { listViews } from "@galaxia/ui/home/list";
 import { galaxia } from "../../core/features";
 import { apps } from "../apps/provide";
 import { appItem, key } from "../../core/model/keys";
-import { newerTasks } from "../../core/model/home-read";
+import { newerTree } from "../../core/model/home-read";
 import * as prefs from "../../core/prefs";
 import { appsAtWork } from "./app-panels";
 import { appsFollowHome, appsGone } from "./group-apps";
@@ -93,8 +94,10 @@ const taken = new WeakSet<object>();
 export function takeHome(home: PageHome): void {
   appsFollowHome(home); // an app moved with its task: in its new group, as its task is
   appsGone(home); // one closed since the last home (its app itself, another page): its group's apps read again
-  if (state.home) home.tasks = newerTasks(state.home.tasks, home.tasks, home.now);
-  else newerTasks({}, home.tasks, home.now);
+  if (state.home && !newerTree(home)) {
+    home.nodes = state.home.nodes; // the tree the page has: read after this home was
+    home.items = state.home.items;
+  }
   for (const g of home.gatherers)
     for (const a of g.agents) {
       if (taken.has(a)) continue;
@@ -177,7 +180,7 @@ export async function moveHidingToServer(): Promise<void> {
   const v = prefs.json(HIDDEN_KEY) as { hidden?: string[]; shown?: string[] } | null;
   if (hidingMoved || snap() || !v || !state.home) return;
   hidingMoved = true;
-  const had = state.home.hiding || {};
+  const had = listViews(state.home).hiding;
   for (const [names, choice] of [
     [v.hidden || [], "hidden"],
     [v.shown || [], "shown"],
@@ -192,8 +195,8 @@ export async function moveHidingToServer(): Promise<void> {
               : /^groups:\d+$/.test(name)
                 ? `folder:${name.slice("groups:".length)}`
                 : `group:${name}`;
-          const got = (await galaxia.system.tree.hide(node, choice)) as unknown as { hiding: PageHome["hiding"] };
-          state.home.hiding = got.hiding;
+          const got = (await galaxia.system.tree.hide(node, choice)) as unknown as Pick<PageHome, "nodes" | "items">;
+          if (newerTree(got)) Object.assign(state.home, { nodes: got.nodes, items: got.items });
         } catch (err) {
           pageData.setLive(`Not saved: ${(err as Error).message}`);
         }

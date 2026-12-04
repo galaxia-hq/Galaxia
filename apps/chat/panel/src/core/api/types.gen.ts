@@ -1142,7 +1142,11 @@ export interface components {
       attached: {
         [key: string]: string[];
       };
-      tasks?: components["schemas"]["Tasks"];
+      /** @description the list's tree, read with them (the home's `nodes`, `items`) */
+      nodes?: components["schemas"]["ListNode"][];
+      items?: {
+        [key: string]: string;
+      };
       now?: number;
     };
     /**
@@ -1684,29 +1688,17 @@ export interface components {
       running_seconds: number;
       gatherers: components["schemas"]["Gatherer"][];
       hook_servers: components["schemas"]["HookServer"][];
-      /** @description {gatherer: "hidden" | "shown"} */
-      hiding: {
-        [key: string]: string;
-      };
-      /** @description the reader's names for gatherers */
-      titles: {
-        [key: string]: string;
-      };
       /** @description {gatherer: {channel: when saved}} */
       saved: {
         [key: string]: {
           [key: string]: string;
         };
       };
-      folders: {
-        [key: string]: components["schemas"]["Folders"];
-      };
-      gatherer_folders: components["schemas"]["Folders"];
-      places: {
-        [key: string]: components["schemas"]["Place"];
-      };
-      tasks: {
-        [key: string]: components["schemas"]["Tasks"];
+      /** @description the list's tree (relationships/tree/nodes.ts's `listOf`): every folder, task, and group or the top with a place, title or hidden mark */
+      nodes: components["schemas"]["ListNode"][];
+      /** @description {item: the node it is under}: an actor by its channel, an app window as "app:<id>"; none, its group's top */
+      items: {
+        [key: string]: string;
       };
       /** @description {gatherer: {channel: last}}; None, never kept */
       seen: {
@@ -1959,6 +1951,23 @@ export interface components {
       errors: number;
       cost: number;
       unpriced: number;
+    };
+    /**
+     * ListNode
+     * @description A node of the list's tree: "folder:<n>", "task:<n>", "group:<name>", or "all", the list's top.
+     */
+    ListNode: {
+      id: string;
+      /** @enum {string} */
+      kind: "folder" | "task" | "group" | "all";
+      /** @description the node it is in; null, the list's top */
+      parent: string | null;
+      /** @description a folder's or task's name, a group's title ("": its own) */
+      name: string;
+      /** @description "hidden" | "shown"; null, as its activity has it */
+      hidden: string | null;
+      /** @description when a folder was closed, as an ISO time; null, open */
+      closed: string | null;
     };
     /**
      * MenuListed

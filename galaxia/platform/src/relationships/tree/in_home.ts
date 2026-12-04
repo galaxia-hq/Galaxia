@@ -2,9 +2,7 @@
 // the page and the apps both read -- overview/'s, step 15.4): the agent layer's home with the list's folders folded in,
 // as the home had them when the agent layer kept them --
 //
-//     folders            every group's folders and what is filed in them (in_groups.ts's `stored`)
-//     gatherer_folders   the folders of groups (of_groups.ts's `stored`)
-//     places             each group placed in another's folder (in_groups.ts's `places`)
+//     nodes, items       the list's tree: its folders, groups, tasks and where each item is (nodes.ts's `listOf`)
 //     over               on each coordinator agent, and on its session, the node it is over (CoordinatorOver's
 //                        `overs`; none: its group's) -- every session's own `over`, null but a coordinator agent's
 //     changed            a group's: the later of the agent layer's and of when its folders, or what is filed in them,
@@ -12,6 +10,7 @@
 import type { CoordinatorOver } from "../titles.ts";
 import type { InGroups } from "./group_folders.ts";
 import type { Kept } from "./storage.ts";
+import { listOf } from "./nodes.ts";
 import type { OfGroups } from "./folders_of_groups.ts";
 
 type Row = Record<string, unknown>;
@@ -43,12 +42,6 @@ export function join(home: Row, o: { kept: Kept; inGroups: InGroups; ofGroups: O
       if (changed.has(name)) g = { ...g, changed: Math.max(Number(g.changed || 0), changed.get(name) as number) };
       groups.push(g); // (a group with nothing of the list's: as it was)
     }
-    return {
-      ...home,
-      gatherers: groups,
-      folders: o.inGroups.stored(),
-      gatherer_folders: o.ofGroups.stored(),
-      places: o.inGroups.places(),
-    };
+    return { ...home, gatherers: groups, ...listOf(o.kept.nodes.read()) };
   });
 }

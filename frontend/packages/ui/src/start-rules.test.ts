@@ -1,5 +1,6 @@
 // What starts where (start-rules.ts): a new actor's directory, the folders a box offers, what a start button names, the
 // apps that open with an agent of their own, the harnesses that start one here; the places things start in.
+import { listFrom, listViews } from "./home/list";
 import { describe, expect, it } from "vitest";
 import {
   byLabel,
@@ -89,17 +90,19 @@ function home(over: Partial<StartHome> = {}): StartHome {
       { name: "side", last: 9, agents: [actor("c", "/h/side", 9)] },
       { name: "self:d", alone: true, last: 1, agents: [actor("d", "/h/d", 1)] },
     ],
-    folders: {
-      demo: {
-        folders: [
-          { id: 7, parent: null, name: "fixes" },
-          { id: 8, parent: 7, name: "Deep" },
-          { id: 9, parent: null, name: "old", closed: "2026-01-01T00:00:00Z" },
-        ],
-        filed: { b: 7 },
+    ...listFrom({
+      folders: {
+        demo: {
+          folders: [
+            { id: 7, parent: null, name: "fixes" },
+            { id: 8, parent: 7, name: "Deep" },
+            { id: 9, parent: null, name: "old", closed: "2026-01-01T00:00:00Z" },
+          ],
+          filed: { b: 7 },
+        },
       },
-    },
-    titles: { side: "Side work" },
+      titles: { side: "Side work" },
+    }),
     merged: true,
     cwd: "/h",
     home_dir: "/h",
@@ -154,9 +157,9 @@ describe("places", () => {
   });
   it("a closed folder is shown closed until an actor in it is used after it was closed", () => {
     const h = home();
-    const old = h.folders!.demo.folders[2];
+    const old = listViews(h).folders.demo.folders[2];
     expect(folderClosed(h, h.gatherers[0], old)).toBe(true);
-    h.folders!.demo.filed.a = 9; // a, last active before it was closed
+    h.items = { ...h.items, a: "folder:9" }; // a, last active before it was closed
     expect(folderClosed(h, h.gatherers[0], old)).toBe(true);
     h.gatherers[0].agents[0].last = Date.parse("2026-02-01T00:00:00Z") / 1000;
     expect(folderClosed(h, h.gatherers[0], old)).toBe(false);
@@ -177,7 +180,7 @@ describe("places", () => {
     });
     h.gatherers[0].agents.push(started("e", "2026-03-01T00:00:00Z"));
     h.gatherers[1].agents.push(started("f", "2026-03-02T00:00:00Z", { role: "coordinator" }));
-    h.folders!.demo.filed.e = 7;
+    h.items = { ...h.items, e: "folder:7" };
     expect(latestStart(h)).toEqual({ place: { g: "demo", folder: 7 }, harness: "claude", channel: "e" });
     h.gatherers[2].agents.push(started("g", "2026-03-03T00:00:00Z"));
     expect(latestStart(h)).toEqual({ place: { alone: true }, harness: "claude", channel: "g" });

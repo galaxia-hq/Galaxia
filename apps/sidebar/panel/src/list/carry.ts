@@ -11,6 +11,7 @@
 // gives it up. And what the page drags onto the Sidebar -- an actor's pane by its
 // head, a screen tab -- given it where it is let go (its drop handler, ui.onDrop): played over the frame the same way,
 // as the list's own drag of those items, so a folder's line or a gatherer's row takes it as it takes a row.
+import { listViews } from "@galaxia/ui/home/list";
 import { parse as parseKey } from "@galaxia/ui/home/keys";
 import { galaxia } from "../frame/features";
 import { carriedIn, draggedWith, endDrag, listDrag } from "./drag";
@@ -186,7 +187,7 @@ function dropped(item: Record<string, unknown>, x: number, y: number): boolean {
       const g = named(k.group);
       if (!g || !k.id) continue;
       const n = /^t(\d+)$/.exec(k.id);
-      const t = (home.tasks || {})[g.name];
+      const t = listViews(home).tasks[g.name];
       const items = !n ? [k.id] : t ? Object.keys(t.tasked).filter((c) => t.tasked[c] === Number(n[1])) : [];
       by.set(g.name, [...(by.get(g.name) || []), ...items]);
     }

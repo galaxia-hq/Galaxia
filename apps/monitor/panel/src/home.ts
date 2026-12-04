@@ -7,7 +7,7 @@ import type { Home } from "./types";
 /** The home's fields the Monitor reads (home.watch's `topics`): the groups and their actors; the reader's choices of
  * them -- hidden, named, saved, filed in folders --; what the reader has seen (an actor's Finished); the harnesses'
  * names and marks. */
-export const TOPICS = ["gatherers", "hiding", "titles", "saved", "folders", "seen", "harness_info"];
+export const TOPICS = ["gatherers", "saved", "nodes", "items", "seen", "harness_info"];
 
 /** The home followed: fn(home) with each one made -> what stops it. */
 export function followHome(galaxia: Watching, fn: (home: Home) => void): () => void {

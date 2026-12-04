@@ -1,5 +1,6 @@
 // The Monitor's view-model and the list's rules it reads: a column for each group of the list with actors, in the
 // Monitor's order, Saved's cards under their folders, the actor shown and those open marked, a card's signature.
+import { listFrom } from "@galaxia/ui/home/list";
 import { describe, expect, it } from "vitest";
 import { buildMonitor } from "./model";
 import { seenOf, statusOf } from "./rules";
@@ -51,7 +52,7 @@ describe("the view-model", () => {
   it("leaves a hidden group out, names each card's group where there are several", () => {
     const home = homeOf(
       [gatherer("g", [actor("g", "a")]), gatherer("h", [actor("h", "b")]), gatherer("x", [actor("x", "c")])],
-      { hiding: { x: "hidden" }, titles: { h: "Home" } },
+      listFrom({ hiding: { x: "hidden" }, titles: { h: "Home" } }),
     );
     const m = buildMonitor(ctxOf(home), none, mv);
     expect(m.head).toBe("2 actors in 2 groups");
@@ -67,7 +68,7 @@ describe("the view-model", () => {
       b = actor("g", "b", { status: "closed" });
     const home = homeOf([gatherer("g", [a, b])], {
       saved: { g: { a: "t", b: "t" } },
-      folders: { g: { folders: [{ id: 1, name: "Parser", parent: null }], filed: { a: 1 } } },
+      ...listFrom({ folders: { g: { folders: [{ id: 1, name: "Parser", parent: null }], filed: { a: 1 } } } }),
     });
     const col = buildMonitor(ctxOf(home), none, mv).columns.find((c) => c.name === "Saved")!;
     expect(col.count).toBe("2 of 2");

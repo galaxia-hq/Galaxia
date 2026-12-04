@@ -4,13 +4,14 @@
 // with its instance (POST /api/apps/rename), which its panel's head shows too and is named in by a double-click
 // (features/apps/naming.ts).
 import type { Page } from "@playwright/test";
+import { listViews } from "@galaxia/ui/home/list";
 import { expect, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { cardOf, taskHome, taskRow } from "./task-home";
 import { popupPage, side } from "./sidebar";
 
 const tasksNamed = async (page: Page) =>
-  ((await (await page.request.get("/api/home")).json()).tasks[GATHERER].tasks as { name: string }[]).map((t) => t.name);
+  listViews(await (await page.request.get("/api/home")).json()).tasks[GATHERER].tasks.map((t) => t.name);
 
 test("a task named from its row and from its card; nothing typed: named by what is in it again", async ({ page }) => {
   await taskHome(page, true);

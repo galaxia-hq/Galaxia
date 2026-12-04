@@ -13,11 +13,13 @@ import * as FE from "./folder-edits";
 import { L, S, snap } from "./link";
 import { CTX, collapsed, COLLAPSED_KEY, renderAgents, titleOf } from "./list";
 import { folderKey } from "./model";
-import { homeSince, homesTaken } from "./seen";
+import { homeSince, homesTaken, takeTree } from "./seen";
+import { withGroupTree } from "@galaxia/ui/home/list";
 import { savedAs } from "./status";
 import { actorOf } from "./tasks";
 import * as LT from "./tree";
 import type { Actor, Folder, Gatherer, Tree } from "./types";
+import type { PageHome } from "./link";
 
 export const FOLDER_CHARS = FE.FOLDER_CHARS;
 export const byName = LT.byName;
@@ -54,10 +56,12 @@ export function toggleFolder(gname: string, id: number): void {
 // A name for a new folder in `parent` none beside it has: `base`, else `base 2`, ...
 export const freeName = (gname: string, parent: number | null, base: string): string =>
   FE.freeName(kidFolders(gname, parent), base);
-/** A folder change's answer: the tree (or the gatherers' tree) as kept, and what it made, closed or left open. */
+/** A folder change's answer: the list's tree as kept (`nodes`, `items`, when it was read), and what it made, closed or
+ * left open. */
 export interface FolderAnswer {
-  folders?: Record<string, Tree>;
-  gatherer_folders?: Tree;
+  nodes?: PageHome["nodes"];
+  items?: PageHome["items"];
+  now?: number;
   made?: number;
   saved?: Record<string, Record<string, string>>;
   left?: { why: string }[];
@@ -111,28 +115,17 @@ export async function folderPost(
 ): Promise<FolderAnswer | null> {
   const home = S().home!;
   const gf = gname === GF,
-    field = gf ? "gatherer_folders" : "folders",
-    before = home[field];
-  if (change) {
-    if (gf) {
-      const tree = structuredClone(treeOf(GF));
-      change(tree);
-      home.gatherer_folders = tree;
-    } else {
-      const all = structuredClone(home.folders || {});
-      change((all[gname] = all[gname] || { folders: [], filed: {} }));
-      home.folders = all;
-    }
-  }
+    before = { nodes: home.nodes, items: home.items };
+  if (change) Object.assign(home, withGroupTree(home, gf ? null : gname, change)); // the list's tree, as it will be
   renderAgents();
   if (snap()) return null; // a snapshot has no server: this page only
   const asked = homesTaken;
   try {
     const got = as<FolderAnswer>(await folderCall(gf ? null : gname, body));
-    if (!homeSince(asked)) (S().home as unknown as Record<string, unknown>)[field] = got[field];
+    if (!homeSince(asked)) takeTree(got);
     return got;
   } catch (err) {
-    if (!homeSince(asked)) (S().home as unknown as Record<string, unknown>)[field] = before;
+    if (!homeSince(asked)) Object.assign(S().home!, before);
     L.data.setLive(`Not done: ${(err as Error).message}`);
     return null;
   } finally {

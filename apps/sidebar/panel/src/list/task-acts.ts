@@ -15,22 +15,19 @@ import { fileItems, folderOf, folderPost } from "./folders";
 import type { AddItem, AnyEvent } from "./host";
 import { L, S, inPane, snap } from "./link";
 import { CTX, renderAgents, setSaved } from "./list";
-import { newerTasks } from "./seen";
+import { takeTree } from "./seen";
 import { isCoordinator, savedAs } from "./status";
 import * as LK from "./tasks";
 import { appFolder } from "./tree";
-import type { Actor, AppItem, Gatherer, Tasks } from "./types";
+import type { Actor, AppItem, Gatherer } from "./types";
 
 export const APP_ITEM = "app:";
 export const appItem = (id: string): string => `${APP_ITEM}${id}`;
 export const isAppItem = (k: string | null | undefined): boolean => String(k || "").startsWith(APP_ITEM);
 const named = (gname: string): Gatherer | null => S().home!.gatherers.find((x) => x.name === gname) || null;
 const taskKeyOf = (gname: string, id: number) => `${gname}\u0000t${id}`;
-// a change's answer ({tasks, now}): its tasks taken, those of every gatherer (seen.ts's newerTasks)
-export const takeTasks = (got: unknown): void => {
-  const g = got as { tasks?: Record<string, Tasks>; now?: number };
-  S().home!.tasks = newerTasks(S().home!.tasks, g.tasks, g.now);
-};
+// a change's answer ({nodes, items, now}): the list's tree taken, its tasks among it (seen.ts's takeTree)
+export const takeTasks = (got: unknown): void => void takeTree(got);
 
 export async function closeSession(a: Actor): Promise<void> {
   try {

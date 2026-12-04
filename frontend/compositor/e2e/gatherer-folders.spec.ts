@@ -3,6 +3,7 @@
 // view), renamed and deleted -- no counts, no start buttons on their lines but the coordinator agent's (the home's one
 // log's, as a merged home's before step 21), no actor dropped in one; and
 // in the rail, the same folders, folded and opened there.
+import { listViews } from "./list-tree";
 import type { Page } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
@@ -13,7 +14,7 @@ oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 type Tree = { folders: { id: number; parent: number | null; name: string }[]; filed: Record<string, number> };
 const gfTree = async (page: Page) =>
-  ((await (await page.request.get("/api/home")).json()).gatherer_folders || { folders: [], filed: {} }) as Tree;
+  listViews(await (await page.request.get("/api/home")).json()).gatherer_folders as Tree;
 const gfPost = (page: Page, data: Record<string, unknown>) => page.request.post("/api/gatherer-folders", { data });
 /** No folders of gatherers: every gatherer at the list's top, as at first. */
 async function noGathererFolders(page: Page) {

@@ -114,15 +114,15 @@ function watch(home: Overview, c: CallContext, a: Row): Streamed {
   return new Streamed(items(), () => held.forEach((w) => w.wake()));
 }
 
-/** The apps found, those broken, and -- `group` named -- its open instances, the agents attached to each, its tasks
- * and when they were read (GET /api/apps: apps/' list, each app's on_task as the user chose it). */
+/** The apps found, those broken, and -- `group` named -- its open instances, the agents attached to each, the list's
+ * tree (its tasks among it: `nodes`, `items`) and when it was read (GET /api/apps: apps/' list, each app's on_task as
+ * the user chose it). */
 async function appsList(home: Overview, a: Row): Promise<Row> {
   const group = textOf(a.group);
   const got = await home.parts.listed(group || null);
   if (!group) return got;
-  const now = home.parts.now(); // (taken before the tasks are read: no later than they are)
-  const tasks = home.parts.places.tasks()[group] ?? { tasks: [], tasked: {} };
-  return { ...got, tasks, now };
+  const now = home.parts.now(); // (taken before the tree is read: no later than it is)
+  return { ...got, ...home.parts.places.listTree(), now };
 }
 
 /** The calls overview/ answers, for the gate. */

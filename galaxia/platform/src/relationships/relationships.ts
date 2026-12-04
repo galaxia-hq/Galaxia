@@ -36,6 +36,7 @@ import { Coordinators } from "./coordinators.ts";
 import { Groups } from "./groups.ts";
 import { join } from "./tree/in_home.ts";
 import { TreeCalls } from "./tree/calls.ts";
+import { listOf, type ListTree } from "./tree/nodes.ts";
 import { InGroups } from "./tree/group_folders.ts";
 import { Kept } from "./tree/storage.ts";
 import { Manage } from "./commands/groups.ts";
@@ -157,16 +158,7 @@ export class Relationships implements Offered {
       hide: (body) => this.marks.hide(body),
       tasks: this.tasksKept,
       nodes: () => this.kept.nodes.read(),
-      tree: async () =>
-        this.kept.oneRead(() => ({
-          folders: this.inGroups.stored(),
-          gatherer_folders: this.ofGroups.stored(),
-          places: this.inGroups.places(),
-          tasks: this.tasksKept.stored(),
-          titles: this.titlesKept.stored(),
-          hiding: this.marks.hidden.stored(),
-          now: this.now(),
-        })),
+      tree: async () => ({ ...this.listTree(), now: this.now() }),
     });
     this.actors = new ActorCalls({
       agents: this.agents,
@@ -231,6 +223,11 @@ export class Relationships implements Offered {
   }
 
   // -- what it offers the other parts
+
+  /** The list's tree as the home gives it: {nodes, items} (tree/nodes.ts's `listOf`). */
+  listTree(): ListTree {
+    return listOf(this.kept.nodes.read());
+  }
 
   join(home: Row): Row {
     return join(home, { kept: this.kept, inGroups: this.inGroups, ofGroups: this.ofGroups, over: this.over });

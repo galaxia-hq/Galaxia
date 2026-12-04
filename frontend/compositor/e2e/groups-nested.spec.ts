@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 import { expect, homeRouted, homeStill, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
+import { appsTreeAs, listFrom, withViews, type ListViews } from "./list-tree";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question, type Asked } from "./manage";
 import { drag, side } from "./sidebar";
 
@@ -22,12 +23,24 @@ type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
 // The home on its one database: demo, with a folder Work holding its Claude actor; lab, of one actor; an actor on its
-// own. `places`: where lab and the actor on its own are placed, as the server says.
+// own. `places`: where lab and the actor on its own are placed, as the server says. Its tree so in the home and in each
+// group's apps' list.
 async function home(page: Page, places: Record<string, { in: string; folder: number | null }>) {
+  let claudeActor = ""; // (demo's Claude actor's channel, as the home lists it)
+  const tree = (had: ListViews): Partial<ListViews> => ({
+    folders: {
+      ...had.folders,
+      [GATHERER]: {
+        folders: [{ id: WORK, parent: null, name: "Work", closed: null }],
+        filed: { [claudeActor]: WORK },
+      },
+    },
+    places,
+  });
   await groupsHome(page, (home) => {
     const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
     const codex = demo.agents.find((a) => a.harness === "codex")!;
-    const claude = demo.agents.find((a) => a.harness !== "codex")!;
+    claudeActor = demo.agents.find((a) => a.harness !== "codex")!.channel;
     const one = (channel: string, said: string) => ({
       ...codex,
       channel,
@@ -38,17 +51,11 @@ async function home(page: Page, places: Record<string, { in: string; folder: num
     });
     home.gatherers.push({ ...demo, name: LAB, agents: [one("1ab00000-0000-4000-8000-0000000000a1", LAB_ACTOR)] });
     home.gatherers.push({ ...demo, name: ALONE, alone: true, agents: [one(ALONE.slice(5), ALONE_ACTOR)] });
-    home.folders = {
-      ...home.folders,
-      [GATHERER]: {
-        folders: [{ id: WORK, parent: null, name: "Work", closed: null }],
-        filed: { [claude.channel]: WORK },
-      },
-    };
-    home.places = places;
+    withViews(home, tree);
     home.merged = true;
     return home;
   });
+  await appsTreeAs(page, tree);
 }
 
 const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
@@ -101,8 +108,6 @@ test("a group dropped on another's folder in the list merges at once: it takes t
   await home(page, {});
   const asked = await answering(page, () => ({
     merged: { group: GATHERER, folder: 60, name: LAB, actors: [], apps: [], joined: {}, from: LAB },
-    folders: {},
-    tasks: {},
   }));
   await open(page);
   await drag(page, groupRow(page, LAB), workLine(page));
@@ -165,8 +170,6 @@ test("Manage groups: a group inside a folder back in the group around it", async
       ? { from: LAB, to: GATHERER, into: WORK, folder: LAB, actors: 1, before: {}, apps: [] }
       : {
           merged: { group: GATHERER, folder: 60, name: LAB, actors: [], apps: [], joined: {}, from: LAB },
-          folders: {},
-          tasks: {},
         },
   );
   await open(page);
@@ -190,8 +193,6 @@ test("Manage groups: an actor on its own, staying in its folder, and back in its
       : {
           alone: { group: "x", actors: [], apps: [] },
           moved: { actors: [], apps: [], joined: {} },
-          folders: {},
-          tasks: {},
         },
   );
   await open(page);
@@ -304,8 +305,8 @@ test("Manage groups opens from the settings panel, and makes folders: at the top
   await home(page, {});
   const asked = await groupsCalls(page, (c) =>
     c.kind === "group"
-      ? { made: `group:${String(c.name)}`, titles: { [String(c.name)]: String(c.name) } }
-      : { made: "folder:90", folders: {} },
+      ? { made: `group:${String(c.name)}`, ...listFrom({ titles: { [String(c.name)]: String(c.name) } }) }
+      : { made: "folder:90" },
   );
   await open(page);
   await expect(side(page).locator("#agents .aside-head .manage-groups")).toHaveCount(0); // not in the list's head

@@ -1,16 +1,17 @@
 // The test home's folders as the server keeps them (folders.py, POST /api/folders), for the folder tests (folders.spec.ts,
 // rail-move.spec.ts): read, made, and all taken away again after a test.
 import type { Page } from "@playwright/test";
+import { listViews, type ListHome } from "@galaxia/ui/home/list";
 import { GATHERER } from "./home";
 
-type Tree = { folders: { id: number; parent: number | null; name: string }[]; filed: Record<string, number> };
-type Home = {
+type Home = ListHome & {
   gatherers: { name: string; agents: { harness?: string; channel: string }[] }[];
   saved?: Record<string, Record<string, string>>;
-  folders?: Record<string, Tree>;
 };
 export const homeOf = async (page: Page) => (await (await page.request.get("/api/home")).json()) as Home;
-export const treeOf = async (page: Page) => (await homeOf(page)).folders?.[GATHERER] || { folders: [], filed: {} };
+/** The test gatherer's folders and what is filed in them, read from the home's tree (its `nodes` and `items`). */
+export const treeOf = async (page: Page) =>
+  listViews(await homeOf(page)).folders[GATHERER] || { folders: [], filed: {} };
 /** The id of a folder made in `parent` (null: the gatherer's top). */
 export const newFolder = async (page: Page, name: string, parent: number | null = null) =>
   (await (await page.request.post("/api/folders", { data: { gatherer: GATHERER, do: "new", name, parent } })).json())

@@ -51,9 +51,9 @@ export type HomeJson = {
   gatherers: { name: string; agents: Agent[]; [k: string]: unknown }[];
   now: number;
   merged?: boolean;
-  folders?: Record<string, unknown>;
-  titles?: Record<string, string>;
-  places?: Record<string, unknown>;
+  /** the list's tree: its folders, groups and tasks (@galaxia/ui/home/list), and where each item is */
+  nodes?: Record<string, unknown>[];
+  items?: Record<string, string>;
   instances?: Record<string, unknown>;
   [k: string]: unknown;
 };

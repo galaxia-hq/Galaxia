@@ -26,7 +26,11 @@ export async function openApp(page: Page, label: string, name: string) {
   await row.locator("button.new-actor").click();
   await sidebarMenu(page)
     .getByRole("menuitem")
-    .filter({ has: sidebarPopupPage(page).locator(".nm", { hasText: new RegExp(`^${label}$`) }) })
+    .filter({
+      has: sidebarPopupPage(page).locator(".nm", {
+        hasText: new RegExp(`^${label}$`),
+      }),
+    })
     .click();
   const pane = page.locator(`#top-row > .app-pane[data-app=${name}]`);
   await expect(pane).toHaveCount(1);

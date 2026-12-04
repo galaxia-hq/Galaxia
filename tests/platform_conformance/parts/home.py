@@ -64,12 +64,12 @@ def scenario_apps_listed_and_every_actor(s):
 #: The home's records by kind (sync/records.py's HOME): the field each kind is held in, how each is keyed (None: a map's
 #: keys), and the kinds it holds -- for `_applied`, the page's way of making a patch's home (home-patch.ts).
 _KINDS = {"gatherers": ("name", {"agents": ("channel", {}), "apps": (None, {"notices": ("id", {})})}),
-          "folders": (None, {"folders": ("id", {})}), "tasks": (None, {"tasks": ("id", {})}), "saved": (None, {}),
+          "saved": (None, {}), "nodes": ("id", {}), "items": (None, {}),
           "seen": (None, {}), "harness_info": (None, {}), "app_groups": (None, {}), "instances": (None, {}),
           "app_requests": ("id", {})}
 _PATHS = {"home": [], "group": ["gatherers"], "agent": ["gatherers", "agents"], "app": ["gatherers", "apps"],
-          "notice": ["gatherers", "apps", "notices"], "folders": ["folders"], "folder": ["folders", "folders"],
-          "tasks": ["tasks"], "task": ["tasks", "tasks"], "saved": ["saved"], "seen": ["seen"],
+          "notice": ["gatherers", "apps", "notices"], "node": ["nodes"], "item": ["items"], "saved": ["saved"],
+          "seen": ["seen"],
           "harness": ["harness_info"], "app_group": ["app_groups"], "instance": ["instances"],
           "app_request": ["app_requests"]}
 
@@ -158,17 +158,17 @@ def scenario_home_watch_by_topics(s):
     theirs its changes alone (sync/topics.py's changes_of). home.read {topics}: those fields; a string's characters,
     an object's keys, as Python iterated them; topics refused (no name, not text, not a list)."""
     page = s.system()
-    got = page.call("home.watch", {"topics": ["titles", "hiding"]})
+    got = page.call("home.watch", {"topics": ["nodes", "items"]})
     first = page.item(got["stream"])
-    s.saw("its first item", {"keys": sorted(first["home"]), "titles": first["home"].get("titles"),
-                             "hiding": first["home"].get("hiding")})
+    s.saw("its first item", {"keys": sorted(first["home"]), "nodes": first["home"].get("nodes"),
+                             "items": first["home"].get("items")})
     other = s.system()
     other.value("agents.save", {"group": "g", "channel": "c1", "saved": True})     # not followed: nothing sent
     other.value("tree.rename", {"node": "group:g", "name": "Shelf"})                  # followed
     item = page.item(got["stream"])
     s.saw("then", {"base is the first": item["base"] == first["v"], "changes": _without_now(item["changes"])})
     page.panel.say({"cancel": got["stream"]})
-    for topics in (["titles"], ["nope"], "titles", {"hiding": 1}):
+    for topics in (["nodes"], ["nope"], "nodes", {"items": 1}):
         s.page("home.read", {"topics": topics}, label=f"home.read {topics!r}")
     for topics in ([""], [1], 5):
         s.page("home.read", {"topics": topics}, label=f"refused {topics!r}")
@@ -250,7 +250,7 @@ def _ordered(v):
 
 
 #: the home's fields keyed by groups' names (or holding objects so keyed)
-_KEYED = ("hiding", "titles", "saved", "folders", "gatherer_folders", "places", "tasks", "seen")
+_KEYED = ("saved", "nodes", "items", "seen")
 
 
 def _but_apps(listed):

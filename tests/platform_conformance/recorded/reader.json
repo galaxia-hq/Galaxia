@@ -152,17 +152,17 @@
    "tree.hide",
    {
     "value": {
-     "folders": {},
-     "gatherer_folders": {
-      "folders": [],
-      "filed": {}
-     },
-     "places": {},
-     "tasks": {},
-     "titles": {},
-     "hiding": {
-      "g": "hidden"
-     },
+     "nodes": [
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": null,
+       "name": "",
+       "hidden": "hidden",
+       "closed": null
+      }
+     ],
+     "items": {},
      "now": "<time>"
     }
    }
@@ -171,18 +171,25 @@
    "tree.hide",
    {
     "value": {
-     "folders": {},
-     "gatherer_folders": {
-      "folders": [],
-      "filed": {}
-     },
-     "places": {},
-     "tasks": {},
-     "titles": {},
-     "hiding": {
-      "g": "hidden",
-      "quiet": "shown"
-     },
+     "nodes": [
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": null,
+       "name": "",
+       "hidden": "hidden",
+       "closed": null
+      },
+      {
+       "id": "group:quiet",
+       "kind": "group",
+       "parent": null,
+       "name": "",
+       "hidden": "shown",
+       "closed": null
+      }
+     ],
+     "items": {},
      "now": "<time>"
     }
    }
@@ -191,17 +198,17 @@
    "tree.hide",
    {
     "value": {
-     "folders": {},
-     "gatherer_folders": {
-      "folders": [],
-      "filed": {}
-     },
-     "places": {},
-     "tasks": {},
-     "titles": {},
-     "hiding": {
-      "quiet": "shown"
-     },
+     "nodes": [
+      {
+       "id": "group:quiet",
+       "kind": "group",
+       "parent": null,
+       "name": "",
+       "hidden": "shown",
+       "closed": null
+      }
+     ],
+     "items": {},
      "now": "<time>"
     }
    }
@@ -221,10 +228,17 @@
    }
   ],
   [
-   "the home's hiding",
-   {
-    "quiet": "shown"
-   }
+   "the home's hidden marks",
+   [
+    {
+     "id": "group:quiet",
+     "kind": "group",
+     "parent": null,
+     "name": "",
+     "hidden": "shown",
+     "closed": null
+    }
+   ]
   ]
  ],
  "avatars": [

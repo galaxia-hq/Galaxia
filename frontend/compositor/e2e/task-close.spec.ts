@@ -3,6 +3,7 @@
 // from its row in the list, or its tile in the folded rail; in its card, each actor's and each app's own close (an app's
 // closing it for good: closeApp), and "take out" a mark of its own. An app on its own: closed from its card or its tile.
 import type { Page } from "@playwright/test";
+import { listViews } from "@galaxia/ui/home/list";
 import { expect, test } from "./test";
 import { GATHERER, open } from "./home";
 import { listCalls, PASS } from "./list-calls";
@@ -44,7 +45,7 @@ test("a task's bookmark saves every actor in it; its × closes them and puts its
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(notes).toHaveCount(1);
   const home = await (await page.request.get("/api/home")).json();
-  const channels: string[] = Object.keys(home.tasks[GATHERER].tasked).filter((k) => !k.startsWith("app:"));
+  const channels: string[] = Object.keys(listViews(home).tasks[GATHERER].tasked).filter((k) => !k.startsWith("app:"));
   expect(channels).toHaveLength(2);
   try {
     await page.mouse.move(0, 0);
@@ -98,7 +99,7 @@ test("in the folded rail, a task's tile has its row's bookmark and ×, left of i
   await addNotepad(page, taskRow(page));
   await expect(notepad(page)).toHaveCount(1);
   const home = await (await page.request.get("/api/home")).json();
-  const channels: string[] = Object.keys(home.tasks[GATHERER].tasked).filter((k) => !k.startsWith("app:"));
+  const channels: string[] = Object.keys(listViews(home).tasks[GATHERER].tasked).filter((k) => !k.startsWith("app:"));
   await side(page).locator("#agents .lb-fold").click();
   const tile = side(page).locator("#rail .r-task");
   await expect(tile).toHaveCount(1);

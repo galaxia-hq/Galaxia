@@ -335,6 +335,49 @@ export function markKey(s: Snapshot, id: string): string {
   return id;
 }
 
+/** A node as the home gives it (`listOf`). */
+export type ListNode = {
+  id: string;
+  kind: Kind;
+  parent: string | null;
+  name: string;
+  hidden: string | null;
+  closed: string | null;
+};
+/** The list's tree as the home gives it: `nodes` -- every folder (in a group, or of groups: none above it), task, and
+ * group or the top ("all") with a place, title or hidden mark; by kind, folders by name, whatever its case, tasks by
+ * number -- and `items`, {item: the node it is under} (an item with none: at its group's top), in the order put there. */
+export type ListTree = { nodes: ListNode[]; items: Record<string, string> };
+
+const KIND_ORDER: Record<Kind, number> = { all: 0, group: 1, folder: 2, task: 3 };
+
+/** The list's tree as the home gives it (ListTree), from `s`. */
+export function listOf(s: Snapshot): ListTree {
+  const shown = [...s.nodes.values()].filter(
+    (n) => (n.kind !== "group" && n.kind !== "all") || n.parent !== null || n.name !== "" || n.hidden !== null,
+  );
+  const byName = (n: NodeRow) => (n.kind === "folder" ? n.name.toLowerCase() : "");
+  shown.sort(
+    (a, b) =>
+      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+      (byName(a) < byName(b) ? -1 : byName(a) > byName(b) ? 1 : 0) ||
+      (a.name < b.name && a.kind === "folder" ? -1 : a.name > b.name && a.kind === "folder" ? 1 : 0) ||
+      (numberOf(a.id) ?? 0) - (numberOf(b.id) ?? 0) ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  const nodes = shown.map((n) => ({
+    id: n.id,
+    kind: n.kind,
+    parent: n.parent,
+    name: n.name,
+    hidden: n.hidden,
+    closed: n.closed,
+  }));
+  const items: Record<string, string> = {};
+  for (const i of s.items.values()) items[i.item] = i.node;
+  return { nodes, items };
+}
+
 /** The tree's tables declared (one a store: `nodesOf`), with what the agent layer's moves, merges and discards do to them (module doc), and the
  * step that carries the tables before them over (`migrate`). `now`: the held clock's seconds. */
 const declared = new WeakMap<Store, Nodes>();

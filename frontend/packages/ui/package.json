@@ -30,6 +30,7 @@
     "./home/testing": "./src/home/testing.ts",
     "./home/status": "./src/home/status.ts",
     "./home/tree": "./src/home/tree.ts",
+    "./home/list": "./src/home/list.ts",
     "./home/groups": "./src/home/groups.ts",
     "./home/tasks": "./src/home/tasks.ts",
     "./home/drags": "./src/home/drags.ts",

@@ -82,17 +82,17 @@
    "tree.rename",
    {
     "value": {
-     "folders": {},
-     "gatherer_folders": {
-      "folders": [],
-      "filed": {}
-     },
-     "places": {},
-     "tasks": {},
-     "titles": {
-      "g": "Lab"
-     },
-     "hiding": {},
+     "nodes": [
+      {
+       "id": "group:g",
+       "kind": "group",
+       "parent": null,
+       "name": "Lab",
+       "hidden": null,
+       "closed": null
+      }
+     ],
+     "items": {},
      "now": "<time>"
     }
    }

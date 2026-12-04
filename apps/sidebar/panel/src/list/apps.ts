@@ -5,7 +5,7 @@ import type { Apps, Instance } from "../core/api/types";
 import { as } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { renderAgents } from "./list";
-import { newerTasks } from "./seen";
+import { takeTree } from "./seen";
 import type { AppItem } from "./types";
 
 /** An instance of an app, as the host lists it. */
@@ -33,15 +33,9 @@ export function readApps(gname: string, now = false): Promise<void> {
       const got = as<Apps>(answer);
       const state = S();
       const is = JSON.stringify({ instances: got.instances || [], attached: got.attached || {} });
-      const had = JSON.stringify(state.home!.tasks || {});
-      if (got.tasks)
-        state.home!.tasks = newerTasks(
-          state.home!.tasks,
-          got.tasks.tasks && got.tasks.tasks.length ? { [gname]: got.tasks } : {},
-          got.now,
-          gname,
-        );
-      const moved = had !== JSON.stringify(state.home!.tasks || {});
+      const had = JSON.stringify([state.home!.nodes || [], state.home!.items || {}]);
+      takeTree(got); // the list's tree as it was read with the apps, unless the page's is newer
+      const moved = had !== JSON.stringify([state.home!.nodes || [], state.home!.items || {}]);
       if (!moved && JSON.stringify(appsKnown.get(gname) || null) === is) return;
       appsKnown.set(gname, JSON.parse(is) as Known);
       appsFollowHome(state.home!); // read before a move the home has since: where the home has it

@@ -19,6 +19,7 @@ import {
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
 import { listAppsAs } from "./list-calls";
+import { withViews } from "./list-tree";
 import { panelRouted } from "./panel-as";
 
 const KEY = "0123456789abcdef";
@@ -49,14 +50,14 @@ async function host(
     seen.channel = home.gatherers
       .find((g: { name: string }) => g.name === GATHERER)
       .agents.find((a: { harness: string }) => a.harness === "claude").channel;
-    if (attached()) home.tasks = { ...(home.tasks || {}), [GATHERER]: task() };
+    if (attached()) withViews(home, (had) => ({ tasks: { ...had.tasks, [GATHERER]: task() } }));
     return home;
   });
   await appsListedAs(page, (got, group) => {
     if (group !== undefined && attached()) {
       got.instances.push(SCRIBE);
       got.attached[KEY] = [seen.channel];
-      got.tasks = task();
+      withViews(got, (had) => ({ tasks: { ...had.tasks, [GATHERER]: task() } })); // (and in the list's tree it carries)
     }
     return got;
   });

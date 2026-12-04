@@ -12,6 +12,7 @@
 // folderPost, makeFolder, startFolderEdit, ... -- and GFS where a gatherer is asked for. Each open till the reader
 // folds it (gfFolded, kept in this browser); folded, nothing of it is in view, not even an actor open in a pane. The
 // rail shows them so too, to fold and open only.
+import { listViews, type ListNode } from "@galaxia/ui/home/list";
 import type { MouseEvent } from "react";
 import * as prefs from "../page/prefs";
 import { GFS } from "./Boxes";
@@ -90,12 +91,12 @@ async function makeGroup(text: string, parent: number | null) {
   gfMaking = { text, parent };
   renderAgents();
   try {
-    const got = as<{ made: string; titles: Record<string, string> }>(
+    const got = as<{ made: string; nodes: ListNode[] }>(
       await sys().tree.make(text, given({ kind: "group", parent: parent === null ? undefined : `folder:${parent}` })),
     );
     const made = got.made.slice("group:".length);
     await L.data.loadHome();
-    L.data.setLive(`Made the group ${got.titles[made] || made}`);
+    L.data.setLive(`Made the group ${listViews({ nodes: got.nodes }).titles[made] || made}`);
   } catch (err) {
     L.data.setLive(`Not made: ${(err as Error).message}`);
   } finally {

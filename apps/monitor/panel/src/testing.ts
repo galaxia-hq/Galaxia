@@ -20,10 +20,9 @@ export const gatherer = (name: string, agents: Actor[], more: Partial<Gatherer> 
 export const homeOf = (gatherers: Gatherer[], more: Partial<Home> = {}): Home => ({
   now: 2000,
   gatherers,
-  hiding: {},
-  titles: {},
   saved: {},
-  folders: {},
+  nodes: [],
+  items: {},
   seen: {},
   harness_info: { claude: harnessInfoOf({ label: "Claude Code", mark: null }) },
   ...more,

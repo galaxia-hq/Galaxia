@@ -1,6 +1,7 @@
 // Groups: Manage groups' rows (model/rows.ts), the words a move says first (model/words.ts), and Manage groups drawn
 // -- its switches asking first, each change made through Galaxia's calls and followed by the page, a new folder named
 // in place, Esc closing the box being named or the question on top before the panel.
+import { listFrom, withTitle } from "@galaxia/ui/home/list";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CTX } from "./ctx";
@@ -20,8 +21,10 @@ const demo = gatherer("demo", [
 ]);
 const HOME = homeOf({
   gatherers: [demo, lab],
-  folders: { demo: { folders: [{ id: 5, parent: null, name: "Work" }], filed: { d1: 5 } } },
-  places: { lab: { in: "demo", folder: 5 } },
+  ...listFrom({
+    folders: { demo: { folders: [{ id: 5, parent: null, name: "Work" }], filed: { d1: 5 } } },
+    places: { lab: { in: "demo", folder: 5 } },
+  }),
 });
 const view = { folded: new Set<string>(), naming: null, inTask: () => false };
 
@@ -58,7 +61,10 @@ describe("Manage groups' rows", () => {
 describe("what a move between groups says first", () => {
   const a1 = actor("a1", { name: { text: "Parser", by: "user" } }),
     a2 = actor("a2", { name: { text: "Lexer", by: "user" }, status: "running", running: true });
-  const home = homeOf({ gatherers: [gatherer("g", [a1, a2]), gatherer("lab", [actor("b1")])], titles: { lab: "Lab" } });
+  const home = homeOf({
+    gatherers: [gatherer("g", [a1, a2]), gatherer("lab", [actor("b1")])],
+    ...listFrom({ titles: { lab: "Lab" } }),
+  });
   const w = (): W.Words => ({ ctx: CTX, label: (x) => (x === "browser" ? "Browser" : x) });
   it("who moves where, how many others each group has, who rebuilds, the apps going with them", () => {
     playHost(home);
@@ -97,7 +103,7 @@ describe("Manage groups", () => {
       ["Own group", "mg-opt"],
     ]);
     expect(row("lab").className).toBe("mg-row group defines");
-    act(() => p.setHome({ ...HOME, titles: { lab: "The lab" } }));
+    act(() => p.setHome({ ...HOME, ...withTitle(HOME, "lab", "The lab") }));
     expect(row("The lab")).toBeTruthy();
   });
 
@@ -182,7 +188,12 @@ describe("Manage groups", () => {
   });
 
   it("refuses a folder's name one beside it has, saying why, and makes a group at the top", async () => {
-    const p = playHost(HOME, { "tree.make": { made: "group:Ideas", titles: { Ideas: "Ideas" } } });
+    const p = playHost(HOME, {
+      "tree.make": {
+        made: "group:Ideas",
+        nodes: [{ id: "group:Ideas", kind: "group", parent: null, name: "", hidden: null, closed: null }],
+      },
+    });
     render(<Groups />);
     act(() => openGroups());
     fireEvent.click(row("demo").querySelector(".mg-add")!);

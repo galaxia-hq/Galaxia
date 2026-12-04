@@ -4,7 +4,7 @@
 // the layout knows of a group's apps -- a task's panels, a tab's, an app's place -- it reads here. (The Sidebar reads
 // its own, apps.list of a group, in its frame.)
 import type { Apps, Instance } from "../../core/model/types";
-import { appsKnown, appsRead, newerTasks, type Known } from "../../core/model/home-read";
+import { appsKnown, appsRead, newerTree, type Known } from "../../core/model/home-read";
 import type { PageHome } from "../../core/page/types";
 import { renderAgents, snap, state } from "./common";
 import type { AppItem } from "./types";
@@ -28,15 +28,9 @@ export function readApps(gname: string, now = false): Promise<void> {
       if (!answer || !state.home) return;
       const got = answer as Apps;
       const is = JSON.stringify({ instances: got.instances || [], attached: got.attached || {} });
-      const had = JSON.stringify(state.home.tasks || {});
-      if (got.tasks)
-        state.home.tasks = newerTasks(
-          state.home.tasks,
-          got.tasks.tasks && got.tasks.tasks.length ? { [gname]: got.tasks } : {},
-          got.now,
-          gname,
-        );
-      const moved = had !== JSON.stringify(state.home.tasks || {});
+      const had = JSON.stringify([state.home.nodes || [], state.home.items || {}]);
+      if (newerTree(got)) Object.assign(state.home, { nodes: got.nodes, items: got.items || {} }); // read with the apps
+      const moved = had !== JSON.stringify([state.home.nodes || [], state.home.items || {}]);
       if (!moved && JSON.stringify(appsKnown.get(gname) || null) === is) return;
       appsKnown.set(gname, JSON.parse(is) as Known);
       appsFollowHome(state.home as unknown as PageHome); // read before a move the home has since: where the home has it

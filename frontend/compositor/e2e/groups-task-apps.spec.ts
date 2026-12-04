@@ -17,6 +17,7 @@ import {
 } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
+import { withViews } from "./list-tree";
 import { panelRouted } from "./panel-as";
 import { drag, side } from "./sidebar";
 
@@ -47,7 +48,7 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
     }
     home.gatherers.push(lab);
     home.merged = true;
-    home.tasks = { [state.moved ? LAB : GATHERER]: task() };
+    withViews(home, { tasks: { [state.moved ? LAB : GATHERER]: task() } });
     home.app_groups = { n1: state.moved ? LAB : GATHERER };
     return home;
   });
@@ -58,8 +59,7 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
     const at = state.moved ? LAB : GATHERER;
     got.instances = g === at ? [{ id: "n1", app: "notepad", gatherer: at, folder: null, title: APP, data: {} }] : [];
     got.attached = g === at ? { n1: [state.claude] } : {};
-    got.tasks = g === at ? task() : { tasks: [], tasked: {} };
-    return got;
+    return g === null ? got : withViews(got, { tasks: { [at]: task() } }); // (a group's: with the list's tree)
   };
   // as the page reads them (apps.list, of a group or of none, on its own connection) ...
   const slow = (call: string, args: Record<string, unknown>, go: CallGo) => {
@@ -89,7 +89,7 @@ test("in the home's one database, a task moved with its app is never listed in b
     page,
     () => {
       state.moved = true;
-      return { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB }, folders: {}, tasks: {} };
+      return { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB } };
     },
     /^tree\./,
   );

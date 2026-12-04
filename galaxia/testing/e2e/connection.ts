@@ -312,7 +312,8 @@ export async function opensAs(
 type Listed = ReturnType<typeof JSON.parse>;
 /** The page's lists of the apps -- the system tier's apps.list on its own connection: {apps, broken, ...} -- changed on
  * their way back: fn(answer, group) -> the answer. `group`: the group whose open instances, agents attached to each and
- * tasks it lists too (`instances`, `attached`, `tasks`); undefined, the apps found alone (`apps`: their manifests). Set
+ * the list's tree it lists too (`instances`, `attached`, `nodes`, `items`, `now`); undefined, the apps found alone
+ * (`apps`: their manifests). Set
  * before the page opens. */
 export async function appsListedAs(
   page: Page,

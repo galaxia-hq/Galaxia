@@ -8,6 +8,7 @@
 // their gatherer GF, a name no gatherer has.
 import { plural } from "../format";
 import { appItem } from "./keys";
+import { listViews } from "./list";
 import { appStatusOf, groupOf, isCoordinator, isOpen, type RowGroup } from "./status";
 import type { Actor, ActorOf, Ctx, Folder, Group, Tree } from "./types";
 
@@ -18,7 +19,10 @@ export const byName = (x: string, y: string): number =>
   x.localeCompare(y, undefined, { sensitivity: "base" }) || (x < y ? -1 : x > y ? 1 : 0);
 
 export const treeOf = (ctx: Ctx, gname: string): Tree =>
-  (gname === GF ? ctx.home.gatherer_folders : (ctx.home.folders || {})[gname]) || { folders: [], filed: {} };
+  (gname === GF ? listViews(ctx.home).gatherer_folders : listViews(ctx.home).folders[gname]) || {
+    folders: [],
+    filed: {},
+  };
 export const folderById = (ctx: Ctx, gname: string, id: number | null | undefined): Folder | null =>
   id === null || id === undefined ? null : treeOf(ctx, gname).folders.find((f) => f.id === id) || null;
 /** The folder a folder is in: its id, or null for the gatherer's top (one gone: the top). */

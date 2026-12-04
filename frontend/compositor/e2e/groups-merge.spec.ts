@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import { expect, homeRouted, pageHomeRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
+import { appsTreeAs, treeNow, withViews, type ListViews } from "./list-tree";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
 import { drag, side } from "./sidebar";
 
@@ -18,11 +19,26 @@ type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
 // The server's home on its one database, with a second group, `lab`, of one actor; `made` lists a new group, as the
-// server does once it is made; `merged`, demo as a folder of lab.
+// server does once it is made; `merged`, demo as a folder of lab. Its tree so in the home and in each group's apps'
+// list.
 async function home(page: Page, state: { made: string | null; merged: boolean }) {
+  let demoActors: string[] = []; // (demo's actors' channels, as the home lists them)
+  const tree = (had: ListViews): Partial<ListViews> => ({
+    folders: state.merged
+      ? {
+          ...had.folders,
+          [LAB]: {
+            folders: [{ id: MADE, parent: null, name: GATHERER, closed: null }],
+            filed: Object.fromEntries(demoActors.map((c) => [c, MADE])),
+          },
+        }
+      : had.folders,
+    titles: state.made ? { ...had.titles, Paper_figures: state.made } : had.titles,
+  });
   await groupsHome(page, (home) => {
     const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
     const codex = demo.agents.find((a) => a.harness === "codex")!;
+    demoActors = demo.agents.map((a) => a.channel);
     const lab: Group = {
       ...demo,
       name: LAB,
@@ -40,34 +56,29 @@ async function home(page: Page, state: { made: string | null; merged: boolean })
     if (state.merged) {
       lab.agents.push(...demo.agents);
       home.gatherers = home.gatherers.filter((x) => x.name !== GATHERER);
-      home.folders = {
-        ...home.folders,
-        [LAB]: {
-          folders: [{ id: MADE, parent: null, name: GATHERER, closed: null }],
-          filed: Object.fromEntries(demo.agents.map((a) => [a.channel, MADE])),
-        },
-      };
     }
     home.gatherers.push(lab);
     if (state.made) home.gatherers.push({ ...lab, name: "Paper_figures", agents: [] });
-    if (state.made) home.titles = { ...home.titles, Paper_figures: state.made };
+    withViews(home, tree);
     home.merged = true;
     return home;
   });
+  await appsTreeAs(page, tree);
+  return tree;
 }
 
 const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
 
 test("a folder made at the list's top is a group of its own, named as typed", async ({ page }) => {
   const state = { made: null as string | null, merged: false };
-  await home(page, state);
+  const tree = await home(page, state);
   let answer = () => {};
   const asked = await listCalls(
     page,
     async () => {
       await new Promise<void>((done) => (answer = done)); // held: the group's line shows meanwhile
       state.made = "Paper figures";
-      return { made: "group:Paper_figures", titles: { Paper_figures: "Paper figures" }, gatherer_folders: {} };
+      return { made: "group:Paper_figures", ...(await treeNow(page, tree)) };
     },
     /^tree\./,
   );
@@ -98,7 +109,7 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
   page,
 }) => {
   const state = { made: null as string | null, merged: false };
-  await home(page, state);
+  const tree = await home(page, state);
   const calls = await groupsCalls(page, () => ({
     from: GATHERER,
     to: LAB,
@@ -110,12 +121,11 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
   }));
   const asked = await listCalls(
     page,
-    () => {
+    async () => {
       state.merged = true;
       return {
         merged: { group: LAB, folder: MADE, name: GATHERER, actors: [], apps: [], joined: {}, from: GATHERER },
-        folders: {},
-        tasks: {},
+        ...(await treeNow(page, tree)), // (the list's tree after it: demo a folder of lab)
       };
     },
     /^tree\./,

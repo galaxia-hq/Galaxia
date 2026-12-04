@@ -91,8 +91,6 @@ test("in the home's one database, an app's own agent dragged outside every group
       Object.assign(state, { at: `self:${state.claude}`, alone: true });
       return {
         alone: { group: `self:${state.claude}`, actors: [state.claude], apps: ["n1"], from: GATHERER },
-        folders: {},
-        tasks: {},
       };
     },
     /^tree\./,
@@ -135,8 +133,6 @@ test("in the home's one database, an app's own agent dragged into a group with t
       state.at = LAB;
       return {
         moved: { actors: [state.claude], apps: [], joined: { n1: "n2" }, from: GATHERER, to: LAB },
-        folders: {},
-        tasks: {},
       };
     },
     /^tree\./,

@@ -8,6 +8,7 @@ import type { Page } from "@playwright/test";
 import { appFrame, expect, homeStill, pageHomeRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { launcher, launcherAs, newTabBox } from "./launcher";
+import { listFrom, withViews } from "./list-tree";
 import { panelRouted } from "./panel-as";
 import { side } from "./sidebar";
 
@@ -43,9 +44,9 @@ async function newTabHome(page: Page, merged = false) {
     home.harnesses = ["claude", "codex"];
     const info = home.harness_info as Record<string, Record<string, unknown>>;
     for (const h of home.harnesses as string[]) info[h] = { ...info[h], runs: true };
-    home.folders = {
-      [GATHERER]: { folders: [FOLDER], filed: state.started === "group" ? { [STARTED]: FOLDER.id } : {} },
-    };
+    withViews(home, {
+      folders: { [GATHERER]: { folders: [FOLDER], filed: state.started === "group" ? { [STARTED]: FOLDER.id } : {} } },
+    });
     if (state.started) {
       const claude = demo.agents.find((a) => a.harness === "claude")!;
       const gname = state.started === "alone" ? `self:${STARTED}` : GATHERER;
@@ -94,7 +95,7 @@ async function newTabHome(page: Page, merged = false) {
         asked.push({ path: "folders", body });
         routed.again(); // (the home as it is now: the actor in its folder)
         list.again();
-        return { folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } };
+        return listFrom({ folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } }); // (the tree after it)
       },
       "agents.send": (body) => {
         asked.push({ path: "send", body });

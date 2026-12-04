@@ -3,6 +3,7 @@
 // everything (the list's head) -- from its owl. One over a folder is listed at the top of its folder, its face on the
 // folder's line; one above groups, in a group of one of its own as the server lists it, at its node: the one over
 // everything at the list's top, never as an actor on its own.
+import { appsTreeAs, withViews, type ListViews } from "./list-tree";
 import type { Page } from "@playwright/test";
 import { expect, homeRouted, homeStill, Refusal, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
@@ -18,16 +19,21 @@ const crewOf = (a: Agent, over: string) =>
 // The server's home, merged, with Claude Code in the folder Editor of demo -- and, as asked, the Codex actor the
 // coordinator agent over Editor, and one over everything in its group of one
 async function withEditor(page: Page, crews: { folder?: boolean; all?: boolean }) {
+  let editor: Partial<ListViews> = {}; // (the faked tree, in the home and in the apps' lists read after it)
+  await appsTreeAs(page, () => editor);
   await homeRouted(page, (home) => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
     const codex = demo.agents.find((a) => a.harness === "codex")!;
-    home.folders = {
-      [GATHERER]: {
-        folders: [{ id: EDITOR, parent: null, name: "Editor", closed: null }],
-        filed: { [claude.channel]: EDITOR },
+    editor = {
+      folders: {
+        [GATHERER]: {
+          folders: [{ id: EDITOR, parent: null, name: "Editor", closed: null }],
+          filed: { [claude.channel]: EDITOR },
+        },
       },
     };
+    withViews(home, editor);
     if (crews.folder) crewOf(codex, `folder:${EDITOR}`);
     if (crews.all)
       home.gatherers.push({

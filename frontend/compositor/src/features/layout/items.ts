@@ -3,6 +3,7 @@
 // layout.follow: features/apps/shell-calls.ts), and what the page's own parts do the same way (a notification opened,
 // a link to an app, a tab of a task shown). An item as the page keys it: an actor by its channel, an app's instance
 // "app:<id>", a task of several "t<n>".
+import { listViews } from "@galaxia/ui/home/list";
 import { failure } from "@galaxia/protocol";
 import type { GroupsChange, Keys } from "../../core/features";
 import { markSeen } from "./seen";
@@ -186,7 +187,7 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
   }
   const n = taskNumber(item);
   if (n !== null) {
-    const known = () => !!state.home?.tasks?.[g]?.tasks.some((t) => t.id === n);
+    const known = () => !!state.home && !!listViews(state.home).tasks[g]?.tasks.some((t) => t.id === n);
     if (!known()) await pageData.loadHome(); // (one made a moment ago, the page's follow not come with it yet: read now)
     if (!known()) throw failure("not_found", `${item}: no such task of ${g}`);
     return openTask(g, n, null, ev);

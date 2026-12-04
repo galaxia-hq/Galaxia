@@ -16,6 +16,7 @@
 //   notify      an app's notification opened (notify.open) or dismissed (notify.settle)
 //   appActors   an app's own agent (its role), its avatar from the platform's origin, an app's words in a message
 //   appHost     the apps found (apps.list), an app's instance opened (apps.open)
+import { listViews } from "@galaxia/ui/home/list";
 import { askedIn, askedOfIn, roleOf, type AskingApp } from "@galaxia/ui/asked";
 import { tildePath } from "@galaxia/ui/highlight";
 import { startCwd } from "@galaxia/ui/start-rules";
@@ -92,9 +93,9 @@ const laidOut = new Set<string>();
 
 /** The task key of an actor of group `gname` (read off the home's tasks): `${g}\0t<n>`, else its own. */
 function taskKeyOf(gname: string, c: string): string {
-  const t = (state.home?.tasks || {})[gname];
+  const t = state.home ? listViews(state.home).tasks[gname] : undefined;
   const n = t && t.tasked[c];
-  return n !== undefined && t.tasks.some((x) => x.id === n) ? key(gname, `t${n}`) : key(gname, c);
+  return n !== undefined && t?.tasks.some((x) => x.id === n) ? key(gname, `t${n}`) : key(gname, c);
 }
 
 const panes: PanesPart = {

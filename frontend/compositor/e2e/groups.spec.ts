@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 import { expect, galaxiaAs, homeRouted, homeStill, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { appsFoundAs, listAppsAs, listCalls } from "./list-calls";
+import { appsTreeAs, withViews, type ListViews } from "./list-tree";
 import {
   closeManage,
   dragOutside,
@@ -76,7 +77,7 @@ test("in the home's one database, an actor dragged onto another group moves at o
     page,
     (c) => {
       moved.channel = claude;
-      return { moved: { actors: c.items, from: GATHERER, to: LAB }, folders: {}, tasks: {} };
+      return { moved: { actors: c.items, from: GATHERER, to: LAB } };
     },
     /^tree\./,
   ); // the list's
@@ -142,6 +143,11 @@ test("in the home's one database, a folder dragged outside every group is a grou
   page,
 }) => {
   const state = { split: false, claude: "" };
+  // (demo's folder Work, holding Claude Code, till it is split: in the home and in each group's apps' list)
+  const tree = (): Partial<ListViews> =>
+    state.split
+      ? {}
+      : { folders: { [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [state.claude]: 7 } } } };
   await groupsHome(page, (home) => {
     const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
@@ -149,18 +155,16 @@ test("in the home's one database, a folder dragged outside every group is a grou
     if (state.split) {
       home.gatherers.push({ ...demo, name: "Work", agents: [claude] });
       demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
-    } else
-      home.folders = {
-        [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [claude.channel]: 7 } },
-      };
+    } else withViews(home, tree);
     home.merged = true;
     return home;
   });
+  await appsTreeAs(page, tree);
   const asked = await listCalls(
     page,
     () => {
       state.split = true;
-      return { split: { group: "Work", actors: [state.claude], from: GATHERER }, folders: {}, tasks: {}, titles: {} };
+      return { split: { group: "Work", actors: [state.claude], from: GATHERER } };
     },
     /^tree\./,
   );
@@ -213,11 +217,7 @@ test("in the home's one database, an actor dragged outside every group is on its
     (c) => {
       if (c.call === "tree.alone") {
         state.alone = true;
-        return {
-          alone: { group: `self:${state.claude}`, actors: [state.claude], from: GATHERER },
-          folders: {},
-          tasks: {},
-        };
+        return { alone: { group: `self:${state.claude}`, actors: [state.claude], from: GATHERER } };
       }
       return { actors: c.items, from: c.group, to: c.to, folder: null, before: {}, after: {} };
     },
@@ -373,8 +373,16 @@ const notepadOf = (mode: string) => (l: Listed) => ({
   apps: l.apps.map((a) => (a.name === "notepad" ? { ...a, instances: mode } : a)),
 });
 
+// demo's folder Work, holding Claude Code and the Notepad n1
+const work = (state: { claude: string }): Partial<ListViews> => ({
+  folders: {
+    [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [state.claude]: 7, "app:n1": 7 } },
+  },
+});
+
 // The home of twoGroups, merged, with a folder Work in demo holding Claude Code and a Notepad, "Shopping list" (n1),
-// listed as an app of `mode` instances; once `state.moved`, Work's actor and app are lab's
+// listed as an app of `mode` instances; once `state.moved`, Work's actor and app are lab's (in the home, and in each
+// group's apps' list)
 async function appInFolder(page: Page, mode: string, state: { moved: boolean; claude: string }) {
   await groupsHome(
     page,
@@ -386,10 +394,7 @@ async function appInFolder(page: Page, mode: string, state: { moved: boolean; cl
       if (state.moved) {
         lab.agents = [claude];
         demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
-      } else
-        home.folders = {
-          [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [claude.channel]: 7, "app:n1": 7 } },
-        };
+      } else withViews(home, work(state));
       home.gatherers.push(lab);
       home.merged = true;
       const at = state.moved ? LAB : GATHERER; // (and as Manage groups reads its open apps: the home's)
@@ -421,7 +426,7 @@ async function appInFolder(page: Page, mode: string, state: { moved: boolean; cl
     return got;
   };
   await appsFoundAs(page, (got) => listed(got, null));
-  await listAppsAs(page, (got, g) => listed(got, g));
+  await listAppsAs(page, (got, g) => withViews(listed(got, g), state.moved ? {} : work(state)));
 }
 
 // the folder Work opened, from the keyboard: its line's buttons, shown on hover, lie over its name
@@ -439,7 +444,7 @@ test("in the home's one database, an app in a folder that moves goes with it, it
     page,
     () => {
       state.moved = true;
-      return { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB }, folders: {}, tasks: {} };
+      return { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB } };
     },
     /^tree\./,
   ); // the list's

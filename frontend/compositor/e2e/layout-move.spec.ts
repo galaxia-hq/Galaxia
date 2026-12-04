@@ -3,6 +3,7 @@
 // the two swapped; or moved from its head's menu (an app's panel, which has no head: from its row's, in the list). Each task's arrangement kept in this browser: as it was when
 // the task is opened again, or the page loaded again. Each task shown a block of its own, its panels together.
 import type { Locator, Page } from "@playwright/test";
+import { listViews } from "@galaxia/ui/home/list";
 import { chat, expect, galaxiaHeld, galaxiaRouted, oneProcess, paneChat, panelMenu, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, taskHome } from "./task-home";
@@ -139,7 +140,7 @@ test("a task's arrangement, the first time it shows, is made from the widths an 
 }) => {
   await taskHome(page, true);
   const home = await (await page.request.get("/api/home")).json();
-  const t = home.tasks.demo,
+  const t = listViews(home).tasks.demo,
     id = t.tasked[Object.keys(t.tasked)[0]];
   const [a, b] = Object.keys(t.tasked);
   await page.addInitScript(

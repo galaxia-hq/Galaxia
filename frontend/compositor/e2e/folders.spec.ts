@@ -2,6 +2,7 @@
 // saved and closed lines in its folder; several actors moved at once; actors started in a folder; and in the rail, a
 // folder's and a gatherer's cards, with their buttons and their tree, what it shows over every gatherer, and where an
 // actor's bookmark sits however deep its folder.
+import { appsTreeAs, withViews, type ListViews } from "./list-tree";
 import { expect, homeRouted, homeStill, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
@@ -123,20 +124,25 @@ test("an action's answer, come late, does not undo a change the stream brought m
 });
 
 test("lists a closed saved actor in its folder's saved line, folded till opened", async ({ page }) => {
+  let shown: Partial<ListViews> = {}; // (the faked tree, in the home and in the apps' lists read after it)
+  await appsTreeAs(page, () => shown);
   await homeRouted(page, (home) => {
     const g = home.gatherers.find((x: { name: string }) => x.name === GATHERER);
     const codex = g.agents.find((a: { harness?: string }) => a.harness === "codex");
     codex.status = "closed";
     home.saved = { [GATHERER]: { [codex.channel]: "2026-10-01T00:00:00Z" } };
-    home.folders = {
-      [GATHERER]: {
-        folders: [
-          { id: 2, parent: null, name: "Empty" },
-          { id: 1, parent: null, name: "Paper" },
-        ],
-        filed: { [codex.channel]: 1 },
+    shown = {
+      folders: {
+        [GATHERER]: {
+          folders: [
+            { id: 2, parent: null, name: "Empty" },
+            { id: 1, parent: null, name: "Paper" },
+          ],
+          filed: { [codex.channel]: 1 },
+        },
       },
     };
+    withViews(home, shown);
     return home;
   });
   await homeStill(page);

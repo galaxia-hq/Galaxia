@@ -43,9 +43,9 @@ describe("Groups' frame", () => {
     fake.push("home.watch", {
       v: 4,
       base: 3,
-      changes: [{ kind: "home", id: [], set: { titles: { demo: "Demo" } } }],
+      changes: [{ kind: "home", id: [], set: { merged: false } }],
     });
-    expect(host.home()?.titles).toEqual({ demo: "Demo" });
+    expect(host.home()?.merged).toBe(false);
     expect(told).toBe(2);
     fake.streams("home.watch")[0].push({ v: 9, base: 7, changes: [] }); // not from the home it has: asked whole again
     await settle();

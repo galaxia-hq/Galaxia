@@ -90,11 +90,15 @@ async function until(check: () => Promise<boolean>, ms = 60_000): Promise<void> 
   }
   throw new Error("timed out");
 }
+/** The task item `c` is in, as the home's tree has it (its `items`: {item: "task:<n>" | "folder:<n>"}); none, undefined. */
+async function taskOf(c: string): Promise<number | undefined> {
+  const node = (((await ask("/api/home")).items || {}) as Record<string, string>)[c];
+  return node && node.startsWith("task:") ? Number(node.slice("task:".length)) : undefined;
+}
 /** The list's row of actor `c` (the Sidebar's, in its frame): its task's, as the server keeps it (an actor and the
  * Browsers it works with, one task: the platform's task_links.py), else its own. */
 async function rowOf(page: Page, c: string) {
-  const tasks = ((await ask("/api/home")).tasks || {}) as Record<string, { tasked: Record<string, number> }>;
-  const t = tasks.g?.tasked?.[c];
+  const t = await taskOf(c);
   return sidebar(page).locator(t === undefined ? `#agents .agent[data-key$="${c}"]` : `#agents .agent.task[data-key$="/task:${t}"]`);
 }
 /** Actor `c`'s task shown alone in the tab shown: its row ⌥-clicked (a plain click on a task shown already only puts it
@@ -459,8 +463,7 @@ test("a hover card in the rail over the Browsers: the pages under it covered whi
       await expect(card).toHaveCount(0);
       await until(async () => (await shown()).length === 2, 5_000);
     };
-    const tasks = ((await ask("/api/home")).tasks || {}) as Record<string, { tasked: Record<string, number> }>;
-    await hovered(sidebar(page).locator(`#rail .r-task[data-card$="task:${tasks.g.tasked[otherAgent]}"]`), "the other task's tile");
+    await hovered(sidebar(page).locator(`#rail .r-task[data-card$="task:${await taskOf(otherAgent)}"]`), "the other task's tile");
     // the other actor on its own: an actor's tile, its card the pointer's to pass through
     await ask("/api/tasks", { gatherer: "g", do: "out", items: [otherAgent] });
     const tile = sidebar(page).locator(`#rail .r-actor:not(.r-task)[data-card$="${otherAgent}"]`);

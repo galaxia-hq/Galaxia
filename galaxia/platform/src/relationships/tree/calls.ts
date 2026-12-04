@@ -4,7 +4,7 @@
 // channel, "app:<instance id>"), and is made by the change it stands for (calls.ts's groupChange, folderChange and
 // groupsFolderChange; relationships.ts's taskChange and title; marks' hide) -- so the coordinator agents' scopes follow
 // and every open page's list is rung as before. Each answers what that change answered (`moved`, `merged`, `made`,
-// `left`, ...) with the list's tree after it -- {folders, gatherer_folders, places, tasks, titles, hiding, now} -- but a
+// `left`, ...) with the list's tree after it, as the home gives it -- {nodes, items, now} (nodes.ts's `listOf`) -- but a
 // plan, which answers the plan alone.
 //
 //     tree.make {name, parent?, kind?}        a folder under `parent` -- a group, or a folder; none: a folder of
@@ -46,7 +46,7 @@ export type TreeDeps = {
   tasks: Tasks;
   /** the tree as galaxia.db has it now */
   nodes: () => Snapshot;
-  /** the list's tree as the home gives it: {folders, gatherer_folders, places, tasks, titles, hiding, now} */
+  /** the list's tree as the home gives it: {nodes, items, now} */
   tree: () => Promise<Row>;
 };
 

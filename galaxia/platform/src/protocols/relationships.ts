@@ -7,9 +7,11 @@ import type { Manifest } from "@galaxia/protocol";
 type Row = Record<string, unknown>;
 
 export interface Relationships {
-  /** the agent layer's home (AgentAPI's `home_agents`) with the list's folders folded in: a new object (folders,
-   * gatherer_folders, places; each coordinator agent's `over`; each group's `changed`) */
+  /** the agent layer's home (AgentAPI's `home_agents`) with the list's tree folded in: a new object (`nodes`,
+   * `items`; each coordinator agent's `over`; each group's `changed`) */
   join(home: Row): Row;
+  /** the list's tree as the home gives it: {nodes, items} (relationships/tree/nodes.ts's `listOf`) */
+  listTree(): { nodes: Row[]; items: Record<string, string> };
   /** how many changes of the folders have begun or ended: a home read whose count moved overlapped one */
   changes(): number;
   /** how many changes of groups the agent layer told of */

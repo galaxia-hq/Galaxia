@@ -2,13 +2,15 @@
 // at once -- actors and apps alike, its ITEMS: an actor by its channel, an app's instance by "app:<its id>" -- one row in
 // the list, its LEAD's state at its left. An item in none is a task of its own. Within a task every agent is attached to
 // every app (task_links.py).
+import { listViews } from "./list";
 import { firstLine, plural } from "../format";
 import { APP, appItem, isApp } from "./keys";
 import { appStatusOf, groupOf, LEAD_RANK, NOTIFIED, rankOf, statusOf } from "./status";
 import { appFolder, filedAs, folderOf } from "./tree";
 import type { Actor, ActorOf, AppItem, AppManifest, Ctx, Group, Status, Task, Tasks } from "./types";
 
-export const tasksOf = (ctx: Ctx, gname: string): Tasks => (ctx.home.tasks || {})[gname] || { tasks: [], tasked: {} };
+export const tasksOf = (ctx: Ctx, gname: string): Tasks =>
+  listViews(ctx.home).tasks[gname] || { tasks: [], tasked: {} };
 /** The channel the actor is in its task as (its own, or the one it was started under); null: none. */
 export function taskedAs(ctx: Ctx, gname: string, a: Actor): string | null {
   const t = tasksOf(ctx, gname).tasked;

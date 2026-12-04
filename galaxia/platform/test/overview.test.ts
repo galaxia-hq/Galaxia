@@ -33,7 +33,7 @@ describe("the home's patches", () => {
     cases: { name: string; old: number; new: number; changes: Change[] }[];
   };
 
-  it("are what the Python server's diff made, case by case, and make the new home of the old", () => {
+  it("are the recorded diffs, case by case, and make the new home of the old", () => {
     assert.ok(cases.cases.length > 20);
     for (const c of cases.cases) {
       const old = cases.homes[c.old];
@@ -228,16 +228,18 @@ function parts(o: { agentHome?: () => Row; told?: () => number; slow?: () => Pro
     },
     rings: async function* () {},
     places: {
-      join: (h: Row) => ({ ...h, folders: {}, gatherer_folders: {}, places: {} }),
+      join: (h: Row) => ({
+        ...h,
+        nodes: [{ id: "group:g", kind: "group", parent: null, name: "Lab", hidden: null, closed: null }],
+        items: {},
+      }),
       changes: () => 0,
       changesTold: o.told ?? (() => 0),
-      tasks: () => ({}),
-      titles: () => ({ g: "Lab" }),
+      listTree: () => ({ nodes: [], items: {} }),
     },
     marks: {
       saved: () => ({}),
       seen: () => null,
-      hiding: () => ({}),
     },
     avatars: {
       avatars: <H>(h: H) => {
@@ -301,7 +303,9 @@ describe("the shared read", () => {
     assert.deepEqual(got.app_groups, { "0123456789abcdef": "g" }); // (taken before the home's own were read)
     assert.deepEqual(Object.keys(got.instances as Row), ["0123456789abcdef", "fedcba9876543210"]);
     assert.equal(got.apps_version, 3);
-    assert.deepEqual(got.titles, { g: "Lab" });
+    assert.deepEqual(got.nodes, [
+      { id: "group:g", kind: "group", parent: null, name: "Lab", hidden: null, closed: null },
+    ]); // the list's tree: a group titled
   });
 
   it("serves every stream a change woke with one read; reads again once another rang, or a page asks unwoken", async () => {
@@ -360,6 +364,18 @@ function context(ac: AbortController): CallContext {
   return { who: {} as CallContext["who"], instance: null, seat: "s", panel: null, signal: ac.signal };
 }
 
+/** The list's tree's nodes of groups titled `titles` ({group: title}), as the home gives them. */
+function titled(titles: Record<string, string>): Row[] {
+  return Object.entries(titles).map(([g, name]) => ({
+    id: `group:${g}`,
+    kind: "group",
+    parent: null,
+    name,
+    hidden: null,
+    closed: null,
+  }));
+}
+
 describe("the patches' order", () => {
   it("home.watch: the home whole first, then each read's changes from the one sent before; time alone, nothing", async () => {
     let titles: Record<string, string> = {};
@@ -368,7 +384,7 @@ describe("the patches' order", () => {
       agentHome: () => ({ home: "/nowhere", merged: true, now: now++, gatherers: [], hook_servers: [] }),
       homeOwn: false,
     });
-    p.places.titles = () => titles;
+    p.places.join = (h: Row) => ({ ...h, nodes: titled(titles), items: {} });
     const home = new Overview(p, new Changes());
     home.timing.coalesce = 0;
     const ac = signal();
@@ -389,7 +405,12 @@ describe("the patches' order", () => {
     assert.equal(second.base, first.v);
     assert.equal(second.v, 2);
     assert.deepEqual(_withoutNow(second.changes as Change[]), [
-      { kind: "home", id: [], set: { titles: { g: "Lab" } } },
+      { kind: "home", id: [], set: { nodes: ["group:g"] } },
+      {
+        kind: "node",
+        id: ["group:g"],
+        put: { id: "group:g", kind: "group", parent: null, name: "Lab", hidden: null, closed: null },
+      },
     ]);
     ac.abort();
     s.cancel?.();
@@ -400,13 +421,13 @@ describe("the patches' order", () => {
   it("home.watch by topics: a change of another field sends nothing; the first item those fields alone", async () => {
     let titles: Record<string, string> = {};
     const p = parts({ homeOwn: false });
-    p.places.titles = () => titles;
+    p.places.join = (h: Row) => ({ ...h, nodes: titled(titles), items: {} });
     const home = new Overview(p, new Changes());
     home.timing.coalesce = 0;
     const ac = signal();
-    const s = (await answers(home)["home.watch"](context(ac), { topics: ["titles"] })) as Streamed;
+    const s = (await answers(home)["home.watch"](context(ac), { topics: ["nodes"] })) as Streamed;
     const it = s.items[Symbol.asyncIterator]();
-    assert.deepEqual(Object.keys(((await it.next()).value as Row).home as Row), ["now", "titles"]);
+    assert.deepEqual(Object.keys(((await it.next()).value as Row).home as Row), ["now", "nodes"]);
     assert.deepEqual(
       p.asked.filter((x) => x.startsWith("loaded")),
       [],
@@ -417,7 +438,14 @@ describe("the patches' order", () => {
     titles = { g: "x" };
     home.hub.ring(null, null, "list");
     const got = (await next).value as Row;
-    assert.deepEqual(_withoutNow(got.changes as Change[]), [{ kind: "home", id: [], set: { titles: { g: "x" } } }]);
+    assert.deepEqual(_withoutNow(got.changes as Change[]), [
+      { kind: "home", id: [], set: { nodes: ["group:g"] } },
+      {
+        kind: "node",
+        id: ["group:g"],
+        put: { id: "group:g", kind: "group", parent: null, name: "x", hidden: null, closed: null },
+      },
+    ]);
     ac.abort();
     s.cancel?.();
   });
@@ -425,7 +453,7 @@ describe("the patches' order", () => {
   it("/api/stream: the agent first, each other actor, the home last; then a home-patch; a keep-alive when quiet", async () => {
     let titles: Record<string, string> = {};
     const p = parts({ homeOwn: false });
-    p.places.titles = () => titles;
+    p.places.join = (h: Row) => ({ ...h, nodes: titled(titles), items: {} });
     const home = new Overview(p, new Changes());
     home.timing.coalesce = 0;
     home.timing.keepalive = 0.05;

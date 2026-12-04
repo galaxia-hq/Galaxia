@@ -5,7 +5,16 @@
 import type { AppManifest, Schemas } from "@galaxia/ui/home/types";
 
 /** The home's fields followed (home.watch's `topics`). */
-export const TOPICS = ["gatherers", "titles", "seen", "instances", "harness_info", "harness_default", "apps_version"];
+export const TOPICS = [
+  "gatherers",
+  "nodes",
+  "items",
+  "seen",
+  "instances",
+  "harness_info",
+  "harness_default",
+  "apps_version",
+];
 
 /** What an actor waits on the reader for (the home's `asking`). */
 export type Ask = Schemas["AskView"];
@@ -29,7 +38,12 @@ export type Instance = Schemas["OpenInstance"];
  * (`seen`: {group: {item: last}}, an item an actor's channel or "app:<id>"); `apps_version`, one more each time the
  * apps installed change (the apps found read again). */
 export type Home = Pick<Schemas["Home"], "gatherers"> &
-  Partial<Pick<Schemas["Home"], "titles" | "seen" | "instances" | "harness_info" | "harness_default" | "apps_version">>;
+  Partial<
+    Pick<
+      Schemas["Home"],
+      "nodes" | "items" | "seen" | "instances" | "harness_info" | "harness_default" | "apps_version"
+    >
+  >;
 
 /** An app as the apps found list it (apps.list), as far as it is known. */
 export type AppFound = AppManifest;

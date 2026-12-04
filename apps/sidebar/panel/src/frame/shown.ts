@@ -3,6 +3,7 @@
 // selected, a task of apps only shown, the actors whose turn a pane saw open, the page in front, the folders a change of
 // groups made elsewhere said to show open) -- followed from now on, again a second after it ends, the list drawn again
 // as it changes.
+import { listViews } from "@galaxia/ui/home/list";
 import { key } from "@galaxia/ui/home/keys";
 import { state } from "../page/state";
 import { galaxia } from "./features";
@@ -72,9 +73,9 @@ export function followedFolders(fn: (group: string, folders: number[]) => void):
 /** The task item `item` of group `group` is in ("t<n>"; a task's own, itself), as the home's tasks have it; none, null. */
 function taskOfItem(group: string, item: string): Item | null {
   if (/^t\d+$/.test(item)) return { group, item };
-  const t = (state.home?.tasks || {})[group];
+  const t = state.home ? listViews(state.home).tasks[group] : undefined;
   const n = t && t.tasked[item];
-  return n !== undefined && t.tasks.some((x) => x.id === n) ? { group, item: `t${n}` } : null;
+  return n !== undefined && t?.tasks.some((x) => x.id === n) ? { group, item: `t${n}` } : null;
 }
 
 /** What the page said it shows, with `p` (a row pressed) the item in focus and its task the one selected. */

@@ -237,9 +237,9 @@ describe("gatherers", () => {
     const a = gatherer("a", []),
       b = gatherer("b", []),
       c = gatherer("c", []);
-    const places = { b: { in: "a", folder: 4 }, c: { in: "a", folder: null }, a: { in: "x", folder: null } };
+    const places = { b: { in: "a", folder: null }, c: { in: "a", folder: null }, a: { in: "x", folder: null } };
     const p = ctxOf({ gatherers: [a, b, c], places, merged: true, folders: { a: { folders: [], filed: {} } } });
-    expect(placeOf(p, "b")).toEqual({ in: "a", folder: null }); // its folder gone: the top
+    expect(placeOf(p, "b")).toEqual({ in: "a", folder: null }); // at its top
     expect(placeOf(p, "a")).toBe(null); // in a group not there
     expect(insideOf(p, "b", "a")).toBe(true);
     expect(placedIn(p, "a", null).map((g) => g.name)).toEqual(["b", "c"]);

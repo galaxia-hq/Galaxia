@@ -3,6 +3,7 @@
 // mount.tsx's drawList, with what it calls of the page, list-host.ts's LIST_HOST). What the old page's modules import of
 // the list they import from here, as they did: the list's derivations bound to the page's home (CTX), and what the
 // list's other modules do.
+import { listViews, withMark } from "@galaxia/ui/home/list";
 import { contributions } from "../frame/features";
 import * as prefs from "../page/prefs";
 import { readApps, gathererApps } from "./apps";
@@ -20,7 +21,7 @@ import { appPanels } from "../frame/shown";
 import { drawList } from "./mount";
 import { endRename, nameBox } from "./naming";
 import { drawPickBar } from "./pick-bar";
-import { homeSince, homesTaken, seen } from "./seen";
+import { homeSince, homesTaken, seen, takeTree } from "./seen";
 import * as LG from "./groups";
 import * as LS from "./status";
 import type { ListView } from "./rows";
@@ -91,17 +92,15 @@ export const staleNames = (): string[] => LG.staleNames(CTX);
 export const isHidden = (g: Gatherer): boolean => LG.isHidden(CTX, g);
 async function keepChoice(name: string, choice: string) {
   const home = S().home!,
-    before = home.hiding;
-  home.hiding = { ...(home.hiding || {}) };
-  if (choice) home.hiding[name] = choice;
-  else delete home.hiding[name];
+    before = home.nodes;
+  Object.assign(home, withMark(home, name, choice)); // marked at once, as the server will
   if (snap()) return; // a snapshot has no server: this page only
   const asked = homesTaken; // its answer kept unless a home came meanwhile (seen.ts's takeHome)
   try {
-    const got = as<{ hiding: PageHome["hiding"] }>(await sys().tree.hide(hideNode(name), choice));
-    if (!homeSince(asked)) S().home!.hiding = got.hiding;
+    const got = await sys().tree.hide(hideNode(name), choice);
+    if (!homeSince(asked)) takeTree(got);
   } catch (err) {
-    undone(asked, { hiding: before });
+    undone(asked, { nodes: before });
     L.data.setLive(`Not saved: ${(err as Error).message}`);
   }
 }
@@ -126,8 +125,8 @@ export const titleOf = (g: Gatherer): string => LG.titleOf(CTX, g);
 export async function keepTitle(gname: string, text: string): Promise<void> {
   const asked = homesTaken;
   try {
-    const got = as<{ titles: PageHome["titles"] }>(await sys().tree.rename(`group:${gname}`, text));
-    if (!homeSince(asked)) S().home!.titles = got.titles;
+    const got = await sys().tree.rename(`group:${gname}`, text);
+    if (!homeSince(asked)) takeTree(got);
   } catch (err) {
     L.data.setLive(`Not named: ${(err as Error).message}`);
   }
@@ -168,7 +167,7 @@ export async function setSaved(gname: string, a: Actor, save: boolean): Promise<
 export async function moveHidingToServer(): Promise<void> {
   const v = prefs.json(HIDDEN_KEY) as { hidden?: string[]; shown?: string[] } | null;
   if (snap() || !v) return;
-  const had = S().home!.hiding || {};
+  const had = listViews(S().home!).hiding;
   for (const name of v.hidden || []) if (!had[name]) await keepChoice(name, "hidden");
   for (const name of v.shown || []) if (!had[name]) await keepChoice(name, "shown");
   prefs.drop(HIDDEN_KEY);

@@ -34,7 +34,7 @@ def scenario_hidden(s):
     s.page("tree.hide", {"node": "group:g", "choice": ""})
     s.page("tree.hide", {"node": "group:g", "choice": "gone"}, label="a bad choice")
     s.page("tree.hide", {"node": "", "choice": "hidden"}, label="no node")
-    s.saw("the home's hiding", s.d.get("/api/home").get("hiding"))
+    s.saw("the home's hidden marks", [n for n in s.d.get("/api/home").get("nodes") or [] if n.get("hidden")])
 
 
 def scenario_avatars(s):

@@ -9,9 +9,9 @@ import { appsFollowHome, appsGone } from "./apps";
 import { sys } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { CTX, renderAgents } from "./list";
-import { everySeen, newerTasks as newerOf, type TasksRead } from "./seen-model";
+import { everySeen } from "./seen-model";
 import * as LS from "./status";
-import type { Actor, Status, Tasks } from "./types";
+import type { Actor, Status } from "./types";
 
 // A session made here that never started -- no process of it now, none starting, nothing of it in its gatherer (no
 // events, no calls): its × discards it (sessions.py's `discard`), so it is listed nowhere and nothing of it is kept.
@@ -100,16 +100,21 @@ async function tellSeen(looked: Look[]): Promise<boolean> {
 // the change is rung.
 export let homesTaken = 0;
 export const homeSince = (asked: number): boolean => homesTaken !== asked;
-// THE TASKS of each gatherer (task-acts.ts's) come in a home, in the apps' list and in a change's answer, each read on the
-// server at its `now`: those of a gatherer read before the ones the page has (`tasksRead`, the server's clock) not
-// taken -- a home read before a change can come after the change's own answer (seen-model.ts's newerTasks)
-const tasksRead: TasksRead = new Map();
-export const newerTasks = (
-  had: Record<string, Tasks> | undefined,
-  got: Record<string, Tasks> | undefined,
-  at: number | undefined,
-  only: string | null = null,
-): Record<string, Tasks> => newerOf(tasksRead, had, got, at, only);
+// THE LIST'S TREE (`nodes`, `items`: its folders, groups and tasks, and where each item is) comes in a home, in a
+// group's apps' list and in a change's answer, each read on the server at its `now`: one read before the tree the page
+// has (`treeRead`, the server's clock) not taken -- a home read before a change can come after the change's own answer.
+let treeRead = 0;
+/** A change's or the apps' list's answer ({nodes, items, now}): its tree taken, unless the page's is newer -> whether
+ * it was. */
+export function takeTree(got: unknown): boolean {
+  const g = (got || {}) as { nodes?: PageHome["nodes"]; items?: PageHome["items"]; now?: number };
+  const home = S().home;
+  if (!home || !Array.isArray(g.nodes) || (g.now || 0) < treeRead) return false;
+  treeRead = g.now || 0;
+  home.nodes = g.nodes;
+  home.items = g.items || {};
+  return true;
+}
 // The actors taken: each given its key and its words (an app's) once -- a home made from the stream's changes has the
 // actors no change reached as the home before had them, taken already (core/store/home.ts).
 const taken = new WeakSet<object>();
@@ -121,8 +126,10 @@ export function takeHome(home: PageHome): void {
   appsFollowHome(home); // an app moved with its task: in its new group, as its task is --
   //                       before anything draws the list for this home
   appsGone(home); // one closed since the last home (its app itself, another page): its row gone at once
-  if (state.home) home.tasks = newerTasks(state.home.tasks, home.tasks, home.now);
-  else newerTasks({}, home.tasks, home.now);
+  if (state.home && (home.now || 0) < treeRead) {
+    home.nodes = state.home.nodes; // the tree the page has: read after this home was
+    home.items = state.home.items;
+  } else treeRead = home.now || 0;
   for (const g of home.gatherers)
     for (const a of g.agents) {
       if (taken.has(a)) continue;

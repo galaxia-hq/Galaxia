@@ -10,8 +10,8 @@ import { useLauncher, type AppFound, type LauncherHome } from "./store";
  * new actor starts, the harnesses, the apps' open instances. */
 export const TOPICS = [
   "gatherers",
-  "folders",
-  "titles",
+  "nodes",
+  "items",
   "merged",
   "cwd",
   "home_dir",

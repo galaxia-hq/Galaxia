@@ -359,36 +359,41 @@ describe("the list's tree as calls (tree.*)", () => {
   it("makes, renames, files, tasks, moves, hides and removes, by node", async () => {
     const { places } = platform();
     const t = places.treeCalls;
-    const num = (node: unknown) => Number(String(node).split(":")[1]);
-    type Got = { folders: Record<string, { folders: { name: string }[]; filed: Row }>; [k: string]: unknown };
+    type Node = { id: string; kind: string; parent: string | null; name: string; hidden: string | null };
+    type Got = { nodes: Node[]; items: Record<string, string>; [k: string]: unknown };
+    const node = (got: Got, id: string) => got.nodes.find((n) => n.id === id);
     const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
     assert.match(paper, /^folder:\d+$/);
     const figs = (await t.make({ name: "Figs", parent: paper })).made as string;
     const shelf = (await t.make({ name: "Shelf" })).made as string; // a folder of groups, at the top
-    assert.deepEqual((await t.rename({ node: "group:g", name: "Lab" })).titles, { g: "Lab" });
-    let got = (await t.move({ to: figs, group: "g", items: ["c1", "c2"] })) as Got;
-    assert.deepEqual(got.folders.g.filed, { c1: num(figs), c2: num(figs) });
+    let got = (await t.rename({ node: "group:g", name: "Lab" })) as Got;
+    assert.equal(node(got, "group:g")?.name, "Lab");
+    assert.deepEqual(
+      [node(got, figs)?.parent, node(got, paper)?.parent, node(got, shelf)?.parent],
+      [paper, "group:g", null],
+    );
+    got = (await t.move({ to: figs, group: "g", items: ["c1", "c2"] })) as Got;
+    assert.deepEqual(got.items, { c1: figs, c2: figs });
     got = (await t.task({ group: "g", items: ["c1", "c2"], name: "Pair" })) as Got;
     const task = `task:${got.task}`;
+    assert.deepEqual(
+      [node(got, task)?.parent, node(got, task)?.name, got.items],
+      [figs, "Pair", { c1: task, c2: task }],
+    );
     got = (await t.move({ to: paper, nodes: [task] })) as Got; // the task, its items with it
-    assert.deepEqual(got.folders.g.filed, { c1: num(paper), c2: num(paper) });
-    assert.deepEqual(got.tasks, {
-      g: { tasks: [{ id: num(task), name: "Pair" }], tasked: { c1: num(task), c2: num(task) } },
-    });
+    assert.deepEqual([node(got, task)?.parent, got.items], [paper, { c1: task, c2: task }]);
     got = (await t.move({ to: "group:g", group: "g", items: ["c2"] })) as Got; // out of its task, alone: the task gone
-    assert.deepEqual([got.folders.g.filed, got.tasks], [{ c1: num(paper) }, {}]);
+    assert.deepEqual([node(got, task), got.items], [undefined, { c1: paper }]);
     got = (await t.move({ to: shelf, nodes: ["group:h"] })) as Got;
-    assert.deepEqual(got.gatherer_folders, {
-      folders: [{ id: num(shelf), parent: null, name: "Shelf" }],
-      filed: { h: num(shelf) },
-    });
+    assert.equal(node(got, "group:h")?.parent, shelf);
     got = (await t.move({ to: "all", nodes: ["group:h"] })) as Got;
-    assert.deepEqual((got.gatherer_folders as Row).filed, {});
-    assert.deepEqual((await t.hide({ node: paper, choice: "hidden" })).hiding, { [paper]: "hidden" });
+    assert.equal(node(got, "group:h"), undefined, "a group with no place, title or mark: no node of its own");
+    got = (await t.hide({ node: paper, choice: "hidden" })) as Got;
+    assert.equal(node(got, paper)?.hidden, "hidden");
     got = (await t.remove({ node: figs })) as Got;
     assert.deepEqual(
-      got.folders.g.folders.map((f) => f.name),
-      ["Paper"],
+      got.nodes.filter((n) => n.kind === "folder").map((n) => n.name),
+      ["Paper", "Shelf"],
     );
     assert.deepEqual(
       await t.move({ to: paper, group: "g", items: ["c1"], plan: true }),

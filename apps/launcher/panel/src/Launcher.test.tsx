@@ -2,6 +2,7 @@
 // Launcher's own manifest, first party): drawn from the home it follows and the new tab the page tells it; Enter starts
 // an actor where its line says -- filed, shown in the tab, sent what was typed -- or says why not; an app opened in the
 // tab, or started with its agent; where the next new tab starts.
+import { listFrom } from "@galaxia/ui/home/list";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { failure } from "@galaxia/protocol";
@@ -34,10 +35,7 @@ function home(over: Record<string, unknown> = {}) {
       { name: "demo", last: 5, agents: [actor("a", "/h/demo", 5)] },
       { name: "side", last: 9, agents: [actor("c", "/h/side", 9)] },
     ],
-    folders: {
-      demo: { folders: [{ id: 7, parent: null, name: "fixes" }], filed: {} },
-    },
-    titles: {},
+    ...listFrom({ folders: { demo: { folders: [{ id: 7, parent: null, name: "fixes" }], filed: {} } } }),
     merged: false,
     cwd: "/h",
     home_dir: "/h",
@@ -324,7 +322,14 @@ describe("a new tab's page", () => {
   it("follows the home's changes, and takes it whole again when they don't fit", async () => {
     homeIs(home());
     tab();
-    const titled = [{ kind: "home", id: [], set: { titles: { demo: "The demo" } } }];
+    const titled = [
+      { kind: "home", id: [], set: { nodes: ["group:demo", "folder:7"] } },
+      {
+        kind: "node",
+        id: ["group:demo"],
+        put: { id: "group:demo", kind: "group", parent: null, name: "The demo", hidden: null, closed: null },
+      },
+    ];
     act(() => fake.push("home.watch", { v: 2, base: 1, changes: titled }));
     expect(chip("in")).toBe("The demo");
     const watches = fake.streams("home.watch").length;
@@ -334,7 +339,7 @@ describe("a new tab's page", () => {
     await act(() => new Promise((r) => setTimeout(r, 0))); // (opened again at once: @galaxia/kit/home's followHome)
     expect(fake.streams("home.watch").length).toBe(watches + 1); // followed again, whole
     expect(fake.made("home.watch").pop()).toMatchObject({
-      topics: expect.arrayContaining(["gatherers", "folders"]),
+      topics: expect.arrayContaining(["gatherers", "nodes", "items"]),
     });
   });
 });
