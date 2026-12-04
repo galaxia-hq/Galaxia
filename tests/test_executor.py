@@ -325,8 +325,17 @@ class TextTest(unittest.TestCase):
         sdk = os.path.dirname(os.path.dirname(os.path.abspath(galaxia_app.__file__)))
         env = commands.base_environment({"PATH": "/bin", "GALAXIA_SUPERVISOR": "s", "GALAXIA_SUPERVISOR_TOKEN": "t",
                                          "GALAXIA_SUPERVISOR_PID": "1", "PYTHONUNBUFFERED": "1",
-                                         "PYTHONPATH": os.pathsep.join([sdk, "/mine"])})
-        self.assertEqual(env, {"PATH": "/bin", "PYTHONPATH": "/mine"})
+                                         "PYTHONPATH": os.pathsep.join([sdk, "/mine"]), "HOME": "/h", "USER": "u",
+                                         "LOGNAME": "u", "SHELL": "/bin/sh"})
+        self.assertEqual(env, {"PATH": "/bin", "PYTHONPATH": "/mine", "HOME": "/h", "USER": "u", "LOGNAME": "u",
+                               "SHELL": "/bin/sh"})
+
+    def test_who_runs_it_where_the_backend_s_environment_has_none(self):
+        import pwd
+        me = pwd.getpwuid(os.getuid())                              # (a backend on another machine: no HOME given)
+        env = commands.base_environment({"PATH": "/bin", "GALAXIA_APP": "executor"})
+        self.assertEqual(env, {"PATH": "/bin", "HOME": me.pw_dir, "USER": me.pw_name, "LOGNAME": me.pw_name,
+                               "SHELL": me.pw_shell})
 
     def test_a_character_cut_at_the_end_is_held_for_the_next_read(self):
         data = "é€".encode()                                        # 2 bytes, then 3

@@ -85,13 +85,30 @@ def from_environment() -> Callable[[], "sv.Client"]:
     return connect
 
 
+def user_environment() -> Dict[str, str]:
+    """The user this backend runs as, as its login would say it: HOME, USER, LOGNAME, SHELL (none: no entry)."""
+    try:
+        import pwd
+        me = pwd.getpwuid(os.getuid())
+    except (ImportError, KeyError):
+        return {}
+    got = {"HOME": me.pw_dir, "USER": me.pw_name, "LOGNAME": me.pw_name, "SHELL": me.pw_shell}
+    return {k: v for k, v in got.items() if v}
+
+
 def base_environment(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """What a command's environment starts from: the backend's own, less what is the backend's alone -- the
     supervisor's word to it, the platform's marks for an app's Python (PYTHONUNBUFFERED, galaxia_app's folder on
-    PYTHONPATH). An agent's own environment, where it differs, comes as `run`'s `env` (the translations', 23.3)."""
+    PYTHONPATH). An agent's own environment, where it differs, comes as `run`'s `env` (the translations', 23.3). Who
+    runs it -- HOME, USER, LOGNAME, SHELL -- from the user's own entry where the backend's has none: a backend on another
+    machine is started with an environment of its own, the platform's few variables alone, and a login shell's profile
+    reads $HOME."""
     env = sv.without_own(dict(os.environ if environ is None else environ))
     for k in ("GALAXIA_APP", "PYTHONUNBUFFERED", "GALAXIA_CLOCK_BEHIND"):
         env.pop(k, None)
+    for k, v in user_environment().items():
+        if not env.get(k):
+            env[k] = v
     import galaxia_app
     sdk = os.path.dirname(os.path.dirname(os.path.abspath(galaxia_app.__file__)))
     kept = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p and os.path.abspath(p) != sdk]
