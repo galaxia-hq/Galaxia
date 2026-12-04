@@ -87,8 +87,8 @@ export interface TaskApp {
   inst?: Instance | null;
 }
 /** A task's apps to open (openTaskApps), as the page has them now: {to, the task `to` is now (an actor or app alone, made
- * one task with others since: that one's), found, its apps -- `only`, those of them -- up to TASK_APPS, in that order,
- * each once}. */
+ * one task with others since: that one's), found, its apps that have a panel -- `only`, those of them -- up to
+ * TASK_APPS, in that order, each once}. */
 export function taskAppsFound(
   g: string,
   gg: Gatherer,
@@ -106,7 +106,8 @@ export function taskAppsFound(
   }
   const found: TaskApp[] = [];
   const add = (k: TaskApp) => {
-    if (appHost.named(k.app) && !found.some((f) => f.id === k.id)) found.push(k);
+    const app = appHost.named(k.app); // (one with no panel -- an agent's executor, step 25 -- has none to open)
+    if (app && app.panel !== null && !found.some((f) => f.id === k.id)) found.push(k);
   };
   const id = parseKey(to).id,
     n = taskNumber(id);

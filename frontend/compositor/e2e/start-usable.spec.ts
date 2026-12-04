@@ -89,6 +89,8 @@ test("a new actor started from the Sidebar's + is shown with its message box rea
     // then its conversation: none yet
     await expect(chat(page).locator(".fl-hello")).toBeVisible({ timeout: HELD_MS + 5000 });
     await expect(box).toHaveValue("typed while it loads");
+    // started with its own executor (step 25), in a task of the two: an app with no panel, so none opened above it
+    await expect(page.locator(".app-pane[data-app=executor]")).toHaveCount(0);
   } finally {
     // the actor started forgotten, never having had a message: the home as it was for the tests after
     type Listed = { session?: { session_id: string; cwd: string } };
