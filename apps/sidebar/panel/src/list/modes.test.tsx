@@ -158,6 +158,16 @@ describe("the hover card", () => {
     );
     expect(box.querySelector(".c-exec")?.textContent).toBe("Executor · vm · ~/csvunreachable since 1m ago");
     expect(box.querySelector(".c-exec .trouble")?.textContent).toBe("unreachable since 1m ago");
+    // a long folder: cut at its start, whole in its title
+    const deep = "/srv/projects/2026/the-parser/checkouts/main";
+    const long = { ...parts, executor: () => ({ id: "x3", machine: "local", folder: deep, via: "own" }) };
+    drawCard(
+      boxOf(),
+      { what: { kind: "actor", g, a: a1, shown: false }, edit: null },
+      hostOf<CardHost>({ ctx: ctxOf(home), ...long }),
+    );
+    expect(box.querySelector(".c-exec .nm")?.textContent).toBe("Executor · This Mac · …026/the-parser/checkouts/main");
+    expect(box.querySelector(".c-exec")?.getAttribute("title")).toContain(deep);
   });
 
   it("a folder's, live: its buttons and tree; its name box and its question stay the same elements, drawn again", () => {

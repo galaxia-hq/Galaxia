@@ -33,7 +33,7 @@ export function executorWire(g: Gatherer, a: Actor): ExecutorBoxWire {
   const at = x.machine === LOCAL && x.folder ? tildePath(x.folder, home.home_dir) : x.folder || "";
   return {
     kind: "executor",
-    title: `Where ${actorTitle(a)} runs its commands · now ${machineLabel(x.machine)}${at ? ` · ${at}` : ""}`,
+    title: `Where ${a.name?.text || "this agent"} runs its commands · now ${machineLabel(x.machine)}${at ? ` · ${at}` : ""}`,
     machines,
     machine: x.machine,
     folder: x.folder || "",

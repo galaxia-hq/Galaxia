@@ -44,7 +44,8 @@ function AgentParts({ host, g, a }: { host: CardHost; g: Gatherer; a: Actor }) {
   const x = host.executor(g, a);
   const trouble = machineTrouble(host.ctx.home, x.machine, host.ago);
   const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
-  const where = ["Executor", machineLabel(x.machine), folder].filter(Boolean).join(" · ");
+  // (a long folder cut at its start, where one folder is told from another: whole in its title)
+  const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, 30) : ""].filter(Boolean).join(" · ");
   return (
     <div className="c-tree c-parts">
       <button
@@ -63,7 +64,7 @@ function AgentParts({ host, g, a }: { host: CardHost; g: Gatherer; a: Actor }) {
         className="c-row c-exec"
         type="button"
         data-machine={x.machine}
-        title={`Where its commands and edits run${x.via === "task" ? " (its task's executor)" : x.via === "local" ? " (this Mac, at its folder)" : ""} · click to move it to another machine or folder`}
+        title={`Where its commands and edits run${folder ? `: ${folder}` : ""}${x.via === "task" ? " (its task's executor)" : x.via === "local" ? " (this Mac, at its folder)" : ""} · click to move it to another machine or folder`}
         onClick={() => host.executorPress(g, a)}
       >
         <Html node={host.icon("terminal", 14)} />
