@@ -42,7 +42,8 @@ import { Kept } from "./tree/storage.ts";
 import { Manage } from "./commands/groups.ts";
 import { OfGroups } from "./tree/folders_of_groups.ts";
 import type { OwnAgents } from "./apps_seen.ts";
-import type { AppInstances } from "../interfaces/apps.ts";
+import type { AppInstances, Instance } from "../interfaces/apps.ts";
+import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import type { InstanceHooks } from "../interfaces/relationships.ts";
 import { Lock } from "./lock.ts";
 import { Tree } from "./tree/walk.ts";
@@ -208,8 +209,8 @@ export class Relationships implements Offered {
       holders: (gatherer, app) => this.access.holders(gatherer, app),
       shown: (instance) => this.access.shown(instance),
       instancesOf: (gatherer, app) => this.instances.instancesOf(gatherer, app),
-      open: (app, gatherer, folder, args, by, agent = null) =>
-        this.instanceAnswers.appPlaces().open(app, gatherer, folder, args, by, agent),
+      open: (app, gatherer, folder, args, by, agent = null, machine = null) =>
+        this.instanceAnswers.appPlaces().open(app, gatherer, folder, args, by, agent, machine),
       reusable: (gatherer, app, folder) => this.instanceAnswers.reusable(gatherer, app, folder),
       onTask: (m) => this.policy.of(m),
       host: () => this.instances,
@@ -223,6 +224,48 @@ export class Relationships implements Offered {
    * it; null: none could be. */
   ownExecutor(row: Row, where: OwnWhere = {}): Promise<unknown> {
     return this.serving.openOwn(row, where);
+  }
+
+  /** (step 25.3) The agent of `row` (its session's row) given its own executor on `where.machine` (none: this one) at
+   * `where.folder`: opened there for it alone, in its task (`openOwn`) -- the open one, where it is there already --
+   * then every other executor window that is its own closed and out of its task, so the executor rule finds the new
+   * one -> it. AppError: none could be opened (the machine's refusal: unreachable, or the executor not placed there --
+   * 409, the caller's to place -- or no Local executor found); its own before kept then. */
+  async moveOwn(row: Row, where: OwnWhere): Promise<Instance> {
+    const group = textOf(row.gatherer);
+    const window = await this.serving.openOwn(row, where);
+    if (window === null)
+      throw new AppError(`${textOf(row.session_id) || "the agent"}: no executor to open for it here`, 404);
+    const channels = channelsOf(row);
+    const isExecutor = (app: string) => !!this.instances.app(app)?.executor;
+    for (const i of await this.instances.instancesOf(group, null))
+      if (i.id !== window.id && !!i.agent && channels.includes(i.agent) && isExecutor(i.app))
+        await this.instanceAnswers.close({ gatherer: group, instance: i.id });
+    return window;
+  }
+
+  /** (step 25.3) Every agent's own executor on machine `machine` closed and out of its task -- the machine listed no
+   * more (Settings -> Machines' Remove): each such agent's machine tools fall back to this machine, the executor rule's
+   * Local one at its folder. Every group's records read first -> the instances closed. */
+  async closeOwnOn(machine: string): Promise<Instance[]> {
+    for (const g of await this.agents.groupNames())
+      try {
+        await this.instances.instancesOf(g);
+      } catch {
+        continue; // (one group's records unreadable: the rest are still looked at)
+      }
+    const gone = this.instances.all().filter((i) => i.machine === machine && !!i.agent && !!i.gatherer);
+    for (const i of gone) await this.instanceAnswers.close({ gatherer: i.gatherer, instance: i.id });
+    return gone;
+  }
+
+  /** (step 25.3) The machines followed (machines/' as main.ts hands it): one listed no more, its agents' own executors
+   * closed there (`closeOwnOn`), what failed of it said. */
+  followMachines(machines: Pick<MachinesOffered, "onChange" | "list">, say: (line: string) => void): void {
+    machines.onChange((name) => {
+      if (name === LOCAL || machines.list().some((m) => m.name === name)) return;
+      void this.closeOwnOn(name).catch((err: Error) => say(`platform: executors on ${name}: ${err.message}`));
+    });
   }
 
   /** Every open page's list told to read the home again (the Python server's lists_changed). */

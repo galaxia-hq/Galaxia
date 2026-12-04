@@ -194,6 +194,7 @@ export async function build(o: {
     instances: (hooks, calls) => new Instances(store, calls, apps as Apps, hooks), // apps/' instances
   });
   gate.instances = places.instanceAnswers.gateInstances(); // the instance a call names: relationships/'s
+  places.followMachines(machines, o.say ?? say); // (step 25.3: one removed, its agents' own executors there closed)
   apps.places = {
     ...places.instanceAnswers.appPlaces(), // where instances are, who may use them: relationships/'
     ownExecutor: (row, where) => places.serving.openOwn(row, where), // (and a new agent's own executor)
@@ -326,6 +327,8 @@ export async function build(o: {
     say: o.say ?? say,
     saved: () => places.marks.saved(),
     ownExecutor: (session, where) => places.ownExecutor(session, where),
+    moveExecutor: async (session, where) => instanceDict(await places.moveOwn(session, where)), // (step 25.3)
+    place: (app, machine) => installer.place(app, machine),
   });
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
 

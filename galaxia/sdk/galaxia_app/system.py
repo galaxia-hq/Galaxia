@@ -362,6 +362,16 @@ class SystemAgents(parts.Part):
         "folder:<id>" -- started, with no message yet, if it has none -> its session (capability `organize`)"""
         return self._call("agents.coordinator", {"over": over, "cwd": cwd, "harness": harness})
 
+    def executor(self, group: str, channel: str, machine: str, folder: str) -> Dict[str, Any]:
+        """(step 25) agent `channel` of `group` given its own executor on `machine` (`local`: the home's own, This
+        Mac; else one machines.list names) at `folder` (a full path there, `~/...` from its user's home there):
+        the executor placed on that machine first where it is not yet (as apps.place places it), its window opened
+        there for the agent alone, in its task, and the agent's own executor before closed -- the agent goes on,
+        its machine tools run there from its next call -> the new executor's instance ({id, app, gatherer, folder,
+        machine?, agent}). Refused: the machine unreachable or not listed (gone), a folder that is not a full path
+        (invalid), no such agent in `group` (not_found) (capability `organize`)"""
+        return self._call("agents.executor", {"group": group, "channel": channel, "machine": machine, "folder": folder})
+
     def save(self, group: str, channel: str, saved: bool) -> Dict[str, Any]:
         """an actor saved for later, or no longer -> every one saved ({group: {channel: when}}) (capability
         `organize`)"""

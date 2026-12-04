@@ -223,24 +223,28 @@ export class Installer implements Installed {
       }),
       "apps.uninstall": installing((a) => this.catalog.uninstall(String(a.name), truthy(a.data))),
       "apps.decide": (_c, a) => this.asked.settle(String(a.id), truthy(a.approve)),
-      "apps.place": installing(async (a) => {
-        const name = String(a.app);
-        const m = this.finding.found().apps.get(name);
-        if (!m || !m.folder) throw new AppError(`${name}: no such app installed`, 404);
-        const at = this.parts.machine?.(String(a.machine)) ?? { why: "this platform reaches no machines" };
-        if ("why" in at) throw new AppError(at.why, 503, "gone");
-        return placeOn({
-          app: name,
-          folder: m.folder,
-          sdk: sdkFolders(this.sdk),
-          files: sdkFiles(this.sdk),
-          protocols: sdkProtocols(this.sdk),
-          machine: String(a.machine),
-          ...at,
-          jobs: this.jobs,
-        });
-      }),
+      "apps.place": installing((a) => this.place(String(a.app), String(a.machine))),
     };
+  }
+
+  /** (step 23) App `name` placed on machine `machine` (on_machine.ts's `placeOn`): apps.place's, and an agent's
+   * executor moved there (step 25: agents/starts.ts's `moveExecutor`, which asks no `manage_apps` of its caller) ->
+   * {app, machine, folder}. AppError: no such app (404), the machine unreachable (gone), the copy failed. */
+  async place(name: string, machine: string): Promise<Record<string, unknown>> {
+    const m = this.finding.found().apps.get(name);
+    if (!m || !m.folder) throw new AppError(`${name}: no such app installed`, 404);
+    const at = this.parts.machine?.(machine) ?? { why: "this platform reaches no machines" };
+    if ("why" in at) throw new AppError(at.why, 503, "gone");
+    return placeOn({
+      app: name,
+      folder: m.folder,
+      sdk: sdkFolders(this.sdk),
+      files: sdkFiles(this.sdk),
+      protocols: sdkProtocols(this.sdk),
+      machine,
+      ...at,
+      jobs: this.jobs,
+    });
   }
 
   // -- its routes (api/app_catalog.py's)

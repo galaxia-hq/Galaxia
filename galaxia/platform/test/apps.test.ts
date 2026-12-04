@@ -456,3 +456,20 @@ describe("a panel's connection, as apps/ follows it", () => {
     }
   });
 });
+
+describe("an instance on another machine", () => {
+  it("is closed all the same where its machine is gone, its backend there not told (step 25.3)", async () => {
+    const home = fs.mkdtempSync(path.join(TMP, "gx-apps-home-"));
+    const { host } = hostOf(home);
+    try {
+      // (this platform reaches no machines: the instance's backend there is gone -- said, not thrown)
+      const said: string[] = [];
+      host.say = (line) => void said.push(line);
+      await host.closed({ ...inst(), machine: "vm" }, "user");
+      assert.match(said.join("\n"), /fake on vm not told 0123456789abcdef closed: .*reaches no machines/);
+    } finally {
+      await host.close();
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+});

@@ -73,7 +73,8 @@ that asks: `layout.show`, `layout.new_tab`, `notify.system`): no backend makes i
 The system tier's calls, by capability: `chat` -- an agent's pane: `agents.*` (any agent of the home), `history.*`;
 `home` -- the whole home read (`home.read`) and followed (`home.watch`: the home whole, then its changes, by its
 records), the apps found and open (`apps.list`), what the user looked at (`home.seen`) -- each actor's latest
-turn, the Monitor's cards, is the Monitor's backend's own, of `agents.events` (`home.monitor` until step 15); `organize` -- actors started (`agents.create`, `agents.coordinator`) and saved (`agents.save`),
+turn, the Monitor's cards, is the Monitor's backend's own, of `agents.events` (`home.monitor` until step 15); `organize` -- actors started (`agents.create`, `agents.coordinator`), an agent's own executor moved to another machine
+or folder (`agents.executor`), and saved (`agents.save`),
 `groups.*`, `folders.*`, `tasks.*`, apps opened, started, renamed, put to sleep and closed (`apps.open` ... `apps.sleep`);
 `layout` -- what the page shows (`layout.watch`, `show`, `close`), what it follows of a change of groups made elsewhere
 (`layout.follow`: Groups'), the new tab a new_tab slot's panel draws, what is typed on it and where this browser starts

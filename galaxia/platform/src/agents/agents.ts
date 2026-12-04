@@ -11,11 +11,13 @@
 //     starts.ts    agents.create, agents.coordinator; POST /api/sessions, /api/discard (apps/organize.py's start and
 //                  coordinator, api/sessions.py)
 //     config.ts    the system tier's `config` calls (apps/config.py)
+//     executors.ts agents.executor: an agent's own executor moved to another machine and folder (step 25.3)
 import type { AgentsParts } from "../interfaces/agents.ts";
 import type { Calls as Dispatch } from "../interfaces/dispatch.ts";
 import type { Routes } from "../interfaces/http.ts";
 import { Calls } from "./calls.ts";
 import { answers as configAnswers } from "./config.ts";
+import { answers as executorAnswers } from "./executors.ts";
 import { Pane } from "./pane/pane.ts";
 import { Rest } from "./put_away.ts";
 import { addRoutes, answers as startAnswers } from "./starts.ts";
@@ -47,6 +49,7 @@ export class Agents {
       ...this.pane.answers(),
       ...startAnswers(this.parts),
       ...configAnswers(this.parts.agents),
+      ...executorAnswers(this.parts),
     });
     addRoutes(this.parts, routes, PART);
   }

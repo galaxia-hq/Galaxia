@@ -1322,6 +1322,14 @@
       "stream": false,
       "doc": "the coordinator agent over `over` -- \"all\", \"groups:<folder id>\" (a folder of groups), \"group:<name>\", \"folder:<id>\" -- started, with no message yet, if it has none -> its session"
     },
+    "agents.executor": {
+      "where": "both",
+      "params": {"group": "string", "channel": "string", "machine": "string", "folder": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "(step 25) agent `channel` of `group` given its own executor on `machine` (`local`: the home's own, This Mac; else one machines.list names) at `folder` (a full path there, `~/...` from its user's home there): the executor placed on that machine first where it is not yet (as apps.place places it), its window opened there for the agent alone, in its task, and the agent's own executor before closed -- the agent goes on, its machine tools run there from its next call -> the new executor's instance ({id, app, gatherer, folder, machine?, agent}). Refused: the machine unreachable or not listed (gone), a folder that is not a full path (invalid), no such agent in `group` (not_found)"
+    },
     "agents.save": {
       "where": "both",
       "params": {"group": "string", "channel": "string", "saved": "boolean"},

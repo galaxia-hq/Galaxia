@@ -55,6 +55,12 @@ export interface AgentsParts {
    * `where.machine` (none: this one) at `where.folder` (none: the agent's folder), in its task (serving.ts's
    * `openOwn`); agents/starts.ts's `openExecutor` asks it */
   ownExecutor?(session: Row, where?: { machine?: string | null; folder?: string | null }): Promise<unknown>;
+  /** relationships/: (step 25.3) the agent of `session` given its own executor on `where.machine` (null: this one) at
+   * `where.folder`, its own before closed (relationships.ts's `moveOwn`) -> the new one's instance, as listed.
+   * AppError: none opened (409: the executor not placed on that machine) */
+  moveExecutor?(session: Row, where: { machine: string | null; folder: string }): Promise<Row>;
+  /** installer/: app `app` placed on machine `machine` (apps.place's, the caller asked no `manage_apps`) */
+  place?(app: string, machine: string): Promise<unknown>;
 }
 
 /** Each actor's avatar (agents/avatars.ts), as the overview gives every actor of the home one. */

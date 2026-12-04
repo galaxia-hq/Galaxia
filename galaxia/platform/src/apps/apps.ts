@@ -53,7 +53,7 @@ import { Live, type Sub } from "./live.ts";
 import { nativeLink } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
-import { backendOf, Hosted, type Starts } from "./hosted.ts";
+import { backendOf, closedElsewhere, Hosted, type Starts } from "./hosted.ts";
 import type { MachinesOffered } from "../interfaces/machines.ts";
 import { servedAs, servedFile } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
@@ -322,7 +322,11 @@ export class Apps implements Host {
   }
 
   async closed(instance: Instance, by: string): Promise<void> {
-    if (this.hasBackend(instance.app)) await (await this.backend(instance.app, instance)).close(instance);
+    if (this.hasBackend(instance.app))
+      await this.backend(instance.app, instance).then(
+        (b) => b.close(instance),
+        (err: unknown) => closedElsewhere(instance, err, (line) => this.say(line)), // (its machine gone: step 25.3)
+      );
     this.tell(instance, { ag: "instance", attached: [], name: instance.name, closed: by }); // its panels: by whom
     this.contributions.closed(instance.id); // its badges taken off
   }

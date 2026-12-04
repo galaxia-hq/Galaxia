@@ -316,6 +316,10 @@
      "invalid",
      "agents.events: channel is required"
     ],
+    "agents.executor": [
+     "invalid",
+     "agents.executor: group is required"
+    ],
     "agents.find": [
      "invalid",
      "agents.find: q is required"

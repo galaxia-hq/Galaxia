@@ -264,6 +264,12 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     stream: false,
   },
   "agents.coordinator": { where: "both", params: ["over", "cwd?", "harness?"], capability: "organize", stream: false },
+  "agents.executor": {
+    where: "both",
+    params: ["group", "channel", "machine", "folder"],
+    capability: "organize",
+    stream: false,
+  },
   "agents.save": { where: "both", params: ["group", "channel", "saved"], capability: "organize", stream: false },
   "tree.make": { where: "both", params: ["name", "parent?", "kind?"], capability: "organize", stream: false },
   "tree.rename": { where: "both", params: ["node", "name"], capability: "organize", stream: false },
@@ -1103,6 +1109,13 @@ export const TYPED: Readonly<{
     "agents.coordinator": {
       where: "both",
       params: { over: "string", "cwd?": "string", "harness?": "string" },
+      returns: "object",
+      capability: "organize",
+      stream: false,
+    },
+    "agents.executor": {
+      where: "both",
+      params: { group: "string", channel: "string", machine: "string", folder: "string" },
       returns: "object",
       capability: "organize",
       stream: false,

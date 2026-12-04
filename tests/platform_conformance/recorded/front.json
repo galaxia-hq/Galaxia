@@ -4446,6 +4446,7 @@
      "agents.event_body",
      "agents.event_parts",
      "agents.events",
+     "agents.executor",
      "agents.find",
      "agents.group_events",
      "agents.harnesses",

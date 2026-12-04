@@ -14,6 +14,7 @@ import { detailOf, signature, terminalOutput, type Printed } from "../src/agents
 import { asking, Calls, failing, stateOf } from "../src/agents/calls.ts";
 import { refusals } from "../src/agents/errors.ts";
 import { answers, openExecutor } from "../src/agents/starts.ts";
+import { answers as executorAnswers } from "../src/agents/executors.ts";
 import { Pane } from "../src/agents/pane/pane.ts";
 import { guessType, saveUpload } from "../src/agents/uploads.ts";
 import { bytesOf, decimal } from "../src/shared/arguments.ts";
@@ -440,6 +441,51 @@ describe("the public agents.* calls", () => {
     ]); // (This Mac, its own folder) -- or as a start says
     await openExecutor(p, { session_id: "new2", gatherer: "g", cwd: "/w" }, "vm", "/far");
     assert.deepEqual(where.at(-1), { machine: "vm", folder: "/far" });
+  });
+
+  it("agents.executor: an agent's own executor moved, the executor placed on its machine first where it is not", async () => {
+    const { p } = parts({
+      calls: { session: (a) => (a.agent === "c1" ? { session_id: "c1", gatherer: "g", cwd: "/w" } : null) },
+    });
+    const moved: [Row, unknown][] = [];
+    const placed: string[] = [];
+    let onVm = false;
+    p.moveExecutor = async (row, where) => {
+      if (where.machine === "vm" && !onVm) throw new AppError("Executor is not on machine vm yet", 409);
+      moved.push([row, where]);
+      return { id: "x2", app: "executor", gatherer: "g", folder: where.folder, agent: "c1" };
+    };
+    p.place = async (app, machine) => void (placed.push(`${app} on ${machine}`), (onVm = true));
+    const move = (a: Row) => Promise.resolve(executorAnswers(p)["agents.executor"](ctx(), a));
+    // This Mac: none placed
+    assert.deepEqual(await move({ group: "g", channel: "c1", machine: "local", folder: "/w/b" }), {
+      id: "x2",
+      app: "executor",
+      gatherer: "g",
+      folder: "/w/b",
+      agent: "c1",
+    });
+    assert.deepEqual(moved.at(-1), [
+      { session_id: "c1", gatherer: "g", cwd: "/w" },
+      { machine: null, folder: "/w/b" },
+    ]);
+    // another machine where the executor is not yet: placed there, then opened -- once
+    await move({ group: "g", channel: "c1", machine: "vm", folder: "~/w" });
+    await move({ group: "g", channel: "c1", machine: "vm", folder: "~/x" });
+    assert.deepEqual(placed, ["executor on vm"]);
+    assert.deepEqual(moved.at(-1)?.[1], { machine: "vm", folder: "~/x" });
+    // refused: a folder that is no full path, an agent of another group or none, the machine's own refusal
+    await assert.rejects(move({ group: "g", channel: "c1", machine: "vm", folder: "w" }), { status: 400 });
+    await assert.rejects(move({ group: "h", channel: "c1", machine: "local", folder: "/w" }), { status: 404 });
+    await assert.rejects(move({ group: "g", channel: "c9", machine: "local", folder: "/w" }), { status: 404 });
+    p.moveExecutor = async () => {
+      throw new AppError("Executor: machine vm is unreachable since 2026-12-04T10:00:00.000Z", 503, "gone");
+    };
+    await assert.rejects(move({ group: "g", channel: "c1", machine: "vm", folder: "/w" }), {
+      status: 503,
+      message: /unreachable/,
+    });
+    assert.equal(moved.length, 3);
   });
 
   it("refuse Esc with no terminal of the platform's, while it starts, and while it is idle", async () => {

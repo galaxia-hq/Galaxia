@@ -51,6 +51,13 @@ export interface Starts {
 /** App `h`'s backend, started the first time it is needed -- for instance `on`, the one on the machine it runs on.
  * AppError: none, or it failed to start; another machine's unreachable now, or the platform under no supervisor
  * ("gone", saying so). */
+/** (step 25.3) An instance closed whose backend could not be had (`err`): one on another machine, unreachable or listed
+ * no more ("gone"), is closed all the same -- what ran for it there is that machine's -- said; else `err` thrown. */
+export function closedElsewhere(instance: Instance, err: unknown, say: (line: string) => void): void {
+  if (!(err instanceof AppError && err.kind === "gone" && instance.machine && instance.machine !== LOCAL)) throw err;
+  say(`platform: ${instance.app} on ${instance.machine} not told ${instance.id} closed: ${err.message}`);
+}
+
 export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | null = null): Promise<Backend> {
   if (on?.machine && on.machine !== LOCAL) return backendOn(h, s, on.machine);
   const m = h.manifest;

@@ -1,0 +1,64 @@
+// An agent's own executor moved (DESIGN.md, step 25.3: the hover card's picker, Chat's agent section): the system
+// tier's
+//
+//     agents.executor {group, channel, machine, folder}   agent `channel` given its own executor on `machine` (`local`:
+//                                         this one, the home's) at `folder` -- placed on that machine first where it
+//                                         is not yet (installer/'s `place`: apps.place's, which its caller is not asked
+//                                         `manage_apps` for), opened there for the agent alone, in its task, its own
+//                                         before closed (relationships/' `moveOwn`) -> the new one's instance
+//
+// The agent goes on: its machine tools are routed by the executor rule at each call (relationships/access/serving.ts),
+// and its stand-ins learn the new folder at their next call (the executor's `at`: DESIGN.md, step 23's follow-ups).
+// A refusal by its kind: no such agent of `group` not_found (404), a folder that is not a full path invalid (400), the
+// machine unreachable or not listed gone (503: hosted.ts's), the agent layer's by its kind.
+import { AppError, type Answer } from "../interfaces/dispatch.ts";
+import type { AgentsParts, Row } from "../interfaces/agents.ts";
+import { LOCAL } from "../interfaces/machines.ts";
+import { textOf } from "../shared/text.ts";
+import { AGENT_STATUS, agentError } from "./errors.ts";
+
+/** The executor that comes with Galaxia: the app an agent's own executor is a window of (serving.ts's LOCAL_EXECUTOR). */
+const EXECUTOR = "executor";
+
+/** Whether `folder` is a full path: `/...`, or `~`/`~/...` (its user's home on the machine it is on). */
+export const fullPath = (folder: string): boolean =>
+  folder.startsWith("/") || folder === "~" || folder.startsWith("~/");
+
+/** {group, channel, machine, folder} (module doc) -> the new executor's instance. */
+export async function moveExecutor(parts: AgentsParts, a: Row): Promise<Row> {
+  const group = textOf(a.group),
+    channel = textOf(a.channel),
+    machine = textOf(a.machine) || LOCAL,
+    folder = textOf(a.folder).trim();
+  if (!channel) throw new AppError("channel: which agent?", 400);
+  if (!fullPath(folder)) throw new AppError(`${folder || "folder"}: a full path there, please (/... or ~/...)`, 400);
+  if (!parts.moveExecutor) throw new AppError("this platform opens no executor for an agent", 404);
+  const session = (await parts.agents.call("session", { agent: channel })) as Row | null;
+  if (!session || typeof session !== "object" || textOf(session.gatherer) !== group)
+    throw new AppError(`${channel}: no such agent in ${group || "the home"}`, 404);
+  const where = { machine: machine === LOCAL ? null : machine, folder };
+  try {
+    return await parts.moveExecutor(session, where);
+  } catch (err) {
+    // the executor not placed on that machine yet (hosted.ts's 409): placed there, then opened
+    if (!(err instanceof AppError && err.status === 409 && where.machine && parts.place)) throw err;
+    await parts.place(EXECUTOR, where.machine);
+    return parts.moveExecutor(session, where);
+  }
+}
+
+/** Its answer, registered with the gate as agents/' (agents.ts): the agent layer's refusal by its kind. */
+export function answers(parts: AgentsParts): Record<string, Answer> {
+  return {
+    "agents.executor": async (_c, a) => {
+      try {
+        return await moveExecutor(parts, a);
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        const e = agentError(err);
+        if (e) throw new AppError(e.message, AGENT_STATUS[e.kind] ?? 502);
+        throw err;
+      }
+    },
+  };
+}

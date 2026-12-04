@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
 import { heldExecutor } from "../src/relationships/access/serving.ts";
 import type { Instance } from "../src/interfaces/relationships.ts";
+import type { MachineSeen } from "../src/interfaces/machines.ts";
 import { manifest, platform, type Row } from "./relationships_home.ts";
 
 describe("an agent's own executor (relationships/)", () => {
@@ -54,5 +55,63 @@ describe("an agent's own executor (relationships/)", () => {
     await places.application.agentDiscarded("g", "c2");
     assert.equal(ins.get(two.id), null);
     assert.equal(tasked()[`app:${two.id}`], undefined);
+  });
+
+  it("moves an agent's own executor to another machine and folder, the one before closed (step 25.3)", async () => {
+    const rows: Row[] = [
+      { session_id: "c1", gatherer: "g", cwd: "" },
+      { session_id: "c2", gatherer: "g", cwd: "" },
+    ];
+    const executor = manifest("executor", { instances: "per-folder", executor: true } as Partial<Manifest>);
+    const { places, home } = platform({ rows, apps: [executor, manifest("pad", { instances: "per-folder" })] });
+    const work = path.join(home, "work");
+    fs.mkdirSync(work);
+    for (const r of rows) r.cwd = work;
+    const ins = places.instances;
+    const tasked = () => places.tasksKept.of("g").tasked;
+    const one = (await places.serving.openOwn(rows[0])) as Instance;
+    const two = (await places.serving.openOwn(rows[1])) as Instance;
+    const pad = await ins.open("pad", "g", work);
+    await places.taskChange({ gatherer: "g", do: "add", to: "c1", items: [`app:${pad.id}`] });
+    const task = tasked().c1;
+    // to another machine: its window there for c1 alone, in its task; the one before closed and out of it
+    const far = await places.moveOwn(rows[0], { machine: "vm", folder: "~/work" });
+    assert.deepEqual([far.machine, far.folder, far.agent], ["vm", "~/work", "c1"]);
+    assert.equal(ins.get(one.id), null);
+    assert.equal(tasked()[`app:${one.id}`], undefined);
+    assert.equal(tasked()[`app:${far.id}`], task, "in the agent's task, with its pad");
+    assert.equal(tasked()[`app:${pad.id}`], task);
+    assert.equal(heldExecutor(ins, rows[0], places.tasksKept.of("g"))?.id, far.id, "its machine tools there now");
+    assert.equal(heldExecutor(ins, rows[1], places.tasksKept.of("g"))?.id, two.id, "another agent's: its own");
+    // the same place again: the same window, nothing closed
+    assert.equal((await places.moveOwn(rows[0], { machine: "vm", folder: "~/work" })).id, far.id);
+    assert.ok(ins.get(far.id));
+    // back to this machine, at another folder
+    const back = await places.moveOwn(rows[0], { machine: null, folder: path.join(home, "other") });
+    assert.deepEqual([back.machine ?? "local", back.folder, back.agent], ["local", path.join(home, "other"), "c1"]);
+    assert.equal(ins.get(far.id), null);
+    // a machine listed no more: each agent's own executor there closed -- its machine tools on this machine again
+    const there = await places.moveOwn(rows[1], { machine: "vm", folder: "/srv/work" });
+    const user = await ins.open("pad", "g", "/srv/pad", {}, "user", "vm"); // (no agent's own: left as it is)
+    let listed = ["local", "vm"];
+    const told: ((name: string) => void)[] = [];
+    const said: string[] = [];
+    places.followMachines(
+      { onChange: (fn) => void told.push(fn), list: () => listed.map((name) => ({ name }) as MachineSeen) },
+      (line) => void said.push(line),
+    );
+    told[0]("vm"); // (unreachable, say: still listed)
+    await new Promise((ok) => setTimeout(ok, 20));
+    assert.ok(ins.get(there.id));
+    listed = ["local"];
+    told[0]("vm"); // removed
+    for (let i = 0; i < 50 && ins.get(there.id); i++) await new Promise((ok) => setTimeout(ok, 10));
+    assert.equal(ins.get(there.id), null);
+    assert.deepEqual(await places.closeOwnOn("vm"), [], "none left there");
+    assert.deepEqual(said, []);
+    assert.equal(tasked()[`app:${there.id}`], undefined);
+    assert.ok(ins.get(user.id));
+    assert.ok(ins.get(back.id), "another machine's: kept");
+    assert.equal(heldExecutor(ins, rows[1], places.tasksKept.of("g")), null, "c2: none of its own, its Local one next");
   });
 });
