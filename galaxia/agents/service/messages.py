@@ -11,6 +11,8 @@ message delivered before there was a record of who it is from.
     update(n, target, name, how, text)   a watch's news: which watch, what became of the actor watched, then `text`
     news(n, target, name, how, text)     the Sender of that news
     unwrapped(text, sender)    a message as a list says it: by whom it is from (its Sender, knowledge's), then its words
+    lead(folder)               what an actor made the coordinator agent of its subagents' folder is told, in the answer
+                               to the start that made it one (DESIGN.md, "Step 26": a lead)
 """
 
 import json
@@ -28,9 +30,13 @@ from galaxia.agents.organization.reach import ALIASES   # what `send`, `show` an
 FROM_COORDINATOR = 'Message from the coordinator agent{over} (answer it with: galaxia actors send {id} "..."):'
 FROM_ACTOR = 'Message from actor {id}{name} (answer it with: galaxia actors send {id} "..."):'
 UPDATE_HEAD = "Update (you asked with `galaxia actors when`, watch {n}): actor {id}{name} is done: {how}."
+# What a lead is told as a subagent's start makes it one: no restart, nothing at launch (organization's roles.py `lead`)
+LEAD = ("You now lead your subagents: they are in the folder {folder}, and you are its coordinator agent. Wait on "
+        "them, or be told as each is done; follow up with them; settle their conflicts -- and go on with your own "
+        "task. A subagent closes itself once it has answered, unless you ask it to stay.")
 
-__all__ = ["ALIASES", "FROM_ACTOR", "FROM_COORDINATOR", "UPDATE_HEAD", "envelope", "news", "sender_of", "unwrapped",
-           "update"]
+__all__ = ["ALIASES", "FROM_ACTOR", "FROM_COORDINATOR", "LEAD", "UPDATE_HEAD", "envelope", "lead", "news", "sender_of",
+           "unwrapped", "update"]
 
 
 def envelope(said: Dict[str, Any], text: str) -> str:
@@ -64,6 +70,11 @@ def update(n: int, target: str, name: Optional[str], how: str, text: str) -> str
 def news(n: int, target: str, name: Optional[str], how: str, text: str) -> Sender:
     """The Sender of `update(n, target, name, how, text)`."""
     return senders.news(n, target, name, how, text)
+
+
+def lead(folder: str) -> str:
+    """What the asker is told as the start of a subagent of its makes it the coordinator agent of `folder` (LEAD)."""
+    return LEAD.format(folder=json.dumps(folder) if folder else "made for them")
 
 
 def unwrapped(text: Optional[str], sender: Optional[Sender]) -> Optional[str]:

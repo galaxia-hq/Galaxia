@@ -1636,12 +1636,17 @@ export interface ActorMessaged {
   session: SentTo;
 }
 
-/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an app's
- * agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).
+/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), the
+ * asker's words as a lead (a subagent's start that made it one), an app's agent's app ({name, label, key, root}; and
+ * its older form, `<app>:` {key, root}).
  */
 export interface ActorStarted {
   started: boolean;
   actor: ActorShown;
+  /** a subagent's start that made the asker the coordinator agent of its folder (`place`'s `lead`): what that means for
+   * the asker, in words it is told
+   */
+  lead?: string;
   app?: Record<string, unknown>;
   [key: string]: unknown;
 }

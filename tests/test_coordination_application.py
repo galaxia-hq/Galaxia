@@ -66,7 +66,7 @@ class FakeApplication:
     def marks(self, group):
         return {}
 
-    def place(self, asker, place, group):
+    def place(self, asker, place, group, *, subagent=False):
         return None
 
     def placed(self, asker, agent, group, then):

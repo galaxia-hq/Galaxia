@@ -1,7 +1,7 @@
 {
  "interface": "agent_api",
  "version": "10.4",
- "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c; the command refused by one of 9 the same way): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added); `home_agents`' and `snapshot`'s app records gone -- which group each app instance sits in, and its notifications, the platform's own to read. 10.1 (step 23): Contributions' `executor` -- where an agent's machine tools go: its executor app's tools, reached through one of its tool servers (none: its harness runs its own). 10.2: AgentNow's and StateWords' `as_of` -- the newest row of the agent's events its state has stepped, so a reader of its events (Chat's view) puts the status beside the events it came of, not ahead of or behind them. 10.3 (step 25): Started's `machine` -- whether the new agent's harness can give its machine tools to an executor, so the platform opens the agent's own as it starts; the harness a start naming none (\"\") runs on, the home's [start] harness (StartOptions' `start_harness`, Harness's `default`, set_defaults' and CliSettings' `harness`). 10.4 (step 26, subagents are actors): AgentRecord's and ActorShown's `started_by` -- the agent that started it, where one did (`actors_new`); `set_role`, a running agent made a coordinator agent or an ordinary one again.",
+ "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c; the command refused by one of 9 the same way): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added); `home_agents`' and `snapshot`'s app records gone -- which group each app instance sits in, and its notifications, the platform's own to read. 10.1 (step 23): Contributions' `executor` -- where an agent's machine tools go: its executor app's tools, reached through one of its tool servers (none: its harness runs its own). 10.2: AgentNow's and StateWords' `as_of` -- the newest row of the agent's events its state has stepped, so a reader of its events (Chat's view) puts the status beside the events it came of, not ahead of or behind them. 10.3 (step 25): Started's `machine` -- whether the new agent's harness can give its machine tools to an executor, so the platform opens the agent's own as it starts; the harness a start naming none (\"\") runs on, the home's [start] harness (StartOptions' `start_harness`, Harness's `default`, set_defaults' and CliSettings' `harness`). 10.4 (step 26, subagents are actors): AgentRecord's and ActorShown's `started_by` -- the agent that started it, where one did (`actors_new`); `set_role`, a running agent made a coordinator agent or an ordinary one again; `actors_new`'s `subagent`, told the application's `place`, and ActorStarted's `lead`.",
  "groups": {
   "agents": "Agents",
   "actors": "What agents ask of one another",
@@ -4802,7 +4802,7 @@
    ]
   },
   "ActorStarted": {
-   "doc": "`galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an app's agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).",
+   "doc": "`galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), the asker's words as a lead (a subagent's start that made it one), an app's agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).",
    "fields": [
     {
      "name": "started",
@@ -4811,6 +4811,12 @@
     {
      "name": "actor",
      "type": "ActorShown"
+    },
+    {
+     "name": "lead",
+     "type": "string",
+     "optional": true,
+     "doc": "a subagent's start that made the asker the coordinator agent of its folder (`place`'s `lead`): what that means for the asker, in words it is told"
     },
     {
      "name": "app",
@@ -5230,7 +5236,7 @@
   },
   "actors_new": {
    "group": "actors",
-   "doc": "`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given, else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the platform's list (`--folder`'s path: made if new; a folder's coordinator agent's, from its folder, its own by default) -- where it goes is the application's to say (its `place`, `placed`). `app`: the agent of a new instance of that app (one that starts an agent of its own: `actors_apps`). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "doc": "`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given, else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the platform's list (`--folder`'s path: made if new; a folder's coordinator agent's, from its folder, its own by default) -- where it goes is the application's to say (its `place`, `placed`). `app`: the agent of a new instance of that app (one that starts an agent of its own: `actors_apps`). `subagent`: a subagent of the asker's, for an independent part of its task -- where it goes, and whether the asker is made the coordinator agent of its folder (a lead), the application's to say (`place`, told `subagent`); made one, the answer's `lead` tells it what that means (DESIGN.md, \"Step 26\"). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
    "params": [
     {
      "name": "text",
@@ -5298,6 +5304,12 @@
       "optional": "string"
      },
      "default": null,
+     "keyword": true
+    },
+    {
+     "name": "subagent",
+     "type": "boolean",
+     "default": false,
      "keyword": true
     },
     {
@@ -7296,7 +7308,7 @@
      "away": "last"
     },
     "place": {
-     "doc": "Where a new actor the agent `asker` starts goes (`galaxia actors new`): {group, then} -- the group it is started in (the asker's; a coordinator agent's above groups, `group`, or the one `place` names) and what the application does with it once started, handed back to `placed` (None: nothing) -- `place` the application's own name of where in its list (`galaxia actors new --folder`'s path). Refused, in the words `galaxia actors` prints, for a place or a group the asker may not name. None: no application to say (the agent layer's own group, put nowhere).",
+     "doc": "Where a new actor the agent `asker` starts goes (`galaxia actors new`): {group, then} -- the group it is started in (the asker's; a coordinator agent's above groups, `group`, or the one `place` names) and what the application does with it once started, handed back to `placed` (None: nothing) -- `place` the application's own name of where in its list (`galaxia actors new --folder`'s path). `subagent`: a subagent of the asker's (`actors_new`'s): the answer's `lead` ({folder}, optional) says the asker was made the coordinator agent of the folder it goes in, its lead -- what the asker is then told. Refused, in the words `galaxia actors` prints, for a place or a group the asker may not name. None: no application to say (the agent layer's own group, put nowhere).",
      "params": [
       {
        "name": "asker",
@@ -7313,6 +7325,12 @@
        "type": {
         "optional": "string"
        }
+      },
+      {
+       "name": "subagent",
+       "type": "boolean",
+       "default": false,
+       "keyword": true
       }
      ],
      "returns": {

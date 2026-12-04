@@ -1608,11 +1608,14 @@ class ActorMessaged(TypedDict):
 
 
 class ActorStarted(TypedDict):
-    """`galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an
-    app's agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}). (And any other key, a
-    object: its older form.)"""
+    """`galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), the
+    asker's words as a lead (a subagent's start that made it one), an app's agent's app ({name, label, key, root}; and
+    its older form, `<app>:` {key, root}). (And any other key, a object: its older form.)"""
     started: bool
     actor: ActorShown
+    lead: NotRequired[str]
+    """a subagent's start that made the asker the coordinator agent of its folder (`place`'s `lead`): what that means
+    for the asker, in words it is told"""
     app: NotRequired[Dict[str, Any]]
 
 
@@ -1746,14 +1749,17 @@ class Handlers(Protocol):
     def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
                    model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
                    place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
-                   actor: Optional[AgentId] = None) -> ActorStarted:
+                   subagent: bool = False, actor: Optional[AgentId] = None) -> ActorStarted:
         """`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in
         `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given,
         else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the
         platform's list (`--folder`'s path: made if new; a folder's coordinator agent's, from its folder, its own by
         default) -- where it goes is the application's to say (its `place`, `placed`). `app`: the agent of a new
-        instance of that app (one that starts an agent of its own: `actors_apps`). Asked as its caller: an agent, itself
-        (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        instance of that app (one that starts an agent of its own: `actors_apps`). `subagent`: a subagent of the
+        asker's, for an independent part of its task -- where it goes, and whether the asker is made the coordinator
+        agent of its folder (a lead), the application's to say (`place`, told `subagent`); made one, the answer's `lead`
+        tells it what that means (DESIGN.md, "Step 26"). Asked as its caller: an agent, itself (an `actor` refused); the
+        platform, the agent `actor` names (service/callers.py)."""
         ...
 
     def actors_apps(self, *, actor: Optional[AgentId] = None) -> AppsOffered:
@@ -2263,13 +2269,16 @@ class ApplicationCallbacks(Protocol):
         value}}, each by the channel the application keeps the agent as: its own, or the one it was started under."""
         ...
 
-    def place(self, asker: str, place: Optional[str], group: Optional[str]) -> Optional[Dict[str, Any]]:
+    def place(self, asker: str, place: Optional[str], group: Optional[str], *, subagent: bool = False
+              ) -> Optional[Dict[str, Any]]:
         """Where a new actor the agent `asker` starts goes (`galaxia actors new`): {group, then} -- the group it is
         started in (the asker's; a coordinator agent's above groups, `group`, or the one `place` names) and what the
         application does with it once started, handed back to `placed` (None: nothing) -- `place` the application's own
-        name of where in its list (`galaxia actors new --folder`'s path). Refused, in the words `galaxia actors` prints,
-        for a place or a group the asker may not name. None: no application to say (the agent layer's own group, put
-        nowhere)."""
+        name of where in its list (`galaxia actors new --folder`'s path). `subagent`: a subagent of the asker's
+        (`actors_new`'s): the answer's `lead` ({folder}, optional) says the asker was made the coordinator agent of the
+        folder it goes in, its lead -- what the asker is then told. Refused, in the words `galaxia actors` prints, for a
+        place or a group the asker may not name. None: no application to say (the agent layer's own group, put nowhere).
+        """
         ...
 
     def placed(self, asker: str, agent: str, group: str, then: Any) -> Optional[Dict[str, Any]]:
@@ -2377,15 +2386,19 @@ class Client:
     def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
                    model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
                    place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
-                   actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> ActorStarted:
+                   subagent: bool = False, actor: Optional[AgentId] = None, timeout: Optional[float] = None
+                   ) -> ActorStarted:
         """`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in
         `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given,
         else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the
         platform's list (`--folder`'s path: made if new; a folder's coordinator agent's, from its folder, its own by
         default) -- where it goes is the application's to say (its `place`, `placed`). `app`: the agent of a new
-        instance of that app (one that starts an agent of its own: `actors_apps`). Asked as its caller: an agent, itself
-        (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
-        return typed(ActorStarted, self.rpc.call("actors_new", plain({"text": text, "cwd": cwd, "harness": harness, "model": model, "like": like, "name": name, "place": place, "group": group, "app": app, "actor": actor}),
+        instance of that app (one that starts an agent of its own: `actors_apps`). `subagent`: a subagent of the
+        asker's, for an independent part of its task -- where it goes, and whether the asker is made the coordinator
+        agent of its folder (a lead), the application's to say (`place`, told `subagent`); made one, the answer's `lead`
+        tells it what that means (DESIGN.md, "Step 26"). Asked as its caller: an agent, itself (an `actor` refused); the
+        platform, the agent `actor` names (service/callers.py)."""
+        return typed(ActorStarted, self.rpc.call("actors_new", plain({"text": text, "cwd": cwd, "harness": harness, "model": model, "like": like, "name": name, "place": place, "group": group, "app": app, "subagent": subagent, "actor": actor}),
                                                                timeout=timeout))
 
     def actors_apps(self, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> AppsOffered:

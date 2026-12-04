@@ -150,11 +150,13 @@ class Application(Protocol):
         as: its own, or the one it was started under."""
         ...
 
-    def place(self, asker: str, place: Optional[str], group: Optional[GroupId]) -> Optional[Dict[str, Any]]:
+    def place(self, asker: str, place: Optional[str], group: Optional[GroupId], *,
+              subagent: bool = False) -> Optional[Dict[str, Any]]:
         """Where a new actor the agent `asker` starts goes: {group, then} -- the group it is started in, and what the
         application does with it once started (`placed`'s `then`; None: nothing) -- `place` the application's own name
-        of where (None: the asker's own). Refused, in the words `galaxia actors` prints, for one the asker may not
-        name. None: no application to say."""
+        of where (None: the asker's own). `subagent`: a subagent of the asker's (DESIGN.md, "Step 26"): `lead`
+        ({folder}) besides where the asker was made the coordinator agent of the folder it goes in. Refused, in the
+        words `galaxia actors` prints, for one the asker may not name. None: no application to say."""
         ...
 
     def placed(self, asker: str, agent: str, group: GroupId, then: Any) -> Optional[Dict[str, Any]]:
@@ -230,7 +232,8 @@ class NoApplication:
     def marks(self, group: GroupId) -> Dict[str, Dict[str, Any]]:
         return {}
 
-    def place(self, asker: str, place: Optional[str], group: Optional[GroupId]) -> Optional[Dict[str, Any]]:
+    def place(self, asker: str, place: Optional[str], group: Optional[GroupId], *,
+              subagent: bool = False) -> Optional[Dict[str, Any]]:
         return None
 
     def placed(self, asker: str, agent: str, group: GroupId, then: Any) -> Optional[Dict[str, Any]]:

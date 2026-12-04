@@ -387,6 +387,45 @@ class RoleRecordTest(CoordinationBase):
         self.assertNotIn("private", said)
 
 
+class PlacingSide(NoApplication):
+    """An application's side that says where a new actor goes (`place`), and, for a subagent while `lead` names a
+    folder, that its starter was made that folder's coordinator agent: what it was asked, kept."""
+
+    def __init__(self):
+        self.asked, self.lead = [], "Fix the editor"
+
+    def place(self, asker, place, group, *, subagent=False):
+        self.asked.append((asker, place, group, subagent))
+        return {"group": "g", "then": None, **({"lead": {"folder": self.lead}} if subagent and self.lead else {})}
+
+
+class SubagentStartTest(CoordinationBase):
+    """Step 26: `actors_new`'s `subagent`, told the application's `place`; the asker made a lead by it is told so."""
+
+    def setUp(self):
+        super().setUp()
+        self.side = PlacingSide()
+        self.coordination = coordination.Coordination(self.s, watch=False, application=self.side,
+                                                      records=view_actors.Records())
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=None, coordination=self.coordination,
+                                            application=self.side))
+
+    def test_a_subagent_s_place_is_the_application_s_and_its_lead_is_told_what_that_means(self):
+        got = self.api.actors_new("Port the parser.", subagent=True, actor=self.a)
+        self.assertEqual(self.side.asked, [(self.a, None, None, True)])
+        self.assertIn('folder "Fix the editor"', got["lead"])
+        self.assertIn("go on with your own task", got["lead"])
+        new = got["actor"]["channel"]
+        self.assertEqual(self.starts[-1], ("g", new, {"by": self.a, "subagent": True}))
+        self.assertEqual(crew_senders.opened(self.until(lambda: self.messages(new))[0])["text"], "Port the parser.")
+        self.side.lead = None                                     # a coordinator agent's own folder: no lead made
+        self.assertNotIn("lead", self.api.actors_new("Port the lexer.", subagent=True, actor=self.a))
+        plain = self.api.actors_new("Write the docs.", actor=self.a)  # not a subagent: as before
+        self.assertEqual(self.side.asked[-1], (self.a, None, None, False))
+        self.assertNotIn("lead", plain)
+        self.assertEqual(self.starts[-1][2], {"by": self.a})
+
+
 class SetRoleTest(CoordinationBase):
     """Step 26's `set_role`: a running actor made a coordinator agent (a lead), and an ordinary one again."""
 

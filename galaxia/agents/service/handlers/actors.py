@@ -25,7 +25,7 @@ from galaxia.agents.model.errors import Refused
 from galaxia.agents.organization.errors import CoordinationError
 from galaxia.agents.protocols.agent_api import (ActorMessaged, ActorShown, ActorStarted, ActorsListed, AppsOffered,
                                                 CoordinatorsShown, Reach, Unwatched, Watching, WatchesKept, WhoChanged)
-from galaxia.agents.service import callers, listing
+from galaxia.agents.service import callers, listing, messages as messaging
 from galaxia.agents.service.handlers.parts import AgentParts
 from galaxia.agents.service.handlers.today import today_errors
 
@@ -89,30 +89,37 @@ class ActorsCalls:
     def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
                    model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
                    place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
-                   actor: Optional[str] = None) -> ActorStarted:
+                   subagent: bool = False, actor: Optional[str] = None) -> ActorStarted:
         """A new actor (agent_api.json's `actors_new`): where it goes the application's to say (its `place`: the group
         it starts in, and what it does with it once started -- refused, nothing started, for one the asker may not
         name), then started with its message (coordination's `new`), then put there (`placed`), its answer's actor
-        given what the application shows of it then."""
+        given what the application shows of it then. `subagent`: one of the asker's own, the application told so
+        (`place`'s `subagent`); where its answer says it made the asker the coordinator agent of the subagent's folder
+        (`lead`: {folder}), the answer's `lead` tells the asker what that means (messages.py's `lead`)."""
         me = callers.asker(actor)
         coordination = self._coordination()
         application = coordination.application
         place = str(place or "") or None
         group = str(group or "") or None
         with _refused():
-            where = application.place(me, place, group)
+            where = application.place(me, place, group, subagent=True) if subagent else \
+                application.place(me, place, group)        # (named only where it is one: as an application of before)
             if where is None and place:
                 raise Refused(f"no platform answers to put it in {place}: start it without --folder, or again once "
                               "the platform runs")
             into = where["group"] if where is not None else group
             got: Dict[str, Any] = coordination.new(me, str(text or ""), cwd or None, harness or None, model or None,
                                                    like or None, name or None, group=into,
+                                                   **({"subagent": True} if subagent else {}),
                                                    **({str(app): True} if app else {}))
             then = where.get("then") if where is not None else None
             if then is not None:                         # (started, its message typed: outside any change of the list)
                 shown = application.placed(me, str(got["actor"]["id"]), str(into or ""), then)
                 if shown is not None:
                     got = {**got, "actor": {**shown, **got["actor"]}}
+            lead = where.get("lead") if where is not None and subagent else None
+            if isinstance(lead, dict):                   # the asker made the coordinator agent of its folder
+                got = {**got, "lead": messaging.lead(str(cast(Dict[str, Any], lead).get("folder") or ""))}
             return cast(ActorStarted, self._labelled(got))
 
     def actors_apps(self, *, actor: Optional[str] = None) -> AppsOffered:

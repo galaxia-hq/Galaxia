@@ -11,7 +11,8 @@ shell, asks the agent service, each op its own call of AgentAPI's, answered as t
               with a message: in a directory, on a harness and model, as given, else as the actor it is `like` has them,
               else as the asker's -- or an app's actor (`--<name>`, an app that starts an agent of its own: the
               application's side's `start_app_agent`), its actor attached to it and named as asked -- who started it
-              kept in its channel before its first message (a `started_by` record: knowledge's `started_by` of it)
+              kept in its channel before its first message (a `started_by` record: knowledge's `started_by` of it),
+              and whether it is a subagent of the asker's (`subagent`: where it goes, the application's `place`)
     apps      the apps whose own agent `new --<name>` starts
     when, watches, unwatch   the watches (watches.py)
 
@@ -256,11 +257,12 @@ class Coordination:
 
     def new(self, actor: str, text: str, cwd: Optional[str] = None, harness: Optional[str] = None,
             model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
-            group: Optional[GroupId] = None, **app: bool) -> Dict[str, Any]:
+            group: Optional[GroupId] = None, subagent: bool = False, **app: bool) -> Dict[str, Any]:
         """A new actor (module doc), in the asker's group -- a coordinator agent's on its own: `group`, one its scope
         covers whole (CoordinationError for none). `app`, {<name>: True}: the actor of a new one of that app (an app
         that starts an agent of its own: `starters`), as `galaxia actors new --<name>` asks. Where in the list it goes
-        is the application's (it files it, as asked)."""
+        is the application's (it files it, as asked). `subagent`: one of the asker's own, its `started_by` record saying
+        so (where it goes, the application said: handlers/actors.py's)."""
         starters = self.starters()                        # the apps that start an agent of their own
         sc = self.reacher.reach(actor)
         me = sc.me
@@ -293,7 +295,7 @@ class Coordination:
             row = self.started.create(g, cwd or "", mode, harness=harness, model=model)
             if name:
                 threading.Thread(target=_name_it, args=(self.organization, g, row.id, name), daemon=True).start()
-        self._started_by(g, row.id, me.id)
+        self._started_by(g, row.id, me.id, subagent)
         to = HomeAgent(id=row.id, agent=row, harness=harness, cwd=row.cwd, status=status_words.IDLE, name=name or None,
                        group=g, started_by=me.id)
         said = self.reacher.sender(sc)
@@ -306,11 +308,12 @@ class Coordination:
                                                                                  "label": chosen[0].label, **made}}
                                                   if made else {})}
 
-    def _started_by(self, group: GroupId, channel: str, by: str) -> None:
+    def _started_by(self, group: GroupId, channel: str, by: str, subagent: bool = False) -> None:
         """Who started the new actor `channel` -- the agent `by` -- kept in its channel, before its first message: a
-        `started_by` record (one a channel: its id the channel's), which knowledge reads as its `started_by`."""
+        `started_by` record (one a channel: its id the channel's), which knowledge reads as its `started_by` --
+        {by}, and `subagent` where it is one of `by`'s own."""
         self.runtime.record(group, channel, [{"type": STARTED_BY, "id": f"{STARTED_BY}:{channel}",
-                                              "payload": {"by": by}}])
+                                              "payload": {"by": by, **({"subagent": True} if subagent else {})}}])
 
     def _group_for(self, sc: "reaching.Reach", group: Optional[GroupId]) -> str:
         """The group a new actor the asker starts goes in: its own -- or, a coordinator agent's on its own, `group`, one

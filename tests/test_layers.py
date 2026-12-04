@@ -513,6 +513,9 @@ FOLDERS_STILL_NAMED = {
     (os.path.join(AGENTS, "model", "event_types.py"), "filed"),
     # the field `galaxia actors list` and `show` give each actor, None here: the platform fills it (folders/actors.py)
     (os.path.join(AGENTS, "service", "listing.py"), "folder"),
+    # the application's `place` answer for a subagent (step 26): `lead`, {folder} -- the folder its starter leads now,
+    # which the agent layer says back to it in its words (messages.py's `lead`), opaque text
+    (os.path.join(AGENTS, "service", "handlers", "actors.py"), "folder"),
     # the executor app's word for a directory (its `stat` and `list` types), which Codex's exec-server translation reads
     (os.path.join(AGENTS, "execution", "harnesses", "codex", "machine.py"), "folder"),
 }

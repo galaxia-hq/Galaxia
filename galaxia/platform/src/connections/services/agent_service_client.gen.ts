@@ -1640,12 +1640,17 @@ export interface ActorMessaged {
 	session: SentTo;
 }
 
-/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), an app's
- * agent's app ({name, label, key, root}; and its older form, `<app>:` {key, root}).
+/** `galaxia actors new`: started, the actor (with whether it is saved and its folder, where it was put in one), the
+ * asker's words as a lead (a subagent's start that made it one), an app's agent's app ({name, label, key, root}; and
+ * its older form, `<app>:` {key, root}).
  */
 export interface ActorStarted {
 	started: boolean;
 	actor: ActorShown;
+	/** a subagent's start that made the asker the coordinator agent of its folder (`place`'s `lead`): what that means for
+	 * the asker, in words it is told
+	 */
+	lead?: string;
 	app?: Record<string, unknown>;
 	[key: string]: unknown;
 }
@@ -1781,6 +1786,7 @@ export interface ActorsNewArgs {
 	place?: string | null;
 	group?: string | null;
 	app?: string | null;
+	subagent?: boolean;
 	actor?: AgentId | null;
 }
 
@@ -2360,8 +2366,11 @@ export class AgentApiClient {
 	 * `like` names has them, else as the asker's; named `name`; put where `place` says in the platform's list
 	 * (`--folder`'s path: made if new; a folder's coordinator agent's, from its folder, its own by default) -- where it
 	 * goes is the application's to say (its `place`, `placed`). `app`: the agent of a new instance of that app (one that
-	 * starts an agent of its own: `actors_apps`). Asked as its caller: an agent, itself (an `actor` refused); the
-	 * platform, the agent `actor` names (service/callers.py).
+	 * starts an agent of its own: `actors_apps`). `subagent`: a subagent of the asker's, for an independent part of its
+	 * task -- where it goes, and whether the asker is made the coordinator agent of its folder (a lead), the application's
+	 * to say (`place`, told `subagent`); made one, the answer's `lead` tells it what that means (DESIGN.md, "Step 26").
+	 * Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names
+	 * (service/callers.py).
 	 */
 	actors_new(args: ActorsNewArgs, options: CallOptions = {}): Promise<ActorStarted> {
 		return this.rpc.call("actors_new", args, options) as Promise<ActorStarted>;
