@@ -3,9 +3,9 @@
 // start (again a second after the platform ends it: a restart); each app's [[menus]] entry `on` "actor.pane" whose
 // `when` holds of the pane's actor -- its status, harness, whether it is a coordinator, whether it is in a task with
 // the app (`attached`), as actor.row's facts are -- offered as "⋯" in the pane's head (Controls.tsx) or its files bar
-// (PaneActs.tsx); one picked, run by its app (commands.run), given the actor alone: {point, channel, group}. Its
-// refusal said (notify.say).
-import { holds } from "@galaxia/protocol";
+// (PaneActs.tsx); one picked, run by its app (commands.run), given the actor alone: {point, channel, group}; the place
+// in the app its answer names ({link}) opened, as a click on that link. Its refusal said (notify.say).
+import { answeredLink, holds } from "@galaxia/protocol";
 import type { Offered } from "../chat/link";
 import { galaxia } from "../core/features";
 import type { PageActor, Pane } from "../core/page/types";
@@ -51,10 +51,13 @@ export function follow(changed: () => void): void {
   open();
 }
 
-/** A command picked, run by its app; its refusal said. */
+/** A command picked, run by its app -- the place in the app its answer names opened (ui.link); its refusal said. */
 async function run(app: string, command: string, target: Record<string, unknown>, label: string): Promise<unknown> {
   try {
-    return await galaxia.system.commands.run(app, command, target as never);
+    const got = await galaxia.system.commands.run(app, command, target as never);
+    const link = answeredLink(app, got);
+    if (link) void galaxia.ui.link(link).catch((e: Error) => say(e.message));
+    return got;
   } catch (e) {
     say(`${label}: ${String((e as Error).message || e)}`);
     return null;

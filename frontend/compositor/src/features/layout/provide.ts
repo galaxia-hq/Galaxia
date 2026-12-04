@@ -11,6 +11,7 @@ import { homeDrawn } from "./home-drawn";
 import * as items from "./items";
 import { panelMenuAt } from "./moves";
 import * as newTab from "./new-tab";
+import * as paneLinks from "./pane-links";
 import { settingsAhead, showSettings } from "./settings-page";
 import * as panes from "./panes";
 import * as seen from "./seen";
@@ -46,6 +47,7 @@ export const layout = {
   placeSlots: late(() => slots.placeSlots),
   overlayApps: late(() => slots.overlayApps),
   openOverlay: late(() => slots.openOverlay),
+  openLink: late(() => paneLinks.openLinkHere),
   topChanged: late(() => top.topChanged),
   topMount: late(() => top.topMount),
   chatMin: late(() => top.chatMin),

@@ -9,7 +9,7 @@ import { firstLine } from "@galaxia/ui/format";
 import { Html } from "../page/PageNode";
 import type { ListHost } from "./host";
 import { PageMenu } from "./Menus";
-import { Badges, offeredButton } from "./Offered";
+import { Badges, offeredButton, taskOfferedButton } from "./Offered";
 import { Face, NameBox, RowButton, TabMark } from "./Parts";
 import type { ActorRow, AppRow, TaskRow } from "./rows";
 import type { Actor, Gatherer } from "./types";
@@ -373,7 +373,7 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
       >
         {kids}
       </button>
-      {acts(first ? addButton(host, g, first) : null, save || null, close || null)}
+      {acts(taskOfferedButton(host, g, r), first ? addButton(host, g, first) : null, save || null, close || null)}
     </div>
   );
 }

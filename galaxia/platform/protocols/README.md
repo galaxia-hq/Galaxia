@@ -278,7 +278,9 @@ place -- as VS Code's `contributes`:
 
 - `[[commands]]`: `name`, `title` (what the user reads), `icon`, `palette` (default true: listed in the command
   palette). Run in the app's own process by its backend's `command` handler (`galaxia.commands.handle(name, fn)`),
-  given only what the user picked it on, `target`; the click is the user's consent.
+  given only what the user picked it on, `target`; the click is the user's consent. Its answer is its own; one that
+  names a place in its own app -- `{"link": "ag://<app>/<path>"}` -- is opened there by whoever drew the menu, as a
+  click on that link opens it (a picker in the app's panel, on what the command was picked on).
 - `[[menus]]`: one of its commands offered `on` a contribution point that has a menu, where `when` holds.
 - `[[badges]]`: `name`, `title`, `icon`: a mark on actors' rows, its value set by `badges.set(badge, channel, {value,
   tip})` -- 16 characters at most; none: taken off -- on an agent attached to the instance, or, the app asking
@@ -298,7 +300,7 @@ given -- `{point, ...}`, of that point's shape, nothing else -- and the facts a 
 |---|---|---|---|
 | `actor.row` | the Sidebar (the page's list until it is an app) | `channel`, `group` | `status`, `harness`, `coordinator`, `attached` |
 | `actor.pane` | Chat | `channel`, `group` | as `actor.row` |
-| `task` | the Sidebar | `group`, `task`, `actors` | `actors`, `apps` (how many) |
+| `task` | the Sidebar | `group`, `task` (its item, `t<n>`), `actors` (their channels) | `actors`, `apps` (how many) |
 | `tab` | the compositor | `tab`, `actors` ([{channel, group}]), `panels` ([{app, instance, group}]) | `actors`, `panels` (how many) |
 | `panel` | the compositor: a panel's frame | `app`, `instance`, `group` | `app`, `own` |
 | `notice` | Notifications | `app`, `instance`, `notice` | `app`, `own` |

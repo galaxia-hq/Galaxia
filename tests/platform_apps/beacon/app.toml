@@ -1,10 +1,10 @@
 # A beacon on the shared screen: the test app of what an app adds to the screen without a panel (protocol 1.4,
 # contributions) and of dragging between apps and the page. Its commands -- in the command palette, an actor's menu in
-# the list, a tab's menu, its own panel's frame's menu, its item in the top bar -- run in its backend, given what each
-# was picked on; it sets a badge on an actor and its item in the top bar; its panel drags a note out (ui.drag) and takes
-# what is dropped on it (ui.onDrop). Not installed with the test apps of tests/apps/: what it adds shows on every page
-# (the palette's button), so its browser tests run on a platform of their own (frontend/compositor's
-# playwright.config.ts: the "platform" projects, e2e/platform-*.spec.ts).
+# the list, a task's menu there, a tab's menu, its own panel's frame's menu, its item in the top bar -- run in its
+# backend, given what each was picked on; it sets a badge on an actor and its item in the top bar; its panel drags a
+# note out (ui.drag) and takes what is dropped on it (ui.onDrop). Not installed with the test apps of tests/apps/: what
+# it adds shows on every page (the palette's button), so its browser tests run on a platform of their own
+# (frontend/compositor's playwright.config.ts: the "platform" projects, e2e/platform-*.spec.ts).
 name = "beacon"
 label = "Beacon"
 version = "1"
@@ -30,6 +30,12 @@ icon = "flag"
 palette = false
 
 [[commands]]
+name = "note_task"
+title = "Note this task"
+icon = "list"
+palette = false
+
+[[commands]]
 name = "count_tab"
 title = "Count this tab"
 icon = "list"
@@ -50,6 +56,11 @@ when = "status != 'closed' && !coordinator"
 command = "note_actor"
 on = "actor.pane"
 when = "status != 'closed' && !coordinator && attached"
+
+[[menus]]
+command = "note_task"
+on = "task"
+when = "actors > 1"
 
 [[menus]]
 command = "count_tab"

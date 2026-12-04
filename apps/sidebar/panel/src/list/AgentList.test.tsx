@@ -47,6 +47,7 @@ function hostOf(more: Partial<ListHost> = {}): ListHost {
     crew: () => null,
     adds: () => null,
     contributed: () => [],
+    taskContributed: () => [],
     badges: () => [],
     contributionIcon: () => null,
     addMenu: () => null,
@@ -98,6 +99,18 @@ describe("the list in React", () => {
       "Save for later",
     );
     expect(aside.querySelectorAll("button button, [role=button]")).toHaveLength(0);
+  });
+
+  it("offers in a task's menu what apps offer at the point `task`, for that task", () => {
+    const tasked = { ...home, tasks: { g: { tasks: [{ id: 3, name: "Pair" }], tasked: { a1: 3, a2: 3 } } } };
+    expect(draw(tasked, hostOf()).querySelector('[data-key="g/task:3"] .row-more')).toBeNull(); // none offered
+    const run = vi.fn(() => Promise.resolve(null));
+    const host = hostOf({
+      taskContributed: (_g, r) =>
+        r.t.id === 3 ? [{ app: "box", label: "Box", command: "go", title: "Run it elsewhere", icon: "play", run }] : [],
+    });
+    const more = draw(tasked, host).querySelector('[data-key="g/task:3"] > .a-acts > .row-more');
+    expect(more?.getAttribute("aria-label")).toBe("Apps' commands");
   });
 
   it("calls the page for a press: a row shows its actor, its bookmark saves it, its caret folds its gatherer", () => {

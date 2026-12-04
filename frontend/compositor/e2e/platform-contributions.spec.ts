@@ -1,12 +1,12 @@
 // What an app adds to the shared screen without a panel (protocol 1.4; the interface's README, "Contributions"), drawn
-// by the page at its own points -- the command palette, the top bar's status, a tab's menu, a panel frame's menu -- and,
-// until the Sidebar is an app, an actor row's menu and badges in the list; each command run in the app's own process,
+// by the page at its own points -- the command palette, the top bar's status, a tab's menu, a panel frame's menu -- and
+// the Sidebar's: an actor row's menu and badges in the list, a task's menu; each command run in the app's own process,
 // given what it was picked on alone. The test app is Beacon (tests/platform_apps/beacon/), on the platform's own
 // platform (playwright.config.ts's "platform" projects).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, open } from "./home";
 import { openSettings, settings } from "./settings-app";
-import { chat, expect, test } from "./test";
+import { atEnd, chat, expect, test } from "./test";
 import { popupPage, side } from "./sidebar";
 
 const MAC = process.platform === "darwin";
@@ -81,6 +81,30 @@ test("an actor's menu in the list offers an app's command for it, run on that ac
   await expect(panel.locator("#log li").last()).toHaveText(
     `note_actor on actor.row: {"point":"actor.row","channel":"${CLAUDE_CHANNEL}","group":"demo"}`,
   );
+});
+
+test("a task's menu in the list offers an app's command for it, run on that task alone", async ({ page }) => {
+  await open(page);
+  const home = await (await page.request.get("/api/home")).json();
+  const agents: { channel: string; harness?: string }[] = home.gatherers.find(
+    (x: { name: string }) => x.name === "demo",
+  )!.agents;
+  const [a, b] = agents.filter((x) => x.harness === "claude" || x.harness === "codex").map((x) => x.channel);
+  const made = await page.request.post("/api/tasks", {
+    data: { gatherer: "demo", do: "add", to: a, items: [b], name: "Beacon work" },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  atEnd((p) => p.request.post("/api/tasks", { data: { gatherer: "demo", do: "out", items: [a, b] } }));
+  const { panel } = await openBeacon(page); // (its instance in the group: told what the command was picked on)
+  const task = side(page).locator("#agents .agent.task").filter({ hasText: "Beacon work" });
+  await task.hover();
+  await task.locator(".row-more").click();
+  const menu = popupPage(page).getByRole("menu", { name: /Apps' commands for Beacon work/ });
+  await menu.getByRole("menuitem", { name: /Note this task/ }).click();
+  const line = panel.locator("#log li").filter({ hasText: "note_task on task" }).last();
+  await expect(line).toContainText(`note_task on task: {"point":"task","group":"demo","task":"t`);
+  const said = JSON.parse(((await line.textContent()) || "").replace(/^note_task on task: /, ""));
+  expect([...said.actors].sort()).toEqual([a, b].sort()); // the task's actors, by their channels
 });
 
 test("an actor's pane offers an app's command in its menu (Chat's: the point actor.pane) where its `when` holds -- the actor in a task with the app -- run on that actor alone", async ({

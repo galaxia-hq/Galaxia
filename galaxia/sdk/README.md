@@ -271,7 +271,9 @@ def tidy(target):                       # {"point": "actor.row", "channel": ...,
 ```
 
 A command runs in the app's own process, given only what the user picked it on (the click is their consent); it is
-listed in the command palette (⌘⇧Space, Ctrl+Shift+Space elsewhere) unless `palette = false`. A badge is taken off
+listed in the command palette (⌘⇧Space, Ctrl+Shift+Space elsewhere) unless `palette = false`. An answer naming a place
+in the app itself, `{"link": "ag://<app>/<path>"}` (one of its `[[links]]`), is opened there, as a click on that link
+opens it: a command that asks the user something more shows its panel there. A badge is taken off
 with no value; a status item hidden with no text. The panel has `galaxia.badges.set` and `galaxia.status.set` too.
 
 ## The panel's requests

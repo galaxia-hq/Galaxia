@@ -78,6 +78,17 @@ describe("the apps' contributions, as the page draws them", () => {
     expect(fake.made("commands.run").at(-1)).toEqual({ app: "beacon", command: "tidy", target: { point: "palette" } });
   });
 
+  it("opens the place in its own app a command's answer names ({link}), and no other app's", async () => {
+    const opened: string[] = [];
+    (layout as Record<string, unknown>).openLink = (href: string) => opened.push(href);
+    fakeGalaxia({ answers: { "commands.run": () => ({ link: "ag://beacon/task/g/t3" }) } });
+    const [tidy, jot] = paletteCommands();
+    expect(await tidy.run()).toEqual({ link: "ag://beacon/task/g/t3" });
+    await jot.run(); // (Notes' command, answering Beacon's link: not Notes' to open)
+    expect(opened).toEqual(["ag://beacon/task/g/t3"]);
+    delete (layout as Record<string, unknown>).openLink;
+  });
+
   it("says a command's refusal in its app's words, and answers nothing", async () => {
     fakeGalaxia({
       answers: {

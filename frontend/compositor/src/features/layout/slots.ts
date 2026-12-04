@@ -433,6 +433,14 @@ export function openOverlay(name?: string): boolean {
   }
   return true;
 }
+/** Overlay app `name` shown over the screen (openOverlay), its panel handed `link` (a link to a place in it, as
+ * openAppLink hands one: held by its host until its panel has connected) -> whether it is one of the overlay's. */
+export async function openOverlayAt(name: string, link: Record<string, unknown>): Promise<boolean> {
+  if (waitingOverlay(name)) await placeWaiting(name);
+  if (!openOverlay(name)) return false;
+  placed.get(name)?.pane.intent("link", link);
+  return true;
+}
 /** Overlay app `name` kept laid out while out of sight (`on`: slots.css's data-warm -- invisible, let through, inert),
  * or no longer: a frame of none is throttled by the browser, its first frame drawn a frame after the page shows it, one
  * laid out drawn in the page's own first frame. For what opens it to ask as it comes in sight (Groups': the settings

@@ -170,6 +170,14 @@ export const LIST_HOST: ListHost = {
       group: g.name,
     });
   },
+  taskContributed: (g, r) =>
+    snap()
+      ? []
+      : contributions.at("task", () => ({ actors: r.members.length, apps: r.apps.length }), {
+          group: g.name,
+          task: `t${r.t.id}`,
+          actors: r.members.map((a) => a.channel),
+        }),
   badges: (g, a) => (snap() ? [] : contributions.badges(g.name, a.channel)),
   contributionIcon: (name, size) => contributions.icon(name, size),
   addMenu: (g, k) => addItems(g, k),

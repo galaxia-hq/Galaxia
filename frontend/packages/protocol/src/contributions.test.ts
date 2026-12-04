@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { MANIFEST_SCHEMA, MENU_POINTS, POINTS, targetOf, whenRefusal } from "./index.ts";
+import { answeredLink, MANIFEST_SCHEMA, MENU_POINTS, POINTS, targetOf, whenRefusal } from "./index.ts";
 
 const VECTORS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols/vectors/contributions.json");
 interface Vectors {
@@ -48,5 +48,13 @@ describe("the contribution points", () => {
     assert.throws(() => targetOf("nowhere", {}), { message: /^'nowhere': not a contribution point \(actor\.row, / });
     assert.throws(() => targetOf("task", []), { message: "a target is an object, {point, ...}, not list" });
     assert.throws(() => targetOf("task", { point: "tab" }), { message: "a target of 'tab', not of 'task'" });
+  });
+
+  it("open the place in its own app a command's answer names, and nothing else", () => {
+    assert.equal(answeredLink("box", { link: "ag://box/task/g/t3" }), "ag://box/task/g/t3");
+    assert.equal(answeredLink("box", { link: "ag://other/x" }), null); // (another app's: not its to open)
+    assert.equal(answeredLink("box", { link: "https://example.com" }), null);
+    assert.equal(answeredLink("box", "ag://box/x"), null);
+    assert.equal(answeredLink("box", null), null);
   });
 });

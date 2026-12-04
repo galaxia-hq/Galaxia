@@ -30,6 +30,11 @@ def setup(galaxia):
         tell({"command": "note_actor", "target": target})
         return {"noted": target["channel"]}
 
+    @galaxia.commands.handle("note_task")
+    def note_task(target):
+        tell({"command": "note_task", "target": target}, target["group"])
+        return {"noted": target["task"]}
+
     @galaxia.commands.handle("count_tab")
     def count_tab(target):
         galaxia.status.set("kept", text=f"tab: {len(target['actors'])} actors, {len(target['panels'])} panels")

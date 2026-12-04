@@ -50,7 +50,7 @@ export {
   environmentUpdate,
   type ContextEvent,
 } from "./events.ts";
-export { MENU_POINTS, POINTS, targetOf, whenRefusal, type Point } from "./contributions.ts";
+export { answeredLink, MENU_POINTS, POINTS, targetOf, whenRefusal, type Point } from "./contributions.ts";
 export {
   ABOUT_CHARS,
   FILE_FORM,

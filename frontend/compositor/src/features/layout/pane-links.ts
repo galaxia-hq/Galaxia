@@ -15,6 +15,7 @@ import { selectAppPane, selectedTask, taskKey } from "./open";
 import { instOf, showAppPanel } from "./app-panels";
 import { cwdOf } from "@galaxia/ui/start-rules";
 import { SETTINGS, showSettings } from "./settings-page";
+import { openOverlayAt } from "./slots";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 import * as H from "./home";
 import * as I from "./items";
@@ -85,6 +86,15 @@ async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): 
   p?.panel.intent(LINK_INTENT, { url }); // held by the panel's host until a new panel has connected
 }
 
+/** `href` -- a link to something in an app (`ag://`) -- opened as a click on it in the pane in focus opens it: what a
+ * command's answer names (features/contributions/points.ts). Not opened: said. */
+export function openLinkHere(href: string): void {
+  const p = frames.here;
+  openAppLink(p.g || state.home?.gatherers[0]?.name || "", p.g ? p.c || null : null, href).catch((e: Error) =>
+    paneNote(e.message),
+  );
+}
+
 // A LINK TO SOMETHING IN AN APP (`ag://<app>/<path>[?instance=<id>][#<part>]`, galaxia_interface's links.py) -- clicked
 // in an actor's pane (`c`, the actor whose message it is in), or opened by a panel (its galaxia.ui.link; `from`: its
 // instance's folder and item) -- opened in the app: its panel shown, selected, and handed the link (its `link` handler:
@@ -100,6 +110,8 @@ async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): 
 // WHERE: its panel shown, it is selected there; else, an instance of another task, that task shown as a click on the
 // app's row shows it (the list's selectApp) -- as a notification of the app's is opened; else its panel opened above what
 // is shown. A click calls no tool and attaches no agent: the user only looks. What can't be opened: an error saying why.
+// AN APP OF THE OVERLAY (its manifest's [panel] slot: one instance, the home's own): the overlay opened on it, its panel
+// handed the link (slots.ts's openOverlayAt) -- whatever the group, as Settings' own tab is.
 export async function openAppLink(
   gname: string,
   c: string | null,
@@ -113,6 +125,11 @@ export async function openAppLink(
   const m = appLinks.matchPath(app.links, h.path);
   if (!m) throw new Error(`${app.label}: no such place to open (${h.path || "nothing"})`);
   if (app.name === SETTINGS) return showSettings(href); // (the home's own, in its tab: settings-page.ts)
+  const linked = { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form };
+  if ((app as AppManifest & { slot?: string }).slot === "overlay") {
+    if (!(await openOverlayAt(app.name, linked))) throw new Error(`${app.label} isn't here yet: it has not started`);
+    return;
+  }
   const g = gathererNamed(gname);
   if (!g || snap()) return;
   const a = c ? H.actorOf(g, c) : null;
@@ -164,7 +181,7 @@ export async function openAppLink(
     selectAppPane(p);
   } else selectAppPane(p);
   // held by the panel's host until a panel just opened has connected
-  p?.panel.intent("link", { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form });
+  p?.panel.intent("link", linked);
   if (fresh) await H.readApps(gname, true); // the list's rows, the app now open
 }
 /** A FILE'S PATH an agent wrote (features/apps/links.ts's `file`: `[parser.py](src/parser.py#L12)`, file:///…, a path its

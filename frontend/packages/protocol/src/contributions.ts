@@ -11,6 +11,8 @@
 //   whenRefusal(text, point)  why `text` is no `when` at `point`, or ""
 //   targetOf(point, target)   the target, checked to be of its point's shape (an "invalid" GalaxiaError otherwise):
 //                             {point, ...}
+//   answeredLink(app, answer) the place in its own app a command's answer names ({link: "ag://<app>/..."}), which
+//                             whoever ran it opens, as a click on that link (a picker in the app's panel); else null
 import { failure } from "./errors.ts";
 import { CONTRIBUTIONS_DATA } from "./interface.gen.ts";
 import { cpCompare, pyRepr, pyType } from "./py.ts";
@@ -93,4 +95,11 @@ export function targetOf(point: string, target: unknown): Record<string, unknown
     out[key] = v;
   }
   return out;
+}
+
+/** The link a command's `answer` names -- {link: "ag://<app>/<path>"}, a place in its own app `app` -- for whoever ran
+ * it to open, as a click on that link opens it; null: none, or a link to anything but a place in that app. */
+export function answeredLink(app: string, answer: unknown): string | null {
+  const link = answer && typeof answer === "object" ? (answer as Record<string, unknown>).link : null;
+  return typeof link === "string" && link.startsWith(`ag://${app}/`) ? link : null;
 }

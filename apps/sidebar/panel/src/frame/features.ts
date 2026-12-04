@@ -1,12 +1,13 @@
 // WHAT THE LIST'S MODULES TAKE OF WHAT IS AROUND THEM (the page's core/features was theirs), in the Sidebar's frame:
 //
 //   galaxia        the panel's own (the panel kit's, first party: its system tier as `galaxia.system`), set as it boots
-//   contributions  what apps add to an actor's row -- its menu's commands (the point actor.row) and its badges --
-//                  followed (contributions.watch), a command picked run (commands.run), a refusal said (notify.say)
+//   contributions  what apps add to an actor's row -- its menu's commands (the point actor.row) and its badges -- and to
+//                  a task's (task), followed (contributions.watch), a command picked run (commands.run), the place in
+//                  its app its answer names opened (ui.link), a refusal said (notify.say)
 //   apps           the apps found read again (apps.list: their manifests; frame/apps.ts)
 //   layout         the page's overlay, Monitor's -- not the Sidebar's to open (the top bar's button): none here
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
-import { holds } from "@galaxia/protocol";
+import { answeredLink, holds } from "@galaxia/protocol";
 import { contributionIcon } from "@galaxia/ui/contribution-icons";
 import type { BadgeShown, Offered } from "./contributions";
 
@@ -67,10 +68,18 @@ export const contributions = {
         title: cmd.title,
         icon: cmd.icon,
         run: () =>
-          g!.system.commands.run(cmd.app, cmd.name, { ...target, point } as never).catch((e: unknown) => {
-            void g!.system.notify.say(`${cmd.label}: ${String((e as Error).message || e)}`).catch(() => {});
-            return null;
-          }),
+          g!.system.commands
+            .run(cmd.app, cmd.name, { ...target, point } as never)
+            .then((got: unknown) => {
+              // an answer naming a place in the app ({link}: ag://<app>/...): opened there, as a click on that link
+              const link = answeredLink(cmd.app, got);
+              if (link) void g!.ui.link(link);
+              return got;
+            })
+            .catch((e: unknown) => {
+              void g!.system.notify.say(`${cmd.label}: ${String((e as Error).message || e)}`).catch(() => {});
+              return null;
+            }),
       });
     }
     return out;

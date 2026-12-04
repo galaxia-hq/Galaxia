@@ -117,6 +117,7 @@ describe("the hover card", () => {
     actorLogo: () => span("logo"),
     adds: () => null,
     contributed: () => [],
+    taskContributed: () => [],
     badges: () => [],
     contributionIcon: () => null,
     startInfo: () => null,
