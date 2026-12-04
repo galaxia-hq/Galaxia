@@ -296,7 +296,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if first is None or first in PLATFORM_COMMANDS or rest[0].startswith("--") and first in ("start",):
         return platform.main(argv)
-    if rest[0].startswith("-") and first not in CLIENT_COMMANDS + ("config", "attach", "machines"):
+    if rest[0].startswith("-") and first not in CLIENT_COMMANDS + ("config", "attach", "machines", "update"):
         opts_end = at
         if all(a in ("--no-open", "--open", "--port") or a.isdigit() for a in rest[:opts_end]) and first not in \
                 _harness_names():
@@ -327,6 +327,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         if cmd == "machines":
             from . import machines
             return machines.main(args)
+        if cmd == "update":
+            from . import update
+            return update.main(args)
         if cmd in _harness_names():
             opts, _cmd, _rest = parse(rest)              # its options (--group, --channel) before the harness
             from . import attach

@@ -365,8 +365,8 @@ def stop(home: str, everything: bool = False) -> int:
 
 
 def restart(home: str, what: List[str], host: Optional[str], port: Optional[int], opened: bool) -> int:
-    """What is named started again (module doc): "log", "agents", "context", "hooks", "web". -1: no supervisor
-    runs."""
+    """What is named started again (module doc): "log", "machines", "agents", "context", "hooks", "web". -1: no
+    supervisor runs."""
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)
@@ -385,6 +385,13 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
                     say("the log service runs again: writes waited for it")
                 else:
                     say(f"the log service did not answer again: {got.said}")
+                    code = 1
+            elif name == "machines":
+                got = services.restart(_declared_named(home, "machines"), home, client, env, cwd, wait=AGENTS_WAIT)
+                if got.answers:
+                    say("the machines service runs again: its links to the other machines reconnect")
+                else:
+                    say(f"the machines service did not answer again: {got.said}")
                     code = 1
             elif name == WEB:
                 if not _restart_web(client, home, env, host, port, opened):

@@ -5,9 +5,13 @@ harness's agent attached to your terminal. Every command is on one home: GALAXIA
     galaxia [start] [--port N] [--no-open]   the platform: its supervisor, and through it the log service, the agent
                                            service, the context and hook servers and the web server
     galaxia stop [--all]                   the web server stopped (--all: everything, every agent)
-    galaxia restart [--log] [--agents] [--context] [--hooks] [--web]
+    galaxia restart [--log] [--machines] [--agents] [--context] [--hooks] [--web]
                                            what is named started again on the code now on disk, the rest left running
     galaxia status                         what runs
+    galaxia update [--plan] [--force] [--yes]
+                                           Galaxia onto its repository's newer commits: what changes, what restarts
+                                           and what that closes said first; the tests they can affect run, then the
+                                           update, on its own (update.py; Settings' Update does the same)
     galaxia home                           the home
     galaxia claude | codex | antigravity | pi | opencode [--group NAME] [--channel ID] [what to ask]
                                            an agent of that harness started by the agent service (in the group named,
