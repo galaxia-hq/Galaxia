@@ -172,6 +172,23 @@ export function withAgents(rows: Row[], o: { apps?: Manifest[]; home?: string; s
       }
       if (op === "session") return byId(String(a.agent)) ?? null;
       if (op === "set_scope") return 1;
+      if (op === "home_agents") {
+        // every group's agents, as the home lists them: role, status, and the session a close looks at
+        const groups = [...new Set(rows.map((r) => String(r.gatherer)))];
+        return {
+          gatherers: groups.map((g) => ({
+            name: g,
+            agents: rows
+              .filter((r) => r.gatherer === g)
+              .map((r) => ({
+                channel: r.session_id,
+                role: r.role ?? null,
+                status: status[String(r.session_id)] ?? "idle",
+                session: { session_id: r.session_id, turns: 1 },
+              })),
+          })),
+        };
+      }
       return undefined;
     },
   });

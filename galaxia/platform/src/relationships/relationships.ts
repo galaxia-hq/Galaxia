@@ -169,6 +169,7 @@ export class Relationships implements Offered {
       marks: this.marks,
       whole: this.whole,
       ring,
+      leads: () => this.leads.leads(),
     });
     this.treeCalls = new TreeCalls({
       folders: this.folderCalls,

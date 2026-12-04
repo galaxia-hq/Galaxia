@@ -72,6 +72,8 @@ export type Deps = {
   marks: Marks;
   whole: Whole;
   ring: Ring;
+  /** (step 26) the agents leading their subagents' folder (leads.ts): a folder closed closes one as any actor */
+  leads?: () => ReadonlySet<string>;
 };
 
 export class FolderCalls {
@@ -228,6 +230,7 @@ export class FolderCalls {
             await this.d.agents.homeAgents(),
             this.d.marks,
             this.d.over.overs(),
+            this.d.leads?.() ?? new Set(),
           );
           closing = { left, saved: this.d.marks.saved() };
         } else if (doing === "reopen") inGroups.reopen(g, asId(body.id));

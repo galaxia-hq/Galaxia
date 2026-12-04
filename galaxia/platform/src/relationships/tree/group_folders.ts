@@ -266,9 +266,10 @@ export class InGroups {
 
   /** The folder CLOSED (module doc): every actor in it, at any depth -- as `home` (the agent layer's, AgentAPI's
    * `home_agents`, read now) has them -- closed through `agents`, its bookmark taken off (`saved`, the marks'); and the
-   * coordinator agents over it or a folder in it (`overs`: {agent: its node}); then it, and every folder in it, marked
-   * closed. -> the actors in it left open, each {channel, why}: one no process of the platform's runs for (a terminal
-   * outside it has it, say), or one whose end failed. FolderError for no such folder. */
+   * coordinator agents over it or a folder in it (`overs`: {agent: its node}) -- but a lead (`leads`: the agents
+   * leading their subagents' folder, step 26), closed as any actor, only where it is filed in it; then it, and every
+   * folder in it, marked closed. -> the actors in it left open, each {channel, why}: one no process of the platform's
+   * runs for (a terminal outside it has it, say), or one whose end failed. FolderError for no such folder. */
   async close(
     group: string,
     fid: unknown,
@@ -276,6 +277,7 @@ export class InGroups {
     home: Record<string, unknown>,
     saved: Marks,
     overs: Record<string, string>,
+    leads: ReadonlySet<string> = new Set(),
   ): Promise<{ channel: string; why: string }[]> {
     const tree = this.of(group);
     let want: number;
@@ -298,7 +300,7 @@ export class InGroups {
     const left: { channel: string; why: string }[] = [];
     const over = new Set([...ids].map((i) => `folder:${i}`)); // a coordinator agent over it, or a folder in it
     for (const a of (g.agents ?? []) as Record<string, unknown>[]) {
-      const crew = a.role === COORDINATOR;
+      const crew = a.role === COORDINATOR && !leads.has(String(a.channel));
       if (crew ? !over.has(overs[String(a.channel)]) : within(tree, ids, a) === null) continue;
       const s = (a.session ?? {}) as Record<string, unknown>;
       for (const key of new Set([String(a.channel), s.started_as as string]))

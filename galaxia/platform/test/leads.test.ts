@@ -260,6 +260,27 @@ describe("how long a lead's folder lasts (step 26)", () => {
     );
   });
 
+  it("closes a lead's folder from the list without its lead: a lead closes as any actor, where it is filed", async () => {
+    const p = await led();
+    await p.places.folderCalls.folderChange({ gatherer: "g", do: "close", id: p.fid });
+    assert.deepEqual(
+      p.asked("stop").map((a) => a.agent),
+      ["s1", "s2"],
+      "its subagents closed, not its lead",
+    );
+    assert.equal(p.status.p1, undefined, "the lead left open");
+    const q = await led();
+    await q.places.folderCalls.folderChange({ gatherer: "g", do: "close", id: q.work });
+    assert.deepEqual(
+      q
+        .asked("stop")
+        .map((a) => a.agent)
+        .sort(),
+      ["p1", "s1", "s2"],
+      "the folder it is filed in closed: the lead too, as any actor in it",
+    );
+  });
+
   it("makes a lead ordinary again once the reader deleted its folder, never closing it", async () => {
     const p = await led();
     await p.places.treeCalls.remove({ node: `folder:${p.fid}` });
