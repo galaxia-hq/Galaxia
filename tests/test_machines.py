@@ -395,6 +395,57 @@ class ServiceTest(Home):
         self.assertTrue(sv.running(self.there))
 
 
+class FarPythonTest(unittest.TestCase):
+    """What runs on another machine runs on its python3, 3.9 or later (DESIGN.md, step 23, section 5): the bundle, and
+    what apps.place sends -- an app's folder (the executor's) and Galaxia's SDK beside it. Python 3.11's tomllib is
+    not there before 3.11: reading a manifest (a TOML file) is the home's alone, and says what it needs."""
+
+    SDK = os.path.join(ROOT, "galaxia", "sdk")
+    EXECUTOR = os.path.join(ROOT, "apps", "executor")
+
+    def far_files(self):
+        out = [os.path.join(ROOT, f) for f in bundle.FILES]
+        for top in (os.path.join(self.SDK, "galaxia_app"), os.path.join(self.SDK, "galaxia_interface"),
+                    os.path.join(self.EXECUTOR, "executor")):
+            for folder, _, names in os.walk(top):
+                out += [os.path.join(folder, n) for n in names if n.endswith(".py")]
+        return out
+
+    def test_each_file_there_is_python_3_9(self):
+        import ast
+        files = self.far_files()
+        self.assertGreater(len(files), 20)
+        for path in files:
+            with self.subTest(os.path.relpath(path, ROOT)), open(path, encoding="utf-8") as fh:
+                ast.parse(fh.read(), path, feature_version=(3, 9))
+
+    def test_the_executor_imports_with_no_tomllib_and_reading_a_manifest_says_what_it_needs(self):
+        project = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, project, True)
+        with open(os.path.join(project, "pyproject.toml"), "w") as fh:
+            fh.write('[project]\nname = "x"\ndependencies = ["requests"]\n')
+        code = ("import sys; sys.modules['tomllib'] = None; sys.path[:0] = sys.argv[1:3]\n"
+                "import executor.commands, executor.backend\n"
+                "from galaxia_app import environment\n"
+                "from galaxia_interface.manifest import ManifestError, load\n"
+                "try:\n    load(sys.argv[2])\nexcept ManifestError as exc:\n    print('manifest:', exc)\n"
+                "try:\n    environment.dependencies(sys.argv[3])\nexcept environment.VenvError as exc:\n"
+                "    print('environment:', exc)\n"
+                "print('package:', environment.package(sys.argv[3]))\n")
+        beside = os.path.join(project, "beside")                     # Galaxia's own files beside the SDK, as placed
+        for path in ("galaxia/core/clients/supervisor.py",):            # (on_machine.ts's SDK_FILES)
+            os.makedirs(os.path.dirname(os.path.join(beside, path)), exist_ok=True)
+            shutil.copy(os.path.join(ROOT, path), os.path.join(beside, path))
+        code = code.replace("sys.path[:0] = sys.argv[1:3]", "sys.path[:0] = sys.argv[1:3] + sys.argv[4:5]")
+        ran = subprocess.run([PY, "-S", "-c", code, self.SDK, self.EXECUTOR, project, beside], capture_output=True,
+                             text=True, env={"PATH": ENV["PATH"]}, timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        said = dict(line.split(": ", 1) for line in ran.stdout.splitlines())
+        self.assertIn("needs Python 3.11 or later (tomllib)", said["manifest"])
+        self.assertIn("a requirements.txt beside it is read instead", said["environment"])
+        self.assertEqual(said["package"], "None")
+
+
 class ReachEndTest(unittest.TestCase):
     """A reach ended is ended whole: a wrapper's child -- `gcloud compute ssh` runs `ssh`, which holds the pipes --
     does not outlive it, as it would keep the link up."""

@@ -41,7 +41,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python before 3.11 (another machine's python3): a pyproject.toml is not read there
+    tomllib = None
 import zipfile
 from typing import Dict, List, Optional
 
@@ -62,21 +65,27 @@ def dependencies(folder: str) -> List[str]:
         with open(req, encoding="utf-8") as fh:
             lines = [ln.split("#", 1)[0].strip() for ln in fh]
         return [ln for ln in lines if ln]
+    project = os.path.join(folder, "pyproject.toml")
+    if tomllib is None and os.path.isfile(project):
+        raise VenvError(f"{project}: reading it needs Python 3.11 or later; this is Python "
+                        f"{sys.version_info[0]}.{sys.version_info[1]} (a requirements.txt beside it is read instead)")
     try:
-        with open(os.path.join(folder, "pyproject.toml"), "rb") as fh:
+        with open(project, "rb") as fh:
             deps = (tomllib.load(fh).get("project") or {}).get("dependencies") or []
-    except (OSError, tomllib.TOMLDecodeError, AttributeError):
+    except (OSError, ValueError, AttributeError):          # (tomllib.TOMLDecodeError is a ValueError)
         return []
     return [str(d) for d in deps if isinstance(d, str) and d.strip()]
 
 
 def package(folder: str) -> Optional[str]:
     """The app's [project] name, if it is laid out as a Python package: a pyproject.toml naming it, and a package
-    folder (one holding __init__.py) beside it; None if not."""
+    folder (one holding __init__.py) beside it; None if not (or not read: Python before 3.11)."""
+    if tomllib is None:
+        return None
     try:
         with open(os.path.join(folder, "pyproject.toml"), "rb") as fh:
             name = (tomllib.load(fh).get("project") or {}).get("name")
-    except (OSError, tomllib.TOMLDecodeError, AttributeError):
+    except (OSError, ValueError, AttributeError):
         return None
     if not isinstance(name, str) or not name.strip():
         return None

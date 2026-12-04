@@ -9573,7 +9573,12 @@ opens the connection each channel names on its machine.
   first line (`exec` of itself, compressed); the service waits for its answer before it sends more, so nothing is read
   ahead into Python's own buffer. The bundle -- with `link/channels.py`, the frames and the loop both ends run --
   is kept in `<home>/bundle/<version>/` there; another version is removed but the one the running supervisor was
-  started from. A machine needs Python 3.9 or newer (checked on 3.9 and 3.13).
+  started from. A machine needs Python 3.9 or newer (checked on 3.9 and 3.13). That holds for what apps.place sends
+  too -- an app's folder and Galaxia's SDK beside it -- which runs on the machine's python3: the SDK's `tomllib`
+  (3.11) is imported only where it is there, and reading a manifest or a pyproject.toml (the home's work, on
+  Galaxia's own Python) says it needs 3.11 elsewhere; a backend there takes its label from its name.
+  tests/test_machines.py's FarPythonTest keeps it so: every file sent parses as Python 3.9, and the executor imports
+  with no tomllib. (Found placing the executor on a Mac whose /usr/bin/python3 is 3.9; the GCP VM's is 3.11.)
 - **The owner's token there.** The far end starts the machine's supervisor with the home's owner token
   (`--owner-token-file`); but the home's changes with each start of its supervisor while the machine's runs on, so the
   far end reads the token the machine's supervisor has and says it in its hello, and the near end says hello there with

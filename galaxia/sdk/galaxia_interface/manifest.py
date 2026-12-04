@@ -36,7 +36,11 @@ of the platform's or ag's."""
 import json
 import os
 import re
-import tomllib
+import sys
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python before 3.11: an app placed on another machine runs there on its python3 (3.9 at
+    tomllib = None           # least), and never reads a manifest; `load` says what it needs
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -635,6 +639,9 @@ def load(folder: str) -> Manifest:
     """The manifest of the app in `folder`: its app.toml read and checked, with the files it names (its panel's entry,
     its instructions file) found there."""
     path = os.path.join(folder, FILE)
+    if tomllib is None:
+        raise ManifestError(f"{path}: reading it needs Python 3.11 or later (tomllib); this is Python "
+                            f"{sys.version_info[0]}.{sys.version_info[1]}")
     try:
         with open(path, "rb") as fh:
             data = tomllib.load(fh)
