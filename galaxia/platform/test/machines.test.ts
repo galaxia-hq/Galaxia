@@ -234,8 +234,10 @@ describe("an app on another machine", () => {
     assert.equal(fs.readFileSync(path.join(data, "definition.json"), "utf8"), "{}");
     assert.equal(fs.readFileSync(path.join(data, "vectors", "wire.json"), "utf8"), "[]");
     fs.writeFileSync(path.join(app, "pkg", "x.py"), "print(2)\n");
+    fs.writeFileSync(path.join(got.folder, "log"), "its backend said\n"); // (its backend's log there)
     await placeOn({ app: "probe", folder: app, sdk: [sdk], machine: "vm", there, sup: client }); // (again: replaced)
     assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(2)\n");
+    assert.equal(fs.readFileSync(path.join(got.folder, "log"), "utf8"), "its backend said\n"); // (kept)
     client.close();
   });
 

@@ -1,6 +1,6 @@
 // An app placed on another machine (DESIGN.md, step 23, 7; `apps.place`): its folder copied to its place there
 // (protocols/machines.ts's `appFolderOn`: <its Galaxia folder there>/apps/<app>), what was there before replaced once
-// the copy is whole, and Galaxia's SDK beside it (.galaxia/sdk: galaxia_app and galaxia_interface, the standard
+// the copy is whole -- but its backend's log there (`log`, apps/backends/on_machine.ts's), kept -- and Galaxia's SDK beside it (.galaxia/sdk: galaxia_app and galaxia_interface, the standard
 // library alone, galaxia_interface with its own copy of the contract as data, data/, which in a checkout is
 // galaxia/platform/protocols/; and the supervisor's Python client, galaxia/core/clients/supervisor.py, which stands
 // alone: the executor starts its commands as its machine's supervisor's processes) -- the environment an app's backend
@@ -88,7 +88,8 @@ export async function placeOn(o: {
   const own = await tarOf(["-C", o.folder, ...LEFT.flatMap((x) => [`--exclude=${x}`]), "."]);
   await unpackThere(
     o.sup,
-    'rm -rf "$1.new" && mkdir -p "$1.new" && head -c "$2" | tar -x -C "$1.new" && rm -rf "$1" && mv "$1.new" "$1"',
+    'rm -rf "$1.new" && mkdir -p "$1.new" && head -c "$2" | tar -x -C "$1.new" && ' +
+      '{ [ -e "$1.new/log" ] || [ ! -e "$1/log" ] || mv "$1/log" "$1.new/log"; } && rm -rf "$1" && mv "$1.new" "$1"',
     dest,
     own,
   );
