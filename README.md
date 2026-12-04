@@ -30,9 +30,8 @@ galaxia/agents/execution/harnesses/  a folder and a class per harness: its facts
                      adaptor and hook, its launch -- the one launch path (launching.py) -- and the stub for tests
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; AgentAPI is the one
                      way in
-application_layer/   the application layer:
-  server/              the platform's server: its routes and views, the apps' host, the page it serves
-  installer/           installing apps, and Galaxia's index of apps (index.toml)
+application_layer/   the application layer (the platform itself is galaxia/platform/, in TypeScript):
+  installer/           Galaxia's index of apps (index.toml), which the platform installs from
   interface/           galaxia_interface: the contract between Galaxia and its apps, as data (the definition, the
                        manifest's JSON Schema, the capabilities) and its test vectors; the wire's codecs, the checks
                        (interface/README.md: its specification)
@@ -57,17 +56,17 @@ tests/context/            ag's and the harnesses' own tests, a suite of their ow
 ## Develop
 
 ```
-python3 -m venv .venv && .venv/bin/pip install -e ".[platform]"   # Galaxia, ag and the harnesses with it
-node build.mjs                                                       # the workspace installed, the page built
+python3 -m venv .venv && .venv/bin/pip install -e .   # Galaxia, ag and the harnesses with it
+node build.mjs                                         # the workspace installed; the platform and its page built
 ```
 
 `galaxia` is the platform's command, on Galaxia's home -- `GALAXIA_HOME`, else `~/.galaxia`, or `--home DIR`; ag's home
-is its `ag/`, never your own `~/.ag` (the layout: `application_layer/server/galaxia_home.py`):
+is its `ag/`, never your own `~/.ag` (the layout: `galaxia/platform/src/shared/home_folder.ts`):
 
 ```
 galaxia [start] [--port N] [--open]     # the platform: the home's supervisor runs the log service, the agent
-                                        # service and the web server (python -m application_layer.server --help),
-                                        # returns once it answers
+                                        # service and the web server (the TypeScript platform, on Node 22.13 or
+                                        # newer), returns once it answers
 galaxia stop [--all]                    # the web server stopped, its agents left running (--all: everything)
 galaxia restart [--log|--agents|--context|--hooks|--web]   # what is named started again, in that order, on the
                                         # code now on disk (the web server by default; the agent service's agents go

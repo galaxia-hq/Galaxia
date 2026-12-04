@@ -12,11 +12,12 @@ now, the one the server is being ported to later -- passes or fails the same tes
 
 ## 1. Install Galaxia
 
-In the app repository's own environment (a venv), Galaxia with the platform's dependencies:
+In the app repository's own environment (a venv), Galaxia (its platform runs on Node 22.13 or newer, which must be on
+the PATH):
 
 ```sh
 python -m venv .venv
-.venv/bin/pip install "galaxia[platform] @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e ../Galaxia[platform]
+.venv/bin/pip install "galaxia @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e ../Galaxia
 ```
 
 That installs `galaxia_app` (what the app is written with, and `galaxia_interface`, the contract it is built on) and
@@ -133,8 +134,9 @@ Three levels, from the fastest:
 
 The harness runs the server under test as `galaxia start` runs a platform: the test's home's supervisor
 (galaxia/core/supervisor/), started by the harness and ended with it, runs the home's log service, its agent service
-(its agents and their terminals) and, as the home's web service, the server -- the command `GALAXIA_TEST_SERVER` says
-(shell words; none set: this Python's `python -P -m application_layer.server`), followed by its flags:
+(its agents and their terminals) and, as the home's web service, the server -- Galaxia's platform (the TypeScript one,
+its bundle on Node 22.13 or newer: built first, in a checkout, where it is missing), or the command
+`GALAXIA_TEST_SERVER` says (shell words) -- followed by its flags:
 
     --home <the test's home (Galaxia's)> --host 127.0.0.1 --port 0 --no-open --agents supervised --no-build
     --no-first-run (or --first-run) --no-live-updates (or --live-updates) --ready-file <a file> --test-control
@@ -157,7 +159,7 @@ started with its agent -- a test asks the system tier, on the page's own connect
 What no route of the page's, an app's or an agent's gives, the server answers on its control routes -- only when
 started with `--test-control` (never otherwise: a platform of anyone's answers each "not found"), and only to this
 machine by name, as every route. They are the harness's contract with any server it tests
-(`application_layer/server/api/test_control.py`):
+(the platform's `galaxia/platform/src/apps/test_control.ts`):
 
 | | |
 |---|---|
@@ -270,7 +272,6 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 
 ## What it does not cover
 
-- With `GALAXIA_AGENT_API=socket`, `serve` starts the home's agent daemon itself, on the same clock.
 - An app that reaches the outside world (a web API) fakes it in its own tests. Its backend runs in a process of its own,
   so it reads where its fake is from its environment, which the platform passes on: Slack's names a fake Slack client
   (`SLACK_FAKE=<a .py file or module>:<class>`), Paper news's a file of arXiv's pages (`PAPER_NEWS_ARXIV`); each app's

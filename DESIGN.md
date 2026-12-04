@@ -240,7 +240,8 @@ calls go as JSON lines over `~/.ag/agent.sock`.
   application.py's types, errors.py, the services' interfaces, and DESIGN.md's tables (this one, the transitional
   calls', the boundary's). Enough for a client in another language: a TypeScript one comes with step 15.
 - `loopback.py` sends every call through `json.dumps` and `json.loads` to a `LocalAgentAPI`, in one process; the
-  platform uses it with `GALAXIA_AGENT_API=loopback`. A feed answers an iterator of JSON-safe items.
+  Python server used it with `GALAXIA_AGENT_API=loopback` (the agent layer's tests do, since step 15.12a deleted that
+  server). A feed answers an iterator of JSON-safe items.
 - `client.py` sends them over the home's daemon's socket ("The socket", below): how the platform reaches its agents
   by default ("The switch").
 
@@ -410,13 +411,10 @@ none runs, unless its home was removed), registers again, and its `rings` say ev
 every page's home again. A call
 made meanwhile waits `CONNECT_WAIT` for it, then is refused; one in flight when it ended is refused (`wire.Lost`).
 
-**The switch.** The platform (`galaxia`, `python -m application_layer.server`) reaches its agents over the home's daemon,
-starting it if none runs, so a platform restarted leaves them running. `GALAXIA_AGENT_API` overrides it: `in-process`
-runs the agent layer inside the platform's process (its agents end with it), `loopback` the same with every call
-through JSON. A Server made otherwise -- as the Python tests make them -- runs in-process unless the variable says
-`socket`; the browser tests' server (`tests/web_home.py --serve`) is the platform's, socket by default. The default is
-an argument (`server.serve(agents=...)`), not the variable: the platform's agents inherit its environment, and a test
-suite one of them runs is not to change mode by it.
+**The switch.** The platform (`galaxia`; the TypeScript one since step 15.11, the only one since 15.12a) reaches its
+agents over the home's agent service, so a platform restarted leaves them running. (The Python server took
+`GALAXIA_AGENT_API` -- `in-process`, the agent layer inside its process; `loopback`, the same through JSON -- for its
+tests; the TypeScript platform refuses both. The agent layer's client keeps the modes for its own tests.)
 
 `GALAXIA_DAEMON_STOPS_WITH_PLATFORM=1` makes a test's daemon stop with its platform: as one closes, when no other
 connection is left (its `leave`), or `ALONE_GRACE` seconds after the last connection went, for a platform killed
@@ -491,14 +489,14 @@ it with nothing installed).
 
 ### The map of parts
 
-`tests/selection/parts.toml`: 82 parts, each its source paths and the parts it depends on --
+`tests/selection/parts.toml`: 83 parts, each its source paths and the parts it depends on --
 
 | Kind | Parts |
 |---|---|
 | the agent layer | `agents.model`, `protocols`, `context_client` (the context service's Python client), `settings`, `shared` (db.py, log.py), `organization`, `knowledge`, `runtime`, `model_calls`, `harnesses` and one per harness's folder (claude, codex, pi, opencode, agy, stub), `context` and its store, policies, sources, models, interface, home; `agents.service` |
 | core, utilities, the command | `core`, `core.services`, `core.log`, `core.supervisor`; `utils`, `utils.files`, `processes`, `rpc`, `terminal`; `cli` |
 | the platform (TypeScript) | its eleven (`platform.front` ... `platform.installer`), `platform.shared` (src/shared, src/protocols) and `platform.main` |
-| the Python platform (until 15.12) | `py.server`, `py.installer`, `py.interface`, `py.sdk` |
+| the Python SDK (the Python server and installer gone in 15.12a) | `py.interface`, `py.sdk` |
 | the front end | `compositor`, `desktop`, one per package of frontend/packages/ (`fe.app`, `kit`, `livedocs`, `protocol`, `tokens`, `turns`, `ui`, `vendor`) |
 | the shipped apps | one per app (`app.chat`: its manifest, what is no package) and one per panel and backend package (`app.chat.panel`, `app.chat.backend`, ...) |
 | contracts | `contract.agent_api` (agent_api.json and the TypeScript generated of it), `contract.context`, `contract.log`, `contract.interface` (the apps' interface data and vectors) |
@@ -521,10 +519,10 @@ How a part's dependencies are known:
 
 ### Each test's parts
 
-314 tests: 152 of the Python suite (each module of tests/, the conformance suite one per part of the platform), 48 of
-the context side's (tests/context/, its TypeScript plugins' one), 20 packages' own checks (each package's typecheck,
-unit tests and formatting: `node:<package>`), 7 checks of the repository (lint, the generated files, the builds), 80
-browser test files of the page, 6 of the desktop app, 1 of a test app.
+290 tests (since 15.12a; 314 before it): 129 of the Python suite (each module of tests/, the conformance suite one per
+part of the platform), 48 of the context side's (tests/context/, its TypeScript plugins' one), 20 packages' own checks
+(each package's typecheck, unit tests and formatting: `node:<package>`), 6 checks of the repository (lint, the
+generated files, the builds), 80 browser test files of the page, 6 of the desktop app, 1 of a test app.
 
 - **A unit test: by what it imports** -- its own imports and those of the test modules and helpers it imports, resolved
   to files and so to parts. A package's tests: its own parts.
@@ -533,7 +531,7 @@ browser test files of the page, 6 of the desktop app, 1 of a test app.
   `@page` (the compositor, the Sidebar, the platform's frame); one that sends to an agent `@agent` (Chat, the
   platform's agents part, the runtime, the stub harness, the service); groups' and folders' tests `platform.places` and
   `agents.organization`; a conformance scenario its part of the platform and `@stack` (the command, the supervisor,
-  the services, the agent service, the server). A test crossing parts is tagged with each. A Python test importing the
+  the services, the agent service, the platform's frame). A test crossing parts is tagged with each. A Python test importing the
   harness (application_layer.testing) starts a platform: `@stack` besides its imports.
 - **Always**: the whole repository's rules (tests/test_layers.py, tests/context/test_layout.py, test_agent_parts, the
   map's own test) run on any change but docs.
@@ -570,12 +568,12 @@ Chromium on the TypeScript platform; the desktop app's, `--suite desktop-e2e`, o
 |---|---|---|
 | here (`run`) | before landing | the change's selected tests |
 | here (`golive`) | before going live (update-platform.sh) | the selected tests of the commits going live, on the target, in a worktree of their own |
-| CI, selected | a pull request; a dispatch with base and head | the selected tests: Linux; the browser tests in Chromium on the TypeScript platform; the Python suite's black-box tests on both platforms (python, python-ts) |
-| CI, full | weekly (Sundays 05:17 UTC; in December 2026 Dec 6 and 20 alone, without macOS), or a dispatch with `full` | every test: the browser tests in all three engines on the TypeScript platform and in Chromium on the Python server (until 15.12), the context side on macOS too |
+| CI, selected | a pull request; a dispatch with base and head | the selected tests: Linux; the browser tests in Chromium, screenshots ignored |
+| CI, full | weekly (Sundays 05:17 UTC; in December 2026 Dec 6 and 20 alone, without macOS), or a dispatch with `full` | every test: the browser tests in all three engines, Chromium's Linux screenshots checked; the context side on macOS too |
 
-No run on a push. A newer run of the same ref cancels an older one. macOS (billed tenfold) and the Python server's
-browser leg run in full runs alone; the Python job's own run of the conformance suite on the Python server stays (it
-is cheap). December 2026 (the user's choice, the month's minutes nearly spent): the scheduled run is the full one
+Every platform a test starts is the TypeScript one (the Python server, and its CI legs -- `browser-python`, and
+`python-ts` beside a Python job on the Python server -- gone since step 15.12a). No run on a push. A newer run of the
+same ref cancels an older one. macOS (billed tenfold) runs in full runs alone. December 2026 (the user's choice, the month's minutes nearly spent): the scheduled run is the full one
 without macOS on Dec 6 and 20, and rests on Dec 13 and 27 (the plan job alone, under a minute) -- the plan job's first
 step, deleted after Dec 27; from 2027-01-01 every Sunday's is the full run with macOS. A dispatch with `full` runs
 everything, macOS too.
@@ -604,11 +602,11 @@ and the repository's checks 4, the TypeScript platform's Python tests 3, the res
 ### Quarantine
 
 `tests/quarantine.toml`: a test that fails without a change to blame -- each with why and the day -- still runs, but
-its failure fails no job; the job's summary lists how each quarantined test did. A Python entry may hold on one
-platform's job alone (`platform = "python"`). The map's test checks each entry names a test there is. Seeded
-(2026-12-03): test_galaxia_supervised's platform switch (about 1 run in 20), the agents part of the conformance suite
-on the Python job, test_platform's `--out` command test (CI only), Manage groups' keys test (groups-app.spec, in
-combined runs), the desktop app's tab opened while its pane shows something else.
+its failure fails no job; the job's summary lists how each quarantined test did. The map's test checks each entry
+names a test there is. Seeded (2026-12-03): test_galaxia_supervised's platform switch (about 1 run in 20), the agents
+part of the conformance suite on the Python job, test_platform's `--out` command test (CI only), Manage groups' keys
+test (groups-app.spec, in combined runs), the desktop app's tab opened while its pane shows something else -- the
+first three gone with the Python server (15.12a), and with them an entry's `platform` (one platform runs every test).
 
 ### The minutes
 
@@ -650,7 +648,8 @@ Billed minutes (estimated from the selections, each job's tests counted evenly; 
   16 (54 browser tests, 73 Python tests, the front end's checks of it).
 - **The weekly full run**: about 122 -- the browser tests in three engines on the TypeScript platform 32, in Chromium
   on the Python server 13, the Python suite 30, macOS's context tests 30 (15 wall minutes, as on 2026-12-03, make it
-  150: then about 240), the rest 17. About 530 a month.
+  150: then about 240), the rest 17. About 530 a month. (Since 15.12a about 109: the Python server's browser leg and
+  the python-ts job gone, the Python suite's own run on the TypeScript platform.)
 - **Going live**: checked here, so no minutes (the alternative, CI's run per go-live: main had about 67 commits a day
   on 12-01 to 12-03, a go-live's range about 45 commits, each of the 150 such ranges replayed -- `replay --window 45`
   -- selected everything: 59 a go-live, about 2,650 a month at 1.5 a day, over the free plan's 2,000 with the weekly
@@ -8020,13 +8019,14 @@ their comments, as this repository writes them. Each phase lands on main by step
 | 15.9 | `installer/` (writing): staging, installing, updating, uninstalling, the first run, the catalog; the SDK's environment command | 900-1,100 | test_app_installing, test_app_venvs, test_app_first_run, test_platform_app_catalog as sorted; the apps-page and fresh-first-run specs | nothing |
 | 15.10 | Side by side on the user's home: the whole comparison on the copy's clones; memory and the event loop under its load (40 app instances, a dozen groups); the switch rehearsed on a scratch home, Python to TypeScript and back, a stub agent at work, a relay in use, app backends running | 500 of tools | every read the same; no slower; agents and their terminals go on, every panel reconnects on its port, nothing lost but what any platform restart loses (a live document's unsaved typing) | a trial, if wanted: `galaxia restart --web --platform ts`, back with `--platform python` |
 | 15.11 | The switch: `galaxia start` runs the TypeScript platform; its CI leg required, the Python one kept; the update scripts | 200 | every suite on both | `galaxia restart --web`; reload the page and the desktop window |
-| 15.12 | `application_layer/` gone, a release later: the Python server deleted; the contract's data, the SDK and the harness moved (section 4); `application_layer.testing` a forwarder for a release; tests/test_layers.py's rules for the new layout; this document's paths | -20,000 lines of Python; ~330 files' paths | the Python and TypeScript suites; a fresh checkout's `pip install -e .` and `galaxia start`; the app repositories' suites | `pip install -e .`, then `galaxia restart --web --agents` (or the next full restart) |
+| 15.12a | **Done** (as built below): the Python server (`application_layer/server/`) and installer (`application_layer/installer/`) deleted, with what existed only for them -- the platform choice (`--platform`, `[platform] server`), the agent layer held in the platform (`GALAXIA_AGENT_API`, `--agents in-process|loopback`), their tests, the `platform` extra, the Python CI legs | -20,000 lines of Python | the Python suite and the browser tests on the TypeScript platform; a fresh clone's `pip install -e .` and `galaxia start`; the live update rehearsed | `pip install -e .`; `galaxia restart --web` (update-platform.sh, its `--platform` gone) |
+| 15.12b | Waiting: `application_layer/` gone -- the contract's data to `galaxia/platform/protocols/`, the SDK to `galaxia/sdk/`, the harness to `galaxia/testing/` (section 4); `application_layer.testing` a forwarder for a release; and what 15.12a left in the old folders' places, moved to `galaxia/platform/{static,panel_kit,index.toml,apps}`: the page's and the panel kit's builds (`application_layer/server/static`, `panel_kit`: build.mjs, the compositor's vite.config.ts, frontend/packages/kit/build.mjs), Galaxia's index of apps (`application_layer/installer/index.toml`) and a wheel's copy of apps/ (setup.py) -- with build_paths.ts (`rootFrom`'s marker and `built()`'s four paths), the context sources' found.py (`_BUILT`), pyproject.toml's package-data, .gitignore and MANIFEST.in; tests/test_layers.py's rules for the new layout; this document's paths and the ~250 comments naming the deleted modules | ~330 files' paths | the Python and TypeScript suites; a fresh checkout's `pip install -e .` and `galaxia start`; the app repositories' suites | `pip install -e .` and `node build.mjs`, then `galaxia restart --web --agents` (or the next full restart) |
 
 **Order.** 15.0 and 15.1 first, side by side. 15.2 next. Then 15.3, 15.5 and 15.9 side by side (each its own part:
 each registers its own answers and routes, and touches no other part's files); 15.4 after 15.3 (the home folds in
 places' and reader's records); 15.6 after 15.4 and 15.5 (Chat is an app: its panel's socket and its backend are
 `apps/`'); 15.7 and 15.8 after 15.5 (and 15.3's access). 15.10 once 15.2-15.9 pass every suite on the CI leg; 15.11
-on the user's word; 15.12 a release later.
+on the user's word; 15.12 a release later (15.12a, the deletion, then 15.12b, the moves).
 
 **No AgentAPI change** is needed: the platform's calls and its answers to the calls back stay as they are, and what
 the TypeScript client lacks (calls back, the hello's services) is `utils/rpc`'s. Were one found in 15.2, it is an
@@ -8966,6 +8966,57 @@ orders by last activity, two made a moment apart with none tying broken by timin
 with `node build.mjs`, check Node 22.13, pass `--platform` on and say which platform answers; update-platform.sh
 installs the workspace's packages again where pnpm-lock.yaml changed (step 15 added ws, yjs and the platform's).
 
+**As built (15.12a)** (the Python server deleted, on the user's word, 2026-12-03; 15.12b, the moves, after it):
+
+- **Deleted**: `application_layer/server/` (87 files) and `application_layer/installer/`'s code (5 modules) -- 20,326
+  lines -- and what existed only for them: the platform choice (`galaxia start|restart --platform`, config.toml's
+  `[platform] server`, the web service's labels `platform` and `platform_by`, DEFAULT_PLATFORM, `chosen`,
+  `platform_given`, `platform_command`); the agent layer held inside the platform (`GALAXIA_AGENT_API` and `--agents
+  in-process|loopback` sending `galaxia start` to the foreground, `_agents_inside`; the TypeScript platform refuses both
+  itself); `--openapi` and the page's types generated of the server's schema (`pnpm gen:types`, `check:types`,
+  scripts/gen-types.mjs, openapi-typescript, the gen-types check: the four `*.gen.ts` kept as they are, by hand, until
+  choice 5's types replace them); `page_build.py`'s forwarder (setup.py runs `node build.mjs` itself); the `platform`
+  extra (fastapi, uvicorn and sse-starlette gone; wsproto a dependency of Galaxia's, the harness's Panel and System
+  speaking it; pycrdt `dev`'s, two tests reading a live document); the conformance suite's Python
+  mode (`--platform python`, `GALAXIA_TEST_PLATFORM`), sorted.py (the in-process tests' list) and switch.py (the
+  Python-to-TypeScript switch rehearsed); the harness's Python server (serve.py's in-process path, `server_env`'s
+  PYTHONPATH finding, the Python default of `GALAXIA_TEST_SERVER`) and the browser tests' (`GALAXIA_E2E_PLATFORM`,
+  `e2e.mjs --platform`); the CI jobs `browser-python` and `python-ts`; the quarantine's `platform` and its three
+  Python-only entries.
+- **The command** (galaxia/cli): `galaxia start`, `restart --web` and the foreground one-offs (`--out`, `--routes`, a
+  test's server) run the TypeScript platform (supervised.py's `ts_command`, Node 22.13 checked, the bundle built first
+  in a checkout); `galaxia restart` with no supervisor (restart.py) restarts an unsupervised one on it too, the home's
+  address file and `serves` its own (galaxia_home.py gone) -- refusing where no agent service runs, as the platform
+  never starts one (the Python server did) -- and, where nothing of the home runs, starts the home as `galaxia start`
+  does; `galaxia status` names no platform. A web service started before, with the old labels, is replaced as any at
+  the next `galaxia restart --web`.
+- **The harness** (application_layer/testing, which stays, its interface for app repositories the same): Platform and
+  `serve` run the platform's bundle (or the command `GALAXIA_TEST_SERVER` names); the test home's avatars given as the
+  platform gives them (agents/avatars.ts's `assign`, by the fixed seed), written to galaxia.db by the harness itself;
+  an app's data folder its own `<home>/apps/<app>/data`; `insert_here` and HomeBase's `serving` and `hosts` (the
+  in-process server's) gone. tests/web_home.py's `--snapshot` is the platform's `--out`
+  (a test platform on the home meanwhile, for the agent service `--out` asks); its `--merged`, which no test used, went.
+- **The tests**: the Python server's own and its in-process tests deleted (of the 66 modules sorted in 15.0, 25 deleted
+  whole, and the Python installer's own, test_app_installing; the rest trimmed to what needs neither the server nor the
+  installer, those of the installer's helpers a test used made its own -- the agent layer's tests kept, those
+  that reached it through the server's routes ported to AgentAPI's own call where it was one line (rename, answer,
+  send), else deleted); the harness's black-box tests kept, on the TypeScript platform. Coverage gone with them, not
+  carried elsewhere yet: Chat's backend's history outline, search and export through the system tier
+  (test_platform_history), the `config.*` system-tier calls, the agents' terminal routes, a coordinator's folder and
+  app operations through `galaxia actors`.
+- **CI** (tests.yml): one Python job, every platform it starts the TypeScript one (python-ts folded into it); the
+  browser job checks Chromium's Linux screenshots in full runs (a selected run ignores them, as before) and writes
+  them anew for "update screenshots" -- the Linux baselines, written on the Python server's leg, not yet seen by a
+  run on the TypeScript platform; macOS's here pass on it.
+- **Left for 15.12b** (beside its row): the four places 15.12a kept in the old folders -- `application_layer/server/static`
+  and `panel_kit` (the builds, gitignored), `application_layer/installer/index.toml` and a wheel's copy of apps/ --
+  which galaxia/platform/src/shared/build_paths.ts and the context sources' found.py read; the comments and docs that
+  name the deleted modules (about 250 files, galaxia/platform/src's and galaxia/agents' among them); the agent layer's
+  `platform_server` (settings/agents.py) and its client's in-process and loopback modes, now used by its own tests
+  alone. A wheel now carries the platform's bundle (package-data), which none did since 15.11.
+- **Live**: `pip install -e .` and `galaxia restart --web` (update-platform.sh, its `--platform` gone; the diffs for
+  it, full-restart-22.sh and restart.sh written beside the change).
+
 #### Step 15b: the platform's parts regrouped and renamed
 
 Decided with the user on 2026-12-03, after 15.11: the eleven parts of step 15 were the right cut, but their names said
@@ -9786,9 +9837,8 @@ platform of its own, and the tests run side by side:
   `oneProcess()` launches Chrome otherwise) costs little. Its output: `test-results/<project>/platform-w<n>.log`.
 - **Four kinds of home**, one per kind of project (`homeKind`): `host` (the test apps), `bare` (no app),
   `platform` (Beacon, the first party test apps) and `fresh` (a first run's), as the four webServers were.
-- **The platform under test**: the TypeScript one, the live one since 15.11; `GALAXIA_E2E_PLATFORM=python`
-  (`e2e.mjs --platform python`) the Python one, until 15.12 deletes it. Not set, a `GALAXIA_TEST_SERVER` given is
-  run as it says (CI's TypeScript leg).
+- **The platform under test**: the TypeScript one, the live one since 15.11 (the Python one, `GALAXIA_E2E_PLATFORM=python`
+  and `e2e.mjs --platform python`, gone with 15.12a); a `GALAXIA_TEST_SERVER` given is run as it says.
 - **How many**: `--workers N` (or `E2E_WORKERS`); else 2 on CI (a runner's 2 vCPUs), min(4, cores / 2) on a
   computer. `fullyParallel`: a file's tests spread over the workers too.
 - **No shared state to undo**: on one shared home every test already had to leave it as it found it (test.ts's
