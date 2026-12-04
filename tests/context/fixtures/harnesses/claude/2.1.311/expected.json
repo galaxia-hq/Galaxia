@@ -1632,7 +1632,8 @@
       "kind": "command",
       "how": "started",
       "label": "Run a 60-second tick loop in background",
-      "output": "/private/tmp/claude-501/-private-tmp-claude-501-f7cl109347-w/bab78d62-90d6-42ea-ad17-010da5619042/tasks/blvigr5vw.output"
+      "output": "/private/tmp/claude-501/-private-tmp-claude-501-f7cl109347-w/bab78d62-90d6-42ea-ad17-010da5619042/tasks/blvigr5vw.output",
+      "call": "toolu_01Y6dp9FVt2njA2ERMqh4A5Y"
      }
     ]
    ]
@@ -1666,7 +1667,8 @@
       "kind": "agent",
       "how": "started",
       "label": "sleepy helper",
-      "output": "/private/tmp/claude-501/-private-tmp-claude-501-f7cl109347-w/bab78d62-90d6-42ea-ad17-010da5619042/tasks/a16adb1ffab6c29d8.output"
+      "output": "/private/tmp/claude-501/-private-tmp-claude-501-f7cl109347-w/bab78d62-90d6-42ea-ad17-010da5619042/tasks/a16adb1ffab6c29d8.output",
+      "call": "toolu_015QdPB6BndRy9pJC2ch8qcy"
      }
     ]
    ]
@@ -1716,7 +1718,8 @@
       "kind": "monitor",
       "how": "started",
       "label": "Output lines of a 3-step loop",
-      "output": null
+      "output": null,
+      "call": "toolu_01VLsfy4DXzddu2pPUwVxbK4"
      }
     ]
    ]
