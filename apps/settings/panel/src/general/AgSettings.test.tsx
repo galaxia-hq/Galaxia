@@ -36,6 +36,7 @@ beforeEach(() =>
     said: "",
     savedDefaults: "",
     file: { open: false, error: "", rev: 0 },
+    harnesses: null,
   }),
 );
 afterEach(() => {
@@ -134,6 +135,36 @@ describe("AgSettings", () => {
     });
     expect(got.made("config.defaults")).toEqual([{ version: "v1", policy: "pcm_small", pollers: [], group: "" }]);
     expect(document.getElementById("cfg-defaults-note")!.textContent).toBe("Saved: new groups get these.");
+  });
+
+  it("sets the harness a new agent starts on: those that run here, the default first; kept at once", async () => {
+    let start = "claude";
+    const hs = [
+      { name: "claude", label: "Claude Code" },
+      { name: "codex", label: "Codex" },
+    ];
+    const got = answering({
+      "agents.harnesses": () => [...hs].sort((a, b) => (a.name === start ? -1 : b.name === start ? 1 : 0)),
+      "config.defaults": (b: { harness: string }) => {
+        start = b.harness;
+        return { ...SETTINGS, cli: { ...SETTINGS.cli, harness: b.harness } };
+      },
+    });
+    await act(async () => {
+      await useSettings.getState().readHarnesses();
+    });
+    render(<AgSettings closePanel={() => {}} />);
+    const pick = screen.getByLabelText("New agents run on") as HTMLSelectElement;
+    expect([...pick.options].map((o) => o.textContent)).toEqual(["Claude Code", "Codex"]);
+    expect(pick.value).toBe("claude");
+    await act(async () => {
+      fireEvent.change(pick, { target: { value: "codex" } });
+    });
+    expect(got.made("config.defaults")).toEqual([{ version: "v1", harness: "codex" }]);
+    expect((screen.getByLabelText("New agents run on") as HTMLSelectElement).value).toBe("codex");
+    expect(document.getElementById("cfg-start-note")!.textContent).toBe("Saved: new agents start on it.");
+    act(() => useSettings.setState({ harnesses: [hs[0]] })); // one alone: nothing to choose
+    expect(screen.queryByLabelText("New agents run on")).toBeNull();
   });
 
   it("opens config.toml as it is now, shows why a save failed, and closes", async () => {

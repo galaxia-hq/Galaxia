@@ -453,8 +453,11 @@ export interface SystemConfig {
   read(): Promise<JSONObject>;
   /** the Gatherer's model set, as `ag model` sets it (`api_base`, `key_env`: none left as they are, "" removed) -> the settings, and `said`: what it runs on, in words. Invalid: no model named (capability `config`) */
   model(model: string, options?: { api_base?: string; key_env?: string }): Promise<JSONObject>;
-  /** what a new group gets -- its policy, its pollers -- and the group `ag` names by default (`group`), set in config.toml as it was read (`version`) -> the settings. Refused: no config.toml yet, or it changed since; invalid: a policy, poller or name ag would not take (capability `config`) */
-  defaults(version: string, options?: { policy?: string; pollers?: unknown[]; group?: string }): Promise<JSONObject>;
+  /** what a new group gets -- its policy, its pollers -- the group `ag` names by default (`group`), and the harness a new agent starts on where it names none (`harness`, [start] harness: one of the harnesses Galaxia has, "" none set; step 25), set in config.toml as it was read (`version`) -> the settings. Refused: no config.toml yet, or it changed since; invalid: a policy, poller, name or harness ag would not take (capability `config`) */
+  defaults(
+    version: string,
+    options?: { policy?: string; pollers?: unknown[]; group?: string; harness?: string },
+  ): Promise<JSONObject>;
   /** config.toml replaced by `text`, as the user edited the one read (`version`) -> the settings. Invalid: it does not parse; refused: the file changed since (capability `config`) */
   save(text: string, version: string): Promise<JSONObject>;
 }

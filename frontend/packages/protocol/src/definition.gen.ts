@@ -325,7 +325,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "config.model": { where: "both", params: ["model", "api_base?", "key_env?"], capability: "config", stream: false },
   "config.defaults": {
     where: "both",
-    params: ["version", "policy?", "pollers?", "group?"],
+    params: ["version", "policy?", "pollers?", "group?", "harness?"],
     capability: "config",
     stream: false,
   },
@@ -1309,7 +1309,7 @@ export const TYPED: Readonly<{
     },
     "config.defaults": {
       where: "both",
-      params: { version: "string", "policy?": "string", "pollers?": "array", "group?": "string" },
+      params: { version: "string", "policy?": "string", "pollers?": "array", "group?": "string", "harness?": "string" },
       returns: "object",
       capability: "config",
       stream: false,

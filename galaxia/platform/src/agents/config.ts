@@ -6,7 +6,8 @@
 //     config.read           AgentAPI's `config`
 //     config.model          AgentAPI's `set_model` (`api_base`, `key_env`: none left as they are, "" removed) -> the
 //                           settings, and `said`: what ag says it now runs on
-//     config.defaults       AgentAPI's `set_defaults` -- `group` the group `ag` names by default (its `gatherer`)
+//     config.defaults       AgentAPI's `set_defaults` -- `group` the group `ag` names by default (its `gatherer`);
+//                           `harness` the one a new agent starts on where it names none (step 25: [start] harness)
 //     config.save           AgentAPI's `save_config`
 //
 // `config.look` is the page's own (`where` "panel": the page's look, kept in its browser): the compositor answers it
@@ -45,6 +46,7 @@ export function answers(agents: AgentCalls): Record<string, Answer> {
         policy: text(a, "policy"),
         pollers,
         gatherer: text(a, "group"),
+        harness: text(a, "harness"),
       });
     },
     "config.save": async (_c, a) => agents.call("save_config", { text: asText(a.text), version: asText(a.version) }),

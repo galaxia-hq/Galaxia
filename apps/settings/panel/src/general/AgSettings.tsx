@@ -60,6 +60,7 @@ export function AgSettings({ closePanel }: AgSettingsProps) {
       </details>
       <div>
         <h4>Harnesses</h4>
+        <StartHarness s={s} />
         <Harnesses s={s} />
       </div>
       {/* the file's path in its tooltip: the home it is in is said once, at the panel's foot */}
@@ -291,6 +292,45 @@ function DefaultsForm({ s }: { s: Settings }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/** The harness a new agent starts on -- the Sidebar's "+ Agent", a new tab's (step 25: [start] harness) -- of those
+ * that run here, the default first (agents.harnesses); chosen, kept at once. Shown where there are two or more to
+ * choose from (one, or none: nothing to choose -- the "+" says why none starts). */
+function StartHarness({ s }: { s: Settings }) {
+  const hs = useSettings((x) => x.harnesses);
+  const [note, setNote] = useState<Note | null>(null);
+  if (!hs || hs.length < 2) return null;
+  return (
+    <div className="row cfg-start">
+      <label title="What + Agent and a new tab start on. Each + also offers the others, a line under Agent.">
+        New agents run on
+        <select
+          id="cfg-start-harness"
+          value={hs[0].name}
+          disabled={!s.exists}
+          onChange={(ev) => {
+            const name = ev.target.value;
+            setNote({ text: "Saving…" });
+            void useSettings
+              .getState()
+              .setHarness(name)
+              .then(() => setNote({ text: "Saved: new agents start on it." }))
+              .catch((e: unknown) => setNote({ text: (e as Error).message, kind: "err" }));
+          }}
+        >
+          {hs.map((h) => (
+            <option key={h.name} value={h.name}>
+              {h.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span className={note ? noteClass(note) : "cfg-note"} id="cfg-start-note">
+        {note ? note.text : ""}
+      </span>
+    </div>
   );
 }
 

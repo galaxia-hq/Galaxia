@@ -1,11 +1,12 @@
 // Settings (apps/settings, the first party app: its panel, opened from the logo's menu): ag's settings and this page's
 // look, the theme among them -- set from its frame, the page answering (config.look).
-import { chat, expect, test } from "./test";
+import { chat, expect, holdCalls, test } from "./test";
 import { CODEX, masks, open } from "./home";
 import { openSettings, settings, settingsPane } from "./settings-app";
 import { pointerOffList, popupPage, side } from "./sidebar";
 
 test("opens from the logo, showing the model the home has set", async ({ page }) => {
+  await holdCalls(page, { "agents.harnesses": () => [] }); // (whatever runs on this machine: General drawn the same)
   await open(page);
   await page.locator("#about-btn").click();
   await expect(page.locator("#about")).toBeVisible();
@@ -61,6 +62,44 @@ test("switches to the light theme", async ({ page }) => {
   await pointerOffList(page, 700, 880); // (no hover on the list: the actor's card not drawn over the page)
   await expect(popupPage(page).locator("#actor-card")).toBeHidden();
   await expect(page).toHaveScreenshot("light.png", { mask: masks(page) });
+});
+
+test("General sets the harness a new agent starts on, of those that run here, the default first: kept at once", async ({
+  page,
+}) => {
+  const claude = { name: "claude", label: "Claude Code" },
+    codex = { name: "codex", label: "Codex" };
+  let start = "claude";
+  const asked = await holdCalls(page, {
+    "agents.harnesses": () => (start === "codex" ? [codex, claude] : [claude, codex]),
+    "config.defaults": (a) => {
+      start = String(a.harness);
+      return {
+        path: "/h/config.toml",
+        exists: true,
+        text: `[start]\nharness = "${start}"\n`,
+        version: "v2",
+        error: "",
+        env: {},
+        llm: { model: "claude-code/sonnet", api_base: "", key_env: "" },
+        policies: { default: "", available: [] },
+        pollers: { default: [], available: [] },
+        cli: { gatherer: "default", harness: start, harnesses: {} },
+      };
+    },
+  });
+  await open(page);
+  await openSettings(page);
+  const pick = settings(page).getByLabel("New agents run on");
+  await expect(pick).toHaveValue("claude");
+  await expect(pick.locator("option")).toHaveText(["Claude Code", "Codex"]);
+  await pick.selectOption("codex");
+  await expect
+    .poll(() => asked.filter((c) => c.call === "config.defaults").map((c) => c.args.harness))
+    .toEqual(["codex"]);
+  await expect(settings(page).locator("#cfg-start-note")).toHaveText("Saved: new agents start on it.");
+  await expect(pick).toHaveValue("codex");
+  await expect(pick.locator("option")).toHaveText(["Codex", "Claude Code"]); // (the default first, read again)
 });
 
 test("ag's settings in its panel: the model, the harnesses, config.toml; opened again, the same panel", async ({

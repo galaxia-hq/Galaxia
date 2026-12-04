@@ -544,11 +544,20 @@ class SystemConfig(parts.Part):
         policy: Optional[str] = None,
         pollers: Optional[List[Any]] = None,
         group: Optional[str] = None,
+        harness: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """what a new group gets -- its policy, its pollers -- and the group `ag` names by default (`group`), set in
-        config.toml as it was read (`version`) -> the settings. Refused: no config.toml yet, or it changed since;
-        invalid: a policy, poller or name ag would not take (capability `config`)"""
-        return self._call("config.defaults", {"version": version, "policy": policy, "pollers": pollers, "group": group})
+        """what a new group gets -- its policy, its pollers -- the group `ag` names by default (`group`), and the
+        harness a new agent starts on where it names none (`harness`, [start] harness: one of the harnesses
+        Galaxia has, "" none set; step 25), set in config.toml as it was read (`version`) -> the settings.
+        Refused: no config.toml yet, or it changed since; invalid: a policy, poller, name or harness ag would not
+        take (capability `config`)"""
+        return self._call("config.defaults", {
+            "version": version,
+            "policy": policy,
+            "pollers": pollers,
+            "group": group,
+            "harness": harness,
+        })
 
     def save(self, text: str, version: str) -> Dict[str, Any]:
         """config.toml replaced by `text`, as the user edited the one read (`version`) -> the settings. Invalid: it

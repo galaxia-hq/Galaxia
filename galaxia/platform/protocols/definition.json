@@ -1570,11 +1570,11 @@
     },
     "config.defaults": {
       "where": "both",
-      "params": {"version": "string", "policy?": "string", "pollers?": "array", "group?": "string"},
+      "params": {"version": "string", "policy?": "string", "pollers?": "array", "group?": "string", "harness?": "string"},
       "returns": "object",
       "capability": "config",
       "stream": false,
-      "doc": "what a new group gets -- its policy, its pollers -- and the group `ag` names by default (`group`), set in config.toml as it was read (`version`) -> the settings. Refused: no config.toml yet, or it changed since; invalid: a policy, poller or name ag would not take"
+      "doc": "what a new group gets -- its policy, its pollers -- the group `ag` names by default (`group`), and the harness a new agent starts on where it names none (`harness`, [start] harness: one of the harnesses Galaxia has, \"\" none set; step 25), set in config.toml as it was read (`version`) -> the settings. Refused: no config.toml yet, or it changed since; invalid: a policy, poller, name or harness ag would not take"
     },
     "config.save": {
       "where": "both",

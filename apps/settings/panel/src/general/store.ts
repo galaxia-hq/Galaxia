@@ -1,8 +1,9 @@
 // ag's settings (config.toml), as Settings shows and changes them: through its `galaxia`, the system tier's `config`
-// (application_layer/server/apps/config.py).
+// (application_layer/server/apps/config.py); and the harnesses a new agent can start on here (agents.harnesses: the
+// default first), of which [start] harness picks the default (step 25).
 import { create } from "zustand";
 import { galaxia } from "../galaxia";
-import type { Settings } from "./types";
+import type { Harness, Settings } from "./types";
 
 const config = () => galaxia().system.config;
 
@@ -22,6 +23,11 @@ interface SettingsState {
   take: (settings: Settings, said?: string) => void;
   setModel: (model: string, apiBase: string, keyEnv: string) => Promise<Settings>;
   setDefaults: (policy: string | null, pollers: string[], gatherer: string) => Promise<Settings>;
+  /** The harnesses a new agent can start on here, the default first (agents.harnesses); null: not read yet. */
+  harnesses: Harness[] | null;
+  readHarnesses: () => Promise<void>;
+  /** [start] harness set (config.defaults' `harness`): the one a new agent starts on -> the settings now. */
+  setHarness: (name: string) => Promise<Settings>;
   openFile: () => Promise<void>;
   closeFile: () => void;
   saveFile: (text: string) => Promise<void>;
@@ -39,11 +45,32 @@ export const useSettings = create<SettingsState>()((set, getState) => ({
   said: "",
   savedDefaults: "",
   file: { open: false, error: "", rev: 0 },
+  harnesses: null,
+  readHarnesses: async () => {
+    try {
+      const got = (await galaxia().agents.harnesses()) as unknown as Harness[];
+      set({ harnesses: Array.isArray(got) ? got : [] });
+    } catch {
+      set({ harnesses: [] });
+    }
+  },
+  setHarness: async (name) => {
+    const hs = getState().harnesses || [];
+    const chosen = hs.find((h) => h.name === name);
+    if (chosen) set({ harnesses: [chosen, ...hs.filter((h) => h !== chosen)] }); // (shown at once)
+    const got = (await config().defaults(getState().settings?.version ?? "", {
+      harness: name,
+    })) as unknown as Settings;
+    set((st) => ({ settings: got, said: "", rev: st.rev + 1 }));
+    await getState().readHarnesses(); // (the default first: the one set, where it runs)
+    return got;
+  },
   load: (asked) =>
     (reading ||= (async () => {
       try {
         const s = ((asked && (await asked)) || (await config().read())) as unknown as Settings;
         getState().take(s);
+        void getState().readHarnesses();
         return s;
       } finally {
         reading = null;
