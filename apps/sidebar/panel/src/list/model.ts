@@ -377,10 +377,11 @@ class Builder {
     }
     return out;
   }
-  /** The coordinator agent's row at the top of `node`: none while it has none, or the reader hid it. */
+  /** The coordinator agent's row at the top of `node`: none while it has none, or the reader hid it -- nor for a lead
+   * (step 26), drawn where it is filed, its folder's line showing its face. */
   crewRow(node: string, g: Gatherer | null = null): ActorRow | null {
     const [cg, a] = crewAt(this.ctx, node, g);
-    return cg && a && !this.view.crewHidden.has(crewHideKey(node)) ? this.actorRow(cg, a, CREW_GROUP) : null;
+    return cg && a && !a.lead && !this.view.crewHidden.has(crewHideKey(node)) ? this.actorRow(cg, a, CREW_GROUP) : null;
   }
 
   private naming(gname: string, c: string): boolean {

@@ -4,7 +4,7 @@
 // counted.
 import { listViews } from "./list";
 import { appsNotified, byName, folderById, GF, treeOf } from "./tree";
-import { groupOf, isCoordinator, savedAs } from "./status";
+import { coordinates, groupOf, isCoordinator, savedAs } from "./status";
 import type { Actor, ActorOf, Ctx, Group } from "./types";
 
 // HIDDEN gatherers, kept by the server (hiding.py, `home.hiding`) so every platform on this home hides the same ones:
@@ -63,11 +63,12 @@ export const isCrewHome = (g: Group): boolean => !!g.alone && g.agents.some(isCo
 /** The coordinator agent over a group itself (none: the group has none). */
 export const groupCrew = <G extends Group>(g: G): ActorOf<G> | null =>
   (g.agents as ActorOf<G>[]).find((a) => isCoordinator(a) && !a.over) || null;
-/** [its group, the coordinator agent over `node`], or [null, null]: looked for in `g` first, then every group. */
+/** [its group, the coordinator agent over `node`], or [null, null]: looked for in `g` first, then every group. A lead
+ * among them (`lead`: drawn where it is filed, not at its node's top). */
 export function crewAt<G extends Group>(ctx: Ctx<G>, node: string, g: G | null = null): [G, ActorOf<G>] | [null, null] {
   const gs = [g, ...ctx.home.gatherers.filter((x) => x !== g)].filter((x): x is G => !!x);
   for (const x of gs) {
-    const a = (x.agents as ActorOf<G>[]).find((y) => isCoordinator(y) && crewNode(x, y) === node);
+    const a = (x.agents as ActorOf<G>[]).find((y) => coordinates(y) && crewNode(x, y) === node);
     if (a) return [x, a];
   }
   return [null, null];

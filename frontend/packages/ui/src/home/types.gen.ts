@@ -57,6 +57,8 @@ export interface components {
       avatar_hello: string | null;
       /** @description a coordinator agent's node of the list (folders/tree.py): "all", "groups:<id>", "folder:<id>"; none, its group's */
       over?: string;
+      /** @description (step 26) a coordinator agent that is a lead -- an actor made the coordinator agent of its subagents' folder while it ran (relationships/leads.ts): true, drawn where it is filed */
+      lead?: boolean;
     };
     /**
      * AgentOffer

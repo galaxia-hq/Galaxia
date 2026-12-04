@@ -61,7 +61,14 @@ export const discardable = (ctx: Ctx, a: Actor): boolean =>
 export const closeHow = (ctx: Ctx, a: Actor): "close" | "discard" | null =>
   closable(a, !!ctx.snapshot) ? "close" : discardable(ctx, a) ? "discard" : null;
 
-export const isCoordinator = (a: Actor | null | undefined): boolean => !!a && a.role === "coordinator";
+/** A coordinator agent, as the list draws one: at the top of the node it is over, apart from the actors. Not a LEAD
+ * (step 26: an actor made the coordinator agent of its subagents' folder while it ran, the home's `lead`), which stays
+ * where it is filed, an actor among the others -- its folder's line showing it as the folder's coordinator agent
+ * (`coordinates`). */
+export const isCoordinator = (a: Actor | null | undefined): boolean => !!a && a.role === "coordinator" && !a.lead;
+/** Whether it is a coordinator agent over a node of the list, a lead too: what a node's coordinator agent is looked for
+ * by (groups.ts's `crewAt`). */
+export const coordinates = (a: Actor | null | undefined): boolean => !!a && a.role === "coordinator";
 
 /** The channel the actor was saved as (saved.py's `home.saved`: its own, or the one it was started under); null: not
  * saved. */

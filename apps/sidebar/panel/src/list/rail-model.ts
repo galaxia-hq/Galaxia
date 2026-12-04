@@ -355,7 +355,8 @@ class RailBuilder {
     const kids: RNode[] = [];
     let counts: RCounts | null = null;
     if (open) {
-      if (crew && !view.crewHidden.has(crewHideKey(node))) kids.push(this.actor(g, crew));
+      // its coordinator agent first -- but a lead (step 26), drawn where it is filed
+      if (crew && !crew.lead && !view.crewHidden.has(crewHideKey(node))) kids.push(this.actor(g, crew));
       const box = this.box(g, f ? f.id : null, v);
       kids.push(...(box.length ? box : [{ kind: "none" as const, key: "none", text: "Nothing open here" }]));
     } else {

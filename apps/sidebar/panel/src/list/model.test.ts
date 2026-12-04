@@ -70,6 +70,33 @@ describe("the list", () => {
     expect((m.top[0] as GathererNode).counts).toMatchObject({ asking: 1, running: 1 });
   });
 
+  it("keeps a lead where it is filed, its folder's line showing it as the folder's coordinator agent (step 26)", () => {
+    const lead = actor("g", "p", { role: "coordinator", over: "folder:1", lead: true, created: 2 });
+    const sub = actor("g", "s1", { created: 3 });
+    const crewOf2 = actor("g", "c2", { role: "coordinator", over: "folder:2" });
+    const led = {
+      gatherers: [gatherer("g", [lead, sub, crewOf2])],
+      folders: {
+        g: {
+          folders: [
+            { id: 1, parent: null, name: "Lead" },
+            { id: 2, parent: null, name: "Team" },
+          ],
+          filed: { s1: 1 },
+        },
+      },
+    };
+    const view = viewOf({ foldersOpen: new Set(["g\u00001", "g\u00002"]) });
+    const kids = (buildList(ctxOf(led), view).top[0] as GathererNode).kids;
+    expect(kids.map(outline)).toEqual([
+      ["g/folder:1", ["g/s1"]], // its subagents, and no row of its lead's at its top
+      ["g/folder:2", ["g/c2"]], // (a coordinator agent the user started: at its folder's top)
+      "g/p", // the lead, where it is filed: an actor among the others
+    ]);
+    expect(kids[0]).toMatchObject({ kind: "folder", crew: true }); // its face on the folder's line
+    expect(kids[2]).toMatchObject({ kind: "actor", group: "Open" });
+  });
+
   it("opens folds and folders as the reader left them; folded, keeps those open in a pane in view", () => {
     const view = viewOf({
       foldersOpen: new Set(["g\u00001"]),
