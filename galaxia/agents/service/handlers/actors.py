@@ -94,7 +94,8 @@ class ActorsCalls:
         it starts in, and what it does with it once started -- refused, nothing started, for one the asker may not
         name), then started (coordination's `new`): made, put there (`placed`) before its first message -- which
         launches it, with what the application gives it then (a subagent's executor: DESIGN.md "Step 26") -- its
-        answer's actor given what the application shows of it. `subagent`: one of the asker's own, the application told
+        answer's actor given what the application shows of it; `placed` refused (a folder deleted meanwhile), it is
+        started all the same, at its group's top, the answer's `unfiled` saying why (ActorStarted's `extra`). `subagent`: one of the asker's own, the application told
         so (`place`'s `subagent`); where its answer says it made the asker the coordinator agent of the subagent's folder
         (`lead`: {folder}), the answer's `lead` tells the asker what that means (messages.py's `lead`)."""
         me = callers.asker(actor)
@@ -111,15 +112,25 @@ class ActorsCalls:
             into = where["group"] if where is not None else group
             then = where.get("then") if where is not None else None
 
+            unfiled: List[str] = []
+
             def placed(agent: str) -> Optional[Dict[str, Any]]:
-                """(made, before its first message: outside any change of the list)"""
-                return application.placed(me, agent, str(into or ""), then)
+                """(made, before its first message: outside any change of the list) -- refused, or failing, it is sent
+                its first message all the same, unfiled, the refusal said in the answer (`unfiled`): never a new actor
+                left unstarted for where it was to go"""
+                try:
+                    return application.placed(me, agent, str(into or ""), then)
+                except Exception as exc:  # noqa: BLE001 - whatever stopped its filing: said, the start goes on
+                    unfiled.append(str(exc) or type(exc).__name__)
+                    return None
 
             got: Dict[str, Any] = coordination.new(me, str(text or ""), cwd or None, harness or None, model or None,
                                                    like or None, name or None, group=into,
                                                    **({"subagent": True} if subagent else {}),
                                                    **({"placed": placed} if then is not None else {}),
                                                    **({str(app): True} if app else {}))
+            if unfiled:                                  # (started, at its group's top)
+                got = {**got, "unfiled": messaging.unfiled(unfiled[0])}
             lead = where.get("lead") if where is not None and subagent else None
             if isinstance(lead, dict):                   # the asker made the coordinator agent of its folder
                 got = {**got, "lead": messaging.lead(str(cast(Dict[str, Any], lead).get("folder") or ""))}

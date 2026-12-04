@@ -187,6 +187,12 @@ describe("where a subagent goes (step 26)", () => {
       p.places.instances.heldOf("g").find(([i]) => i.agent === "s2"),
       undefined,
     );
+    // its filing refused (its folder deleted meanwhile): refused, and its executor opened all the same
+    rows.push({ session_id: "s3", gatherer: "g", cwd: other });
+    const late = await p.places.application.place("p1", null, null, true);
+    p.places.inGroups.delete("g", (late.then as Row).folder as number);
+    await assert.rejects(p.places.application.placed("p1", "s3", "g", late.then), Refused);
+    assert.ok(p.places.instances.heldOf("g").some(([i]) => i.agent === "s3"));
   });
 });
 

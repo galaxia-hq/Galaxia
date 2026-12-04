@@ -365,6 +365,30 @@ class ActorsCallsTest(AgentsBase):
         self.api.actors_new("go", actor="a1")                                    # (put nowhere: started all the same)
         self.assertEqual(self.coordination.new.call_count, 2)
 
+    def test_a_new_actor_its_filing_refused_is_started_all_the_same_unfiled(self):
+        """Filing it refused before its first message (its folder deleted meanwhile, say): never left unstarted --
+        sent its first message, at its group's top, as before the application was asked first; the refusal said."""
+        application = self.coordination.application = unittest.mock.Mock()
+        application.app_agents.return_value = {}
+        application.place.return_value = {"group": "g", "then": {"folder": 7, "subagent": True}}
+        application.placed.side_effect = Refused("no folder 7 in g")
+        order = []
+
+        def new(*_args, placed=None, **_kwargs):
+            order.append("made")
+            shown = placed("n1") if placed is not None else None
+            order.append("message")
+            return {"started": True, "actor": {**(shown or {}), "id": "n1", "channel": "n1"}}
+        self.coordination.new.side_effect = new
+        got = self.api.actors_new("go", subagent=True, actor="a1")
+        self.assertEqual(order, ["made", "message"])                         # its first message sent all the same
+        self.assertEqual(got["actor"], {"id": "n1", "channel": "n1"})
+        self.assertIn("no folder 7 in g", got["unfiled"])
+        self.assertIn("started all the same", got["unfiled"])
+        application.placed.side_effect = None
+        application.placed.return_value = {"saved": False, "folder": None}
+        self.assertNotIn("unfiled", self.api.actors_new("go", subagent=True, actor="a1"))
+
     def test_an_app_s_own_agent_is_named_by_its_app_wherever_it_is_shown(self):
         application = self.coordination.application = unittest.mock.Mock()
         application.app_agents.return_value = {"x1": {"name": "docwriter", "label": "DocWriter"}}

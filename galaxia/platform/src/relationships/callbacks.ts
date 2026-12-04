@@ -124,13 +124,14 @@ export class Application {
     try {
       if (sub === null) return await this.d.actors.fileNew(asker, group, then as number, agent);
       const fid = typeof sub.folder === "number" && Number.isInteger(sub.folder) ? sub.folder : null;
-      const shown = await this.d.actors.fileSubagent(asker, group, fid, agent);
+      const shown = await this.d.actors.fileSubagent(asker, group, fid, agent).catch((err: unknown) => err);
       try {
-        await this.d.subagentExecutor?.(asker, agent);
+        await this.d.subagentExecutor?.(asker, agent); // (its filing refused: its executor all the same)
       } catch (err) {
         process.stderr.write(`platform: ${agent}: its executor did not open: ${(err as Error)?.message ?? err}\n`);
       }
-      return shown;
+      if (shown instanceof Error) throw shown;
+      return shown as Row;
     } catch (err) {
       if (err instanceof FolderError) throw new Refused(err.message);
       throw err;
