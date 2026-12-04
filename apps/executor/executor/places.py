@@ -9,6 +9,9 @@ outside too.
     roots(here)              the folders, as their real paths
     folder_of(here)          the instance's folder as a path of this machine: `~` its user's home here (the platform
                              keeps another machine's folder as it was given), None for none
+    as_asked(here, args)     Refused where a call was made for the executor at another folder (its `at`): its caller
+                             learned another executor's folder -- the agent's task sent elsewhere since -- and its paths
+                             are that one's (ELSEWHERE, the words its caller knows the refusal by)
 """
 import os
 import tempfile
@@ -19,6 +22,8 @@ from galaxia_app import Invalid, Refused
 
 #: The temporary folders: the system's (TMPDIR's), and /tmp.
 TEMPORARY = (tempfile.gettempdir(), "/tmp")
+#: What a refusal of a call made for another executor says first (`as_asked`; the translations' executor.py knows it).
+ELSEWHERE = "made for the executor at"
 
 
 @dataclass(frozen=True)
@@ -30,6 +35,16 @@ class Place:
 def folder_of(here) -> Optional[str]:
     folder = here.instance.folder
     return os.path.expanduser(folder) if folder else None
+
+
+def as_asked(here, args: dict) -> None:
+    """Refused where the call was made for the executor at another folder than this one's (`at`, as its caller learned
+    it): another executor serves its agent now, and the call's paths are the other one's -- a path of that folder may
+    yet be one this executor may use (the temporary folder, a folder its agents may also use), so it is refused here,
+    not run where it was not meant."""
+    at, own = args.get("at"), folder_of(here)
+    if isinstance(at, str) and at and own and os.path.normpath(os.path.expanduser(at)) != os.path.normpath(own):
+        raise Refused(f"{ELSEWHERE} {at}: this executor's folder is {own} (another executor serves the agent now)")
 
 
 def roots(here) -> List[str]:

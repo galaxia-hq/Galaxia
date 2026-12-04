@@ -372,7 +372,8 @@ class StandIns:
         """The executor's `tool`; Moved where its refusal says another executor serves the agent now (Where's
         `again`)."""
         try:
-            return await self.executor.call(tool, {**args, "call": call})
+            return await self.executor.call(tool, {**args, "call": call,
+                                                   "at": self.where.at if self.where is not None else None})
         except ExecutorError as exc:
             moved = await self.where.again(self.executor, exc, args) if self.where is not None else None
             if moved is not None:

@@ -172,8 +172,9 @@ class Moved(Exception):
         self.where = where
 
 
-#: The executor's words refusing a path outside its folders (apps/executor's places.py), and the arguments of its tools
-#: that are paths.
+#: The executor's words refusing a call made for the executor at another folder (its `at`), and a path outside its
+#: folders (apps/executor's places.py); the arguments of its tools that are paths.
+ELSEWHERE = "made for the executor at"
 OUTSIDE = "outside the folders this executor may use"
 PATH_ARGS = ("path", "cwd", "to")
 
@@ -191,13 +192,22 @@ class Where:
     is as it is. Its commands start in the executor's folder.
 
     The executor serving an agent is its task's as it is at each call, so it may be another than the one learned of
-    (the task sent to another machine): a path in the folder learned, refused as outside the executor's folders --
-    which that executor never refuses -- says so; its folder is learned again (`again`) and the call made again."""
+    (the task sent to another machine): each call says the folder learned (`at`: the executor refuses a call made for
+    another folder than its own, ELSEWHERE), and an older executor refuses a path in the folder learned as outside its
+    folders (OUTSIDE) -- which that executor never does; either way its folder is learned again (`again`) and the
+    call made again."""
 
     def __init__(self, mine: str, folder: Optional[str], former: Iterable[str] = ()):
         self.mine = os.path.normpath(mine) if mine else ""
+        self.said = bool(folder)                        # (the executor said it: its calls say it, `at`)
         self.folder = os.path.normpath(folder) if folder else self.mine
         self.former = [os.path.normpath(f) for f in former if f and os.path.normpath(f) != self.folder]
+
+    @property
+    def at(self) -> Optional[str]:
+        """What each call says of where it is meant to act (the executor's `at`): the folder learned, if the executor
+        said one."""
+        return self.folder if self.said else None
 
     @property
     def moved(self) -> bool:
@@ -223,9 +233,11 @@ class Where:
 
     async def again(self, executor: Any, refused: ExecutorError, args: Dict[str, Any]) -> Optional["Where"]:
         """After the executor refused a call given `args`: where its machine tools act now, learned again, if the
-        refusal says another executor serves them -- a path of `args` in the folder learned, refused as outside its
-        folders -- and that one's folder is another; else None (a refusal of its own)."""
-        if OUTSIDE not in str(refused) or not any(self.holds(args.get(k)) for k in PATH_ARGS):
+        refusal says another executor serves them -- the call made for the executor at another folder (its `at`), or a
+        path of `args` in the folder learned refused as outside its folders -- and that one's folder is another; else
+        None (a refusal of its own)."""
+        said = str(refused)
+        if ELSEWHERE not in said and (OUTSIDE not in said or not any(self.holds(args.get(k)) for k in PATH_ARGS)):
             return None
         now = await Where.learn(executor, self.mine, [*self.former, self.folder])
         return now if now.folder != self.folder else None

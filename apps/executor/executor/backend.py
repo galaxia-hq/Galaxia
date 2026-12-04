@@ -10,7 +10,7 @@ the connection -- its commands, the supervisor's processes, running on whatever 
                                                       machines part (phase 23.4)
 
 Each answers JSON, or a refusal of its kind (Invalid, NotFound, Refused, Gone), which reaches the agent as its call's
-error. An instance opened with `folders` (`open {folders}`) may reach those folders too (places.py). Its folder is
+error; one made for the executor at another folder (its `at`) is refused before it is run (places.py's `as_asked`). An instance opened with `folders` (`open {folders}`) may reach those folders too (places.py). Its folder is
 made as it is opened where it is not there (`~` its user's home on its machine)."""
 import os
 from typing import Callable, Dict, Optional
@@ -54,8 +54,16 @@ def setup(galaxia, supervisor: Optional[Callable] = None,
                 "stat": files.stat, "remove": files.remove, "move": files.move, "mkdir": files.mkdir,
                 "grep": search.grep, "glob": search.glob, "port": port}
     for name in TOOLS:
-        galaxia.tools.handle(name, handlers[name])
+        galaxia.tools.handle(name, _as_asked(handlers[name]))
     return ran
+
+
+def _as_asked(fn: Callable) -> Callable:
+    """`fn`, refused first where its call was made for the executor at another folder (places.py's `as_asked`)."""
+    def handler(here, args, caller):
+        places.as_asked(here, args if isinstance(args, dict) else {})
+        return fn(here, args, caller)
+    return handler
 
 
 def main() -> None:

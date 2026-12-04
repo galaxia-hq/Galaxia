@@ -292,6 +292,23 @@ class StandInsTest(Supervised):
         self.assertEqual(await self.tool("Read", file_path=os.path.join(other, "hello.txt")),
                          (f"File does not exist. Note: your current working directory is {self.folder}.", True))
 
+    async def test_its_executor_replaced_by_one_that_may_use_the_old_folder_too(self):
+        # (the old folder in the temporary folder, which every executor may use: none of its paths refused as outside)
+        old = os.path.join(self.tmp, "w")
+        os.makedirs(old)
+        first = self.fake.open(folder=old)
+        self.fake.attach(first, "c1")
+        self.serving = first
+        self.machine.cwd = old
+        _, data, _ = claude_machine.tools_for("2.1.336")
+        self.s = claude_machine.StandIns(self.s.executor, self.machine, data["tools"])
+        self.assertEqual(await self.tool("Bash", command="pwd"), (old, False))
+        inst, other = self.another_window()
+        self.serving = inst
+        self.assertEqual(await self.tool("Bash", command="pwd && touch here.txt"), (other, False))
+        self.assertTrue(os.path.exists(os.path.join(other, "here.txt")))
+        self.assertFalse(os.path.exists(os.path.join(old, "here.txt")))       # never run in the old one's folder
+
     async def test_read_numbered_its_slices_and_what_it_says_of_no_file(self):
         with open(self.path("a.txt"), "w") as fh:
             fh.write("one\ntwo\nthree\n")

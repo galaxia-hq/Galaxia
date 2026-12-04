@@ -91,6 +91,20 @@ class FilesTest(Case):
         super().setUp()
         self.fake, self.inst = self.make()
 
+    def test_a_call_made_for_the_executor_at_another_folder_is_refused_before_it_runs(self):
+        path = os.path.join(self.folder, "a.txt")
+        self.call("write", {"path": path, "content": "x", "at": self.folder})      # (made for this one)
+        elsewhere = self.folder + "-other"
+        for tool, args in (("write", {"path": path, "content": "y"}), ("run", {"command": "touch b.txt"}),
+                           ("read", {"path": path}), ("stat", {"path": "."})):
+            with self.assertRaises(Refused) as said:
+                self.call(tool, {**args, "at": elsewhere})
+            self.assertTrue(str(said.exception).startswith(f"{places.ELSEWHERE} {elsewhere}: this executor's "
+                                                           f"folder is {self.folder}"), str(said.exception))
+        self.assertEqual(sorted(os.listdir(self.folder)), ["a.txt"])            # nothing run, nothing written
+        with open(path) as fh:
+            self.assertEqual(fh.read(), "x")
+
     def test_write_read_replace_atomically_and_on_their_preconditions(self):
         path = os.path.join(self.folder, "a.txt")
         got = self.call("write", {"path": path, "content": "one\ntwo\n", "if_sha256": "", "call": "t1"})

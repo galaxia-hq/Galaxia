@@ -3720,6 +3720,10 @@
             "type": "boolean",
             "description": "its caller reads it to its end itself (`output`): its agent is told nothing of its end"
            },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
            "call": {
             "type": "string"
            }
@@ -3744,6 +3748,10 @@
            },
            "wait": {
             "type": "number"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
            },
            "call": {
             "type": "string"
@@ -3770,6 +3778,10 @@
            "end": {
             "type": "boolean"
            },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
            "call": {
             "type": "string"
            }
@@ -3788,6 +3800,10 @@
           "properties": {
            "id": {
             "type": "string"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
            },
            "call": {
             "type": "string"
@@ -3813,6 +3829,10 @@
            },
            "length": {
             "type": "integer"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
            },
            "call": {
             "type": "string"
@@ -3847,6 +3867,10 @@
            "if_sha256": {
             "type": "string"
            },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
            "call": {
             "type": "string"
            }
@@ -3880,6 +3904,10 @@
            "if_sha256": {
             "type": "string"
            },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
            "call": {
             "type": "string"
            }
@@ -3895,6 +3923,10 @@
           "properties": {
            "path": {
             "type": "string"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
            },
            "call": {
             "type": "string"
@@ -3914,6 +3946,10 @@
           "properties": {
            "path": {
             "type": "string"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
            },
            "call": {
             "type": "string"
@@ -3936,6 +3972,10 @@
            },
            "recursive": {
             "type": "boolean"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
            },
            "call": {
             "type": "string"
@@ -3963,6 +4003,10 @@
            "overwrite": {
             "type": "boolean"
            },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
            "call": {
             "type": "string"
            }
@@ -3981,6 +4025,10 @@
           "properties": {
            "path": {
             "type": "string"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
            },
            "call": {
             "type": "string"
@@ -4016,6 +4064,10 @@
            "max": {
             "type": "integer"
            },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
            "call": {
             "type": "string"
            }
@@ -4041,6 +4093,10 @@
            "max": {
             "type": "integer"
            },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
+           },
            "call": {
             "type": "string"
            }
@@ -4059,6 +4115,10 @@
           "properties": {
            "port": {
             "type": "integer"
+           },
+           "at": {
+            "type": "string",
+            "description": "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)"
            },
            "call": {
             "type": "string"
