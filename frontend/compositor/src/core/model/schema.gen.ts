@@ -585,6 +585,8 @@ export interface components {
       terminals: boolean;
       /** @description the harnesses a new session can run on here */
       harnesses: string[];
+      /** @description (step 25) the harness a new agent starts on where it names none: [start] harness, else Claude Code, where each runs ("": none runs) */
+      start_harness?: string;
       home_dir: string;
       app_requests: components["schemas"]["AppRequest"][];
       /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */

@@ -1,9 +1,10 @@
 // The Sidebar's start pieces (step 11: the list the Sidebar's where the page asks, `?sidebar`): a group's and a folder's
-// "+" -- its menu a popup of the Sidebar's, a harness chosen starting an actor there, an app's "…" opening its box in the
-// menu's place -- the hover card's "+ actor" (its drop-down and its box hung where the card was), the list head's "+"
-// for an actor on its own, and the list's form for a new actor where no directory is known. What starts is shown as a
-// click on its row shows it, its message box given the keys, and where it started kept as the page's start pick, which
-// the next new tab starts from.
+// "+" -- its menu a popup of the Sidebar's, "Agent" starting one there on the home's default harness and a small line
+// under it for each other harness ("on Codex", step 25), an app's "…" opening its box in the menu's place -- the hover
+// card's "+ actor" (its drop-down and its box hung where the card was), the list head's "+" for an actor on its own,
+// and the list's form for a new actor where no directory is known. What starts is shown as a click on its row shows it,
+// its message box given the keys, and where it started kept as the page's start pick, which the next new tab starts
+// from (on the home's default harness).
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -66,7 +67,7 @@ const menuItem = (page: Page, text: string) =>
     .getByRole("menuitem")
     .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
 
-test("a folder's + in the Sidebar: a harness chosen from its menu starts an actor there -- filed in it, shown, its box given the keys, where it started the next new tab's", async ({
+test("a folder's + in the Sidebar: its Agent starts one there on the default harness -- filed in it, shown, its box given the keys, where it started the next new tab's", async ({
   page,
   browserName,
 }) => {
@@ -113,16 +114,15 @@ test("a folder's + in the Sidebar: a harness chosen from its menu starts an acto
     const frame = (await page.locator(SIDE).boundingBox())!;
     const menu = (await sidePopup(page).boundingBox())!;
     expect(menu.x + menu.width).toBeGreaterThan(frame.x + frame.width); // past the column's edge: a popup, not cut off
-    await expect(menuItem(page, "Claude Code")).toHaveCount(1);
-    await expect(menuItem(page, "Codex")).toHaveCount(1);
-    await menuItem(page, "Claude Code").click();
+    await expect(sideMenu(page).locator("[role=menuitem] .nm").first()).toHaveText("Agent"); // first, then the apps
+    await expect(menuItem(page, "on Codex")).toHaveClass(/small/); // the other harness: a small line under it
+    await expect(menuItem(page, "Claude Code")).toHaveCount(0);
+    await menuItem(page, "Agent").click();
     await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude" }]);
     await expect.poll(async () => (await treeOf(page)).filed[CLAUDE_CHANNEL]).toBe(ideas); // filed there once started
     expect(filed).toEqual([{ to: `folder:${ideas}`, items: [CLAUDE_CHANNEL], group: GATHERER }]);
     // where it started kept as the page's start pick; shown as a click on its row shows it, its box given the keys
-    await expect
-      .poll(() => held.made("layout.set_start"))
-      .toEqual([{ place: { g: GATHERER, folder: ideas }, harness: "claude" }]);
+    await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { g: GATHERER, folder: ideas } }]);
     await expect
       .poll(async () => (await held.made("layout.show")).at(-1))
       .toEqual({
@@ -137,16 +137,44 @@ test("a folder's + in the Sidebar: a harness chosen from its menu starts an acto
     // that had them: the page's own starts' focusBox the same)
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest("#pane-here") !== null)).toBe(true);
     if (browserName === "chromium") await expect(chat(page).locator("#composer-text")).toBeFocused();
-    // the next new tab starts where it did, on its harness: the page's one pick, for every start box of it
+    // the next new tab starts where it did -- the page's one pick, for every start box of it -- on the default harness
     await page.locator(".lay-tab-add").click();
     await expect(launcher(page).locator('.nt-chip[data-pop="nt:in"] .val')).toHaveText(`${GATHERER} › Ideas`);
     await expect(launcher(page).locator('.nt-chip[data-pop="nt:on"] .val')).toHaveText("Claude Code");
     expect(
       await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-platform-start-${k}`))),
-    ).toEqual([JSON.stringify({ g: GATHERER, folder: ideas }), JSON.stringify("claude")]);
+    ).toEqual([JSON.stringify({ g: GATHERER, folder: ideas }), null]);
   } finally {
     await noFolders(page);
   }
+});
+
+test("the + menu's Agent starts on the home's default harness -- Settings' [start] harness -- a small line for each other", async ({
+  page,
+}) => {
+  const asked: Record<string, unknown>[] = [];
+  await sidebarAs(page, {
+    home: startable("/work/demo", ["claude", "codex"], (home) => void (home.start_harness = "codex")),
+    answers: {
+      "agents.create": (a) => {
+        asked.push(a);
+        return { session_id: CLAUDE_CHANNEL, gatherer: GATHERER };
+      },
+    },
+  });
+  await openSidebar(page);
+  const row = side(page).locator("#agents .gatherer-row").first();
+  await row.hover();
+  await row.locator("button.new-actor").click();
+  await expect(menuItem(page, "Agent")).toHaveCount(1);
+  await expect(menuItem(page, "on Claude Code")).toHaveClass(/small/);
+  await expect(menuItem(page, "on Codex")).toHaveCount(0); // (Codex is the Agent's)
+  await menuItem(page, "on Claude Code").click();
+  await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude" }]);
+  await row.hover();
+  await row.locator("button.new-actor").click();
+  await menuItem(page, "Agent").click();
+  await expect.poll(() => asked.at(-1)).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
 });
 
 test("the rail's card starts a new actor: its harness picked from a drop-down where the card was, its directory asked in a box there if it fails", async ({
@@ -177,13 +205,13 @@ test("the rail's card starts a new actor: its harness picked from a drop-down wh
   await plus.click();
   // its drop-down where the card was (the card gone), beside the rail
   await expect(sideCard(page)).toHaveCount(0);
-  await expect(sideMenu(page).locator("[role=menuitem] .nm")).toHaveText(["Claude Code", "Codex"]);
+  await expect(sideMenu(page).locator("[role=menuitem] .nm")).toHaveText(["Agent", "on Codex"]);
   await expect(sideMenu(page).locator(".hd")).toContainText(`New actor in ${GATHERER}`);
   const menu = await settled(page),
     frame = (await page.locator(SIDE).boundingBox())!;
   expect(menu.x).toBeGreaterThanOrEqual(frame.x + frame.width); // beside the rail, not over it
   expect(hungAlike(menu, at)).toBe(true);
-  await menuItem(page, "Codex").click();
+  await menuItem(page, "on Codex").click();
   // started in the directory its newest actor works in; that failing, a box asks for one there, saying why
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "codex" }]);
   const box = sideBox(page);
@@ -251,12 +279,12 @@ test("on the home's one database, the Sidebar's head + starts an actor on its ow
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude", alone: true }]);
   await expect(sidePopup(page)).toHaveCount(0); // started: closed
   await expect(plus).toHaveAttribute("aria-expanded", "false");
-  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { alone: true }, harness: "claude" }]);
+  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { alone: true } }]);
   routed.again();
   await expect(side(page).locator("#agents .gatherer.alone .agent")).toHaveCount(1);
 });
 
-test("with no directory known, the + menu's harness opens the list's form for a new actor: Enter starts the one chosen", async ({
+test("with no directory known, the + menu's Agent opens the list's form for a new actor: Enter starts the one chosen", async ({
   page,
 }) => {
   const asked: Record<string, unknown>[] = [];
@@ -274,7 +302,7 @@ test("with no directory known, the + menu's harness opens the list's form for a 
   const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-actor").click();
-  await menuItem(page, "Claude Code").click();
+  await menuItem(page, "Agent").click();
   const form = side(page).locator("form.newform");
   await expect(form).toBeVisible();
   await expect(form.locator(".desc")).toHaveText(`New actor in ${GATHERER}`);
@@ -285,13 +313,11 @@ test("with no directory known, the + menu's harness opens the list's form for a 
   await input.press("Enter");
   await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/fresh", harness: "claude" }]);
   await expect(form).toHaveCount(0); // started: gone
-  await expect
-    .poll(() => held.made("layout.set_start"))
-    .toEqual([{ place: { g: GATHERER, folder: null }, harness: "claude" }]);
+  await expect.poll(() => held.made("layout.set_start")).toEqual([{ place: { g: GATHERER, folder: null } }]);
   // Cancel takes it away, nothing started
   await row.hover();
   await row.locator("button.new-actor").click();
-  await menuItem(page, "Claude Code").click();
+  await menuItem(page, "Agent").click();
   await expect(form).toBeVisible();
   await form.getByRole("button", { name: "Cancel" }).click();
   await expect(form).toHaveCount(0);
@@ -371,7 +397,8 @@ test("an actor's + in the Sidebar starts a new agent in its directory, put in a 
   const row = sideRows(page).filter({ hasText: CLAUDE });
   await row.hover();
   await row.locator(".task-add").click();
-  await menuItem(page, "Codex").click();
+  await expect(menuItem(page, "Agent")).toHaveCount(1); // (its note: a new agent in the same directory)
+  await menuItem(page, "on Codex").click();
   await expect.poll(() => asked.map((x) => x.call)).toEqual(["agents.create", "tree.task"]);
   expect(asked[0].args).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
   expect(asked[1].args).toEqual({ group: GATHERER, items: [CLAUDE_CHANNEL, "new-1"] });

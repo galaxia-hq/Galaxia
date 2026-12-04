@@ -270,10 +270,10 @@ function Line({ s, p }: { s: LauncherState; p: Place | null }) {
           head="Run on"
           items={
             hs.length > 1
-              ? hs.map((x) => ({
+              ? hs.map((x, i) => ({
                   mark: <HarnessMark h={x} />,
                   text: harnessLabel(home, x),
-                  note: x === h ? "chosen" : "",
+                  note: x === h ? "chosen" : i === 0 ? "default" : "", // (the home's: Settings -> General)
                   run: () => useLauncher.setState({ harness: x }),
                 }))
               : []

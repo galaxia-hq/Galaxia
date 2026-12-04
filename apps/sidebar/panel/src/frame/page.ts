@@ -157,6 +157,7 @@ const panes: PanesPart = {
   startMenu: ST.startMenu,
   startSession: (gname, cwd, harness, join) => ST.startSession(gname, cwd, harness, join),
   startable: ST.startable,
+  agentItems: ST.agentItems,
   taskAppsOpening: null,
   taskKey: (gname, c) => taskKeyOf(gname, c),
   taskLayout: () => null,

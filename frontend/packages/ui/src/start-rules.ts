@@ -75,9 +75,22 @@ export function shortDir(d: string | null | undefined): string {
 }
 
 // THE HARNESSES a new actor can run on here: those the home lists (ag's config.toml, and installed) that the platform
-// runs (harness_kit's `runs`); those that can give an app's agent its tools (`mcp`).
-export const startable = (home: StartHome | null | undefined): string[] =>
+// runs (harness_kit's `runs`), the one a new agent starts on first (`defaultHarness`); those that can give an app's
+// agent its tools (`mcp`).
+const runsHere = (home: StartHome | null | undefined): string[] =>
   (home?.harnesses || []).filter((h) => !!home?.harness_info?.[h]?.runs);
+/** The harness a new agent starts on (step 25): the home's (`start_harness`: Settings -> General's [start] harness, else
+ * Claude Code, where each runs), else the home's default harness (`harness_default`), else the first that runs -- of
+ * those that run here; null: none does. */
+export function defaultHarness(home: StartHome | null | undefined): string | null {
+  const hs = runsHere(home);
+  return [home?.start_harness, home?.harness_default, ...hs].find((h): h is string => !!h && hs.includes(h)) ?? null;
+}
+export const startable = (home: StartHome | null | undefined): string[] => {
+  const hs = runsHere(home),
+    first = defaultHarness(home);
+  return first ? [first, ...hs.filter((h) => h !== first)] : hs;
+};
 export const tooledOf = (home: StartHome | null | undefined, hs: string[]): string[] =>
   hs.filter((h) => !!home?.harness_info?.[h]?.mcp);
 /** A harness's name for a person. */

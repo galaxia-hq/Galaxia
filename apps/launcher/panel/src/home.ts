@@ -7,7 +7,7 @@ import { galaxia } from "./galaxia";
 import { useLauncher, type AppFound, type LauncherHome } from "./store";
 
 /** The home's fields the page reads: the groups and their actors, their folders, the reader's names for them, where a
- * new actor starts, the harnesses, the apps' open instances. */
+ * new actor starts, the harnesses and the one a new agent starts on (step 25), the apps' open instances. */
 export const TOPICS = [
   "gatherers",
   "nodes",
@@ -17,6 +17,8 @@ export const TOPICS = [
   "home_dir",
   "harnesses",
   "harness_info",
+  "harness_default",
+  "start_harness",
   "instances",
 ];
 /** The home followed from now on, into the store -> what stops it. */

@@ -50,7 +50,7 @@ test("a task's + adds an app to it: in it, opened above its actors, every one of
   await row.hover();
   await row.locator(".task-add").click();
   const menu = popupPage(page).locator(".row-menu[role=menu]");
-  await expect(menu.locator("[role=menuitem] .nm").first()).toHaveText("Claude Code"); // the agents first, then the apps
+  await expect(menu.locator("[role=menuitem] .nm").first()).toHaveText("Agent"); // the agent first, then the apps
   await menu.locator("[role=menuitem] .nm", { hasText: /^Notepad$/ }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);

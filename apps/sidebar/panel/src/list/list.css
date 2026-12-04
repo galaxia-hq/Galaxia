@@ -59,6 +59,11 @@
 .row-menu button { grid-template-columns: 16px minmax(0, 1fr); align-items: center; }
 .row-menu button > :is(svg, .badge) { width: 16px; height: 16px; display: block; color: var(--muted); }
 .row-menu button .at { grid-column: 2; font-family: inherit; font-size: var(--fs-meta); line-height: 1.35; white-space: normal; }
+/* a small line under an item: the same another way ("on Codex" under "Agent", step 25) -- set in, its mark and words
+   smaller, close under the item it belongs to */
+.row-menu button.small { padding-top: 1px; padding-bottom: 3px; }
+.row-menu button.small > :is(svg, .badge) { width: 12px; height: 12px; justify-self: center; }
+.row-menu button.small .nm { font-weight: 400; font-size: var(--fs-meta); color: var(--ink-2); }
 button.primary { background: var(--s1); border-color: var(--s1); color: #fff; }
 button.primary:hover { filter: brightness(1.06); background: var(--s1); }
 button:disabled { opacity: .5; cursor: default; }

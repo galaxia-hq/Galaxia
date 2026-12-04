@@ -56,7 +56,7 @@ export async function send(): Promise<void> {
     return set({ busy: "", error: `Not started: ${said(e)}` });
   }
   const at = started.session_id;
-  keep({ place: p, harness: h });
+  keep({ place: p });
   if (!p.alone && p.folder !== null)
     await G.tree.move(`folder:${p.folder}`, { items: [at], group: g.name }).catch(() => {}); // (left at its group's top)
   set({ text: "" });

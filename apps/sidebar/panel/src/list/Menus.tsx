@@ -174,6 +174,7 @@ function MenuHere({ host, trigger, children, menu, opening, closed }: MenuProps)
                 key={`${i}:${it.text}`}
                 type="button"
                 role="menuitem"
+                className={it.small ? "small" : undefined}
                 style={it.depth ? { paddingLeft: `${10 + it.depth * 14}px` } : undefined}
                 onClick={() => {
                   shut(false);

@@ -32,6 +32,8 @@ export interface MenuItem {
   text: string;
   note?: string | null;
   depth?: number;
+  /** a small line under the item before it: the same, another way ("on Codex" under "Agent") */
+  small?: boolean;
   run: (button: HTMLElement) => void;
 }
 /** A menu of the page's: its heading (a second line under it, muted: `sub`) and its items. */
@@ -76,6 +78,8 @@ export interface AddItem {
   icon?: string;
   text: string;
   note?: string;
+  depth?: number;
+  small?: boolean;
   run: () => void;
 }
 

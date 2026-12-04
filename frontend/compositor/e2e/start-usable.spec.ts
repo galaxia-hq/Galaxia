@@ -72,7 +72,7 @@ test("a new actor started from the Sidebar's + is shown with its message box rea
     await row.locator("button.new-actor").click();
     const item = sideMenu(page)
       .getByRole("menuitem")
-      .filter({ has: popupPage(page).locator(".nm", { hasText: /^Claude Code$/ }) });
+      .filter({ has: popupPage(page).locator(".nm", { hasText: /^Agent$/ }) });
     await expect(item).toHaveCount(1);
     hold.on = true;
     const clicked = Date.now();

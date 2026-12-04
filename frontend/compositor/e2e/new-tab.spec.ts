@@ -143,16 +143,16 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await expect(page_(page)).toHaveCount(0); // the tab shows the actor now
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
-  await page.locator(".lay-tab-add").click(); // the next new tab: where the last one started, on its harness
+  await page.locator(".lay-tab-add").click(); // the next new tab: where the last one started, on the default harness
   await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
-  await expect(chip(page, "on")).toHaveText("Codex");
+  await expect(chip(page, "on")).toHaveText("Claude Code"); // (step 25: the home's, as "+ Agent" starts)
   // kept by the page, for every start box of it (layout.set_start), not in the Launcher's own frame's storage
   expect(
     await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-platform-start-${k}`))),
-  ).toEqual([JSON.stringify({ g: GATHERER, folder: FOLDER.id }), JSON.stringify("codex")]);
+  ).toEqual([JSON.stringify({ g: GATHERER, folder: FOLDER.id }), null]);
 });
 
-test("a new tab starts where the page's start pick says: the place and harness its other start boxes keep", async ({
+test("a new tab starts where the page's start pick says, on the home's default harness -- not a harness kept before", async ({
   page,
 }) => {
   await newTabHome(page);
@@ -166,7 +166,7 @@ test("a new tab starts where the page's start pick says: the place and harness i
   await open(page);
   await page.locator(".lay-tab-add").click();
   await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
-  await expect(chip(page, "on")).toHaveText("Codex");
+  await expect(chip(page, "on")).toHaveText("Claude Code");
 });
 
 test("on the home's one database, a new tab starts an actor on its own, on any harness", async ({ page }) => {

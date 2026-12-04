@@ -59,6 +59,7 @@ export function startMenu(popup: GalaxiaPopupSelf): void {
                 type: "button",
                 role: "menuitem",
                 tabIndex: -1,
+                className: it.small ? "small" : undefined,
                 style: it.depth ? { paddingLeft: `${10 + it.depth * 14}px` } : undefined,
                 onClick: () => chose(i),
                 onPointerMove: (ev: { currentTarget: HTMLElement }) => ev.currentTarget.focus(), // (as a menu's: the pointer's item in focus)

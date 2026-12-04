@@ -6,6 +6,7 @@ import {
   byLabel,
   canAlone,
   cwdOf,
+  defaultHarness,
   folderClosed,
   folderPicks,
   foldersOf,
@@ -120,6 +121,23 @@ describe("harnesses", () => {
     expect(startable(home())).toEqual(["claude"]);
     expect(tooledOf(home(), ["claude", "pi"])).toEqual(["claude"]);
     expect(startable(null)).toEqual([]);
+  });
+  it("the default first: the home's start harness where it runs, else its default harness, else the first that runs", () => {
+    const info = {
+      claude: harnessInfoOf({ runs: true, label: "Claude Code" }),
+      codex: harnessInfoOf({ runs: true, label: "Codex" }),
+      pi: harnessInfoOf({ runs: false, label: "Pi" }),
+    };
+    const h = (over: Partial<StartHome>) =>
+      home({ harnesses: ["claude", "codex", "pi"], harness_info: info, harness_default: "claude", ...over });
+    expect([defaultHarness(h({ start_harness: "codex" })), startable(h({ start_harness: "codex" }))]).toEqual([
+      "codex",
+      ["codex", "claude"],
+    ]);
+    expect(startable(h({}))).toEqual(["claude", "codex"]);
+    expect(defaultHarness(h({ start_harness: "pi" }))).toBe("claude"); // (one not run here: never)
+    expect(defaultHarness(h({ harnesses: ["pi", "codex"] }))).toBe("codex");
+    expect(defaultHarness(h({ harnesses: ["pi"] }))).toBeNull();
   });
 });
 

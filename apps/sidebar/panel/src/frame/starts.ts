@@ -70,8 +70,21 @@ const home = () => state.home as unknown as Parameters<typeof startableIn>[0];
 const homeDir = () => state.home?.home_dir;
 const icon = (name: string, size: number) => strokeIcon(ICONS[name] || name, size);
 
-/** The harnesses a new actor can run on here. */
+/** The harnesses a new actor can run on here: the one a new agent starts on first (start-rules' `defaultHarness`). */
 export const startable = (): string[] => startableIn(home());
+/** What a "+" offers for an agent (step 25), of the harnesses `hs` (startable's: the default first): "Agent", on the
+ * first -- `note` under it -- and a small line under it for each other, "on Codex": each with the harness it starts on. */
+export function agentItems(
+  hs: string[],
+  note: string | null = null,
+): { h: string; mark: SVGSVGElement; text: string; note?: string; depth?: number; small?: boolean }[] {
+  const [first, ...others] = hs;
+  if (!first) return [];
+  return [
+    { h: first, mark: harnessBadge(first), text: "Agent", ...(note ? { note } : {}) },
+    ...others.map((h) => ({ h, mark: harnessBadge(h), text: `on ${harnessName(h)}`, depth: 1, small: true })),
+  ];
+}
 export const noHarness = (): string => noHarnessIn(home());
 /** The harnesses that can give an app's agent its tools. */
 const tooledOf = (hs: string[]): string[] => tooledIn(home(), hs);
@@ -174,7 +187,7 @@ export async function startSession(
       session_id: string;
       gatherer: string;
     };
-    if (!join) keep({ place: placeOf(gatherer, alone), harness });
+    if (!join) keep({ place: placeOf(gatherer, alone) }); // (its harness not kept: a new one starts on the default)
     if (join) await join(s);
     else if (!alone) await fileStarted(gatherer, s.session_id);
     state.adding = null;
@@ -281,7 +294,7 @@ export function startMenu(g: Gatherer, folder: Folder | null = null): StartMenu 
   const starting = ours && startIn.g === g.name && startIn.folder === fid ? String(state.starting!.harness) : "";
   const key = `start:${g.name}${at}`;
   const items: MenuItem[] = [
-    ...hs.map((h) => ({ mark: harnessBadge(h), text: harnessName(h), run: () => void addSession(g, h) })),
+    ...agentItems(hs).map(({ h, ...it }) => ({ ...it, run: () => void addSession(g, h) })),
     ...(hs.length ? [{ sep: true, text: "", run: () => {} }] : []),
     ...moreStarts(g, hs, key),
   ];
@@ -372,11 +385,7 @@ export function cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | n
     openPop(key, at, {
       menu: {
         head: `New actor in ${f ? place : titleOf(g)}`,
-        items: hs.map((h) => ({
-          mark: harnessBadge(h),
-          text: harnessName(h),
-          run: () => void railStart(g, h, key, at),
-        })),
+        items: agentItems(hs).map(({ h, ...it }) => ({ ...it, run: () => void railStart(g, h, key, at) })),
         title: dir,
         sub: dir,
       },

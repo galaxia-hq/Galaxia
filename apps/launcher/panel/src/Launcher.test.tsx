@@ -189,11 +189,11 @@ describe("a new tab's page", () => {
     expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files" }]);
     expect(fake.made("agents.send")).toEqual([{ channel: NEW, text: "Look at the parser", group: "demo" }]);
     expect(box().value).toBe("");
-    // the next new tab: where it started, on its harness -- this browser's start pick, the page's
-    expect(fake.made("layout.set_start")).toEqual([{ place: { g: "demo", folder: 7 }, harness: "codex" }]);
+    // the next new tab: where it started -- this browser's start pick, the page's -- on the home's default harness
+    expect(fake.made("layout.set_start")).toEqual([{ place: { g: "demo", folder: 7 } }]);
     act(() => useLauncher.setState({ place: null, harness: null }));
     tab({ tab: "t2" });
-    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Codex"]);
+    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Claude Code"]);
     // a start made since elsewhere (an agent, another browser): this browser's pick kept as it is
     const side = { ...home().gatherers[1] };
     side.agents = [
@@ -204,13 +204,14 @@ describe("a new tab's page", () => {
     ];
     homeIs(home({ gatherers: [home().gatherers[0], side] }));
     tab({ tab: "t3" });
-    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Codex"]);
-    // the place picked gone (its group): where the home started something last; its harness still this browser's
+    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Claude Code"]);
+    // the place picked gone (its group): where the home started something last; a harness kept from before not read
     tab({ tab: "t4", start: { place: { g: "gone", folder: null }, harness: "codex" } });
-    expect([chip("in"), chip("on")]).toEqual(["side", "Codex"]);
-    // a browser that kept none: where the home started something last, on its harness
-    tab({ tab: "t5", start: { place: null, harness: null } });
     expect([chip("in"), chip("on")]).toEqual(["side", "Claude Code"]);
+    // the home's default harness Codex (Settings -> General's [start] harness, step 25): a new tab starts on it
+    homeIs(home({ gatherers: [home().gatherers[0], side], start_harness: "codex" }));
+    tab({ tab: "t5", start: { place: null, harness: null } });
+    expect([chip("in"), chip("on")]).toEqual(["side", "Codex"]);
   });
 
   it("keeps a place picked from its chip as this browser's pick; one an earlier Launcher kept moved to the page once", async () => {
@@ -228,10 +229,10 @@ describe("a new tab's page", () => {
       JSON.stringify({ place: { value: { g: "demo", folder: 7 }, after: 3 }, harness: "codex" }),
     );
     stop = start(fake.galaxia as unknown as PanelGalaxia);
-    tab({ tab: "t2", start: { place: { g: "side", folder: null }, harness: null } });
-    expect(fake.made("layout.set_start").pop()).toEqual({ harness: "codex" });
+    tab({ tab: "t2", start: { place: null, harness: null } });
+    expect(fake.made("layout.set_start").pop()).toEqual({ place: { g: "demo", folder: 7 } }); // (its harness not)
     expect(localStorage.getItem("launcher-start")).toBeNull();
-    expect([chip("in"), chip("on")]).toEqual(["side", "Codex"]);
+    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Claude Code"]);
   });
 
   it("says why nothing started, keeping what was typed: refused, no harness, no group", async () => {

@@ -134,6 +134,8 @@ export function startCard(popup: GalaxiaPopupSelf): void {
             mark: nodeOf(it.html),
             text: it.text || "",
             note: it.note || undefined,
+            depth: it.depth || 0,
+            small: !!it.small,
             run: () => act("addRun", i),
           })),
         },

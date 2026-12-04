@@ -130,6 +130,11 @@ export interface PanesPart {
     join: (s: { session_id: string }) => Promise<void>,
   ): Promise<unknown>;
   startable(): string[];
+  /** "Agent" and the small "on <harness>" lines of a "+" (frame/starts.ts's `agentItems`) */
+  agentItems(
+    hs: string[],
+    note?: string | null,
+  ): { h: string; mark: Node; text: string; note?: string; depth?: number; small?: boolean }[];
   readonly taskAppsOpening: Promise<unknown> | null;
   taskKey(gname: string, c: string): string | null;
   taskLayout(k: string): TaskLeft | null;

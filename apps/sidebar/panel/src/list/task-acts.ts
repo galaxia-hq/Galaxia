@@ -158,14 +158,11 @@ export function addItems(g: Gatherer, k: string): { where: string; items: AddIte
     id = LK.itemTaskOf(CTX, g, k);
   const where =
     id !== null ? LK.taskName(CTX, g, LK.taskById(CTX, g.name, id)!) : a ? LK.actorTitle(a) : LK.appTitle(o!);
-  const h = L.helpers;
   return {
     where,
     items: [
-      ...hs.map((hn) => ({
-        mark: h.harnessBadge(hn),
-        text: h.harnessName(hn),
-        note: "a new agent in the same directory",
+      ...L.panes.agentItems(hs, "a new agent in the same directory").map(({ h: hn, ...it }) => ({
+        ...it,
         run: () => void addToTask(g.name, k, hn),
       })),
       ...apps.map((app) =>

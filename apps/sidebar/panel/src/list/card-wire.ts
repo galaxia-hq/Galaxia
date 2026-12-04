@@ -14,13 +14,15 @@ export type WhatWire =
   | { kind: "gatherer"; here: boolean; folded: boolean };
 
 /** An item of a menu, drawn: its mark (else its icon) as the panel built it, what it says, a note under it, set in by
- * `depth`; a separator; `data`, attributes of its button (an app's command: its app and name). */
+ * `depth`, a small line (`small`: the item before it another way); a separator; `data`, attributes of its button (an
+ * app's command: its app and name). */
 export interface ItemWire {
   sep?: boolean;
   html?: string;
   text?: string;
   note?: string | null;
   depth?: number;
+  small?: boolean;
   data?: Record<string, string>;
 }
 /** A menu, drawn: its heading (`title`, said over it; `sub`, a second line under it) and its items. */

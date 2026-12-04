@@ -52,6 +52,6 @@ test('an app not offered: "+" lists the agents, not it', async ({ page }) => {
   await row.hover();
   await row.locator(".task-add").click();
   const menu = popupPage(page).locator(".row-menu[role=menu]");
-  await expect(menu.locator("[role=menuitem] .nm").first()).toHaveText("Claude Code");
+  await expect(menu.locator("[role=menuitem] .nm").first()).toHaveText("Agent"); // (on the default harness)
   await expect(menu.locator("[role=menuitem]", { hasText: "Notepad" })).toHaveCount(0);
 });

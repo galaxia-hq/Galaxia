@@ -123,6 +123,8 @@ function wireOf(m: CardModel, live: boolean, label: string | null, h: CardHost):
         html: htmlOf(it.mark || h.icon(it.icon || "app", 16)),
         text: it.text,
         note: it.note,
+        ...(it.depth ? { depth: it.depth } : {}),
+        ...(it.small ? { small: true } : {}),
       })),
     },
     start: starts ? { new: h.startInfo("new", g, f), more: h.startInfo("more", g, f) } : { new: null, more: null },

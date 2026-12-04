@@ -35,6 +35,7 @@ export function menuWire(m: MenuInfo, icon: (name: string, size: number) => Node
             text: it.text,
             note: it.note ?? null,
             depth: it.depth || 0,
+            ...(it.small ? { small: true } : {}),
           },
     ),
   };
