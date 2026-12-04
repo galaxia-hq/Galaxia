@@ -1,11 +1,12 @@
 // Settings' Machines' state (MachinesPage.tsx draws it): the machines (the public machines.list: the home first, each
 // reachable or not), what is known of each and the adds and removes under way (the system tier's machines.details and
-// machines.jobs, `manage_apps`: the machines service's own work, passed through by the platform) -- read when the page
+// machines.jobs, `manage_apps`: the machines service's own work, passed through by the platform), the agents running on
+// each (step 25.3: the home's open instances and groups, home.read, and the apps found, apps.list) -- read when the page
 // is shown, and again each second while a job runs, until none does. Adding, removing and answering what a job asks
 // are the system tier's machines.create, delete and answer.
 import { create } from "zustand";
 import { galaxia } from "../galaxia";
-import { createArgs, machinesOf, type Kind } from "./model";
+import { createArgs, machinesOf, runningOn, type Kind } from "./model";
 import type { Details, Job, Listed, Machine } from "./types";
 
 interface MachinesState {
@@ -31,15 +32,32 @@ const said = (e: unknown): string => String((e as Error)?.message || e);
 export async function load(): Promise<void> {
   const g = galaxia();
   try {
-    const [listed, details, jobs] = await Promise.all([
+    const [listed, details, jobs, running] = await Promise.all([
       g.machines.list() as Promise<unknown> as Promise<Listed[]>,
       g.system.machines.details() as Promise<unknown> as Promise<Details[]>,
       g.system.machines.jobs() as Promise<unknown> as Promise<Job[]>,
+      agentsRunning(),
     ]);
-    set({ machines: machinesOf(listed || [], details || []), jobs: jobs || [] });
+    set({ machines: machinesOf(listed || [], details || [], running), jobs: jobs || [] });
     if ((jobs || []).some((j) => j.state === "running")) watch();
   } catch (e) {
     set({ error: `Couldn't read the machines: ${said(e)}` });
+  }
+}
+
+/** The agents running on each machine (model.ts's runningOn), read now; none known where they can't be read. */
+async function agentsRunning(): Promise<Record<string, string[]>> {
+  const g = galaxia();
+  try {
+    const [home, found] = await Promise.all([
+      g.system.home.read({ topics: ["instances", "gatherers"] }) as Promise<unknown> as Promise<
+        Parameters<typeof runningOn>[0]
+      >,
+      g.system.apps.list() as Promise<unknown> as Promise<{ apps?: Parameters<typeof runningOn>[1] }>,
+    ]);
+    return runningOn(home || {}, found?.apps || []);
+  } catch {
+    return {};
   }
 }
 

@@ -157,6 +157,35 @@ describe("the page", () => {
     expect(c1.textContent).toContain("not added");
   });
 
+  it("says the agents running on each: those whose own executor is there (25.3)", async () => {
+    const instances = {
+      x1: { id: "x1", app: "executor", gatherer: "g", folder: "~/p", machine: "vm", agent: "a1" },
+      x2: { id: "x2", app: "executor", gatherer: "g", folder: "/w", agent: "a2" },
+      x3: { id: "x3", app: "executor", gatherer: "g", folder: "~/q", machine: "vm" }, // (the user's: no agent's own)
+      n1: { id: "n1", app: "notes", gatherer: "g", folder: null, machine: "vm", agent: "a3" }, // (no executor)
+    };
+    const gatherers = [
+      { name: "g", agents: [{ channel: "a1", name: { text: "Parser", by: "user" } }, { channel: "a2" }] },
+    ];
+    const fake = page({
+      "home.read": { instances, gatherers },
+      "apps.list": { apps: [{ name: "executor", executor: true }, { name: "notes" }], broken: [] },
+    });
+    await settle();
+    const row = (name: string) => document.querySelector<HTMLElement>(`.mc-row[data-machine="${name}"] .mc-agents`);
+    expect(row("vm")?.textContent).toBe("1 agent runs here: Parser");
+    expect(row("local")?.textContent).toBe("1 agent runs here: No message yet");
+    expect(row("box")?.textContent).toBe("No agent runs here");
+    expect(row("c1")).toBeNull(); // (listed no more)
+    expect(made(fake, "home.read")).toEqual([{ topics: ["instances", "gatherers"] }]);
+    // removing one with agents running there says they run on This Mac again
+    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
+    fireEvent.click(within(vm).getByRole("button", { name: "Remove" }));
+    expect(within(vm).getByRole("group", { name: "Remove vm" }).textContent).toContain(
+      "Remove vm? Its agents run their commands on This Mac again;",
+    );
+  });
+
   it("removes one Galaxia added once asked, saying what goes with it", async () => {
     const fake = page({ "machines.delete": { ...RUNNING, what: "remove", machine: "c1", asking: null } });
     await settle();

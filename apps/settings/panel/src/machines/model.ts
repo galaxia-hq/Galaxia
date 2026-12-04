@@ -1,11 +1,14 @@
 // SETTINGS' MACHINES, as plain rules (MachinesPage.tsx draws them; store.ts reads what they work on): the machines --
 // This Mac first, each in words: its kind, whether it is connected and since when, its Python, the folder copied in --
 // and the form that adds one, by its kind.
+import { agentsOn } from "@galaxia/ui/home/executors";
+import { actorTitle } from "@galaxia/ui/home/tasks";
+import type { Actor } from "@galaxia/ui/home/types";
 import { LOCAL, type Details, type Job, type Listed, type Machine } from "./types";
 
 /** The machines shown: machines.list's (This Mac first, as it says them), each with what machines.details knows of
  * it, then those added by kind and listed no more (an add cut off: Remove takes away what it made). */
-export function machinesOf(listed: Listed[], details: Details[]): Machine[] {
+export function machinesOf(listed: Listed[], details: Details[], running: Record<string, string[]> = {}): Machine[] {
   const known = new Map(details.map((d) => [d.name, d]));
   const shown = (m: Listed, d: Details | undefined, isListed: boolean): Machine => ({
     ...m,
@@ -17,6 +20,7 @@ export function machinesOf(listed: Listed[], details: Details[]): Machine[] {
     hostname: d?.hostname ?? null,
     container: d?.container ?? null,
     copied: d?.copied ?? null,
+    agents: running[m.name] ?? [],
   });
   const out = listed.map((m) => shown(m, known.get(m.name), true));
   const names = new Set(listed.map((m) => m.name));
@@ -77,9 +81,38 @@ export function factsOf(m: Machine): string[] {
   return out;
 }
 
+/** (step 25.3) The agents running there -- whose own executor is there -- in words: three named, then how many more. */
+export function agentsSaid(m: Machine): string {
+  const n = m.agents.length;
+  if (!n) return "No agent runs here";
+  const named = m.agents.slice(0, 3).join(", ") + (n > 3 ? ` and ${n - 3} more` : "");
+  return `${n === 1 ? "1 agent runs" : `${n} agents run`} here: ${named}`;
+}
+
+/** The agents whose own executor runs on each machine, by its name, each as named (@galaxia/ui's `agentsOn`): of the
+ * home (its open instances, its groups) and the apps found (which have the [executor] role). */
+export function runningOn(
+  home: {
+    instances?: Record<string, { app: string; gatherer: string; machine?: string; agent?: string }> | null;
+    gatherers?: { name: string; agents: Actor[] }[];
+  },
+  apps: { name: string; executor?: boolean }[],
+): Record<string, string[]> {
+  const executors = new Set(apps.filter((a) => a.executor).map((a) => a.name));
+  const out: Record<string, string[]> = {};
+  const instances = Object.values(home.instances || {});
+  for (const name of new Set(instances.map((i) => i.machine || LOCAL)))
+    out[name] = agentsOn(home, name, (app) => executors.has(app)).map(({ group, channel }) => {
+      const a = (home.gatherers || []).find((g) => g.name === group)?.agents.find((x) => x.channel === channel);
+      return a ? actorTitle(a) : channel;
+    });
+  return out;
+}
+
 /** What removing it does, in words (asked before it is done). */
 export function removing(m: Machine, all: Machine[]): string {
   const goes: string[] = [];
+  if (m.agents.length) goes.push(`its agents run their commands on This Mac again`);
   if (m.container) goes.push("its container is deleted");
   else if (m.copied) goes.push(`${m.copied.to} stays there`);
   const on = all.filter((x) => x.container?.host === m.name);

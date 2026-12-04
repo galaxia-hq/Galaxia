@@ -72,4 +72,6 @@ export interface Machine extends Listed {
   hostname: string | null;
   container: Details["container"];
   copied: Details["copied"];
+  /** (step 25.3) the agents whose own executor runs there, each as named (none known: []) */
+  agents: string[];
 }

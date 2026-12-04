@@ -5,6 +5,7 @@
 // steps, shown as it goes, and what a job asks is answered here. Its state is the store's (store.ts).
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  agentsSaid,
   busy,
   COPIED,
   factsOf,
@@ -83,6 +84,7 @@ function Row({ m, all, busy: working }: { m: Machine; all: Machine[]; busy: bool
         ) : null}
       </div>
       {facts.length ? <div className="mc-facts">{facts.join(" · ")}</div> : null}
+      {m.listed ? <div className="mc-facts mc-agents">{agentsSaid(m)}</div> : null}
       {!m.local && m.why && !reachable(m) && m.listed ? <div className="mc-facts mc-why">{m.why}</div> : null}
       {!m.local && !m.made ? (
         <div className="mc-facts">
