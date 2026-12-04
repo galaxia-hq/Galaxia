@@ -13,9 +13,20 @@
 //                                     handed in: the network is connections/' alone), each connection to it a
 //                                     supervisor `connect` there
 //
+// And the system tier's (step 25: Settings' Machines, `manage_apps`), passed through to the service, whose work they
+// are (galaxia/core/machines/jobs.py):
+//
+//     machines.create {name, kind, fields?, folder?, to?, home?}   a machine added by kind -> its job
+//     machines.delete {name}          one added by kind removed, and what adding it made -> its job
+//     machines.jobs                   each job, as it goes: its steps, what it asks
+//     machines.answer {job, choice, folder?}   what a job asks, answered
+//     machines.details                what is known of each machine: its kind, Python, the folder copied in, whether
+//                                     Galaxia made it
+//
 // What it keeps: the last state the service told of each machine (`watch`, followed again with backoff while the
-// service can't be reached: no machine but the home is reachable then). A machine removed has its forwards closed;
-// the rest are closed with it.
+// service can't be reached: no machine but the home is reachable then), and the list, read again as a machine comes
+// or goes (a job's add or remove is told as any). A machine removed has its forwards closed; the rest are closed with
+// it.
 import type { Answer, Bound } from "../interfaces/dispatch.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { LOCAL, type MachineSeen, type MachinesOffered } from "../interfaces/machines.ts";
@@ -24,6 +35,10 @@ import type { MachinesCalls, PortForwarding, SupervisorCalls } from "../interfac
 export const PART = "machines";
 /** seconds before the service's `watch` is followed again, after the first; doubling to the second */
 export const AGAIN = [1, 30];
+/** the `why` of a machine's last state, the service's `watch` says, once it is no longer listed */
+export const REMOVED = "removed";
+/** a refusal of the service's, by its kind -> the status the call is answered with (anything else: 503, gone) */
+const STATUS: Readonly<Record<string, number>> = { refused: 403, invalid: 400, not_found: 404 };
 
 type Row = Record<string, unknown>;
 
@@ -76,8 +91,9 @@ export class Machines implements MachinesOffered {
           const s = state as Row;
           const name = String(s.name ?? "");
           if (!name) continue;
-          if (!this.listed.has(name)) await this.readList();
-          this.states.set(name, s);
+          // one not listed yet (added), or listed no more (its last state says so: removed, by a job too): read again
+          if (!this.listed.has(name) || s.why === REMOVED) await this.readList();
+          if (this.listed.has(name)) this.states.set(name, s);
           this.tell(name);
         }
       } catch {
@@ -101,7 +117,15 @@ export class Machines implements MachinesOffered {
         .map((m) => [String(m.name), m] as [string, Row])
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
     );
-    for (const name of [...this.states.keys()]) if (!this.listed.has(name)) this.states.delete(name);
+    for (const name of new Set([...this.states.keys(), ...this.clients.keys()]))
+      if (!this.listed.has(name)) this.forget(name);
+  }
+
+  /** Machine `name`, listed no more: its state, its supervisor's client and its forwards gone. */
+  private forget(name: string): void {
+    this.states.delete(name);
+    this.clients.delete(name);
+    this.p.forwards.closeMachine(name);
   }
 
   private tell(name: string): void {
@@ -189,8 +213,10 @@ export class Machines implements MachinesOffered {
     const service = (op: string, args: Row) =>
       this.p.service.call(op, args).catch((err: unknown) => {
         const e = err as { kind?: unknown; message?: unknown };
-        throw new AppError(String(e?.message ?? err), e?.kind === "refused" ? 403 : 503);
+        throw new AppError(String(e?.message ?? err), STATUS[String(e?.kind)] ?? 503);
       });
+    const given = (a: Row, ...keys: string[]): Row =>
+      Object.fromEntries(keys.filter((k) => a[k] !== undefined && a[k] !== null).map((k) => [k, a[k]]));
     return {
       "machines.list": async () => {
         await this.readList().catch(() => undefined);
@@ -207,8 +233,7 @@ export class Machines implements MachinesOffered {
       },
       "machines.remove": async (_c, a) => {
         await service("remove", { name: a.name });
-        this.clients.delete(String(a.name));
-        this.p.forwards.closeMachine(String(a.name));
+        this.forget(String(a.name));
         await this.readList().catch(() => undefined);
         return null;
       },
@@ -216,6 +241,13 @@ export class Machines implements MachinesOffered {
         const named = typeof a.machine === "string" && a.machine ? a.machine : null;
         return this.port(named ?? (c.instance ? this.p.machineOf(c.instance) : LOCAL), Number(a.port));
       },
+      // the system tier's: the service's own work, passed through (its answers as it says them)
+      "machines.create": (_c, a) =>
+        service("create", { name: a.name, kind: a.kind, ...given(a, "fields", "folder", "to", "home") }),
+      "machines.delete": (_c, a) => service("delete", { name: a.name }),
+      "machines.jobs": () => service("jobs", {}),
+      "machines.answer": (_c, a) => service("answer", { job: a.job, choice: a.choice, ...given(a, "folder") }),
+      "machines.details": () => service("details", {}),
     };
   }
 

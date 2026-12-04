@@ -664,6 +664,59 @@ class SystemHome(parts.Part):
         return self._call("home.seen", {"seen": seen})
 
 
+class SystemMachines(parts.Part):
+    _part = "machines"
+
+    def create(
+        self,
+        name: str,
+        kind: str,
+        fields: Optional[Dict[str, Any]] = None,
+        folder: Optional[str] = None,
+        to: Optional[str] = None,
+        home: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """(step 25) a machine added by kind, as the machines service does it (galaxia/core/machines/jobs.py) -> its
+        job, followed by machines.jobs: `kind` ssh (`fields` {host, user?, key?, port?}), gcloud ({zone, instance,
+        project}), container ({image?, on?: the machine it runs on, `local` by default}) or command ({command});
+        Python checked there (3.9 or newer); `folder`, a folder of the home's machine, copied in (to `to`, else
+        <its home folder there>/<its name> -- something there already: the job asks first, machines.answer);
+        `home` Galaxia's folder there (~/.galaxia-node); then listed, as machines.list says it (capability
+        `manage_apps`)"""
+        return self._call("machines.create", {
+            "name": name,
+            "kind": kind,
+            "fields": fields,
+            "folder": folder,
+            "to": to,
+            "home": home,
+        })
+
+    def delete(self, name: str) -> Dict[str, Any]:
+        """(step 25) a machine added by kind removed, and what adding it made: its container (only one started for
+        it, still carrying its label), or Galaxia's folder there where adding made it -> its job. Refused: one
+        added otherwise (`galaxia machines remove` takes it off the list) (capability `manage_apps`)"""
+        return self._call("machines.delete", {"name": name})
+
+    def jobs(self) -> List[Any]:
+        """(step 25) each add and remove by kind, running or ended in the last ten minutes, oldest first: {id, what,
+        machine, title, state, error, steps: [{text, state, said}], started, ended, result, asking} -- `asking`,
+        what it waits to be answered (machines.answer) (capability `manage_apps`)"""
+        return self._call("machines.jobs", {})
+
+    def answer(self, job: str, choice: str, folder: Optional[str] = None) -> Dict[str, Any]:
+        """(step 25) the answer to what job `job` asks: a folder there already where one is to be copied -- `choice`
+        into (copy into it), other (into `folder`, a full path there: asked again if that is there too) or skip
+        (no copy) -> the job (capability `manage_apps`)"""
+        return self._call("machines.answer", {"job": job, "choice": choice, "folder": folder})
+
+    def details(self) -> List[Any]:
+        """(step 25) what is known of each machine listed, and of each added by kind and listed no more: {name,
+        listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home,
+        added, container: {name, host, image}, copied: {from, to, how, files, bytes}} (capability `manage_apps`)"""
+        return self._call("machines.details", {})
+
+
 class SystemNotify(parts.Part):
     _part = "notify"
 
@@ -767,6 +820,7 @@ class System:
     contributions: SystemContributions
     history: SystemHistory
     home: SystemHome
+    machines: SystemMachines
     notify: SystemNotify
     tree: SystemTree
 
@@ -778,6 +832,7 @@ class System:
         self.contributions = SystemContributions(session, instance)
         self.history = SystemHistory(session, instance)
         self.home = SystemHome(session, instance)
+        self.machines = SystemMachines(session, instance)
         self.notify = SystemNotify(session, instance)
         self.tree = SystemTree(session, instance)
 

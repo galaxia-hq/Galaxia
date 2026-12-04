@@ -313,6 +313,22 @@ export interface GalaxiaSystem {
     /** the page's look, as picked (kept in this browser) -- `theme` "light", "dark" or "system"; `avatars` "acting" or "simple" (an actor at work drawn acting what it does, or small) -- each given set -> {theme, avatars}, as they are now (capability `config`) */
     look(options?: { theme?: string; avatars?: string }): Promise<JSONObject>;
   };
+  readonly machines: {
+    /** (step 25) a machine added by kind, as the machines service does it (galaxia/core/machines/jobs.py) -> its job, followed by machines.jobs: `kind` ssh (`fields` {host, user?, key?, port?}), gcloud ({zone, instance, project}), container ({image?, on?: the machine it runs on, `local` by default}) or command ({command}); Python checked there (3.9 or newer); `folder`, a folder of the home's machine, copied in (to `to`, else <its home folder there>/<its name> -- something there already: the job asks first, machines.answer); `home` Galaxia's folder there (~/.galaxia-node); then listed, as machines.list says it (capability `manage_apps`) */
+    create(
+      name: string,
+      kind: string,
+      options?: { fields?: JSONObject; folder?: string; to?: string; home?: string },
+    ): Promise<JSONObject>;
+    /** (step 25) a machine added by kind removed, and what adding it made: its container (only one started for it, still carrying its label), or Galaxia's folder there where adding made it -> its job. Refused: one added otherwise (`galaxia machines remove` takes it off the list) (capability `manage_apps`) */
+    delete(name: string): Promise<JSONObject>;
+    /** (step 25) each add and remove by kind, running or ended in the last ten minutes, oldest first: {id, what, machine, title, state, error, steps: [{text, state, said}], started, ended, result, asking} -- `asking`, what it waits to be answered (machines.answer) (capability `manage_apps`) */
+    jobs(): Promise<unknown[]>;
+    /** (step 25) the answer to what job `job` asks: a folder there already where one is to be copied -- `choice` into (copy into it), other (into `folder`, a full path there: asked again if that is there too) or skip (no copy) -> the job (capability `manage_apps`) */
+    answer(job: string, choice: string, options?: { folder?: string }): Promise<JSONObject>;
+    /** (step 25) what is known of each machine listed, and of each added by kind and listed no more: {name, listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home, added, container: {name, host, image}, copied: {from, to, how, files, bytes}} (capability `manage_apps`) */
+    details(): Promise<unknown[]>;
+  };
   readonly notify: {
     /** a short note the page shows for a moment (what was not done, and why) (capability `notifications`) */
     say(text: string): Promise<void>;

@@ -45,6 +45,14 @@ function service() {
             1,
           ).length > 0
         );
+      // the system tier's, by kind: a job each, its own work (galaxia/core/machines/jobs.py)
+      if (op === "delete" && args.name === "theirs")
+        throw Object.assign(new Error("Galaxia did not set theirs up"), { kind: "refused" });
+      if (op === "create" && args.kind === "vm")
+        throw Object.assign(new Error("a machine's kind"), { kind: "invalid" });
+      if (op === "create" || op === "delete" || op === "answer") return { id: "j1", what: op, state: "running" };
+      if (op === "jobs") return [{ id: "j1", what: "add", state: "running" }];
+      if (op === "details") return [{ name: "vm", listed: true, made: true, kind: "gcloud" }];
       throw new Error(op);
     },
     feed: async () => {
@@ -126,6 +134,63 @@ describe("machines/: the machines as the platform sees them", () => {
     await answers["machines.remove"](c, { name: "box" });
     assert.ok(calls.includes('remove {"name":"box"}'));
     assert.deepEqual(await m.port(LOCAL, 8000), { machine: LOCAL, port: 8000, address: "127.0.0.1:8000" });
+    m.close();
+  });
+
+  it("passes the system tier's machines by kind through to the service, and drops one a job removed", async () => {
+    const { s, push, calls } = service();
+    const changed: string[] = [];
+    const m = new Machines({
+      service: s,
+      home: null,
+      supervisorAt: () => new Supervisor(at),
+      forwards: new PortForwards(),
+      folder: "/h",
+      machineOf: () => LOCAL,
+      changed: (name) => changed.push(name),
+      say: () => undefined,
+    });
+    m.start();
+    await until(() => calls.includes("list {}"));
+    const answers = m.answers();
+    const c = {} as CallContext;
+    const job = await answers["machines.create"](c, {
+      name: "box",
+      kind: "ssh",
+      fields: { host: "box" },
+      folder: "/work/project",
+      to: null,
+    });
+    assert.deepEqual(job, { id: "j1", what: "create", state: "running" });
+    assert.ok(
+      calls.includes('create {"name":"box","kind":"ssh","fields":{"host":"box"},"folder":"/work/project"}'),
+      calls.join("\n"),
+    ); // (what was not given left to the service's defaults)
+    assert.deepEqual(await answers["machines.jobs"](c, {}), [{ id: "j1", what: "add", state: "running" }]);
+    await answers["machines.answer"](c, { job: "j1", choice: "other", folder: "/srv/p" });
+    assert.ok(calls.includes('answer {"job":"j1","choice":"other","folder":"/srv/p"}'));
+    assert.deepEqual(await answers["machines.details"](c, {}), [
+      { name: "vm", listed: true, made: true, kind: "gcloud" },
+    ]);
+    // the service's refusals as their kinds: refused, invalid
+    await assert.rejects(Promise.resolve(answers["machines.delete"](c, { name: "theirs" })), (e: unknown) => {
+      return (e as { status?: number }).status === 403 && /did not set theirs up/.test(String((e as Error).message));
+    });
+    await assert.rejects(Promise.resolve(answers["machines.create"](c, { name: "x", kind: "vm" })), (e: unknown) => {
+      return (e as { status?: number }).status === 400;
+    });
+    // a job's remove, told by `watch` alone: the list read again, the machine gone from it
+    push({ name: "vm", state: "reachable", since: 1, there: home });
+    await until(() => m.unreachable("vm") === null);
+    await answers["machines.delete"](c, { name: "vm" });
+    await s.call("remove", { name: "vm" }); // (the job's own work, in the service)
+    push({ name: "vm", state: "unreachable", since: 2, why: "removed" });
+    await until(() => m.list().length === 1);
+    assert.deepEqual(
+      m.list().map((x) => x.name),
+      [LOCAL],
+    );
+    assert.match(String(m.unreachable("vm")), /not one this home reaches/);
     m.close();
   });
 

@@ -558,6 +558,26 @@
      "not_found",
      "layout.watch: no call a panel makes"
     ],
+    "machines.answer": [
+     "invalid",
+     "machines.answer: job is required"
+    ],
+    "machines.create": [
+     "invalid",
+     "machines.create: name is required"
+    ],
+    "machines.delete": [
+     "invalid",
+     "machines.delete: name is required"
+    ],
+    "machines.details": [
+     "gone",
+     "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
+    ],
+    "machines.jobs": [
+     "gone",
+     "nothing answers at <home>/run/machines.sock: connect ENOENT <home>/run/machines.sock"
+    ],
     "notify.leave": [
      "not_found",
      "notify.leave: no call a panel makes"
