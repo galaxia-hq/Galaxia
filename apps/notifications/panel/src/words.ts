@@ -5,6 +5,7 @@
 import { listViews } from "@galaxia/ui/home/list";
 import { askedIn } from "@galaxia/ui/asked";
 import { firstLine } from "@galaxia/ui/format";
+import { avatarUrl, frameOf } from "@galaxia/ui/stage/model";
 import type { Want } from "./want";
 import type { Actor, AppFound, Ask, Group, Home, Instance } from "./types";
 
@@ -79,7 +80,7 @@ export class Words {
   /** Its face: an actor's avatar (its harness's mark with none), an app's mark (the apps' icon with none). */
   face(w: Want): Face {
     if (w.a) {
-      if (w.a.avatar) return { kind: "avatar", src: `${this.origin}/avatars/${w.a.avatar}.svg` };
+      if (w.a.avatar) return { kind: "avatar", src: avatarUrl(w.a.avatar, frameOf(w.a), this.origin) };
       const h = w.a.harness || this.home.harness_default || "",
         info = (this.home.harness_info || {})[h];
       return { kind: "harness", svg: (info && info.mark) || null, label: (info && info.label) || h };

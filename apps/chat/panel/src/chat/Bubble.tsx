@@ -5,7 +5,7 @@
 //
 // A message between the actors of a gatherer -- who it is from, as the view says it (`sender`: the agent layer's record
 // of its delivery; one of before, read from its envelope there) -- drawn with its sender's avatar and name -- a
-// coordinator agent's, the manager, with the folder it is over -- or the news of a watch, as a quiet line with the avatar
+// coordinator agent's (in its hexagon), with the folder it is over -- or the news of a watch, as a quiet line with the avatar
 // of the actor it is about; long as they mostly are, folded to their first lines (.crew-fold; news, two) with a toggle to
 // show the rest. A message an app wrote with its own block (a Browser's), as the app draws it (the host's appWords).
 import { createContext, useContext, useLayoutEffect, useReducer, useRef, type MouseEvent, type ReactNode } from "react";
@@ -86,7 +86,7 @@ function CrewWords({ env }: { env: Envelope }) {
   if (env.from === "update")
     return (
       <span className="tx crew">
-        <Html node={host.crewFace(a, false)} />
+        <Html node={host.crewFace(a)} />
         <span className="crew-body">
           <span className="crew-from">
             {`${crewName(false, a, env)} is done`}
@@ -98,7 +98,7 @@ function CrewWords({ env }: { env: Envelope }) {
     );
   return (
     <span className="tx crew">
-      <Html node={host.crewFace(a, coordinator)} />
+      <Html node={host.crewFace(a)} />
       <span className="crew-body">
         <span className="crew-from">{crewName(coordinator, a, env)}</span>
         <CrewText text={env.text} />
@@ -303,7 +303,7 @@ export function SentBubble({ m }: { m: SentMessage }) {
       className={"fl-sent crew" + fold.cls}
       title={m.kind === "new" ? "A new actor, started with this message" : "Sent with `galaxia actors send`"}
     >
-      <Html node={host.crewFace(to, coordinator)} />
+      <Html node={host.crewFace(to)} />
       <span className="crew-body">
         <span className="crew-from">{m.kind === "new" ? `Started ${who}` : `To ${who}`}</span>
         <Measured value={fold.measured}>

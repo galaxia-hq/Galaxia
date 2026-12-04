@@ -2,6 +2,7 @@
 // press calls, and that a row stays the same element -- in focus -- as the list is drawn again.
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { avatarSrc } from "@galaxia/ui/stage/model";
 import type { ListHost } from "./host";
 import { buildList } from "./model";
 import { drawList } from "./mount";
@@ -20,7 +21,7 @@ function hostOf(more: Partial<ListHost> = {}): ListHost {
     ago: () => "1m ago",
     nameNote: () => "",
     taskKind: (k) => k || "",
-    avatarSrc: (name) => (name ? `/avatars/${name}.svg` : null),
+    avatarSrc: (a) => avatarSrc(a),
     outsideCan: () => false,
     aloneNew: () => null,
     listButtons: () => ({ mode: "list", hidden: false, pane: false }),

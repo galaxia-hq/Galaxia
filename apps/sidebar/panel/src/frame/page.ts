@@ -20,6 +20,7 @@ import { listViews } from "@galaxia/ui/home/list";
 import { askedIn, askedOfIn, roleOf, type AskingApp } from "@galaxia/ui/asked";
 import { tildePath } from "@galaxia/ui/highlight";
 import { startCwd } from "@galaxia/ui/start-rules";
+import { avatarSrc } from "@galaxia/ui/stage/model";
 import { appItem, key, parse as parseKey } from "@galaxia/ui/home/keys";
 import type { ListPage, PanesPart } from "../list/link";
 import type { AnyEvent } from "../list/host";
@@ -168,10 +169,11 @@ const panes: PanesPart = {
   workPlacer: { tabs: { where: S.tabWhere, draw: () => {} } },
 };
 
-/** The actor's avatar, its harness's badge at the corner (an app's actor: its app's mark at the other); one with none,
- * its harness's mark alone. */
+/** The actor's avatar (in its frame: a coordinator agent's in a hexagon), its harness's badge at the corner (an app's
+ * actor: its app's mark at the other); one with none, its harness's mark alone. */
 function actorLogo(a: Actor): Node {
-  if (!a.avatar) return harnessLogo(a.harness);
+  const src = avatarSrc(a);
+  if (!src) return harnessLogo(a.harness);
   const r = roleOf(a.role ?? null);
   const app = r ? appNamed(r.app) : undefined;
   const mark = app && app.mark ? appMarkImg(app) : null;
@@ -179,7 +181,7 @@ function actorLogo(a: Actor): Node {
   return el(
     "span",
     { class: "logo avatar" + (mark ? " app-agent" : "") },
-    el("img", { src: `${galaxia.origin}/avatars/${a.avatar}.svg`, alt: "", draggable: "false" }),
+    el("img", { src, alt: "", draggable: "false" }),
     mark,
     harnessBadge(a.harness),
   );

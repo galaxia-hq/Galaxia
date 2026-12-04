@@ -2,7 +2,7 @@
 // (frame.ts: the overlay slot's, DESIGN.md "The end", step 10), as the page filled it while Manage groups was drawn in
 // the page, and as a test does (testing.ts). Each member says what it is in the frame.
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
-import type { AppItem, AppManifest, Home } from "./model/types";
+import type { Actor, AppItem, AppManifest, Home } from "./model/types";
 
 /** What a change of groups took, for the page to follow (in a frame: the system tier's layout.follow): the group it
  * came from and the one it went to, the actors and the apps' instances that moved, those apps closed for `to`'s own
@@ -37,8 +37,9 @@ export interface GroupsHost {
   say(text: string): void;
   /** Manage groups closed (in a frame: ui.close) */
   close(): void;
-  /** an actor's avatar's picture (the platform's /avatars/<id>.svg), none: null */
-  avatarSrc(id: string | null): string | null;
+  /** an actor's avatar's picture (the platform's /avatars/<id>.svg, in its frame: a coordinator agent's in a hexagon),
+   * none: null */
+  avatarSrc(a: Pick<Actor, "avatar" | "role">): string | null;
   /** what is kept in this browser (localStorage): a list by its key, read and kept */
   kept: { list(key: string): unknown[] | null; keep(key: string, value: unknown): void };
 }

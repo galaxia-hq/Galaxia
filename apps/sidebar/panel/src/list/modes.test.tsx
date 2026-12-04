@@ -4,6 +4,7 @@
 import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { flushSync } from "react-dom";
+import { avatarSrc } from "@galaxia/ui/stage/model";
 import { mountIn } from "../page/mounts";
 import { Card, type CardHost, type CardModel } from "./Card";
 import { drawRail, drawTotals, forget, loadRail } from "./modes-mount";
@@ -21,7 +22,7 @@ function hostOf<T>(more: Record<string, unknown>): T {
     besideKey: "⌘",
     harnessName: () => "Harness",
     ago: () => "1m ago",
-    avatarSrc: (name: string) => (name ? `/avatars/${name}.svg` : null),
+    avatarSrc,
     harnessLogo: () => span("logo"),
     appFace: () => span("logo app-face"),
     appMark: () => span("t-app"),

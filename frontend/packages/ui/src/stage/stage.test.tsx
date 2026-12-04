@@ -4,7 +4,9 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AtRest, AtWork, Buddy, Greeting } from "./Stage";
 import {
+  avatarSrc,
   bareAvatar,
+  frameOf,
   helloOf,
   inkOf,
   reaction,
@@ -32,6 +34,49 @@ describe("the actor's look", () => {
     } finally {
       delete w.AG_SNAPSHOT;
     }
+  });
+
+  it("has a coordinator agent's -- a lead's too -- in a hexagon, wherever it is drawn: served so, or a snapshot's framed", () => {
+    const crew = { ...fox, channel: "c-crew", role: "coordinator" };
+    expect([frameOf(fox), frameOf(crew), frameOf({ ...crew, lead: true } as never), frameOf(null)]).toEqual([
+      "circle",
+      "hexagon",
+      "hexagon",
+      "circle",
+    ]);
+    expect(avatarSrc(fox)).toBe("/avatars/animal/fox.svg");
+    expect(avatarSrc(crew)).toBe("/avatars/animal/fox.svg?frame=hexagon");
+    expect(avatarSrc({ role: "coordinator" })).toBeNull(); // no picture: none
+    // out of its circle: its character on its hexagon, which tells it -- the stage's, the character alone
+    expect([bareAvatar(crew), bareAvatar(crew, true)]).toEqual([
+      "/avatars/animal/fox.svg?frame=hexagon",
+      "/avatars/animal/fox.svg?bare=1",
+    ]);
+    const w = window as unknown as { AG_SNAPSHOT?: unknown };
+    w.AG_SNAPSHOT = { avatars: { "animal/fox": '<svg><circle cx="32" cy="32" r="32" fill="#fdd"/><path/></svg>' } };
+    try {
+      expect(decodeURIComponent(avatarSrc(crew)!)).toBe(
+        'data:image/svg+xml,<svg><path d="M32 2L57.98 17V47L32 62L6.02 47V17Z" fill="#fdd" stroke="#fdd" ' +
+          'stroke-width="4" stroke-linejoin="round"/><path d="M32 2L57.98 17V47L32 62L6.02 47V17Z" fill="none" ' +
+          'stroke="#000" stroke-opacity=".16" stroke-width="2.4" stroke-linejoin="round"/><path/></svg>',
+      );
+      expect(decodeURIComponent(avatarSrc(fox)!)).toBe(
+        'data:image/svg+xml,<svg><circle cx="32" cy="32" r="32" fill="#fdd"/><path/></svg>',
+      );
+    } finally {
+      delete w.AG_SNAPSHOT;
+    }
+  });
+
+  it("puts a coordinator agent's hexagon behind its character on the stage, in its hue's light shade", () => {
+    const crew = { ...fox, channel: "c-crew-stage", role: "coordinator" };
+    const at = stageOf(crew, { doing: "read" }, bareAvatar(crew, true)!, 1000);
+    const svg = new DOMParser().parseFromString(at.html, "text/html").querySelector("svg")!;
+    expect(svg.firstElementChild!.getAttribute("class")).toBe("hexa");
+    expect(svg.querySelector(".hexa path")!.getAttribute("fill")).toBe("#ffd4d4");
+    expect(JSON.parse(at.sig).at(-1)).toBe("hexagon");
+    expect(stageOf(fox, { doing: "read" }, bareAvatar(fox)!, 1000).html).not.toContain("hexa");
+    expect(helloOf(crew, bareAvatar(crew, true)!, 1000).html).toContain('<g class="hexa">');
   });
 
   it("says its words in its hue's ink", () => {

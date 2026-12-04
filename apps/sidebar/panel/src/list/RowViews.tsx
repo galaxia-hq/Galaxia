@@ -6,6 +6,7 @@
 // inside another, each one the keys reach in turn. A row being named is a box in place of its name, its main part a div.
 import { type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { firstLine } from "@galaxia/ui/format";
+import { frameOf } from "@galaxia/ui/stage/model";
 import { Html } from "../page/PageNode";
 import type { ListHost } from "./host";
 import { PageMenu } from "./Menus";
@@ -304,13 +305,13 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
       <span className="t-faces">
         <TabMark at={r.tab} />
         {r.faces.map(({ a, status }) => {
-          const src = host.avatarSrc(a.avatar);
+          const src = host.avatarSrc(a);
           const said =
             (a.name && a.name.text) || (a.last_user_message ? firstLine(a.last_user_message, 120) : "No message yet");
           return src ? (
             <img
               key={a.channel}
-              className="t-face"
+              className={"t-face" + (frameOf(a) === "hexagon" ? " hexa" : "")}
               src={src}
               alt=""
               title={`${said} · ${status[1]}`}

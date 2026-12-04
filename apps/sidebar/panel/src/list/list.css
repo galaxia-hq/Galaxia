@@ -16,7 +16,7 @@
 .gatherer-row .act.start:is(.new-actor, .new-more) svg { display: block; pointer-events: none; }
 .gatherer-row .act.start.new-more svg { stroke-width: 2.4; }
 .gatherer-row .act.start:is(.new-actor, .new-more).busy svg { animation: term-blink 1s ease-in-out infinite; }
-/* a coordinator agent's button, on its group's or folder's row or the list's head: its face, the manager's (crewFace); hidden from the list, its status at its corner */
+/* a coordinator agent's button, on its group's or folder's row or the list's head: its face in its hexagon (none yet: the coordinator agents' icon); hidden from the list, its status at its corner */
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew { position: relative; }
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew .crew-face { width: 18px; height: 18px; display: block; pointer-events: none; }
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew .crew-dot { position: absolute; right: 0; top: 2px; width: 6px; height: 6px; border-radius: 50%;
@@ -215,6 +215,9 @@ button:disabled { opacity: .5; cursor: default; }
 .t-faces { display: flex; align-items: center; align-self: start; margin-top: 3px; }
 .t-faces .t-face { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px var(--side); flex: none; display: block; }
 .t-faces .t-face + .t-face { margin-left: -6px; }
+/* a coordinator agent's, in its hexagon: ringed along the hexagon, not round it */
+.t-faces .t-face.hexa { border-radius: 0; box-shadow: none;
+  filter: drop-shadow(1.5px 0 0 var(--side)) drop-shadow(-1.5px 0 0 var(--side)) drop-shadow(0 1.5px 0 var(--side)) drop-shadow(0 -1.5px 0 var(--side)); }
 .t-faces .t-face.none { display: grid; place-items: center; background: var(--surface); }
 .t-faces .t-face.none .logo { width: 14px; height: 14px; }
 .t-faces .t-more { font-size: var(--fs-label); color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }

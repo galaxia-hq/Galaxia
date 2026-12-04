@@ -11,13 +11,14 @@
 //   follow      layout.follow: the page's panes, panels and list following what a change took
 //   say         notify.say: a short note in the page
 //   close       ui.close: the overlay closed
-//   avatarSrc   the platform's own origin's /avatars/<id>.svg (galaxia.origin)
+//   avatarSrc   the platform's own origin's /avatars/<id>.svg (galaxia.origin), in the actor's frame
 //   kept        this origin's localStorage (what was folded: the page's was its own origin's)
 import type { JSONObject } from "@galaxia/kit/galaxia";
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
 import type { Follow, GroupsHost } from "./groups/host";
 import type { AppManifest, Home } from "./groups/model/types";
 import { followHome } from "@galaxia/kit/home";
+import { avatarUrl, frameOf } from "@galaxia/ui/stage/model";
 
 export type PanelGalaxia = GalaxiaFirstParty;
 
@@ -98,7 +99,7 @@ export function frameHost(g: PanelGalaxia): GroupsHost {
     },
     say: (text) => void g.system.notify.say(text).catch(() => {}),
     close: () => void g.ui.close().catch(() => {}),
-    avatarSrc: (id) => (id ? `${g.origin}/avatars/${encodeURIComponent(id)}.svg` : null),
+    avatarSrc: (a) => (a.avatar ? avatarUrl(a.avatar, frameOf(a), g.origin) : null),
     kept: {
       list: (key) => {
         try {

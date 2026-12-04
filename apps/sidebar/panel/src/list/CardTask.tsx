@@ -4,6 +4,7 @@
 // opening its app where it says.
 import { plural } from "@galaxia/ui/format";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
+import { frameOf } from "@galaxia/ui/stage/model";
 import { Html } from "../page/PageNode";
 import { CardAct, EditBox, RowStatus, TabLine, type CardEdit, type CardHost, type Notice } from "./CardParts";
 import { titleOf } from "./groups";
@@ -33,11 +34,11 @@ function TaskFaces({ host, g, t }: { host: CardHost; g: Gatherer; t: Task }) {
   return (
     <span className="t-faces">
       {list.slice(0, 3).map((a) => {
-        const src = host.avatarSrc(a.avatar);
+        const src = host.avatarSrc(a);
         return src ? (
           <img
             key={a.channel}
-            className="t-face"
+            className={"t-face" + (frameOf(a) === "hexagon" ? " hexa" : "")}
             src={src}
             alt=""
             title={`${actorTitle(a)} · ${statusOf(ctx, a)[1]}`}

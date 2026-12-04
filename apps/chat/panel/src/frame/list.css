@@ -56,7 +56,7 @@
 .gatherer-row .act.start:is(.new-actor, .new-more).busy svg {
   animation: term-blink 1s ease-in-out infinite;
 }
-/* a coordinator agent's button, on its group's or folder's row or the list's head: its face, the manager's (crewFace); hidden from the list, its status at its corner */
+/* a coordinator agent's button, on its group's or folder's row or the list's head: its face in its hexagon (none yet: the coordinator agents' icon); hidden from the list, its status at its corner */
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew {
   position: relative;
 }

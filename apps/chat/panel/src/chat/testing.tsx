@@ -6,6 +6,7 @@ import { change } from "./actors";
 import { drawChat } from "./mount";
 import { actorOf, currentOf, gathererOf, homeOf, replyOf, sessionOf, turnOf } from "../core/api/testing";
 import { sizesForTests } from "@galaxia/ui/lists";
+import { avatarSrc } from "@galaxia/ui/stage/model";
 import type { Home } from "../core/api/types";
 import type { Actor, ChatFeed, TurnsHost, ChatView, Current, PageFeed, Turn } from "./types";
 
@@ -46,10 +47,11 @@ export function testHost(): TestHost {
   const host: TestHost = {
     calls,
     avatarMode: () => "acting",
-    crewFace: (a, coordinator) => {
-      const n = document.createElement("img");
-      n.className = "crew-face";
-      n.setAttribute("src", `/avatars/${a?.avatar ?? (coordinator ? "roles/manager" : "none")}.svg`);
+    crewFace: (a) => {
+      const src = avatarSrc(a);
+      const n = document.createElement(src ? "img" : "span");
+      n.className = src ? "crew-face" : "crew-face none";
+      if (src) n.setAttribute("src", src);
       return n;
     },
     appWords: (text) => (text.startsWith("[app] ") ? span("tx", null, text.slice(6)) : null),

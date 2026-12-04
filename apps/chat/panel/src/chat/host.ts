@@ -71,7 +71,7 @@ const host: TurnsHost = {
     return P().icons as Record<string, string>;
   },
   beside: BESIDE_KEY,
-  crewFace: (a, coordinator) => P().crewFace(a, coordinator),
+  crewFace: (a) => P().crewFace(a),
   appWords: (text) => P().appWords(text),
   // a turn picked, the files and commands folded or shown, the view switched, the head: the pane's showing the actor
   foldSide: (actor, fold) => {

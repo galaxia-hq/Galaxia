@@ -14,7 +14,7 @@ type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 const EDITOR = 7;
 const OVER_ALL = "c0000000-0000-4000-8000-0000000000a1";
 const crewOf = (a: Agent, over: string) =>
-  Object.assign(a, { role: "coordinator", over, avatar: "roles/manager", last_user_message: null, name: null });
+  Object.assign(a, { role: "coordinator", over, avatar: "animal/koala", last_user_message: null, name: null });
 
 // The server's home, merged, with Claude Code in the folder Editor of demo -- and, as asked, the Codex actor the
 // coordinator agent over Editor, and one over everything in its group of one
@@ -59,10 +59,13 @@ test("a folder's coordinator agent is listed at the top of its folder, its face 
   await withEditor(page, { folder: true });
   await open(page);
   await expect(folderLine(page).locator(".act.crew.on")).toBeVisible(); // its face, the folder folded
+  const hexagon = /\/avatars\/animal\/koala\.svg\?frame=hexagon$/; // its own avatar, in a hexagon
+  await expect(folderLine(page).locator(".act.crew.on .crew-face")).toHaveAttribute("src", hexagon);
   await expect(side(page).locator("#agents .gatherer-row .act.crew.on")).toHaveCount(0); // the group has none of its own
   await folderLine(page).locator(".fbtn").click();
   const kids = side(page).locator("#agents .folder-line + .f-kids");
   await expect(kids.locator(".agent").first()).toHaveClass(/coordinator/); // first in its folder
+  await expect(kids.locator(".agent").first().locator(".avatar img")).toHaveAttribute("src", hexagon);
   await expect(kids.locator(".agent", { hasText: CLAUDE })).toBeVisible();
   await expect(crews(page)).toHaveCount(1); // not at its group's top as well
 });

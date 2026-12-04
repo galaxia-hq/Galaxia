@@ -1,7 +1,7 @@
 // THE PANE'S HEAD: whose it is (its actor's avatar and name -- none for the page's own pane alone, whose actor the
 // list's selection says), its view's controls (Chat's: Controls.tsx, drawn with the card) and its ×, which closes the
 // pane, the actor left open (ui.close: the page closes it).
-import { avatarUrl } from "@galaxia/ui/stage/model";
+import { avatarSrc, frameOf } from "@galaxia/ui/stage/model";
 import { galaxia } from "../core/features";
 import { el } from "../core/page/dom";
 import { harnessBadge, harnessLogo, harnessName } from "../core/page/harness";
@@ -23,10 +23,11 @@ function roleApp(info: PageActor): string | null {
     return null;
   }
 }
-/** The actor's avatar, its harness's badge small at the corner (an app's actor: its app's mark too); one with none, its
- * harness's mark alone. */
+/** The actor's avatar (in its frame: a coordinator agent's in a hexagon), its harness's badge small at the corner (an
+ * app's actor: its app's mark too); one with none, its harness's mark alone. */
 export function actorLogo(a: PageActor): Element {
-  if (!a.avatar) return harnessLogo(a.harness);
+  const src = avatarSrc(a);
+  if (!src) return harnessLogo(a.harness);
   const app = roleApp(a),
     said = app ? saidApp(app) : null;
   const mark =
@@ -42,7 +43,7 @@ export function actorLogo(a: PageActor): Element {
   return el(
     "span",
     { class: "logo avatar" + (mark ? " app-agent" : "") },
-    el("img", { src: avatarUrl(a.avatar), alt: "", draggable: "false" }),
+    el("img", { src, alt: "", draggable: "false" }),
     mark,
     harnessBadge(a.harness),
   );
@@ -54,7 +55,7 @@ export function drawWho(p: Pane): void {
   const sig = JSON.stringify([
     p.g,
     p.c,
-    info && [info.avatar, info.harness, info.last_user_message, info.name && info.name.text],
+    info && [info.avatar, frameOf(info), info.harness, info.last_user_message, info.name && info.name.text],
   ]);
   if (sig === p.drawn.who) return;
   p.drawn.who = sig;

@@ -4,6 +4,7 @@
 // page knows it by its session's role (asked.ts's roleOf) and shows it as the app's manifest says, naming no app: its
 // mark on the actor's avatar (`appMark`), and what it was asked, in the list, out of the message the app's page wrote
 // (`appAsked`: the manifest's [asked]).
+import { avatarSrc } from "@galaxia/ui/stage/model";
 import { SNAPSHOT } from "../../core/page/state";
 import { el } from "../../core/page/dom";
 import { harnessBadge, harnessLogo } from "../../core/page/harness";
@@ -15,15 +16,11 @@ import * as appHost from "./host";
 type App = appHost.AppInfo & AskingApp;
 const apps = (): App[] => (SNAPSHOT ? [] : (appHost.found() as App[]));
 
-/** The actor's avatar (avatars.py), its harness's badge small at the corner; an actor with none (no picture to give, or
- * a snapshot from before them) has its harness's mark alone. */
+/** The actor's avatar (avatars.ts; in its frame, a coordinator agent's in a hexagon: @galaxia/ui's `avatarSrc`), its
+ * harness's badge small at the corner; an actor with none (no picture to give, or a snapshot from before them) has its
+ * harness's mark alone. */
 export function actorLogo(a: PageActor): Element {
-  const svg = SNAPSHOT && a.avatar && (SNAPSHOT.avatars || {})[a.avatar];
-  const src = !a.avatar
-    ? null
-    : SNAPSHOT
-      ? svg && "data:image/svg+xml," + encodeURIComponent(svg)
-      : `/avatars/${a.avatar}.svg`;
+  const src = avatarSrc(a);
   if (!src) return harnessLogo(a.harness);
   const mark = appMark(a); // an app's actor: its app's mark
   return el(

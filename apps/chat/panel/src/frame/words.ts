@@ -1,7 +1,7 @@
 // An actor's state and face as Chat words and draws them -- the same as the page's list (its features/list/status.ts,
 // seen.ts, faces.ts), less what only the list knows: whether the reader has looked at an actor since its turn ended
 // (its "Finished"), which Chat says as at rest. (Who a message between actors is from is the view's: its `sender`.)
-import { avatarUrl } from "@galaxia/ui/stage/model";
+import { avatarSrc } from "@galaxia/ui/stage/model";
 import { sessionStatus } from "../core/model/session";
 import { el } from "../core/page/dom";
 import { ICONS, strokeIcon } from "../core/page/icons";
@@ -45,16 +45,14 @@ export const turnStatus = (a: Actor): Status => {
     : st;
 };
 
-/** The coordinator agent's picture (avatars.py's ROLES), before it has one. */
-export const MANAGER = "roles/manager";
-/** An actor's avatar, small, less its harness's mark (the list's crewFace): the coordinator's picture for one with
- * none (`coordinator`). */
-export function crewFace(a: PageActor | null | undefined, coordinator: boolean): HTMLElement {
-  const name = (a && a.avatar) || (coordinator ? MANAGER : null);
-  return name
+/** An actor's avatar, small, less its harness's mark (the list's crewFace), in its frame (a coordinator agent's in a
+ * hexagon); none, the coordinator agents' icon. */
+export function crewFace(a: PageActor | null | undefined): HTMLElement {
+  const src = avatarSrc(a);
+  return src
     ? el("img", {
         class: "crew-face",
-        src: avatarUrl(name),
+        src,
         alt: "",
         draggable: "false",
       })

@@ -86,7 +86,10 @@ describe("Groups' frame", () => {
     await settle();
     expect(fake.made("notify.say")).toEqual([{ text: "Moved to the lab group" }]);
     expect(made()).toContain("ui.close");
-    expect(host.avatarSrc("a1")).toBe(`${fake.origin}/avatars/a1.svg`);
-    expect(host.avatarSrc(null)).toBeNull();
+    expect(host.avatarSrc({ avatar: "animal/fox" })).toBe(`${fake.origin}/avatars/animal/fox.svg`);
+    expect(host.avatarSrc({ avatar: "animal/owl", role: "coordinator" })).toBe(
+      `${fake.origin}/avatars/animal/owl.svg?frame=hexagon`,
+    );
+    expect(host.avatarSrc({ avatar: null })).toBeNull();
   });
 });

@@ -94,8 +94,8 @@ export type PageFeed = Omit<ChatFeed, "mine" | "picked" | "interrupting" | "canI
 export interface TurnsHost extends CardsHost {
   /** how the actor at work is drawn: "acting" (its stage) or "simple" (the setting) */
   avatarMode(): string;
-  /** an actor's face, small (features/list/list.js's crewFace); the gatherer agent's picture for one with none */
-  crewFace(a: Actor | null, coordinator: boolean): Node;
+  /** an actor's face, small, in its frame (a coordinator agent's in a hexagon); none, the coordinator agents' icon */
+  crewFace(a: Actor | null): Node;
   /** a message an app wrote with its own block (a Browser's), as the app draws it; null for any other */
   appWords(text: string): Node | null;
   /** the actors of group `group` as the list shows them (null: of every group): who a message between actors names */

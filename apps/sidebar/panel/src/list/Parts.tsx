@@ -162,7 +162,7 @@ export function FolderBox({ host, max }: { host: ListHost; max: number }) {
 export function CrewButton({ host, g, node }: { host: ListHost; g: Gatherer | null; node: string }) {
   const c = host.crew(g, node);
   if (!c) return null;
-  const src = host.avatarSrc(c.crew?.avatar || "roles/manager");
+  const src = host.avatarSrc(c.crew); // none yet: the coordinator agents' icon
   return (
     <button
       className={"act start crew" + (c.busy ? " busy" : "") + (c.crew ? " on" : "")}
@@ -233,7 +233,7 @@ export function TabMark({ at }: { at: TabAt | null }) {
 
 /** An actor's face alone, no harness's badge: its avatar, else its harness's mark. */
 export function Face({ host, a }: { host: Pick<PageParts, "avatarSrc" | "harnessLogo">; a: Actor }) {
-  const src = host.avatarSrc(a.avatar);
+  const src = host.avatarSrc(a);
   if (!src) return <Html node={host.harnessLogo(a.harness)} />;
   return (
     <span className="logo avatar">

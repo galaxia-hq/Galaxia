@@ -1,7 +1,7 @@
 // What the Monitor's cards draw as the page's list draws it (its features/list/Parts.tsx, faces.ts; core/page/harness.ts,
 // icons.ts): an actor's face -- its avatar, served by the platform (galaxia.origin's), or its harness's mark -- the
 // bookmark of the saved, a folder's icon, and the glyph of an actor at work on one clock.
-import { avatarUrl } from "@galaxia/ui/stage/model";
+import { avatarSrc } from "@galaxia/ui/stage/model";
 import type { Actor, Home } from "./types";
 
 /** A folder of actors (the page's ICONS.folder). */
@@ -71,12 +71,13 @@ function HarnessMark({ home, harness }: { home: Home; harness: string | null | u
   return <span style={{ display: "contents" }} ref={(n) => void n?.replaceChildren(markNode(home, harness))} />;
 }
 
-/** An actor's face: its avatar; one with none, its harness's mark. */
+/** An actor's face: its avatar (in its frame: a coordinator agent's in a hexagon); one with none, its harness's mark. */
 export function Face({ home, a }: { home: Home; a: Actor }) {
-  if (!a.avatar) return <HarnessMark home={home} harness={a.harness} />;
+  const src = avatarSrc(a);
+  if (!src) return <HarnessMark home={home} harness={a.harness} />;
   return (
     <span className="logo avatar">
-      <img src={avatarUrl(a.avatar)} alt="" draggable="false" />
+      <img src={src} alt="" draggable="false" />
     </span>
   );
 }

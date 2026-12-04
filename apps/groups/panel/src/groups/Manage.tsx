@@ -429,7 +429,7 @@ function Row({ r, naming }: { r: MgRow; naming: S.Naming | null }) {
 
 /** An actor's face: its avatar, else its harness's mark (the home's harness_info), else a dot. */
 function Face({ a }: { a: Actor }) {
-  const src = host().avatarSrc(a.avatar);
+  const src = host().avatarSrc(a);
   if (src)
     return (
       <span className="logo avatar">

@@ -196,9 +196,14 @@ function blockFaces(k: string): HTMLElement[] {
     el = dom.el;
   if (!gg || id === undefined) return [];
   const face = (a: Actor) => {
-    const src = a.avatar && !snap() ? `/avatars/${a.avatar}.svg` : null;
+    const src = snap() ? null : avatar.avatarSrc(a);
     return src
-      ? el("img", { class: "lay-face", src, alt: "", draggable: "false" })
+      ? el("img", {
+          class: "lay-face" + (avatar.frameOf(a) === "hexagon" ? " hexa" : ""),
+          src,
+          alt: "",
+          draggable: "false",
+        })
       : el("span", { class: "lay-face" }, harness.harnessLogo(a.harness));
   };
   const mark = (o: AppItem) => el("span", { class: "lay-face app" }, H.appMarkOf(o));
@@ -233,7 +238,7 @@ function cellLook(k: string, item: string) {
   return a
     ? {
         hue: (a.avatar_hue && avatar.HUE_MAIN[a.avatar_hue]) || null,
-        src: a.avatar && !snap() ? `/avatars/${a.avatar}.svg` : null,
+        src: snap() ? null : avatar.avatarSrc(a),
       }
     : null;
 }

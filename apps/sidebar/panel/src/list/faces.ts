@@ -1,8 +1,10 @@
 // The small faces the list draws and the old page's modules use as nodes (a pane's head, a notification, a message
 // between actors): an app's mark and face, an actor's face with no badge, a terminal's mark, a coordinator agent's
-// face. The list's own views draw them through their host (Html), the same nodes.
+// face. The list's own views draw them through their host (Html), the same nodes. An actor's picture is named by
+// @galaxia/ui's `avatarSrc`, in its frame: a coordinator agent's (a lead's too) in a hexagon.
+import { avatarSrc as pictureOf } from "@galaxia/ui/stage/model";
 import { galaxia } from "../frame/features";
-import { L, snap } from "./link";
+import { L } from "./link";
 import { appTitle } from "./tasks";
 import type { Actor, AppItem } from "./types";
 
@@ -31,27 +33,21 @@ export const appFace = (o: AppItem): HTMLElement =>
     o.app.mark ? make("img", { src: markSrc(o), alt: "", draggable: "false" }) : icon("app", 16),
   );
 
-/** Where an avatar's picture is: its own, or a snapshot's copy of it (none there: null). */
-export function avatarSrc(name: string | null | undefined): string | null {
-  if (!name) return null;
-  if (!snap()) return `${galaxia.origin}/avatars/${name}.svg`;
-  const svg = (L.page.SNAPSHOT!.avatars || {})[name];
-  return svg ? "data:image/svg+xml," + encodeURIComponent(svg) : null;
-}
+/** Where an actor's face is: its avatar in its frame, from the platform's origin (main.tsx's setAvatarOrigin), or a
+ * snapshot's copy of it (none there, or no avatar: null). */
+export const avatarSrc = (a: Actor | null | undefined): string | null => pictureOf(a);
 
 /** An actor's face alone, no harness's badge: its avatar, else its harness's mark. */
 export function plainFace(a: Actor): Node {
-  const src = avatarSrc(a.avatar);
+  const src = avatarSrc(a);
   return src
     ? make("span", { class: "logo avatar" }, make("img", { src, alt: "", draggable: "false" }))
     : L.helpers.harnessLogo(a.harness);
 }
 
-/** The gatherer agent's picture (avatars.py's ROLES), before it has one. */
-export const MANAGER = "roles/manager";
-/** An actor's avatar, small, as the list draws it less its harness's mark: `fallback`, the picture with none. */
-export function crewFace(a: Actor | null | undefined, fallback: string | null = null): HTMLElement {
-  const src = avatarSrc((a && a.avatar) || fallback);
+/** An actor's avatar, small, as the list draws it less its harness's mark; none, the coordinator agents' icon. */
+export function crewFace(a: Actor | null | undefined): HTMLElement {
+  const src = avatarSrc(a);
   return src
     ? make("img", { class: "crew-face", src, alt: "", draggable: "false" })
     : make("span", { class: "crew-face none", "aria-hidden": "true" }, icon("crew", 12));

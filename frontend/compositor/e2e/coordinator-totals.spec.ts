@@ -37,7 +37,7 @@ test("a coordinator agent counted in the top bar waiting, failed, at work and fi
   await show({ status: "idle", last: 0 });
   await expect.poll(() => idleOf()).toBeGreaterThan(0);
   const idle = await idleOf();
-  await show({ status: "idle", last: 0, role: "coordinator", avatar: "roles/manager" });
+  await show({ status: "idle", last: 0, role: "coordinator", avatar: "animal/koala" });
   await expect.poll(() => idleOf()).toBe(idle - 1);
   // what it does otherwise: counted, as any actor's
   for (const [status, cls, said] of [
@@ -46,10 +46,10 @@ test("a coordinator agent counted in the top bar waiting, failed, at work and fi
     ["running", "running", "running"],
   ] as const) {
     const before = await count(cls);
-    await show({ status, last: 0, role: "coordinator", avatar: "roles/manager" });
+    await show({ status, last: 0, role: "coordinator", avatar: "animal/koala" });
     await expect.poll(() => count(cls)).toBe(before + 1);
     await expect(totals).toHaveAttribute("aria-label", new RegExp(said));
-    await show({ status: "idle", last: 0, role: "coordinator", avatar: "roles/manager" });
+    await show({ status: "idle", last: 0, role: "coordinator", avatar: "animal/koala" });
     await expect.poll(() => count(cls)).toBe(before);
   }
   // done since the reader looked at it, out of sight (the other actor shown): finished, counted
@@ -57,7 +57,7 @@ test("a coordinator agent counted in the top bar waiting, failed, at work and fi
   await claude.click();
   await expect(claude.locator(".a-main")).toHaveAttribute("aria-current", "true");
   const finished = await count("finished");
-  await show({ status: "idle", last: NOW + 60, role: "coordinator", avatar: "roles/manager" });
+  await show({ status: "idle", last: NOW + 60, role: "coordinator", avatar: "animal/koala" });
   await expect.poll(() => count("finished")).toBe(finished + 1);
   await expect.poll(() => idleOf()).toBe(idle - 1);
   await expect(totals.locator(".count.idle")).toHaveCount(0); // something else counted: no idle chip

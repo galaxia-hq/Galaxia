@@ -19,7 +19,7 @@ async function withCoordinator(page: Page) {
   const change = (home: Record<string, unknown>) => {
     const demo = (home.gatherers as Group[]).find((x) => x.name === GATHERER)!;
     const codex = demo.agents.find((a) => a.harness === "codex")!;
-    Object.assign(codex, { role: "coordinator", avatar: "roles/manager" });
+    Object.assign(codex, { role: "coordinator", avatar: "animal/koala" });
     return home;
   };
   await homeAs(page, change);

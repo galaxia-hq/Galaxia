@@ -8,7 +8,7 @@ import { ACTOR, AT, testPage, turn } from "./testing";
 import type { Actor } from "./types";
 
 const HELPER: Actor = actorOf("abc12345-6789", { avatar: "animal/owl", name: { text: "Fixer", by: "user" } });
-const COORDINATOR: Actor = actorOf("zz-1", { role: "coordinator", avatar: null });
+const COORDINATOR: Actor = actorOf("zz-1", { role: "coordinator", avatar: "animal/koala" });
 
 beforeAll(() => loadVendored());
 afterEach(() => document.body.replaceChildren());
@@ -58,7 +58,7 @@ describe("Bubble", () => {
     expect(band.className).toBe("fl-crew crew-fold");
     const bubble = band.querySelector(":scope > .fl-user")!;
     expect(bubble.className).toBe("fl-user crew");
-    expect(bubble.querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/roles/manager.svg");
+    expect(bubble.querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/animal/koala.svg?frame=hexagon");
     expect(bubble.querySelector(".crew-from")!.textContent).toBe("Coordinator agent");
     expect(bubble.querySelector(".crew-text")!.textContent).toBe("Run the tests.");
     const more = band.querySelector<HTMLButtonElement>(":scope > .crew-more")!;
@@ -145,7 +145,7 @@ describe("Bubble", () => {
       "A new actor, started with this message",
     ]);
     expect(bubbles[0].className).toBe("fl-sent crew crew-fold");
-    expect(bubbles[1].querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/roles/manager.svg");
+    expect(bubbles[1].querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/animal/koala.svg?frame=hexagon");
     expect(bubbles[0].querySelector(".crew-body > .crew-more")!.textContent).toBe("Show all");
   });
 

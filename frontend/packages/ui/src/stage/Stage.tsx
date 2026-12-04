@@ -2,10 +2,12 @@
 // setting "Simple"); done, still, a check at its corner (AtRest, DoneCheck); waving hello before its first message
 // (Greeting). Each element kept on the page while it shows the same -- its markup made once for what it shows, so its
 // animations run on through every draw -- and made anew when that changes (keyed by it), so they start then. The stage
-// draws itself again for its next moment, on its own clock.
+// draws itself again for its next moment, on its own clock. A coordinator agent's avatar keeps its hexagon (model.ts's
+// `frameOf`): on the stage, the hexagon behind its character as it moves; small, its character on it.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
   bareAvatar,
+  frameOf,
   helloOf,
   motionOf,
   restDelay,
@@ -100,7 +102,7 @@ function Stage({ info, work, src }: { info: StageActor; work: Work; src: string 
 /** The actor at work in the Chat view: its avatar acting out its turn (`work`, Chat's backend's work.ts `summary`) on the stage; or, the
  * setting "Simple" (`mode`), its one motion. An actor with no avatar has the turning glyph. */
 export function AtWork({ info, work, mode }: { info: StageActor; work: Work | null | undefined; mode: string }) {
-  const src = bareAvatar(info);
+  const src = bareAvatar(info, true); // its character alone: the stage draws a coordinator agent's hexagon behind it
   if (!src) return <span className="spin" aria-hidden="true" />;
   if (mode === "simple") return <Buddy info={info} still={!!info.failing} />;
   return <Stage info={info} work={work || {}} src={src} />;
@@ -150,9 +152,9 @@ export function DoneIcon({
 /** The actor before its first message: its avatar waving hello, on the stage; or, the setting "Simple", its one motion.
  * Its first turn's actor then arrives on the stage. An actor with no avatar: none. */
 export function Greeting({ info, mode }: { info: StageActor; mode: string }) {
-  const src = bareAvatar(info);
+  const src = bareAvatar(info, true); // (as AtWork's)
   if (src) stageRest(info.channel);
-  const hello = useKept(JSON.stringify(["hello", src, info.avatar_hue, mode]), () =>
+  const hello = useKept(JSON.stringify(["hello", src, info.avatar_hue, frameOf(info), mode]), () =>
     src && mode !== "simple" ? helloOf(info, src) : null,
   );
   if (!src) return null;

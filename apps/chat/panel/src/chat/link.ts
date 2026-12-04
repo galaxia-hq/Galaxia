@@ -110,8 +110,8 @@ export interface ChatHost {
    * Sidebar's words and Chat's the same */
   statusOf(a: Actor): Status;
   turnStatus(a: Actor): Status;
-  /** an actor's face, small; the coordinator's picture for one with none (the list's)            -> @galaxia/ui's */
-  crewFace(a: Actor | null, coordinator: boolean): Node;
+  /** an actor's face, small, in its frame; none, the coordinator agents' icon (the list's)       -> @galaxia/ui's */
+  crewFace(a: Actor | null): Node;
   /** the actors of group `group` as the list shows them (null: of every group's): who a message between actors names
    *                                                         -> ui.actors (every group's, for a coordinator: to add) */
   actors(group: string | null): Actor[];

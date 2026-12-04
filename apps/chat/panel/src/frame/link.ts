@@ -178,7 +178,7 @@ export function linkChat(): void {
     icons: ICONS,
     statusOf: (a) => statusOf(a as unknown as PageActor),
     turnStatus: (a) => turnStatus(a as unknown as PageActor),
-    crewFace: (a, coordinator) => crewFace(a as unknown as PageActor, coordinator),
+    crewFace: (a) => crewFace(a as unknown as PageActor),
     actors: (group) =>
       (frameState.actors?.gatherers ?? [])
         .filter((g) => group === null || g.name === group)

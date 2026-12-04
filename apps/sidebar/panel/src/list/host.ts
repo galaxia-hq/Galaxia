@@ -93,8 +93,9 @@ export interface PageParts {
   besideKey: string;
   harnessName(h: string | null | undefined): string;
   ago(t: number | null | undefined): string;
-  /** where a session's image is: its avatar's, or a snapshot's own copy; null, none */
-  avatarSrc(name: string | null | undefined): string | null;
+  /** where an actor's face is: its avatar in its frame (a coordinator agent's in a hexagon: @galaxia/ui's stage/model.ts
+   * `avatarSrc`), or a snapshot's own copy; null, none */
+  avatarSrc(a: Actor | null | undefined): string | null;
   /** a harness's mark, for an actor with no avatar */
   harnessLogo(h: string | null | undefined): Node;
   /** an app's face, and its mark */

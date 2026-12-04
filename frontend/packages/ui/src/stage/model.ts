@@ -7,6 +7,7 @@
 // made here into SVG markup and its signature (drawn again the same, the one on the page is kept), and drawn by
 // Stage.tsx: the one stage of the page, in Chat, a minimized pane and the list's monitor. On the page's clock
 // (performance.now), so a redraw does not start an animation over.
+import { coordinates } from "../home/status";
 import type { Actor } from "../home/types";
 import { escapeHtml } from "../html";
 import { OVER, hand, propsOf } from "./props";
@@ -27,8 +28,12 @@ import {
 } from "./step";
 
 /** An actor, as far as the stage reads it (the home's: ../home/types.ts's Actor, the server's): its channel, its
- * avatar, hue and motion, whether its model's calls are failing (any record of it), when it last did something. */
-export type StageActor = Pick<Actor, "channel" | "avatar" | "avatar_hue" | "avatar_motion" | "failing" | "last">;
+ * avatar, hue and motion, whether its model's calls are failing (any record of it), when it last did something, its
+ * role (a coordinator agent's avatar is drawn in a hexagon). */
+export type StageActor = Pick<
+  Actor,
+  "channel" | "avatar" | "avatar_hue" | "avatar_motion" | "failing" | "last" | "role"
+>;
 
 /** What its turn does (Chat's backend's work.ts `summary`: step.ts's Work): the call under way (its kind), the one before, the last
  * that ended (its kind, whether it went well, when), the calls failed in a row, how many helpers it runs -- as much of it
@@ -67,6 +72,23 @@ export const HUE_MAIN: Record<string, string> = {
   gray: "#64748b",
 };
 
+/** The light shade each avatar hue's circle is (art/avatars/kit.py's `bg`), for the hexagon behind a coordinator agent's
+ * character on the stage. */
+export const HUE_BG: Record<string, string> = {
+  red: "#ffd4d4",
+  orange: "#ffdcbf",
+  yellow: "#ffefb0",
+  lime: "#e3f5bd",
+  green: "#c9ecd6",
+  teal: "#c4efe8",
+  sky: "#cce9fc",
+  blue: "#d3defe",
+  purple: "#e4d9ff",
+  pink: "#ffd6e8",
+  brown: "#ead8c4",
+  gray: "#cdd4dc",
+};
+
 /** The actor's words in its hue: a CSS colour (light-dark), or null. */
 export const inkOf = (a: { avatar_hue?: string | null } | null | undefined): string | null => {
   const ink = a && a.avatar_hue ? HUE_INK[a.avatar_hue] : null;
@@ -85,20 +107,70 @@ let avatarOrigin = "";
 export function setAvatarOrigin(origin: string): void {
   avatarOrigin = origin.replace(/\/$/, "");
 }
-/** An avatar's picture, `name`'s, where the platform serves it (`bare`: without its circle). */
-export const avatarUrl = (name: string, bare = false): string =>
-  `${avatarOrigin}/avatars/${name}.svg${bare ? "?bare=1" : ""}`;
+/** How an avatar is drawn: on its circle; in a hexagon in its circle's place -- a coordinator agent's, a lead's too
+ * (`frameOf`), so one is told from the actors wherever it is drawn; or bare, its character alone (the stage's). */
+export type AvatarFrame = "circle" | "hexagon" | "bare";
 
-/** The actor's avatar without its circle, its character alone: where to get it (null: none to show). */
-export function bareAvatar(a: { avatar?: string | null } | null | undefined): string | null {
-  if (!a || !a.avatar) return null;
-  const snap = snapshotAvatars();
-  if (!snap) return avatarUrl(a.avatar, true);
-  const svg = snap[a.avatar];
-  return svg
-    ? "data:image/svg+xml," + encodeURIComponent(svg.replace(/<circle cx="32" cy="32" r="32"[^>]*\/>/, ""))
-    : null;
+/** The frame an actor's avatar is drawn in: a coordinator agent's (a lead's too: ../home/status.ts's `coordinates`) a
+ * hexagon, any other actor's its circle. */
+export const frameOf = (a: { avatar?: string | null; role?: string | null } | null | undefined): AvatarFrame =>
+  coordinates(a as Actor | null | undefined) ? "hexagon" : "circle";
+
+/** An avatar's picture, `name`'s, where the platform serves it (`origin`: the one set, else another the caller has),
+ * in `frame` (the platform's page_files.ts: ?bare=1, its character alone; ?frame=hexagon, a coordinator agent's). What
+ * names an actor's picture is `avatarSrc`, which says its frame. */
+export const avatarUrl = (name: string, frame: AvatarFrame = "circle", origin = avatarOrigin): string =>
+  `${origin.replace(/\/$/, "")}/avatars/${name}.svg` +
+  (frame === "bare" ? "?bare=1" : frame === "hexagon" ? "?frame=hexagon" : "");
+
+/** The hexagon a coordinator agent's avatar is drawn in, in its circle's place: as the platform's page_files.ts draws it
+ * (HEXAGON, `hexagonOf`) -- pointed at its top and foot, centred where the circle is, its corners on the circle, rounded,
+ * framed by a darker line of its hue. */
+export const HEXAGON = "M32 2L57.98 17V47L32 62L6.02 47V17Z";
+/** The hexagon's markup, filled with `fill`. */
+export const hexagonOf = (fill: string): string =>
+  `<path d="${HEXAGON}" fill="${fill}" stroke="${fill}" stroke-width="4" stroke-linejoin="round"/>` +
+  `<path d="${HEXAGON}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="2.4" stroke-linejoin="round"/>`;
+
+const CIRCLE = /<circle cx="32" cy="32" r="32"[^>]*\/>/;
+/** A picture's text in `frame`, as the platform serves it (for a snapshot's, which no platform serves). */
+function framedSvg(svg: string, frame: AvatarFrame): string {
+  if (frame === "bare") return svg.replace(CIRCLE, "");
+  if (frame === "hexagon") return svg.replace(CIRCLE, (c) => hexagonOf(/\sfill="([^"]*)"/.exec(c)?.[1] ?? "#000"));
+  return svg;
 }
+
+/** Where the picture `name` is, in `frame`: the platform's, or a snapshot's copy of it (null: none there). */
+function pictureSrc(name: string, frame: AvatarFrame): string | null {
+  const snap = snapshotAvatars();
+  if (!snap) return avatarUrl(name, frame);
+  const svg = snap[name];
+  return svg ? "data:image/svg+xml," + encodeURIComponent(framedSvg(svg, frame)) : null;
+}
+
+/** Where the actor's avatar is, in its frame (`frameOf`: a coordinator agent's in a hexagon): what every view that draws
+ * an actor's face draws (null: none to show -- its harness's mark, say). */
+export function avatarSrc(a: { avatar?: string | null; role?: string | null } | null | undefined): string | null {
+  return a && a.avatar ? pictureSrc(a.avatar, frameOf(a)) : null;
+}
+
+/** The actor's avatar out of its circle, as it is drawn at work and done: its character alone -- a coordinator agent's on
+ * its hexagon, which stays to tell one; or, `character`, the character alone whoever it is (the stage's, which draws a
+ * coordinator agent's hexagon itself, behind the character as it moves). Where to get it (null: none to show). */
+export function bareAvatar(
+  a: { avatar?: string | null; role?: string | null } | null | undefined,
+  character = false,
+): string | null {
+  if (!a || !a.avatar) return null;
+  return pictureSrc(a.avatar, !character && frameOf(a) === "hexagon" ? "hexagon" : "bare");
+}
+
+/** The hexagon behind a coordinator agent's character on the stage (its picture's, in its hue's light shade), in the
+ * stage's units; "" for any other actor. */
+const backdrop = (a: StageActor): string =>
+  frameOf(a) === "hexagon"
+    ? `<g class="hexa">${hexagonOf((a.avatar_hue && HUE_BG[a.avatar_hue]) || "#e2e8f0")}</g>`
+    : "";
 
 // What an actor's stage reacts to, once (step.ts's reactionIn), on the page's clock: one record for the whole page, so an
 // actor's call that ended, or its turn over, is reacted to once whichever view draws it.
@@ -209,6 +281,7 @@ export function stageOf(a: StageActor, w: Work, src: string, t0 = performance.no
     `--x: -${ms(Math.min(60000, t0 - sh.at))}ms; --y: -${ms(Math.min(60000, t0 - sh.musedAt))}ms; ` +
     `--z: -${ms(Math.min(60000, t0 - sh.arrivedAt))}ms; --a: -${ms(musing ? wound(since, t0) : t0)}ms; ` +
     `--p: ${ms(Math.max(-60000, (sh.putAt ?? t0 - 60000) - t0))}ms; --b: ${ms(Math.max(-60000, sh.bubbleAt - t0))}ms">` +
+    backdrop(a) +
     `${q && q.back ? `<g class="leave">${q.back}</g>` : ""}${p.back ? `<g class="enter">${p.back}</g>` : ""}` +
     `<g class="me${move ? ` m-${move}` : ""}"><image href="${href}" x="0" y="0" width="64" height="64"/></g>` +
     `${q && q.front ? `<g class="leave">${q.front}</g>` : ""}${p.front ? `<g class="enter">${p.front}</g>` : ""}${OVER}</svg>` +
@@ -221,7 +294,7 @@ export function stageOf(a: StageActor, w: Work, src: string, t0 = performance.no
     .join(" ");
   return {
     html,
-    sig: JSON.stringify([shows, look, href, fx, a.avatar_hue]),
+    sig: JSON.stringify([shows, look, href, fx, a.avatar_hue, ...(frameOf(a) === "hexagon" ? ["hexagon"] : [])]),
     left: stageLeft(s, gone, t0),
     musing,
     since,
@@ -235,9 +308,13 @@ export function helloOf(a: StageActor, src: string, t0 = performance.now()): { h
   const html =
     `<svg xmlns="http://www.w3.org/2000/svg" class="stage s-hello" viewBox="-8 -14 102 82" aria-hidden="true" style="` +
     `--t: -${Math.round(t0)}ms; --dot: ${(a.avatar_hue && HUE_MAIN[a.avatar_hue]) || "var(--muted)"}">` +
+    backdrop(a) +
     `<g class="me"><image href="${escapeHtml(src)}" x="0" y="0" width="64" height="64"/></g>` +
     `<g transform="translate(66 30) scale(1.25)"><g class="hand"><rect x="-9" y="-17.5" width="18" height="17.5" fill="none"/>` +
     `${hand("ho", 4.4, 6.1)}${hand("hf", 2.8, 5.3)}</g>` +
     `<path class="swish" d="M-12 -15q-2.2 3.4 -.6 7"/><path class="swish s2" d="M11.5 -15q2.2 3.4 .6 7"/></g></svg>`;
-  return { html, sig: JSON.stringify(["hello", src, a.avatar_hue]) };
+  return {
+    html,
+    sig: JSON.stringify(["hello", src, a.avatar_hue, ...(frameOf(a) === "hexagon" ? ["hexagon"] : [])]),
+  };
 }
