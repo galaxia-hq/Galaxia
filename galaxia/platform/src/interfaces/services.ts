@@ -1,9 +1,10 @@
 // What connections/ offers the other parts besides HTTP (DESIGN.md, step 15, section 2: `Agents`, `Log`, the calls
 // back's registry): the agent service's calls as a part makes them, the log service's, and the calls back a part
 // answers -- and (step 23) a machine's supervisor's, as apps/ starts and reaches an app's backend through it; and
-// ("Step 15b", step 5: the network in connections/ alone) a port of another machine forwarded to the home
-// (connections/forwards/: PortForwarding, machines/' `machines.port`).
-import type { Duplex } from "node:stream";
+// ("Step 15b", step 5: the network in connections/ alone, a process the supervisor's alone) a program run as a job of
+// the home's supervisor (connections/services/jobs.ts: Jobs, the one way a part runs a program), and a port of another
+// machine forwarded to the home (connections/forwards/: PortForwarding, machines/' `machines.port`).
+import type { Duplex, Readable } from "node:stream";
 
 /** A feed's items as they come; `cancel()` when no longer wanted. */
 export interface Feed<T = unknown> extends AsyncIterable<T> {
@@ -77,3 +78,36 @@ export interface PortForwarding {
   /** every forward closed */
   close(): void;
 }
+
+/** How a job is run: `wait` seconds at most (then it is killed: `timedOut`), in `env` (whole: the platform's own,
+ * none given) and `cwd` (the platform's, none given). */
+export interface JobOptions {
+  wait: number;
+  env?: NodeJS.ProcessEnv;
+  cwd?: string;
+}
+
+/** How a job ended, and what it said on stderr. `code`: its exit status, null where a signal ended it. */
+export interface JobEnd {
+  code: number | null;
+  stderr: string;
+  timedOut: boolean;
+}
+
+/** What a job said, and how it ended. */
+export interface Ran extends JobEnd {
+  stdout: string;
+}
+
+/** Programs run as jobs of the home's supervisor (connections/services/jobs.ts): the one way a part runs one -- none
+ * imports node:child_process. A program not found on the PATH it is given: an Error, its `code` "ENOENT"; a platform
+ * running under no supervisor runs none: an Error saying so (NO_SUPERVISOR). */
+export interface Jobs {
+  /** `argv` run to its end -> its exit status, stdout and stderr */
+  run(argv: readonly string[], o: JobOptions): Promise<Ran>;
+  /** `argv` run, its stdout read as it prints (`stdout`, ending with it) -> that, and `done`: how it ended */
+  stream(argv: readonly string[], o: JobOptions): Promise<{ stdout: Readable; done: Promise<JobEnd> }>;
+}
+
+/** Why a platform with no supervisor (one started on its own) runs no program and starts no app's backend. */
+export const NO_SUPERVISOR = "no supervisor: this platform runs no processes (galaxia start runs it under one)";
