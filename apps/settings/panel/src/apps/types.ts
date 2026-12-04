@@ -36,6 +36,8 @@ export interface CatalogApp {
   on_task?: OnTask;
   on_task_own?: OnTask;
   on_task_can?: OnTask[];
+  /** (step 23) an app with the [executor] role's alone: whether every agent started gets a Local executor */
+  every_agent?: boolean;
   tools?: string[];
   tokens?: number;
   can?: string[];

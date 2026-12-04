@@ -49,7 +49,7 @@ import { Panels } from "./apps/panels.ts";
 import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
-import { listedWithOnTask } from "./apps/settings.ts";
+import { EVERY_AGENT, listedWithOnTask } from "./apps/settings.ts";
 import { Files } from "./files/files.ts";
 import { writeOut } from "./connections/http/page_files.ts";
 import { Http } from "./connections/http/http.ts";
@@ -120,6 +120,7 @@ export async function build(o: {
       open: (): Promise<Record<string, Record<string, number>>> => places.windows(),
       failed: (name) => apps?.hosted(name)?.failed ?? null, // apps/': its backend's failure, the reader's choices
       opensWithAgent: (m) => (apps ? apps.settings.opensWithAgent(m) : false),
+      everyAgent: (m) => (apps ? apps.settings.chosen(EVERY_AGENT)[m.name] === true : false),
       settingsOf: async (m) => {
         const values = apps ? await apps.settings.valuesOf(m, config) : {};
         return m.settings.map((x) => ({

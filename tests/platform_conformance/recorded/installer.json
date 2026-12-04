@@ -77,6 +77,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -471,6 +472,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -976,6 +978,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -1844,6 +1847,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -2479,6 +2483,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -2875,6 +2880,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -3340,6 +3346,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -3810,6 +3817,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -4230,6 +4238,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -4743,6 +4752,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",
@@ -5353,6 +5363,7 @@
         "folder",
         "no"
        ],
+       "every_agent": false,
        "tools": [
         "executor_run",
         "executor_output",

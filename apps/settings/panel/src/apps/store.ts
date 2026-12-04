@@ -137,6 +137,13 @@ export const chooseOpens = (a: CatalogApp, agent: boolean): Promise<void> =>
 /** What "+" on an actor or a task does with it. */
 export const chooseOnTask = (a: CatalogApp, v: OnTask): Promise<void> =>
   v === a.on_task ? Promise.resolve() : setting(a, { on_task: v }, (got) => ({ on_task: got.on_task || v }));
+/** (an executor's) Whether every agent started from now on gets a Local executor (step 23's setting). */
+export const chooseEveryAgent = (a: CatalogApp, on: boolean): Promise<void> =>
+  !!a.every_agent === on
+    ? Promise.resolve()
+    : setting(a, { every_agent: on }, (got) => ({
+        every_agent: typeof got.every_agent === "boolean" ? got.every_agent : on,
+      }));
 /** One of its own settings (its manifest's [[settings]]): the app and its open panels told by the server. */
 export function chooseSetting(a: CatalogApp, name: string, value: unknown): Promise<void> {
   const now = (a.settings || []).find((x) => x.name === name);
