@@ -10176,6 +10176,114 @@ each with what it is), each opened from there. Later the agent's settings.
 3. Adding machines in the machines service (Python), not the platform's TypeScript.
 4. Hidden: any app with no panel (not the executor alone).
 
+#### Step 26: subagents are actors, the plan
+
+**The user's, 2026-12-03/04**, with their choices (section 9). An agent that wants a subagent starts a Galaxia actor,
+not its harness's own in-process one: the subagent is then an actor like any other -- in the list and Chat, its context
+the group's to make, messaged, kept or closed -- on any harness.
+
+##### Summary
+
+- **The harness's own subagent tool is off** (a setting): Claude Code's `Agent`, Codex's `spawn_agent` family. Agents
+  start subagents with tools generated from AgentAPI's agent calls instead, on the gateway they already use.
+- **Where a subagent goes:** a coordinator agent's go in the folder it is over. Any other actor P that starts one is made
+  the coordinator agent -- a *lead* -- of a new folder, which holds its subagents. Not P's task: a task is a flat leaf.
+- **How long:** a subagent closes itself once it has answered, unless told to stay. The folder closes with its last
+  subagent; P is a coordinator agent exactly while its folder is there. What the user touched stays: a folder renamed,
+  moved, an actor started or dragged into it; a subagent messaged, answered, renamed, saved or moved. P closed closes its
+  subagents the user did not touch.
+- **Coordinator agents are no longer private:** one over a folder or a group sits in that group and shares context like
+  any actor. One over several groups stays on its own, as there is no one group to sit in. Any coordinator agent has an
+  ordinary avatar, drawn in a hexagon frame; the fixed manager picture goes.
+
+##### 1. A subagent's path
+
+1. P calls `subagent_start` (the gateway's tool for `actors_new` with `subagent`): the agent service asks the platform
+   where it goes (`place`). P a coordinator agent: its folder. Else the platform makes a folder where P is filed, named
+   for P, and makes P its lead (`set_role` + `set_scope` over the folder); the answer says so, with the lead's words
+   (section 5).
+2. The subagent starts in that folder, `started_by: P` recorded, its executor on P's executor's machine at P's folder
+   (step 25's start, given the machine), its first message P's task in the usual envelope.
+3. P waits (`actors_wait`: each subagent's whole final reply) or goes on and is told (`actors_when`, as now). Several
+   started, then one wait, is parallel subagents. P follows up with `actors_send`.
+4. The subagent answers, then closes itself (`actors_close` with no actor: the asker, once its turn is over -- its
+   reply stored and P told first).
+5. Its last subagent closed and nothing in it touched by the user, the platform deletes the folder and drops P's role:
+   P is an ordinary actor again.
+
+##### 2. The agent layer
+
+| Piece | Where | What |
+|---|---|---|
+| Coordinator agents not private | organization/roles.py `payload`, the built-in policy's reading of `private` | the role record says `{role, reads, names}`, no `private`; a coordinator agent's channel is its group's like any other's (its requests show in its teammates' contexts). One above groups is on its own, reading its groups as now |
+| `set_role` | protocols/agent_api.json (platform), service/ | a running agent made a coordinator agent or ordinary again (today a role is given only at start); its role record rewritten |
+| `started_by` | the start's record in the new agent's channel; knowledge/agents | who started an agent; in `actors_list`/`show`, AgentNow and the home |
+| `actors_new` `subagent` | service/actors.py, the platform's `place` | placement and lifetime as section 1; without it, as today (a coordinator agent starting an actor for the user) |
+| `actors_wait(refs, timeout)` | service/ (on knowledge/state's changes, as watches) | returns once every one named is done: {id, status, reply: its whole final reply}; refused for an actor the asker does not reach |
+| `actors_close(ref=None)` | service/ | none: the asker, once its turn is over; an actor: one the asker started, or in its scope (a coordinator agent's), closed now |
+| Model-facing descriptions | agent_api.json: a `for_agents` text on each agent call | what the tool list shows the model (the `doc` stays the developers') |
+| Who sent a message | knowledge/history/senders.py | by id: `delivered`'s `cid` -> `chat_stored`'s row (since ca3e0919); the words only for rows from before |
+| The words | model/actor_guide.py, service/coordinator.md | section 5 |
+
+##### 3. The platform
+
+| Piece | Where | What |
+|---|---|---|
+| Placement | relationships/commands/actors.ts `placeNew`/`fileNew` | `subagent`: the coordinator agent's folder (over a group: its top; above groups: `group` named); else a new folder where P is filed, P its lead |
+| Lifetime | relationships/ (folders, coordinators.ts) | on a subagent closed: its folder with no open actor and not touched -> deleted, P's role dropped; P closed -> its untouched subagents closed |
+| Touched | relationships/marks | a mark on a folder (renamed, moved, an actor started or dragged in) and on an actor (messaged, answered, renamed, saved, moved) by the user; not opening its Chat or Terminal |
+| The executor | agents/starts.ts (step 25.2's start) | a subagent's executor on its starter's machine, at its starter's folder |
+| Tools | agents/tools.ts | every AgentAPI call open to agents a tool, from its `for_agents` text, called for the caller (`actor=<id>`): `subagent_start`, `actors_wait`, `actors_close`, `actors_send`, `actors_when`, list, show, who, ... A call added later is a tool with no platform change |
+
+##### 4. The harnesses
+
+`[agents] subagents = "actors" | "harness"` (settings, read at launch): "actors" launches Claude Code with
+`--disallowedTools Agent` and Codex with `-c features.multi_agent=false`. agy keeps its own (no way found to turn it
+off). "harness" until the live checks (26.4) pass, then "actors".
+
+##### 5. What agents are told
+
+- **The actor guide** (every context): the commands' list goes (the tools say themselves); what stays is when to start a
+  subagent (an independent part of the task, several at once for parallel work), waiting or being told, closing yourself
+  once you have answered unless asked to stay, conflicts and coordinator agents' messages as now. The sentence "`galaxia
+  actors` talks to the platform" goes (it talks to the agent service).
+- **A lead** is told, in `subagent_start`'s answer and by the guide, that it leads the subagents of its folder: wait on
+  them, follow up, settle their conflicts -- and go on with its own task. Nothing at launch, so no restart; coordinator.md
+  ("don't do the actors' work") is for the coordinator agents the user starts.
+- **coordinator.md** loses its command reference (the tools) and its words on privacy.
+
+##### 6. The list and Chat
+
+- **The hexagon:** every coordinator agent's avatar drawn in a hexagon frame -- the list, the rail, Chat, the tabs' faces,
+  the hover card. Coordinator agents get an ordinary avatar (agents/avatars.ts); `roles/manager` goes.
+- **A lead's folder** is a folder like any other, its coordinator agent P. Chat shows a `subagent_start` as a card naming
+  the subagent, a click opening it, and `actors_wait`'s replies under it.
+
+##### 7. Pieces, in order
+
+| | Piece | Depends on |
+|---|---|---|
+| 26.1 | Agent layer: not private, `set_role`, `started_by`, `subagent`, `actors_wait`, `actors_close`, `for_agents`, senders by id, the words | -- |
+| 26.2 | Platform: placement, lifetime, touched marks, the subagent's executor | 26.1; step 25.2 (an agent's executor at its start) |
+| 26.3 | Tools on the gateway | 26.1 |
+| 26.4 | The harness setting; live checks with Claude Code and Codex (several at once, long waits and the MCP call's timeout, Esc during a wait, a subagent failing, P closing, time against a built-in subagent) | 26.2, 26.3 |
+| 26.5 | The hexagon; coordinator agents' avatars; Chat's subagent card | 26.1; step 25.3 (the hover card) |
+
+##### 8. What changes for agents running now
+
+Coordinator agents not private changes, once, the context of every actor of a group with one: its requests to the
+coordinator agent show as requests made in parallel. Prompt caches start again once. Nothing else changes until the
+setting is "actors".
+
+##### 9. Choices (settled by the user, 2026-12-04)
+
+1. Interacting with a subagent: messaging, answering, renaming, saving, moving it -- not opening its Chat or Terminal.
+2. P stays a coordinator agent while its folder is there, a kept one included.
+3. P closed closes its subagents the user did not touch.
+4. A subagent closes itself once it has answered, unless told to stay.
+5. Coordinator agents sit in their group and are not private.
+6. Placement: the coordinator agent's folder; else a new folder with P its lead (not P's task).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
