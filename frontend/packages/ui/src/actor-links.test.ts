@@ -65,6 +65,18 @@ describe("a link to an actor", () => {
     expect(a.title).toBe("No actor 8a8c9673 here");
   });
 
+  it("to a coordinator agent draws its avatar in its hexagon, as every view does", () => {
+    be([
+      { channel: PARSER, name: "Coordinator agent", avatar: "owl", role: "coordinator" },
+      { channel: SPAWN, name: "Spawn one", avatar: "hamster", role: null },
+    ]);
+    const [lead, other] = [
+      ...markdown(`[it](ag://actors/${PARSER}) and [the other](ag://actors/${SPAWN})`).querySelectorAll("a"),
+    ];
+    expect(lead.style.getPropertyValue("--ag-mark")).toBe('url("/avatars/owl.svg?frame=hexagon")');
+    expect(other.style.getPropertyValue("--ag-mark")).toBe('url("/avatars/hamster.svg")');
+  });
+
   it("to no actor known keeps its words, marked as such, with no avatar", () => {
     const a = link("[someone](ag://actors/deadbeef00)");
     expect(a.classList.contains("ag-actor")).toBe(true);

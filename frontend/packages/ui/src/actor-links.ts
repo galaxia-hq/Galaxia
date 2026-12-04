@@ -8,7 +8,7 @@
 //
 // What a panel knows of the actors it is told (setActors: the panel's ui.all_actors), and drawn again when they change
 // (actorsChanged; onActors and actorsVersion for a view to follow): linkActors, on a box drawn, after its HTML is set.
-import { avatarUrl } from "./stage/model";
+import { avatarSrc } from "./stage/model";
 
 /** What a link to an actor starts with (the protocol's links.ts: `ag://actors/<id>`). */
 export const ACTORS_SCHEME = "ag://actors/";
@@ -22,6 +22,8 @@ export interface KnownActor {
   avatar?: string | null;
   group?: string | null;
   status?: string | null;
+  /** its role: a coordinator agent's ("coordinator") avatar drawn in its hexagon, as every view draws it (avatarSrc) */
+  role?: string | null;
 }
 
 let known: () => readonly KnownActor[] = () => [];
@@ -118,13 +120,14 @@ function drawLink(a: HTMLAnchorElement): void {
     delete a.dataset.named;
   }
   a.classList.toggle("ag-unknown", !who);
-  a.classList.toggle("ag-no-mark", !who?.avatar);
+  a.classList.toggle("ag-no-mark", !who || !avatarSrc(who));
   if (!who) {
     a.style.removeProperty("--ag-mark");
     a.title = `No actor ${id} here`;
     return;
   }
-  if (who.avatar) a.style.setProperty("--ag-mark", `url("${avatarUrl(who.avatar)}")`);
+  const src = avatarSrc(who); // (in its frame: a coordinator agent's hexagon)
+  if (src) a.style.setProperty("--ag-mark", `url("${src}")`);
   else a.style.removeProperty("--ag-mark");
   const name = (who.name || "").trim();
   a.title = [name || who.channel, who.group ? `in ${who.group}` : "", who.status || ""].filter(Boolean).join(" · ");

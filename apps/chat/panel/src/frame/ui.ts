@@ -84,7 +84,8 @@ export interface Told {
   earlier(): void;
 }
 
-/** An actor as a link to it is drawn: its id, its name (else what it was asked first), avatar, group and status. */
+/** An actor as a link to it is drawn: its id, its name (else what it was asked first), avatar, group, status and role
+ * (a coordinator agent's avatar in its hexagon). */
 function knownActor(group: string, a: Record<string, unknown>): KnownActor {
   const name = a.name as { text?: string } | string | null | undefined,
     status = a.status as readonly string[] | null | undefined;
@@ -94,6 +95,7 @@ function knownActor(group: string, a: Record<string, unknown>): KnownActor {
     avatar: (a.avatar as string | null) || null,
     group,
     status: Array.isArray(status) ? status[1] || null : null,
+    role: (a.role as string | null) || null,
   };
 }
 let linked: { from: AllActors | null; list: KnownActor[] } = { from: null, list: [] };
