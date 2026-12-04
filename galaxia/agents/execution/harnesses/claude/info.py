@@ -23,7 +23,7 @@ class ClaudeInfo(InfoBase):
                 "plan_change": {"label": "Or tell Claude what to change", "title": None}}
     stopped_says = {"lead": "⎿", "interrupted": "Interrupted · What should Claude do instead?",
                     "error": "API Error", "error_status": "API Error: {status}"}
-    headless = "session"             # `-p` with stream-json: one process, a message a line, a turn's end its `result`
+    headless = "session"             # `-p` with stream-json: one process, driven by its control protocol (StreamDriver)
     memory_folder = r"/\.claude/projects/([^/]+)/memory"   # <config>/projects/<the directory's key>/memory
     saves = {"agents": {"where": "every Codex and Claude Code session there reads it, in full, at its start",
                         "user": "an AGENTS.md is a directory's: save it to one"},

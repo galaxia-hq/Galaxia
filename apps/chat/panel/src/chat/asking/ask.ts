@@ -60,7 +60,10 @@ export function askWhere(info: Actor, ask: Ask, home: Harnesses | null, snapshot
     s.since > ask.at &&
     harnessOf(home, ask.harness || info.harness)?.asks_shown_again === false
   );
-  return { touched, reopened, here: !snapshot && !!s.terminal && !touched && !reopened };
+  // answered here: in the terminal the platform runs, nothing typed there since -- or, run headless (its process the
+  // platform's, no terminal), by its driver
+  const here = !snapshot && (s.terminal ? !touched && !reopened : s.pid != null);
+  return { touched, reopened, here };
 }
 
 /** Seconds after an answer is sent before it counts as lost. */

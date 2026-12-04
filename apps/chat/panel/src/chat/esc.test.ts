@@ -18,12 +18,18 @@ const TAKEN = { text: "and the columns?", at: 100.0, since: 50.0 };
 
 function actor(
   status = "running",
-  { terminal = true, starting = false, taken = null as typeof TAKEN | null, stopped_at = null as number | null } = {},
+  {
+    terminal = true,
+    starting = false,
+    taken = null as typeof TAKEN | null,
+    stopped_at = null as number | null,
+    pid = null as number | null,
+  } = {},
 ): Actor {
   return actorOf("s", {
     status,
     taken_back: taken,
-    session: sessionOf({ session_id: "s", terminal, status: starting ? "starting" : "terminal", stopped_at }),
+    session: sessionOf({ session_id: "s", terminal, status: starting ? "starting" : "terminal", stopped_at, pid }),
   });
 }
 
@@ -67,8 +73,9 @@ describe("Esc", () => {
         { ...actor("idle"), building: true } as Actor,
         actor("running", { terminal: false }), // no terminal of the platform's
         actor("running", { starting: true }), // starting: Esc is "No" to trust
+        actor("running", { terminal: false, pid: 42 }), // run headless by the platform: its driver stops it
       ].map((a) => canInterrupt(A, a)),
-    ).toEqual([true, true, false, false, false, false]);
+    ).toEqual([true, true, false, false, false, false, true]);
     // its message sent, not yet stored: the view has the turn opening
     useChatData.getState().take(A, {
       ...chatView([]),

@@ -9,6 +9,9 @@ it asks.
                           once the harness has taken the message in
     interrupt()           the lines that stop the turn under way, its answer cut off
     answer(ask, choice)   the lines that answer an Ask it made (choice: `Ask`'s doc); raises AnswerError
+    taken_back(session, busy)   read on mid-session, no opening written: a process a driver before this one drove (the
+                          agent service restarted while its supervisor held it), its own id for the session and whether
+                          a turn runs
     read(event)           what one line it wrote (a JSON object) says, as a list of facts, each a dict:
 
         {WRITE: line}       a line to write to it now (a reply its protocol needs, a message held until it could go)
@@ -113,6 +116,7 @@ class Driver:
     """The base: a terminal part's `headless_message` and `headless_event`, a turn at a time (module doc)."""
     steers = False
     interrupts = False              # whether `interrupt` can stop a turn (else only ending the process does)
+    stopping = False                # a turn interrupted, not ended yet
 
     def __init__(self, harness: "Terminal"):
         self.harness = harness
@@ -128,6 +132,9 @@ class Driver:
 
     def answer(self, ask: Ask, choice: Dict[str, Any]) -> List[str]:
         raise AnswerError("it asks nothing headless")
+
+    def taken_back(self, session: str, busy: bool) -> None:
+        return None
 
     def read(self, event: Dict[str, Any]) -> List[Dict[str, Any]]:
         got = self.harness.headless_event(event) or {}

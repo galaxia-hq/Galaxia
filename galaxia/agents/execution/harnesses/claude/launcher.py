@@ -76,6 +76,10 @@ from galaxia.agents.execution.model_calls.relays import HookServers, config_part
 from ..launching import Launch, LaunchError, Run
 from .record import permission_hook_settings
 
+#: What its headless runs take besides stream-json, driven (driver.py's StreamDriver): each message it takes in
+#: echoed back, and what it would ask in its terminal asked over stdio.
+DRIVER_ARGS = ["--replay-user-messages", "--permission-prompt-tool", "stdio"]
+
 
 #: Its own tools that edit a file: what a guard run before its edits (`edit_guard_args`) is run for.
 EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
@@ -545,10 +549,11 @@ class ClaudeLauncher(LauncherBase):
     def headless_args(self, session: str, resume: bool = False, model: Optional[str] = None,
                       permission_mode: Optional[str] = None, instructions: Optional[str] = None,
                       extra: Tuple[str, ...] = ()) -> List[str]:
-        """`-p` with stream-json in and out, no permission prompts (none can be answered), the model, the starter's
-        options, the instructions, and the session -- resumed, or started with its id."""
-        return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-                *(["--permission-mode", permission_mode] if permission_mode else []), "--permission-prompts", "none",
+        """`-p` with stream-json in and out, driven (driver.py's StreamDriver: each message taken in echoed back, what it
+        would ask in its terminal asked over stdio -- DRIVER_ARGS), the model, the starter's options, the instructions,
+        and the session -- resumed, or started with its id."""
+        return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", *DRIVER_ARGS,
+                *(["--permission-mode", permission_mode] if permission_mode else []),
                 *(["--model", model] if model else []), *extra,
                 *(self.instruction_args(instructions) if instructions else []),
                 *(["--resume", session] if resume else ["--session-id", session])]

@@ -31,6 +31,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, TextIO, Tuple, TypeVar, cast
 
 from galaxia.agents.execution import harnesses
+from galaxia.agents.execution.harnesses import driver as drive
 from galaxia.agents.model.agent import Agent, Answered, GroupId, HarnessName, Listed, RunPhase, SentMessage
 from galaxia.agents.model.ask import Asked, Choice
 from galaxia.agents.model.ports import ToolServer
@@ -58,6 +59,12 @@ def _rules(harness: Optional[HarnessName]) -> harnesses.Harness:
     if h is None:
         raise SessionError(f"no harness {harness} here")
     return h
+
+
+def _ask_key(ask: "drive.Ask") -> str:
+    """The key the platform records what a headless agent asks under (its `asked`, its answer's call): its driver's id
+    for the request."""
+    return f"headless:{ask.id}"
 
 
 def _write(log: Any, text: str) -> None:
@@ -292,8 +299,8 @@ class Runner:
                     raise SessionError(f"the session is open in another process ({held.pid}). Close it there first.")
                 a = self._start(s)
             a.queue.append(text)
-            if not a.busy:
-                self._next(a)
+            if not a.busy or (a.driver is not None and a.driver.steers):   # a driver that steers: given at once, its
+                self._next(a)                                               # harness taking it in at its next step
             else:
                 self._changed(s.group)         # it waits: shown as waiting
             return self.listed()
@@ -458,16 +465,18 @@ class Runner:
             return True
 
     def answer(self, ask: Asked, choice: Choice) -> Answered:
-        """The registry's `answer`: what its terminal asks answered by its keys, typed in on a thread of their own."""
+        """The registry's `answer`: what its terminal asks answered by its keys, typed in on a thread of their own -- or,
+        its agent run headless, by its driver (`_answer_driven`)."""
         if ask.dialog:
             return self._pick(ask, choice)
         sid = self.session_id
         permission = ask.kind == answers.PERMISSION
         with self.lock:
             t = self.terminal
+            a = self.agent
+            if t is None and a is not None and a.driver is not None and a.running():
+                return self._answer_driven(a, ask, choice)
             if t is None:
-                # An actor the platform runs headless, with no terminal, is answered by its driver instead (its
-                # session's own asks): not here, by keys.
                 raise SessionError("the platform doesn't run this session's terminal. Answer it in the terminal that does.")
             if t.answering:
                 raise SessionError("an answer is already being typed")
@@ -492,6 +501,47 @@ class Runner:
         threading.Thread(target=t.type_keys, args=(keys, after), daemon=True).start()
         self._changed(group)
         return sent
+
+    def _answer_driven(self, a: HeadlessAgent, ask: Asked, choice: Choice) -> Answered:
+        """What its agent run headless asks answered through its driver (the lock held): the driver's own ask the view's
+        `ask` is (`_driven_ask`), answered as its protocol answers one -- or a plan its harness takes by a message
+        (`answer_message`: codex's), sent as one. AnswerError: a choice that does not fit; SessionError: it no longer
+        asks it."""
+        group = self._now("group")
+        message = _rules(self._now("harness")).answer_message(ask.described, choice.given) \
+            if ask.kind == "plan" else None
+        if message is not None:
+            a.queue.append(message)
+            if not a.busy or a.driver is None or a.driver.steers:
+                self._next(a)
+        else:
+            mine = self._driven_ask(a, ask)
+            if mine is None or a.driver is None:
+                raise SessionError("it no longer asks this. Answer it in a message.")
+            lines = a.driver.answer(mine, choice.given)
+            try:
+                a.write(lines)
+            except (OSError, ValueError) as exc:
+                raise SessionError(f"the agent is gone: {exc}") from exc
+            a.asks.pop(mine.id, None)
+            if not mine.recorded:                    # what the platform recorded of it, settled
+                actions.ask_settled(group, self.session_id, _ask_key(mine), answers.summary(ask, choice))
+        sent = Answered(call=ask.names, summary=answers.summary(ask, choice), expect=[], at=time.time())
+        self.answered = sent
+        actions.answer_given(group, self.session_id, sent)
+        self._changed(group)
+        return sent
+
+    @staticmethod
+    def _driven_ask(a: HeadlessAgent, ask: Asked) -> Optional["drive.Ask"]:
+        """The driver's own ask the view's `ask` is: by its key, where the platform recorded it (`_ask_key`); by the
+        tool call it is about; else the one of its kind it asks now, where it asks one alone."""
+        mine = list(a.asks.values())
+        names = {n for n in (ask.id, ask.call) if n}
+        got = [x for x in mine if _ask_key(x) in names or (x.call and x.call in names)]
+        if not got:
+            got = [x for x in mine if x.kind == ask.kind]
+        return got[0] if len(got) == 1 else None
 
     def _pick(self, ask: Asked, choice: Choice) -> Answered:
         """A dialog only its terminal's screen shows answered by picking one of its options (the registry's `answer`)."""
@@ -690,11 +740,18 @@ class Runner:
     # -- its agent run headless
 
     def _start(self, s: Agent) -> HeadlessAgent:
-        """Its agent run headless, one process for the session (its harness's `headless` "session"), the lock held: each
-        message a line on its stdin (`_next`), each turn's end an event on its stdout (`_follow_session`)."""
+        """Its agent run headless, one process for the session (its harness's `headless` "session"), the lock held,
+        driven by its harness's `headless_driver` (harnesses/driver.py): its opening written, each message given as the
+        driver says (`_next`), and each line it prints read by it (`_follow_session`)."""
         if self.registry.closing:
             raise SessionError(CLOSING)
         a = self._started(s)
+        a.driver = _rules(s.harness).headless_driver(self.registry._own(s), sessions.resumes(s), s.model,
+                                                     s.permission_mode, s.cwd)
+        try:
+            a.write(a.driver.opening())
+        except (OSError, ValueError):
+            pass                                     # gone already: its reader records its end
         self.agent = a
         self._set(status=RunPhase.STARTING, last_error=None, kept=0)
         a.reader = threading.Thread(target=self._follow_session, args=(a,), name="ag-headless", daemon=True)
@@ -816,32 +873,35 @@ class Runner:
                 self._set(status=RunPhase.FAILED, last_error="another process took over the session. Close it there first.")
                 return
             a.yielding = False
-        text = a.queue.pop(0)
-        try:
-            a.give(_rules(self._now("harness")).headless_message(text))
-        except (OSError, ValueError) as exc:
-            a.queue.insert(0, text)
-            self._set(status=RunPhase.FAILED, last_error=f"the agent is gone: {exc}")
-            return
+        d = a.driver if a.driver is not None else drive.Driver(_rules(self._now("harness")))
+        while a.queue:                              # one a turn; a driver that steers: each at once
+            text = a.queue.pop(0)
+            a.keys += 1
+            try:
+                a.write(d.message(text, a.keys))
+            except (OSError, ValueError) as exc:
+                a.queue.insert(0, text)
+                self._set(status=RunPhase.FAILED, last_error=f"the agent is gone: {exc}")
+                return
+            a.given.append((a.keys, text, a.busy))  # into a turn under way: it waits until taken in
+            a.busy = True
+            if not d.steers:
+                break
         a.busy = True
         self._set(status=RunPhase.RUNNING)
 
     def _follow_session(self, a: HeadlessAgent) -> None:
-        """Its agent's stdout, until it exits: each turn's end, and the next waiting message sent; then its end."""
+        """Its agent's stdout, until it exits, each line read by its driver (`_read`): what it took in, each turn's begin
+        and end -- the next waiting message given then -- what it asks; then its end."""
         sid = self.session_id
-        h = harnesses.get(self._now("harness"))
+        if a.driver is None:
+            a.driver = drive.Driver(_rules(self._now("harness")))
         try:
-            for got in a.events(h):
-                if not got.get("ended"):                 # a turn's end, as its harness says
-                    continue
-                with self.lock:
-                    a.busy = False
-                    s = self.row()
-                    self._set(turns=(s.turns if s is not None else 0) + 1, status=RunPhase.IDLE, last_error=got.get("error"))
-                    if a.queue:
-                        self._next(a)
-                    else:                                # nothing waits: idle, it gives way
-                        a.yielding = self._hold(a, True) is True
+            for event in a.lines():
+                facts = a.driver.read(event)
+                if facts:
+                    with self.lock:
+                        self._read(a, facts)
         except held.Detached:                        # let go of: it goes on in the supervisor (`_follow_terminal`)
             return
         code = a.finish()
@@ -868,6 +928,77 @@ class Runner:
                     self._next(b)
                 except SessionError:
                     pass
+
+    def _read(self, a: HeadlessAgent, facts: List[Dict[str, Any]]) -> None:
+        """What its driver read of a line it printed (driver.py's facts), the lock held: a reply its protocol needs
+        written; its own id for the session kept; a message taken in, or dropped, no longer waiting on it; a turn's begin
+        (one it began by itself too) and end -- the next waiting message given, or, nothing waiting, it gives way; what
+        it asks, until it is answered or no longer waits on it."""
+        for f in facts:
+            if drive.WRITE in f:
+                try:
+                    a.write([f[drive.WRITE]])
+                except (OSError, ValueError):
+                    pass                             # gone: its end is read below
+            elif drive.SESSION in f:
+                own = str(f[drive.SESSION])
+                if own != self.session_id and self._now("harness_id") != own:
+                    self._set(harness_id=own)
+            elif drive.TOOK in f or drive.DROPPED in f:
+                key = f.get(drive.TOOK, f.get(drive.DROPPED))
+                gone = [text for k, text, _ in a.given if k == key]
+                a.given = [g for g in a.given if g[0] != key]
+                if drive.DROPPED in f and gone:
+                    a.log.write(f"--- {sessions.timestamp()} dropped with its stopped turn: {gone[0][:200]!r}\n")
+                self._changed(self._now("group"))
+            elif drive.BEGAN in f:
+                if not a.busy:
+                    a.busy = True
+                    self._set(status=RunPhase.RUNNING)
+            elif drive.ENDED in f:
+                a.busy = False
+                a.asks.clear()
+                s = self.row()
+                self._set(turns=(s.turns if s is not None else 0) + 1, status=RunPhase.IDLE, last_error=f.get("error"))
+                if a.queue:
+                    self._next(a)
+                elif not a.given:                    # nothing waits: idle, it gives way
+                    a.yielding = self._hold(a, True) is True
+            elif drive.ASK in f:
+                ask: drive.Ask = f[drive.ASK]
+                a.asks[ask.id] = ask
+                if not ask.recorded:                 # neither its record nor a hook says it asked: the platform does
+                    actions.asked(self._now("group"), self.session_id, ask.asked(_ask_key(ask)))
+                self._changed(self._now("group"))
+            elif drive.SETTLED in f:
+                gone = a.asks.pop(str(f[drive.SETTLED]), None)
+                if gone is not None and not gone.recorded:
+                    actions.ask_settled(self._now("group"), self.session_id, _ask_key(gone), how="dropped")
+                self._changed(self._now("group"))
+            elif drive.FAILED in f:
+                a.log.write(f"--- {sessions.timestamp()} {f[drive.FAILED]}\n")
+
+    def interrupt(self) -> bool:
+        """A key that stops a turn (Esc), for its agent run headless with no terminal: its turn stopped by its driver
+        (`interrupt`), the process left running -- True; False where it has a terminal, or no agent running, or one whose
+        driver cannot stop a turn (only ending its process could)."""
+        with self.lock:
+            a = self.agent
+            if self.terminal is not None or a is None or not a.running() or a.driver is None \
+                    or not a.driver.interrupts:
+                return False
+            lines = a.driver.interrupt()
+            if not lines and not a.driver.stopping:
+                return False                         # nothing to stop (`stopping` with none written: a turn stopped
+            #                                          once it can be -- codex's, its id not known yet)
+            try:
+                a.write(lines)
+            except (OSError, ValueError):
+                return False
+            a.stopped_at = time.time()
+            a.log.write(f"--- {sessions.timestamp()} interrupted from the page\n")
+            self._changed(self._now("group"))
+            return True
 
     # -- taken back after a restart (the supervisor held its process meanwhile: drivers/held.py)
 
@@ -907,6 +1038,10 @@ class Runner:
             a = HeadlessAgent(held.HeldProc(listing.name, listing.pid, listing.read), log)
             a.since = listing.since or time.time()
             a.busy = s is not None and s.status == RunPhase.RUNNING
+            if listing.headless != "turn" and s is not None:      # its protocol read on where it was: no opening again
+                a.driver = _rules(s.harness).headless_driver(self.registry._own(s), True, s.model, s.permission_mode,
+                                                             s.cwd)
+                a.driver.taken_back(self.registry._own(s), a.busy)
             self.agent = a
             follow = self._follow_turn if listing.headless == "turn" else self._follow_session
             a.reader = threading.Thread(target=follow, args=(a,), name="ag-headless", daemon=True)

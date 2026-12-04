@@ -192,9 +192,10 @@ class Sessions:
             return Listed(s, NOTHING_RUNNING)
         a, t = runner.agent, runner.terminal
         return Listed(s, Running(
-            queued=list(a.queue) if a else [], terminal=t is not None,
+            queued=[text for _, text, steered in a.given if steered] + list(a.queue) if a else [],
+            terminal=t is not None,
             answer=runner.answered, typed=t.typed if t else None,
-            stopped_at=(t.stopped or None) if t else None, shown=t.shown if t else None,
+            stopped_at=(t.stopped or None) if t else a.stopped_at if a else None, shown=t.shown if t else None,
             box=t.box() if t is not None and t.stopped else None,
             fullscreen=bool(t and t.fullscreen), pid=t.pid if t else a.pid if a else None,
             since=t.since if t else a.since if a else None,
@@ -389,6 +390,8 @@ class Sessions:
         if runner is None:
             raise SessionError("the session has no terminal open")
         if data in STOP_KEYS:
+            if runner.terminal is None and runner.interrupt():     # its agent run headless: its driver stops the turn
+                return
             runner.type(data)
             return
         runner.call(runner.type, data)

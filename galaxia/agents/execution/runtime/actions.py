@@ -17,7 +17,9 @@ harness then did can be checked against what the reader did:
 
 and, of what the harness asked, what its own record or calls would say once they could: a permission answered here
 whose dialog the terminal then showed closed -- the tool it allowed may run long before its next call says so --
-as `ask_settled` (call, how "answered", by "platform"; harness_kit's Facts), the same event its hook records then.
+as `ask_settled` (call, how "answered", by "platform"; harness_kit's Facts), the same event its hook records then; and,
+an agent run headless, what its driver says it asks that neither its record nor a hook records (codex's approvals):
+`asked`, and `ask_settled` once answered or no longer asked (how "dropped").
 
 Each has an id of its own, made when the action is taken, and its time (`at`). Each is put in in the background, in
 the order taken (the writer's): the action is never held up for it, and a failure is a line in the platform's log,
@@ -45,6 +47,7 @@ from galaxia.agents.model.agent import Answered, GroupId
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = event_types.CHAT_SENT, event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT
 DELIVERED, CHAT_SENDING = event_types.DELIVERED, event_types.CHAT_SENDING
 ASK_SETTLED = event_types.ASK_SETTLED     # a harness's fact (Facts), kept here for a permission answered here
+ASKED = event_types.ASKED                 # a harness's fact, kept here for what a headless agent asks unrecorded
 ACTIONS = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT, DELIVERED)
 QUIET_SECONDS = 2.0             # keys typed after this long with none: another terminal_input
 ENABLED = False                 # whether the actions are kept: by an agent service that follows ag (`keep`)
@@ -166,10 +169,17 @@ def answer_given(group: GroupId, channel: str, sent: Answered) -> None:
     record(group, channel, [new_event(ANSWER_GIVEN, call=sent.call, summary=sent.summary, expect=sent.expect)])
 
 
-def ask_settled(group: Optional[GroupId], channel: str, call: Optional[str], summary: Optional[str] = None) -> None:
-    """A permission (`call`, its ask's key) answered here, its dialog seen closed: no longer asked."""
-    record(group, channel, [new_event(ASK_SETTLED, call=call, how="answered", result=None, by="platform",
+def ask_settled(group: Optional[GroupId], channel: str, call: Optional[str], summary: Optional[str] = None,
+                how: str = "answered") -> None:
+    """A permission (`call`, its ask's key) answered here, its dialog seen closed -- or, a headless agent's, answered,
+    or no longer asked (`how` "dropped") -- no longer asked."""
+    record(group, channel, [new_event(ASK_SETTLED, call=call, how=how, result=None, by="platform",
                                    summary=summary)])
+
+
+def asked(group: Optional[GroupId], channel: str, data: Dict[str, Any]) -> None:
+    """What a headless agent asks that nothing else records (its driver's Ask's `asked`): {call (its key), kind, ...}."""
+    record(group, channel, [new_event(ASKED, **data)])
 
 
 def terminal_input(group: Optional[GroupId], channel: str, now: Optional[float] = None) -> None:

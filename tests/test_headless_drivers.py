@@ -14,7 +14,8 @@ from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.execution.harnesses import contract  # noqa: E402
 from galaxia.agents.execution.harnesses import driver as drive  # noqa: E402
 from galaxia.agents.execution.harnesses.base import AnswerError  # noqa: E402
-from galaxia.agents.execution.harnesses.claude.driver import DENIED, DRIVER_ARGS, driven_args  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.driver import DENIED  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.launcher import DRIVER_ARGS  # noqa: E402
 from galaxia.agents.execution.harnesses.codex.driver import app_server_args  # noqa: E402
 from galaxia.agents.execution.harnesses.codex.terminal import IMPLEMENT  # noqa: E402
 
@@ -51,8 +52,8 @@ class StreamDriverTest(unittest.TestCase):
         return f[drive.ASK]
 
     def test_its_options_ask_over_stdio_and_echo_each_message_taken_in(self):
-        args = driven_args(harnesses.get("claude").headless_args("s1", permission_mode="auto"))
-        self.assertEqual(args[:1 + len(DRIVER_ARGS)], ["-p", *DRIVER_ARGS])
+        args = harnesses.get("claude").headless_args("s1", permission_mode="auto")
+        self.assertEqual(args[6:6 + len(DRIVER_ARGS)], DRIVER_ARGS)                 # after -p and stream-json
         self.assertEqual(args[args.index("--permission-prompt-tool") + 1], "stdio")
         self.assertNotIn("--permission-prompts", args)                  # its headless runs' "none": replaced
         self.assertEqual(lines(self.d.opening()), [{"type": "control_request", "request_id": "g-1",
@@ -73,6 +74,13 @@ class StreamDriverTest(unittest.TestCase):
         self.d.read({"type": "system", "subtype": "init"})
         self.assertEqual(self.d.read({"type": "result", "subtype": "error_max_turns", "is_error": True, "result": "x"}),
                          [{drive.ENDED: True, "stopped": False, "error": "x"}])
+
+    def test_a_message_taken_in_with_no_turn_under_way_begins_one(self):
+        self.d.message("one", 1)
+        self.assertEqual(self.d.read({"type": "user", "isReplay": True, "message": {"content": "one"}}),
+                         [{drive.TOOK: 1}, {drive.BEGAN: True}])
+        self.assertEqual(self.d.read({"type": "system", "subtype": "init"}), [])         # the same turn
+        self.assertEqual(lines(self.d.interrupt())[0]["request"], {"subtype": "interrupt"})
 
     def test_an_interrupt_stops_the_turn_and_its_end_says_so(self):
         self.assertEqual(self.d.interrupt(), [])                                         # nothing runs
@@ -98,7 +106,7 @@ class StreamDriverTest(unittest.TestCase):
         self.d.message("Hlleo", 2)
         self.d.message("again", 3)
         self.assertEqual(self.d.read({"type": "user", "isReplay": True, "message": {"content": "again"}}),
-                         [{drive.TOOK: 3}])
+                         [{drive.TOOK: 3}, {drive.BEGAN: True}])                 # (no turn under way: one begun)
         self.assertEqual(self.d.read({"type": "user", "isReplay": True, "message": {"content": [
             {"type": "text", "text": "Hlleo"}]}}), [{drive.TOOK: 2}])
 
@@ -328,6 +336,40 @@ class AppServerDriverTest(unittest.TestCase):
         self.assertIsNone(harnesses.get("claude").answer_message({"kind": "plan"}, {"plan": "auto"}))
         with self.assertRaises(AnswerError):
             h.answer_message({"kind": "plan"}, {"plan": "auto"})
+
+
+class EscKeptTest(unittest.TestCase):
+    """Claude Code run with no terminal keeps a message Esc stopped before its answer and sends it again with its next
+    call (its terminal takes it back into its box): what its hook withdraws on a hang-up is withdrawn for its terminal's
+    runs alone, told apart by their User-Agent (2.1.336's, as captured)."""
+
+    HEADLESS = "claude-cli/2.1.336 (external, sdk-cli)"
+    TERMINAL = "claude-cli/2.1.336 (external, cli)"
+
+    def test_a_run_with_no_terminal_keeps_it(self):
+        from galaxia.agents.execution.harnesses.claude.hook import keeps_on_esc
+        self.assertTrue(keeps_on_esc({"User-Agent": self.HEADLESS}))
+        self.assertFalse(keeps_on_esc({"user-agent": self.TERMINAL}))
+        self.assertFalse(keeps_on_esc({}))
+
+    def test_its_hook_withdraws_for_its_terminal_alone(self):
+        import asyncio
+        import unittest.mock
+        from galaxia.agents.execution.harnesses.claude import hook as claude_hook
+        from galaxia.agents.execution.model_calls.hook import ProxyHook
+        from galaxia.agents.execution.model_calls.turn import HUNG_UP
+        h = claude_hook.ClaudeHook.__new__(claude_hook.ClaudeHook)
+        h.harness_ended = unittest.mock.AsyncMock(return_value=False)
+        h.log, h.context = (lambda *_: None), None
+        for agent, withdraws in ((self.HEADLESS, False), (self.TERMINAL, True)):
+            with self.subTest(agent), \
+                    unittest.mock.patch.object(claude_hook, "report_withdrawn",
+                                               unittest.mock.AsyncMock(return_value=True)) as withdrew, \
+                    unittest.mock.patch.object(ProxyHook, "failed", unittest.mock.AsyncMock()) as told:
+                request = unittest.mock.Mock(headers={"User-Agent": agent}, state={})
+                asyncio.run(h.failed(request, HUNG_UP, "hung up"))
+                self.assertEqual(withdrew.await_count, 1 if withdraws else 0)
+                self.assertEqual(told.await_args.args[-1], withdraws)        # the hang-up says whether it withdrew
 
 
 class RecordedRunTest(unittest.TestCase):

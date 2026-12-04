@@ -35,8 +35,9 @@ from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed  # noqa: E402
 
-# A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; answers each
-# after $FAKE_AG_DELAY seconds with a result line; exits when its stdin closes. `new G` makes G's
+# A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; headless, speaks Claude Code's
+# stream-json control protocol as its driver drives it (the stub's `claude_driven`: each message answered after
+# $FAKE_AG_DELAY seconds, a turn stopped by an interrupt, "[ask]" asking first); exits when its stdin closes. `new G` makes G's
 # config in $GALAXIA_HOME, as ag's does. In a terminal, resized, it clears its screen and says its size, as a
 # full screen draws all of it again; under all it prints, its harness's message box, empty, the cursor in it (as
 # harness_kit's `box` reads Claude Code's and codex's).
@@ -71,13 +72,20 @@ FAKE_AG = textwrap.dedent("""
                 sys.exit(0)
             log.write(json.dumps({"typed": got.decode()}) + "\\n"); log.flush()
             os.write(1, b"[got " + got.replace(b"\\x1b", b"ESC") + b"]\\r\\n" + box)
-    for line in sys.stdin:
-        message = json.loads(line)["message"]["content"]
-        log.write(json.dumps({"message": message}) + "\\n"); log.flush()
-        time.sleep(float(os.environ.get("FAKE_AG_DELAY", "0")))
-        print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}), flush=True)
-        print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "ok"}), flush=True)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("stand_in", os.environ["FAKE_AG_STAND_IN"])
+    stand_in = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stand_in)
+    def said(**what):
+        log.write(json.dumps(what) + "\\n"); log.flush()
+    stand_in.claude_driven(sys.stdin, sys.stdout, said, float(os.environ.get("FAKE_AG_DELAY", "0")),
+                           "--replay-user-messages" in sys.argv)
 """)
+
+
+#: The stub's stand-in, whose Claude Code protocol the fake speaks headless.
+STAND_IN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "galaxia", "agents", "execution",
+                        "harnesses", "stub", "stand_in.py")
 
 
 def stored():
@@ -97,7 +105,8 @@ class SessionsBase(unittest.TestCase):
         self.log = os.path.join(self.tmp.name, "fake.log")
         self.claude = os.path.join(self.tmp.name, "claude")       # Claude Code's own folder: its records (none, unless put)
         self.env = unittest.mock.patch.dict(os.environ, {"GALAXIA_STUB_HARNESS": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
-                                                         "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": self.claude})
+                                                         "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": self.claude,
+                                                         "FAKE_AG_STAND_IN": STAND_IN})
         self.env.start()
         self.holds = []                           # each `hold` the runtime asks (the context code's, in its process)
 
@@ -222,8 +231,9 @@ class AgentTest(SessionsBase):
         run, said = self.logged()
         self.assertEqual(run["argv"][:3], ["--group", "g", "claude"])
         for flag, value in (("--session-id", sid), ("--permission-mode", "acceptEdits"), ("--input-format", "stream-json"),
-                            ("--output-format", "stream-json"), ("--permission-prompts", "none")):
+                            ("--output-format", "stream-json"), ("--permission-prompt-tool", "stdio")):
             self.assertEqual(run["argv"][run["argv"].index(flag) + 1], value)
+        self.assertIn("--replay-user-messages", run["argv"])                  # driven: each message echoed once taken
         self.assertNotIn("--resume", run["argv"])
         self.assertEqual(os.path.realpath(run["cwd"]), os.path.realpath(self.work))
         self.assertEqual(said, {"message": "hello"})
@@ -329,6 +339,69 @@ class AgentTest(SessionsBase):
         self.assertEqual(len([x for x in got if "argv" in x]), 1)            # one process
         self.assertEqual([x["message"] for x in got if "message" in x], ["one", "two"])
         self.assertEqual(self.session(sid)["queued"], [])
+
+    def test_a_message_mid_turn_is_given_at_once_and_waits_until_its_harness_takes_it_in(self):
+        """Claude Code's driver steers: a message sent as a turn runs is written to it at once (its harness takes it in
+        at its next step), and listed as waiting until it has."""
+        os.environ["FAKE_AG_DELAY"] = "0.6"
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "one")
+        self.until(lambda: self.agent(sid) is not None and self.agent(sid).busy)
+        self.s.send(sid, "two")
+        self.until(lambda: os.path.exists(self.log)
+                   and [x.get("message") for x in self.logged() if "message" in x] == ["one", "two"])
+        self.until(lambda: self.session(sid)["queued"] == [] and self.session(sid)["turns"] == 2)
+        self.assertEqual(self.agent(sid).queue, [])                        # given, not held for the turn's end
+
+    def test_esc_stops_the_turn_and_the_agent_goes_on(self):
+        """A key that stops a turn, with no terminal: its driver's interrupt -- the turn ended, the process running,
+        the next message taken."""
+        os.environ["FAKE_AG_DELAY"] = "30"
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "a long one")
+        self.until(lambda: self.agent(sid) is not None and self.agent(sid).busy)
+        pid = self.agent(sid).pid
+        self.s.type(sid, "\x1b")
+        self.until(lambda: self.session(sid)["turns"] == 1 and self.session(sid)["status"] == "idle")
+        self.assertEqual((self.agent(sid).pid, self.agent(sid).running()), (pid, True))
+        self.assertIsNotNone(self.s.listed(sid).now.stopped_at)
+        self.s.send(sid, "next")                                          # the same process takes it
+        self.until(lambda: [x.get("message") for x in self.logged() if "message" in x] == ["a long one", "next"])
+        self.s.type(sid, "\x1b")
+        self.until(lambda: self.session(sid)["turns"] == 2)
+        self.assertEqual(len([x for x in self.logged() if "argv" in x]), 1)
+        with self.assertRaises(sessions.SessionError):                    # no turn, no terminal: nothing to stop
+            self.s.type(sid, "\x1b")
+
+    def test_what_it_asks_is_held_until_its_turn_ends(self):
+        os.environ["FAKE_AG_DELAY"] = "0"
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "do it [ask]")
+        self.until(lambda: self.agent(sid) is not None and self.agent(sid).asks)
+        [ask] = self.agent(sid).asks.values()
+        self.assertEqual((ask.kind, ask.tool, ask.input), ("permission", "Bash", {"command": "echo asked"}))
+        self.s.type(sid, "\x1b")                                           # stopped: what it asked goes with the turn
+        self.until(lambda: self.session(sid)["turns"] == 1)
+        self.assertEqual(self.agent(sid).asks, {})
+
+    def test_what_it_asks_is_answered_through_its_driver(self):
+        """A permission a headless agent asks, as Chat answers it (the view's ask: its tool call's id): its driver
+        answers it, its turn goes on and ends; asked again, a choice that does not fit is refused."""
+        from galaxia.agents.model.ask import Asked, Choice
+        os.environ["FAKE_AG_DELAY"] = "0"
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "do it [ask]")
+        self.until(lambda: self.agent(sid) is not None and self.agent(sid).asks)
+        [ask] = self.agent(sid).asks.values()
+        view = Asked(id="hook-key", kind="permission", harness="claude", call=ask.call)
+        with self.assertRaises(ValueError):                               # AnswerError: neither allowed nor not
+            self.s.answer(sid, view, Choice({"pick": 1}))
+        sent = self.s.answer(sid, view, Choice({"allow": True}))
+        self.assertEqual(sent.call, "hook-key")
+        self.until(lambda: self.session(sid)["turns"] == 1 and self.session(sid)["status"] == "idle")
+        self.assertEqual(self.agent(sid).asks, {})
+        with self.assertRaises(sessions.SessionError):                    # asked nothing now
+            self.s.answer(sid, view, Choice({"allow": True}))
 
     def test_the_next_message_goes_on_the_same_process_which_stops_giving_way_first(self):
         sid = self.s.create("g", self.work, harness="claude").id

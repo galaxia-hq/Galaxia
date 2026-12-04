@@ -130,6 +130,7 @@ them again), what thinking cost, and the costs of ag's texts and of the preamble
 
 import asyncio
 import copy
+import re
 import sys
 import time
 from typing import Callable, Dict, List, Optional, Tuple, Union
@@ -152,6 +153,18 @@ from galaxia.agents.execution.model_calls.reach import Context
 from galaxia.agents.execution.model_calls.relay import Answer
 from galaxia.agents.execution.model_calls.turn import HUNG_UP, keep_stored, report_withdrawn
 from . import adaptor as back
+
+#: Its User-Agent from a run with no terminal (`-p`, as the runtime drives it headless; the Agent SDK's): "claude-cli/<v>
+#: (external, sdk-cli)" -- its terminal's says "cli" (2.1.336). Stopped before any of its answer, such a run keeps the
+#: user's message in its conversation, marked interrupted, and sends it again with its next call.
+HEADLESS_AGENT = re.compile(r"claude-cli/[\d.]+ \([^,)]*,\s*sdk-")
+
+
+def keeps_on_esc(headers) -> bool:
+    """Whether the run that made a call with `headers` keeps the user's message when it hangs up on the call before any
+    of its answer (HEADLESS_AGENT) -- its terminal's takes it back into its box instead (the harness's esc_takes_back)."""
+    agent = next((str(v) for k, v in (headers or {}).items() if str(k).lower() == "user-agent"), "")
+    return bool(HEADLESS_AGENT.search(agent))
 from .adaptor import ClaudeAdaptor
 from .adaptor import COUNTED, TAIL, Continuity
 
@@ -636,13 +649,18 @@ class ClaudeHook(ProxyHook):
         what it withdrew with it (the platform tells a message taken back from a turn stopped by the two together),
         and the hang-up says it withdrew (`withdrawn`). Not when Claude Code's process has ended (`harness_ended`): its
         terminal closed -- Claude Code drops its calls only once its process is gone -- and its record keeps the
-        message, which a resumed session shows and sends with its next call."""
+        message, which a resumed session shows and sends with its next call. Nor for a run with no terminal (headless:
+        `keeps_on_esc`), which keeps the message, marked interrupted, and sends it again with its next call."""
         if status == HUNG_UP:
+            kept = (getattr(request, "state", None) or {}).get(self.ANSWERED)
             if await self.harness_ended(request):
                 withdrawn = False
-                kept = (getattr(request, "state", None) or {}).get(self.ANSWERED)
                 if kept is not None:
                     self.log(kept[0], f"[{kept[1]}] hung up as its process ended: what the call stored kept")
+            elif keeps_on_esc(getattr(request, "headers", None)):
+                withdrawn = False
+                if kept is not None:
+                    self.log(kept[0], f"[{kept[1]}] hung up on, run headless: what the call stored kept, as it keeps it")
             else:
                 withdrawn = await report_withdrawn(self.context, request)
         await super().failed(request, status, error, withdrawn)

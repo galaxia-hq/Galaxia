@@ -9947,6 +9947,33 @@ Found, for part 2:
   again with its next call (its terminal takes it back): what the call path withdraws on a hang-up must tell the two
   apart (the branch's `takes_back`, by its User-Agent's `sdk-`).
 
+##### As built (part 2: the runtime drives Claude Code)
+
+- **The launch**: Claude Code's `headless_args` are its driver's (claude/launcher.py's DRIVER_ARGS:
+  `--replay-user-messages`, `--permission-prompt-tool stdio`; no `--permission-prompts none`). Codex is still a
+  `codex exec` a turn until its own piece.
+- **The runtime** (runner.py): a session's process ("session") is made with its harness's `headless_driver` -- its
+  opening written -- and each line it prints read by it (`_read`): a reply its protocol needs written; a message taken
+  in or dropped; a turn's begin (one the harness begins by itself too: the wake of a background command's end) and end,
+  the next waiting message then given; what it asks, until answered or no longer asked. A driver that steers is given a
+  message at once, mid-turn, and the session lists it as waiting (`queued`) until its harness has taken it in; one
+  given to an idle agent opens its turn and is not listed. Esc (the registry's `type` of a stop key, the platform's
+  `agents.interrupt`) with no terminal is the driver's `interrupt`: the turn stopped, the process kept. An answer
+  (`answer`) with no terminal goes to the driver's own ask the view's is (by the tool call it is about, else the one of
+  its kind it asks); what neither the harness's record nor a hook records (codex's approvals) the runtime records itself
+  (`asked`, `ask_settled`; key `headless:<its id>`). Taken back after the agent service restarted, a driver reads on
+  where it was (`taken_back`: no opening).
+- **Esc kept**: Claude Code's hook withdraws what a call stored, on a hang-up before any answer, only for its
+  terminal's runs (claude/hook.py's `keeps_on_esc`: a User-Agent with `sdk-`, 2.1.336's checked: `claude-cli/2.1.336
+  (external, sdk-cli)`).
+- **Chat**: answers a question, a plan or a permission, and sends Esc, for a session the platform runs headless (its
+  process, no terminal: `pid`) as it does for its terminal (asking/ask.ts's `askWhere`, esc.ts's `canInterrupt`; the
+  platform's `agents.interrupt`).
+- **The stub** speaks Claude Code's driven protocol (stand_in.py's `claude_driven`: an interrupt stops one turn, the
+  one under way or the next to begin; "[ask]" asks a permission first), and the runtime tests' fake runs it.
+- **The wake** (step 23's, platform side: `send` to an idle agent, `agent_now` for its state) needs nothing more: a
+  message to an idle headless agent opens its turn through its driver.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

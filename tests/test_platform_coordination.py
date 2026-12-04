@@ -58,8 +58,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FAKE = FAKE_AG.replace('"claudecode": os.environ.get("CLAUDECODE")}',
                        '"claudecode": os.environ.get("CLAUDECODE"), "actor": os.environ.get("GALAXIA_AGENT"), '
                        '"platform": os.environ.get("GALAXIA_PLATFORM"), "pid": os.getpid()}')
-assert '{"message": message}' in FAKE
-FAKE = FAKE.replace('{"message": message}', '{"message": message, "pid": os.getpid()}')
+assert "json.dumps(what)" in FAKE                    # what the fake's headless protocol says it was sent
+FAKE = FAKE.replace("json.dumps(what)", 'json.dumps({**what, "pid": os.getpid()})')
 
 
 class EnvelopeTest(unittest.TestCase):

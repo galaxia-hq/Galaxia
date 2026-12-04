@@ -9,15 +9,17 @@ $GALAXIA_STUB_LOG, if set, then each message or what is typed -- and behaves as 
                     rules above and below, codex's and agy's prompt), so a message is typed into it as into the
                     harness's; what is typed is echoed under it ("[got ...]"), the box drawn again; resized, it clears
                     its screen and says its size. Ctrl-D, or its terminal closed, ends it
-    headless        each line on its input a message (Claude Code's stream-json, or codex exec's text), answered after
-                    $GALAXIA_STUB_DELAY seconds (none by default) as its harness ends a turn: Claude Code's assistant
-                    and result lines; codex's thread.started, its answer, turn.completed. It ends with its input
+    headless        Claude Code's stream-json control protocol, as its driver speaks it (`claude_driven`); codex exec's
+                    text, a turn: its thread.started, its answer, turn.completed. A message is answered after
+                    $GALAXIA_STUB_DELAY seconds (none by default). It ends with its input
 
 Standard library only, on any Python: it is run as a script."""
 
 import json
 import os
+import queue
 import sys
+import threading
 import time
 import uuid
 
@@ -54,16 +56,83 @@ def main(argv):
                       {"type": "turn.completed", "usage": {}}):
             print(json.dumps(event), flush=True)
         return 0
-    for line in sys.stdin:
-        try:
-            message = json.loads(line)["message"]["content"]
-        except (ValueError, KeyError, TypeError):
-            message = line.rstrip("\n")
-        say(message=message)
-        time.sleep(delay)
-        print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}), flush=True)
-        print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "ok"}), flush=True)
+    claude_driven(sys.stdin, sys.stdout, say, delay, "--replay-user-messages" in args)
     return 0
+
+
+def claude_driven(stdin, stdout, say, delay=0.0, replay=True):
+    """Claude Code's stream-json control protocol, as its headless runs speak it driven (harnesses/claude/driver.py),
+    enough for the platform: `initialize` answered; each `user` line a message -- said (`say(message=...)`), echoed
+    (`replay`: --replay-user-messages), and run as a turn of its own in the order given: `system` `init`, then `delay`
+    seconds later its answer (`assistant`) and its `result`. An `interrupt` ends the turn under way at once (its
+    `result` an error_during_execution) -- one given before its turn began, too. A message with "[ask]" in it asks first, as its terminal would, to run a
+    command (`can_use_tool`, Bash), and goes on once answered. Its input closed, the turns given finish, then it ends."""
+    lock = threading.Lock()
+    work = queue.Queue()
+    stop = threading.Event()
+    pending = [0]                          # the messages given whose turns have not ended
+    answered = {}                          # its can_use_tool requests' ids -> an Event set once answered
+
+    def out(obj):
+        with lock:
+            stdout.write(json.dumps(obj) + "\n")
+            stdout.flush()
+
+    def turns():
+        while True:
+            message = work.get()
+            if message is None:
+                return
+            out({"type": "system", "subtype": "init", "session_id": "stub"})
+            if "[ask]" in message:
+                rid = str(uuid.uuid4())
+                answered[rid] = threading.Event()
+                out({"type": "control_request", "request_id": rid, "request": {
+                    "subtype": "can_use_tool", "tool_name": "Bash", "input": {"command": "echo asked"},
+                    "tool_use_id": "toolu_" + rid[:8], "description": "Run echo asked"}})
+                while not (answered[rid].wait(0.05) or stop.is_set()):
+                    pass
+            if stop.wait(delay):
+                out({"type": "result", "subtype": "error_during_execution", "is_error": True})
+            else:
+                out({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}})
+                out({"type": "result", "subtype": "success", "is_error": False, "result": "ok"})
+            with lock:                     # an interrupt stops one turn: the one under way, or the next to begin
+                pending[0] -= 1
+                stop.clear()
+
+    worker = threading.Thread(target=turns, daemon=True)
+    worker.start()
+    for line in stdin:
+        try:
+            got = json.loads(line)
+        except ValueError:
+            got = {"type": "user", "message": {"content": line.rstrip("\n")}}
+        kind = got.get("type") if isinstance(got, dict) else None
+        if kind == "control_request":
+            r = got.get("request") or {}
+            response = {"still_queued": []} if r.get("subtype") == "interrupt" else {}
+            with lock:
+                if r.get("subtype") == "interrupt" and pending[0]:
+                    stop.set()
+            out({"type": "control_response", "response": {"subtype": "success", "request_id": got.get("request_id"),
+                                                          "response": response}})
+        elif kind == "control_response":
+            rid = (got.get("response") or {}).get("request_id")
+            if rid in answered:
+                answered[rid].set()
+        elif kind == "user":
+            content = (got.get("message") or {}).get("content")
+            message = content if isinstance(content, str) else "".join(
+                b.get("text") or "" for b in content or [] if isinstance(b, dict))
+            say(message=message)
+            with lock:
+                pending[0] += 1
+            if replay:
+                out({**got, "isReplay": True})
+            work.put(message)
+    work.put(None)
+    worker.join()
 
 
 def terminal(harness, say):

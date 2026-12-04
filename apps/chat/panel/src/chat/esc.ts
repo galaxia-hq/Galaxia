@@ -13,7 +13,8 @@ import type { Actor } from "./types";
 /** "Interrupting…" shown at most this long, if the turn goes on. */
 export const INTERRUPTING_MS = 10000;
 
-/** Whether an Esc would interrupt the actor: its session's terminal the platform's, not starting, and the actor at work
+/** Whether an Esc would interrupt the actor: its session's terminal the platform's (or its process, run headless: its
+ * driver stops the turn), not starting, and the actor at work
  * or asking -- or its view says so (a turn opening, at work), or a message sent from here into its terminal is pending:
  * its turn under way before the platform has heard of it (the key waits for the message's Enter: sessions.py's `type`)
  * -- not into a terminal the message opened, which may ask first whether to trust the folder, where Esc is "No". Not a
@@ -23,7 +24,7 @@ export function canInterrupt(actor: string, info: Actor | null | undefined): boo
   return (
     !!info &&
     !!s &&
-    !!s.terminal &&
+    (!!s.terminal || s.pid != null) &&
     s.status !== "starting" &&
     (["running", "asking"].includes(info.status ?? "") || viewAtWork(actor) || chatOf(actor).sends.some((m) => m.ran))
   );

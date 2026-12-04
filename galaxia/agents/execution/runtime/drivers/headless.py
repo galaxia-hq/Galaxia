@@ -1,11 +1,12 @@
-"""An agent run headless (the runtime's headless driver), as its harness runs that way (harness_kit's `headless`):
-`ag --gatherer G claude -p --input-format stream-json --output-format stream-json ...`, one process for the session,
-each message a line on its stdin and each turn ending with an event on its stdout ("session"); or a process per turn,
-`codex exec --json`, the message on its stdin, ending with the turn ("turn"). Its stderr, and every line it printed, go
-to its log (sessions.py's `log_path`).
+"""An agent run headless (the runtime's headless driver), as its harness runs that way (its `headless`): one process
+for the session ("session"), driven through its harness's own protocol -- its `headless_driver`
+(harnesses/driver.py: Claude Code's stream-json control, codex's app server) says what to write to it (`write`) and
+what each line it prints means (`lines`); or a process per turn, the message on its stdin, ending with the turn
+("turn"). Its stderr, and every line it printed, go to its log (sessions.py's `log_path`).
 
-    HeadlessAgent    one session's running process, and what waits for it: started (`start`), given a message (`give`,
-                     `give_last`), read for its events as its harness reads them (`events`), and ended
+    HeadlessAgent    one session's running process, and what waits for it: started (`start`), written to (`write`; a
+                     process per turn's message, `give_last`), read (`lines`; as its harness reads a turn's, `events`),
+                     and ended
     Process          what it uses of its process: subprocess.Popen's, with pipes (`start`), or the supervisor's
                      (drivers/held.py's HeldProc) -- one Protocol for both
 
@@ -16,9 +17,12 @@ import json
 import subprocess
 import threading
 import time
-from typing import IO, Any, Dict, Iterator, List, Optional, Protocol, cast
+from typing import IO, TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Protocol, Tuple, cast
 
 from galaxia.utils.processes import end_group
+
+if TYPE_CHECKING:
+    from galaxia.agents.execution.harnesses.driver import Ask, Driver
 
 
 class Input(Protocol):
@@ -97,8 +101,14 @@ class HeadlessAgent:
         self.taken = False              # another process took the session over: it is being stopped
         self.ended = False              # the page ended it (`stop`), whatever it was doing
         self.kept = False               # put away: its end is kept, and a message meanwhile waits for the next
-        self.queue: List[str] = []      # messages waiting for the turn to end
+        self.queue: List[str] = []      # messages waiting for the turn to end (or, a driver that steers, to be given)
         self.reader: Optional[threading.Thread] = None
+        self.driver: Optional["Driver"] = None     # its harness's protocol, a session's process ("session")
+        self.given: List[Tuple[int, str, bool]] = []   # (key, text, steered): the messages written to it, not taken
+        #                                                in yet -- `steered`, written into a turn under way: it waits
+        self.asks: Dict[str, "Ask"] = {}           # what it waits on an answer to, by the driver's id for it
+        self.keys = 0                              # the messages given so far: each one's key
+        self.stopped_at: Optional[float] = None    # when a key that stops a turn last interrupted it
 
     @classmethod
     def start(cls, argv: List[str], cwd: str, env: Dict[str, str], log: Any,
@@ -121,6 +131,25 @@ class HeadlessAgent:
         """A message, as its harness takes one (`headless_message`), on its stdin. OSError or ValueError: it is gone."""
         self.proc.stdin.write(line)
         self.proc.stdin.flush()
+
+    def write(self, lines: List[str]) -> None:
+        """What its driver says to write, on its stdin, in order. OSError or ValueError: it is gone."""
+        for line in lines:
+            self.proc.stdin.write(line)
+        if lines:
+            self.proc.stdin.flush()
+
+    def lines(self) -> Iterator[Dict[str, Any]]:
+        """What it prints, until it exits: each line logged, and each that is a JSON object yielded, for its driver to
+        read. Its reader's."""
+        for line in self.proc.stdout:
+            self.log.write(line)
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict):
+                yield cast(Dict[str, Any], event)
 
     def give_last(self, line: str) -> None:
         """A turn's one message on its stdin, which is then closed (a process per turn)."""

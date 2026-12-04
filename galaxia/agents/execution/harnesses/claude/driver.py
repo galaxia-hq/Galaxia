@@ -1,10 +1,9 @@
 """Claude Code run headless through its stream-json control protocol (driver.py's Driver; DESIGN.md, "Headless
 drivers"): `-p` with stream-json in and out, each message it takes in echoed back (`--replay-user-messages`), and what
-it would ask in its terminal asked over stdio (`--permission-prompt-tool stdio`) -- driven as the Agent SDK drives it.
+it would ask in its terminal asked over stdio (`--permission-prompt-tool stdio`) -- the launcher's `headless_args`,
+DRIVER_ARGS -- driven as the Agent SDK drives it.
 
     StreamDriver    one process's protocol: messages, its echoes, a turn's start and end, interrupts, what it asks
-    DRIVER_ARGS     the options it needs on top of its headless ones (the launcher's `headless_args` takes them once
-                    the runtime drives it: until then its headless runs ask nothing, as before)
     PLAN_MODES      a plan approved "auto" or "manual": the permission mode it then switches to
     DENIED          a permission refused with no reason given, as the model is told
 
@@ -32,9 +31,6 @@ from .. import driver as drive
 from ..base import AnswerError, one_line
 from .transcript import PLAN_CHARS, ask_of, tool_call
 
-DRIVER_ARGS = ["--replay-user-messages", "--permission-prompt-tool", "stdio"]
-#: The option of its headless runs before it is driven, which its driver's replace: no prompts, none answered.
-NO_PROMPTS = ["--permission-prompts", "none"]
 #: A plan approved headless with "auto" or "manual" (its terminal's choices 1 and 2): the permission mode it then
 #: switches to, by its control request `set_permission_mode`.
 PLAN_MODES = {"auto": "auto", "manual": "default"}
@@ -67,6 +63,9 @@ class StreamDriver(drive.Driver):
 
     def opening(self) -> List[str]:
         return [self._request({"subtype": "initialize"})]
+
+    def taken_back(self, session: str, busy: bool) -> None:
+        self.turn = busy
 
     def message(self, text: str, key: Any) -> List[str]:
         self.waiting.append((key, text))
@@ -144,6 +143,9 @@ class StreamDriver(drive.Driver):
                 key, _ = self.waiting.pop(i)
                 self.cut.discard(key)
                 out.append({drive.TOOK: key})
+                if not self.turn:                 # taken in with no turn under way: its turn has begun (its `init`
+                    self.turn = True              # may come after the echo)
+                    out.append({drive.BEGAN: True})
         elif kind == "system" and event.get("subtype") == "init":
             if not self.turn:
                 self.turn = True
@@ -181,12 +183,3 @@ class StreamDriver(drive.Driver):
             if got.get("subtype") == "error":
                 out.append({drive.FAILED: str(got.get("error") or "a control request failed")[:2000]})
         return out
-
-
-def driven_args(args: List[str]) -> List[str]:
-    """Its headless options (`headless_args`) as its driver needs them: NO_PROMPTS out, DRIVER_ARGS in."""
-    out = list(args)
-    if NO_PROMPTS[0] in out:
-        i = out.index(NO_PROMPTS[0])
-        del out[i:i + len(NO_PROMPTS)]
-    return [*out[:1], *DRIVER_ARGS, *out[1:]] if out[:1] == ["-p"] else [*DRIVER_ARGS, *out]

@@ -299,14 +299,14 @@ export class Calls {
    * `type`) -- Esc is the key that stops a turn in every harness's screen, held by the terminal while the platform's
    * own keys go in (a message pasted) -- and only while it works or asks, or a message sent to it opens its turn:
    * never while it starts (Esc would answer its harness's first menu: "No" to trusting its folder) or is idle (Claude
-   * Code takes Esc twice for its rewind). Refused: no terminal of the platform's (an agent run headless has none to
-   * stop it in); nothing to stop. */
+   * Code takes Esc twice for its rewind). An agent the platform runs headless (its process, no terminal: `pid`) is
+   * stopped by its driver instead, the same call. Refused: no process of the platform's; nothing to stop. */
   private async interrupt(_c: CallContext, a: Row): Promise<null> {
     const channel = asText(a.channel);
     const row = (await this.agents.call("session", { agent: channel })) as Row | null;
     const sid = (row ?? {}).session_id;
-    if (!truthy(sid) || !truthy((row as Row).terminal))
-      throw new AppError(`${channel}: no terminal of the platform's to stop its turn in`, 404);
+    if (!truthy(sid) || !(truthy((row as Row).terminal) || truthy((row as Row).pid)))
+      throw new AppError(`${channel}: no process of the platform's to stop its turn in`, 404);
     if ((row as Row).status === "starting")
       throw new AppError(`${channel} is starting: Esc would answer its harness's menu, not stop a turn`, 409, "busy");
     if (!(await this.atWork(channel, row as Row)))

@@ -87,6 +87,11 @@ class AppServerDriver(drive.Driver):
                                              "capabilities": {"experimentalApi": True}}),
                 drive.line({"method": "initialized"}), self._thread(self.resume)]
 
+    def taken_back(self, session: str, busy: bool) -> None:
+        """Its thread the session's (a turn under way unknown by its id: a message waits for its end)."""
+        self.thread = session
+        self.blocked = busy
+
     @staticmethod
     def _input(text: str) -> List[Dict[str, Any]]:
         return [{"type": "text", "text": text}]

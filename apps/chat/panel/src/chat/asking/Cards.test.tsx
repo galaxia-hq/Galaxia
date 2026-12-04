@@ -128,6 +128,16 @@ describe("a question", () => {
     expect(screen.getByRole("status").textContent).toBe("Answer it in the terminal that runs the session.");
   });
 
+  it("is answered here where the platform runs the agent headless: its process, no terminal", () => {
+    show(
+      asking(
+        { kind: "question", call: "q3", questions: [FRUIT] },
+        { session: sessionOf({ terminal: false, pid: 42 }) },
+      ),
+    );
+    expect(screen.queryAllByRole("radio").length).toBeGreaterThan(0);
+  });
+
   it("says an answer on its way, then lost once it has not come through for a while", () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
     vi.setSystemTime(AT * 1000 + 5000);
