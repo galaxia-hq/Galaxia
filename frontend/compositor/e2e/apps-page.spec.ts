@@ -56,7 +56,7 @@ const STANDUP: App = {
   open: {},
   data: { path: "~/.galaxia/apps/standup/data", bytes: 0, there: false },
 };
-// Galaxia's own executor (step 23): its details have the choice of a Local executor for every agent
+// Galaxia's own executor (step 23): every agent started has its own (step 25), so its details choose no executor
 const EXECUTOR: App = {
   name: "executor",
   label: "Executor",
@@ -68,7 +68,6 @@ const EXECUTOR: App = {
   commit: "",
   access: "task",
   instances: "per-folder",
-  every_agent: false,
   tools: [],
   tokens: 0,
   can: ["running processes of its own under its machine's supervisor"],
@@ -162,14 +161,9 @@ async function appsHome(page: Page) {
         ...a,
         ...("agent" in b ? { opens_with_agent: b.agent } : {}),
         ...("on_task" in b ? { on_task: b.on_task } : {}),
-        ...("every_agent" in b ? { every_agent: b.every_agent } : {}),
       });
       state.installed = state.installed.map((a) => (a.name === b.app ? now(a) : a));
-      return {
-        ...("agent" in b ? { agent: b.agent } : {}),
-        ...("on_task" in b ? { on_task: b.on_task } : {}),
-        ...("every_agent" in b ? { every_agent: b.every_agent } : {}),
-      };
+      return { ...("agent" in b ? { agent: b.agent } : {}), ...("on_task" in b ? { on_task: b.on_task } : {}) };
     }),
     "apps.uninstall": kept("apps.uninstall", (b) => {
       state.installed = state.installed.filter((a) => a.name !== b.name);
@@ -283,7 +277,7 @@ test("an app's details choose what + on an actor or a task does with it, beside 
   await expect(its.getByRole("button")).toHaveText(["At the agent's folder", "Not offered"]);
 });
 
-test("the executor's details give every agent a local executor, or not; kept at once, for agents started from now on", async ({
+test("the executor's details choose no executor for every agent: each agent is started with its own", async ({
   page,
 }) => {
   const state = await appsHome(page);
@@ -292,17 +286,8 @@ test("the executor's details give every agent a local executor, or not; kept at 
   await fromSettings(page);
   await appRow(page, "executor").click();
   const side = appsPage(page).locator(".ap-side");
-  const every = side.getByRole("group", { name: "Give every agent a local executor" });
-  await expect(every.getByRole("button")).toHaveText(["Local executor", "Its own tools"]);
-  await expect(every.getByRole("button", { name: "Its own tools" })).toHaveAttribute("aria-pressed", "true");
-  await expect(side.locator(".ap-every-agent .ap-opens-note")).toHaveText("Applies to agents started from now on.");
-  await every.getByRole("button", { name: "Local executor" }).click();
-  await expect
-    .poll(() => state.asked.filter(([p]) => p === "apps.choose"))
-    .toEqual([["apps.choose", { app: "executor", every_agent: true }]]);
-  await expect(every.getByRole("button", { name: "Local executor" })).toHaveAttribute("aria-pressed", "true");
-  await appRow(page, "browser").click(); // an app that is no executor: no such choice
-  await expect(side.getByRole("group", { name: "How Browser opens" })).toBeVisible();
+  await expect(side.getByText("runs agents' commands and file tools on its machine, in its folder")).toBeVisible();
+  await expect(side.getByRole("group", { name: "Give every agent a local executor" })).toHaveCount(0);
   await expect(side.locator(".ap-every-agent")).toHaveCount(0);
 });
 

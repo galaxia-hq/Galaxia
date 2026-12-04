@@ -67,9 +67,6 @@ export interface CatalogParts {
   failed(name: string): string | null;
   /** apps/: whether it opens with an agent of its own (the reader's choice, app_settings.json) */
   opensWithAgent(m: Manifest): boolean;
-  /** apps/: for an app with the [executor] role, whether every agent is given a Local executor (its `every_agent`
-   * choice, app_settings.json: step 23) */
-  everyAgent(m: Manifest): boolean;
   /** apps/: its [[settings]] as the Apps page shows them, each as declared with its value now */
   settingsOf(m: Manifest): Promise<Record<string, unknown>[]>;
   /** relationships/: what adding it to an actor or a task does now (app_policy's `of`) */

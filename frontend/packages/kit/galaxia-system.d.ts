@@ -241,11 +241,8 @@ export interface GalaxiaSystem {
     uninstall(name: string, options?: { data?: boolean }): Promise<JSONObject>;
     /** (step 23) app `app` placed on machine `machine` (one machines.list names): its folder copied to <its Galaxia folder there>/apps/<app>, Galaxia's SDK beside it (.galaxia/sdk), what was there before replaced -- so an instance opened there (apps.open's `machine`) runs its backend there, on that machine's Python 3 -> {app, machine, folder} (capability `manage_apps`) */
     place(app: string, machine: string): Promise<JSONObject>;
-    /** the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an app that can have one); `on_task`, what adding it to an actor or a task does ("join", "folder", "no": one it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is kept, the app told (settings_changed); `every_agent` (an app with the [executor] role's: the Local executor's), a Local executor for every agent -- the platform setting, off unless chosen -> {agent?, on_task?, settings?, every_agent?} (capability `manage_apps`) */
-    choose(
-      app: string,
-      options?: { agent?: boolean; on_task?: string; every_agent?: boolean; settings?: JSONObject },
-    ): Promise<JSONObject>;
+    /** the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an app that can have one); `on_task`, what adding it to an actor or a task does ("join", "folder", "no": one it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is kept, the app told (settings_changed) -> {agent?, on_task?, settings?} (capability `manage_apps`) */
+    choose(app: string, options?: { agent?: boolean; on_task?: string; settings?: JSONObject }): Promise<JSONObject>;
     /** the user's answer to an agent's request to install, update or uninstall an app (the home's app_requests): done as asked, or declined; the agent told -> the request, settled (capability `manage_apps`) */
     decide(id: string, approve: boolean): Promise<JSONObject>;
   };

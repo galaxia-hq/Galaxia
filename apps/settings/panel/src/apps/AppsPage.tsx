@@ -13,7 +13,6 @@ import { Choice, Setting } from "./Choice";
 import { kb, said, shipped, whoGets, windows } from "./said";
 import {
   busy,
-  chooseEveryAgent,
   chooseOnTask,
   chooseOpens,
   confirmUninstall,
@@ -382,24 +381,6 @@ function Details({ app: a }: { app: CatalogApp }) {
           ])}
           pick={(v) => void chooseOnTask(a, v)}
           note={ON_TASK[a.on_task][1] + (a.on_task === a.on_task_own ? " Its default." : "")}
-        />
-      ) : null}
-      {a.every_agent !== undefined ? (
-        <Choice
-          label="Every agent"
-          className=" ap-every-agent"
-          group="Give every agent a local executor"
-          value={!!a.every_agent}
-          options={[
-            [
-              true,
-              "Local executor",
-              "Each agent runs its commands and edits through its own executor, on this computer",
-            ],
-            [false, "Its own tools", "An agent uses its own tools unless its task has an executor"],
-          ]}
-          pick={(on) => void chooseEveryAgent(a, on)}
-          note="Applies to agents started from now on."
         />
       ) : null}
       {(a.settings || []).length ? (

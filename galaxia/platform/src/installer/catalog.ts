@@ -136,7 +136,6 @@ export class Catalog {
       on_task: this.parts.onTask(m),
       on_task_own: m.on_task,
       on_task_can: ON_TASK.filter((v) => this.parts.onTaskAllowed(m, v)),
-      ...(m.executor ? { every_agent: this.parts.everyAgent(m) } : {}), // (step 23: an executor's, the Apps page's switch)
       tools: m.tools.map((t) => toolName(m.name, t.name)),
       tokens: cost(m),
       can: capabilitiesAsked(m.capabilities),

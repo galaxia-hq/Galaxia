@@ -9662,7 +9662,7 @@ Chats (Chat's and the Monitor's backends) follow an open view's events and statu
 | 23.2 | The executor app; the reattach hello in both libraries | now |
 | 23.3 | The translations (Claude Code, Codex) and the relay's `/x/<agent>/` routes; the launch options (`--tools`, `CODEX_EXEC_SERVER_URL`) when an agent is given an executor | after 23.0 |
 | 23.4 | The platform (section 6) | after `relationships/` lands |
-| 23.5 | Local the default executor for every agent | when real use shows no loss; the user's word |
+| 23.5 | Local the default executor for every agent | done by step 25.2 instead: every agent started has an executor of its own (the `every_agent` setting gone) |
 | 23.6 | The Sandboxes app | built (As built (23.6), below); retired in 25.1 (Settings -> Machines, the machines service) |
 | 23.7 | Section 7: files and ports on other machines, instances on a machine, instruction files mirrored | after 23.6 |
 
@@ -9787,9 +9787,12 @@ The platform's side (section 6), in six commits:
   an executor (its Contributions' `executor`, the gateway's server and `executor_`) when its task has an executor
   window, or when the **setting "a Local executor for every agent"** is on: `every_agent` on the Local executor's line
   of app_settings.json (`{"executor": {"every_agent": true}}`), set by apps.choose's `every_agent`, **off** unless set
-  (23.5 makes it the default); with it on, agents/starts.ts opens a new agent's Local executor. Before turning it on:
-  in a permission mode other than bypass, Claude Code's stand-ins ask permission as any MCP tool does, and a user's
-  `Bash(...)` rules do not apply to them. `edits.check` is live_docs/'s, the rule /api/apps/guard applies.
+  (23.5 makes it the default); with it on, agents/starts.ts opens a new agent's Local executor. (Step 25.2 replaced
+  the setting: every agent started whose harness has a machine part gets an executor of its own as it starts --
+  `every_agent` is gone from apps.choose, the catalog and the Apps page, and a home's app_settings.json that has it is
+  not read: As built (25.2).) Before turning it on: in a permission mode other than bypass, Claude Code's stand-ins
+  ask permission as any MCP tool does, and a user's `Bash(...)` rules do not apply to them. `edits.check` is
+  live_docs/'s, the rule /api/apps/guard applies.
 - **Backends as the supervisor's processes** (adf2fc5d): the TypeScript web service is a supervisor client
   (`client: true`; `connect: true` since d303cb82, for machines.port's forwards); each backend `output: "stream"`,
   `framing: "messages"`, `restart: "always"`, `client: true` for an app asking `processes`, its stderr appended to
@@ -9863,8 +9866,9 @@ windows of a group); `organize` (apps.open, apps.close, tree.move, tree.task); `
   window opened at that folder on that machine (`apps.open` with `machine`), put in the task (`tree.move` to
   `task:<n>`; an actor on its own made a task with it, `tree.task`), then the task's executor window before closed (once
   the new one is in: a task of one actor and one window would otherwise end). "Back to this Mac" closes the window.
-  Agents launched with an executor (the every-agent setting) switch at once; one launched with its own tools keeps
-  them until it starts again (an agent's executor is given at launch, 23.4) -- the panel says so.
+  Agents launched with an executor (the every-agent setting; since step 25.2, every agent started has one) switch at
+  once; one launched with its own tools keeps them until it starts again (an agent's executor is given at launch,
+  23.4) -- the panel says so.
 - **Both places to choose**: the panel (a task, a machine, a folder there; each machine's "Run a task here"), and the
   task's menu in the list -- `[[menus]] on = "task"` ("Run commands on a machine…", when the task has actors), whose
   command answers `{link: "ag://sandboxes/task/<group>/t<n>"}`, which the list opens: the overlay shown on that task.
