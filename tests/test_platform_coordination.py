@@ -423,11 +423,15 @@ class SubagentStartTest(CoordinationBase):
         self.assertIn("go on with your own task", got["lead"])
         new = got["actor"]["channel"]
         self.assertEqual(self.starts[-1], ("g", new, {"by": self.a, "subagent": True}))
-        self.assertEqual(crew_senders.opened(self.until(lambda: self.messages(new))[0])["text"], "Port the parser.")
+        told = crew_senders.opened(self.until(lambda: self.messages(new))[0])["text"]
+        self.assertEqual(told, crew_messages.as_subagent("Port the parser."))      # its task, then that it is a subagent
+        self.assertTrue(told.startswith("Port the parser.") and "close yourself" in told)
         self.side.lead = None                                     # a coordinator agent's own folder: no lead made
         self.assertNotIn("lead", self.api.actors_new("Port the lexer.", subagent=True, actor=self.a))
         plain = self.api.actors_new("Write the docs.", actor=self.a)  # not a subagent: as before
         self.assertEqual(self.side.asked[-1], (self.a, None, None, False))
+        docs = plain["actor"]["channel"]
+        self.assertEqual(crew_senders.opened(self.until(lambda: self.messages(docs))[0])["text"], "Write the docs.")
         self.assertNotIn("lead", plain)
         self.assertEqual(self.starts[-1][2], {"by": self.a})
 

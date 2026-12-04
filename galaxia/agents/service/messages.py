@@ -13,6 +13,7 @@ message delivered before there was a record of who it is from.
     unwrapped(text, sender)    a message as a list says it: by whom it is from (its Sender, knowledge's), then its words
     lead(folder)               what an actor made the coordinator agent of its subagents' folder is told, in the answer
                                to the start that made it one (DESIGN.md, "Step 26": a lead)
+    as_subagent(text)          a subagent's first message: its task, then the note telling it that it is one (SUBAGENT)
 """
 
 import json
@@ -35,8 +36,13 @@ LEAD = ("You now lead your subagents: they are in the folder {folder}, and you a
         "them, or be told as each is done; follow up with them; settle their conflicts -- and go on with your own "
         "task. A subagent closes itself once it has answered, unless you ask it to stay.")
 
-__all__ = ["ALIASES", "FROM_ACTOR", "FROM_COORDINATOR", "LEAD", "UPDATE_HEAD", "envelope", "lead", "news", "sender_of",
-           "unwrapped", "update"]
+# What a subagent is told under its task, in its first message (`as_subagent`): that it is one, and what it does once
+# it has answered -- the actor guide's "if you are a subagent yourself" (model/actor_guide.py) then knows it
+SUBAGENT = ("(You are its subagent: it started you for this task. Once you have answered, close yourself -- `galaxia "
+            "actors close`, as you give your answer -- unless it asks you to stay.)")
+
+__all__ = ["ALIASES", "FROM_ACTOR", "FROM_COORDINATOR", "LEAD", "SUBAGENT", "UPDATE_HEAD", "as_subagent", "envelope",
+           "lead", "news", "sender_of", "unwrapped", "update"]
 
 
 def envelope(said: Dict[str, Any], text: str) -> str:
@@ -70,6 +76,12 @@ def update(n: int, target: str, name: Optional[str], how: str, text: str) -> str
 def news(n: int, target: str, name: Optional[str], how: str, text: str) -> Sender:
     """The Sender of `update(n, target, name, how, text)`."""
     return senders.news(n, target, name, how, text)
+
+
+def as_subagent(text: str) -> str:
+    """A subagent's first message: `text`, its task, then SUBAGENT -- the words the envelope wraps and its Sender's
+    `text` alike, so what it was told is what every reader shows."""
+    return f"{text.strip()}\n\n{SUBAGENT}"
 
 
 def lead(folder: str) -> str:

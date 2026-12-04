@@ -306,7 +306,8 @@ class Coordination:
         to = HomeAgent(id=row.id, agent=row, harness=harness, cwd=row.cwd, status=status_words.IDLE, name=name or None,
                        group=g, started_by=me.id)
         said = self.reacher.sender(sc)
-        self._deliver(g, to, messaging.envelope(said, text), messaging.sender_of(said, text))
+        told = messaging.as_subagent(text) if subagent else text     # (a subagent is told it is one, under its task)
+        self._deliver(g, to, messaging.envelope(said, told), messaging.sender_of(said, told))
         self._keep(sc.g, me.id, "new", to, text)
         if self.ring is not None:
             self.ring(g)
