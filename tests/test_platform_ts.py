@@ -194,7 +194,8 @@ class OutTest(unittest.TestCase):
     time, the avatars as kept, the Sidebar's snapshot build and the page's scripts inside it -- by the TypeScript
     platform as by the Python server, on a test home whose services run (a platform on it: the TypeScript one asks the
     agent service, as a client, where the Python one reads the log itself): the page around its data the same bytes,
-    its data the same but the time it was read; galaxia.db not written."""
+    its data the same but the time it was read; galaxia.db not written. (No group titled: since step 15b's 2c the
+    TypeScript platform keeps the list's tree in galaxia.db's nodes, the Python server in the tables before them.)"""
 
     def test_the_page_with_its_data_is_the_python_server_s(self):
         from platform_conformance.session import PLATFORMS, Session, platform_named
@@ -207,7 +208,6 @@ class OutTest(unittest.TestCase):
         with Session("python") as s:
             s.d.open("notepad", "g", s.work)
             s.http("POST", "/api/saved", {"gatherer": "g", "channel": "c2", "saved": True})
-            s.page("groups.title", {"group": "g", "title": "Lab"})
             env = {**os.environ, "GALAXIA_HOME": s.home}
             db = os.path.join(s.home, "galaxia.db")
             before = os.stat(db).st_mtime_ns

@@ -6,38 +6,34 @@
 // (task_links.ts: joining one attaches, leaving it detaches). Kept in the platform's own database (<home>/galaxia.db),
 // so every platform on this home shows the same ones.
 //
-// Table `tasks`, one row per task:
-//
-//     id          its number (never used again)
-//     gatherer    the gatherer its actors are of
-//     name        what the list calls it -- "": named by what is in it (the page's: its lead actor's name, else its
-//                 app's)
-//     at          when it was made (ISO, UTC)
-//
-// Table `tasked`, one row per item in a task:
-//
-//     gatherer, channel   the item: an actor by the channel it was put in as -- its own, or the id the platform
-//                         started it under (a Codex session's from before `ag --channel`, renamed to its thread's); the
-//                         page finds it by either, as it finds folders' `filed` -- or an app's instance, "app:<its id>"
-//     task                the task's id
-//     at                  when it was put in it
-//
-// Table `tasks_grouped`, one row per gatherer whose items sharing an app were made one task, once (`group`): what was
-// kept before apps were items.
+// Kept as the tree's nodes (tree/nodes.ts, since step 15b's 2c): each task a node "task:<id>" -- its number never used
+// again, its name what the list calls it ("": named by what is in it, the page's: its lead actor's name, else its app's),
+// under the node where its items are -- and each item in one under it, put there in order (the first its lead).
+// `stored()` gives them as the tables before did: {gatherer: {tasks: [{id, name}], tasked: {item: task id}}}, a task's
+// gatherer the group above it. Table `tasks_grouped`, one row per gatherer whose items sharing an app were made one
+// task, once (`group`): what was kept before apps were items.
 //
 // `add` puts items in the task another item is in -- one in none, a task made of them all; `takeOut` takes them out.
 // A task left with one item, or none, is gone: its last item a task of its own again.
-import type { DatabaseSync } from "node:sqlite";
-import { DROP, has, MOVE, type Store } from "../shared/store.ts";
+import { DROP, has, type Store } from "../shared/store.ts";
 import { cut, oneLine, quoted, textOf } from "../shared/text.ts";
-import { isoUtc } from "../shared/clock.ts";
 import { sortedStrings } from "../shared/order.ts";
 import { TaskError } from "./errors.ts";
+import {
+  groupNode,
+  kindOf,
+  type Nodes,
+  nodesOf,
+  numberOf,
+  type Snapshot,
+  taskNode,
+  type Writer,
+} from "./tree/nodes.ts";
 
 export const OWNER = "relationships";
 export const TASK_CHARS = 80; // the longest name a task takes
 export const APP = "app:"; // an app's instance, as an item: APP + its id
-export const TABLES = ["tasks", "tasked", "tasks_grouped"];
+export const TABLES = ["tasks_grouped"];
 
 export function appItem(instanceId: string): string {
   return APP + String(instanceId);
@@ -48,25 +44,10 @@ export function appOf(item: string): string | null {
   return String(item).startsWith(APP) ? String(item).slice(APP.length) : null;
 }
 
-export const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS tasks (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    group_name TEXT NOT NULL,
-    name       TEXT NOT NULL,
-    at         TEXT NOT NULL
-)`,
-  `CREATE TABLE IF NOT EXISTS tasked (
-    group_name TEXT NOT NULL,
-    channel    TEXT NOT NULL,
-    task       INTEGER NOT NULL,
-    at         TEXT NOT NULL,
-    PRIMARY KEY (group_name, channel)
-)`,
-  `CREATE TABLE IF NOT EXISTS tasks_grouped (
+const GROUPED = `CREATE TABLE IF NOT EXISTS tasks_grouped (
     group_name TEXT PRIMARY KEY,
     at         TEXT NOT NULL
-)`,
-];
+)`;
 
 /** {tasks: [{id, name}] (oldest first), tasked: {item: task id}} */
 export type GroupTasks = { tasks: { id: number; name: string }[]; tasked: Record<string, number> };
@@ -79,128 +60,117 @@ export function taskName(text: unknown, none = false): string {
   return name;
 }
 
-/** In `db`'s open transaction: `gatherer`'s tasks left with fewer than two items gone (a task is two or more). After
- * any change to `tasked`: here, and by the store (`tasked`'s tidy) after a move, a merge or a discard. */
-export function tidy(db: DatabaseSync, gatherer: string): void {
-  db.prepare(
-    "DELETE FROM tasked WHERE group_name = ? AND task IN (SELECT task FROM tasked WHERE group_name = ? " +
-      "GROUP BY task HAVING count(*) < 2)",
-  ).run(gatherer, gatherer);
-  db.prepare("DELETE FROM tasks WHERE group_name = ? AND id NOT IN (SELECT task FROM tasked WHERE group_name = ?)").run(
-    gatherer,
-    gatherer,
-  );
-}
-
 function channelsOf(channels: Iterable<unknown>): string[] {
   return [...new Set([...channels].map((c) => textOf(c).trim()))].filter((c) => c);
 }
 
+/** {gatherer: {tasks, tasked}} as the tree `s` has them: each task's under the group above it, its items in order. */
+export function tasksOf(s: Snapshot): Record<string, GroupTasks> {
+  const found: Record<string, GroupTasks> = {};
+  const tasks = [...s.nodes.values()]
+    .filter((n) => n.kind === "task" && s.groupOf(n.id) !== null)
+    .sort((a, b) => (numberOf(a.id) as number) - (numberOf(b.id) as number));
+  for (const n of tasks)
+    (found[s.groupOf(n.id) as string] ??= { tasks: [], tasked: {} }).tasks.push({
+      id: numberOf(n.id) as number,
+      name: n.name,
+    });
+  for (const i of s.items.values())
+    if (kindOf(i.node) === "task" && s.nodes.has(i.node)) {
+      const g = s.groupOf(i.node);
+      if (g !== null) (found[g] ??= { tasks: [], tasked: {} }).tasked[i.item] = numberOf(i.node) as number;
+    }
+  return found;
+}
+
 export class Tasks {
   private store: Store;
-  private now: () => number;
+  private nodes: Nodes;
 
   constructor(store: Store, now: () => number) {
     this.store = store;
-    this.now = now;
-    // a task of the items that moved group moves with them (groups' `move` moves a task whole)
-    store.declare({
-      name: "tasks",
-      owner: OWNER,
-      statements: [SCHEMA[0]],
-      merged: MOVE,
-      onMove: (db, gatherer, to, items) => {
-        db.prepare(
-          `UPDATE tasks SET group_name = ? WHERE group_name = ? AND id IN (SELECT task FROM tasked WHERE channel IN ` +
-            `(${items.map(() => "?").join(", ")}))`,
-        ).run(to, gatherer, ...items);
-      },
-    });
-    store.declare({ name: "tasked", owner: OWNER, statements: [SCHEMA[1]], actor: "channel", merged: MOVE, tidy });
+    this.nodes = nodesOf(store, now);
     // the other group's own items were grouped, or not, on their own
-    store.declare({ name: "tasks_grouped", owner: OWNER, statements: [SCHEMA[2]], merged: DROP });
-  }
-
-  /** Now (ISO, UTC), by the held clock: when an item was put in a task, on the clock folders are kept by. */
-  private nowIso(): string {
-    return isoUtc(this.now());
+    store.declare({ name: "tasks_grouped", owner: OWNER, statements: [GROUPED], merged: DROP });
   }
 
   /** {gatherer: {tasks: [{id, name}] (oldest first), tasked: {channel: task id}}}, of every gatherer with a task: {}
    * when there is none yet. */
   stored(): Record<string, GroupTasks> {
-    return this.store.reading((db) => {
-      const found: Record<string, GroupTasks> = {};
-      if (!db || !has(db, "tasks")) return found;
-      for (const r of db.prepare("SELECT id, group_name, name FROM tasks ORDER BY id").all() as {
-        id: number;
-        group_name: string;
-        name: string;
-      }[])
-        (found[r.group_name] ??= { tasks: [], tasked: {} }).tasks.push({ id: r.id, name: r.name });
-      for (const r of db.prepare("SELECT group_name, channel, task FROM tasked ORDER BY at").all() as {
-        group_name: string;
-        channel: string;
-        task: number;
-      }[])
-        (found[r.group_name] ??= { tasks: [], tasked: {} }).tasked[r.channel] = r.task;
-      return found;
-    });
+    return tasksOf(this.nodes.read());
   }
 
-  /** `stored()` of one gatherer: {tasks, tasked}, both empty for a gatherer with none. */
   of(gatherer: string): GroupTasks {
     return this.stored()[gatherer] ?? { tasks: [], tasked: {} };
   }
 
-  /** `fn(db)` in a transaction of its own (BEGIN IMMEDIATE), rolled back if it throws; then the tasks left with fewer
-   * than two items gone (`tidy`). */
-  private change<T>(gatherer: string, fn: (db: DatabaseSync) => T): T {
+  /** `fn(w)` in a transaction of its own, rolled back if it throws; then the tasks left with fewer than two items gone
+   * (Writer's `tidyTasks`). */
+  private change<T>(gatherer: string, fn: (w: Writer) => T): T {
     if (!gatherer) throw new TaskError("which gatherer?");
-    return this.store.transaction(OWNER, TABLES, (db) => {
-      const got = fn(db);
-      tidy(db, gatherer);
+    return this.nodes.change((w) => {
+      const got = fn(w);
+      w.tidyTasks();
       return got;
-    });
+    }, TABLES);
   }
 
-  /** The items `channels` put in the task the item `to` is in (each out of any other it was in) -> its id. `to` in
-   * none: a task made of it and them, called `name` (none: named by what is in it). TaskError for no item to add. */
+  /** Task `tid` of `gatherer` in `w`: its node; null for none there. */
+  private taskIn(w: Writer, gatherer: string, tid: number): string | null {
+    const id = taskNode(tid);
+    const r = w.row(id);
+    return r && r.kind === "task" && w.snapshot().groupOf(id) === gatherer ? id : null;
+  }
+
+  /** The task `item` of `gatherer` is in, in `w`: its node; null for none. */
+  private taskOfIn(w: Writer, gatherer: string, item: string): string | null {
+    const row = w.item(item);
+    return row && kindOf(row.node) === "task" && this.taskIn(w, gatherer, numberOf(row.node) as number)
+      ? row.node
+      : null;
+  }
+
+  /** A new task of `gatherer`, named `name`, where `lead` is (its group's top if `lead` is filed in none of its
+   * folders) -> its node. */
+  private made(w: Writer, gatherer: string, lead: string, name: string): string {
+    const row = w.item(lead);
+    const s = w.snapshot();
+    const place =
+      row && kindOf(row.node) !== "task" && s.groupOf(row.node) === gatherer ? row.node : groupNode(gatherer);
+    const id = taskNode(w.next("task"));
+    w.put(id, { kind: "task", parent: place, name, at: w.at });
+    return id;
+  }
+
+  /** The items `channels` put in the task the item `to` is in (each out of any other it was in), where that task
+   * is -> its id. `to` in none: a task made of it and them, where `to` is, called `name` (none: named by what is in
+   * it). TaskError for no item to add. */
   add(gatherer: string, to: unknown, channels: Iterable<unknown>, name: unknown = null): number {
     const lead = textOf(to).trim();
     const items = channelsOf(channels).filter((c) => c !== lead);
     if (!lead || !items.length)
       throw new TaskError("which actors or apps? `to`, one, and `items`, those to put in its task");
-    return this.change(gatherer, (db) => {
-      const row = db.prepare("SELECT task FROM tasked WHERE group_name = ? AND channel = ?").get(gatherer, lead) as
-        { task: number } | undefined;
-      const at = this.nowIso();
-      let tid: number;
-      if (row) tid = row.task;
-      else {
-        tid = Number(
-          db
-            .prepare("INSERT INTO tasks (group_name, name, at) VALUES (?, ?, ?)")
-            .run(gatherer, taskName(name, true), at).lastInsertRowid,
-        );
+    return this.change(gatherer, (w) => {
+      let task = this.taskOfIn(w, gatherer, lead);
+      if (!task) {
+        task = this.made(w, gatherer, lead, taskName(name, true));
         items.unshift(lead);
       }
-      const put = db.prepare(
-        "INSERT INTO tasked (group_name, channel, task, at) VALUES (?, ?, ?, ?) " +
-          "ON CONFLICT (group_name, channel) DO UPDATE SET task = excluded.task, at = excluded.at",
-      );
-      for (const c of items) put.run(gatherer, c, tid, at);
-      return tid;
+      for (const c of items) w.putItem(c, task);
+      return numberOf(task) as number;
     });
   }
 
-  /** The items `channels` out of the task each is in: each a task of its own again (and the task's last one too). */
+  /** The items `channels` out of the task each is in, where the task is: each a task of its own again (and the
+   * task's last one too). */
   takeOut(gatherer: string, channels: Iterable<unknown>): void {
     const items = channelsOf(channels);
     if (!items.length) throw new TaskError("which actors or apps?");
-    this.change(gatherer, (db) => {
-      const out = db.prepare("DELETE FROM tasked WHERE group_name = ? AND channel = ?");
-      for (const c of items) out.run(gatherer, c);
+    this.change(gatherer, (w) => {
+      for (const c of items) {
+        const task = this.taskOfIn(w, gatherer, c);
+        if (task) w.leave(c, w.row(task)?.parent ?? null);
+      }
     });
   }
 
@@ -208,12 +178,12 @@ export class Tasks {
    * TaskError for no such task. */
   rename(gatherer: string, tid: unknown, to: unknown): void {
     const name = taskName(to, true);
-    this.change(gatherer, (db) => {
+    this.change(gatherer, (w) => {
       const id = typeof tid === "boolean" ? Number(tid) : tid;
-      const got = db
-        .prepare("UPDATE tasks SET name = ? WHERE group_name = ? AND id = ?")
-        .run(name, gatherer, typeof id === "number" || typeof id === "string" ? id : null);
-      if (!got.changes) throw new TaskError(`no task ${shown(tid)} in ${gatherer}`);
+      const n = typeof id === "number" ? id : typeof id === "string" && /^\d+$/.test(id.trim()) ? Number(id) : null;
+      const task = n === null ? null : this.taskIn(w, gatherer, n);
+      if (!task) throw new TaskError(`no task ${shown(tid)} in ${gatherer}`);
+      w.put(task, { name });
     });
   }
 
@@ -244,9 +214,9 @@ export class Tasks {
    * actors working with it, and actors sharing an app in one. Done already: nothing ([]). */
   group(gatherer: string, links: Iterable<Iterable<unknown>>): number[] {
     const linked = [...links].map((l) => channelsOf(l));
-    return this.change(gatherer, (db) => {
-      if (db.prepare("SELECT 1 FROM tasks_grouped WHERE group_name = ?").get(gatherer)) return [];
-      db.prepare("INSERT INTO tasks_grouped (group_name, at) VALUES (?, ?)").run(gatherer, this.nowIso());
+    return this.change(gatherer, (w) => {
+      if (w.db.prepare("SELECT 1 FROM tasks_grouped WHERE group_name = ?").get(gatherer)) return [];
+      w.db.prepare("INSERT INTO tasks_grouped (group_name, at) VALUES (?, ?)").run(gatherer, w.at);
       const up = new Map<string, string>();
       const top = (x: string): string => {
         while ((up.get(x) ?? x) !== x) x = up.get(x) as string;
@@ -257,14 +227,7 @@ export class Tasks {
         y = top(y);
         if (x !== y) up.set(y, x);
       };
-      const was = new Map(
-        (
-          db.prepare("SELECT channel, task FROM tasked WHERE group_name = ?").all(gatherer) as {
-            channel: string;
-            task: number;
-          }[]
-        ).map((r) => [r.channel, r.task]),
-      );
+      const was = new Map(Object.entries(tasksOf(w.snapshot())[gatherer]?.tasked ?? {}));
       const byTask = new Map<number, string[]>();
       for (const [c, tid] of was) {
         if (!byTask.has(tid)) byTask.set(tid, []);
@@ -281,25 +244,16 @@ export class Tasks {
         if (!groups.has(t)) groups.set(t, []);
         (groups.get(t) as string[]).push(x);
       }
-      const at = this.nowIso();
       const grown: number[] = [];
       for (const items of groups.values()) {
         const tids = [...new Set(items.filter((x) => was.has(x)).map((x) => was.get(x) as number))].sort(
           (a, b) => a - b,
         );
         if (items.length < 2 || (tids.length === 1 && items.every((x) => was.has(x)))) continue; // alone, or one task
-        const tid = tids.length
-          ? tids[0]
-          : Number(
-              db.prepare("INSERT INTO tasks (group_name, name, at) VALUES (?, '', ?)").run(gatherer, at)
-                .lastInsertRowid,
-            );
-        const put = db.prepare(
-          "INSERT INTO tasked (group_name, channel, task, at) VALUES (?, ?, ?, ?) " +
-            "ON CONFLICT (group_name, channel) DO UPDATE SET task = excluded.task",
-        );
-        for (const x of sortedStrings(items)) put.run(gatherer, x, tid, at);
-        grown.push(tid);
+        const sorted = sortedStrings(items);
+        const task = tids.length ? taskNode(tids[0]) : this.made(w, gatherer, sorted[0], "");
+        for (const x of sorted) w.putItem(x, task);
+        grown.push(numberOf(task) as number);
       }
       return grown;
     });

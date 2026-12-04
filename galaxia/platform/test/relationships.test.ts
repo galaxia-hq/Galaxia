@@ -20,7 +20,8 @@ import { compare } from "../src/shared/order.ts";
 import { isoMicros } from "../src/shared/clock.ts";
 import { linesOf, oneLine, quoted } from "../src/shared/text.ts";
 import { whole } from "../src/shared/arguments.ts";
-import { Store } from "../src/shared/store.ts";
+import { Store, version } from "../src/shared/store.ts";
+import { DatabaseSync } from "node:sqlite";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gxp-")));
 let n = 0;
@@ -95,9 +96,12 @@ function appsHost(apps: Manifest[]) {
   return { host, recorded, told };
 }
 
-function platform(o: { rows?: Row[]; events?: Record<string, Row[]>; apps?: Manifest[] } = {}) {
+function platform(
+  o: { rows?: Row[]; events?: Record<string, Row[]>; apps?: Manifest[]; before?: (file: string) => void } = {},
+) {
   const home = path.join(tmp, `home${++n}`);
   fs.mkdirSync(home, { recursive: true });
+  o.before?.(path.join(home, "galaxia.db"));
   const store = new Store(path.join(home, "galaxia.db"));
   const changes = new Changes();
   const agents = agentService(o);
@@ -258,11 +262,96 @@ describe("what the agent layer's changes of groups do to every part's rows", () 
     places.application.agentDiscarded("g", "c2");
     assert.deepEqual(places.tasksKept.stored(), {}, "a task left with one item: gone");
     assert.equal(
-      store.reading((db) => (db?.prepare("SELECT count(*) AS n FROM tasked").get() as { n: number }).n),
+      store.reading(
+        (db) =>
+          (db?.prepare("SELECT count(*) AS n FROM items WHERE node LIKE 'task:%'").get() as { n: number }).n +
+          (db?.prepare("SELECT count(*) AS n FROM nodes WHERE kind = 'task'").get() as { n: number }).n,
+      ),
       0,
     );
     await places.application.groupsChanged({ tag: "group_made", group: "x2", title: "My X" });
     assert.equal(places.titles().x2, "My X");
+  });
+});
+
+/** A galaxia.db of version 1: the list kept in the tables before the tree's nodes. */
+function versionOne(file: string): void {
+  const db = new DatabaseSync(file);
+  db.exec(`
+    CREATE TABLE folders (id INTEGER PRIMARY KEY AUTOINCREMENT, group_name TEXT NOT NULL, parent INTEGER,
+      name TEXT NOT NULL, at TEXT NOT NULL, closed TEXT);
+    CREATE TABLE filed (group_name TEXT NOT NULL, channel TEXT NOT NULL, folder INTEGER NOT NULL, at TEXT NOT NULL,
+      PRIMARY KEY (group_name, channel));
+    CREATE TABLE placed (item TEXT PRIMARY KEY, group_name TEXT NOT NULL, folder INTEGER, at TEXT NOT NULL);
+    CREATE TABLE folders_changed (group_name TEXT PRIMARY KEY, at REAL NOT NULL);
+    CREATE TABLE gatherer_folders (id INTEGER PRIMARY KEY AUTOINCREMENT, parent INTEGER, name TEXT NOT NULL,
+      at TEXT NOT NULL);
+    CREATE TABLE gatherers_filed (group_name TEXT PRIMARY KEY, folder INTEGER NOT NULL, at TEXT NOT NULL);
+    CREATE TABLE tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, group_name TEXT NOT NULL, name TEXT NOT NULL,
+      at TEXT NOT NULL);
+    CREATE TABLE tasked (group_name TEXT NOT NULL, channel TEXT NOT NULL, task INTEGER NOT NULL, at TEXT NOT NULL,
+      PRIMARY KEY (group_name, channel));
+    CREATE TABLE titles (group_name TEXT PRIMARY KEY, title TEXT NOT NULL, at TEXT NOT NULL);
+    CREATE TABLE hiding (group_name TEXT PRIMARY KEY, choice TEXT NOT NULL, at TEXT NOT NULL);
+    CREATE TABLE coordinator_over (agent TEXT PRIMARY KEY, over TEXT NOT NULL);
+    INSERT INTO folders VALUES (1, 'g', NULL, 'Paper', 't1', NULL), (2, 'g', 1, 'Figs', 't2', 't9'),
+      (3, 'h', NULL, 'Inbox', 't3', NULL), (5, 'g', NULL, 'Gone', 't4', NULL);
+    DELETE FROM folders WHERE id = 5;
+    INSERT INTO filed VALUES ('g', 'c1', 1, 't5'), ('g', 'c2', 2, 't6'), ('h', 'c3', 1, 't7');
+    INSERT INTO placed VALUES ('app:w1', 'g', 2, 't5'), ('app:w2', 'g', NULL, 't6'), ('group:h', 'g', 1, 't7');
+    INSERT INTO gatherer_folders VALUES (1, NULL, 'Work', 't1'), (2, 1, 'Old', 't2');
+    INSERT INTO gatherers_filed VALUES ('k', 2, 't3');
+    INSERT INTO tasks VALUES (4, 'g', 'Pair', 't8'), (7, 'g', 'Gone', 't8');
+    DELETE FROM tasks WHERE id = 7;
+    INSERT INTO tasked VALUES ('g', 'c2', 4, 't8'), ('g', 'app:w1', 4, 't9');
+    INSERT INTO titles VALUES ('g', 'Lab', 't1');
+    INSERT INTO hiding VALUES ('g', 'hidden', 't1'), ('groups:1', 'shown', 't1'), ('folder:1', 'hidden', 't1');
+    INSERT INTO folders_changed VALUES ('g', 123.5);
+    INSERT INTO coordinator_over VALUES ('boss', 'groups:2'), ('boss2', 'groups:1');
+    PRAGMA user_version = 1;
+  `);
+  db.close();
+}
+
+describe("galaxia.db's tree as nodes (version 2)", () => {
+  it("carries every table of version 1 over once, as the old shapes read them", () => {
+    const { places, store } = platform({ before: versionOne });
+    store.upgrade();
+    assert.equal(
+      store.reading((db) => version(db as DatabaseSync)),
+      2,
+    );
+    assert.deepEqual(places.inGroups.stored(), {
+      g: {
+        folders: [
+          { id: 2, parent: 1, name: "Figs", closed: "t9" },
+          { id: 1, parent: null, name: "Paper", closed: null },
+        ],
+        filed: { c1: 1, c2: 2, "app:w1": 2 }, // the task's items where it is: its first actor's folder
+      },
+      h: { folders: [{ id: 3, parent: null, name: "Inbox", closed: null }], filed: {} }, // c3 was in g's folder
+    });
+    assert.deepEqual(places.inGroups.places(), { h: { in: "g", folder: 1 } });
+    // the folders of groups numbered after the highest folder ever (5): 1 -> 6, 2 -> 7
+    assert.deepEqual(places.ofGroups.stored(), {
+      folders: [
+        { id: 7, parent: 6, name: "Old" },
+        { id: 6, parent: null, name: "Work" },
+      ],
+      filed: { k: 7 },
+    });
+    assert.deepEqual(places.tasksKept.stored(), {
+      g: { tasks: [{ id: 4, name: "Pair" }], tasked: { c2: 4, "app:w1": 4 } },
+    });
+    assert.deepEqual(places.titlesKept.stored(), { g: "Lab" });
+    assert.deepEqual(places.marks.hidden.stored(), { "folder:1": "hidden", g: "hidden", "groups:6": "shown" });
+    assert.deepEqual(places.over.overs(), { boss: "groups:7", boss2: "groups:6" });
+    assert.equal(places.inGroups.make("g", "New"), 8, "a number never used again: after the folders of groups too");
+    assert.equal(places.tasksKept.add("g", "c1", ["c4"]), 8, "a task's: after the highest ever (7)");
+    const old = store.reading((db) => (db?.prepare("SELECT count(*) AS n FROM folders").get() as { n: number }).n);
+    assert.equal(old, 3, "the old tables left as they were");
+    store.upgrade(); // once only
+    assert.deepEqual(places.titlesKept.stored(), { g: "Lab" });
   });
 });
 

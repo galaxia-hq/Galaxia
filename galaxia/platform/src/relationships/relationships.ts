@@ -103,7 +103,7 @@ export class Relationships implements Offered {
     this.agents = new Agents(o.agents);
     this.marks = new Marks({ store: o.store, changes: o.changes });
     this.tasksKept = new Tasks(o.store, o.now);
-    this.titlesKept = new Titles(o.store);
+    this.titlesKept = new Titles(o.store, o.now);
     this.over = new CoordinatorOver(o.store);
     this.kept = new Kept(o.store, o.now);
     this.inGroups = new InGroups(this.kept);

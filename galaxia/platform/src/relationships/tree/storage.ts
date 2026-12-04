@@ -1,39 +1,39 @@
-// Where the list's folders are kept (application_layer/server/folders/kept.py): the platform's own database
-// (galaxia.db, through shared/store.ts), read and written by this module alone -- everything else of the platform's
-// folders asks it. (Until step 21 they were where the agent layer had kept them; step 21's one-time home move carried
-// each item's latest into these tables, and `sessions.over` into coordinator_over.ts's.)
+// Where the list's folders are read and written as the old shapes (application_layer/server/folders/kept.py's), for
+// group_folders.ts, folders_of_groups.ts and groups.ts: since step 15b's 2c, from the tree's one table of nodes and one
+// of items (nodes.ts), which this module reads and writes as the tables they replace had them --
 //
-//     folders           the folders in groups: {id, group_name, parent, name, at, closed} -- `id` never used again
-//                       (the table's AUTOINCREMENT: its sqlite_sequence the highest ever kept, gone or not), `parent`
-//                       null at its group's top, `closed` when it was closed (null: open). No two beside each other
-//                       share a name, whatever its case: the callers check it (in_groups.ts's `beside`)
-//     filed             each actor in a folder of its group: {group_name, channel, folder, at} -- one row an actor (an
-//                       actor at its group's top has none); read only where its folder is there, in its group
-//     placed            each other item of the list, by its key: an app's instance ("app:<id>") in a group's folder,
-//                       or at its top (folder NULL: the row still names the group it shows under); a whole GROUP
-//                       ("group:<name>", an actor on its own's too, `self:<channel>`) placed in a folder of another
-//                       group (folder NULL: that group's top), keeping its own group -- back at the list's top, no row
-//     folders_changed   when what each group holds of the list last changed (seconds): its folders, or what is filed
-//                       in them -- the home's `changed` of a group is the later of this and the agent layer's
-//     gatherer_folders, gatherers_filed   the folders above groups, and the groups in them (of_groups.ts)
+//     the folders in groups      `records().folders`: each folder node with a group above it -- {id, group (the
+//                                nearest above), parent (the folder it is in; null at its group's top), name, at,
+//                                closed} -- numbers never used again (nodes.ts's node_numbers)
+//     where each item is         `records().placed`: an actor, an app window -- [its group, its folder or null], a
+//                                task's items where the task is -- and each group placed in another group's folder
+//                                ("group:<name>": [that group, its folder or null]), the actors first
+//     when each group changed    `records().changed`: what each group holds of the list (seconds), the home's
+//                                `changed` of a group the later of this and the agent layer's
+//     the folders of groups      `ofGroups()`: the folders with no group above them, and the groups in them
 //
-// The internal shapes groups.ts writes are those the records had: `records()` (Records: the folders, where each item
-// is, the highest folder id, when each group changed) and `put(group, events)` -- a folder's, an actor's (`group`) or
-// an item's (`filed`) change, each as its record was (`folderEvent`, `groupEvent`, `filedEvent`), put in at once, in
-// one transaction. A change of a group's folders made as tables (`changeInGroup`: `folders`, `filed`) is made on a copy
-// of them in memory, and what it changed put in so.
-//
-// What the agent layer tells of (shared/store.ts's moveActors, mergeGroup, discardActor; application.ts) reaches these
-// tables as each says: an actor moved to another group leaves its folder (at its new group's top, as the agent layer's
-// record of a move said: groups.ts files it after); an app's instance moved, its row the other group's; a group merged
-// away, its actors' rows gone, its `changed` and its place among the folders of groups dropped; its folders, its apps'
-// rows and the groups placed in it left as they are -- groups.ts's `merge`, which reads them after the agent layer's
-// merge, makes them the other group's, under a folder of their own, as it made the records.
+// A change puts in what changed, each as its record was (`folderEvent`, `groupEvent`, `filedEvent`), in one
+// transaction (`put`): an item in a task filed elsewhere takes its task with it (the page files a task's items together).
+// A change of a group's folders made as tables (`changeInGroup`: `folders`, `filed`) is made on a copy of them in
+// memory, and what it changed put in so. What the agent layer tells of reaches the tree as nodes.ts says.
 import { DatabaseSync } from "node:sqlite";
-import { DROP, has, type Store } from "../../shared/store.ts";
+import type { Store } from "../../shared/store.ts";
 import { compare, sortedBy } from "../../shared/order.ts";
 import { isoUtc } from "../../shared/clock.ts";
 import { FolderError } from "../errors.ts";
+import {
+  folderNode,
+  groupNamed,
+  groupNode,
+  isApp,
+  kindOf,
+  type Nodes,
+  nodesOf,
+  numberOf,
+  type Snapshot,
+  snapshotOf,
+  type Writer,
+} from "./nodes.ts";
 
 export const OWNER = "relationships";
 export const FOLDER = "folder";
@@ -41,9 +41,6 @@ export const GROUP = "group";
 export const FILED = "filed";
 export const APP = "app:"; // an app's instance in a folder (the list's item), kept in `placed`
 export const PLACED = "group:"; // a group placed in another group's folder, kept in `placed`
-
-export const IN_GROUPS = ["folders", "filed", "placed", "folders_changed"];
-export const OF_GROUPS = ["gatherer_folders", "gatherers_filed"];
 
 export type Folder = {
   id: number;
@@ -103,112 +100,21 @@ export type Now = () => number;
 export class Kept {
   private store: Store;
   private now: Now;
+  /** the tree's tables (nodes.ts): declared there */
+  readonly nodes: Nodes;
   /** within `oneRead`: the records read there */
   private held: Records | null | undefined = undefined;
 
   constructor(store: Store, now: Now) {
     this.store = store;
     this.now = now;
-    store.declare({
-      name: "folders",
-      owner: OWNER,
-      statements: [
-        `CREATE TABLE IF NOT EXISTS folders (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    group_name TEXT NOT NULL,
-    parent     INTEGER,
-    name       TEXT NOT NULL,
-    at         TEXT NOT NULL,
-    closed     TEXT
-)`,
-      ],
-      // a group merged away: its folders left as they are -- groups.ts's `merge` makes them `to`'s, under a folder
-      // of their own (a merge the list did not make leaves them under the group gone, which no one lists)
-      merged: () => undefined,
-    });
-    store.declare({
-      name: "filed",
-      owner: OWNER,
-      statements: [
-        `CREATE TABLE IF NOT EXISTS filed (
-    group_name TEXT NOT NULL,
-    channel    TEXT NOT NULL,
-    folder     INTEGER NOT NULL,
-    at         TEXT NOT NULL,
-    PRIMARY KEY (group_name, channel)
-)`,
-      ],
-      actor: "channel",
-      // actors moved to another group: out of their folders, at the new group's top (groups.ts files them after)
-      onMove: (db, _group, _to, actors) => {
-        const out = db.prepare("DELETE FROM filed WHERE channel = ?");
-        for (const a of actors) out.run(a);
-      },
-      // a group merged away: its actors out of its folders (groups.ts's `merge` files them in `to`'s after)
-      merged: (db, group) => {
-        db.prepare("DELETE FROM filed WHERE group_name = ?").run(group);
-      },
-    });
-    store.declare({
-      name: "placed",
-      owner: OWNER,
-      statements: [
-        `CREATE TABLE IF NOT EXISTS placed (
-    item       TEXT PRIMARY KEY,
-    group_name TEXT NOT NULL,
-    folder     INTEGER,
-    at         TEXT NOT NULL
-)`,
-      ],
-      actor: "item",
-      // a group merged away: its apps' rows and the groups placed in its folders left as they are -- groups.ts's
-      // `merge` carries them into `to`'s, as it reads them after the agent layer's merge
-      merged: () => undefined,
-    });
-    store.declare({
-      name: "folders_changed",
-      owner: OWNER,
-      statements: [
-        `CREATE TABLE IF NOT EXISTS folders_changed (
-    group_name TEXT PRIMARY KEY,
-    at         REAL NOT NULL
-)`,
-      ],
-      merged: DROP,
-    });
-    store.declare({
-      name: "gatherer_folders",
-      owner: OWNER,
-      statements: [
-        `CREATE TABLE IF NOT EXISTS gatherer_folders (
-    id     INTEGER PRIMARY KEY AUTOINCREMENT,
-    parent INTEGER,
-    name   TEXT NOT NULL,
-    at     TEXT NOT NULL
-)`,
-        "CREATE UNIQUE INDEX IF NOT EXISTS gatherer_folders_named ON gatherer_folders (ifnull(parent, 0), name COLLATE NOCASE)",
-      ],
-    });
-    store.declare({
-      name: "gatherers_filed",
-      owner: OWNER,
-      statements: [
-        `CREATE TABLE IF NOT EXISTS gatherers_filed (
-    group_name TEXT PRIMARY KEY,
-    folder     INTEGER NOT NULL,
-    at         TEXT NOT NULL
-)`,
-      ],
-      merged: DROP,
-    });
+    this.nodes = nodesOf(store, now);
   }
 
   /** Now (ISO, UTC), by the held clock: when a folder was made, an actor filed, a folder closed. */
   nowIso(): string {
     return isoUtc(this.now());
   }
-
-  // ---- the folders in groups, and what is filed in them
 
   /** Within it, the records read once (`records`): what one read of the home asks of them -- the folders, the
    * places, when each group's changed -- all from the same read. */
@@ -226,7 +132,7 @@ export class Kept {
    * any other error (the database locked past the store's timeout) is thrown. Within `oneRead`, the first read's. */
   records(): Records {
     if (this.held) return this.held;
-    const got = this.store.reading((db) => (db ? read(db) : new Records()));
+    const got = this.store.reading((db) => recordsOf(snapshotOf(db)));
     if (this.held === null) this.held = got;
     return got;
   }
@@ -236,16 +142,15 @@ export class Kept {
   put(_group: string, events: readonly Event[]): void {
     if (!events.length) return;
     try {
-      this.store.transaction(OWNER, IN_GROUPS, (db) => {
+      this.nodes.change((w) => {
         const touched = new Set<string>();
-        const at = this.nowIso();
-        for (const e of events) apply(db, e, at, touched);
+        for (const e of events) apply(w, e, touched);
         const now = this.now();
-        const put = db.prepare(
-          "INSERT INTO folders_changed (group_name, at) VALUES (?, ?) " +
-            "ON CONFLICT (group_name) DO UPDATE SET at = max(at, excluded.at)",
-        );
-        for (const g of [...touched].sort(compare)) if (g) put.run(g, now);
+        for (const g of [...touched].sort(compare))
+          if (g) {
+            const was = w.row(groupNode(g))?.changed ?? null;
+            w.put(groupNode(g), { changed: was === null ? now : Math.max(was, now) });
+          }
       });
     } catch (err) {
       if (err instanceof FolderError) throw err;
@@ -345,81 +250,83 @@ export class Kept {
   /** {folders: [{id, parent, name}] (by name, whatever its case), filed: {group: folder id}}, read-only: both empty
    * while none is kept. */
   ofGroups(): GroupsTree {
-    return this.store.reading((db) => {
-      const got: GroupsTree = { folders: [], filed: {} };
-      if (!db || !has(db, "gatherer_folders")) return got;
-      for (const r of db.prepare("SELECT id, parent, name FROM gatherer_folders ORDER BY lower(name), name").all() as {
-        id: number;
-        parent: number | null;
-        name: string;
-      }[])
-        got.folders.push({ id: r.id, parent: r.parent, name: r.name });
-      if (has(db, "gatherers_filed"))
-        for (const r of db.prepare("SELECT group_name, folder FROM gatherers_filed ORDER BY at").all() as {
-          group_name: string;
-          folder: number;
-        }[])
-          got.filed[r.group_name] = r.folder;
-      return got;
-    });
-  }
-
-  /** `fn(db)` on the folders above groups (`gatherer_folders`, `gatherers_filed`), in a transaction of its own (BEGIN
-   * IMMEDIATE), rolled back if it throws. */
-  changeOfGroups<T>(fn: (db: DatabaseSync) => T): T {
-    return this.store.transaction(OWNER, OF_GROUPS, fn);
+    return ofGroupsOf(this.store.reading((db) => snapshotOf(db)));
   }
 
   /** The group `group` merged into another: gone from the folders above groups. */
   mergedAway(group: string): void {
-    this.changeOfGroups((db) => db.prepare("DELETE FROM gatherers_filed WHERE group_name = ?").run(group));
+    this.nodes.change((w) => {
+      const own = groupNode(group);
+      const r = w.row(own);
+      if (r && kindOf(r.parent) === "folder" && w.snapshot().groupOf(r.parent) === null) {
+        w.put(own, { parent: null });
+        w.prune(own);
+      }
+    });
   }
 }
 
-function read(db: DatabaseSync): Records {
+/** The records (module doc) as the tree `s` has them. */
+export function recordsOf(s: Snapshot): Records {
   const r = new Records();
-  if (has(db, "folders")) {
-    for (const f of db.prepare("SELECT id, group_name, parent, name, at, closed FROM folders ORDER BY id").all() as {
-      id: number;
-      group_name: string;
-      parent: number | null;
-      name: string;
-      at: string;
-      closed: string | null;
-    }[])
-      r.folders.set(f.id, {
-        id: f.id,
-        group: f.group_name,
-        parent: f.parent,
-        name: f.name,
-        at: f.at,
-        closed: f.closed,
-      });
-    const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'folders'").get() as
-      { seq: number } | undefined;
-    r.top = Math.max(seq ? Number(seq.seq) : 0, ...r.folders.keys());
+  const folders = [...s.nodes.values()]
+    .filter((n) => n.kind === "folder" && s.groupOf(n.id) !== null)
+    .sort((a, b) => (numberOf(a.id) as number) - (numberOf(b.id) as number));
+  for (const n of folders) {
+    const id = numberOf(n.id) as number;
+    r.folders.set(id, {
+      id,
+      group: s.groupOf(n.id) as string,
+      parent: kindOf(n.parent) === "folder" ? numberOf(n.parent) : null,
+      name: n.name,
+      at: n.at,
+      closed: n.closed,
+    });
   }
-  if (has(db, "filed"))
-    for (const x of db.prepare("SELECT group_name, channel, folder FROM filed ORDER BY at, rowid").all() as {
-      group_name: string;
-      channel: string;
-      folder: number;
-    }[])
-      r.placed.set(x.channel, [x.group_name, x.folder]);
-  if (has(db, "placed"))
-    for (const x of db.prepare("SELECT item, group_name, folder FROM placed ORDER BY at, rowid").all() as {
-      item: string;
-      group_name: string;
-      folder: number | null;
-    }[])
-      r.placed.set(x.item, [x.group_name, x.folder]);
-  if (has(db, "folders_changed"))
-    for (const x of db.prepare("SELECT group_name, at FROM folders_changed").all() as {
-      group_name: string;
-      at: number;
-    }[])
-      r.changed.set(x.group_name, Number(x.at));
+  r.top = s.last("folder");
+  const placeOf = (node: string | null): [string, number | null] | null => {
+    const at = kindOf(node) === "task" ? (s.nodes.get(node as string)?.parent ?? null) : node;
+    const g = s.groupOf(at);
+    return g === null ? null : [g, kindOf(at) === "folder" ? numberOf(at) : null];
+  };
+  const later: [string, [string, number | null], string][] = [];
+  for (const i of s.items.values()) {
+    const p = placeOf(i.node);
+    if (!p) continue;
+    if (isApp(i.item)) later.push([i.item, p, i.at]);
+    else r.placed.set(i.item, p);
+  }
+  for (const n of s.nodes.values()) {
+    if (n.kind !== "group" || !n.parent) continue;
+    const into = s.groupOf(n.parent);
+    if (into === null) continue; // in a folder of groups: ofGroups'
+    later.push([
+      PLACED + (groupNamed(n.id) as string),
+      [into, kindOf(n.parent) === "folder" ? numberOf(n.parent) : null],
+      n.at,
+    ]);
+  }
+  for (const [k, p] of sortedBy(later, (x) => [x[2]])) r.placed.set(k, p);
+  for (const n of s.nodes.values())
+    if (n.kind === "group" && n.changed !== null) r.changed.set(groupNamed(n.id) as string, n.changed);
   return r;
+}
+
+/** The folders of groups (module doc) as the tree `s` has them. */
+export function ofGroupsOf(s: Snapshot): GroupsTree {
+  const got: GroupsTree = { folders: [], filed: {} };
+  const folders = [...s.nodes.values()].filter((n) => n.kind === "folder" && s.groupOf(n.id) === null);
+  for (const n of sortedBy(folders, (f) => [f.name.toLowerCase(), f.name]))
+    got.folders.push({
+      id: numberOf(n.id) as number,
+      parent: kindOf(n.parent) === "folder" ? numberOf(n.parent) : null,
+      name: n.name,
+    });
+  const filed = [...s.nodes.values()].filter(
+    (n) => n.kind === "group" && kindOf(n.parent) === "folder" && s.groupOf(n.parent) === null,
+  );
+  for (const n of sortedBy(filed, (g) => [g.at])) got.filed[groupNamed(n.id) as string] = numberOf(n.parent) as number;
+  return got;
 }
 
 /** A folder's change: as it is now, `row` [group, parent, name, at, closed]; null: deleted. */
@@ -449,56 +356,59 @@ export function placedEvent(group: string, key: string, folder: number | null): 
     : groupEvent(group, key, folder);
 }
 
-function apply(db: DatabaseSync, event: Event, at: string, touched: Set<string>): void {
+/** Item `item` put under node `node` -- an item in a task taking its task there. */
+function place(w: Writer, item: string, node: string): void {
+  const row = w.item(item);
+  if (row && kindOf(row.node) === "task") w.moveTask(row.node, node);
+  else w.leave(item, node);
+}
+
+function apply(w: Writer, event: Event, touched: Set<string>): void {
   const p = event.payload;
   if (event.type === FOLDER) {
-    const fid = Math.trunc(Number(p.id));
+    const id = folderNode(Math.trunc(Number(p.id)));
     if (p.gone) {
-      const row = db.prepare("SELECT group_name FROM folders WHERE id = ?").get(fid) as
-        { group_name: string } | undefined;
-      db.prepare("DELETE FROM folders WHERE id = ?").run(fid);
-      if (row) touched.add(row.group_name);
+      const g = w.snapshot().groupOf(id);
+      w.drop(id);
+      if (g !== null) touched.add(g);
       return;
     }
-    db.prepare(
-      "INSERT INTO folders (id, group_name, parent, name, at, closed) VALUES (?, ?, ?, ?, ?, ?) " +
-        "ON CONFLICT (id) DO UPDATE SET group_name = excluded.group_name, parent = excluded.parent, " +
-        "name = excluded.name, at = excluded.at, closed = excluded.closed",
-    ).run(
-      fid,
-      String(p.group),
-      (p.parent ?? null) as number | null,
-      String(p.name),
-      (p.at as string) || at,
-      (p.closed ?? null) as string | null,
-    );
+    const parent =
+      p.parent === null || p.parent === undefined
+        ? groupNode(String(p.group))
+        : folderNode(Math.trunc(Number(p.parent)));
+    w.put(id, {
+      kind: "folder",
+      parent,
+      name: String(p.name),
+      at: (p.at as string) || w.at,
+      closed: (p.closed ?? null) as string | null,
+    });
     touched.add(String(p.group));
   } else if (event.type === GROUP) {
     const channel = String((event.properties as Record<string, unknown>).channel);
     const group = String(p.group);
     const folder = p.folder ?? null;
-    db.prepare("DELETE FROM filed WHERE channel = ?").run(channel);
-    if (folder !== null)
-      db.prepare("INSERT INTO filed (group_name, channel, folder, at) VALUES (?, ?, ?, ?)").run(
-        group,
-        channel,
-        Math.trunc(Number(folder)),
-        at,
-      );
+    place(w, channel, folder === null ? groupNode(group) : folderNode(Math.trunc(Number(folder))));
     touched.add(group);
   } else if (event.type === FILED) {
     const item = String(p.item);
     const group = String(p.group || "");
     const folder = p.folder ?? null;
-    if (!group) {
-      // a group placed nowhere: at the list's top again
-      db.prepare("DELETE FROM placed WHERE item = ?").run(item);
-      return;
-    }
-    db.prepare(
-      "INSERT INTO placed (item, group_name, folder, at) VALUES (?, ?, ?, ?) " +
-        "ON CONFLICT (item) DO UPDATE SET group_name = excluded.group_name, folder = excluded.folder, at = excluded.at",
-    ).run(item, group, folder === null ? null : Math.trunc(Number(folder)), at);
+    const at = folder === null ? groupNode(group) : folderNode(Math.trunc(Number(folder)));
+    if (item.startsWith(PLACED)) {
+      const own = groupNode(item.slice(PLACED.length));
+      if (!group) {
+        // a group placed nowhere: at the list's top again (one in a folder of groups stays there: ofGroups')
+        const r = w.row(own);
+        if (r && r.parent && !(kindOf(r.parent) === "folder" && w.snapshot().groupOf(r.parent) === null)) {
+          w.put(own, { parent: null });
+          w.prune(own);
+        }
+        return;
+      }
+      w.put(own, { kind: "group", parent: at, at: w.at });
+    } else place(w, item, at);
     touched.add(group);
   } else throw new Error(`no such change of the list: '${event.type}'`);
 }

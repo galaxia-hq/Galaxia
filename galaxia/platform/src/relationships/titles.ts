@@ -1,69 +1,43 @@
 // The reader's names for gatherers (application_layer/server/titles.py), kept in the platform's own database
-// (<home>/galaxia.db), so every platform on this home shows the same. Table `titles`, one row per gatherer named:
-//
-//     gatherer  its name: ag's, its directory's, the one every actor and command goes by
-//     title     the reader's name for it, which the page shows in its place
-//     at        when it was given (ISO, UTC)
+// (<home>/galaxia.db), so every platform on this home shows the same: since step 15b's 2c, each the name of its
+// group's node (tree/nodes.ts) -- "": none, the group's own name shown.
 //
 // Only what the page shows: the gatherer itself, its directory and its actors keep its name. A group merged into
-// another is gone: the other keeps its own name (DROP).
-import { DROP, has, type Store } from "../shared/store.ts";
+// another is gone: the other keeps its own name (nodes.ts's merge rule).
+import { has, type Store } from "../shared/store.ts";
+import { groupNamed, groupNode, type Nodes, nodesOf } from "./tree/nodes.ts";
 import { cut, oneLine } from "../shared/text.ts";
-import { isoNow } from "../shared/clock.ts";
 import { Mistake } from "./errors.ts";
 
 export const OWNER = "relationships";
 export const TITLE_CHARS = 80;
-export const SCHEMA = `CREATE TABLE IF NOT EXISTS titles (
-    group_name TEXT PRIMARY KEY,
-    title      TEXT NOT NULL,
-    at         TEXT NOT NULL
-)`;
-
 export class Titles {
-  private store: Store;
+  private nodes: Nodes;
 
-  constructor(store: Store) {
-    this.store = store;
-    store.declare({ name: "titles", owner: OWNER, statements: [SCHEMA], merged: DROP });
+  constructor(store: Store, now?: () => number) {
+    this.nodes = nodesOf(store, now);
   }
 
-  /** {gatherer: title}, read-only: {} when nothing is kept yet. */
   stored(): Record<string, string> {
-    return this.store.reading((db) => {
-      const found: Record<string, string> = {};
-      if (!db || !has(db, "titles")) return found;
-      for (const r of db.prepare("SELECT group_name, title FROM titles ORDER BY group_name").all() as {
-        group_name: string;
-        title: string;
-      }[])
-        found[r.group_name] = r.title;
-      return found;
-    });
+    const found: Record<string, string> = {};
+    const named = [...this.nodes.read().nodes.values()].filter((n) => n.kind === "group" && n.name);
+    for (const n of named.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)))
+      found[groupNamed(n.id) as string] = n.name;
+    return found;
   }
 
-  /** `title` (one line, its spaces single; "" takes it back) for `gatherer`: every title, after. */
   give(gatherer: string, title: string): Record<string, string> {
     if (!gatherer) throw new Mistake("which gatherer?");
     const named = cut(oneLine(title || ""), TITLE_CHARS).trim();
-    this.store.transaction(OWNER, ["titles"], (db) => {
-      if (named && named !== gatherer)
-        db.prepare(
-          "INSERT INTO titles (group_name, title, at) VALUES (?, ?, ?) " +
-            "ON CONFLICT (group_name) DO UPDATE SET title = excluded.title, at = excluded.at",
-        ).run(gatherer, named, isoNow());
-      else db.prepare("DELETE FROM titles WHERE group_name = ?").run(gatherer);
+    this.nodes.change((w) => {
+      const id = groupNode(gatherer);
+      w.put(id, { kind: "group", name: named && named !== gatherer ? named : "" });
+      w.prune(id);
     });
     return this.stored();
   }
 }
 
-// Which coordinator agent is over which part of the list (application_layer/server/coordinator_over.py): the
-// platform's own record, in galaxia.db (step 21's home move carried each `sessions.over` of the agent layer's table
-// into it, and dropped the column) -- "all", "groups:<id>", "folder:<id>"; an agent not named is over its group's.
-//
-//     overs()                 {agent: the node it is over}: {} while none is
-//     setOver(agents, over)   the coordinator agents `agents` over the node `over` from now on (null: their group's)
 export class CoordinatorOver {
   private store: Store;
 

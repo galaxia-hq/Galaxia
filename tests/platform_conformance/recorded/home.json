@@ -4160,14 +4160,14 @@
      "gatherer_folders": {
       "folders": [
        {
-        "id": 1,
+        "id": 5,
         "parent": null,
         "name": "Shelf"
        }
       ],
       "filed": {}
      },
-     "made": 1
+     "made": 5
     }
    }
   ],
@@ -4180,15 +4180,15 @@
      "gatherer_folders": {
       "folders": [
        {
-        "id": 1,
+        "id": 5,
         "parent": null,
         "name": "Shelf"
        }
       ],
       "filed": {
-       "9": 1,
-       "10": 1,
-       "g": 1
+       "9": 5,
+       "10": 5,
+       "g": 5
       }
      }
     }
@@ -4212,14 +4212,14 @@
      "gatherer_folders": {
       "folders": [
        {
-        "id": 1,
+        "id": 5,
         "parent": null,
         "name": "Shelf"
        }
       ],
       "filed": {
-       "10": 1,
-       "g": 1
+       "10": 5,
+       "g": 5
       }
      }
     }
@@ -4247,13 +4247,13 @@
      "gatherer_folders": {
       "folders": [
        {
-        "id": 1,
+        "id": 5,
         "parent": null,
         "name": "Shelf"
        }
       ],
       "filed": {
-       "g": 1
+       "g": 5
       }
      }
     }
@@ -4347,13 +4347,13 @@
     "gatherer_folders": {
      "folders": [
       {
-       "id": 1,
+       "id": 5,
        "parent": null,
        "name": "Shelf"
       }
      ],
      "filed": {
-      "g": 1
+      "g": 5
      }
     },
     "places": {
@@ -4551,13 +4551,13 @@
     "gatherer_folders": {
      "folders": [
       {
-       "id": 1,
+       "id": 5,
        "parent": null,
        "name": "Shelf"
       }
      ],
      "filed": {
-      "g": 1
+      "g": 5
      }
     },
     "places": {
@@ -4755,13 +4755,13 @@
     "gatherer_folders": {
      "folders": [
       {
-       "id": 1,
+       "id": 5,
        "parent": null,
        "name": "Shelf"
       }
      ],
      "filed": {
-      "g": 1
+      "g": 5
      }
     },
     "places": {
@@ -4878,16 +4878,16 @@
     "type": "application/json",
     "body": {
      "9": {
-      "<uuid:5>": 100,
-      "<uuid:6>": 200
+      "<uuid:6>": 200,
+      "<uuid:5>": 100
      },
      "10": {
       "<uuid:3>": 100,
       "<uuid:4>": 200
      },
      "g": {
-      "<uuid:2>": 200,
       "<uuid:1>": 100,
+      "<uuid:2>": 200,
       "c1": "<time>"
      }
     }

@@ -11,14 +11,16 @@
 //
 // A table is made when it is first written to (`write`, `transaction`), not before: "never kept" is its absence. Read
 // with `read()`, read-only, null while the file does not exist, and `has()`. The file's schema has a version (PRAGMA
-// user_version): SCHEMA_VERSION, as Python's; a change later is a step of MIGRATIONS (none yet), run on a file of an
-// older version as it is opened for a write.
+// user_version): the highest of the steps the owners declare (`migration`: version 2, the list's tree as one table of
+// nodes, relationships/tree/nodes.ts), at least 1; each step runs on a file of an older version as it is opened for a
+// write, and `upgrade()` runs them at the platform's start, so nothing is read in the old shape after it.
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /** seconds a connection waits on another's lock before it fails */
 export const TIMEOUT = 8;
+/** the version a file has with no step declared: the tables as they were first kept */
 export const SCHEMA_VERSION = 1;
 export const MOVE = "move";
 export const DROP = "drop";
@@ -34,15 +36,19 @@ export interface Table {
   actor?: string;
   merged?: Merged;
   onMove?: (db: DatabaseSync, group: string, to: string, actors: readonly string[]) => void;
+  /** in place of deleting the actor's rows by `group_name` and `actor` (a table keyed without a group) */
+  onDiscard?: (db: DatabaseSync, group: string, actor: string) => void;
   tidy?: (db: DatabaseSync, group: string) => void;
 }
 
-/** version -> what it does to a file of the version before: none yet. */
-export const MIGRATIONS: Record<number, (db: DatabaseSync) => void> = {};
+/** What a step does to a file of the version before it. */
+export type Migration = (db: DatabaseSync) => void;
 
 export class Store {
   readonly file: string;
   readonly tables = new Map<string, Table>();
+  /** version -> its step and the part that declared it */
+  private readonly steps = new Map<number, { owner: string; step: Migration }>();
 
   constructor(file: string) {
     this.file = file;
@@ -58,6 +64,31 @@ export class Store {
     if (was && was.owner !== t.owner) throw new Error(`${t.name} is ${was.owner}'s: ${t.owner} may not declare it`);
     this.tables.set(t.name, t);
     return t;
+  }
+
+  /** The step bringing a file to `version` from the version before, declared by `owner` (one a version). */
+  migration(version: number, owner: string, step: Migration): void {
+    if (version <= SCHEMA_VERSION || !Number.isInteger(version)) throw new Error(`no step to version ${version}`);
+    const was = this.steps.get(version);
+    if (was && was.owner !== owner) throw new Error(`version ${version} is ${was.owner}'s step`);
+    this.steps.set(version, { owner, step });
+  }
+
+  /** The version a file is brought to: the highest step's. */
+  get version(): number {
+    return Math.max(SCHEMA_VERSION, ...this.steps.keys());
+  }
+
+  /** A file of an older version brought to `version` now (its steps run, in one transaction); nothing while the file
+   * does not exist (a new home's is made at its first write, at the version). At the platform's start. */
+  upgrade(): void {
+    if (!fs.existsSync(this.file)) return;
+    const db = new DatabaseSync(this.file, { timeout: TIMEOUT * 1000 });
+    try {
+      this.prepare(db, []);
+    } finally {
+      db.close();
+    }
   }
 
   /** The database, read-only; null while the file does not exist. */
@@ -192,6 +223,11 @@ export class Store {
   discardActor(db: DatabaseSync, group: string, actor: string): void {
     const changed: Table[] = [];
     for (const t of this.present(db)) {
+      if (t.onDiscard) {
+        t.onDiscard(db, group, actor);
+        changed.push(t);
+        continue;
+      }
       if (!t.actor) continue;
       db.prepare(`DELETE FROM ${t.name} WHERE group_name = ? AND ${t.actor} = ?`).run(group, actor);
       changed.push(t);
@@ -201,12 +237,13 @@ export class Store {
 
   private prepare(db: DatabaseSync, tables: readonly string[]): void {
     const wanted = tables.map((t) => this.tables.get(t) as Table);
-    if (version(db) >= SCHEMA_VERSION && wanted.every((t) => has(db, t.name))) return;
+    const to = this.version;
+    if (version(db) >= to && wanted.every((t) => has(db, t.name))) return;
     db.exec("BEGIN IMMEDIATE"); // another process's, meanwhile: seen as done
     try {
       const was = version(db);
-      for (let step = was + 1; step <= SCHEMA_VERSION; step++) MIGRATIONS[step]?.(db);
-      if (was < SCHEMA_VERSION) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+      for (let step = was + 1; step <= to; step++) this.steps.get(step)?.step(db);
+      if (was < to) db.exec(`PRAGMA user_version = ${to}`);
       for (const t of wanted) if (!has(db, t.name)) for (const statement of t.statements) db.exec(statement);
       db.exec("COMMIT");
     } catch (err) {

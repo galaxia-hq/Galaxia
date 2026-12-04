@@ -476,6 +476,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     say(`galaxia: ${(err as Error).message}`);
     return 1;
   }
+  // galaxia.db brought to the version the parts declared (the tree as one table of nodes: relationships/tree/nodes.ts)
+  // before anything reads it -- not for `--out`, which writes nothing there
+  parts.store.upgrade();
   parts.homeView.start(); // the agent layer's changes followed: what wakes the home's streams
   parts.agentsPart.putAway.start(); // saved actors' processes put away when left unused
   parts.places.coordinators.followAtStart(); // every coordinator agent's scope set: the folders have it now
