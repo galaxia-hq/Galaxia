@@ -29,6 +29,7 @@ import json
 import os
 import queue
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -134,7 +135,7 @@ class Machine:
             log.flush()
             try:
                 proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
-                                        close_fds=True, cwd=self.owner.home)
+                                        close_fds=True, cwd=self.owner.home, start_new_session=True)
             except OSError as exc:
                 return f"its reach did not start: {exc}"
         self.proc = proc
@@ -170,17 +171,19 @@ class Machine:
         return why
 
     def _end(self, proc: subprocess.Popen) -> None:
-        """Its reach ended: its stdin closed (the far end's pipe's end), then SIGTERM, then SIGKILL."""
+        """Its reach ended: its stdin closed (the far end's pipe's end), then SIGTERM, then SIGKILL -- each to its
+        whole process group (its own session): a reach may be a wrapper whose child holds the pipes (`gcloud compute
+        ssh` runs `ssh`), which would otherwise outlive it and keep the link up."""
         for pipe in (proc.stdin, proc.stdout):
             try:
                 if pipe is not None:
                     pipe.close()
             except OSError:
                 pass
-        for step in (None, proc.terminate, proc.kill):
-            if step is not None:
+        for sig in (None, signal.SIGTERM, signal.SIGKILL):
+            if sig is not None:
                 try:
-                    step()
+                    os.killpg(proc.pid, sig)
                 except OSError:
                     pass
             try:

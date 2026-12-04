@@ -364,5 +364,26 @@ class ServiceTest(Home):
         self.assertTrue(sv.running(self.there))
 
 
+class ReachEndTest(unittest.TestCase):
+    """A reach ended is ended whole: a wrapper's child -- `gcloud compute ssh` runs `ssh`, which holds the pipes --
+    does not outlive it, as it would keep the link up."""
+
+    def test_a_reach_s_whole_process_group_is_ended(self):
+        wrapper = "import subprocess, sys; p = subprocess.Popen(['sleep', '300']); print(p.pid, flush=True); p.wait()"
+        proc = subprocess.Popen([PY, "-c", wrapper], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                start_new_session=True)                 # as Machine.once starts a reach
+        child = int(proc.stdout.readline())
+
+        def gone():
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                return True
+            return False
+
+        service.Machine._end(None, proc)  # type: ignore[arg-type]
+        self.assertTrue(until(gone, 10))
+
+
 if __name__ == "__main__":
     unittest.main()

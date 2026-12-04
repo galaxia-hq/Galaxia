@@ -9308,6 +9308,14 @@ opens the connection each channel names on its machine.
 - **Not yet**: a container as the other machine (Docker did not answer here); the stand-in is a local Python with a
   Galaxia folder of its own (tests/test_machines.py), as `[python, "-"]`.
 
+**Live check (23.1, 2026-12-03)** on a GCP VM (Debian, Python 3.11, reached by `gcloud compute ssh ... -- python3`)
+and on a Docker container on it (`... -- docker exec -i <container> python3`), from a scratch home here: link up with
+the bundle sent and the machine's supervisor started in 2.4-3 s; a round trip 53-58 ms; 400 KB through `stream` both
+ways in 0.3 s; `connect` to an HTTP server there; the reach's process group killed (as a dropped network ends `ssh`):
+`unreachable`, back by itself in 3.3 s, a process there run on with all 40 of its lines kept. Found there: a reach that
+is a wrapper (`gcloud` runs `ssh`) left its child holding the pipes when only the wrapper was ended -- a reach now runs
+in its own session and is ended whole (`service.py`'s `_end`).
+
 ##### 6. The platform (TypeScript; against the `relationships/` layout, today's file in brackets)
 
 | Change | Where |
