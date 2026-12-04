@@ -77,6 +77,16 @@ class _Recording(unittest.TextTestResult):
         self.outcomes[test.id()] = "unexpected success"
 
 
+def suite_guard() -> None:
+    """The suite's guard (tests/_suite_home), run from tests/ as a process running tests starts -- as discovery imports
+    it first (its `_` sorts before every name): it moves the suite off the user's own home before any module reading a
+    home is imported. The `pyrun` command's, not pyrun's: pyrun called inside a run (its own tests) would run it after
+    a module that read a home, which it refuses."""
+    if os.path.isfile(os.path.join(os.getcwd(), "_suite_home", "__init__.py")):
+        import importlib
+        importlib.import_module("_suite_home")
+
+
 def pyrun(names: List[str], failfast: bool = False, title: str = "Python tests",
           entries: Optional[List[dict]] = None) -> int:
     """Run unittest names (from tests/: `test_x`, `test_x.C.t`, `context.test_y`); exit 1 if a test failed that is
@@ -86,11 +96,6 @@ def pyrun(names: List[str], failfast: bool = False, title: str = "Python tests",
         return 0
     entries = quarantine.load() if entries is None else entries
     start = time.time()
-    # the suite's guard first, as discovery imports it first (its `_` sorts before every name): it moves the suite off
-    # the user's own home before any module reading a home is imported (tests/_suite_home)
-    if os.path.isfile(os.path.join(os.getcwd(), "_suite_home", "__init__.py")):
-        import importlib
-        importlib.import_module("_suite_home")
     suite = unittest.defaultTestLoader.loadTestsFromNames(names)
     runner = unittest.TextTestRunner(verbosity=1, resultclass=_Recording, failfast=failfast)
     result = runner.run(suite)

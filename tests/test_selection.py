@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -311,6 +312,44 @@ class QuarantineTest(unittest.TestCase):
                                    entries=self.ENTRIES), 1)
             self.assertEqual(judge([os.path.join(folder, "missing.json")], entries=self.ENTRIES), 1)
             self.assertEqual(judge([report("4.json", "flaky", "a real one")], entries=self.ENTRIES), 0)
+
+
+class SuiteGuardTest(unittest.TestCase):
+    """The suite's guard (tests/_suite_home) runs as a process running tests starts -- `pyrun`'s command, as discovery
+    does -- and never from pyrun called inside a run: there a module that read a home may already be imported (test_layers
+    imports galaxia.core.home), and the guard, run then, refused the run in whatever test called pyrun."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        _write(self.tmp, {"mod_home.py": """
+            import os, unittest
+            class T(unittest.TestCase):
+                def test_its_home(self):
+                    print("HOME=" + os.environ["GALAXIA_HOME"])
+            """})
+        self.user = os.path.join(self.tmp, "user", ".galaxia")            # a stand-in for the user's own home
+        os.makedirs(self.user)
+
+    def run_in_tests(self, *argv):
+        tests = os.path.dirname(os.path.abspath(__file__))
+        env = dict(os.environ, GALAXIA_HOME=self.user, GALAXIA_TESTS_NOT_TEMPORARY=self.user,
+                   PYTHONPATH=os.pathsep.join([os.path.dirname(tests), self.tmp]))
+        env.pop("GITHUB_STEP_SUMMARY", None)
+        return subprocess.run([sys.executable, *argv], cwd=tests, env=env, capture_output=True, text=True, timeout=300)
+
+    def test_pyrun_called_after_a_home_was_read_runs(self):
+        ran = self.run_in_tests("-c", "import sys, galaxia.core.home; from selection.runners import pyrun; "
+                                      "sys.exit(pyrun(['mod_home']))")
+        self.assertEqual(ran.returncode, 0, ran.stderr[-3000:])
+        self.assertNotIn("before the suite's guard ran", ran.stderr)
+
+    def test_the_pyrun_command_runs_the_guard_first(self):
+        ran = self.run_in_tests("-m", "selection", "pyrun", "mod_home")
+        self.assertEqual(ran.returncode, 0, ran.stderr[-3000:])
+        self.assertEqual(ran.stderr.count(f"GALAXIA_HOME ({self.user}) is not a temporary folder"), 1)
+        home = next(line[5:] for line in ran.stdout.splitlines() + ran.stderr.splitlines() if line.startswith("HOME="))
+        self.assertNotEqual(os.path.realpath(home), os.path.realpath(self.user))
 
 
 class GoliveTest(unittest.TestCase):

@@ -109,6 +109,12 @@ def cmd_golive(a) -> int:
     return golive.golive(a.repo, a.base, a.head, worktree=a.worktree, logs=a.logs, plan_only=a.plan_only)
 
 
+def cmd_pyrun(a) -> int:
+    from . import runners
+    runners.suite_guard()                       # first: no module reading a home is imported yet
+    return runners.pyrun(a.names, a.failfast, a.title)
+
+
 def cmd_check_run(a) -> int:
     """The repository's checks named (parts.toml's [checks]), each run whatever the one before did; 1 if any failed."""
     import subprocess
@@ -309,8 +315,7 @@ def main(argv=None) -> int:
     p.add_argument("--failfast", action="store_true")
     p.add_argument("--title", default="Python tests")
     p.add_argument("names", nargs="*")
-    p.set_defaults(fn=lambda a: __import__(__package__ + ".runners", fromlist=["pyrun"]).pyrun(
-        a.names, a.failfast, a.title))
+    p.set_defaults(fn=cmd_pyrun)
     p = sub.add_parser("judge")
     p.add_argument("--title", default="Browser tests")
     p.add_argument("reports", nargs="*")
