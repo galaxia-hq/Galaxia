@@ -672,6 +672,12 @@ class TerminalBase:
 
 
 
+#: How long one call of a tool of an MCP server a run is given (`mcp_args`) may last, in seconds, where its harness's
+#: options can say so: the platform's server holds a call of actors_wait up to 600 s (DESIGN.md, "Step 26": its
+#: gateway's WAIT_MOST), which a harness's own limit would cut short (Claude Code's and Codex's: 60 s, over HTTP).
+MCP_TOOL_SECONDS = 900
+
+
 class LauncherBase:
     """The base of a harness's launcher part -- how it is started (its plugin's `launcher`): its arguments, its
     environment, its models, settings: what every harness has unless it says otherwise."""

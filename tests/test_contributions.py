@@ -38,6 +38,22 @@ class ArgsTest(unittest.TestCase):
                           *claude.edit_guard_args(GUARD)])
         self.assertEqual(sessions.taken_tools(GIVEN, Agent.from_session(s)), GIVEN.tools)
 
+    def test_a_call_of_one_of_its_tools_may_last_as_long_as_the_platform_holds_a_wait(self):
+        """The platform's gateway holds one call of actors_wait up to its WAIT_MOST (galaxia/platform/src/agents/
+        actor_tools.ts): each harness that takes an MCP server is let wait longer on one of its calls (MCP_TOOL_SECONDS:
+        Claude Code's `timeout`, ms, in --mcp-config; Codex's `tool_timeout_sec`), not its own 60 s."""
+        import re
+        from galaxia.agents.execution.harnesses.base import MCP_TOOL_SECONDS
+        claude_args = harnesses.get("claude").mcp_args("tools", URL)
+        server = json.loads(claude_args[claude_args.index("--mcp-config") + 1])["mcpServers"]["tools"]
+        self.assertEqual(server, {"type": "http", "url": URL, "alwaysLoad": True, "timeout": MCP_TOOL_SECONDS * 1000})
+        self.assertEqual(harnesses.get("codex").mcp_args("tools", URL),
+                         ["-c", f'mcp_servers.tools.url="{URL}"', "-c", f"mcp_servers.tools.tool_timeout_sec={MCP_TOOL_SECONDS}"])
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(here, "galaxia", "platform", "src", "agents", "actor_tools.ts"), encoding="utf-8") as fh:
+            most = int(re.search(r"export const WAIT_MOST = (\d+);", fh.read()).group(1))
+        self.assertGreaterEqual(MCP_TOOL_SECONDS - most, 60)          # its answer has time to come back
+
     def test_one_that_takes_none_is_told_what_to_do_instead(self):
         agy = harnesses.get("antigravity")
         s = {"session_id": "c3", "gatherer": "g", "harness": "antigravity"}

@@ -62,7 +62,7 @@ from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follo
                    SaveError, Shape, ToolCall, ToolResult, TrustError, ask_arg, one_line, other_view, output_of, picked,
                    seconds, tool_title, typed_in)
 from ..base import AT_DENY, menu_of, permission_choice, rule
-from ..base import LauncherBase
+from ..base import LauncherBase, MCP_TOOL_SECONDS
 import http.server
 import json
 import os
@@ -563,8 +563,12 @@ class ClaudeLauncher(LauncherBase):
 
     def mcp_args(self, name: str, url: str) -> Optional[List[str]]:
         """`--mcp-config`, the server over HTTP, its tools always loaded (`alwaysLoad`): else Claude Code may hold them
-        back behind its tool search, a model call more each time the run first wants one -- and they are its work."""
-        return ["--mcp-config", json.dumps({"mcpServers": {name: {"type": "http", "url": url, "alwaysLoad": True}}})]
+        back behind its tool search, a model call more each time the run first wants one -- and they are its work. A
+        call of one given MCP_TOOL_SECONDS (its `timeout`, ms): Claude Code otherwise gives up on an HTTP server's
+        answer after 60 s (2.1.337: the larger of the server's `timeout`, MCP_TOOL_TIMEOUT, and MCP_TIMEOUT's 30 s, at
+        least 60 s), and the platform's actors_wait answers in up to 600 s."""
+        server = {"type": "http", "url": url, "alwaysLoad": True, "timeout": MCP_TOOL_SECONDS * 1000}
+        return ["--mcp-config", json.dumps({"mcpServers": {name: server}})]
 
     def edit_guard_args(self, command: str) -> List[str]:
         """`--settings` with a PreToolUse hook on its edit tools (EDIT_TOOLS) running `command`."""

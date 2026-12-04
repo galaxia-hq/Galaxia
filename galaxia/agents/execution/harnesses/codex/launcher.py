@@ -74,7 +74,7 @@ from typing import Dict, List, Optional, Tuple
 from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    Shape, ToolCall, ToolResult, ask_arg, menu_of, one_line, other_view, output_of, picked, seconds,
                    typed_in)
-from ..base import LauncherBase
+from ..base import LauncherBase, MCP_TOOL_SECONDS
 from .record import codex_home  # noqa: F401
 import json
 import os
@@ -492,8 +492,11 @@ class CodexLauncher(LauncherBase):
         return {"models": found, "default": default}
 
     def mcp_args(self, name: str, url: str) -> Optional[List[str]]:
-        """Its config's `mcp_servers.<name>.url`, set for the run (`-c`)."""
-        return ["-c", f'mcp_servers.{name}.url="{url}"']
+        """Its config's `mcp_servers.<name>.url`, set for the run (`-c`), and its `tool_timeout_sec`, MCP_TOOL_SECONDS:
+        Codex otherwise gives up on a call of one of its tools after 60 s, and the platform's actors_wait answers in up
+        to 600 s."""
+        return ["-c", f'mcp_servers.{name}.url="{url}"',
+                "-c", f"mcp_servers.{name}.tool_timeout_sec={MCP_TOOL_SECONDS}"]
 
     hooked_env = ("CODEX_OSS_BASE_URL",)      # (an OSS provider's: the others' base_url is a `-c` of its command line)
     defaults = {"command": ["codex"], "provider": "", "port": 4013, "log_dir": "", "env": {}}
