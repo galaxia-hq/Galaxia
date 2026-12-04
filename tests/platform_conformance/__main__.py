@@ -3,7 +3,7 @@ against a platform and compared with what was recorded -- or, --record, recorded
 answers since step 15b's step 3: for a change of behaviour that is meant, the recording's diff read before it is
 committed).
 
-    --platform python|ts    the server under test (default: GALAXIA_TEST_PLATFORM, else python)
+    --platform ts|python    the server under test (default: GALAXIA_TEST_PLATFORM, else ts)
     --part P                only that part (front, gate, link, apps, places, reader, home, agents, docs, gateway,
                             installer); again for more
     --scenario S            only that scenario's result of the part(s) (every scenario is run: a scenario sees the
@@ -26,7 +26,7 @@ from .session import PARTS, compare, platform_named, record, run, scenarios
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m platform_conformance", description=__doc__.split("\n\n")[0])
-    ap.add_argument("--platform", default=os.environ.get("GALAXIA_TEST_PLATFORM") or "python")
+    ap.add_argument("--platform", default=os.environ.get("GALAXIA_TEST_PLATFORM") or "ts")
     ap.add_argument("--part", action="append", choices=PARTS)
     ap.add_argument("--scenario", action="append")
     ap.add_argument("--record", action="store_true")

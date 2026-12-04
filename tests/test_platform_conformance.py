@@ -1,8 +1,7 @@
 """The platform conformance suite (tests/platform_conformance/), one test per part of the platform: its scenarios run
-against the server GALAXIA_TEST_PLATFORM names ("python", the default; "ts", the TypeScript platform once it is built)
-on a platform of their own, and what each saw compared with what the Python server answered when it was recorded. On
-the TypeScript platform, built part by part, an answer saying its part is "not here yet" is no failure (the session's
-`compare`): every other answer must be what the Python server's was."""
+against the server GALAXIA_TEST_PLATFORM names ("ts", the default: the TypeScript platform, skipped where it is not
+built; "python", the Python server kept a release) on a platform of their own, and what each saw compared with what
+was recorded -- the TypeScript platform's answers since step 15b's step 3 (the Python server's before)."""
 import os
 import sys
 import unittest
@@ -12,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from platform_conformance.session import PARTS, compare, platform_named, run  # noqa: E402
 
-PLATFORM = os.environ.get("GALAXIA_TEST_PLATFORM") or "python"
+PLATFORM = os.environ.get("GALAXIA_TEST_PLATFORM") or "ts"
 
 
 class ConformanceTest(unittest.TestCase):

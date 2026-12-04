@@ -827,7 +827,7 @@
     "status": 501,
     "type": "text/plain",
     "body": {
-     "text": "Unsupported method ('OPTIONS')"
+     "text": "Unsupported method: OPTIONS"
     }
    }
   ],

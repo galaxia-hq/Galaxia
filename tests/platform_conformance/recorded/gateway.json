@@ -10,7 +10,7 @@
      "id": "server-discover-probe-1",
      "error": {
       "code": -32601,
-      "message": "no method 'server/discover'"
+      "message": "no method \"server/discover\""
      }
     },
     "headers": {
@@ -832,7 +832,7 @@
      "id": 1,
      "error": {
       "code": -32601,
-      "message": "no method 'resources/list'"
+      "message": "no method \"resources/list\""
      }
     }
    }
@@ -1010,7 +1010,7 @@
      "id": 8,
      "error": {
       "code": -32601,
-      "message": "no method None"
+      "message": "no method null"
      }
     }
    }

@@ -432,7 +432,7 @@
     "status": 400,
     "type": "application/json",
     "body": {
-     "error": "no command 'nope': one of list, show, folder, actor, merge, rename"
+     "error": "no command \"nope\": one of list, show, folder, actor, merge, rename"
     }
    }
   ]

@@ -2613,7 +2613,7 @@
     "status": 200,
     "type": "text/event-stream",
     "body": {
-     "text": "event: tick\ndata: {\"n\": 0}\n\nevent: tick\ndata: {\"n\": 1}\n\n"
+     "text": "event: tick\ndata: {\"n\":0}\n\nevent: tick\ndata: {\"n\":1}\n\n"
     },
     "headers": {
      "content-type": "text/event-stream",

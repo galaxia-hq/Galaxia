@@ -3827,8 +3827,8 @@
     "type": "application/json",
     "body": {
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      }
     }
    }
@@ -3876,6 +3876,18 @@
    {
     "value": {
      "tasks": {
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
       "g": {
        "tasks": [
         {
@@ -3892,18 +3904,6 @@
         "c2": 1,
         "<uuid:1>": 2,
         "<uuid:2>": 2
-       }
-      },
-      "10": {
-       "tasks": [
-        {
-         "id": 3,
-         "name": "Task 10"
-        }
-       ],
-       "tasked": {
-        "<uuid:3>": 3,
-        "<uuid:4>": 3
        }
       }
      },
@@ -3949,8 +3949,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      }
     }
    }
@@ -3960,23 +3960,23 @@
    {
     "value": {
      "folders": {
-      "10": {
-       "folders": [
-        {
-         "id": 3,
-         "parent": null,
-         "name": "In 10",
-         "closed": null
-        }
-       ],
-       "filed": {}
-      },
       "9": {
        "folders": [
         {
          "id": 4,
          "parent": null,
          "name": "In 9",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
          "closed": null
         }
        ],
@@ -4009,6 +4009,30 @@
    {
     "value": {
      "tasks": {
+      "9": {
+       "tasks": [
+        {
+         "id": 4,
+         "name": "Task 9"
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 4,
+        "<uuid:6>": 4
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
       "g": {
        "tasks": [
         {
@@ -4026,30 +4050,6 @@
         "<uuid:1>": 2,
         "<uuid:2>": 2
        }
-      },
-      "10": {
-       "tasks": [
-        {
-         "id": 3,
-         "name": "Task 10"
-        }
-       ],
-       "tasked": {
-        "<uuid:3>": 3,
-        "<uuid:4>": 3
-       }
-      },
-      "9": {
-       "tasks": [
-        {
-         "id": 4,
-         "name": "Task 9"
-        }
-       ],
-       "tasked": {
-        "<uuid:5>": 4,
-        "<uuid:6>": 4
-       }
       }
      },
      "now": "<time>",
@@ -4062,8 +4062,8 @@
    "groups.title",
    {
     "value": {
-     "10": "Title 10",
      "9": "Title 9",
+     "10": "Title 10",
      "g": "Title g"
     }
    }
@@ -4074,11 +4074,11 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "10": {
-      "<uuid:3>": "<time>"
-     },
      "9": {
       "<uuid:5>": "<time>"
+     },
+     "10": {
+      "<uuid:3>": "<time>"
      },
      "g": {
       "c2": "<time>",
@@ -4094,15 +4094,15 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "10": {
-      "<uuid:3>": 100
-     },
      "9": {
       "<uuid:5>": 100
      },
+     "10": {
+      "<uuid:3>": 100
+     },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      }
     }
    }
@@ -4186,9 +4186,9 @@
        }
       ],
       "filed": {
-       "g": 1,
+       "9": 1,
        "10": 1,
-       "9": 1
+       "g": 1
       }
      }
     }
@@ -4218,8 +4218,8 @@
        }
       ],
       "filed": {
-       "g": 1,
-       "10": 1
+       "10": 1,
+       "g": 1
       }
      }
     }
@@ -4271,21 +4271,21 @@
      ]
     },
     "titles": {
-     "10": "Title 10",
      "9": "Title 9",
+     "10": "Title 10",
      "g": "Title g",
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
     "saved": {
-     "10": {
-      "<uuid:3>": "<time>"
-     },
      "9": {
       "<uuid:5>": "<time>"
+     },
+     "10": {
+      "<uuid:3>": "<time>"
      },
      "g": {
       "c2": "<time>",
@@ -4293,29 +4293,29 @@
       "<uuid:1>": "<time>"
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
     "folders": {
-     "10": {
-      "folders": [
-       {
-        "id": 3,
-        "parent": null,
-        "name": "In 10",
-        "closed": null
-       }
-      ],
-      "filed": {}
-     },
      "9": {
       "folders": [
        {
         "id": 4,
         "parent": null,
         "name": "In 9",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "10": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "In 10",
         "closed": null
        }
       ],
@@ -4339,8 +4339,8 @@
       "filed": {}
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
@@ -4371,6 +4371,30 @@
      ]
     },
     "tasks": {
+     "9": {
+      "tasks": [
+       {
+        "id": 4,
+        "name": "Task 9"
+       }
+      ],
+      "tasked": {
+       "<uuid:5>": 4,
+       "<uuid:6>": 4
+      }
+     },
+     "10": {
+      "tasks": [
+       {
+        "id": 3,
+        "name": "Task 10"
+       }
+      ],
+      "tasked": {
+       "<uuid:3>": 3,
+       "<uuid:4>": 3
+      }
+     },
      "g": {
       "tasks": [
        {
@@ -4389,50 +4413,26 @@
        "<uuid:2>": 2
       }
      },
-     "10": {
-      "tasks": [
-       {
-        "id": 3,
-        "name": "Task 10"
-       }
-      ],
-      "tasked": {
-       "<uuid:3>": 3,
-       "<uuid:4>": 3
-      }
-     },
-     "9": {
-      "tasks": [
-       {
-        "id": 4,
-        "name": "Task 9"
-       }
-      ],
-      "tasked": {
-       "<uuid:5>": 4,
-       "<uuid:6>": 4
-      }
-     },
      "(keys in order)": [
-      "g",
+      "9",
       "10",
-      "9"
+      "g"
      ]
     },
     "seen": {
-     "10": {
-      "<uuid:3>": 100
-     },
      "9": {
       "<uuid:5>": 100
      },
+     "10": {
+      "<uuid:3>": 100
+     },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
@@ -4475,21 +4475,21 @@
      ]
     },
     "titles": {
-     "10": "Title 10",
      "9": "Title 9",
+     "10": "Title 10",
      "g": "Title g",
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
     "saved": {
-     "10": {
-      "<uuid:3>": "<time>"
-     },
      "9": {
       "<uuid:5>": "<time>"
+     },
+     "10": {
+      "<uuid:3>": "<time>"
      },
      "g": {
       "c2": "<time>",
@@ -4497,29 +4497,29 @@
       "<uuid:1>": "<time>"
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
     "folders": {
-     "10": {
-      "folders": [
-       {
-        "id": 3,
-        "parent": null,
-        "name": "In 10",
-        "closed": null
-       }
-      ],
-      "filed": {}
-     },
      "9": {
       "folders": [
        {
         "id": 4,
         "parent": null,
         "name": "In 9",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "10": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "In 10",
         "closed": null
        }
       ],
@@ -4543,8 +4543,8 @@
       "filed": {}
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
@@ -4575,6 +4575,30 @@
      ]
     },
     "tasks": {
+     "9": {
+      "tasks": [
+       {
+        "id": 4,
+        "name": "Task 9"
+       }
+      ],
+      "tasked": {
+       "<uuid:5>": 4,
+       "<uuid:6>": 4
+      }
+     },
+     "10": {
+      "tasks": [
+       {
+        "id": 3,
+        "name": "Task 10"
+       }
+      ],
+      "tasked": {
+       "<uuid:3>": 3,
+       "<uuid:4>": 3
+      }
+     },
      "g": {
       "tasks": [
        {
@@ -4593,50 +4617,26 @@
        "<uuid:2>": 2
       }
      },
-     "10": {
-      "tasks": [
-       {
-        "id": 3,
-        "name": "Task 10"
-       }
-      ],
-      "tasked": {
-       "<uuid:3>": 3,
-       "<uuid:4>": 3
-      }
-     },
-     "9": {
-      "tasks": [
-       {
-        "id": 4,
-        "name": "Task 9"
-       }
-      ],
-      "tasked": {
-       "<uuid:5>": 4,
-       "<uuid:6>": 4
-      }
-     },
      "(keys in order)": [
-      "g",
+      "9",
       "10",
-      "9"
+      "g"
      ]
     },
     "seen": {
-     "10": {
-      "<uuid:3>": 100
-     },
      "9": {
       "<uuid:5>": 100
      },
+     "10": {
+      "<uuid:3>": 100
+     },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
@@ -4679,21 +4679,21 @@
      ]
     },
     "titles": {
-     "10": "Title 10",
      "9": "Title 9",
+     "10": "Title 10",
      "g": "Title g",
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
     "saved": {
-     "10": {
-      "<uuid:3>": "<time>"
-     },
      "9": {
       "<uuid:5>": "<time>"
+     },
+     "10": {
+      "<uuid:3>": "<time>"
      },
      "g": {
       "c2": "<time>",
@@ -4701,29 +4701,29 @@
       "<uuid:1>": "<time>"
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
     "folders": {
-     "10": {
-      "folders": [
-       {
-        "id": 3,
-        "parent": null,
-        "name": "In 10",
-        "closed": null
-       }
-      ],
-      "filed": {}
-     },
      "9": {
       "folders": [
        {
         "id": 4,
         "parent": null,
         "name": "In 9",
+        "closed": null
+       }
+      ],
+      "filed": {}
+     },
+     "10": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "In 10",
         "closed": null
        }
       ],
@@ -4747,8 +4747,8 @@
       "filed": {}
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
@@ -4779,6 +4779,30 @@
      ]
     },
     "tasks": {
+     "9": {
+      "tasks": [
+       {
+        "id": 4,
+        "name": "Task 9"
+       }
+      ],
+      "tasked": {
+       "<uuid:5>": 4,
+       "<uuid:6>": 4
+      }
+     },
+     "10": {
+      "tasks": [
+       {
+        "id": 3,
+        "name": "Task 10"
+       }
+      ],
+      "tasked": {
+       "<uuid:3>": 3,
+       "<uuid:4>": 3
+      }
+     },
      "g": {
       "tasks": [
        {
@@ -4797,50 +4821,26 @@
        "<uuid:2>": 2
       }
      },
-     "10": {
-      "tasks": [
-       {
-        "id": 3,
-        "name": "Task 10"
-       }
-      ],
-      "tasked": {
-       "<uuid:3>": 3,
-       "<uuid:4>": 3
-      }
-     },
-     "9": {
-      "tasks": [
-       {
-        "id": 4,
-        "name": "Task 9"
-       }
-      ],
-      "tasked": {
-       "<uuid:5>": 4,
-       "<uuid:6>": 4
-      }
-     },
      "(keys in order)": [
-      "g",
+      "9",
       "10",
-      "9"
+      "g"
      ]
     },
     "seen": {
-     "10": {
-      "<uuid:3>": 100
-     },
      "9": {
       "<uuid:5>": 100
      },
+     "10": {
+      "<uuid:3>": 100
+     },
      "g": {
-      "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:1>": 100,
+      "c1": "<time>"
      },
      "(keys in order)": [
-      "10",
       "9",
+      "10",
       "g"
      ]
     },
@@ -4877,18 +4877,18 @@
     "status": 200,
     "type": "application/json",
     "body": {
-     "10": {
-      "<uuid:4>": 200,
-      "<uuid:3>": 100
-     },
      "9": {
       "<uuid:6>": 200,
       "<uuid:5>": 100
      },
+     "10": {
+      "<uuid:3>": 100,
+      "<uuid:4>": 200
+     },
      "g": {
-      "<uuid:2>": 200,
+      "<uuid:1>": 100,
       "c1": "<time>",
-      "<uuid:1>": 100
+      "<uuid:2>": 200
      }
     }
    }
@@ -4899,13 +4899,13 @@
     [
      "seen",
      [
-      "10"
+      "9"
      ]
     ],
     [
      "seen",
      [
-      "9"
+      "10"
      ]
     ],
     [
