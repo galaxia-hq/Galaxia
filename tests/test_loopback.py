@@ -73,7 +73,7 @@ class LoopbackTest(unittest.TestCase):
 
     def test_values_go_as_json_and_come_back_as_their_types(self):
         got = self.api.start(StartSpec(group="g", cwd="/w", harness="claude", model="opus"))
-        self.assertEqual(got, Started(agent="a2", v=0))
+        self.assertEqual(got, Started(agent="a2", v=0, machine=True))   # (Claude Code: a machine part, 10.3)
         self.assertEqual(self.sessions.given, [("create", "g", "/w", "auto", "claude", "opus", None)])
         self.assertEqual(self.api.sessions()[0]["session_id"], "a1")
 
