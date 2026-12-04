@@ -4,7 +4,7 @@
 import { type Stop } from "./heads.ts";
 import { FACTS, FACTS_READ, type Fact, type Store } from "./store.ts";
 import { clip, said as sayOf, strip } from "./text.ts";
-import { Kind, type Obj } from "./types.ts";
+import { Kind, type AgentNow, type Obj } from "./types.ts";
 
 export const HUNG_UP = 499;
 export const ERROR_CHARS = 2000;
@@ -198,4 +198,20 @@ export function takenBack(s: Store, rec: HarnessRecord, now: number): [Obj | nul
   at = at || r.at || now;
   if (now - at < TAKEN_SECONDS) return [null, at + TAKEN_SECONDS];
   return [{ text: got.said, at, since }, null];
+}
+
+/** An opening (a message sent to an agent at rest, not stored yet) a stop key in its terminal cut off before the
+ * harness recorded anything of it (chat.ts's view, from the agent's own now): its box empty -- the opening stopped,
+ * Interrupted -- or holding the message -- taken back, the opening gone: [the opening as it is now, the take-back]. */
+export function stopOn(opening: Obj | null, now: AgentNow | null): [Obj | null, Obj | null] {
+  const stop = now?.terminal?.stopped_at ?? null,
+    box = now?.terminal?.box ?? null;
+  if (opening === null || opening.seen || !stop || stop <= (opening.began as number)) return [opening, null];
+  if (box === "empty")
+    return [
+      { ...opening, unseen: false, stopped: { kind: "interrupted", at: stop, text: null, status: null, reason: null } },
+      null,
+    ];
+  if (box === "holds") return [null, { text: opening.text, at: stop, cid: opening.cid ?? null, since: opening.began }];
+  return [opening, null];
 }

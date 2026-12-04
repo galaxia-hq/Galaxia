@@ -523,7 +523,7 @@ export class AgentView {
    * first call: chat_view's `of`), its sends alone. NeedsRefill: what is kept no longer holds (`refill`, then again). */
   view(ask: ViewAsk): Obj {
     if (!this.opened || this.newest === 0) return unstored(ask.now, ask.at);
-    return view(this.store, this.turns(), { ...ask, newest: ask.newest ?? this.newest });
+    return view(this.store, this.turns(), { ...ask, newest: ask.newest ?? this.newest, conv: this.lastConv });
   }
 
   /** `view`, read again from the session's start where what is kept no longer holds. */

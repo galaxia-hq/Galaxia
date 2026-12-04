@@ -1,4 +1,4 @@
-"""agent_api 10.1's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.2's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.1"
+VERSION = "10.2"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -295,6 +295,9 @@ class AgentNow(Base):
     """the messages its harness holds for its turn's end go with its process (harness_kit's queue_ends_with_process)"""
     v: Version = 0
     """the version its state was at, in the `changes` feed (0: its state not read)"""
+    as_of: int = 0
+    """the row of the agent's newest event its state has stepped (step.py's Memory.row; 0: its state not read): a reader
+    of its events holds a status beside the events up to this row, never ahead of or behind them"""
     context: ContextSize = field(default_factory=ContextSize)
     """how much of its model's context its conversation takes"""
     recap: Optional[str] = None
@@ -748,6 +751,9 @@ class StateWords(TypedDict):
     """its harness puts a message Esc stopped before any answer back in its box"""
     queue_ends: bool
     """the messages its harness holds for its turn's end go with its process"""
+    as_of: int
+    """the row of the agent's newest event its state has stepped (step.py's Memory.row; 0: its state not read): a reader
+    of its events holds a status beside the events up to this row, never ahead of or behind them"""
 
 
 class SessionRow(TypedDict):

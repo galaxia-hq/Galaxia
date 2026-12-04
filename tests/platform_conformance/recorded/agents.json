@@ -2890,7 +2890,8 @@
         "cut": null,
         "stop": null,
         "takes_back": true,
-        "queue_ends": true
+        "queue_ends": true,
+        "as_of": 173
        },
        "turn_over": true,
        "stopped": null,
@@ -3471,7 +3472,8 @@
        },
        "harness": "claude",
        "esc_takes_back": true,
-       "queue_ends_with_process": true
+       "queue_ends_with_process": true,
+       "as_of": 173
       }
      }
     ]

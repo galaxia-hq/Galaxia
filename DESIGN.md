@@ -2153,6 +2153,16 @@ they need what the backend has no reading of -- harness_kit's shell (what a comm
 codex's scripts' own results, git's changes across every session (`_git`), difflib's counts -- phase 3's to give it
 (the agent layer's readings of each call, as `_read` gives `doing`) before files.py goes.
 
+Since agent_api 10.2: **the status beside the events it came of.** "Only for the moment one has read a row the other
+has not" was the avatar going Done and then Working again after a send: Chat's backend reads an agent's events
+(agents.watch_events) and its status (agents.now) on two streams, and the page of a stored message often came before
+the status of it -- the turn the message opened drawn under a status that still said the one before was over. AgentNow
+(and the record's StateWords) now says `as_of`, the row of the agent's newest event its state has stepped
+(Memory.row), and Chat's backend puts the two together only at the same row (frontend/packages/turns): a status
+behind the view's newest conversation event (`behindOf`) does not say the latest turn's state -- at work until it
+catches up -- and a status of events the view has not read yet (its `as_of` past the cursor) is held until their page
+is taken in, AHEAD_MS (1.5 s) at most. An agent service of before (no `as_of`) is read as before.
+
 As built (step 11b, phase 3: switched and removed): **Chat's panel takes its view from Chat's backend, and the agent
 layer knows no turn.** Decided 2026-11-28 for it: a turn's files and commands are the backend's too, the agent layer
 giving each call's reading of files in the call's own parts, as phase 2 gave `doing`; 55b81804 kept (the capabilities

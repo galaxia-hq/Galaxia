@@ -4,7 +4,7 @@
 // a turn Esc took back.
 //
 //   {turns, turns_from, turns_count, opening, current, waiting, taken_back, version}: as chat_view.py's module doc says.
-import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, takenBack, HUNG_UP, ESC_FACTS } from "./esc.ts";
+import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, stopOn, takenBack, HUNG_UP, ESC_FACTS } from "./esc.ts";
 import type { Head, Held } from "./heads.ts";
 import { FACTS_READ, type Store } from "./store.ts";
 import { said, strip } from "./text.ts";
@@ -233,21 +233,17 @@ function asked(s: Store, asking: Obj | null): Obj | null {
   return { call: asking.id ?? null, kind: asking.kind ?? null, at: asking.at ?? null };
 }
 
-export function stopOn(opening: Obj | null, now: AgentNow | null): [Obj | null, Obj | null] {
-  const stop = now?.terminal?.stopped_at ?? null,
-    box = now?.terminal?.box ?? null;
-  if (opening === null || opening.seen || !stop || stop <= (opening.began as number)) return [opening, null];
-  if (box === "empty")
-    return [
-      { ...opening, unseen: false, stopped: { kind: "interrupted", at: stop, text: null, status: null, reason: null } },
-      null,
-    ];
-  if (box === "holds") return [null, { text: opening.text, at: stop, cid: opening.cid ?? null, since: opening.began }];
-  return [opening, null];
-}
+/** Whether the agent's own now (`now`) is of fewer of its events than the view has: the view holds a conversation event
+ * (`conv`: the row of its newest) its state has not stepped yet (`as_of`, the row of the newest it has; 0, an agent
+ * service of before it said: never). The status then says what came before that event -- a turn over, say, where a
+ * message stored since opened the next -- and the turn's state is not read from it until it has caught up. */
+export const behindOf = (now: AgentNow | null, conv: number | null | undefined): boolean =>
+  !!now && (now.as_of ?? 0) > 0 && (conv ?? 0) > (now.as_of ?? 0);
 
-/** The latest turn's state (chat_view's `_state`), from the agent's own now (`now`: the home's). */
-function state(s: Store, turns: Head[], opening: Obj | null, backs: Back[], now: AgentNow | null): Obj {
+/** The latest turn's state (chat_view's `_state`), from the agent's own now (`now`: the home's). `behind`: the view has
+ * conversation events its state has not stepped (`behindOf`) -- a stored message, a call, an answer: the agent at
+ * work until its state says otherwise of them (no Done between a message stored and its status catching up). */
+function state(s: Store, turns: Head[], opening: Obj | null, backs: Back[], now: AgentNow | null, behind = false): Obj {
   const out: Obj = { state: IDLE, turn: null, doing: null, failing: null, asking: null, stopped: null };
   if (opening !== null && opening.stopped) return { ...out, state: STOPPED, turn: "opening", stopped: opening.stopped };
   const code = now?.code || "idle",
@@ -263,6 +259,7 @@ function state(s: Store, turns: Head[], opening: Obj | null, backs: Back[], now:
   if (!turns.length) return out;
   const latest = turns[turns.length - 1];
   out.turn = latest.n;
+  if (behind) return { ...out, state: WORKING, doing: latest.now ?? null, failing: null };
   const saidStop = (latest.stopped as Obj | null) || {};
   const turnOver = now ? now.turn_over : true;
   const cut = now?.cut ?? null;
@@ -320,6 +317,9 @@ export interface ViewAsk {
   to?: number | null;
   /** What tells the view changed (`version`): the newest row read, and the cursor's. */
   newest?: number;
+  /** The row of the newest conversation event the view has (agent.ts's `lastConv`): its status is put beside the events
+   * it came of (`behindOf`). None: the status read as it is. */
+  conv?: number;
 }
 
 /** Chat's view (chat_view's `view`): of the turns `turns` (heads.ts's pass, the whole session's). */
@@ -395,7 +395,9 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
   let pending = sendList.filter((x) => !done.has(x.cid));
   const storedAt = turns.reduce((m, t) => Math.max(m, (t.began as number) || 0.0), 0.0);
   pending = pending.filter((x) => x.at > storedAt - SENT_BEFORE);
-  const atWork = turns.length > 0 && [WORKING, ASKING].includes(state(s, turns, null, backs, now).state as string);
+  const behind = behindOf(now, ask.conv);
+  const atWork =
+    turns.length > 0 && [WORKING, ASKING].includes(state(s, turns, null, backs, now, behind).state as string);
   const gone = new Set<number>();
   for (const b of backs)
     if (b.took) {
@@ -447,7 +449,7 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
     }
   }
   for (const text of now?.queued || []) waiting.push({ text, cid: null, how: "platform", ...whose(from, null, text) });
-  const current = state(s, turns, opening, backs, now);
+  const current = state(s, turns, opening, backs, now, behind);
   // when the time alone changes it: a take-back once its record has said nothing for long enough, an opening its
   // harness has not had once long enough
   const unseenAt = opening && !opening.seen && !opening.unseen ? (opening.began as number) + UNSEEN_SECONDS : null;

@@ -44,7 +44,8 @@
           "cut": null,
           "stop": null,
           "takes_back": true,
-          "queue_ends": true
+          "queue_ends": true,
+          "as_of": 166
          },
          "turn_over": true,
          "stopped": null,
@@ -88,7 +89,8 @@
           "cut": null,
           "stop": null,
           "takes_back": false,
-          "queue_ends": false
+          "queue_ends": false,
+          "as_of": 61
          },
          "turn_over": true,
          "stopped": null,
@@ -348,7 +350,8 @@
           "cut": null,
           "stop": null,
           "takes_back": true,
-          "queue_ends": true
+          "queue_ends": true,
+          "as_of": 166
          },
          "turn_over": true,
          "stopped": null,
@@ -392,7 +395,8 @@
           "cut": null,
           "stop": null,
           "takes_back": false,
-          "queue_ends": false
+          "queue_ends": false,
+          "as_of": 61
          },
          "turn_over": true,
          "stopped": null,

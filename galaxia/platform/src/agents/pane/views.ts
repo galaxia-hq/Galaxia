@@ -292,5 +292,6 @@ export function recordNow(group: string, record: Row): Row {
     harness: truthy(record.harness) ? record.harness : null,
     esc_takes_back: truthy(state.takes_back),
     queue_ends_with_process: truthy(state.queue_ends),
+    as_of: wholeOr(state, "as_of", 0),
   };
 }

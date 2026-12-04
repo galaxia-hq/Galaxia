@@ -313,7 +313,7 @@ def record_now(group, record):
             "terminal": {"open": bool(s.get("terminal")), "shown": s.get("shown"), "box": s.get("box"),
                          "stopped_at": s.get("stopped_at"), "typed": s.get("typed")},
             "harness": record.get("harness") or None, "esc_takes_back": bool(state.get("takes_back")),
-            "queue_ends_with_process": bool(state.get("queue_ends"))}
+            "queue_ends_with_process": bool(state.get("queue_ends")), "as_of": int(state.get("as_of") or 0)}
 
 
 class PlatformTest(HomeBase):

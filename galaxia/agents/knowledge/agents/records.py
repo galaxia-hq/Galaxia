@@ -136,7 +136,7 @@ def now_of(group: GroupId, record: Dict[str, Any], said: Optional[AgentState] = 
                                            stopped_at=s.get("stopped_at"), typed=s.get("typed")),
                     harness=record.get("harness") or None, esc_takes_back=bool(state.get("takes_back")),
                     queue_ends_with_process=bool(state.get("queue_ends")),
-                    v=said.v if said is not None else 0,
+                    v=said.v if said is not None else 0, as_of=int(state.get("as_of") or 0),
                     context=ContextSize(tokens=said.context.tokens, limit=said.context.limit) if said is not None
                     else ContextSize(),
                     recap=said.recap if said is not None else None)

@@ -47,6 +47,9 @@ export interface Agents {
 }
 
 export const FOLDER = "chats";
+/** The longest a status of events not read yet is held (`Entry.ahead`) before it is taken as it is: its events' page
+ * comes as the same change woke both streams, within a coalesce or two, unless that stream is stuck. */
+export const AHEAD_MS = 1500;
 export const IDLE_MS = 120_000;
 export const SAVE_MS = 1000;
 export const KEPT = 32;
@@ -68,6 +71,11 @@ class Entry {
   readonly group: string;
   view: AgentView | null = null;
   now: AgentNow | null = null;
+  /** A status of more of the agent's events than the view has read (its `as_of` past the cursor): held, not drawn, until
+   * the page of those events is taken in -- so the view never shows a status ahead of its events (a turn the status
+   * says began, before its message is read) -- or AHEAD_MS have gone by. */
+  ahead: AgentNow | null = null;
+  aheadTimer: ReturnType<typeof setTimeout> | null = null;
   /** The first of agents.now's items come (or the stream ended). */
   nowSeen: Promise<void>;
   sawNow!: () => void;
@@ -96,6 +104,38 @@ class Entry {
   }
   changed(): void {
     for (const fn of this.listeners) fn();
+  }
+  /** The status held (`ahead`) taken, if any: the view's now from here on. */
+  takeAhead(): boolean {
+    if (this.aheadTimer) clearTimeout(this.aheadTimer);
+    this.aheadTimer = null;
+    if (!this.ahead) return false;
+    this.now = this.ahead;
+    this.ahead = null;
+    return true;
+  }
+  /** Agents.now's item `got`: the view's now -- or, of events the view has not read yet, held (`ahead`) until they are. */
+  tookNow(got: AgentNow | null): boolean {
+    const v = this.view;
+    if (got && v?.opened && (got.as_of ?? 0) > v.next) {
+      this.ahead = got;
+      if (!this.aheadTimer) {
+        this.aheadTimer = setTimeout(() => {
+          this.aheadTimer = null;
+          if (this.takeAhead()) this.changed();
+        }, AHEAD_MS);
+        this.aheadTimer.unref?.();
+      }
+      return false;
+    }
+    this.takeAhead();
+    this.now = got;
+    return true;
+  }
+  /** After a page is taken in: the status held, once the view has read the events it is of. */
+  caughtUp(): void {
+    const v = this.view;
+    if (this.ahead && v && (this.ahead.as_of ?? 0) <= v.next) this.takeAhead();
   }
 }
 
@@ -149,9 +189,9 @@ export class Chats {
     return (e.opened ||= (async () => {
       e.nowStream = this.#agents.now(e.agent, { group: e.group }, (item) => {
         const got = (item as { now?: AgentNow | null }).now ?? null;
-        e.now = got;
+        const taken = e.tookNow(got);
         e.sawNow();
-        e.changed();
+        if (taken) e.changed();
       });
       void e.nowStream!.done.then(() => e.sawNow());
       const source = this.source(e.agent, e.group);
@@ -187,6 +227,7 @@ export class Chats {
               await v.first(source); // (its database made again: read from its start, and followed from there)
               this.#follow(e, source);
             } else await v.follow(page, source);
+            e.caughtUp();
           } catch {
             events.close();
             if (e.opened) this.#follow(e, source);
@@ -415,6 +456,7 @@ export class Chats {
     e.events?.close();
     e.nowStream?.close();
     e.events = e.nowStream = null;
+    e.takeAhead();
     e.opened = null;
     e.nowSeen = new Promise((ok) => (e.sawNow = ok));
     if (e.view) void e.locked(() => this.#write(e));

@@ -1,4 +1,4 @@
-// agent_api 10.1's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.2's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -102,6 +102,10 @@ export interface AgentNow {
   queue_ends_with_process: boolean;
   /** the version its state was at, in the `changes` feed (0: its state not read) */
   v: Version;
+  /** the row of the agent's newest event its state has stepped (step.py's Memory.row; 0: its state not read): a reader
+   * of its events holds a status beside the events up to this row, never ahead of or behind them
+   */
+  as_of: number;
   /** how much of its model's context its conversation takes */
   context: ContextSize;
   /** what its harness last said it did while the user was away, cut to a line (its state's) */
@@ -610,6 +614,10 @@ export interface StateWords {
   takes_back: boolean;
   /** the messages its harness holds for its turn's end go with its process */
   queue_ends: boolean;
+  /** the row of the agent's newest event its state has stepped (step.py's Memory.row; 0: its state not read): a reader
+   * of its events holds a status beside the events up to this row, never ahead of or behind them
+   */
+  as_of: number;
 }
 
 /** A dialog an agent's terminal shows that no hook reported (its driver's, as seen): its title, question, lines,

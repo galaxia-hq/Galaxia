@@ -33,8 +33,9 @@ export interface PageAsk {
 }
 
 /** What is the agent's own now (agents.now: AgentAPI's AgentNow, generated -- its fields but its state's version, context
- * and recap, which the platform's agents.now leaves out). */
-export type AgentNow = Omit<Now, "v" | "context" | "recap">;
+ * and recap, which the platform's agents.now leaves out; and `as_of`, which an agent service of before 10.2 never
+ * sends, as left out). */
+export type AgentNow = Omit<Now, "v" | "context" | "recap" | "as_of"> & { as_of?: number };
 
 /** Where the events come from: the system tier's calls (production), or a test's or the differential's own. */
 export interface Source {

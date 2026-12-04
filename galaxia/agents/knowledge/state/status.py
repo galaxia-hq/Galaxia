@@ -169,8 +169,9 @@ def with_state(e: Entry, state: Optional[AgentState], now: float, database: Call
     here, not a reducer of its own) -- {code (its StatusCode), cut_off (how its turn was cut off: "esc", "closed"), cut
     (when its newest call was hung up on, as its turn ran), stop (how its record says the turn stopped, where that ended
     it), takes_back (its harness puts a message Esc stopped before any of its answer back in its box: `esc_takes_back`),
-    queue_ends (the messages its harness holds go with its process: `queue_ends_with_process`)} -- of the harness its
-    calls named, None where none did. `listed`: the runtime's row of its session (its `session`'s, the model's Listed;
+    queue_ends (the messages its harness holds go with its process: `queue_ends_with_process`), as_of (the row of its
+    newest event the state has stepped: a reader of its events puts the status beside those up to it)} -- of the
+    harness its calls named, None where none did. `listed`: the runtime's row of its session (its `session`'s, the model's Listed;
     None: none)."""
     from galaxia.agents.knowledge.state import step as reducer
     a = e.read
@@ -185,7 +186,8 @@ def with_state(e: Entry, state: Optional[AgentState], now: float, database: Call
     e.state = {"code": got.status.value, "cut_off": got.stopped, "cut": why.cut,
                "stop": dict(why.stop) if why.stop else None,
                "takes_back": bool(runs_on and runs_on.esc_takes_back),
-               "queue_ends": bool(runs_on and runs_on.queue_ends_with_process)}
+               "queue_ends": bool(runs_on and runs_on.queue_ends_with_process),
+               "as_of": state.memory.row if state is not None else 0}   # the events it came of: through this row
     e.turn_over = why.turn_over
     stop = why.stop
     e.stopped = {"kind": stop["how"], "at": stop["at"], "text": stop["error"], "status": stop["status"]} \

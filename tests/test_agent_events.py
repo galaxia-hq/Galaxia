@@ -330,6 +330,19 @@ class AgentNowTest(HomeBase):
         with self.assertRaises(NotFound):
             self.api.agent_now("nope", group="g")
 
+    def test_its_status_says_the_events_it_came_of(self):
+        """`as_of`, the row of the agent's newest event its state has stepped: a home read catches the state up first,
+        so every event of the agent stored so far -- the newest of its page -- and the record's own say it too."""
+        home = self.local.home_agents()
+        records = {a["channel"]: a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]}
+        for channel in ("c1", "c2"):
+            with self.subTest(channel):
+                page = self.api.events(channel, group="g", limit=1000)
+                newest = max(e.row for e in page.events)
+                self.assertEqual(self.api.agent_now(channel, group="g").as_of, newest)
+                self.assertEqual(records[channel]["state"]["as_of"], newest)
+        self.assertEqual(view_records.now_of("g", {"channel": "c9", "status": "idle"}).as_of, 0)   # one of before
+
     def test_a_record_from_before_records_carried_the_state(self):
         got = view_records.now_of("g", {"channel": "c9", "status": "asking", "session": {
             "queued": ["next"], "terminal": True, "box": "holds", "stopped_at": 5.0, "ended": 0}})

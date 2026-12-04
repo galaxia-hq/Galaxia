@@ -196,6 +196,52 @@ describe("Chat's backend's views of agents", () => {
     await items.return?.(undefined);
   });
 
+  it("puts its status beside the events it came of: never Done between a message stored and its status", async () => {
+    const fake = await start();
+    const asOf = (row: number, more: Record<string, unknown> = {}) => ({ now: { ...NOW, as_of: row, ...more } });
+    const running = { status: "running", code: "running", turn_over: false };
+    fake.platform.answers["agents.now"] = () => asOf(7); // its state has stepped all 7 events
+    const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
+    const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+    type View = {
+      turns_count: number;
+      turns: { replies: { text: string }[] }[];
+      current: { state: string; turn: number };
+    };
+    const next = async () => ((await items.next()).value as [{ view: View }])[0].view;
+    const tick = () => new Promise((ok) => setTimeout(ok, 50));
+    const first = await next();
+    assert.deepEqual([first.turns_count, first.current.state], [2, "done"]);
+    // behind: the message stored (row 8), its status still of row 7 (its turn over) -- at work, not Done
+    log.user("And now?");
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
+    const stored = await next();
+    assert.deepEqual([stored.turns_count, stored.current.state, stored.current.turn], [3, "working", 2]);
+    // its answer stored (row 9) before its status says the turn is over: at work until it does, then Done
+    fake.platform.shell.push("agents.now", asOf(8, running));
+    await tick();
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Now." }]);
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 8, skip: ["file_touched"] }) });
+    let got = await next();
+    while (!got.turns[got.turns.length - 1].replies.some((r) => r.text === "Now.")) {
+      assert.equal(got.current.state, "working");
+      got = await next();
+    }
+    assert.deepEqual([got.current.state, got.current.turn], ["working", 2]);
+    fake.platform.shell.push("agents.now", asOf(9));
+    got = await next();
+    assert.deepEqual([got.current.state, got.current.turn], ["done", 2]);
+    // ahead: its status of a message (row 10) the view has not read -- held, so the turn before is never drawn at
+    // work; the page of it comes, and the new turn is at work at once
+    log.user("Next.");
+    fake.platform.shell.push("agents.now", asOf(10, running));
+    await tick();
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 9, skip: ["file_touched"] }) });
+    const ahead = await next();
+    assert.deepEqual([ahead.turns_count, ahead.current.state, ahead.current.turn], [4, "working", 3]);
+    await items.return?.(undefined);
+  });
+
   it("follows again from its cursor where a page could not be taken in", async () => {
     const fake = await start();
     const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });

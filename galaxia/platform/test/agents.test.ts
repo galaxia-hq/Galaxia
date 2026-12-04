@@ -172,7 +172,7 @@ describe("an agent's own now", () => {
       status: "running",
       running: true,
       harness: "claude",
-      state: { code: "running", takes_back: true, cut_off: null },
+      state: { code: "running", takes_back: true, cut_off: null, as_of: 12 },
       session: { queued: [1, "x"], sent: [{ at: 1 }], ended: 2.5, terminal: true, box: "hi" },
     });
     assert.deepEqual(Object.keys(now), [
@@ -197,16 +197,19 @@ describe("an agent's own now", () => {
       "harness",
       "esc_takes_back",
       "queue_ends_with_process",
+      "as_of",
     ]);
     assert.equal(now.turn_over, true);
     assert.deepEqual(now.queued, ["1", "x"]);
     assert.deepEqual(now.terminal, { open: true, shown: null, box: "hi", stopped_at: null, typed: null });
     assert.equal(now.esc_takes_back, true);
+    assert.equal(now.as_of, 12); // the events its status came of: through row 12
     const bare = recordNow("g", { channel: "b", status: "background", turn_over: false });
     assert.equal(bare.code, "background");
     assert.equal(bare.turn_over, false);
     assert.equal(bare.ended, 0);
     assert.equal(bare.harness, null);
+    assert.equal(bare.as_of, 0); // (a record of before it said)
   });
 });
 
