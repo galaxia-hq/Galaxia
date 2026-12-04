@@ -48,7 +48,7 @@ other machine tools, and Bash in the background with Read does its work).
 is Claude Code's, as its settings and instruction files are, read and written on the home -- where Claude Code reads
 it, whichever machine its executor is on, and outside every executor's folders. So a Read, Edit, Write or NotebookEdit
 there is served by the stand-ins themselves (OwnFiles), not the executor: the same answers and refusals, the same
-sha256 checks; nothing recorded as the executor's file_touched.
+sha256 checks; the executor records none of it.
 
 **A background command's end**, which Claude Code itself tells its model (a <task-notification>), is told by the
 executor (NOTIFIES): it watches each command left running and, as it ends, puts a note in the agent's conversation
@@ -423,8 +423,7 @@ class OwnFiles:
                 st = os.stat(real)
             except FileNotFoundError:
                 return {"path": path, "exists": False}
-            return {"path": path, "exists": True, "type": "folder" if os.path.isdir(real) else "file",
-                    "size": st.st_size, "mtime": st.st_mtime}
+            return {"path": path, "exists": True, "size": st.st_size, "mtime": st.st_mtime}   # (its `exists` is read)
         if tool == "read":
             data = self._now(path, real)
             if data is None:
