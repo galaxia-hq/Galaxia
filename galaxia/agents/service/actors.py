@@ -16,6 +16,10 @@ shell, asks the agent service, each op its own call of AgentAPI's, answered as t
     apps      the apps whose own agent `new --<name>` starts
     when, watches, unwatch   the watches (watches.py)
     wait      until each actor named is done, or a time given: each one's status and whole final reply (waits.py)
+    close     an actor closed: the asker itself once its turn is over (its reply stored, its watchers told first), as
+              the look at the watches finds it (`close_due`), at once where it is not at work; or one the asker
+              started (its `started_by`), or -- a coordinator agent's -- one its scope covers, now; the agent layer's
+              close, the platform's (execution's `stop`)
 
 The reads (`list`, `coordinators`, `show`, `who`, and the application's `reach` and `find`) are the view's
 (galaxia/agents/service/listing.py), on this one's Reacher (reach.py: who the asker is, and whom it reaches).
@@ -108,6 +112,7 @@ class Coordination:
         self.marked: Dict[str, Dict[str, Any]] = {}        # each coordinator agent's role record, as last put in (`_mark_roles`)
         self.leads: Set[str] = set()                       # the coordinator agents made so while they ran (`set_role`)
         self.delivered: Dict[str, float] = {}              # when each agent was last delivered a message here (`_deliver`)
+        self.closing: Dict[str, float] = {}                # the agents to close once their turn is over: when each asked
         self.marking = threading.Lock()                    # one `_mark_roles` at a time: read, compared and put in whole
         self.thread: Optional[threading.Thread] = None
         self.records = records
@@ -372,6 +377,77 @@ class Coordination:
              stopped: Callable[[], bool] = lambda: False) -> Dict[str, Any]:
         return waiting.wait(self, actor, list(refs), seconds, stopped)
 
+    # ---- closing an actor
+
+    def close_actor(self, actor: str, ref: Optional[str] = None) -> Dict[str, Any]:
+        """An actor closed (module doc): `ref` none (or the asker), the asker -- now where it is not at work, else once
+        its turn is over (`close_due`, at the next look); else the actor `ref` names, one the asker reaches and started
+        (its `started_by`) or, the asker a coordinator agent, one its scope covers, now. -> {closed, pending, actor}.
+        CoordinationError: one it may not close, or one this agent service does not run."""
+        sc = self.reacher.reach(actor)
+        me = sc.me
+        ref = (ref or "").strip()
+        to = self.reacher.target(sc, ref) if ref else me
+        if to.id == me.id:
+            if me.status in watching.BUSY:
+                with self.lock:
+                    self.closing[me.id] = time.time()
+                return {"closed": False, "pending": True, "actor": listing.as_shown(me, me)}
+            self._close(me)
+            return {"closed": True, "pending": False, "actor": {**listing.as_shown(me, me), "status": status_words.CLOSED}}
+        mine = to.started_by is not None and to.started_by in me.ids()
+        covered = sc.coordinator is not None and sc.scopes.covers(sc.scopes.of(me.id), to.id, to.group or sc.g,
+                                                                   to.started_as)
+        if not (mine or covered):
+            raise reaching.CoordinationError(
+                f"actor {to.id} is not yours to close: you close an actor you started"
+                + (", or one in your scope" if sc.coordinator else "")
+                + ". Ask the user, or the coordinator agent over it.")
+        self._close(to)
+        return {"closed": True, "pending": False, "actor": {**listing.as_shown(to, me), "status": status_words.CLOSED}}
+
+    def close_due(self) -> List[str]:
+        """The agents that asked to be closed once their turn is over (`close_actor`) whose turn is: not at work, as a
+        watch has it (watches.py's BUSY: not while asking the user, nor while its background work goes on) -- closed
+        now, after the watches were looked at (`_run`: their watchers told first). -> their ids."""
+        with self.lock:
+            pending = list(self.closing)
+        if not pending:
+            return []
+        started = self.started.list()
+        rows = {r.agent.id: r.agent for r in started}
+        now_in = self.organization.now()
+        closed: List[str] = []
+        for ch in pending:
+            row = rows.get(ch)
+            if row is None:                      # gone meanwhile: nothing to close
+                with self.lock:
+                    self.closing.pop(ch, None)
+                continue
+            try:
+                found = self.reacher.records.of(now_in.get(ch) or row.group, {ch}, started)
+            except Exception:  # noqa: BLE001 - looked at again next time
+                continue
+            if found and found[0].status in watching.BUSY:
+                continue
+            try:
+                self.started.stop(ch)
+            except Exception:  # noqa: BLE001 - said in its log; not asked again
+                pass
+            with self.lock:
+                self.closing.pop(ch, None)
+            closed.append(ch)
+        return closed
+
+    def _close(self, a: HomeAgent) -> None:
+        """The agent `a` closed now, as the platform closes one (execution's `stop`: its process ended, kept to open
+        again). CoordinationError for one this agent service does not run."""
+        if a.agent is None:
+            raise reaching.CoordinationError(f"actor {a.id} is not run here: the user closes it")
+        with self.lock:
+            self.closing.pop(a.agent.id, None)
+        self.started.stop(a.agent.id)
+
     def delivered_at(self, channel: str) -> Optional[float]:
         """When the agent `channel` was last delivered a message here (`_deliver`: another agent's, a watch's news);
         None: none since this process started."""
@@ -468,7 +544,7 @@ class Coordination:
 
     def _run(self) -> None:
         while not self.stop.wait(watching.WATCH_CHECK):
-            for step in (self._mark_roles, self.check):
+            for step in (self._mark_roles, self.check, self.close_due):
                 try:
                     step()
                 except Exception:  # noqa: BLE001 - never stop looking

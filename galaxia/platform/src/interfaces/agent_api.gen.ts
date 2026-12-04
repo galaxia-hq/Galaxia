@@ -1689,6 +1689,15 @@ export interface ActorsWaited {
   actors: ActorWaited[];
 }
 
+/** `galaxia actors close`: whether the actor was closed now, or is to be once its turn is over (`pending`: the asker's
+ * own), and the actor.
+ */
+export interface ActorClosed {
+  closed: boolean;
+  pending: boolean;
+  actor: ActorShown;
+}
+
 /** Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders): its
  * group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it first;
  * each with `started_as`, `group`, `coordinator`, `status`, `last`), and the coordinator agents over it (ids, the

@@ -1656,6 +1656,14 @@ class ActorsWaited(TypedDict):
     actors: List[ActorWaited]
 
 
+class ActorClosed(TypedDict):
+    """`galaxia actors close`: whether the actor was closed now, or is to be once its turn is over (`pending`: the
+    asker's own), and the actor."""
+    closed: bool
+    pending: bool
+    actor: ActorShown
+
+
 class Reach(TypedDict):
     """Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders):
     its group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it
@@ -1811,6 +1819,16 @@ class Handlers(Protocol):
         client gone, or it cancelled). Refused for an actor the asker does not reach, as `actors_send`, and for the
         asker itself. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names
         (service/callers.py)."""
+        ...
+
+    def actors_close(self, ref: Optional[str] = None, *, actor: Optional[AgentId] = None) -> ActorClosed:
+        """`galaxia actors close [ref]`: an actor closed. No `ref` (or the asker's own): the asker itself, once its turn
+        is over -- its reply stored, its watchers told first: a close the agent service's look at the watches carries
+        out, not at work as a watch has it -- or at once where it is not at work now (`pending` says which). A `ref`: an
+        actor the asker reaches and started (`started_by`), or, the asker a coordinator agent, one its scope covers --
+        closed now, as the platform closes one (`stop`: its process ended, kept to open again). Refused for any other,
+        and for one this agent service does not run. Asked as its caller: an agent, itself (an `actor` refused); the
+        platform, the agent `actor` names (service/callers.py)."""
         ...
 
     def actors_reach(self, *, actor: Optional[AgentId] = None) -> Reach:
@@ -2470,6 +2488,17 @@ class Client:
         (service/callers.py)."""
         return typed(ActorsWaited, self.rpc.call("actors_wait", plain({"refs": refs, "seconds": seconds, "actor": actor}),
                                                                 timeout=timeout))
+
+    def actors_close(self, ref: Optional[str] = None, *, actor: Optional[AgentId] = None,
+                     timeout: Optional[float] = None) -> ActorClosed:
+        """`galaxia actors close [ref]`: an actor closed. No `ref` (or the asker's own): the asker itself, once its turn
+        is over -- its reply stored, its watchers told first: a close the agent service's look at the watches carries
+        out, not at work as a watch has it -- or at once where it is not at work now (`pending` says which). A `ref`: an
+        actor the asker reaches and started (`started_by`), or, the asker a coordinator agent, one its scope covers --
+        closed now, as the platform closes one (`stop`: its process ended, kept to open again). Refused for any other,
+        and for one this agent service does not run. Asked as its caller: an agent, itself (an `actor` refused); the
+        platform, the agent `actor` names (service/callers.py)."""
+        return typed(ActorClosed, self.rpc.call("actors_close", plain({"ref": ref, "actor": actor}), timeout=timeout))
 
     def actors_reach(self, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> Reach:
         """Whom the agent reaches, as the application's own answers to its `galaxia actors` read it (the list's folders:

@@ -646,6 +646,59 @@ class WaitTest(CoordinationBase):
                 self.api.actors_wait(refs, seconds=1, actor=self.a)
 
 
+class CloseTest(CoordinationBase):
+    """Step 26's `actors_close`: an actor closes itself once its turn is over, or one it started, or -- a coordinator
+    agent -- one in its scope."""
+
+    def setUp(self):
+        super().setUp()
+        self.stopped = []
+        p = unittest.mock.patch.object(self.s, "stop", side_effect=self.stopped.append)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_an_actor_at_work_is_closed_once_its_turn_is_over(self):
+        self.status[self.a] = status_words.RUNNING                       # asking from its own turn
+        got = self.api.actors_close(actor=self.a)
+        self.assertEqual((got["closed"], got["pending"], got["actor"]["id"]), (False, True, self.a))
+        for status in (status_words.RUNNING, status_words.ASKING, status_words.BACKGROUND):
+            self.status[self.a] = status
+            self.assertEqual(self.coordination.close_due(), [])           # its turn not over yet
+        self.assertEqual(self.stopped, [])
+        self.status[self.a] = status_words.IDLE                          # its reply stored, its turn over
+        self.assertEqual(self.coordination.close_due(), [self.a])
+        self.assertEqual(self.stopped, [self.a])
+        self.assertEqual(self.coordination.close_due(), [])               # once
+
+    def test_one_not_at_work_is_closed_at_once(self):
+        got = self.api.actors_close(None, actor=self.a)
+        self.assertEqual((got["closed"], got["pending"], got["actor"]["status"]), (True, False, status_words.CLOSED))
+        self.assertEqual(self.stopped, [self.a])
+
+    def test_an_actor_closes_one_it_started_and_no_other(self):
+        from galaxia.agents.model.errors import Refused
+        sub = self.coordination.new(self.a, "Port the parser.", subagent=True)["actor"]["channel"]
+        self.status[sub] = status_words.RUNNING
+        got = self.api.actors_close(sub[:8], actor=self.a)                # now, at work or not
+        self.assertEqual((got["closed"], got["actor"]["id"]), (True, sub))
+        self.assertEqual(self.stopped, [sub])
+        with self.assertRaisesRegex(Refused, f"actor {self.b} is not yours to close"):
+            self.api.actors_close(self.b, actor=self.a)                    # the user's
+        with self.assertRaisesRegex(Refused, f"actor {sub} is not yours to close"):
+            self.api.actors_close(sub, actor=self.b)                       # another's subagent
+        self.assertEqual(self.stopped, [sub])
+
+    def test_a_coordinator_agent_closes_one_in_its_scope(self):
+        from galaxia.agents.model.errors import Refused
+        from galaxia.agents.model.scope import Scope
+        crew = self.start_crew("g")["session_id"]
+        self.coordination.set_scope(crew, Scope(agents=[self.b], label="Docs"))
+        self.assertTrue(self.api.actors_close(self.b, actor=crew)["closed"])
+        with self.assertRaisesRegex(Refused, f"no actor {self.a}"):
+            self.api.actors_close(self.a, actor=crew)                      # not in its scope: not reached
+        self.assertEqual(self.stopped, [self.b])
+
+
 class CommandTest(CoordinationBase):
     """`galaxia actors` through the agent service, as an actor's shell runs it: the test's agent layer served where
     agents' `galaxia actors` reach the home's agent service. (No platform answers: what the command asks of one -- the

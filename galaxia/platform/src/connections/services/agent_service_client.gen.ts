@@ -1693,6 +1693,15 @@ export interface ActorsWaited {
 	actors: ActorWaited[];
 }
 
+/** `galaxia actors close`: whether the actor was closed now, or is to be once its turn is over (`pending`: the asker's
+ * own), and the actor.
+ */
+export interface ActorClosed {
+	closed: boolean;
+	pending: boolean;
+	actor: ActorShown;
+}
+
 /** Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders): its
  * group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it first;
  * each with `started_as`, `group`, `coordinator`, `status`, `last`), and the coordinator agents over it (ids, the
@@ -1833,6 +1842,12 @@ export interface ActorsUnwatchArgs {
 export interface ActorsWaitArgs {
 	refs: string[];
 	seconds?: number;
+	actor?: AgentId | null;
+}
+
+/** actors_close's arguments. */
+export interface ActorsCloseArgs {
+	ref?: string | null;
 	actor?: AgentId | null;
 }
 
@@ -2441,6 +2456,18 @@ export class AgentApiClient {
 	 */
 	actors_wait(args: ActorsWaitArgs, options: CallOptions = {}): Promise<ActorsWaited> {
 		return this.rpc.call("actors_wait", args, options) as Promise<ActorsWaited>;
+	}
+
+	/** `galaxia actors close [ref]`: an actor closed. No `ref` (or the asker's own): the asker itself, once its turn is
+	 * over -- its reply stored, its watchers told first: a close the agent service's look at the watches carries out, not
+	 * at work as a watch has it -- or at once where it is not at work now (`pending` says which). A `ref`: an actor the
+	 * asker reaches and started (`started_by`), or, the asker a coordinator agent, one its scope covers -- closed now, as
+	 * the platform closes one (`stop`: its process ended, kept to open again). Refused for any other, and for one this
+	 * agent service does not run. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent
+	 * `actor` names (service/callers.py).
+	 */
+	actors_close(args: ActorsCloseArgs = {}, options: CallOptions = {}): Promise<ActorClosed> {
+		return this.rpc.call("actors_close", args, options) as Promise<ActorClosed>;
 	}
 
 	/** Whom the agent reaches, as the application's own answers to its `galaxia actors` read it (the list's folders: the

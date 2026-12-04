@@ -6,6 +6,7 @@ of `galaxia actors` (actors.py) -- answered by the agent layer's coordination (s
                                 folder) or an ordinary one again
     actors_wait(refs, seconds)  until each actor named is done, or `seconds` on: each one's status and whole final reply
                                 (waits.py) -- on its request's own thread, ended early as its request is
+    actors_close(ref)           an actor closed: the asker once its turn is over, or one it started or its scope covers
 """
 
 import contextlib
@@ -13,7 +14,7 @@ from typing import Any, Callable, Generator, Optional, Sequence, cast
 
 from galaxia.agents.model.errors import Invalid, NotFound, Refused
 from galaxia.agents.model.agent import COORDINATOR
-from galaxia.agents.protocols.agent_api import ActorsWaited, AgentId, Version
+from galaxia.agents.protocols.agent_api import ActorClosed, ActorsWaited, AgentId, Version
 from galaxia.agents.service import callers, waits
 from galaxia.agents.service.handlers.parts import AgentParts
 from galaxia.agents.service.handlers.today import today_errors
@@ -71,6 +72,16 @@ class SubagentCalls:
         with _refused():
             return cast(ActorsWaited, self._coordination().wait(me, [str(r) for r in refs or ()], float(seconds),
                                                                 stopped))
+
+
+    def actors_close(self, ref: Optional[str] = None, *, actor: Optional[str] = None) -> ActorClosed:
+        """An actor closed (coordination's `close_actor`): no `ref`, the asker itself -- once its turn is over (its
+        reply stored, its watchers told), at once where it is not at work; else the actor `ref` names, one the asker
+        started or, a coordinator agent's, one its scope covers: now, as the platform's close (execution's `stop`).
+        Refused for any other."""
+        me = callers.asker(actor)
+        with _refused():
+            return cast(ActorClosed, self._coordination().close_actor(me, str(ref or "") or None))
 
 
 __all__ = ["SubagentCalls"]
