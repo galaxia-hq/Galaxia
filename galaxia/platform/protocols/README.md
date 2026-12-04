@@ -189,8 +189,9 @@ takes the body however its bytes are cut; a head longer than 16 MiB is no frame.
 
 `ag://<app>/<path>[?instance=<id>][#<part>]`: a page of Notes, a line of a file -- which an agent writes in a reply and
 the user clicks to open there. `<app>` is an app's name; the path's segments %-encoded; `#<part>` decoded is the app's to
-read; `?instance=` names the instance (none: the page picks one). A text that is not of this shape (another scheme, an
-app name not one) is no link to an app.
+read; `?instance=` names the instance (none: the page picks one). With an instance named and no path
+(`ag://<app>?instance=<id>`), the page shows that instance as it is, asking nothing of it. A text that is not of this
+shape (another scheme, an app name not one) is no link to an app.
 
 An app takes the paths of the forms its manifest's `[[links]]` lists: segments split by `/`, none empty, each a word
 (letters, digits, `. _ ~ -`), a `<name>` (one segment), or a last `<name...>` (the rest of the path); a `<name>` once.

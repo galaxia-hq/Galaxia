@@ -40,7 +40,7 @@ export { theme, type AgTheme };
  * (core/model/types.ts). */
 export type AppInfo = AppListed;
 export type { Instance } from "../../core/model/types";
-export type { Actors, AgentState, PaneHooks, PaneSaid, Selection } from "./hooks";
+export type { Actors, AgentState, OwnSaid, PaneHooks, PaneSaid, Selection } from "./hooks";
 /** A panel's own small form's height (ui.compact_height), the least and the most the page gives it, and before it says. */
 export const COMPACT = { least: 28, most: 240, first: 48 } as const;
 /** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too; (1.4) its

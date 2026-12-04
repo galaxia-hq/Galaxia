@@ -1,6 +1,7 @@
 // What the page around an app's panel gives it (host.ts's AppPane): the hooks the layout fills, and what they say -- the
 // selection, the agent in focus, the group's actors, an agent pane's pane (ui.pane's item: Chat's). host.ts re-exports
 // them.
+import type { ExecutorAt, MachineSeen } from "@galaxia/ui/home/executors";
 import type { Offered } from "../../core/features";
 import type { AppPane } from "./host";
 import type { DragItem } from "./drag";
@@ -81,6 +82,27 @@ export interface PaneSaid {
   apps: string[];
   /** the page at a phone's width (its own narrow layout: the pane's too) */
   narrow: boolean;
+  /** (step 25.4) what its agent is made of and given: its executor, the machines it can be moved to, the other apps
+   * given to it (features/layout/agent-own.ts); null: none to tell */
+  own: OwnSaid | null;
+}
+/** (step 25.4) An app given to an agent pane's agent, as Details' agent section lists it. */
+export interface GivenApp {
+  id: string;
+  app: string;
+  /** what it is called, as the list says it: the user's name for it, else its kind and what it shows */
+  title: string;
+  /** its app's label, and its mark's URL (none: it has none) */
+  label: string;
+  mark: string | null;
+  /** whether it opens in a panel (one with none -- file activity, any app with no [panel] -- is only listed) */
+  panel: boolean;
+}
+/** (step 25.4) What an agent pane's agent is made of and given (ui.pane's `own`: features/layout/agent-own.ts). */
+export interface OwnSaid {
+  executor: ExecutorAt;
+  machines: MachineSeen[];
+  apps: GivenApp[];
 }
 /** What a panel asking `actors` is told of them (galaxia.ui.actors). */
 export interface Actors {

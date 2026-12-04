@@ -19,6 +19,7 @@ import { linkClicked } from "./pane-links";
 import { pressedAway } from "./popups";
 import { carried, moveMenu } from "./moves";
 import { canMinimize, chatMin, setChatMin, topShown } from "./top";
+import { ownOf } from "./agent-own";
 import { closeHerePane, closePane, savePanes } from "./render";
 import type { AppFrame, AppManifest, Instance, Pane } from "./types";
 import * as H from "./home";
@@ -43,7 +44,8 @@ function appsOf(p: Pane): string[] {
   const t = g && a ? H.taskOf(g.name, a) : null;
   return g && t !== null ? [...new Set(H.taskApps(g, t).map((o) => o.app.name))].sort() : [];
 }
-/** What an agent pane's panel is told of its pane (ui.pane's item). */
+/** What an agent pane's panel is told of its pane (ui.pane's item): with what its agent is made of and given (`own`:
+ * agent-own.ts, Details' agent section's, step 25.4). */
 const paneSaid = (p: Pane) => ({
   group: p.g || null,
   channel: p.c || null,
@@ -54,6 +56,7 @@ const paneSaid = (p: Pane) => ({
   top: topShown(),
   apps: appsOf(p),
   narrow: NARROW.matches,
+  own: ownOf(p.g || null, p.c || null),
 });
 
 /** The actors whose turn a pane's Chat saw opened before ag stored it (ui.set_opened: its harness has the message),
@@ -191,9 +194,13 @@ export function frameGone(p: Pane): void {
   chatFrames.delete(p);
   panel.destroy(); // (its element out of the pane)
 }
-/** The panes' panels told the actors changed (every group's: whom a message between actors names). */
+/** The panes' panels told the home changed: the actors (every group's: whom a message between actors names), and each
+ * its pane where what it says of it changed with them (its agent's own: an executor moved, an app given). */
 export function framesActors(): void {
-  for (const panel of chatFrames.values()) panel.actorsChanged();
+  for (const panel of chatFrames.values()) {
+    panel.actorsChanged();
+    panel.paneChanged();
+  }
 }
 /** The pane `p`'s panel's frame given the keyboard (its message box, inside, takes it): what focusing its box was. */
 export function focusFramed(p: Pane): boolean {

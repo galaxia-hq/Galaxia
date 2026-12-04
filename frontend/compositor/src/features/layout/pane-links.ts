@@ -100,7 +100,9 @@ export function openLinkHere(href: string): void {
 // A LINK TO SOMETHING IN AN APP (`ag://<app>/<path>[?instance=<id>][#<part>]`, galaxia_interface's links.py) -- clicked
 // in an actor's pane (`c`, the actor whose message it is in), or opened by a panel (its galaxia.ui.link; `from`: its
 // instance's folder and item) -- opened in the app: its panel shown, selected, and handed the link (its `link` handler:
-// its galaxia.links.onOpen), which takes it there. Only a path of a form the app's manifest lists ([[links]]).
+// its galaxia.links.onOpen), which takes it there. Only a path of a form the app's manifest lists ([[links]]) -- or
+// none, with an instance named (`ag://<app>?instance=<id>`: Chat's Details' apps, step 25.4): that instance's panel
+// shown, nothing handed it.
 // THE INSTANCE, the first of:
 //   1. the one the link names, if it is still open in the gatherer;
 //   2. for an actor's link, one of its task's (one attached to it: the one whose panel shows, of several);
@@ -125,11 +127,15 @@ export async function openAppLink(
   if (h.app === ACTORS) return openActorLink(href);
   const app = appHost.named(h.app);
   if (!app || app.failed) throw new Error(`No app called ${h.app} here, to open ${href}`);
+  // (an instance named with no path -- `ag://<app>?instance=<id>`, Chat's Details' apps (step 25.4) -- is that
+  // instance shown, as it is: no place in it asked of it)
+  const whole = !h.path && !!h.instance;
   const m = appLinks.matchPath(app.links, h.path);
-  if (!m) throw new Error(`${app.label}: no such place to open (${h.path || "nothing"})`);
+  if (!m && !whole) throw new Error(`${app.label}: no such place to open (${h.path || "nothing"})`);
   if (app.name === SETTINGS) return showSettings(href); // (the home's own, in its tab: settings-page.ts)
-  const linked = { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form };
+  const linked = m ? { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form } : null;
   if ((app as AppManifest & { slot?: string }).slot === "overlay") {
+    if (!linked) throw new Error(`${app.label}: no such place to open (nothing)`);
     if (!(await openOverlayAt(app.name, linked))) throw new Error(`${app.label} isn't here yet: it has not started`);
     return;
   }
@@ -184,7 +190,7 @@ export async function openAppLink(
     selectAppPane(p);
   } else selectAppPane(p);
   // held by the panel's host until a panel just opened has connected
-  p?.panel.intent("link", linked);
+  if (linked) p?.panel.intent("link", linked);
   if (fresh) await H.readApps(gname, true); // the list's rows, the app now open
 }
 
