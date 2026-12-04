@@ -20,6 +20,13 @@ Run by the proxy hooks:
                                        again, so a fact lost there (a message's `message_sent`) would be lost for good
     the record unchanged QUIET_SECONDS  followed no more; the session's next call follows it again, from where
                                        it was
+    the hook server started again      `SessionFiles.resume`: what the one before it on its port followed (`kept`:
+                                       written as each record is followed, and as one goes quiet) followed again at
+                                       once, each read from its start -- a record quiet for QUIET_SECONDS not. Its
+                                       restart broke the stream of any answer under way, and a harness that had
+                                       some of the answer gives the turn up with no other call (Claude Code's "API
+                                       Error: Connection lost mid-response"): its record says so, and is read now,
+                                       not only at the session's next call
     a background task started          `SessionFiles.task` (the hook's `derive`, from the call's result): its output
                                        file looked at every ACTIVITY_SECONDS while the record is followed, its
                                        growing recorded (`task_activity`), until the task ends
@@ -28,9 +35,10 @@ The first time a hook server follows a record it reads it from its start, so a f
 is recorded then, and one recorded before is not stored twice. Nothing raises into the hook: a failure is a line in
 its log, and the call is never held up for it."""
 import asyncio
+import json
 import os
 import time
-from typing import Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from galaxia.agents.execution.harnesses import Fact, Facts, Harness
 
@@ -42,6 +50,7 @@ FIND_SECONDS = 30.0         # a record not there at a call: looked for this long
 FIND_EVERY = 0.5            # that often
 ACTIVITY_SECONDS = 5.0      # how often a running background task's output is looked at
 BATCH = 200                 # the most events inserted at once
+KEPT_VERSION = 1            # the form of what is kept of the records followed (`kept`)
 
 
 class _Followed:
@@ -58,6 +67,7 @@ class _Followed:
         self.outputs: Dict[str, str] = {}                     # a running background task -> the file it writes to
         self.written: Dict[str, float] = {}                   # -> when that was last seen written, as recorded
         self.looked = 0.0                                     # when they were last looked at
+        self.active = False                                   # followed now: in what is kept (`kept`)
 
 
 class SessionFiles:
@@ -68,14 +78,22 @@ class SessionFiles:
         log: (group, line) -> None.
         poll, quiet, find: POLL_SECONDS, QUIET_SECONDS and FIND_SECONDS, for a test.
         outbox: where its events are sent (the hook's, shared: one order per channel); None: its own.
+        kept: the file the records it follows are kept in, for the hook server started next on its port (`resume`);
+            None: not kept (`keep_in` names it later).
     """
 
     def __init__(self, context, log: Callable[[str, str], None], poll: float = POLL_SECONDS,
-                 quiet: float = QUIET_SECONDS, find: float = FIND_SECONDS, outbox: Optional[Outbox] = None):
+                 quiet: float = QUIET_SECONDS, find: float = FIND_SECONDS, outbox: Optional[Outbox] = None,
+                 kept: Optional[str] = None):
         self.context, self.log, self.poll, self.quiet, self.find = context, log, poll, quiet, find
         self.outbox = outbox if outbox is not None else Outbox(context, log)
         self.own_outbox = outbox is None
+        self.kept = kept
         self.followed: Dict[Tuple[str, str], _Followed] = {}
+
+    def keep_in(self, kept: Optional[str]) -> None:
+        """The records it follows kept in `kept` from now on (None: not kept)."""
+        self.kept = kept
 
     def follow(self, group: str, channel: str, harness: Harness, session: Optional[str], cwd: Optional[str] = None,
                config: Optional[str] = None) -> None:
@@ -90,16 +108,71 @@ class SessionFiles:
             f.cwd, f.config = cwd or f.cwd, config or f.config
             if f.task is None or f.task.done():
                 f.task = asyncio.ensure_future(self._follow(group, channel, f))
+                if not f.active:
+                    f.active = True
+                    self._keep(group)
         except Exception as exc:  # noqa: BLE001 - never in the way of the call
             self.log(group, f"[{channel}] session file: not followed: {exc!r}")
+
+    async def resume(self, harness: Harness) -> int:
+        """What the hook server before this one on its port followed (`kept`), of `harness`, followed again now --
+        but a record unchanged for `quiet` seconds (module doc) -- each as if its session had called when its record
+        was last written: how many. What is kept from now on is what this one follows."""
+        entries: List[Any] = []
+        try:
+            with open(self.kept or "", encoding="utf-8") as fh:
+                got = json.load(fh)
+            if isinstance(got, dict) and isinstance(got.get("followed"), list):
+                entries = got["followed"]
+        except (OSError, ValueError):
+            pass
+        resumed = 0
+        for e in entries:
+            if not isinstance(e, dict) or e.get("harness") != harness.name or not all(
+                    isinstance(e.get(k), str) and e[k] for k in ("group", "channel", "session")):
+                continue
+            written = await asyncio.to_thread(_record_written, harness, e["session"], e.get("cwd"), e.get("config"))
+            if written is None or time.time() - written > self.quiet:
+                continue
+            self.follow(e["group"], e["channel"], harness, e["session"], e.get("cwd"), e.get("config"))
+            f = self.followed.get((e["group"], e["channel"]))
+            if f is not None:
+                f.called = written
+                resumed += 1
+        if entries:
+            self._keep(None)                                  # those not followed again: out of what is kept
+        return resumed
+
+    def _stopped(self, group: str, f: _Followed) -> None:
+        """A record followed no more, till its session's next call: out of what is kept."""
+        if f.active:
+            f.active = False
+            self._keep(group)
+
+    def _keep(self, group: Optional[str]) -> None:
+        """The records followed now written to `kept` (whole, then put in its place), for the next hook server."""
+        if not self.kept:
+            return
+        followed = [{"group": g, "channel": c, "harness": f.harness.name, "session": f.session, "cwd": f.cwd,
+                     "config": f.config} for (g, c), f in sorted(self.followed.items()) if f.active]
+        part = f"{self.kept}.{os.getpid()}.part"
+        try:
+            os.makedirs(os.path.dirname(self.kept), exist_ok=True)
+            with open(part, "w", encoding="utf-8") as fh:
+                json.dump({"version": KEPT_VERSION, "followed": followed}, fh)
+            os.replace(part, self.kept)
+        except OSError as exc:
+            self.log(group or "", f"session files: not kept in {self.kept}: {exc!r}")
 
     async def _follow(self, group: str, channel: str, f: _Followed) -> None:
         try:
             if f.path is None and not await self._looked_for(group, channel, f):
+                self._stopped(group, f)
                 return
             while True:
                 await self._read(group, channel, f)
                 if time.time() - max(f.called, f.seen[2] / 1e9 if f.seen else 0) > self.quiet:
+                    self._stopped(group, f)
                     return                                    # quiet: the next call follows it again
                 await asyncio.sleep(self.poll)
         except asyncio.CancelledError:
@@ -181,6 +254,15 @@ class SessionFiles:
             await asyncio.gather(*tasks, return_exceptions=True)
         if self.own_outbox:
             await self.outbox.close()
+
+
+def _record_written(harness: Harness, session: str, cwd: Optional[str], config: Optional[str]) -> Optional[float]:
+    """When the harness's record of `session` was last written; None where it has none."""
+    try:
+        path = harness.record_path(session, cwd, config)
+        return os.stat(path).st_mtime if path else None
+    except (OSError, ValueError, TypeError):
+        return None
 
 
 def _written(path: str) -> Optional[float]:

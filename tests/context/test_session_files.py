@@ -4,8 +4,10 @@ read -- and the launchers naming the harness's own folder in the hook server's U
 import asyncio
 import json
 import os
+import socket
 import sys
 import tempfile
+import textwrap
 import time
 import unittest
 import unittest.mock
@@ -25,7 +27,19 @@ from galaxia.agents.execution.harnesses import records, session_files  # noqa: E
 from galaxia.agents.execution.harnesses.session_files import SessionFiles  # noqa: E402
 from context_lines import Typed  # noqa: E402
 
+try:
+    import aiohttp
+    from aiohttp import web
+except ImportError:  # pragma: no cover
+    aiohttp = None
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SESSION = "0e1d2c3b-0000-4000-8000-000000000009"
+#: Claude Code's record of a turn it gave up once the stream of its answer broke after some of it came (2.1.336).
+CUT_OFF = {"type": "assistant", "isApiErrorMessage": True, "apiError": "connection_failed", "error": "server_error",
+           "truncatedAfterOutput": True, "streamCutCause": "stale_connection",
+           "message": {"role": "assistant", "content": [{"type": "text", "text": "API Error: Connection lost "
+                                                         "mid-response. The response above may be incomplete."}]}}
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d9"
 
 
@@ -225,6 +239,192 @@ class FollowTest(unittest.IsolatedAsyncioTestCase):
         self.files.follow("g", THREAD, Codex(), THREAD, None, home)
         await self.until(lambda: self.server.types() == ["session_file", "turn_stopped"])
         self.assertEqual(self.server.inserted[-1][1]["payload"]["how"], "interrupted")
+
+
+    def kept(self):
+        return os.path.join(self.tmp.name, "run", "hook_servers", "followed", "4113.json")
+
+    def kept_channels(self):
+        with open(self.kept()) as fh:
+            return [e["channel"] for e in json.load(fh)["followed"]]
+
+    async def test_started_again_it_follows_what_the_one_before_followed_with_no_call(self):
+        self.files.keep_in(self.kept())
+        self.write(self.op("enqueue", "one"))
+        self.follow()
+        await self.until(lambda: len(self.server.inserted) == 2)
+        await self.files.close()                       # the hook server stopped: the answer's stream broken ...
+        self.write({**CUT_OFF, "timestamp": stamp()})  # ... the turn given up, and no other call made
+        again = Server()
+        files = SessionFiles(again, lambda g, line: None, poll=0.01, kept=self.kept())    # the one started next
+        self.addAsyncCleanup(files.close)
+        self.assertEqual(await files.resume(ClaudeCode()), 1)
+        await self.until(lambda: "turn_stopped" in again.types())
+        stop = next(e for _, e in again.inserted if e["type"] == "turn_stopped")
+        self.assertEqual((stop["payload"]["how"], stop["payload"]["error"]),
+                         ("error", "API Error: Connection lost mid-response. The response above may be incomplete."))
+        self.assertEqual(self.kept_channels(), [SESSION])                  # kept for the one after it in turn
+
+    async def test_started_again_a_quiet_record_is_not_followed(self):
+        self.files.keep_in(self.kept())
+        self.write(self.op("enqueue", "one"))
+        self.follow()
+        await self.until(lambda: len(self.server.inserted) == 2)
+        await self.files.close()
+        os.utime(self.path, (time.time() - 7200, time.time() - 7200))      # unchanged for two hours
+        again = Server()
+        files = SessionFiles(again, lambda g, line: None, poll=0.01, quiet=3600, kept=self.kept())
+        self.addAsyncCleanup(files.close)
+        self.assertEqual(await files.resume(ClaudeCode()), 0)
+        await asyncio.sleep(0.05)
+        self.assertEqual(again.inserted, [])
+        self.assertEqual(self.kept_channels(), [])
+        self.assertEqual(await files.resume(Codex()), 0)                   # nor another harness's
+
+    async def test_what_is_kept_is_what_is_followed_now(self):
+        self.files.keep_in(self.kept())
+        self.files.quiet = 0.05
+        self.write(self.op("enqueue", "one"))
+        self.follow()
+        await self.until(lambda: len(self.server.inserted) == 2)
+        self.assertEqual(self.kept_channels(), [SESSION])
+        task = self.files.followed[("g", SESSION)].task
+        await self.until(lambda: task.done())                              # quiet: followed no more
+        self.assertEqual(self.kept_channels(), [])
+        self.follow()                                                      # its next call
+        self.assertEqual(self.kept_channels(), [SESSION])
+
+
+HOOK = textwrap.dedent('''
+    """A proxy hook whose context service writes what it is asked to store to a file: each call followed."""
+    import json
+    from galaxia.agents.execution.harnesses.claude import ClaudeCode
+    from galaxia.agents.execution.model_calls.hook import ProxyHook
+
+
+    class FileContext:
+        def __init__(self, out):
+            self.out = out
+
+        async def insert(self, group, events, properties=None, lane=None):
+            with open(self.out, "a") as fh:
+                for e in events:
+                    fh.write(json.dumps(e) + "\\n")
+            return {"rows": [1] * len(events)}
+
+        async def close(self):
+            pass
+
+
+    class Hook(ProxyHook):
+        harness = ClaudeCode()
+
+        def __init__(self, out, config, cwd, session):
+            super().__init__(FileContext(out), lambda group, line: print(f"[{group}] {line}", flush=True))
+            self.config, self.cwd, self.session = config, cwd, session
+
+        async def __call__(self, request):
+            self.sessions.follow("g", self.session, self.harness, self.session, self.cwd, self.config)
+            return None
+''')
+
+
+@unittest.skipIf(aiohttp is None, "no aiohttp")
+class RelayRestartTest(unittest.IsolatedAsyncioTestCase):
+    """A hook relay killed as an answer streams through it, and started again on its port -- as updating the platform
+    restarts it under running agents: the harness's turn given up with no other call (Claude Code: "Connection lost
+    mid-response"), its record says so, and the relay started again records it at once."""
+
+    async def asyncSetUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = self.tmp.name
+        self.home, self.config, self.out = os.path.join(t, "home"), os.path.join(t, "claude"), os.path.join(t, "out")
+        self.record = os.path.join(self.config, "projects", "-work-repo", f"{SESSION}.jsonl")
+        os.makedirs(os.path.dirname(self.record))
+        with open(self.record, "w") as fh:
+            fh.write(json.dumps({"type": "user", "origin": {"kind": "human"}, "timestamp": stamp(),
+                                 "message": {"role": "user", "content": "Draw the view"}}) + "\n")
+        with open(os.path.join(t, "restart_hook.py"), "w") as fh:
+            fh.write(HOOK)
+        self.done = asyncio.Event()
+
+        async def stream(request):                     # the model's answer: its start, then the rest never comes
+            resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+            await resp.prepare(request)
+            await resp.write(b"event: message_start\ndata: {}\n\n")
+            await self.done.wait()
+            return resp
+        app = web.Application()
+        app.router.add_post("/v1/messages", stream)
+        self.upstream = web.AppRunner(app)
+        await self.upstream.setup()
+        site = web.TCPSite(self.upstream, "127.0.0.1", 0)
+        await site.start()
+        self.upstream_url = f"http://127.0.0.1:{site._server.sockets[0].getsockname()[1]}"
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            self.port = s.getsockname()[1]
+        self.relays = []
+
+    async def asyncTearDown(self):
+        for proc in self.relays:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+        self.done.set()
+        await self.upstream.cleanup()
+
+    async def relay(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GALAXIA_", "AG_", "ANTHROPIC_"))}
+        env.update(GALAXIA_HOME=self.home, PYTHONPATH=REPO)
+        log = open(os.path.join(self.tmp.name, f"relay{len(self.relays)}.log"), "w")
+        self.addCleanup(log.close)
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, "-m", "galaxia.agents.execution.model_calls.relay", "--hook", "restart_hook:Hook",
+            "--path", self.tmp.name, "--port", str(self.port), "--upstream", self.upstream_url,
+            "--option", f"out={self.out}", "--option", f"config={self.config}", "--option", "cwd=/work/repo",
+            "--option", f"session={SESSION}", env=env, stdout=log, stderr=asyncio.subprocess.STDOUT)
+        self.relays.append(proc)
+        await self.until(lambda: self.listening(), 30)
+        return proc
+
+    def listening(self):
+        with socket.socket() as s:
+            return s.connect_ex(("127.0.0.1", self.port)) == 0
+
+    def stored(self):
+        try:
+            with open(self.out) as fh:
+                return [json.loads(line) for line in fh if line.strip()]
+        except OSError:
+            return []
+
+    async def until(self, check, seconds=15.0):
+        end = time.time() + seconds
+        while not check():
+            if time.time() > end:
+                self.fail(f"not in time: {[e['type'] for e in self.stored()]}")
+            await asyncio.sleep(0.05)
+
+    async def test_a_turn_cut_off_by_the_relay_s_restart_is_seen_to_stop_with_no_other_call(self):
+        first = await self.relay()
+        async with aiohttp.ClientSession() as session, \
+                session.post(f"http://127.0.0.1:{self.port}/v1/messages", json={"stream": True}) as resp:
+            self.assertIn(b"message_start", await resp.content.readuntil(b"\n\n"))     # the answer streaming
+            await self.until(lambda: "session_file" in [e["type"] for e in self.stored()])
+            first.kill()                                                          # the relay restarted under it
+            await first.wait()
+            with self.assertRaises(aiohttp.ClientError):
+                await resp.content.read()                                         # its stream broken
+        with open(self.record, "a") as fh:                                        # the harness gives the turn up
+            fh.write(json.dumps({**CUT_OFF, "timestamp": stamp()}) + "\n")
+        await self.relay()                                                        # started again: no call comes
+        await self.until(lambda: "turn_stopped" in [e["type"] for e in self.stored()])
+        stop = next(e for e in self.stored() if e["type"] == "turn_stopped")
+        self.assertEqual(stop["payload"]["how"], "error")
+        with open(os.path.join(self.home, "run", "hook_servers", "followed", f"{self.port}.json")) as fh:
+            self.assertEqual([e["session"] for e in json.load(fh)["followed"]], [SESSION])
 
 
 class FollowerTest(unittest.TestCase):

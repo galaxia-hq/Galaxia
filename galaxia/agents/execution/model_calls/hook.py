@@ -21,6 +21,11 @@ A subclass gives:
     answer_items      the harness's messages an answer's output items are (Claude Code's: one assistant message)
 and may override `overtaken` (an answer a later call has carried back already) and `side_answered`.
 
+Started again on its port (`started`: a restart, or the supervisor's after it died), it follows at once the records
+the hook server before it there followed (session_files.py's `resume`, from <home>/run/hook_servers/followed/<port>.json):
+the restart broke any answer streaming through it, and a harness that gives such a turn up makes no other call that
+would have it followed.
+
 What the hook server reports once the harness has an answer (`answered`, `failed`) or as it streams (`streamed`, a
 task of its own) is recorded then and there: the harness waits on none of it. Its report that the harness hung up on a
 call while the hook was still reading for it (`hung_up`: Esc, as ag waited for its build) goes to ag at once. A model call is recorded in the
@@ -38,11 +43,18 @@ from galaxia.agents.execution.harnesses.base import HOOK_PATH
 
 from galaxia.agents.execution.harnesses.records import Outbox, call_failed, derived, model_call, recap, reply_end, reply_parts, name
 from galaxia.agents.execution.harnesses.session_files import SessionFiles
+from galaxia.core import home as homes
 
 from .turn import HUNG_UP, Turns, read_of
 
 
 PROC = "/proc"
+FOLLOWED = "followed"       # <home>/run/hook_servers/followed/<port>.json: the records a hook server follows (`started`)
+
+
+def followed_file(home: str, port: int) -> str:
+    """Where the hook server on `port` keeps the records it follows, for the one started next there."""
+    return os.path.join(homes.hook_records(home), FOLLOWED, f"{int(port)}.json")
 
 
 def process_ended(pid) -> Optional[bool]:
@@ -169,6 +181,17 @@ class ProxyHook(Turns):
             request.state[self.SESSION] = (group, channel)
         if self.sessions is not None and call is not None and call.session:
             self.sessions.follow(group, channel, self.harness, call.session, call.cwd, getattr(request, "config", None))
+
+    async def started(self, port: int) -> None:
+        """The hook server running it is up on `port` (relay.py's, before it serves): the records the one before it
+        there followed, followed again now (module doc), and those it follows kept for the next."""
+        if self.sessions is None or not port:
+            return
+        self.sessions.keep_in(followed_file(homes.galaxia_home(), port))
+        resumed = await self.sessions.resume(self.harness)
+        if resumed:
+            print(f"hook server :{port}: following {resumed} sessions' records again, as the one before it here did",
+                  flush=True)
 
     async def recapped(self, group: str, channel: str, text: Optional[str]) -> None:
         """A recap the harness made of the session, recorded."""

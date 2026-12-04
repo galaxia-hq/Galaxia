@@ -329,10 +329,12 @@ def input_tokens_of(raw: bytes) -> Optional[int]:
 
 
 def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
-             trace_root: Optional[str] = None, thread_headers=(), routes=()) -> web.Application:
+             trace_root: Optional[str] = None, thread_headers=(), routes=(),
+             port: Optional[int] = None) -> web.Application:
     """The hook server as an aiohttp application forwarding to `upstream`
     (e.g. http://127.0.0.1:4011); each of `routes` (a callable given the application: `--routes`) adds its own
-    routes, served before the relay's."""
+    routes, served before the relay's. `port`: the one it serves on, told to the hook's `started` (if it has one)
+    before it serves."""
     counter = itertools.count(1)
     trace = ModelTrace(trace_root) if trace_root else None
     senders = {}                                # connection -> its process: found once, on its first request
@@ -518,13 +520,25 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
             if inspect.isawaitable(result):
                 await result
     app.on_cleanup.append(closing)
+
+    async def starting(app):
+        started = getattr(hook, "started", None)
+        if started is None or not port:
+            return
+        try:
+            result = started(port)
+            if inspect.isawaitable(result):
+                await result
+        except Exception as exc:  # noqa: BLE001 - never keeps it from serving
+            print(f"hook server :{port}: started failed: {exc!r}", file=sys.stderr, flush=True)
+    app.on_startup.append(starting)
     return app
 
 
 def serve(hook: Callable, port: int = 4013, upstream: str = "http://127.0.0.1:4011",
           log_dir: Optional[str] = None, trace_root: Optional[str] = None, thread_headers=(), routes=()) -> None:
     """Run the hook server on 127.0.0.1:`port` until interrupted."""
-    web.run_app(make_app(upstream, hook, log_dir, trace_root, thread_headers, routes), host="127.0.0.1", port=port,
+    web.run_app(make_app(upstream, hook, log_dir, trace_root, thread_headers, routes, port), host="127.0.0.1", port=port,
                 print=None)
 
 
