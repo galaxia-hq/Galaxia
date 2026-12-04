@@ -5,8 +5,9 @@ killed and started again under a feed) in Node's own test runner, their types st
 @galaxia/platform test` runs them but with the home. Skipped where no Node 22 is on PATH, or the front end's workspace is
 not installed (`node build.mjs` installs it). And the conformance suite's scenarios of the parts built so far (step
 15.2's frame: front, gate, link; 15.9's installer; 15.5's apps; 15.4's home; 15.6's agents; 15.7's docs; 15.8's
-gateway) on its bundle. And a large file's merge on it, a home read meanwhile (LargeMergeTest); `--out`, the page
-written with its data inside it (OutTest)."""
+gateway) on its bundle. And `--out`, the page written with its data inside it (OutTest). (A large file's merge
+not holding the platform's other calls was LargeMergeTest here until the live documents left the platform: it is
+galaxia-fileedit's now, whose backend keeps them.)"""
 
 import os
 import shutil
@@ -100,83 +101,6 @@ class FrameConformanceTest(unittest.TestCase):
 
     def test_gateway(self):
         self.check("gateway")
-
-
-def large_text(lines: int) -> str:
-    """A text of `lines` lines, as prose's: most different, every fourth blank and some a fence (lines that repeat:
-    what makes a diff slow)."""
-    return "".join("\n" if i % 4 == 3 else "```\n" if i % 9 == 5 else f"line {i} {'word ' * (i % 23)}\n"
-                   for i in range(lines))
-
-
-def home_reads_while_merging(platform: str, lines: int = 40000) -> dict:
-    """On a platform of its own (the conformance suite's Session): a large file open in a Shelf's panel, a line typed
-    there, then changed on disk -- GET /api/home read over and over until the panel is sent the file's change merged
-    (docs/' look, every POLL): how long the slowest read took, how many were made, how long the merge took to come."""
-    import http.client
-    import threading
-    import time
-    from platform_conformance.session import Session
-    with Session(platform) as s:
-        path = os.path.join(s.work, "big.md")
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(large_text(lines))
-        inst = s.d.open("shelf", "g", s.work)
-        p = s.panel("shelf", inst)
-        sid = p.call("docs.open", {"path": path, "root": s.work, "client": 1})["stream"]
-        p.item(sid, "init")
-
-        def home() -> float:
-            conn = http.client.HTTPConnection("127.0.0.1", s.d.port, timeout=60)
-            start = time.perf_counter()
-            conn.request("GET", "/api/home", headers={"Host": f"127.0.0.1:{s.d.port}"})
-            conn.getresponse().read()
-            conn.close()
-            return time.perf_counter() - start
-
-        for _ in range(3):
-            home()                                                  # (warm)
-        took: list = []
-        done = threading.Event()
-
-        def reads() -> None:
-            while not done.is_set():
-                took.append(home())
-                time.sleep(0.005)
-
-        with open(path, encoding="utf-8") as fh:
-            text = fh.read()
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(text.replace(f"line {lines - 100} ", f"line {lines - 100} changed on disk ", 1))
-        start = time.perf_counter()
-        t = threading.Thread(target=reads)
-        t.start()
-        try:
-            got = p.item(sid, "update")
-        finally:
-            done.set()
-            t.join()
-        return {"slowest": max(took), "reads": len(took), "merged_in": time.perf_counter() - start,
-                "disk": got.get("disk")}
-
-
-class LargeMergeTest(unittest.TestCase):
-    """A large file's change on disk merged in docs/' worker thread, not on the event loop (merges.ts): the platform's
-    home read meanwhile is not held for it (before, a 1.8 MB file's merge held every call for over a second)."""
-
-    def test_a_large_merge_does_not_stall_a_home_read(self):
-        from platform_conformance.session import platform_named
-        if not node():
-            self.skipTest("no Node 22 on PATH")
-        why = platform_named("ts")
-        if why:
-            self.skipTest(why)
-        got = home_reads_while_merging("ts")
-        print(f"\n  a 1.8 MB file's change merged in {got['merged_in']:.2f} s; meanwhile {got['reads']} home reads, "
-              f"the slowest {got['slowest'] * 1000:.0f} ms", file=sys.stderr)
-        self.assertTrue(got["disk"])
-        self.assertGreater(got["reads"], 3)
-        self.assertLess(got["slowest"], 0.4)
 
 
 def _snapshot(text: str):
