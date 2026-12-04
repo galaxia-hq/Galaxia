@@ -4,7 +4,7 @@
 import type { Page } from "@playwright/test";
 import { chat, chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, oneProcess, PASS, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
-import { side } from "./sidebar";
+import { side, sideCard } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -33,11 +33,16 @@ async function pull(page: Page) {
   await page.mouse.wheel(0, -200);
 }
 
-/** The latest reply's summary: its dot, at its left (the message itself lies over the rest of it while open). */
-const mainDot = (page: Page, n: number) =>
-  turn(page, n)
+/** The latest reply's summary: its dot, at its left (the message itself lies over the rest of it while open) -- the
+ * pointer taken off the list first: the hover card of the row it rests on (openActor's pick) lies over that dot, and
+ * keeps itself while the pointer goes onto it (an agent's card is live, step 25.3). */
+async function mainDot(page: Page, n: number) {
+  await page.mouse.move(1000, 450);
+  await expect(sideCard(page)).toBeHidden();
+  await turn(page, n)
     .locator("details.fl-reply.main > summary")
     .click({ position: { x: 4, y: 8 } });
+}
 
 test("says how many earlier turns are not drawn, and draws them as the reader scrolls up past the top", async ({
   page,
