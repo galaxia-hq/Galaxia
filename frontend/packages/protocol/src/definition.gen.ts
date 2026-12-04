@@ -267,7 +267,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "agents.executor": {
     where: "both",
     params: ["group", "channel", "machine", "folder"],
-    capability: "organize",
+    capability: "chat",
     stream: false,
   },
   "agents.save": { where: "both", params: ["group", "channel", "saved"], capability: "organize", stream: false },
@@ -1120,7 +1120,7 @@ export const TYPED: Readonly<{
       where: "both",
       params: { group: "string", channel: "string", machine: "string", folder: "string" },
       returns: "object",
-      capability: "organize",
+      capability: "chat",
       stream: false,
     },
     "agents.save": {

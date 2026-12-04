@@ -28,5 +28,6 @@ home = true            # the home followed (home.watch), the apps' manifests (ap
 organize = true        # tree.* (folders, groups, tasks), agents.save, apps.rename, sleep, close
 layout = true          # layout.watch, show, close, follow, set_start: what the page shows, an item shown or closed there
 notifications = true   # notify.say, open, settle: what was done; an app's notification opened or dismissed
-chat = true            # agents.rename, close, discard: an actor named, closed, forgotten
+chat = true            # agents.rename, close, discard: an actor named, closed, forgotten; agents.executor: where an
+                       # agent runs its commands, moved (its card's executor, step 25.3)
 contributions = true   # contributions.watch, commands.run: what apps add to an actor's row, its badges

@@ -85,7 +85,7 @@
     "chat": {
       "value": "boolean",
       "tier": "system",
-      "says": "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)"
+      "says": "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, moving where it runs its commands, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)"
     },
     "home": {
       "value": "boolean",

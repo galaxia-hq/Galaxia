@@ -34,6 +34,7 @@ default = "messages"
 description = "How a conversation's turns before the latest start: your messages only (click one for its replies), or whole."
 
 [capabilities]
-chat = true
+chat = true            # (an agent's pane: agents.*, history.*, ui.pane ...; agents.executor too -- Details' agent
+                       # section moves where the agent runs its commands, step 25.4)
 notifications = true   # (notify.say: a short note in the page, what was not done and why)
 contributions = true   # (1.4: what apps offer in an agent's pane's menu, the point actor.pane, which Chat draws)
