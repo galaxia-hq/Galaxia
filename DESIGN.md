@@ -9768,6 +9768,39 @@ switch at their next start); `apps.place` asked through `manage_apps` (apps.open
 itself, 23.7); a cloud VM made by the app (not chosen); copying into a server's folder that exists already merges
 into it (no question asked).
 
+##### Live check, end to end (23.4, 2026-12-03)
+
+On a scratch home here and the GCP VM (`galaxia machines add vm ... -- python3`: reachable in 2.8 s), agents started
+by the platform (bypass permission mode), one run each:
+
+- **Claude Code (sonnet) in a task with an executor window on the VM** (`~/galaxia-e2e-work`): `hostname` the VM's,
+  hello.py written, run, edited, run again, `rg` -- every file on the VM, none here; the stand-ins in its conversation
+  and in Chat as Bash, Write, Update (shapes shell, write, edit); the executor's `file_touched` for each write and edit
+  (its path alone: the machine is 23.7's); `edits.check` asked and answered before each write.
+- **A background command**: its end noted in the agent's context 0.05 s after it ended, seen at its next turn -- not
+  waking it while idle, as Claude Code's own notification does.
+- **A port**: `python3 -m http.server` started by the agent there, `machines.port` forwarded it, fetched here in
+  0.10 s.
+- **The link dropped** 5 s into a 20 s command (the reach's process group killed): unreachable, back in 3 s, the
+  agent's Bash call answered with all 20 lines, the command recorded once.
+- **Codex 0.169.1 in the same task**: `hostname`, `pwd` the executor's folder, `apply_patch` writing there.
+- **The Local executor** (`every_agent` on): a new Claude Code agent's machine tools ran in its folder here. The same
+  small task against an agent with its own tools: 6 tool calls, 5 model requests, 14.8 s, against 4, 4, 9.8 s (it
+  edited with one heredoc where the stand-ins' agent used Edit twice); no error either way.
+
+Found and fixed: the supervisor's client missing from an app placed there, and Mac metadata in the copy (96e611f1);
+the executor's folder `~/...` taken literally and dropped while not there (252e39f6); commands there with no HOME
+(89de87dc); the translations giving commands the harness's own folder on the home, not the executor's (b8b15024:
+each asks its executor's folder, `stat` of "."; a path in the harness's folder is the same path there); a command's
+output lost when the link dropped under it (8e44326f: `run` safe to ask again by its call; the translations ask again
+while the machine is lost); the note of a command moved to the background naming the stand-in's own lines (33f9a101:
+`run`'s `shown`).
+
+**Left, for the user's word**: an idle agent woken by its background command's end (the executor's note is a
+context stream, seen at the next turn; waking it takes a message -- `message_agents` -- or the platform waking an
+agent its executor's note is for); apps.open with a `machine` for an app not placed there fails as its backend cannot
+start ("it ended before saying hello"), where Sandboxes places it first.
+
 ##### 9. Open choices
 
 1. **An executor per task** (recommended): an agent's executor is its task's executor window, else its own Local one.
