@@ -97,7 +97,8 @@ export default defineConfig({
     ),
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    // (and the browser tests' helpers' own: e2e/*.test.ts -- Playwright's specs are e2e/*.spec.ts)
+    include: ["src/**/*.test.{ts,tsx}", "e2e/*.test.ts"],
     environment: "jsdom",
     passWithNoTests: true,
     setupFiles: ["src/vitest.setup.tsx"], // what the features' mounts draw, rendered without the App

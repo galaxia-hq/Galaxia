@@ -9270,6 +9270,15 @@ types files (ui's, the Sidebar's, Chat's, the compositor's `schema.gen.ts`) and 
 home-patch fixtures' homes carry the tree and their cases are the TypeScript platform's diff. Not done: the Sidebar's
 drawing of the folders of groups (`GF`) is as it was, reading its view of the tree.
 
+**The tree in apps' own browser tests** (2026-12-03). An app repository's specs can't import `@galaxia/ui`, so after
+2c-3 they built `nodes` and `items` by hand (galaxia-browser's browser-home.ts: a task node and its two items, in the
+held home and again in its group's apps.list). The shipped helpers now build it: `galaxia/testing/e2e/tree.ts` --
+`inTask`, `inFolder`, `withGroup`, `withNodes` on a home or an apps.list answer; `treeAs`, the change put in both
+places the page reads the tree (the home it follows, each group's apps.list: it keeps the one read later, by `now`);
+`treeNow`, the tree as a tree.* answer gives it; `groupOf`, which test.ts's undoing of tasks reads by. Galaxia's own
+specs keep faking the tree as views (`frontend/compositor/e2e/list-tree.ts`, on `listFrom`); its `treeNow` is the
+shipped one. The builders' unit tests (`frontend/compositor/e2e/tree.test.ts`) read each tree back with `listViews`.
+
 **Step 3, Python's habits (the plan).** `shared/habits.ts`, `shared/keyed.ts`, `live_docs/paths.ts`,
 `agents/values.ts`, `apps/words.ts`' format and the three media-type tables (`apps/types.ts`, `agents/uploads.ts`,
 `live_docs/file_kinds.ts`) go, with the "not here yet" scaffolding (`shared/phases.ts`, `connections/http/routes.ts`);

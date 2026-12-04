@@ -59,6 +59,8 @@ const USE = {
 
 export default defineConfig<object, { homeKind: HomeKind }>({
   testDir: "e2e",
+  // (the specs; e2e/*.test.ts are unit tests of the specs' helpers, vitest's)
+  testMatch: "**/*.spec.ts",
   // each worker its own platform and home: a file's tests spread over the workers too, each test on whichever home
   // its worker has (every test leaves the home as it found it: e2e/test.ts's checks after each)
   fullyParallel: true,

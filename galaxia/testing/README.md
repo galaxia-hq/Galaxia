@@ -272,6 +272,19 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    `home.ts` has the home's actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of
    its own) and `pickTheme` (the page's theme picked as the user picks it, in Settings: Galaxia's own app).
 
+   `tree.ts` fakes the list's tree: the home's `nodes` (folders, tasks, and groups placed, titled or hidden) and `items`
+   (the node each actor, by its channel, and each app window, as `app:<instance id>`, is under). Its builders change a
+   home, or a group's `apps.list` answer, in place: `inTask` (a task and what is in it), `inFolder` (a folder and what
+   is filed in it), `withGroup` (a group's place, title, hidden mark) and `withNodes` (any nodes and items). `treeAs`
+   puts the tree where the page reads it, before the page opens. The page reads it from the home it follows and from
+   each group's `apps.list`, and keeps whichever was read later (by its `now`), so `treeAs` changes both. `treeNow` gives
+   the tree as a change of it answers (`nodes`, `items`, `now`), for a test that answers a `tree.*` call itself:
+
+   ```ts
+   import { appItem, inTask, treeAs } from "./galaxia/tree";
+   await treeAs(page, (tree) => inTask(tree, 99, [channel, appItem(instance)]));   // the two one task
+   ```
+
 6. Run: `GALAXIA_PYTHON=.venv/bin/python npx playwright test` (one engine: `--project=firefox`).
 
 ## In the app repository's CI

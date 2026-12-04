@@ -8,6 +8,7 @@
 // way must not leave the home changed under the tests after it.
 import { isPageOwn, pageRouted } from "./connection";
 import { sidebar, sidebarPopupPage } from "./sidebar";
+import { groupOf, type Tree } from "./tree";
 import {
   expect,
   test as base,
@@ -142,30 +143,12 @@ async function clearApps(page: Page) {
     });
 }
 
-/** The list's tree as the home has it: its folders, its tasks, and its groups with a place, title or hidden mark
- * (`nodes`), each with the node it is in (`parent`); and the folder or task node each item is under (`items`: an
- * actor by its channel, an app as "app:<id>"). */
-type Tree = {
-  nodes?: { id: string; parent: string | null }[];
-  items?: Record<string, string>;
-};
 /** The items in a task, by their group's name: each item under a "task:<n>" node, its group the "group:<name>" node
- * above it. */
+ * above it (tree.ts's groupOf). */
 function tasked(home: Tree): Record<string, string[]> {
-  const parent = new Map((home.nodes || []).map((n) => [n.id, n.parent]));
-  const groupOf = (node: string): string | null => {
-    const seen = new Set<string>();
-    let at: string | null = node;
-    while (at && !seen.has(at)) {
-      seen.add(at);
-      if (at.startsWith("group:")) return at.slice("group:".length);
-      at = parent.get(at) ?? null;
-    }
-    return null;
-  };
   const out: Record<string, string[]> = {};
   for (const [item, node] of Object.entries(home.items || {})) {
-    const g = node.startsWith("task:") ? groupOf(node) : null;
+    const g = node.startsWith("task:") ? groupOf(home, node) : null;
     if (g !== null) (out[g] ??= []).push(item);
   }
   return out;
