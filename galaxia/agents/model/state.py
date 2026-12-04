@@ -121,6 +121,9 @@ class Memory(Base):
     typed: Any = None              # when keys were last typed into its terminal from the page
     recap: Any = None
     turn: Any = None               # {n, began, ended, message, first, last, calls}
+    #: the tool calls an executor said its command of ended (`executor.ran`), newest last: a task one started is over,
+    #: and one whose start is stored after its end does not start
+    ran: List[Any] = field(default_factory=new_list)
 
 
 @dataclass

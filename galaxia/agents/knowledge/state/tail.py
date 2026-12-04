@@ -82,6 +82,7 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
         f"SELECT e.row_id, t.name, e.inserted_at, e.{agent_log.CHANNEL}, "
         f"CASE WHEN t.name IN ({whole}) THEN e.payload_json "
         f"WHEN t.name = 'reply_part' THEN json_object('type', json_extract(e.payload_json, '$.type')) "
+        f"WHEN t.name = '{event_types.EXECUTOR_RAN}' THEN json_object('call', {column('p_call')}) "
         f"WHEN t.name IN ('model_call', 'harness') THEN json_object('kind', json_extract(e.payload_json, '$.kind'), "
         f"'harness', json_extract(e.payload_json, '$.harness')) END, "
         f"CASE WHEN t.name = 'user_message' THEN substr({said}, 1, {WORDS_CHARS}) END, "

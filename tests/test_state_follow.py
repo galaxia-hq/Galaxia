@@ -156,6 +156,21 @@ class FollowTest(HomeTest):
         self.assertEqual(self.disagreements(follower), {})                # the newest call's read: hung up
         self.assertEqual(follower.tracked("unnamed").status, StatusCode.STOPPED)
 
+    def test_a_stand_in_s_background_command_ends_with_the_executor_s_record_in_the_log(self):
+        """The executor's `executor.ran`, as the platform puts it in the agent's channel (its call a property): read
+        from the log, it ends the task the call started (step 23)."""
+        read = self.turn("bg", [user("run the tests")])
+        self.fact("bg", Facts.TASK_STARTED, task="b1", kind="command", label="npm test", call="toolu_bg")
+        self.reply("bg", "m1", [{"type": "text", "text": "Started."}], "end_turn", read)
+        follower = follow.Follower(keep=False)
+        follower.catch_up()
+        self.assertEqual(follower.tracked("bg").status, StatusCode.BACKGROUND)
+        self.record("bg", {"type": "executor.ran", "id": "executor.ran:c1",
+                           "payload": {"id": "c1", "command": "npm test", "code": 0, "background": True},
+                           "properties": {"call": "toolu_bg"}})
+        follower.catch_up()
+        self.assertEqual(follower.tracked("bg").status, StatusCode.IDLE)
+
     def test_a_snapshot_resumed_reads_only_what_came_after_and_says_the_same(self):
         read = self.turn("a", [user("count the rows")])
         first = follow.Follower(keep=True)

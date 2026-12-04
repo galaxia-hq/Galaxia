@@ -288,6 +288,23 @@ class BackgroundTest(unittest.TestCase):
         self.assertEqual(ch.tick(20).status, StatusCode.BACKGROUND)
         self.assertEqual(ch.fact("task_ended", task="b1", status="completed").status, StatusCode.IDLE)
 
+    def test_a_stand_in_s_background_command_ends_with_the_executor_s_record_of_its_call(self):
+        """A command a stand-in started in the background (step 23): Claude Code's own notice of its end never comes;
+        the executor's `executor.ran` naming the call that started it ends it -- another call's does not."""
+        ch = Channel()
+        ch.turn()
+        ch.fact("task_started", task="b1", kind="command", label="npm test", call="toolu_bg")
+        ch.answered()
+        self.assertEqual(ch.fact("executor.ran", call="toolu_other").status, StatusCode.BACKGROUND)
+        self.assertEqual(ch.fact("executor.ran", call="toolu_bg").status, StatusCode.IDLE)
+
+    def test_one_whose_end_is_stored_before_its_start_never_runs(self):
+        ch = Channel()
+        ch.turn()
+        ch.fact("executor.ran", call="toolu_bg")                    # a quick one: ended before its start was read
+        ch.fact("task_started", task="b1", kind="command", label="true", call="toolu_bg")
+        self.assertEqual(ch.answered().status, StatusCode.IDLE)
+
     def test_one_with_no_sign_of_life_counts_as_over_where_no_process_is_known(self):
         ch = Channel()
         self.idle_with_a_task(ch)

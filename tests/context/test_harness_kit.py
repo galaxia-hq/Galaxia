@@ -362,7 +362,7 @@ class DerivedTest(unittest.TestCase):
         got = self.facts(calls, results)
         self.assertEqual([(t, k, d) for t, k, d in got if t == "task_started"],
                          [("task_started", "b1.c1", {"task": "b1", "kind": "command", "how": "started", "label": "Wait a while",
-                                                     "output": "/tmp/b1.output"})])
+                                                     "output": "/tmp/b1.output", "call": "c1"})])
         self.assertEqual({(d["task"], d["status"]) for t, _, d in got if t == "task_ended"}, {("b2", "stopped"), ("b3", "completed")})
         self.assertEqual([(d["task"], d["event"]) for t, _, d in got if t == "task_activity"], [("m1", "line 4 matched")])
         self.assertEqual(self.facts(calls, results), got)                      # read again: the same facts, the same keys

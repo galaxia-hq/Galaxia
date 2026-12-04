@@ -924,7 +924,8 @@ class ClaudeTranscript(TranscriptBase):
                 elif task and task.get("id"):
                     out.append(Fact(Facts.TASK_STARTED, f"{task['id']}.{r.call_id}", at,
                                     {"task": task["id"], "kind": task.get("kind"), "how": task.get("how"),
-                                     "label": task.get("label") or label_of(calls.get(r.call_id)), "output": task.get("output")}))
+                                     "label": task.get("label") or label_of(calls.get(r.call_id)), "output": task.get("output"),
+                                     "call": r.call_id}))
             for n in p.detail.get("notices") or []:
                 if not n.get("id"):
                     continue

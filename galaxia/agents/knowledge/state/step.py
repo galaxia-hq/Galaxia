@@ -87,6 +87,7 @@ SAID_KEPT = 20                   # the user's newest messages remembered, to tel
 SENT_BEFORE = 1.0                # a message stored this long before its harness's record says it was queued: it, sent
 SETTLED_KEPT = 500               # how many settled asks are remembered (an ask settled before its own fact is stored)
 OUTPUTS_KEPT = 200                # the most tasks' outputs remembered
+RAN_KEPT = 200                    # how many calls an executor said ran are remembered (a start stored after its end)
 QUEUE_KEPT = 20                  # the most messages held for its turn's end remembered (one never sent nor taken out
                                  # stays in its record's queue)
 TEXT_CHARS = 600                 # the most of a message's, a recap's or an ask's words kept
@@ -312,6 +313,8 @@ def _record(m: Memory, kind: str, p: Dict[str, Any], e: Event, at: Optional[floa
                      "status": p.get("status") if isinstance(p.get("status"), int) else None}
     elif kind in ("task_started", "task_ended", "task_activity"):
         _task(m, kind, p)
+    elif kind == event_types.EXECUTOR_RAN:
+        _ran(m, p)
     elif kind == "chat_sent":
         text = str(p.get("text") or "").strip()
         if text and not text.startswith("/") and isinstance(p.get("at"), (int, float)):
@@ -390,6 +393,20 @@ def _asked(m: Memory, p: Dict[str, Any], row: Optional[int]) -> None:
         "call": call, "text": _clip(text, ERROR_CHARS), "options": options[:20]}})
 
 
+def _ran(m: Memory, p: Dict[str, Any]) -> None:
+    """An executor's record of a command run (`executor.ran`): the background tasks its call started are over -- a
+    stand-in's background command, whose end Claude Code's own notice never tells (step 23) -- and the call kept, for a
+    start stored after it."""
+    call = p.get("call")
+    if not call:
+        return
+    call = str(call)
+    if any(t.get("call") == call for t in m.tasks.values()):
+        m.tasks = {k: t for k, t in m.tasks.items() if t.get("call") != call}
+    if call not in m.ran:
+        m.ran = (m.ran + [call])[-RAN_KEPT:]
+
+
 def _task(m: Memory, kind: str, p: Dict[str, Any]) -> None:
     task = p.get("task")
     if not task:
@@ -400,8 +417,11 @@ def _task(m: Memory, kind: str, p: Dict[str, Any]) -> None:
         output = m.outputs.get(task) or p.get("output")      # as its first start said: a resumed agent's too
         if p.get("output") and task not in m.outputs:
             m.outputs = dict(list(dict(m.outputs, **{task: p["output"]}).items())[-OUTPUTS_KEPT:])
+        if p.get("call") and p["call"] in m.ran:            # its command ended before its start was stored
+            return
         m.tasks = dict(tasks, **{task: {"kind": p.get("kind"), "label": p.get("label"), "started": p.get("at"),
-                                           "output": output, "event": None, "event_at": None, "written": None}})
+                                           "output": output, "event": None, "event_at": None, "written": None,
+                                           "call": p.get("call")}})
     elif task not in tasks:
         return
     elif kind == "task_ended":                      # an end from before it started (again) is not this run's

@@ -75,6 +75,10 @@ TURN_STOPPED = "turn_stopped"
 TASK_STARTED = "task_started"        # a background task it went on without
 TASK_ENDED = "task_ended"
 TASK_ACTIVITY = "task_activity"
+#: The executor app's record of a command run, in the channel of the agent that ran it (step 23): its `call`, the agent's
+#: tool call that started it -- a background command's end, where a stand-in started it, as Claude Code's notice of its
+#: own would be (knowledge/state/step.py).
+EXECUTOR_RAN = "executor.ran"
 HARNESS_FACTS: Tuple[str, ...] = (MESSAGE_QUEUED, MESSAGE_SENT, MESSAGE_WITHDRAWN, ASKED, ASK_SETTLED, TURN_STOPPED,
                                   TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, NAME)
 

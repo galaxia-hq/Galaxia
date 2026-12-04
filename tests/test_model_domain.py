@@ -21,7 +21,7 @@ from galaxia.agents.execution.runtime import agents as kept_agents  # noqa: E402
 KEPT_BEFORE = ("now", "row", "harness", "created", "events", "last_event", "event_row", "conversation", "answers", "turned",
                "reads", "last_read", "answered", "failed", "said_at", "said_row", "calls", "followed", "opened", "asks",
                "settled", "stop", "tasks", "outputs", "queue", "said_lately", "answer_end", "call_row", "said_row_any",
-               "session", "discarded", "chat_at", "answer_at", "typed", "recap", "turn")
+               "session", "discarded", "chat_at", "answer_at", "typed", "recap", "turn", "ran")
 
 
 class DefaultsTest(unittest.TestCase):
