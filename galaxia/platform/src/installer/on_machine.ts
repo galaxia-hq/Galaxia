@@ -2,9 +2,12 @@
 // (protocols/machines.ts's `appFolderOn`: <its Galaxia folder there>/apps/<app>), what was there before replaced once
 // the copy is whole, and Galaxia's SDK beside it (.galaxia/sdk: galaxia_app and galaxia_interface, the standard
 // library alone, galaxia_interface with its own copy of the contract as data, data/, which in a checkout is
-// galaxia/platform/protocols/) -- the environment an app's backend there runs in, on that machine's Python 3. Each copy a job of that
-// machine's supervisor's: a tar of it made here, its bytes counted, given to `head -c <n> | tar -x` there over the
-// supervisor's `stream`. (An app needing more than the SDK -- its own packages -- is not made an environment there yet.)
+// galaxia/platform/protocols/; and the supervisor's Python client, galaxia/core/clients/supervisor.py, which stands
+// alone: the executor starts its commands as its machine's supervisor's processes) -- the environment an app's backend
+// there runs in, on that machine's Python 3. Each copy a job of that machine's supervisor's: a tar of it made here
+// (with no AppleDouble `._` files of a Mac's extended attributes), its bytes counted, given to `head -c <n> | tar -x`
+// there over the supervisor's `stream`. (An app needing more than the SDK -- its own packages -- is not made an
+// environment there yet.)
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -18,10 +21,19 @@ export const UNPACK_WAIT = 120;
 /** what of an app's folder stays here: its environment, its packages, its history */
 export const LEFT = ["./.venv", "./node_modules", "./.git", "./__pycache__"];
 
-/** A tar of `args` (tar -c's: -C folders and what of each), made here -> its bytes. */
-function tarOf(args: string[]): Promise<Buffer> {
+/** Galaxia's own files, besides the SDK, that an app there may import, by their paths from the checkout's root: the
+ * supervisor's Python client (the executor's commands are its machine's supervisor's processes). It stands alone; the
+ * packages above it are namespace packages there. */
+export const SDK_FILES = ["galaxia/core/clients/supervisor.py"];
+
+/** A tar of `args` (tar -c's: -C folders and what of each), made here -> its bytes. COPYFILE_DISABLE: a Mac's tar
+ * puts no `._<name>` file of each file's extended attributes in it (another tar ignores the variable). */
+export function tarOf(args: string[]): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const tar = spawn("tar", ["-c", ...args], { stdio: ["ignore", "pipe", "pipe"] });
+    const tar = spawn("tar", ["-c", ...args], {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, COPYFILE_DISABLE: "1" },
+    });
     const out: Buffer[] = [];
     let err = "";
     tar.stdout.on("data", (b: Buffer) => out.push(b));
@@ -59,12 +71,14 @@ async function unpackThere(sup: SupervisorCalls, shell: string, dest: string, by
 
 /** App `app` (its folder here: `folder`) placed on machine `machine`, whose Galaxia folder there is `there`, through
  * its supervisor `sup` (module doc); `sdk`, the folders of Galaxia's SDK here (galaxia_app, galaxia_interface);
+ * `files`, Galaxia's own files beside it (sdkFiles: `paths` from the checkout's `root`, kept at those paths there);
  * `protocols`, the contract as data, galaxia_interface's data/ there, where its folder here has none (sdkFolders) ->
  * {app, machine, folder}: where it is there. */
 export async function placeOn(o: {
   app: string;
   folder: string;
   sdk: string[];
+  files?: { root: string; paths: string[] } | null;
   protocols?: string | null;
   machine: string;
   there: string;
@@ -78,7 +92,10 @@ export async function placeOn(o: {
     dest,
     own,
   );
-  const sdk = await tarOf(o.sdk.flatMap((p) => ["-C", path.dirname(p), path.basename(p)]));
+  const sdk = await tarOf([
+    ...o.sdk.flatMap((p) => ["-C", path.dirname(p), path.basename(p)]),
+    ...(o.files && o.files.paths.length ? ["-C", o.files.root, ...o.files.paths] : []),
+  ]);
   await unpackThere(o.sup, 'mkdir -p "$1" && head -c "$2" | tar -x -C "$1"', `${dest}/${SDK_THERE}`, sdk);
   if (o.protocols) {
     const data = await tarOf(["-C", o.protocols, "."]);
@@ -98,6 +115,15 @@ export function sdkFolders(sdk: string | null): string[] {
   if (!sdk) return [];
   const got = [path.join(sdk, "galaxia_app"), path.join(sdk, "galaxia_interface")];
   return got.filter((p) => fs.existsSync(p));
+}
+
+/** Galaxia's own files that go beside the SDK (SDK_FILES), in a checkout whose galaxia/sdk is `sdk`: its root and
+ * those of them there (null: none). */
+export function sdkFiles(sdk: string | null): { root: string; paths: string[] } | null {
+  if (!sdk) return null;
+  const root = path.dirname(path.dirname(sdk));
+  const paths = SDK_FILES.filter((p) => fs.existsSync(path.join(root, ...p.split("/"))));
+  return paths.length ? { root, paths } : null;
 }
 
 /** The contract as data galaxia_interface reads, in a checkout whose galaxia/sdk is `sdk`, where it has no copy of its

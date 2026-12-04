@@ -4,7 +4,7 @@
 // on a machine that can't be reached, saying so; an app placed on a machine (installer/on_machine.ts); an instance's
 // machine in its JSON.
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -14,7 +14,7 @@ import type { Manifest } from "@galaxia/protocol";
 import { instanceDict, instanceOf } from "../src/apps/instance_keys.ts";
 import { backendOf, Hosted, type Starts } from "../src/apps/hosted.ts";
 import { Supervisor, type SupervisorAt } from "../src/connections/services/supervisor.ts";
-import { placeOn } from "../src/installer/on_machine.ts";
+import { placeOn, sdkFiles, sdkFolders, sdkProtocols, tarOf } from "../src/installer/on_machine.ts";
 import { Machines } from "../src/machines/machines.ts";
 import type { CallContext } from "../src/protocols/dispatch.ts";
 import { appFolderOn, LOCAL } from "../src/protocols/machines.ts";
@@ -212,6 +212,49 @@ describe("an app on another machine", () => {
     assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(2)\n");
     client.close();
   });
+
+  it(
+    "is placed whole: the executor, as apps.place sends it, imports there with nothing else of Galaxia's",
+    {
+      timeout: 60_000,
+    },
+    async () => {
+      const app = path.join(home, "src-executor");
+      fs.cpSync(path.join(ROOT, "apps", "executor"), app, { recursive: true });
+      if (process.platform === "darwin")
+        execFileSync("xattr", ["-w", "org.galaxia.test", "1", path.join(app, "app.toml")]);
+      const sdk = path.join(ROOT, "galaxia", "sdk");
+      const client = new Supervisor(at);
+      const got = await placeOn({
+        app: "executor",
+        folder: app,
+        sdk: sdkFolders(sdk),
+        files: sdkFiles(sdk),
+        protocols: sdkProtocols(sdk),
+        machine: "vm",
+        there: path.join(home, "there-executor"),
+        sup: client,
+      });
+      client.close();
+      // no AppleDouble entry of a Mac's extended attributes in what is sent (a Mac's tar merges them back as it unpacks:
+      // so the tar itself is read)
+      assert.ok(!(await tarOf(["-C", app, "."])).includes("._app.toml"));
+      // its backend's imports on a Python given the SDK there and its own folder alone (-S: no site-packages, so no
+      // Galaxia installed here is found)
+      const ran = spawnSync(
+        "python3",
+        [
+          "-S",
+          "-c",
+          "import sys; sys.path[:0] = sys.argv[1:3]; import executor.commands, executor.backend; print('ok')",
+          path.join(got.folder, ".galaxia", "sdk"),
+          got.folder,
+        ],
+        { cwd: home, encoding: "utf8", env: { PATH: process.env.PATH ?? "" } },
+      );
+      assert.equal(ran.stdout.trim(), "ok", ran.stderr);
+    },
+  );
 
   it("says its machine in its JSON, the home's said by none", () => {
     const i = { id: "0123456789abcdef", app: "a", gatherer: "g", folder: null, title: "", data: {}, name: "" };

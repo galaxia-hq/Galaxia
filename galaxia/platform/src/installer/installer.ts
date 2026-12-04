@@ -23,7 +23,7 @@
 //
 // An app installed or uninstalled is found again at once (`refind`): those that follow the apps told (its backend
 // stopped, its port listened on), the page told (the list read again).
-import { placeOn, sdkFolders, sdkProtocols } from "./on_machine.ts";
+import { placeOn, sdkFiles, sdkFolders, sdkProtocols } from "./on_machine.ts";
 import type { Manifest } from "@galaxia/protocol";
 import { truthy } from "../shared/arguments.ts";
 import { AppError, type Answer } from "../protocols/dispatch.ts";
@@ -227,6 +227,7 @@ export class Installer implements Installed {
           app: name,
           folder: m.folder,
           sdk: sdkFolders(this.sdk),
+          files: sdkFiles(this.sdk),
           protocols: sdkProtocols(this.sdk),
           machine: String(a.machine),
           ...at,
