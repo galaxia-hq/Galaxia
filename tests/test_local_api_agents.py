@@ -343,12 +343,21 @@ class ActorsCallsTest(AgentsBase):
         application = self.coordination.application = unittest.mock.Mock()
         application.app_agents.return_value = {}
         application.place.return_value = {"group": "g2", "then": 7}
-        application.placed.return_value = {"saved": False, "folder": "F"}
-        self.coordination.new.return_value = {"started": True, "actor": {"id": "n1", "channel": "n1"}}
+        order = []
+
+        def new(*_args, placed=None, **_kwargs):                            # as coordination's: made, then placed,
+            order.append("made")                                            # then its first message
+            shown = placed("n1") if placed is not None else None
+            order.append("message")
+            return {"started": True, "actor": {**(shown or {}), "id": "n1", "channel": "n1"}}
+        self.coordination.new.side_effect = new
+        application.placed.side_effect = lambda *a: order.append("placed") or {"saved": False, "folder": "F"}
         got = self.api.actors_new("go", place="F", actor="a1")
         application.place.assert_called_once_with("a1", "F", None)
-        self.assertEqual(self.coordination.new.call_args.kwargs, {"group": "g2"})
+        self.assertEqual(set(self.coordination.new.call_args.kwargs), {"group", "placed"})
+        self.assertEqual(self.coordination.new.call_args.kwargs["group"], "g2")
         application.placed.assert_called_once_with("a1", "n1", "g2", 7)
+        self.assertEqual(order, ["made", "placed", "message"])            # filed before its first message launches it
         self.assertEqual(list(got["actor"].items()), [("saved", False), ("folder", "F"), ("id", "n1"), ("channel", "n1")])
         application.place.return_value = None                                    # no platform to say
         with self.assertRaisesRegex(Refused, "no platform answers to put it in F"):

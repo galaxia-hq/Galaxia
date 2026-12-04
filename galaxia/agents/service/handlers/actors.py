@@ -92,9 +92,10 @@ class ActorsCalls:
                    subagent: bool = False, actor: Optional[str] = None) -> ActorStarted:
         """A new actor (agent_api.json's `actors_new`): where it goes the application's to say (its `place`: the group
         it starts in, and what it does with it once started -- refused, nothing started, for one the asker may not
-        name), then started with its message (coordination's `new`), then put there (`placed`), its answer's actor
-        given what the application shows of it then. `subagent`: one of the asker's own, the application told so
-        (`place`'s `subagent`); where its answer says it made the asker the coordinator agent of the subagent's folder
+        name), then started (coordination's `new`): made, put there (`placed`) before its first message -- which
+        launches it, with what the application gives it then (a subagent's executor: DESIGN.md "Step 26") -- its
+        answer's actor given what the application shows of it. `subagent`: one of the asker's own, the application told
+        so (`place`'s `subagent`); where its answer says it made the asker the coordinator agent of the subagent's folder
         (`lead`: {folder}), the answer's `lead` tells the asker what that means (messages.py's `lead`)."""
         me = callers.asker(actor)
         coordination = self._coordination()
@@ -108,15 +109,17 @@ class ActorsCalls:
                 raise Refused(f"no platform answers to put it in {place}: start it without --folder, or again once "
                               "the platform runs")
             into = where["group"] if where is not None else group
+            then = where.get("then") if where is not None else None
+
+            def placed(agent: str) -> Optional[Dict[str, Any]]:
+                """(made, before its first message: outside any change of the list)"""
+                return application.placed(me, agent, str(into or ""), then)
+
             got: Dict[str, Any] = coordination.new(me, str(text or ""), cwd or None, harness or None, model or None,
                                                    like or None, name or None, group=into,
                                                    **({"subagent": True} if subagent else {}),
+                                                   **({"placed": placed} if then is not None else {}),
                                                    **({str(app): True} if app else {}))
-            then = where.get("then") if where is not None else None
-            if then is not None:                         # (started, its message typed: outside any change of the list)
-                shown = application.placed(me, str(got["actor"]["id"]), str(into or ""), then)
-                if shown is not None:
-                    got = {**got, "actor": {**shown, **got["actor"]}}
             lead = where.get("lead") if where is not None and subagent else None
             if isinstance(lead, dict):                   # the asker made the coordinator agent of its folder
                 got = {**got, "lead": messaging.lead(str(cast(Dict[str, Any], lead).get("folder") or ""))}

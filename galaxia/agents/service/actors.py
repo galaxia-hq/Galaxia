@@ -264,12 +264,16 @@ class Coordination:
 
     def new(self, actor: str, text: str, cwd: Optional[str] = None, harness: Optional[str] = None,
             model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
-            group: Optional[GroupId] = None, subagent: bool = False, **app: bool) -> Dict[str, Any]:
+            group: Optional[GroupId] = None, subagent: bool = False,
+            placed: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None, **app: bool) -> Dict[str, Any]:
         """A new actor (module doc), in the asker's group -- a coordinator agent's on its own: `group`, one its scope
         covers whole (CoordinationError for none). `app`, {<name>: True}: the actor of a new one of that app (an app
         that starts an agent of its own: `starters`), as `galaxia actors new --<name>` asks. Where in the list it goes
         is the application's (it files it, as asked). `subagent`: one of the asker's own, its `started_by` record saying
-        so (where it goes, the application said: handlers/actors.py's)."""
+        so (where it goes, the application said: handlers/actors.py's). `placed(its id)`: the application's records of
+        it made -- once it is made and its `started_by` kept, before its first message, which launches it (so what the
+        application gives it at launch, its executor among it, is there: DESIGN.md "Step 26") -- what it answers shown
+        of it ahead of the rest."""
         starters = self.starters()                        # the apps that start an agent of their own
         sc = self.reacher.reach(actor)
         me = sc.me
@@ -303,6 +307,7 @@ class Coordination:
             if name:
                 threading.Thread(target=_name_it, args=(self.organization, g, row.id, name), daemon=True).start()
         self._started_by(g, row.id, me.id, subagent)
+        shown = placed(row.id) if placed is not None else None
         to = HomeAgent(id=row.id, agent=row, harness=harness, cwd=row.cwd, status=status_words.IDLE, name=name or None,
                        group=g, started_by=me.id)
         said = self.reacher.sender(sc)
@@ -311,7 +316,7 @@ class Coordination:
         self._keep(sc.g, me.id, "new", to, text)
         if self.ring is not None:
             self.ring(g)
-        view = listing.as_shown(to, me)
+        view = {**(shown or {}), **listing.as_shown(to, me)}
         return {"started": True, "actor": view, **({chosen[0].name: made, "app": {"name": chosen[0].name,
                                                                                  "label": chosen[0].label, **made}}
                                                   if made else {})}
