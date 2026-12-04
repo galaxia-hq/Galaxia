@@ -9043,7 +9043,15 @@ installs the workspace's packages again where pnpm-lock.yaml changed (step 15 ad
   galaxia/sdk alone.
 - **The platform's paths**: build_paths.ts's `rootFrom` finds the folder holding galaxia/platform (a checkout's root,
   or site-packages in a wheel), `built()` the four places above; build.mjs's `places`, the compositor's outDir and the
-  kit's OUT build there; found.py's `_BUILT` is galaxia/platform/apps.
+  kit's OUT build there -- and its staleness walk (`newest`) leaves static/, panel_kit/ and apps/ out of the
+  platform's source, else every start built the page again, under a running platform; found.py's `_BUILT` is
+  galaxia/platform/apps.
+- **Checked**: the Python suite (1,549, the docs part with the `dev` extra's pycrdt) and the context side's (953), the
+  Node packages', the repository's checks, the browser tests (363 of 364: no-apps.spec's list of shipped apps lacks
+  the executor, which step 23 shipped -- not this step's) and the desktop app's (4, 23 skipped); a fresh clone's
+  `pip install -e .`, `galaxia start` (the page, the apps' panels and the kit served, the index read), stop;
+  `pip install galaxia/sdk` alone (Notepad's conformance and unit tests on it). Notepad's own browser tests (not run by
+  CI) fail before this step too: notepad.spec.ts looks for the Sidebar's rows in the page, not in its frame.
 - **The forwarders, to 15.13**: `application_layer.testing` -- a finder that gives `application_layer.testing.<x>` as
   galaxia.testing's own module (the same object, its spec its own) and runs `python -m application_layer.testing.<x>`
   as `python -m galaxia.testing.<x>` (runpy asks the forwarder for galaxia.testing's code); `import application_layer`,
