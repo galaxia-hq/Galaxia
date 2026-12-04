@@ -91,7 +91,12 @@ TERMINAL_INPUT = "terminal_input"    # keys typed into the agent's terminal
 DELIVERED = "delivered"              # a message delivered from another agent (`galaxia actors send`, `new`) or a
                                      # watch's news, in the receiver's channel: what was typed, and who it is from (its
                                      # `sender`: model/sender.py) -- what readers know the message by, never its envelope
-RUNTIME_ACTIONS: Tuple[str, ...] = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT, DELIVERED)
+CHAT_SENDING = "chat_sending"        # a message sent through Galaxia, recorded before the runtime types it or queues it:
+                                     # {cid (its send's id), text, at} -- or, its delivery failed, {cid, failed: true}
+CHAT_STORED = "chat_stored"          # that message stored as the user's message of row `row`, or stored again (Esc took
+                                     # it back, and it was sent again): {cid, row} -- written by the call storing it
+                                     # (the context service's `stored`), so a reader knows the message by its send's id
+RUNTIME_ACTIONS: Tuple[str, ...] = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT, DELIVERED, CHAT_SENDING, CHAT_STORED)
 
 # ---------------------------------------------------------------- coordination, roles, groups
 
@@ -120,7 +125,7 @@ RECORDS: Tuple[str, ...] = (MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECA
                             ASK_SETTLED, TURN_STOPPED, TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, MESSAGE_QUEUED,
                             MESSAGE_SENT, MESSAGE_WITHDRAWN, FILE_TOUCHED, CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT,
                             ACTOR_MESSAGE, ROLE, GROUP, FOLDER, FILED, SESSION_MADE, SESSION_STATE, SESSION_DISCARDED,
-                            DELIVERED)
+                            DELIVERED, CHAT_SENDING, CHAT_STORED)
 
 # ---------------------------------------------------------------- properties
 

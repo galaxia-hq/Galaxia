@@ -11,6 +11,9 @@ harness then did can be checked against what the reader did:
     delivered        text, cid, sender: a message from another agent, or a watch's news, as it was typed (its envelope:
                      what the receiving model reads) and who it is from (model/sender.py's Sender) -- what Chat, `galaxia
                      actors` and the policies know such a message by (DESIGN.md, "As built (22.4b)")
+    chat_sending     cid, text, at: any of those, recorded BEFORE it is typed or queued -- waited for, so the call that
+                     stores it finds it there and links it to its send (the context service's `chat_stored`); {cid,
+                     failed} where it could not be sent
 
 and, of what the harness asked, what its own record or calls would say once they could: a permission answered here
 whose dialog the terminal then showed closed -- the tool it allowed may run long before its next call says so --
@@ -40,7 +43,7 @@ from galaxia.agents.model import event_types
 from galaxia.agents.model.agent import Answered, GroupId
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = event_types.CHAT_SENT, event_types.ANSWER_GIVEN, event_types.TERMINAL_INPUT
-DELIVERED = event_types.DELIVERED
+DELIVERED, CHAT_SENDING = event_types.DELIVERED, event_types.CHAT_SENDING
 ASK_SETTLED = event_types.ASK_SETTLED     # a harness's fact (Facts), kept here for a permission answered here
 ACTIONS = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT, DELIVERED)
 QUIET_SECONDS = 2.0             # keys typed after this long with none: another terminal_input
@@ -130,6 +133,24 @@ def chat_sent(group: GroupId, channel: str, text: str, at: Optional[float] = Non
     session's, kept until it had its thread). `cid`: the send's id (sessions.py's `send`)."""
     record(group, channel, [new_event(CHAT_SENT, text=text, **({"at": at} if at is not None else {}),
                                       **({"cid": cid} if cid else {}))])
+
+
+def chat_sending(group: GroupId, channel: str, text: str, at: float, cid: str) -> None:
+    """A message about to be typed into the session's terminal or queued for it (module doc): put in at once, before
+    it is -- so the call that stores it, however soon, finds it -- but tried once: a group with no database yet (its
+    first call makes it), or a log that did not take it, gets it in the background, as the rest are."""
+    if not ENABLED or not group or not channel:
+        return
+    events = [new_event(CHAT_SENDING, text=text, at=at, cid=cid)]
+    try:
+        writer.insert(home.galaxia(), store_groups.runs_under(group), events, {"channel": channel})
+    except (writer.NoLog, writer.NotWritten, ValueError):
+        record(group, channel, events)
+
+
+def chat_not_sent(group: GroupId, channel: str, cid: str) -> None:
+    """The message `chat_sending` named could not be sent (the registry's `send` raised): never linked to one stored."""
+    record(group, channel, [new_event(CHAT_SENDING, cid=cid, failed=True)])
 
 
 def delivered(group: GroupId, channel: str, text: str, sender: Dict[str, Any], at: Optional[float] = None,

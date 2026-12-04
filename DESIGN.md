@@ -2163,6 +2163,16 @@ behind the view's newest conversation event (`behindOf`) does not say the latest
 catches up -- and a status of events the view has not read yet (its `as_of` past the cursor) is held until their page
 is taken in, AHEAD_MS (1.5 s) at most. An agent service of before (no `as_of`) is read as before.
 
+And **a send known by its id to the message it became.** Chat told which send a stored message came of by its words
+and times (SENT_BEFORE, a take-back's time), each view again -- and could not where a message Esc took back was sent
+again and stored again with the time it was first stored (a second, Pending copy beside it). The runtime now records
+each send before it types or queues it (`chat_sending` {cid, text, at}, waited for once; {cid, failed} where it could
+not be sent): on the user's log, 9% of messages were stored before their `chat_sent`. The call that stores a user's
+message, or stores it again, links it to the oldest send of its words not linked yet and not failed, in the log
+beside it (`chat_stored` {cid, row}: galaxia/agents/context/sends.py, from ops.py's `stored`); Chat's view takes the
+links first (frontend/packages/turns/src/sends.ts), and words and times only for a message none names (stored before
+links, or typed in the terminal). Both are records: never the conversation, the reducer's or Chat's.
+
 As built (step 11b, phase 3: switched and removed): **Chat's panel takes its view from Chat's backend, and the agent
 layer knows no turn.** Decided 2026-11-28 for it: a turn's files and commands are the backend's too, the agent layer
 giving each call's reading of files in the call's own parts, as phase 2 gave `doing`; 55b81804 kept (the capabilities

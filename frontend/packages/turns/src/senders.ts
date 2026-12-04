@@ -1,6 +1,6 @@
 // Who a message not stored yet is from -- an opening, what waits -- where another agent sent it or a watch's news told
 // it, as a stored one's parts say it (the agent layer's `sender`): the runtime's records of what it delivered.
-import { RECORD_READ } from "./chat.ts";
+import { RECORD_READ } from "./sends.ts";
 import type { Store } from "./store.ts";
 import { said } from "./text.ts";
 import type { AgentNow, Sender } from "./types.ts";

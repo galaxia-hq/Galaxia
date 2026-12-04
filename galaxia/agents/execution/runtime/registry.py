@@ -274,14 +274,15 @@ class Sessions:
         terminal opened (`cols` x `rows`, `fullscreen` as `terminal` takes it) with the message its first
         prompt, or a turn of its agent -- now, or, while one runs, after it -- the agent started if it is not
         running. A turn of the agent's running or waiting takes it in either mode. The session as `list` has it;
-        the message kept in its group as sent from Chat (actions.py's `chat_sent`). `cid`: the send's id,
-        as the page that sent it knows it (one made here if none): kept with it, before it is typed (`sent`), and with
+        the message kept in its group as sent from Chat (actions.py's `chat_sent`) -- and, before it is typed or queued,
+        as being sent (`chat_sending`: what the call storing it links it by; `chat_not_sent` where it failed). `cid`:
+        the send's id, as the page that sent it knows it (one made here if none): kept with it, before it is typed (`sent`), and with
         `chat_sent` -- Chat's view tells the message it became by it. `sender`: who it is from, another agent's message
         or a watch's news (model/sender.py's Sender: its envelope is `text`) -- kept with it, and in the group beside
         `chat_sent` as the record readers know it by (actions.py's `delivered`); None: the user's, from Chat."""
         sent = SentMessage(cid=str(cid or f"chat:{uuid.uuid4().hex}")[:80], text=(text or "").strip(), at=time.time(),
                            sender=sender)
-        kept = None
+        kept = row = None
         if sent.text and not sent.text.startswith("/"):
             row = self._row(session_id)
             if row is not None:                  # Chat's view has it at once
@@ -290,6 +291,7 @@ class Sessions:
                     kept.sent.append(sent)
                     del kept.sent[:-SENT_KEPT]
                 self._changed(row.group, session_id)
+                actions.chat_sending(row.group, row.id, sent.text, sent.at, sent.cid)   # before the harness can have it
         try:
             got = self._send(session_id, text, cols, rows, fullscreen)
         except Exception:
@@ -297,6 +299,8 @@ class Sessions:
                 with kept.lock:
                     if sent in kept.sent:
                         kept.sent.remove(sent)
+            if row is not None:
+                actions.chat_not_sent(row.group, row.id, sent.cid)
             raise
         actions.chat_sent(got.agent.group, got.agent.id, sent.text, sent.at, sent.cid)
         if sender is not None:

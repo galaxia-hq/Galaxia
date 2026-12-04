@@ -43,11 +43,12 @@ from typing import Any, Callable, Dict, Hashable, Iterator, List, Optional, Sequ
 from urllib.request import pathname2url
 
 from galaxia.agents.context.interface import Event, EventType, Property
-from galaxia.agents.context.interface.event_types import GROUP
+from galaxia.agents.context.interface.event_types import CHAT_STORED, GROUP, USER_MESSAGE
 from galaxia.utils import rpc
 from galaxia.utils.rpc.server import UNKNOWN
 
 from . import feed as change_feed
+from . import sends
 from . import history
 from .store import connection, paths, schema
 
@@ -307,17 +308,43 @@ class Ops:
     def stored(self, group: str, properties: Dict[str, Any], events: Sequence[Any],
                manager: Optional[Manager] = None) -> Dict[str, Any]:
         """The events stored: each one's row (None: stored already), the one to respond to (`last`), and the rows of
-        those the harness had taken back and sends again (`kept`), in reads again."""
+        those the harness had taken back and sends again (`kept`), in reads again. A user's message stored, or stored
+        again, linked to the send it came of (`link_sends`)."""
         made: Manager = manager if manager is not None else self.manager(group)
         if not any(isinstance(e, dict) and cast(Dict[str, Any], e).get("type") == GROUP for e in events):
             self.grouped(made, group, properties)             # one it is given: its first, if it has none (an actor
         stored = self.events_of(made, group, events, properties)      # started on its own: the platform's)
         rows, kept = made.insert_events(group, stored) if hasattr(made, "insert_events") else \
             self._one_by_one(made, group, stored)               # (in one request: the log service's)
+        self.link_sends(made, group, properties, events, rows, kept)
         last = rows[-1] if rows else None
         if stored and last is None and stored[-1].id:           # the last one was already stored
             last = made.locate(group, stored[-1].id, properties=properties)
         return {"rows": rows, "last": last, "kept": kept}
+
+    def link_sends(self, manager: Manager, group: str, properties: Dict[str, Any], events: Sequence[Any],
+                   rows: Sequence[Optional[int]], kept: Sequence[int]) -> None:
+        """Each user's message a call stored (`events` and their `rows`), or stored again (`kept`), linked to the send
+        it came of, a `chat_stored` record put in beside it (sends.py) -- looked for only where the call stored one.
+        Never raises: a message not linked is matched by its words, as before links were."""
+        if not kept and not any(r is not None and isinstance(e, dict) and cast(Dict[str, Any], e).get("type") ==
+                                USER_MESSAGE for e, r in zip(events, rows)):
+            return
+        try:
+            own = {name: properties.get(name) for name in self.identifying(group) or ()}   # whose conversation
+            if not own or any(v is None for v in own.values()):
+                return
+            conn = connection.connection(group)
+            got = sends.links(conn, own, sends.stored_messages(conn, events, rows, kept))
+            if got:
+                made = self.events_of(manager, group, [{"type": CHAT_STORED, "id": f"{CHAT_STORED}:{x['cid']}:{x['row']}",
+                                                        "payload": x} for x in got], properties)
+                if hasattr(manager, "insert_events"):
+                    manager.insert_events(group, made)
+                else:
+                    self._one_by_one(manager, group, made)
+        except Exception as exc:  # noqa: BLE001 - a link never blocks the model call
+            self.log(group, tag(properties) + f"messages not linked to their sends: {exc!r}")
 
     @staticmethod
     def _one_by_one(manager: Manager, group: str, events: List[Event]) -> Tuple[List[Optional[int]], List[int]]:

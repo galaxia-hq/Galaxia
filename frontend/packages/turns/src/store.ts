@@ -42,6 +42,7 @@ export const FACT_TYPES = [
   "call_failed",
   "actor_message",
   "delivered",
+  "chat_stored",
 ] as const;
 /** What the harness's own record of a session says (data.py's FACTS, but its tasks' activity, which Chat reads none of). */
 export const FACTS = [

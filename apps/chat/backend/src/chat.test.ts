@@ -242,6 +242,17 @@ describe("Chat's backend's views of agents", () => {
     await items.return?.(undefined);
   });
 
+  it("knows a stored message by the send it came of, where its words and times cannot tell", async () => {
+    // Esc took "List the files." back and it was sent again: the harness stored it again, the same row (4) with the
+    // time it was first stored -- long before the send. The call that stored it said which send it came of.
+    log.add("chat_sent", [], { payload: { cid: "b", text: "List the files.", at: T + 20 } });
+    log.add("chat_stored", [], { payload: { cid: "b", row: 4 } });
+    const got = await view(await start());
+    assert.equal(got.opening, null); // no second "List the files." beside the one stored
+    assert.deepEqual(got.waiting, []);
+    assert.equal(got.turns_count, 2);
+  });
+
   it("follows again from its cursor where a page could not be taken in", async () => {
     const fake = await start();
     const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });

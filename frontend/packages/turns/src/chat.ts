@@ -7,6 +7,7 @@
 import { HarnessRecord, interrupts, onEsc, recordOf, sentAgain, stopOn, takenBack, HUNG_UP, ESC_FACTS } from "./esc.ts";
 import type { Head, Held } from "./heads.ts";
 import { FACTS_READ, type Store } from "./store.ts";
+import { linked, linksOf, RECORD_READ, sends, type Send } from "./sends.ts";
 import { said, strip } from "./text.ts";
 import { fromWhom, ownSender, whose } from "./senders.ts";
 import type { AgentNow, Obj } from "./types.ts";
@@ -19,21 +20,11 @@ export const OPENING = "opening",
   IDLE = "idle";
 export const UNSEEN_SECONDS = 15.0;
 export const SENT_BEFORE = 1.0;
-export const RECORD_READ = 200;
 export const MESSAGES_READ = 200;
 /** How many of a session's latest turns the view gives at first (files.py's WINDOW). */
 export const WINDOW = 20;
 
 const num = (x: unknown): x is number => typeof x === "number";
-
-/** The id of a send from Chat (its `chat_sent`), until sends carry their own: when it was sent. */
-export const sendId = (at: number): string => `chat:${at.toFixed(6)}`;
-
-interface Send {
-  cid: string;
-  text: string;
-  at: number;
-}
 
 interface Back {
   read: number;
@@ -48,23 +39,6 @@ interface Back {
 }
 
 type Message = [number | null, string, number | null];
-
-/** The messages sent from Chat, oldest first (chat_view's `_sends`). */
-function sends(s: Store, now: AgentNow | null): Send[] {
-  const out = new Map<string, Send>();
-  for (const f of s.newest(["chat_sent"], RECORD_READ)) {
-    const p = f.payload;
-    if (num(p.at) && p.text && !String(p.text).startsWith("/")) {
-      const cid = (p.cid as string) || sendId(p.at);
-      out.set(cid, { cid, text: p.text as string, at: p.at });
-    }
-  }
-  for (const x of now?.sent || []) {
-    const cid = x.cid as string | undefined;
-    if (cid && !out.has(cid) && x.text && num(x.at)) out.set(cid, { cid, text: x.text as string, at: x.at });
-  }
-  return [...out.values()].sort((a, b) => a.at - b.at);
-}
 
 /** What the harness's record says of the user's messages: [prompts, held] (chat_view's `_record`). */
 function record(s: Store): [{ text: string; sent: number }[], { text: string; queued: unknown }[]] {
@@ -178,13 +152,21 @@ const stored = (q: { text: string; queued: unknown }, shown: Message[]): boolean
   q.queued !== undefined &&
   shown.some(([, text, at]) => said(text) === said(q.text) && at !== null && at >= (q.queued as number) - SENT_BEFORE);
 
-function sortedOut(sendList: Send[], shown: Message[], backs: Back[]): [Map<number | null, Send>, Map<string, Back>] {
+/** Which send each message shown came of, and which sends Esc took back: by the links the calls that stored them put
+ * in (`links`); a message none names (stored before links were) by its words and when. */
+function sortedOut(
+  sendList: Send[],
+  shown: Message[],
+  backs: Back[],
+  links0: Map<number, string[]>,
+): [Map<number | null, Send>, Map<string, Back>] {
   const used = new Set<string>();
   const tookBy = new Map<string, Back>();
+  const sendOf = new Map(sendList.map((x) => [x.cid, x]));
   for (const b of backs) {
     if (!b.took) continue;
-    let got: Send | undefined;
-    for (let k = sendList.length - 1; k >= 0; k--) {
+    let got = b.row !== null ? linked(links0.get(b.row), sendOf, used, b.at) : undefined;
+    for (let k = sendList.length - 1; k >= 0 && !got; k--) {
       const x = sendList[k];
       if (!used.has(x.cid) && x.at <= b.at && said(x.text) === said(b.words)) {
         got = x;
@@ -199,10 +181,18 @@ function sortedOut(sendList: Send[], shown: Message[], backs: Back[]): [Map<numb
   const lastBack = new Map<number | null, number>();
   for (const b of backs) if (b.took) lastBack.set(b.row, b.at);
   const links = new Map<number | null, Send>();
+  for (const [row] of shown) {
+    const got = row !== null ? linked(links0.get(row), sendOf, used) : undefined;
+    if (got) {
+      used.add(got.cid);
+      links.set(row, got);
+    }
+  }
   const order = [...shown].sort(
     (a, b) => (lastBack.get(a[0]) ?? (a[2] || 0.0)) - (lastBack.get(b[0]) ?? (b[2] || 0.0)),
   );
   for (const [row, text, at] of order) {
+    if (links.has(row)) continue;
     const same = sendList.filter((x) => !used.has(x.cid) && said(x.text) === said(text));
     let got: Send | undefined;
     if (lastBack.has(row)) got = same.find((x) => x.at >= lastBack.get(row)!);
@@ -345,7 +335,7 @@ export function view(s: Store, allTurns: Head[], ask: ViewAsk): Obj {
         !(b0.row !== null && withdrawnRows.has(b0.row) && sentAgain(s, b0.row, words));
     backs.push({ ...b, took: took(b, words, shown, prompts, takesBack) });
   }
-  const [links, tookBy] = sortedOut(sendList, shown, backs);
+  const [links, tookBy] = sortedOut(sendList, shown, backs, linksOf(s));
   const lastBack = new Map<number | null, Back>();
   for (const b of backs) if (b.took) lastBack.set(b.row, b);
   const unsent = new Set<Head>();
