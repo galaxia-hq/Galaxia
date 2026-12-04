@@ -3,6 +3,9 @@
 // put it (installer/on_machine.ts: <its Galaxia folder there>/apps/<name>, Galaxia's SDK beside it in .galaxia/sdk),
 // on that machine's Python 3 and an environment of its own: nothing of the home's (its paths, its variables) goes
 // with it. Its log is there too (<its folder>/log); the platform's own lines about it, the home's (apps/<name>/log.<machine>).
+// An app not placed there -- its folder not there, or no manifest in it -- is refused before its backend is started
+// (`placedThere`), saying it must be placed first: started, it would end before saying hello.
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { appFolderOn, SDK_THERE } from "../../protocols/machines.ts";
 import type { SupervisorCalls } from "../../protocols/services.ts";
@@ -34,4 +37,30 @@ export function machineBackend(
     supervisor: at.supervisor,
     client: o.client,
   });
+}
+
+/** seconds the look for an app's folder on a machine may take */
+export const PLACED_WAIT = 30;
+
+/** Whether app `name` is placed on the machine of `sup`, whose Galaxia folder there is `there`: its manifest in its
+ * folder there (installer/on_machine.ts's `placeOn` puts it there), looked for by a job of its own there. Not in time,
+ * or the job not started: an error, as the machine's. */
+export async function placedThere(sup: SupervisorCalls, there: string, name: string): Promise<boolean> {
+  const job = `placed-${randomBytes(6).toString("hex")}`;
+  await sup.start({
+    name: job,
+    argv: ["/bin/sh", "-c", 'test -f "$1/app.toml"', "galaxia-placed", appFolderOn(there, name)],
+    env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
+    cwd: "/",
+    output: "ring",
+    restart: "never",
+  });
+  try {
+    const code = await sup.wait(job, PLACED_WAIT);
+    if (code === null) throw new Error(`the look for ${name}'s folder there did not end in ${PLACED_WAIT} s`);
+    return code === 0;
+  } finally {
+    await sup.stop(job).catch(() => undefined);
+    await sup.collect(job).catch(() => null);
+  }
 }

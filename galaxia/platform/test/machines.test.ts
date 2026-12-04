@@ -13,6 +13,7 @@ import { after, before, describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
 import { instanceDict, instanceOf } from "../src/apps/instance_keys.ts";
 import { backendOf, Hosted, type Starts } from "../src/apps/hosted.ts";
+import { placedThere } from "../src/apps/backends/on_machine.ts";
 import { Supervisor, type SupervisorAt } from "../src/connections/services/supervisor.ts";
 import { placeOn, sdkFiles, sdkFolders, sdkProtocols, tarOf } from "../src/installer/on_machine.ts";
 import { Machines } from "../src/machines/machines.ts";
@@ -182,6 +183,31 @@ describe("an app on another machine", () => {
       },
     } as unknown as Starts;
     await assert.rejects(backendOf(h, starts, { machine: "vm" }), /Notes: machine vm is unreachable since then/);
+  });
+
+  it("is refused where it is not placed, saying it must be placed first; started once it is", async () => {
+    const there = path.join(home, "there-placed");
+    const client = new Supervisor(at);
+    const h = new Hosted({ name: "notes", label: "Notes", backend: { command: ["python"] } } as unknown as Manifest);
+    const starts = {
+      machines: {
+        list: () => [{ name: "vm", there }],
+        unreachable: () => null,
+        supervisor: () => client,
+        onChange: () => undefined,
+      },
+    } as unknown as Starts;
+    await assert.rejects(
+      backendOf(h, starts, { machine: "vm" }),
+      /Notes is not on machine vm yet: place it there first \(apps\.place/,
+    );
+    assert.equal(h.on.size, 0); // (nothing started there)
+    assert.equal(await placedThere(client, there, "notes"), false);
+    fs.mkdirSync(appFolderOn(there, "notes"), { recursive: true });
+    fs.writeFileSync(path.join(appFolderOn(there, "notes"), "app.toml"), 'name = "notes"\n');
+    assert.equal(await placedThere(client, there, "notes"), true);
+    assert.ok(!(await client.list()).some((p) => p.name.startsWith("placed-"))); // (its looks collected)
+    client.close();
   });
 
   it("is placed there: its folder copied whole, the SDK beside it", { timeout: 60_000 }, async () => {

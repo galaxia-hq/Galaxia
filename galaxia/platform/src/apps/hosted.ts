@@ -10,7 +10,7 @@ import { LOCAL, type MachinesOffered } from "../protocols/machines.ts";
 import type { SupervisorCalls } from "../protocols/services.ts";
 import { Backend, type Served } from "./backends/backend.ts";
 import type { Serve } from "./backends/connection.ts";
-import { machineBackend } from "./backends/on_machine.ts";
+import { machineBackend, placedThere } from "./backends/on_machine.ts";
 import { environment } from "./backends/process.ts";
 import { backendProcess } from "./backends/supervised.ts";
 
@@ -95,7 +95,7 @@ export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | 
 
 /** (step 23) App `h`'s backend on machine `machine`, started the first time it is needed there. AppError "gone": the
  * machine unreachable now -- saying so -- or not one this home reaches; started again on the next need once it is
- * back, its process there attached again. */
+ * back, its process there attached again. AppError 409: the app not placed there (on_machine.ts's `placedThere`). */
 async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend> {
   const m = h.manifest;
   const name = m.name;
@@ -109,6 +109,19 @@ async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend
   const sup = (machines as MachinesOffered).supervisor(machine);
   if (!seen?.there || sup === null)
     throw new AppError(`${m.label}: machine ${machine} has said no folder yet`, 503, "gone");
+  let placed: boolean;
+  try {
+    placed = await placedThere(sup, seen.there, name);
+  } catch (err) {
+    throw new AppError(`${m.label}: machine ${machine}: ${(err as Error)?.message ?? String(err)}`, 503, "gone");
+  }
+  if (!placed)
+    throw new AppError(
+      `${m.label} is not on machine ${machine} yet: place it there first (apps.place -- the Sandboxes app places ` +
+        `the executor when it sends a task's commands to a machine)`,
+      409,
+    );
+  if (h.on.get(machine)) return h.on.get(machine) as Backend; // (started there meanwhile)
   const proc = machineBackend(
     {
       name,
