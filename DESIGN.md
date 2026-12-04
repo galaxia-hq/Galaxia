@@ -10193,7 +10193,7 @@ each with what it is), each opened from there. Later the agent's settings.
 |---|---|---|
 | 25.1 | The machines service adds and removes by kind; Settings -> Machines; Sandboxes retired | -- (built: As built (25.1), below) |
 | 25.2 | An agent started with its executor; routing per agent; "+ Agent" and `[start] harness`; `every_agent` gone | -- |
-| 25.3 | Panel-less apps out of the list, rail and tabs; the hover card's Chat and executor with the picker | 25.2 (25.1 for the machines it lists) |
+| 25.3 | Panel-less apps out of the list, rail and tabs; the hover card's Chat and executor with the picker | 25.2 (25.1 for the machines it lists) (built: As built (25.3), below) |
 | 25.4 | Chat's agent section | 25.2, 25.3's picker |
 
 ##### 6. Open choices (settled by the user, 2026-12-04)
@@ -10353,6 +10353,90 @@ open.
 
 **Going live**: AgentAPI 10.3 and the platform together -- a platform of now passes "" for a harness not named, which
 an agent service of 10.2 refuses -- `galaxia restart --agents --web`, and the page reloaded.
+
+##### As built (25.3, 2026-12-04)
+
+**agents.executor** (eba7e1fa): a system call, `agents.executor {group, channel, machine, folder}`, capability
+`organize` (the Sidebar's; 25.4's Chat section will call it too) -> the new executor's instance ({id, app, gatherer,
+folder, machine?, agent}). `machine` is `local` for This Mac, else one machines.list names; `folder` a full path there
+(`~/...` from that machine's user's home). Answered by agents/executors.ts: the agent's session read (not of `group`:
+not_found), the folder checked (not a full path: invalid), then relationships' `moveOwn` -- `openOwn` on that machine
+and folder (the one open there already, if so), then every other executor window that is the agent's own closed and
+out of its task. Where the executor is not placed on that machine yet (the 409 an instance opened there gets:
+hosted.ts), it is placed through the installer's `place` (apps.place's code, a method of its own now) and opened again
+-- the caller asks no `manage_apps`. An unreachable or unlisted machine refuses as `gone`, said as the machine says it.
+The agent goes on: the executor rule routes its next machine call to the new window, and its stand-ins learn the folder
+from the executor's `at` (step 23's follow-ups). Also fixed: relationships' Serving dropped the machine `openOwn` was
+given (25.2), so an own executor asked for on another machine opened on This Mac. The system tier changes, the public
+contract does not: protocol 1.6 still; the kit's, the Node SDK's and the Python SDK's system calls generated again.
+
+**A machine removed** (the same commit): relationships' `followMachines` (main.ts hands it the machines part, one line:
+agents/executors.ts's `executorParts` keeps main.ts under its 500 lines, f2666bc0) closes every agent's own executor on
+a machine listed no more, out of its task (`closeOwnOn`, every group's records read first), so those agents' machine
+tools run on This Mac again (the executor rule's Local one, at the agent's folder). An instance whose machine is gone is
+closed all the same: apps/' `closed` says its backend there was not told (hosted.ts's `closedElsewhere`) instead of
+refusing the close.
+
+**An app with no panel is no row, tile or box** (3c454cbb). @galaxia/ui's `hasPanel`: an app the list shows an
+instance of is one in a panel of its own -- not one in a place of the screen's own (a first party app's slot), nor one
+with no `[panel]` (the executor, file activity, any app with none). `taskApps` reads it, so a task's apps -- what its
+row says it holds, what its card lists, what dragging it carries, a tab's map, a block's faces, what a tab's menu is
+given -- are those shown; the app is still its task's and its agent's (the platform's tasks and attachments are as
+they were). The Sidebar's and the page's apps of a group (each `appOf`) leave them out too. `soleActor`: a task that
+shows one actor and nothing else -- an agent and its own executor, every agent started since 25.2 -- is drawn as that
+actor's own row in the list and its own tile in the rail (model.ts's and rail-model.ts's `rowsOf`), its task's key kept
+for the tab it is open in. A tab's map was already right since 9a82ff68 (no executor panel placed); a task's box in a
+tab not shown is its lead's. The home's types (kept by hand: @galaxia/ui's, the Sidebar's) gain an instance's `machine`
+and `agent`, the home's `machines` and an app's `executor`.
+
+**An agent's hover card: its Chat and its executor** (323860ef, 1384409f). Under what it was asked, its recap and what
+runs in the background, two rows: Chat (shows it, as its row's click does) and "Executor · This Mac · ~/work" -- the
+machine as said, its folder (This Mac's as ~/..., a long one cut at its start, whole in the row's title), and what is
+wrong with reaching that machine ("unreachable since ...", "connecting", "not listed any more"). The executor is
+@galaxia/ui's new home/executors.ts `executorOf`, the platform's executor rule read off the home: its own executor
+window, else its task's that is no agent's own, else the Local one, This Mac at its folder -- so an agent whose machine
+was removed says This Mac. The Sidebar follows the home's `machines` (its topics). An agent's card is live now, as a
+task's is: the pointer can go onto it. A press on the executor opens the picker in the start box's popup, where the card
+was (the card put away: one popup at a time): the machines, This Mac first, each with its trouble and "now" where the
+executor is; the folder there -- on This Mac the agent's folder, on another machine its folder's name under that
+machine's home (`~/<name>`; where its executor is now, that folder), kept as typed per machine; then Move (or Enter):
+agents.executor. A refusal is said in the picker, which stays; a move is said (notify.say) once done. The start box's
+popup draws either box (list/start-popup.ts's `openBox` hands back what was said; popup/start.tsx's `ExecutorBox`;
+frame/executors.ts builds its wire and makes the call).
+
+**Settings -> Machines: the agents running there** (a0d375b5). Each machine listed says the agents whose own executor
+runs there ("1 agent runs here: Parser", "No agent runs here"), read with the machines from home.read (instances,
+groups) and apps.list (which apps have the [executor] role) by @galaxia/ui's `agentsOn`; one that cannot be read leaves
+none known. Remove on a machine with agents there says they run their commands on This Mac again.
+
+**Tests**: the platform's agents.test.ts (agents.executor: This Mac, another machine placed once then opened, its
+refusals by kind), own_executor.test.ts (moved to a machine and folder, in its task, the one before closed, the same
+place again a no-op, back; a machine removed: only agents' own executors there closed, through `followMachines`),
+apps.test.ts (an instance on a gone machine closed all the same); @galaxia/ui's executors.test.ts; the Sidebar's
+model and rail-model tests (an agent alone with its executor, two agents with theirs, an agent with an app that has a
+panel), modes.test (the card's rows and presses, a machine's trouble, a long folder), popup/start.test (the picker);
+Settings' MachinesPage.test (the agents on each machine, Remove's question); Chromium: start-usable.spec (a new agent
+from "+": its own row, no row of its executor's, its own tile in the rail, one box in its tab's map), executor-card.spec
+(the card's rows, the picker over the home's machines, a refusal, a move to a folder typed). Conformance recorded again
+(front, gate: the new call); 0 differences on all 11 parts.
+
+**Live check** (a scratch home -- tests/web_home.py's, marked a copy: the stub harness -- under `galaxia start`, a
+stand-in machine `m25` added by `galaxia machines add` with a local Python as its reach, the page driven in Chromium): a
+new agent on its own from the list head's "+" in a folder here, started with its own executor -- its own row, no task
+row, no row of its executor's, one box in its tab's map; its card "Chat" and "Executor · This Mac · <its folder>"; the
+picker: This Mac (now) and m25, "~/work" offered on m25; Move placed the executor on m25 and opened it there (0.8 s, the
+first time); its next command (`executor_run` as the agent) printed the folder on m25; back to This Mac at its own
+folder, its next command there; a folder that is no full path refused in the picker ("relative/path: a full path there,
+please (/... or ~/...)"); onto m25 again, then `galaxia machines remove m25`: its own executor there closed, the card
+"Executor · This Mac · <its folder>", its next command run on This Mac at its folder.
+
+**Found**: on the stand-in machine, `~` was this Mac user's real home (the machine's supervisor starts its processes
+with the user's own HOME, not the reach's environment), so the default "~/<name>" made a folder there -- as it would on
+a real server, the agent's folder under that machine's home; the check typed folders under its scratch folder after.
+**Left**: platform_ls (the agents' listing) still says a task "1 actor(s), 1 app(s)" for an agent and its own
+executor; a harness with no machine part (Antigravity, OpenCode, Pi) shows an executor row too (This Mac, its folder:
+where its own tools run) and can be moved, to no effect until its harness gives its tools to an executor -- the home
+does not say which harnesses have a machine part.
 
 #### Step 26: subagents are actors, the plan
 
