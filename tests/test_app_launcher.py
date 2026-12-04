@@ -49,7 +49,7 @@ class InAPlatformTest(HomeBase):
         p = Panel(self.d, "launcher", inst, timeout=20)
         self.addCleanup(p.close)
         served = set(p.hello["hello"]["calls"])
-        self.assertTrue({"home.watch", "apps.list", "agents.create", "folders.file", "apps.open", "apps.start",
+        self.assertTrue({"home.watch", "apps.list", "agents.create", "tree.move", "apps.open", "apps.start",
                          "agents.send"} <= served, served)
         self.assertFalse({"config.read", "apps.catalog", "contributions.watch"} & served)   # none it doesn't ask
         self.assertFalse({"layout.show", "layout.new_tab", "notify.say"} & served)      # the page's, not the connection's

@@ -5,9 +5,8 @@ killed and started again under a feed) in Node's own test runner, their types st
 @galaxia/platform test` runs them but with the home. Skipped where no Node 22 is on PATH, or the front end's workspace is
 not installed (`node build.mjs` installs it). And the conformance suite's scenarios of the parts built so far (step
 15.2's frame: front, gate, link; 15.9's installer; 15.5's apps; 15.4's home; 15.6's agents; 15.7's docs; 15.8's
-gateway) on its bundle, held as the Python job's own: every answer the Python server's, but those of a part not here
-yet (the CI leg python-platform-ts runs every part's). And a large file's merge on it, a home read meanwhile
-(LargeMergeTest); `--out`, the page written with its data inside it, the Python server's (OutTest)."""
+gateway) on its bundle. And a large file's merge on it, a home read meanwhile (LargeMergeTest); `--out`, the page
+written with its data inside it (OutTest)."""
 
 import os
 import shutil
@@ -191,45 +190,33 @@ def _snapshot(text: str):
 
 class OutTest(unittest.TestCase):
     """`--out FILE` (step 15.10): the page written with its data inside it -- the home's snapshot, every agent over
-    time, the avatars as kept, the Sidebar's snapshot build and the page's scripts inside it -- by the TypeScript
-    platform as by the Python server, on a test home whose services run (a platform on it: the TypeScript one asks the
-    agent service, as a client, where the Python one reads the log itself): the page around its data the same bytes,
-    its data the same but the time it was read; galaxia.db not written. (No group titled: since step 15b's 2c the
-    TypeScript platform keeps the list's tree in galaxia.db's nodes, the Python server in the tables before them.)"""
+    time, the avatars as kept, the Sidebar's snapshot build and the page's scripts inside it -- on a test home whose
+    services run (a platform on it: `--out` asks the agent service, as a client); galaxia.db not written. (Until step
+    15.12a it was held to the Python server's page, byte for byte but the time it was read.)"""
 
-    def test_the_page_with_its_data_is_the_python_server_s(self):
-        from platform_conformance.session import PLATFORMS, Session, platform_named
+    def test_the_page_with_its_data(self):
+        from platform_conformance.session import Session, platform_named
         from galaxia.cli import supervised
         if not node():
             self.skipTest("no Node 22 on PATH")
         why = platform_named("ts")
         if why:
             self.skipTest(why)
-        with Session("python") as s:
+        with Session("ts") as s:
             s.d.open("notepad", "g", s.work)
             s.http("POST", "/api/saved", {"gatherer": "g", "channel": "c2", "saved": True})
             env = {**os.environ, "GALAXIA_HOME": s.home}
             db = os.path.join(s.home, "galaxia.db")
             before = os.stat(db).st_mtime_ns
-            pages = {}
-            python = [sys.executable, "-P", "-m", supervised.web(s.home, "127.0.0.1", 0, [], s.work).run]
-            for name, cmd in (("python", PLATFORMS["python"] or python), ("ts", supervised.ts_command(node()))):
-                out = os.path.join(s.tmp, f"{name}.html")
-                done = subprocess.run([*cmd, "--home", s.home, "--out", out, "--no-build"], env=env, cwd=ROOT,
-                                      capture_output=True, text=True, timeout=300)
-                self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertEqual(done.stdout.strip(), f"wrote {out}")
-                with open(out, encoding="utf-8") as fh:
-                    pages[name] = fh.read()
+            out = os.path.join(s.tmp, "ts.html")
+            done = subprocess.run([*supervised.ts_command(node()), "--home", s.home, "--out", out, "--no-build"],
+                                  env=env, cwd=ROOT, capture_output=True, text=True, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stdout.strip(), f"wrote {out}")
+            with open(out, encoding="utf-8") as fh:
+                _, got = _snapshot(fh.read())
             self.assertEqual(os.stat(db).st_mtime_ns, before)
-            (py_script, py), (ts_script, ts) = _snapshot(pages["python"]), _snapshot(pages["ts"])
-            self.assertEqual(pages["ts"].replace(ts_script, ""), pages["python"].replace(py_script, ""))
-            for got in (py, ts):
-                for k in ("now", "running_seconds"):
-                    got["home"].pop(k, None)
-            self.assertEqual(ts, py)
-            self.assertTrue(py["avatars"] and py["side"] and any(g["agents"] for g in py["home"]["gatherers"]))
-
+            self.assertTrue(got["avatars"] and got["side"] and any(g["agents"] for g in got["home"]["gatherers"]))
 
 if __name__ == "__main__":
     unittest.main()

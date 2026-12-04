@@ -17,7 +17,6 @@ sys.path.insert(0, ROOT)
 
 from galaxia.agents.execution import harnesses  # noqa: E402
 
-PLATFORM = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the platform's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("galaxia/agents/knowledge", "galaxia/agents/execution/runtime", "galaxia/agents/organization",
             "galaxia/agents/service", "galaxia/agents/db.py", "galaxia/agents/log.py")
@@ -102,8 +101,7 @@ def page_names(path: str, whole: bool = False) -> list:
 class PlatformNamesNoHarnessTest(unittest.TestCase):
     def test_the_platform_s_code_names_no_harness(self):
         found = []
-        names = sorted("application_layer/server/" + n for n in os.listdir(PLATFORM)) + \
-            sorted("application_layer/server/api/" + n for n in os.listdir(os.path.join(PLATFORM, "api")))   # its server's routers
+        names = []                                                 # (the Python server's own modules: gone, step 15.12a)
         for package in MOVED_TO:                                   # and the modules stage 3 moved out of it
             if os.path.isfile(os.path.join(ROOT, package)):        # a module of its own (db.py, log.py)
                 names.append(package)

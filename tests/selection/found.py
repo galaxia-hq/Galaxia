@@ -95,7 +95,7 @@ def find_tests(m: Map) -> Dict[str, Test]:
             items = [Test(f"py:{module}.ConformanceTest.test_{p}", "python", f"{module}.ConformanceTest.test_{p}",
                           {f, f"tests/platform_conformance/parts/{p}.py",
                            f"tests/platform_conformance/recorded/{p}.json"}) for p in conformance_parts(m)]
-            items += [Test(f"py:{module}.{c}", "python", f"{module}.{c}", {f}) for c in ("SortedTest", "RecordedTest")]
+            items += [Test(f"py:{module}.RecordedTest", "python", f"{module}.RecordedTest", {f})]
         else:
             items = [Test(f"py:{module}", "python", module, {f})]
         for t in items:
