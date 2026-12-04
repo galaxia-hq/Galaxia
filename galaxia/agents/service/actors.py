@@ -25,12 +25,12 @@ context holds what the user asked the group's actors; one on its own (`self:<cha
 READS the groups its scope covers -- kept in the platform's table with the role COORDINATOR, and run with what its role
 tells it added to its harness's own on every run (scopes.py's `instructions`, which the runtime is given).
 
-Its channel is PRIVATE: no other actor's context shows what is said in it. The policy reads that from a `role` record
-in it ({role: "coordinator", private: true, reads}; ag's proactive_context_manager, `unseen`), which the platform puts
-there, and again whenever the groups it reads change (`_mark_roles`): the agent sees the requests of the actors it is
-shown, they see none of its. The messages it and the actors send one another are not shown to the others either (the
-policy reads the receiver's `delivered` records; for messages of before, `unshared_openings`, which these envelopes
-open with).
+Its channel is its group's like any actor's (DESIGN.md, "Step 26": no longer private): the actors of its group see the
+requests made to it, and it sees theirs. A `role` record in it says it is a coordinator agent and, on its own, the
+groups it reads ({role: "coordinator", reads}; ag's proactive_context_manager, `unseen`), put there as it starts and
+again whenever that changes (`_mark_roles`). The messages it and the actors send one another are not shown to the
+others (the policy reads the receiver's `delivered` records; for messages of before, `unshared_openings`, which these
+envelopes open with).
 
 Each message is kept in its sender's channel as an `actor_message` event (actions.py's `record`) -- {to, to_name, text,
 kind: "send" or "new"} -- which Chat shows in the sender's turn; the message itself is the receiver's, in its
@@ -79,7 +79,7 @@ from galaxia.agents.model.home_agent import HomeAgent
 MESSAGE_CHARS = 20000           # the longest message sent
 STOP_WAIT = 10.0                # seconds `close` waits for a look at the watches under way to end
 ACTOR_MESSAGE = event_types.ACTOR_MESSAGE
-ROLE = event_types.ROLE                             # the record that makes the coordinator agent's channel private
+ROLE = event_types.ROLE                             # the record that says a channel is a coordinator agent's
 GROUP = event_types.GROUP                           # an actor's group record
 
 
@@ -164,7 +164,7 @@ class Coordination:
             made = self._alone(group, cwd, harness, model)
         if self.ring is not None:
             self.ring(made.group)
-        threading.Thread(target=self._mark_roles, name="ag-private", daemon=True).start()   # before its first call
+        threading.Thread(target=self._mark_roles, name="ag-roles", daemon=True).start()   # before its first call
         return made
 
     def _alone(self, under: str, cwd: str, harness: HarnessName, model: Optional[str]) -> Agent:
@@ -348,13 +348,13 @@ class Coordination:
     # ---- the watches
 
     def _role_payload(self, row: Agent, sc: Optional[Scopes] = None) -> Dict[str, Any]:
-        """The role record a coordinator agent's channel should hold now (organization's roles.py `payload`): private;
+        """The role record a coordinator agent's channel should hold now (organization's roles.py `payload`): its role;
         on its own, the groups its scope covers whole, which it reads, and their names where the user gave them
         others."""
         return self.organization.role(row, lambda: sc or self.scopes(), self.application.group_titles)
 
     def _mark_roles(self, rows: Optional[List[Agent]] = None) -> None:
-        """Each coordinator agent's channel marked private and, on its own, with the groups it reads: a `role` record in
+        """Each coordinator agent's channel marked as one and, on its own, with the groups it reads: a `role` record in
         it, put in as the platform's actions are (execution's `record`) once its group has a database -- the channel the
         session's id, whatever its harness (`ag --channel`) -- and again whenever what it should say changed (its scope
         set again, a group renamed or titled), never twice the same: what the channel holds is read once a platform's

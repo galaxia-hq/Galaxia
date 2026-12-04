@@ -357,6 +357,17 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual((got["asked"], got["said"], got["changed"]), ("write the docs", "The docs are written.", ["/w/README.md"]))
 
 
+class RoleRecordTest(CoordinationBase):
+    def test_a_coordinator_agent_in_a_group_shares_it_like_any_actor(self):
+        """Step 26: its role record says what it is, and no longer `private` -- the policy then shows its channel to
+        its group's other actors, as any actor's."""
+        agent = self.api.start(StartSpec(group="g", cwd=self.work, role=sessions.COORDINATOR)).agent
+        row = next(x.agent for x in self.coordination.started.list() if x.agent.id == agent)
+        said = self.coordination._role_payload(row)
+        self.assertEqual(said.get("role"), "coordinator")
+        self.assertNotIn("private", said)
+
+
 class WatchTest(CoordinationBase):
     def setUp(self):
         super().setUp()

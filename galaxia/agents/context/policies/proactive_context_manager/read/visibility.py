@@ -4,8 +4,9 @@ Not every channel is shown to the others. A channel shares only with those of it
 in it (GROUP: the platform's, from the folder the actor is in) names it, and a channel with none is in the database's
 own group, "" -- so where no channel has one, every channel shares with every other, as before groups. One in another
 group is seen neither by its requests, as parallel messages or in the index, nor by its tasks, ranked into the
-sections, nor counts for a join (`get_hidden_sessions`). One whose latest `role` record (ROLE: the platform's, for a
-coordinator agent) says `private` is seen by no other channel, though it sees theirs -- and one whose record lists
+sections, nor counts for a join (`get_hidden_sessions`). One whose latest `role` record (ROLE: the agent layer's, for a
+coordinator agent) says `private` is seen by no other channel, though it sees theirs -- coordinator agents' records of
+before step 26 said so; the agent layer's say it no more, a coordinator agent's channel its group's -- and one whose record lists
 groups it `reads` (a coordinator agent over several groups, in a group of its own) sees theirs too, as its own. Nor is
 a message the actors send one another (`galaxia actors`, typed into the receiver's conversation as its user's), nor a
 watch's news: it is the receiver's to act on, not a request of the user's (`is_user_request`) -- known by the record

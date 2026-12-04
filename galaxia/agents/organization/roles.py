@@ -1,12 +1,13 @@
 """A coordinator agent's role record (DESIGN.md, "Step 22": organization's roles): a `role` record in its channel --
-{role: "coordinator", private: true, reads, names} -- which the policy reads to keep its channel private (no other
-actor's context shows what is said in it) and to show it the groups it reads (proactive_context_manager's `unseen`).
+{role: "coordinator", reads, names} -- which the policy reads to show it the groups it reads (proactive_context_manager's
+`unseen`). A coordinator agent's channel is its group's like any actor's (DESIGN.md, "Step 26"): no longer `private`,
+which the policy still honours in a record of before, until the agent service puts in the record of now.
 The agent service puts it in (service/actors.py's Coordination: as one starts, and again whenever what it should say
 changed); this module says what it should say, and what the channel holds (`_role_payload` and `_role_in` of the
 coordination's actors.py until step 22.4a).
 
     ROLE                                 the record's type
-    payload(row, scopes, titles)         what it should say now: private; on its own (over several groups), the groups
+    payload(row, scopes, titles)         what it should say now: its role; on its own (over several groups), the groups
                                          its scope covers whole, which it reads (`reads`), and their names where the
                                          user gave them others (`names`) -- `scopes()` every coordinator agent's
                                          scope, `titles()` the user's titles of groups, asked only for one on its own
@@ -24,12 +25,12 @@ from galaxia.agents.organization import members
 from galaxia.agents.organization.reach import COORDINATOR
 from galaxia.agents.organization.scopes import Scopes, alone
 
-ROLE = event_types.ROLE                     # the record that makes the coordinator agent's channel private
+ROLE = event_types.ROLE                     # the record that says a channel is a coordinator agent's
 
 
 def payload(row: Agent, scopes: Callable[[], Scopes], titles: Callable[[], Dict[str, str]]) -> Dict[str, Any]:
     """The role record a coordinator agent's channel should hold now (module doc)."""
-    said: Dict[str, Any] = {"role": COORDINATOR, "private": True}
+    said: Dict[str, Any] = {"role": COORDINATOR}
     if alone(row.group):
         reads = scopes().groups_read(row.id, members.group_names())
         said["reads"] = reads
