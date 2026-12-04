@@ -60,7 +60,7 @@ import { AgentRoutes } from "./connections/mcp/agent_routes.ts";
 import { AgentTools } from "./agents/tools.ts";
 import { Overview } from "./overview/overview.ts";
 import { Installer } from "./installer/installer.ts";
-import { AgentService } from "./connections/services/agent_service.ts";
+import { AGENT_CALLS, AgentService } from "./connections/services/agent_service.ts";
 import { LogService } from "./connections/services/log_service.ts";
 import { Supervisor, supervisorFrom } from "./connections/services/supervisor.ts";
 import { jobsOf } from "./connections/services/jobs.ts";
@@ -351,7 +351,8 @@ export async function build(o: {
   places.register(gate, front, agents);
   theHome.register(gate, front);
   // agents/' tools: what an agent is given and told of the apps, and its calls of them -- handed what they ask of the
-  // others; connections/mcp/: agents' way to them (an agent's MCP server, `galaxia apps`, the agent service's calls back)
+  // others -- and AgentAPI's calls an agent may make, as tools asked of the agent service as that agent;
+  // connections/mcp/: agents' way to them (an agent's MCP server, `galaxia apps`, the agent service's calls back)
   const agentTools = new AgentTools({
     forAgents: () => apps.forAgents(),
     executors: () => apps.executors(),
@@ -362,6 +363,8 @@ export async function build(o: {
       apps.call(app, instance, tool, args, caller, false, reachesAll),
     tasks: (gatherer) => places.tasksKept.of(gatherer),
     treeText: (actor, where) => places.treeText(actor, where),
+    agentCalls: () => AGENT_CALLS,
+    ask: (op, args) => agents.call(op, args),
     offered: (on, gatherer, channels, head) => places.serving.offered(on, gatherer, channels, head),
     resolve: (on, row, name, given) => places.serving.resolve(on, row, name, given),
     executorApp: (executors, row) => places.serving.executorApp(executors, row),

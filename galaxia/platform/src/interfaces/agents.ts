@@ -103,6 +103,30 @@ export function lead(s: Row): boolean {
 /** A tool as MCP lists it: its name, description and input schema. */
 export type ListedTool = Pick<Tool, "name" | "description" | "inputSchema">;
 
+/** A parameter of an AgentAPI call, as agent_api.json has it: its name, its type (a type expression: a primitive's
+ * name, a named type's, or one of {optional, list, tuple, map, either}), its default where it has one (none: required). */
+export interface AgentCallParam {
+  name: string;
+  type: unknown;
+  default?: unknown;
+  keyword?: boolean;
+}
+
+/** An AgentAPI call an agent may make itself (agent_api.json's op whose `callers` name "agent"): its name, what a model
+ * is told of it (its `for_agents`, else its `doc`), its parameters in order. */
+export interface AgentCall {
+  name: string;
+  about: string;
+  params: AgentCallParam[];
+}
+
+/** The AgentAPI calls an agent may make, and the definition's named types their parameters may name (agent_api.json's
+ * `types`, each as it has it: an alias, an enum, a record's fields, a union). */
+export interface AgentCallsDefined {
+  calls: AgentCall[];
+  types: Record<string, Record<string, unknown>>;
+}
+
 /** What a session's agent is given for the apps at launch (AgentAPI's `Contributions`, as JSON has it -- its own word;
  * not the apps' contributions to the screen, apps/contributions.ts): its tools' servers, hooks, instructions. */
 export interface LaunchKit {
@@ -166,6 +190,12 @@ export interface AgentToolsParts {
   /** platform_ls for `actor` (its id): what is in one place of the list, as text an agent reads -- a refusal an Error
    * of the list's words (a ValueError's, or the agent layer's) */
   treeText(actor: string, where: string): Promise<string>;
+  /** the AgentAPI calls an agent may make, as agent_api.json defines them (connections/services/' AGENT_CALLS): each
+   * a tool of its own (agents/actor_tools.ts) */
+  agentCalls(): AgentCallsDefined;
+  /** one of them asked of the agent service (connections/services/' AgentAPI client): its answer; a refusal thrown
+   * (an RpcError of the agent layer's kind and words) */
+  ask(op: string, args: Record<string, unknown>): Promise<unknown>;
 }
 
 /** What agents/' tools offer connections/mcp/, which carries an agent's calls to them (its MCP server, `galaxia apps`'s

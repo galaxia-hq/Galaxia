@@ -1,0 +1,121 @@
+// The fake parts of the tools agents are given (agents/tools.ts), shared by agent_tools.test.ts (the apps' tools,
+// connections/mcp/agent_routes.ts) and actor_tools.test.ts (what agents ask of one another): apps, their instances,
+// the sessions, relationships/' serving.ts on fakes, an app's tool called and an agent call asked, each kept.
+import type { Manifest } from "@galaxia/protocol";
+import { executorsOf, forAgents, isExecutorTool } from "../src/apps/for_agents.ts";
+import { AGENT_CALLS } from "../src/connections/services/agent_service.ts";
+import { Serving, type ServingParts } from "../src/relationships/access/serving.ts";
+import type { Caller, Instance, ToolResult } from "../src/interfaces/apps.ts";
+import type { AgentCallsDefined, AgentToolsParts, Row } from "../src/interfaces/agents.ts";
+import type { Req } from "../src/interfaces/http.ts";
+
+export const json = (v: unknown) => Buffer.from(JSON.stringify(v));
+
+export const app = (name: string, more: Record<string, unknown> = {}) =>
+  ({
+    name,
+    label: name[0].toUpperCase() + name.slice(1),
+    description: `${name}'s`,
+    instructions: `Use ${name}.`,
+    access: "task",
+    slot: "panel",
+    tools: [
+      { name: "add", description: "Add.", input_schema: { type: "object", properties: {} }, handled_by: "backend" },
+    ],
+    agent: { offered: false, name: "" },
+    capabilities: { edit_guard: false },
+    links: [],
+    ...more,
+  }) as unknown as Manifest;
+
+export const inst = (id: string, appName: string, more: Partial<Instance> = {}): Instance => ({
+  id,
+  app: appName,
+  gatherer: "g",
+  folder: "/w",
+  title: "",
+  data: {},
+  name: "",
+  ...more,
+});
+
+export function parts(
+  o: {
+    apps?: Manifest[];
+    rows?: Row[];
+    usable?: Record<string, [Instance, string][]>;
+    reusable?: Record<string, Instance>;
+    agentCalls?: AgentCallsDefined;
+    /** what the agent service answers a call (op, its arguments): a value, or an error thrown */
+    answers?: (op: string, args: Record<string, unknown>) => unknown;
+  } = {},
+) {
+  const calls: [string, string, string, Record<string, unknown>, Caller, boolean][] = [];
+  const asked: [string, Record<string, unknown>][] = [];
+  const opened: string[] = [];
+  const apps = new Map((o.apps ?? [app("book"), app("notes", { access: "group" })]).map((m) => [m.name, m]));
+  const sp: ServingParts = {
+    usable: async (row, which = null) =>
+      (o.usable?.[String(row.session_id)] ?? []).filter(
+        ([i]) => i.gatherer === row.gatherer && (which === null || i.app === which),
+      ),
+    holders: async (_g, a) => (a === "book" ? ["Book (id b1) on its own"] : []),
+    shown: (i) => `${apps.get(i.app)?.label} (id ${i.id})`,
+    instancesOf: async (_g, a) => [inst("b1", "book"), inst("b2", "book")].filter((i) => i.app === a),
+    reusable: async (_g, a, folder) => o.reusable?.[`${a} ${folder}`] ?? null,
+    open: async (a, _g, folder, _args, by) => {
+      opened.push(`${a} ${folder} ${by}`);
+      return inst("n9", a, { folder });
+    },
+    onTask: (m) => (m.name === "book" ? "join" : "no"),
+    host: () => null,
+    tasksOf: () => ({ tasks: [], tasked: {} }),
+    link: async () => true,
+  };
+  const serving = new Serving(sp);
+  const firstParty = (m: Manifest) => m.name === "settings" || m.name === "chat";
+  const p: AgentToolsParts & { sessions(): Promise<Row[]> } = {
+    ...sp, // (usable, shown: the tools' too)
+    sessions: async () => o.rows ?? [], // (agent_routes.ts's)
+    forAgents: () => forAgents(apps, firstParty),
+    executors: () => executorsOf(apps),
+    isExecutorTool: (name) => isExecutorTool(name, executorsOf(apps)),
+    call: async (a, i, tool, args, caller, all): Promise<ToolResult> => {
+      calls.push([a, i.id, tool, args, caller, all]);
+      return { content: [{ type: "text", text: `${a}_${tool} on ${i.id}` }], isError: false };
+    },
+    tasks: () => ({ tasks: [{ id: 1, name: "" }], tasked: { c1: 1, c2: 1, "app:b1": 1, c3: 2 } }),
+    treeText: async (actor, where) => {
+      if (where === "nope") throw Object.assign(new Error(`no folder "nope"`), { name: "ValueError" });
+      return `${actor} at ${where || "here"}`;
+    },
+    offered: (on, gatherer, channels, head) => serving.offered(on, gatherer, channels, head),
+    resolve: (on, row, name, given) => serving.resolve(on, row, name, given),
+    executorApp: (executors, row) => serving.executorApp(executors, row),
+    machine: (executors, row, name, given) => serving.machine(executors, row, name, given),
+    agentCalls: () => o.agentCalls ?? AGENT_CALLS,
+    ask: async (op, args) => {
+      asked.push([op, args]);
+      return o.answers ? o.answers(op, args) : { asked: op };
+    },
+  };
+  return { p, calls, opened, asked };
+}
+
+export const ROWS: Row[] = [
+  { session_id: "c1", gatherer: "g", cwd: "/w", harness: "claude" },
+  { session_id: "c2", started_as: "tmp-2", gatherer: "g", cwd: "/w", harness: "codex" },
+  { session_id: "lead", gatherer: "g", cwd: "/w", harness: "claude", role: "coordinator" },
+];
+export const text = (r: ToolResult) => (r.content[0] as { text: string }).text;
+
+export const req = (path: string, body: unknown, actor = ""): Req => ({
+  method: "POST",
+  path,
+  query: {},
+  headers: {},
+  params: { actor },
+  body: Buffer.isBuffer(body) ? body : json(body),
+  port: 0,
+  client: "127.0.0.1",
+});

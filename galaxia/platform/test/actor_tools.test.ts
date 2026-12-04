@@ -1,0 +1,220 @@
+// What agents ask of one another, as tools (DESIGN.md, "Step 26", 26.3: agents/actor_tools.ts, through agents/tools.ts
+// and connections/mcp/), on the fake parts of agent_tools_parts.ts: each AgentAPI call open to agents a tool, from
+// agent_api.json as the platform reads it, and none of the platform's alone; a call added to the definition a tool
+// with no change; a call asked as its agent; a refusal the tool's error; a long wait bounded below the harnesses'
+// limit; the server given with no app installed; an app's tool named as one of them left out.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { AgentRoutes } from "../src/connections/mcp/agent_routes.ts";
+import { AgentTools } from "../src/agents/tools.ts";
+import { waitedMost } from "../src/agents/told.ts";
+import { ACTOR, answerText, schemaOf, toolsOf, WAIT_MOST } from "../src/agents/actor_tools.ts";
+import { AGENT_CALLS, agentCalls } from "../src/connections/services/agent_service.ts";
+import CONTRACT from "../../agents/protocols/agent_api.json" with { type: "json" };
+import { RpcError } from "../../utils/rpc/client.ts";
+import { APPS_SERVER, type AgentCallsDefined, type Row } from "../src/interfaces/agents.ts";
+import type { Req } from "../src/interfaces/http.ts";
+import { app, parts, req, ROWS, text } from "./agent_tools_parts.ts";
+
+type Op = { callers?: string[]; for_agents?: string; params: { name: string; default?: unknown }[] };
+const OPS = (CONTRACT as unknown as { ops: Record<string, Op> }).ops;
+const TYPES = (CONTRACT as unknown as { types: AgentCallsDefined["types"] }).types;
+const asked = (r: { inputSchema: unknown }) =>
+  r.inputSchema as { properties: Record<string, unknown>; required?: string[] };
+
+describe("actor_tools.ts: what agents ask of one another, as tools", () => {
+  const open = Object.keys(OPS).filter((n) => OPS[n].callers?.includes("agent"));
+  const alone = Object.keys(OPS).filter((n) => !OPS[n].callers?.includes("agent"));
+
+  it("lists each AgentAPI call open to agents, as agent_api.json defines it, and none of the platform's alone", async () => {
+    assert.ok(
+      ["actors_list", "actors_new", "actors_wait", "actors_close", "actors_send"].every((n) => open.includes(n)),
+    );
+    assert.ok(["actors_reach", "actors_find", "agents", "set_role", "sessions"].every((n) => alone.includes(n)));
+    const g = new AgentTools(parts().p);
+    for (const head of [false, true]) {
+      const names = (await g.tools("g", ["c1"], head)).map((t) => t.name);
+      for (const n of open) assert.equal(names.filter((x) => x === n).length, 1, n);
+      for (const n of alone) assert.ok(!names.includes(n), n);
+    }
+    for (const t of g.actorTools()) {
+      const op = OPS[t.name];
+      assert.equal(t.description, op.for_agents); // what a model is told of it
+      const params = op.params.map((x) => x.name).filter((n) => n !== ACTOR);
+      assert.deepEqual(Object.keys(asked(t).properties), params, t.name); // `actor` the gateway's to fill
+      const required = op.params.filter((x) => !("default" in x)).map((x) => x.name);
+      assert.deepEqual(asked(t).required ?? [], required, t.name);
+    }
+    assert.deepEqual(g.actorTools().find((t) => t.name === "actors_wait")?.inputSchema, {
+      type: "object",
+      properties: { refs: { type: "array", items: { type: "string" } }, seconds: { type: "number", default: 600 } },
+      required: ["refs"],
+    });
+  });
+
+  it("makes a call added to the definition a tool, with no change to the platform", () => {
+    const defined = agentCalls({
+      ops: {
+        actors_later: {
+          for_agents: " Something agents may ask later. ",
+          callers: ["platform", "agent"],
+          params: [
+            { name: "how", type: "Driver" },
+            { name: "who", type: { optional: "AgentId" }, default: null },
+            { name: "counts", type: { map: "integer" }, default: {}, keyword: true },
+            { name: "app", type: { list: "AppShown" }, default: [], keyword: true },
+            { name: "actor", type: { optional: "AgentId" }, default: null, keyword: true },
+          ],
+        },
+        platform_alone: { doc: "Not an agent's.", callers: ["platform"], params: [] },
+        undescribed: { doc: " What developers read. ", callers: ["agent"] },
+      },
+      types: TYPES,
+    });
+    assert.deepEqual(toolsOf(defined), [
+      {
+        name: "actors_later",
+        description: "Something agents may ask later.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            how: { type: "string", enum: ["terminal", "headless"], description: "What holds an agent's process." },
+            who: {
+              type: "string",
+              description: "an agent's id: the session id its harness keeps it under (ag's channel)",
+            },
+            counts: { type: "object", additionalProperties: { type: "integer" }, default: {} },
+            app: { type: "array", items: schemaOf("AppShown", TYPES), default: [] },
+          },
+          required: ["how"],
+        },
+      },
+      { name: "undescribed", description: "What developers read.", inputSchema: { type: "object", properties: {} } },
+    ]);
+    assert.deepEqual(schemaOf("AppShown", TYPES).required, ["name", "label"]);
+    assert.deepEqual(schemaOf({ either: ["string", "null"] }, TYPES), {
+      anyOf: [{ type: "string" }, { type: "null" }],
+    });
+    assert.deepEqual(schemaOf("NoSuchType", TYPES), {});
+  });
+
+  it("asks a call as the agent that makes it, whatever `actor` it gives; answers compact JSON, nulls left out", async () => {
+    const { p, asked: seen } = parts({ answers: (op) => ({ actors: [{ id: "c1", name: null, done: true }], op }) });
+    const g = new AgentTools(p);
+    const got = await g.call(ROWS, "tmp-2", "actors_list", { all: true, actor: "c1" }); // (codex's: as it started)
+    assert.deepEqual(got, {
+      content: [{ type: "text", text: '{"actors":[{"id":"c1","done":true}],"op":"actors_list"}' }],
+      isError: false,
+    });
+    assert.deepEqual(seen, [["actors_list", { all: true, actor: "c2" }]]); // its session's id, not the one it gave
+    assert.equal(answerText(null), "null");
+  });
+
+  it("gives the agent layer's refusal as the tool's error, in its words", async () => {
+    const words = "zzz: no actor of your group has that id or name (`galaxia actors` lists them)";
+    const refusing = parts({
+      answers: () => {
+        throw new RpcError("refused", words);
+      },
+    });
+    const got = await new AgentTools(refusing.p).call(ROWS, "c1", "actors_send", { ref: "zzz", text: "hi" });
+    assert.deepEqual(got, { content: [{ type: "text", text: words }], isError: true });
+    const broken = parts({
+      answers: () => {
+        throw new TypeError("the gateway's own");
+      },
+    });
+    // (not the agent layer's word: thrown on, mcp.ts says it as the tool's error with its name)
+    await assert.rejects(new AgentTools(broken.p).call(ROWS, "c1", "actors_list", {}), TypeError);
+  });
+
+  it("waits WAIT_MOST at most in one call, below the harnesses' limit for it, saying to call again for one not done", async () => {
+    const answers = (done: boolean) => (_op: string, args: Record<string, unknown>) => ({
+      actors: [{ id: "c2", status: done ? "idle" : "running", done, reply: done ? "Done." : null }],
+      seconds: args.seconds ?? "default",
+    });
+    const { p, asked: seen } = parts({ answers: answers(false) });
+    const g = new AgentTools(p);
+    const plain = await g.call(ROWS, "c1", "actors_wait", { refs: ["c2"] });
+    assert.deepEqual(seen.at(-1), ["actors_wait", { refs: ["c2"], actor: "c1" }]); // its default (600): no more
+    assert.ok(!text(plain).includes("again"));
+    await g.call(ROWS, "c1", "actors_wait", { refs: ["c2"], seconds: 30 });
+    assert.equal(seen.at(-1)?.[1].seconds, 30);
+    const cut = await g.call(ROWS, "c1", "actors_wait", { refs: ["c2"], seconds: 3600 });
+    assert.equal(seen.at(-1)?.[1].seconds, WAIT_MOST);
+    assert.equal(
+      text(cut),
+      '{"actors":[{"id":"c2","status":"running","done":false}],"seconds":600}\n' + waitedMost("actors_wait", WAIT_MOST),
+    );
+    assert.equal(
+      waitedMost("actors_wait", 600),
+      "(One call of actors_wait waits 600 s at most. To wait longer for those not done, call actors_wait again.)",
+    );
+    const all = parts({ answers: answers(true) });
+    const whole = await new AgentTools(all.p).call(ROWS, "c1", "actors_wait", { refs: ["c2"], seconds: 3600 });
+    assert.equal(text(whole), '{"actors":[{"id":"c2","status":"idle","done":true,"reply":"Done."}],"seconds":600}');
+    // a definition whose default is longer: bounded all the same
+    const longer = {
+      calls: AGENT_CALLS.calls.map((c) =>
+        c.name !== "actors_wait"
+          ? c
+          : { ...c, params: c.params.map((x) => (x.name === "seconds" ? { ...x, default: 3600 } : x)) },
+      ),
+      types: AGENT_CALLS.types,
+    };
+    const later = parts({ agentCalls: longer, answers: answers(true) });
+    await new AgentTools(later.p).call(ROWS, "c1", "actors_wait", { refs: ["c2"] });
+    assert.equal(later.asked.at(-1)?.[1].seconds, WAIT_MOST);
+    // (the harnesses wait 900 s on a call of this server: harness_kit's MCP_TOOL_SECONDS; tests/test_contributions.py)
+    assert.ok(WAIT_MOST < 900);
+  });
+
+  it("gives every agent the server at launch, no app installed, for these tools; leaves out an app's tool named so", async () => {
+    const g = new AgentTools(parts({ apps: [] }).p);
+    g.origin = "http://127.0.0.1:4999";
+    assert.deepEqual(
+      (await g.launchKit(ROWS[0])).tools.map((t) => [t.name, t.url, t.instead]),
+      [[APPS_SERVER, "http://127.0.0.1:4999/mcp/c1", ""]],
+    );
+    const none = new AgentTools(parts({ apps: [], agentCalls: { calls: [], types: {} } }).p);
+    none.origin = g.origin;
+    assert.deepEqual(await none.launchKit(ROWS[0]), { tools: [], hooks: [], instructions: "", pollers: [] });
+    const tool = (name: string) => ({ name, description: "", input_schema: { type: "object", properties: {} } });
+    const {
+      p,
+      calls,
+      asked: seen,
+    } = parts({ apps: [app("actors", { access: "group", tools: [tool("list"), tool("other")] })] });
+    const names = (await new AgentTools(p).tools("g")).map((t) => t.name);
+    assert.equal(names.filter((n) => n === "actors_list").length, 1);
+    assert.ok(names.includes("actors_other"));
+    await new AgentTools(p).call(ROWS, "c1", "actors_list", {});
+    assert.deepEqual([calls.length, seen.length], [0, 1]); // the agent layer's
+  });
+});
+
+describe("agent_routes.ts: what agents ask of one another, on an actor's MCP server", () => {
+  const body = (r: { body: Buffer }) => JSON.parse(r.body.toString());
+  function made() {
+    const { p } = parts({ rows: ROWS });
+    const gw = new AgentRoutes({ tools: new AgentTools(p), sessions: () => p.sessions(), now: () => 77 });
+    const routes = new Map<string, (r: Req) => unknown>();
+    gw.register(
+      { add: (_m, path, handler) => void routes.set(path, handler) },
+      { answer: () => undefined },
+      () => undefined,
+    );
+    return { routes };
+  }
+
+  it("lists them and calls one", async () => {
+    const { routes } = made();
+    const mcp = routes.get("/mcp/{actor}") as (r: Req) => Promise<{ status: number; body: Buffer }>;
+    const listed = body(await mcp(req("/mcp/c1", { jsonrpc: "2.0", id: 1, method: "tools/list" }, "c1"))).result
+      .tools as Row[];
+    assert.ok(listed.some((t) => t.name === "actors_wait") && !listed.some((t) => t.name === "actors_reach"));
+    const call = { name: "actors_who", arguments: { path: "a.txt" } };
+    const got = await mcp(req("/mcp/c1", { jsonrpc: "2.0", id: 2, method: "tools/call", params: call }, "c1"));
+    assert.deepEqual(body(got).result, { content: [{ type: "text", text: '{"asked":"actors_who"}' }], isError: false });
+  });
+});

@@ -17,10 +17,14 @@
 //   answer(service, calls)   what the agent service calls back (`<service>.<call>`): each call of the service (the
 //                     contract's `callbacks`) answered by the part that registered it -- one not here yet answers so
 //   close()           its connection ended, not the agent service
+//   AGENT_CALLS       the calls an agent may make itself (the contract's ops whose `callers` name "agent"), as the
+//                     contract defines them, with its named types: read here for agents/' tools (actor_tools.ts), so
+//                     that a call added to the contract is an agent's tool with no change to the platform
 //
 // A connection that ends while it is open is made again, in the background (RETRY between tries; 2 s after a
 // mismatch), said on stderr as the Python platform says it.
 import { RpcClient, RpcError } from "../../../../utils/rpc/client.ts";
+import type { AgentCall, AgentCallParam, AgentCallsDefined } from "../../interfaces/agents.ts";
 import type { AgentCalls, CallbackAnswer, Callbacks, Feed } from "../../interfaces/services.ts";
 import type { Home } from "../../shared/home_folder.ts";
 import CONTRACT from "../../../../agents/protocols/agent_api.json" with { type: "json" };
@@ -61,6 +65,28 @@ export const SERVICES: Readonly<Record<string, readonly string[]>> = Object.from
     ).callbacks,
   ).map(([s, d]) => [s, Object.keys(d.ops)]),
 );
+
+/** A contract's calls an agent may make (`callers` naming "agent"), each as AgentCall has it -- what a model is told of
+ * it its `for_agents` (else its `doc`) -- and its named types. */
+export function agentCalls(contract: {
+  ops: Record<string, { doc?: string; for_agents?: string; params?: AgentCallParam[]; callers?: string[] }>;
+  types?: Record<string, Record<string, unknown>>;
+}): AgentCallsDefined {
+  const calls: AgentCall[] = Object.entries(contract.ops)
+    .filter(([, op]) => (op.callers ?? []).includes(AGENT))
+    .map(([name, op]) => ({
+      name,
+      about: (op.for_agents || op.doc || name).trim(),
+      params: (op.params ?? []).map((p) => ({ ...p })),
+    }));
+  return { calls, types: contract.types ?? {} };
+}
+
+/** the caller an agent is, as the contract's `callers` name it */
+const AGENT = "agent";
+
+/** The calls an agent may make itself, as agent_api.json defines them (module doc). */
+export const AGENT_CALLS: AgentCallsDefined = agentCalls(CONTRACT as Parameters<typeof agentCalls>[0]);
 
 export interface Ring {
   v: number;

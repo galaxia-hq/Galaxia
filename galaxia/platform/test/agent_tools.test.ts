@@ -1,112 +1,19 @@
 // The apps' tools for an agent (step 15.8's tool gateway; since step 15b's step 4 agents/tools.ts and told.ts, and
-// connections/mcp/agent_routes.ts), what the conformance suite does not reach, on fake parts (with relationships/'
-// serving.ts): a coordinator's every app, an edit guard given at launch, `instance` refused or taken, a group's app
-// opened, `galaxia apps`' lists, listings told, the calls back. (MCP's answers: mcp.test.ts.)
+// connections/mcp/agent_routes.ts), what the conformance suite does not reach, on fake parts (agent_tools_parts.ts,
+// with relationships/' serving.ts): a coordinator's every app, an edit guard given at launch, `instance` refused or
+// taken, a group's app opened, `galaxia apps`' lists, listings told, the calls back. (What agents ask of one another,
+// as tools: actor_tools.test.ts; MCP's answers: mcp.test.ts.)
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Manifest } from "@galaxia/protocol";
 import { endpoint, AgentRoutes } from "../src/connections/mcp/agent_routes.ts";
 import { AgentTools, urlencode } from "../src/agents/tools.ts";
 import { AG_TOOL_NAMES, LEAD } from "../src/agents/told.ts";
-import { executorsOf, forAgents, isExecutorTool } from "../src/apps/for_agents.ts";
-import { Serving, type ServingParts } from "../src/relationships/access/serving.ts";
-import type { Caller, Instance, ToolResult } from "../src/interfaces/apps.ts";
+import { AGENT_CALLS } from "../src/connections/services/agent_service.ts";
+import type { Instance } from "../src/interfaces/apps.ts";
 import { AppError } from "../src/interfaces/dispatch.ts";
-import { APPS_SERVER, type AgentToolsParts, type Row } from "../src/interfaces/agents.ts";
+import { APPS_SERVER, type Row } from "../src/interfaces/agents.ts";
 import type { Req } from "../src/interfaces/http.ts";
-
-const json = (v: unknown) => Buffer.from(JSON.stringify(v));
-
-// ---- the tool gateway, on fake parts
-
-const app = (name: string, more: Record<string, unknown> = {}) =>
-  ({
-    name,
-    label: name[0].toUpperCase() + name.slice(1),
-    description: `${name}'s`,
-    instructions: `Use ${name}.`,
-    access: "task",
-    slot: "panel",
-    tools: [
-      { name: "add", description: "Add.", input_schema: { type: "object", properties: {} }, handled_by: "backend" },
-    ],
-    agent: { offered: false, name: "" },
-    capabilities: { edit_guard: false },
-    links: [],
-    ...more,
-  }) as unknown as Manifest;
-
-const inst = (id: string, appName: string, more: Partial<Instance> = {}): Instance => ({
-  id,
-  app: appName,
-  gatherer: "g",
-  folder: "/w",
-  title: "",
-  data: {},
-  name: "",
-  ...more,
-});
-
-function parts(
-  o: {
-    apps?: Manifest[];
-    rows?: Row[];
-    usable?: Record<string, [Instance, string][]>;
-    reusable?: Record<string, Instance>;
-  } = {},
-) {
-  const calls: [string, string, string, Record<string, unknown>, Caller, boolean][] = [];
-  const opened: string[] = [];
-  const apps = new Map((o.apps ?? [app("book"), app("notes", { access: "group" })]).map((m) => [m.name, m]));
-  const sp: ServingParts = {
-    usable: async (row, which = null) =>
-      (o.usable?.[String(row.session_id)] ?? []).filter(
-        ([i]) => i.gatherer === row.gatherer && (which === null || i.app === which),
-      ),
-    holders: async (_g, a) => (a === "book" ? ["Book (id b1) on its own"] : []),
-    shown: (i) => `${apps.get(i.app)?.label} (id ${i.id})`,
-    instancesOf: async (_g, a) => [inst("b1", "book"), inst("b2", "book")].filter((i) => i.app === a),
-    reusable: async (_g, a, folder) => o.reusable?.[`${a} ${folder}`] ?? null,
-    open: async (a, _g, folder, _args, by) => {
-      opened.push(`${a} ${folder} ${by}`);
-      return inst("n9", a, { folder });
-    },
-    onTask: (m) => (m.name === "book" ? "join" : "no"),
-    host: () => null,
-    tasksOf: () => ({ tasks: [], tasked: {} }),
-    link: async () => true,
-  };
-  const serving = new Serving(sp);
-  const firstParty = (m: Manifest) => m.name === "settings" || m.name === "chat";
-  const p: AgentToolsParts & { sessions(): Promise<Row[]> } = {
-    ...sp, // (usable, shown: the tools' too)
-    sessions: async () => o.rows ?? [], // (agent_routes.ts's)
-    forAgents: () => forAgents(apps, firstParty),
-    executors: () => executorsOf(apps),
-    isExecutorTool: (name) => isExecutorTool(name, executorsOf(apps)),
-    call: async (a, i, tool, args, caller, all): Promise<ToolResult> => {
-      calls.push([a, i.id, tool, args, caller, all]);
-      return { content: [{ type: "text", text: `${a}_${tool} on ${i.id}` }], isError: false };
-    },
-    tasks: () => ({ tasks: [{ id: 1, name: "" }], tasked: { c1: 1, c2: 1, "app:b1": 1, c3: 2 } }),
-    treeText: async (actor, where) => {
-      if (where === "nope") throw Object.assign(new Error(`no folder "nope"`), { name: "ValueError" });
-      return `${actor} at ${where || "here"}`;
-    },
-    offered: (on, gatherer, channels, head) => serving.offered(on, gatherer, channels, head),
-    resolve: (on, row, name, given) => serving.resolve(on, row, name, given),
-    executorApp: (executors, row) => serving.executorApp(executors, row),
-    machine: (executors, row, name, given) => serving.machine(executors, row, name, given),
-  };
-  return { p, calls, opened };
-}
-
-const ROWS: Row[] = [
-  { session_id: "c1", gatherer: "g", cwd: "/w", harness: "claude" },
-  { session_id: "c2", started_as: "tmp-2", gatherer: "g", cwd: "/w", harness: "codex" },
-  { session_id: "lead", gatherer: "g", cwd: "/w", harness: "claude", role: "coordinator" },
-];
-const text = (r: ToolResult) => (r.content[0] as { text: string }).text;
+import { app, inst, parts, req, ROWS, text } from "./agent_tools_parts.ts";
 
 describe("tools.ts: the apps' tools for an agent", () => {
   it("lists every app but the page's own and Galaxia's that give agents nothing; a coordinator agent every one", async () => {
@@ -134,9 +41,9 @@ describe("tools.ts: the apps' tools for an agent", () => {
     );
     assert.deepEqual(
       (await g.tools("g", [], true)).map((t) => t.name),
-      [...AG_TOOL_NAMES, "book_add", "notes_add"],
+      [...AG_TOOL_NAMES, ...AGENT_CALLS.calls.map((c) => c.name), "book_add", "notes_add"],
     );
-    assert.equal((await g.tools("g"))[5].description, "Notes: Add.");
+    assert.equal((await g.tools("g")).find((t) => t.name === "notes_add")?.description, "Notes: Add.");
     const said = g.instructions(true, true);
     assert.ok(said.includes(LEAD) && said.includes("## Book (book)\nUse book.") && said.includes("galaxia apps call"));
     assert.ok(!g.instructions().includes("## Book (book)")); // a task's app: told to its task's agents alone
@@ -320,17 +227,6 @@ describe("tools.ts: the apps' tools for an agent", () => {
 });
 
 // ---- the part: its routes and its calls back
-
-const req = (path: string, body: unknown, actor = ""): Req => ({
-  method: "POST",
-  path,
-  query: {},
-  headers: {},
-  params: { actor },
-  body: Buffer.isBuffer(body) ? body : json(body),
-  port: 0,
-  client: "127.0.0.1",
-});
 
 describe("agent_routes.ts: its routes and calls back", () => {
   function made() {

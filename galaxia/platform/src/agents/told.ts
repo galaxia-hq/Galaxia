@@ -2,7 +2,9 @@
 // apps' MCP server's instructions (Claude Code adds them to its system prompt), `galaxia apps`'s words for a harness
 // given no MCP server, the platform's five tools for the apps themselves (AG_TOOLS: apps_list, apps_help, apps_mine,
 // apps_call, platform_ls) and the answers of the two that only read the apps found. Each a function of the apps an
-// agent may be told of (apps/' forAgents); agents/tools.ts gives them to agents.
+// agent may be told of (apps/' forAgents); agents/tools.ts gives them to agents. And what an agent is told of a call of
+// the agent layer's cut short (`waitedMost`: agents/actor_tools.ts's long calls) -- the rest of those tools' words are
+// the agent layer's own (agent_api.json's `for_agents`).
 import { told, toolName, type Manifest } from "@galaxia/protocol";
 import { AppError } from "../interfaces/dispatch.ts";
 import type { ListedTool } from "../interfaces/agents.ts";
@@ -96,6 +98,12 @@ export const AG_TOOLS: readonly ListedTool[] = [
   },
 ];
 export const AG_TOOL_NAMES: readonly string[] = AG_TOOLS.map((t) => t.name);
+
+/** What an agent is told after a long call's answer (`name`: actors_wait) where one tool call of it waited the most
+ * one waits (`most` seconds) and an actor is not done yet. */
+export function waitedMost(name: string, most: number): string {
+  return `(One call of ${name} waits ${most} s at most. To wait longer for those not done, call ${name} again.)`;
+}
 
 /** What an agent is told of a call of a tool it isn't given now: one it was given when its session started, its app
  * uninstalled (or updated without it) since -- the agent's list of tools is only read again then. `apps`: those an

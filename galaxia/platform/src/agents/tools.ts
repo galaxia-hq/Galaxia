@@ -14,21 +14,25 @@
 //     offered(gatherer, channels)  those whose tools an agent is given by name when it starts: each "group" app, and
 //                                  each "task" app it may use an instance of then (every one, for a coordinator agent)
 //     tools(gatherer, channels)    the tools for the apps themselves (told.ts's AG_TOOLS: apps_list, apps_help,
-//                                  apps_mine, apps_call, platform_ls), and the offered apps' own, as MCP lists them:
-//                                  `<app>_<tool>`, each with the host's `instance` argument
+//                                  apps_mine, apps_call, platform_ls), what agents ask of one another (actor_tools.ts:
+//                                  each AgentAPI call an agent may make -- actors_list, actors_new, actors_wait, ...),
+//                                  and the offered apps' own, as MCP lists them: `<app>_<tool>`, each with the host's
+//                                  `instance` argument (one named as a tool of the platform's left out)
 //     instructions(cli, head)     what every agent is told of the apps (told.ts): the MCP server's `instructions`
 //                                  (Claude Code adds them to its system prompt), and `galaxia apps`'s list. A "task"
 //                                  app's own words are the agent's own instructions (`launchKit`), when it may use one
 //                                  as it starts
-//     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS, else an app's, to the instance it may use
+//     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS; an agent call, asked of the agent
+//                                  service as that actor (actor_tools.ts); else an app's, to the instance it may use
 //                                  (`resolve`) -- then as apps/ calls any (asking relationships/' access again)
 //     launchKit(session)           what a session's agent is given for them at launch (AgentAPI's Contributions: the
 //                                  agent layer makes its harness's options of it): the MCP server -- and, for a harness
 //                                  that takes none (Antigravity), instructions naming `galaxia apps` instead; the "task"
 //                                  apps' instructions; and, for one asking `edit_guard`, the guard on its own edit
 //                                  tools (an EDIT hook asking /api/apps/guard, which the agent layer runs); nothing if
-//                                  no app is installed; and, for an agent that has an executor (step 23), where its
-//                                  machine tools go: `executor`, this server and its executor's tools' prefix
+//                                  no app is installed and no agent call is a tool; and, for an agent that has an
+//                                  executor (step 23), where its machine tools go: `executor`, this server and its
+//                                  executor's tools' prefix
 //
 // An EXECUTOR's tools (an app with the [executor] role: DESIGN.md, step 23) are offered to no agent by name -- left
 // out of every list (`on`) -- and called only by the agent layer's translations of a harness's own machine tools, as
@@ -42,6 +46,7 @@ import {
   APPS_SERVER,
   channelsOf,
   lead,
+  type AgentCall,
   type AgentToolsOffered,
   type AgentToolsParts,
   type LaunchKit,
@@ -53,6 +58,7 @@ import { AppError } from "../interfaces/dispatch.ts";
 import { asText, textOf } from "../shared/text.ts";
 import { truthy } from "../shared/arguments.ts";
 import { AG_TOOL_NAMES, AG_TOOLS, appsHelp, appsList, gone, GROUP, instructions, TASK } from "./told.ts";
+import { argumentsOf, said, toolsOf } from "./actor_tools.ts";
 
 /** a Hook's `when`: before each of the harness's own file edits (galaxia/agents/model/ports.py's EDIT) */
 export const EDIT = "edit";
@@ -131,13 +137,30 @@ export class AgentTools implements AgentToolsOffered {
     return (await this.offered(gatherer, channels)).filter((m) => m.access === TASK);
   }
 
-  /** The tools for the apps themselves, and those of the apps an agent of `gatherer` is given (`offered`), as MCP
-   * lists them. */
+  /** The AgentAPI calls an agent may make itself, as agent_api.json defines them (connections/services/'). */
+  agentCalls(): AgentCall[] {
+    return this.p.agentCalls().calls;
+  }
+
+  /** The agent call named `name`, if one is. */
+  agentCall(name: string): AgentCall | undefined {
+    return this.agentCalls().find((c) => c.name === name);
+  }
+
+  /** What agents ask of one another, as tools (actor_tools.ts): each agent call, as MCP lists it. */
+  actorTools(): ListedTool[] {
+    return toolsOf(this.p.agentCalls());
+  }
+
+  /** The tools for the apps themselves, what agents ask of one another, and the tools of the apps an agent of
+   * `gatherer` is given (`offered`) -- but one an app names as one of the platform's is -- as MCP lists them. */
   async tools(gatherer: string, channels: readonly string[] = [], head = false): Promise<ListedTool[]> {
-    const own = (await this.offered(gatherer, channels, head)).flatMap((m) =>
-      m.tools.map((t) => toolMcp(t, m.name, m.label) as ListedTool),
-    );
-    return [...AG_TOOLS.map((t) => ({ ...t })), ...own];
+    const platform = [...AG_TOOLS.map((t) => ({ ...t })), ...this.actorTools()];
+    const taken = new Set(platform.map((t) => t.name));
+    const own = (await this.offered(gatherer, channels, head))
+      .flatMap((m) => m.tools.map((t) => toolMcp(t, m.name, m.label) as ListedTool))
+      .filter((t) => !taken.has(t.name));
+    return [...platform, ...own];
   }
 
   /** What every agent is told of the apps (told.ts): `cli`, with `galaxia apps`; `head`, for its coordinator. */
@@ -156,7 +179,7 @@ export class AgentTools implements AgentToolsOffered {
     const gatherer = textOf(s.gatherer);
     if (!this.origin || !gatherer) return NONE();
     const executor = await this.executor(s);
-    if (!this.on().length && executor === null) return NONE();
+    if (!this.on().length && executor === null && !this.agentCalls().length) return NONE();
     const channels = channelsOf(s);
     const head = lead(s);
     const mine = head ? [] : await this.taskApps(gatherer, channels);
@@ -214,6 +237,8 @@ export class AgentTools implements AgentToolsOffered {
     try {
       row = this.rowOf(rows, actor);
       if (AG_TOOL_NAMES.includes(name)) return await this.agTool(row, name, { ...args });
+      const asked = this.agentCall(name);
+      if (asked !== undefined) return await this.askAs(row, asked, args);
       resolved = this.isMachine(name)
         ? await this.p.machine(this.executors(), row, name, args) // (an executor's: its translation's call)
         : await this.resolve(row, name, args);
@@ -238,6 +263,21 @@ export class AgentTools implements AgentToolsOffered {
       folder: textOf(row.cwd) || null,
     };
     return this.p.call(app, inst, tool, own, caller, lead(row));
+  }
+
+  /** An agent call by the actor of `row` (actor_tools.ts): asked of the agent service as that actor, its answer the
+   * text the model reads; the agent layer's refusal the tool's error, in its words. */
+  private async askAs(row: Row, call: AgentCall, args: Record<string, unknown>): Promise<ToolResult> {
+    const [asked, cut] = argumentsOf(call, args, String(row.session_id));
+    let answer: unknown;
+    try {
+      answer = await this.p.ask(call.name, asked);
+    } catch (err) {
+      const e = err as { kind?: unknown; message?: unknown };
+      if (typeof e?.kind !== "string") throw err; // (not the agent layer's word: the gateway's own error)
+      return failed(String(e.message || e.kind));
+    }
+    return text(said(call, answer, cut));
   }
 
   /** One of AG_TOOLS, for the actor of `row`. */
