@@ -57,6 +57,12 @@ BUSY = (status_words.RUNNING, status_words.ASKING, status_words.BACKGROUND)
 DUE = "due "                     # a watch's outcome while its watcher's box could not take it: "due <status>: why"
 
 
+def over(status: Optional[str], seen_running: bool, since: float, now: float) -> bool:
+    """Whether an actor of `status` is done (module doc): not at work (BUSY), after it was seen at work, or WATCH_GRACE
+    seconds after `since` never seen at work -- what a watch's telling and a wait's end (waits.py) wait for."""
+    return status not in BUSY and (seen_running or now - since >= WATCH_GRACE)
+
+
 def _due(w: Watch) -> Optional[str]:
     """The status a watch's target was over with, when its watcher could not be told then (DUE); else None."""
     outcome = w.outcome or ""
@@ -131,7 +137,7 @@ class Watches:
             busy = a is not None and a.status in BUSY
             if busy and not w.seen_running and not due:
                 self._mark(w.id, seen_running=True)
-            if not due and (busy or (not w.seen_running and now - w.created < WATCH_GRACE)):
+            if not due and not over(a.status if a is not None else None, w.seen_running, w.created, now):
                 continue
             status = due or (a.status if a is not None else None) or status_words.CLOSED
             self._mark(w.id, fired=now, outcome="telling")       # once: a slow message is not sent twice

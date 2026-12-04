@@ -209,7 +209,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 |---|---|
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `agent_now`, `detail`, `harnesses`, `models` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
-| What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
+| What agents ask of one another | `actors_list`, `actors_coordinators`, `actors_show`, `actors_who`, `actors_send`, `actors_new`, `actors_apps`, `actors_when`, `actors_watches`, `actors_unwatch`, `actors_wait`; the platform's alone, `actors_reach`, `actors_find` -- an agent's galaxia actors, straight to the agent service, each answered as its asker (step 22.4b: actors_op gone) |
 | Organization | `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `set_scope`, `scopes`, `covering`, `set_role`. A coordinator is `start` with `role="coordinator"`, then whom it coordinates `set_scope` (step 19b, phase 4: the list's folders are the platform's); a running agent made one, or ordinary again, `set_role` (step 26). |
 | History | `events`, `event_body`, `event`, `transcript`, `read`, `group_events`, `tasks`, `find`, `picked_events`, `image`, `build`, `complete`, `save_for_harness` |
 | Apps' events | `app_events` |

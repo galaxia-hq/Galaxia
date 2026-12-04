@@ -1,7 +1,7 @@
 {
  "interface": "agent_api",
  "version": "10.4",
- "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c; the command refused by one of 9 the same way): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added); `home_agents`' and `snapshot`'s app records gone -- which group each app instance sits in, and its notifications, the platform's own to read. 10.1 (step 23): Contributions' `executor` -- where an agent's machine tools go: its executor app's tools, reached through one of its tool servers (none: its harness runs its own). 10.2: AgentNow's and StateWords' `as_of` -- the newest row of the agent's events its state has stepped, so a reader of its events (Chat's view) puts the status beside the events it came of, not ahead of or behind them. 10.3 (step 25): Started's `machine` -- whether the new agent's harness can give its machine tools to an executor, so the platform opens the agent's own as it starts; the harness a start naming none (\"\") runs on, the home's [start] harness (StartOptions' `start_harness`, Harness's `default`, set_defaults' and CliSettings' `harness`). 10.4 (step 26, subagents are actors): AgentRecord's and ActorShown's `started_by` -- the agent that started it, where one did (`actors_new`); `set_role`, a running agent made a coordinator agent or an ordinary one again; `actors_new`'s `subagent`, told the application's `place`, and ActorStarted's `lead`.",
+ "doc": "AgentAPI (DESIGN.md, \"AgentAPI\"): every call the application makes of the agent layer -- AgentAPI's, those still to be served among them (`served`: false), and the transitional ones (`transitional`: the stage of DESIGN.md's plan that removes it) -- the types they take and answer, the errors, the agent service's own ops, and what crosses the other way over its socket: the services the application registers (`callbacks`), whose calls the agent service makes of it, each with its rule while no application is connected (`away`). Served by the agent service (galaxia/agents/service/process.py) on the home's run/galaxia.sock, utils/rpc's frames; its clients the platform's (galaxia/agents/service/client.py) and an agent's `galaxia actors` (galaxia/cli/actors.py), each saying in its hello who calls (`callers`): the platform may make every call, an agent the calls of the group \"actors\" alone, each answered as that agent. A value goes as JSON as utils/rpc's values.py makes it: a record with `class` a dataclass each side (`plain`, `typed`), a union's member naming itself by its `tag`, an enum with `class` a str Enum, bytes base64 text; any other record a JSON object as it comes (a TypedDict). A parameter `keyword` is named alone, never by its place (Python's keyword-only). A connection's hello says its caller and, an application's, the services it answers; then `attach`, answered once what was called back while none was connected has been told it. Versions: AgentAPI's protocol 7 over the JSON lines of before (galaxia/agents/api/wire.py, gone) was 8.0 here; 9.0 (step 22.4b) has `galaxia actors`' calls each its own, and `actors_op` gone: a platform and an agent service of different majors refuse each other, and are restarted together (`galaxia restart --agents --web`); an agent's `galaxia actors` refused by an agent service of 8 asks the platform of before, as it did. 10.0 (step 22.4c; the command refused by one of 9 the same way): a part's `doing` gone -- the kind of work a call does is Chat's backend's to read, of the call's parts and a shell command's `writes` (added); `home_agents`' and `snapshot`'s app records gone -- which group each app instance sits in, and its notifications, the platform's own to read. 10.1 (step 23): Contributions' `executor` -- where an agent's machine tools go: its executor app's tools, reached through one of its tool servers (none: its harness runs its own). 10.2: AgentNow's and StateWords' `as_of` -- the newest row of the agent's events its state has stepped, so a reader of its events (Chat's view) puts the status beside the events it came of, not ahead of or behind them. 10.3 (step 25): Started's `machine` -- whether the new agent's harness can give its machine tools to an executor, so the platform opens the agent's own as it starts; the harness a start naming none (\"\") runs on, the home's [start] harness (StartOptions' `start_harness`, Harness's `default`, set_defaults' and CliSettings' `harness`). 10.4 (step 26, subagents are actors): AgentRecord's and ActorShown's `started_by` -- the agent that started it, where one did (`actors_new`); `set_role`, a running agent made a coordinator agent or an ordinary one again; `actors_new`'s `subagent`, told the application's `place`, and ActorStarted's `lead`; `actors_wait`.",
  "groups": {
   "agents": "Agents",
   "actors": "What agents ask of one another",
@@ -4874,6 +4874,46 @@
     }
    ]
   },
+  "ActorWaited": {
+   "doc": "An actor waited on (`actors_wait`): its id, name, status, whether it is done, and, done, its whole final reply (none: not done, or it said nothing).",
+   "fields": [
+    {
+     "name": "id",
+     "type": "AgentId"
+    },
+    {
+     "name": "name",
+     "type": {
+      "optional": "string"
+     }
+    },
+    {
+     "name": "status",
+     "type": "string"
+    },
+    {
+     "name": "done",
+     "type": "boolean"
+    },
+    {
+     "name": "reply",
+     "type": {
+      "optional": "string"
+     }
+    }
+   ]
+  },
+  "ActorsWaited": {
+   "doc": "`galaxia actors wait`: each actor waited on, in the order named.",
+   "fields": [
+    {
+     "name": "actors",
+     "type": {
+      "list": "ActorWaited"
+     }
+    }
+   ]
+  },
   "Reach": {
    "doc": "Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders): its group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it first; each with `started_as`, `group`, `coordinator`, `status`, `last`), and the coordinator agents over it (ids, the nearest first).",
    "fields": [
@@ -5412,6 +5452,38 @@
     }
    ],
    "returns": "Unwatched",
+   "callers": [
+    "platform",
+    "agent"
+   ]
+  },
+  "actors_wait": {
+   "group": "actors",
+   "doc": "`galaxia actors wait <ref>...`: once every actor `refs` names is done, or `seconds` on: each one's id, name, status, whether it is done, and, done, its whole final reply (what its latest turn said last, not clipped as a watch's news is). Done as a watch decides it (`actors_when`): not at work -- idle, closed, or stopped on an error; not while it waits on the user or on work it left running in the background -- after it was seen at work (at a look of the wait, or busy since the newest message delivered to it), or once a message on its way to it had time to start it; one with no message on its way is done at once if it is not at work. Run on a thread of its own, behind no other call (not ordered), and ended early, each one where it is, once its request is (its client gone, or it cancelled). Refused for an actor the asker does not reach, as `actors_send`, and for the asker itself. Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names (service/callers.py).",
+   "params": [
+    {
+     "name": "refs",
+     "type": {
+      "list": "string"
+     }
+    },
+    {
+     "name": "seconds",
+     "type": "number",
+     "default": 600,
+     "keyword": true
+    },
+    {
+     "name": "actor",
+     "type": {
+      "optional": "AgentId"
+     },
+     "default": null,
+     "keyword": true
+    }
+   ],
+   "returns": "ActorsWaited",
+   "ordered": false,
    "callers": [
     "platform",
     "agent"

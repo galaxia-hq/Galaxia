@@ -1673,6 +1673,22 @@ export interface Unwatched {
   dropped: number;
 }
 
+/** An actor waited on (`actors_wait`): its id, name, status, whether it is done, and, done, its whole final reply (none:
+ * not done, or it said nothing).
+ */
+export interface ActorWaited {
+  id: AgentId;
+  name: string | null;
+  status: string;
+  done: boolean;
+  reply: string | null;
+}
+
+/** `galaxia actors wait`: each actor waited on, in the order named. */
+export interface ActorsWaited {
+  actors: ActorWaited[];
+}
+
 /** Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders): its
  * group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it first;
  * each with `started_as`, `group`, `coordinator`, `status`, `last`), and the coordinator agents over it (ids, the

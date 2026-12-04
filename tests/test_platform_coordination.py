@@ -565,6 +565,87 @@ class WatchTest(CoordinationBase):
             self.coordination.when(self.b, self.b)
 
 
+class WaitTest(CoordinationBase):
+    """Step 26's `actors_wait`: an agent waits on others until each is done -- as a watch decides it -- or a time given;
+    each one's whole final reply."""
+
+    REPLY = "The docs are written: README.md, then the guide. " * 60     # longer than a watch's news says
+
+    def setUp(self):
+        super().setUp()
+        from galaxia.agents.service import waits
+        for target, name, value in ((waits, "LOOK", 0.02), (crew_watches, "WATCH_GRACE", 0.5)):
+            p = unittest.mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.last = {}                                  # each actor's latest activity, as its record says it
+
+    def _group_agents(self, g, rows, given=None):
+        return [{**a, "last": self.last.get(a["channel"])} for a in super()._group_agents(g, rows, given)]
+
+    def _latest(self, g, channel, cwd=""):
+        return LatestTurn(turns=1, asked="write the docs", said=self.REPLY, now=None)
+
+    def wait(self, *refs, seconds=5.0, asker=None):
+        begun = time.time()
+        got = self.api.actors_wait(list(refs), seconds=seconds, actor=asker or self.a)
+        return got["actors"], time.time() - begun
+
+    def test_actors_done_are_answered_at_once_with_their_whole_reply(self):
+        c = self.s.create("g", self.work, harness="claude").id
+        self.status[c] = status_words.CLOSED
+        got, took = self.wait(self.b, c[:8], self.b)
+        self.assertLess(took, 0.4)                                        # no message on its way to either
+        self.assertEqual([(x["id"], x["status"], x["done"]) for x in got],
+                         [(self.b, status_words.IDLE, True), (c, status_words.CLOSED, True)])   # each once
+        self.assertEqual(got[0]["reply"], self.REPLY.strip())
+        self.assertEqual(got[0]["name"], "Write the docs")
+
+    def test_one_at_work_is_waited_on_until_its_turn_is_over(self):
+        import threading
+        self.status[self.b] = status_words.RUNNING
+        threading.Timer(0.3, lambda: self.status.update({self.b: status_words.IDLE})).start()
+        (got,), took = self.wait(self.b)
+        self.assertGreaterEqual(took, 0.25)
+        self.assertEqual((got["done"], got["status"], got["reply"]), (True, status_words.IDLE, self.REPLY.strip()))
+        for status in (status_words.ASKING, status_words.BACKGROUND):     # waiting on the user, or on its own work
+            self.status[self.b] = status
+            (got,), _ = self.wait(self.b, seconds=0.2)
+            self.assertEqual((got["done"], got["reply"]), (False, None))
+
+    def test_it_ends_at_its_time_saying_where_each_one_is(self):
+        self.status[self.b] = status_words.RUNNING
+        got, took = self.wait(self.b, seconds=0.3)
+        self.assertGreaterEqual(took, 0.3)
+        self.assertEqual([(x["id"], x["status"], x["done"], x["reply"]) for x in got],
+                         [(self.b, status_words.RUNNING, False, None)])
+        with unittest.mock.patch.object(self.coordination.stop, "is_set", return_value=True):
+            (got,), took = self.wait(self.b)                              # the agent service stopping: at once
+        self.assertLess(took, 0.2)
+        self.assertFalse(got["done"])
+
+    def test_a_message_on_its_way_is_given_time_to_start_it(self):
+        self.coordination.send(self.a, self.b, "Now the changelog, please.")
+        (got,), _ = self.wait(self.b, seconds=0.1)
+        self.assertFalse(got["done"])                                     # idle still: the message not taken yet
+        self.last[self.b] = time.time() + 1                               # at work since it was delivered
+        (got,), took = self.wait(self.b)
+        self.assertTrue(got["done"])
+        self.assertLess(took, 0.4)
+        self.last.pop(self.b)
+        self.coordination.send(self.a, self.b, "And the index.")
+        (got,), took = self.wait(self.b)                                  # never started it: done after the grace
+        self.assertTrue(got["done"])
+        self.assertGreaterEqual(took, 0.4)
+
+    def test_an_actor_the_asker_does_not_reach_is_refused(self):
+        from galaxia.agents.model.errors import Refused
+        other = self.s.create("h", self.work, harness="claude").id         # of another group
+        for refs, why in (([other], f"no actor {other}"), ([self.a], "that is you"), ([], "wait on which actors")):
+            with self.assertRaisesRegex(Refused, why):
+                self.api.actors_wait(refs, seconds=1, actor=self.a)
+
+
 class CommandTest(CoordinationBase):
     """`galaxia actors` through the agent service, as an actor's shell runs it: the test's agent layer served where
     agents' `galaxia actors` reach the home's agent service. (No platform answers: what the command asks of one -- the

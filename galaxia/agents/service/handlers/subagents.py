@@ -4,16 +4,20 @@ of `galaxia actors` (actors.py) -- answered by the agent layer's coordination (s
 
     set_role(agent, role)       the platform's: a running agent made a coordinator agent (a lead, over its subagents'
                                 folder) or an ordinary one again
+    actors_wait(refs, seconds)  until each actor named is done, or `seconds` on: each one's status and whole final reply
+                                (waits.py) -- on its request's own thread, ended early as its request is
 """
 
 import contextlib
-from typing import Any, Callable, Generator, Optional
+from typing import Any, Callable, Generator, Optional, Sequence, cast
 
 from galaxia.agents.model.errors import Invalid, NotFound, Refused
 from galaxia.agents.model.agent import COORDINATOR
-from galaxia.agents.protocols.agent_api import AgentId, Version
+from galaxia.agents.protocols.agent_api import ActorsWaited, AgentId, Version
+from galaxia.agents.service import callers, waits
 from galaxia.agents.service.handlers.parts import AgentParts
 from galaxia.agents.service.handlers.today import today_errors
+from galaxia.utils import rpc
 
 
 @contextlib.contextmanager
@@ -53,6 +57,20 @@ class SubagentCalls:
         if changed and self.parts.hub is not None:
             self.parts.hub.ring(None, what="list")
         return self._version()
+
+
+    def actors_wait(self, refs: Sequence[str], *, seconds: float = waits.SECONDS,
+                    actor: Optional[str] = None) -> ActorsWaited:
+        """Once every actor `refs` names is done, or `seconds` on (coordination's `wait`: waits.py): each one's id,
+        name, status, whether it is done, and, done, its whole final reply. Ended early, each where it is, once its
+        request is stopped (its client gone, or it cancelled: rpc's `current`). Refused for an actor the asker does
+        not reach, and for none named."""
+        me = callers.asker(actor)
+        request = rpc.current()
+        stopped: Callable[[], bool] = request.stopped if request is not None else (lambda: False)
+        with _refused():
+            return cast(ActorsWaited, self._coordination().wait(me, [str(r) for r in refs or ()], float(seconds),
+                                                                stopped))
 
 
 __all__ = ["SubagentCalls"]

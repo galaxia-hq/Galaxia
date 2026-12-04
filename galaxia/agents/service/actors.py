@@ -15,6 +15,7 @@ shell, asks the agent service, each op its own call of AgentAPI's, answered as t
               and whether it is a subagent of the asker's (`subagent`: where it goes, the application's `place`)
     apps      the apps whose own agent `new --<name>` starts
     when, watches, unwatch   the watches (watches.py)
+    wait      until each actor named is done, or a time given: each one's status and whole final reply (waits.py)
 
 The reads (`list`, `coordinators`, `show`, `who`, and the application's `reach` and `find`) are the view's
 (galaxia/agents/service/listing.py), on this one's Reacher (reach.py: who the asker is, and whom it reaches).
@@ -64,7 +65,7 @@ from galaxia.agents.organization import reach as reaching, roles
 from galaxia.agents.organization.names import NamingError
 from galaxia.agents.organization.part import ORGANIZED
 from galaxia.agents.organization.scopes import alone as _alone, Scopes
-from galaxia.agents.service import listing, messages as messaging, watches as watching
+from galaxia.agents.service import listing, messages as messaging, waits as waiting, watches as watching
 from galaxia.agents.model import status as status_words
 from galaxia.agents.model.ports import Application, NoApplication
 from galaxia.agents.model.errors import AgentAPIError
@@ -106,6 +107,7 @@ class Coordination:
         self.stop = threading.Event()
         self.marked: Dict[str, Dict[str, Any]] = {}        # each coordinator agent's role record, as last put in (`_mark_roles`)
         self.leads: Set[str] = set()                       # the coordinator agents made so while they ran (`set_role`)
+        self.delivered: Dict[str, float] = {}              # when each agent was last delivered a message here (`_deliver`)
         self.marking = threading.Lock()                    # one `_mark_roles` at a time: read, compared and put in whole
         self.thread: Optional[threading.Thread] = None
         self.records = records
@@ -364,6 +366,18 @@ class Coordination:
         """The watches whose watcher was told now: their numbers."""
         return self.watching.check(now)
 
+    # ---- waiting on others (waits.py)
+
+    def wait(self, actor: str, refs: Iterable[str], seconds: float = waiting.SECONDS,
+             stopped: Callable[[], bool] = lambda: False) -> Dict[str, Any]:
+        return waiting.wait(self, actor, list(refs), seconds, stopped)
+
+    def delivered_at(self, channel: str) -> Optional[float]:
+        """When the agent `channel` was last delivered a message here (`_deliver`: another agent's, a watch's news);
+        None: none since this process started."""
+        with self.lock:
+            return self.delivered.get(channel)
+
     # ---- delivering, and keeping what was sent
 
     def _deliver(self, group: GroupId, to: HomeAgent, body: str, sender: Dict[str, Any]) -> Listed:
@@ -378,7 +392,10 @@ class Coordination:
         harness = (s.harness if s is not None else None) or to.harness
         try:
             rules = harnesses.get(harness)          # its screen, as the page opens a terminal
-            return self.started.send(sid, body, fullscreen=bool(rules is None or rules.fullscreen), sender=sender)
+            got = self.started.send(sid, body, fullscreen=bool(rules is None or rules.fullscreen), sender=sender)
+            with self.lock:
+                self.delivered[to.id] = self.delivered[sid] = time.time()
+            return got
         except NotAtBox as exc:
             who = ("the coordinator agent" + (f" over {to.over}" if to.over else "")) if to.coordinator \
                 else f"actor {to.id[:8]}"

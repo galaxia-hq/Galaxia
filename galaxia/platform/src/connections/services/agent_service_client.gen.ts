@@ -1677,6 +1677,22 @@ export interface Unwatched {
 	dropped: number;
 }
 
+/** An actor waited on (`actors_wait`): its id, name, status, whether it is done, and, done, its whole final reply (none:
+ * not done, or it said nothing).
+ */
+export interface ActorWaited {
+	id: AgentId;
+	name: string | null;
+	status: string;
+	done: boolean;
+	reply: string | null;
+}
+
+/** `galaxia actors wait`: each actor waited on, in the order named. */
+export interface ActorsWaited {
+	actors: ActorWaited[];
+}
+
 /** Whom an agent reaches (organization's reach.py), for the application's own answers to it (the list's folders): its
  * group (`gatherer`), its id, whether it is a coordinator agent and its scope's label, the agents it reaches (it first;
  * each with `started_as`, `group`, `coordinator`, `status`, `last`), and the coordinator agents over it (ids, the
@@ -1810,6 +1826,13 @@ export interface ActorsWatchesArgs {
 /** actors_unwatch's arguments. */
 export interface ActorsUnwatchArgs {
 	watch: unknown;
+	actor?: AgentId | null;
+}
+
+/** actors_wait's arguments. */
+export interface ActorsWaitArgs {
+	refs: string[];
+	seconds?: number;
 	actor?: AgentId | null;
 }
 
@@ -2404,6 +2427,20 @@ export class AgentApiClient {
 	 */
 	actors_unwatch(args: ActorsUnwatchArgs, options: CallOptions = {}): Promise<Unwatched> {
 		return this.rpc.call("actors_unwatch", args, options) as Promise<Unwatched>;
+	}
+
+	/** `galaxia actors wait <ref>...`: once every actor `refs` names is done, or `seconds` on: each one's id, name, status,
+	 * whether it is done, and, done, its whole final reply (what its latest turn said last, not clipped as a watch's news
+	 * is). Done as a watch decides it (`actors_when`): not at work -- idle, closed, or stopped on an error; not while it
+	 * waits on the user or on work it left running in the background -- after it was seen at work (at a look of the wait,
+	 * or busy since the newest message delivered to it), or once a message on its way to it had time to start it; one with
+	 * no message on its way is done at once if it is not at work. Run on a thread of its own, behind no other call (not
+	 * ordered), and ended early, each one where it is, once its request is (its client gone, or it cancelled). Refused for
+	 * an actor the asker does not reach, as `actors_send`, and for the asker itself. Asked as its caller: an agent, itself
+	 * (an `actor` refused); the platform, the agent `actor` names (service/callers.py).
+	 */
+	actors_wait(args: ActorsWaitArgs, options: CallOptions = {}): Promise<ActorsWaited> {
+		return this.rpc.call("actors_wait", args, options) as Promise<ActorsWaited>;
 	}
 
 	/** Whom the agent reaches, as the application's own answers to its `galaxia actors` read it (the list's folders: the
