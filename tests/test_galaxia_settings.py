@@ -1,5 +1,5 @@
-"""The system tier's `config` and `manage_apps` as the server answers them (DESIGN.md, "The end": Settings, a first party
-app, with the app manager in it; application_layer/server/apps/config.py, manage_apps.py): through a real platform on
+"""The system tier's `config` and `manage_apps` as the platform answers them (DESIGN.md, "The end": Settings, a first
+party app, with the app manager in it): through a real platform on
 a test home, as the page's own connection makes them (the compositor: what the page's Settings and Apps page call) and
 as a first party app's panel does -- each the same as the route it takes the place of answered, every refusal of its
 kind; refused to an app not first party whatever it asks, and to a first party app that does not ask the capability.
@@ -17,10 +17,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.installer import finding  # noqa: E402
 from application_layer.testing import Platform, HomeBase, Panel, write_app  # noqa: E402
 from galaxia_interface import capabilities as rules  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
+
+SHIPPED = os.path.join(ROOT, "apps")    # the apps Galaxia ships, in a checkout
+
+
+def shipped_apps() -> list:
+    """The names of the apps Galaxia ships: each a folder of SHIPPED holding an app.toml."""
+    from galaxia_interface.manifest import load
+    return sorted(load(os.path.join(SHIPPED, n)).name for n in os.listdir(SHIPPED)
+                  if os.path.isfile(os.path.join(SHIPPED, n, "app.toml")))
+
 
 CONFIG = [c.name for c in definition.SYSTEM.values() if c.capability == "config" and c.where == definition.BOTH]
 MANAGE = [c.name for c in definition.SYSTEM.values() if c.capability == "manage_apps"]
@@ -139,7 +148,7 @@ class SettingsCallsTest(HomeBase):
         catalog = self.value("apps.catalog")
         self.assertEqual(catalog["installed"], self.d.get("/api/apps/catalog")["installed"])
         self.assertEqual({a["name"] for a in catalog["installed"]},
-                         {"prefs", "stranger", "plain", *finding.shipped()} - SLOTTED)   # (Chat, the Monitor: slots')
+                         {"prefs", "stranger", "plain", *shipped_apps()} - SLOTTED)   # (Chat, the Monitor: slots')
         shipped = next(a for a in catalog["installed"] if a["name"] == "settings")      # Galaxia's own: shipped
         self.assertEqual(shipped["origin"], "galaxia")
         got = self.error("apps.uninstall", {"name": "settings"})                       # never uninstalled

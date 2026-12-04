@@ -1,20 +1,19 @@
 """`galaxia`, the platform's one command (application_layer/cli): its help says what each command does, the platform's;
 `galaxia home` names the homes; with no platform running, `status` says so, `stop` has none to stop and ag's commands
-are not run; and a real platform on the test's home, started by `galaxia start`, is found by `status`, named where ag
-finds it (<home>/ag/platform.json), asked through ag's own commands (`galaxia apps list`, `galaxia tasks`), and stopped
-by `galaxia stop`, its files taken back."""
+are not run; and a real platform on the test's home, started by `galaxia start` (its supervisor, the agent service and
+the web server), is found by `status`, named where ag finds it (<home>/run/address.json), asked through ag's own
+commands (`galaxia apps list`, `galaxia tasks`), and stopped by `galaxia stop`, its files taken back."""
 import json
 import os
 import socket
 import subprocess
 import sys
-import time
 import unittest
+import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.server import galaxia_home  # noqa: E402
 from application_layer.testing import HomeBase  # noqa: E402
 
 
@@ -48,7 +47,19 @@ class HelpTest(unittest.TestCase):
 class OnAHomeTest(HomeBase):
     def setUp(self):
         super().setUp()
-        self.extra = {"GALAXIA_APPS_INDEX": "", "GALAXIA_AGENT_API": "in-process"}  # no first run's installs
+        self.extra = {"GALAXIA_APPS_INDEX": ""}             # no first run's installs
+
+    def address_file(self) -> str:
+        """Where the platform serving the home says it listens (core's home.py's `address_file`)."""
+        return os.path.join(self.home, "run", "address.json")
+
+    def serves(self, url: str) -> bool:
+        """Whether the server at `url` (ending in "/") is the platform of the test's home: its /api/home says so."""
+        try:
+            with urllib.request.urlopen(url + "api/home", timeout=2) as answer:
+                return os.path.realpath(json.load(answer).get("home") or "") == os.path.realpath(self.home)
+        except (OSError, ValueError, AttributeError):
+            return False
 
     def test_home_names_galaxia_s_home(self):
         got = galaxia("--home", self.home, "home")
@@ -85,24 +96,18 @@ class OnAHomeTest(HomeBase):
 
     def test_a_platform_started_is_found_asked_through_ag_and_stopped(self):
         port = free_port()
-        proc = subprocess.Popen([sys.executable, "-m", "galaxia.cli.platform", "start", "--port", str(port),
-                                 "--no-open", "--no-build", "--no-first-run",
-                                 "--platform", "python"],  # (GALAXIA_AGENT_API=in-process: the Python one's alone)
-                                cwd=self.tmp.name,
-                                env={**os.environ, "PYTHONPATH": ROOT, **self.extra}, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        self.addCleanup(lambda: proc.poll() is None and (proc.terminate(), proc.wait(30)))
+        self.before_home_goes(lambda: galaxia("stop", "--all", env=self.extra))   # its supervisor, and all it runs
+        got = galaxia("start", "--port", str(port), "--no-open", "--no-build", "--no-first-run", env=self.extra,
+                      timeout=180)                                          # returns once the platform answers
+        self.assertEqual(got.returncode, 0, got.stderr)
         url = f"http://127.0.0.1:{port}"
-        end = time.time() + 90
-        while not galaxia_home.serves(url + "/", timeout=2):
-            self.assertIsNone(proc.poll(), "it ended before it served")
-            self.assertLess(time.time(), end, "it did not serve")
-            time.sleep(0.2)
+        self.assertTrue(self.serves(url + "/"))
+        with open(self.address_file(), encoding="utf-8") as fh:               # run/address.json: by which it is found
+            said = json.load(fh)
+        self.assertEqual(said["url"], url)
         got = galaxia("status")
         self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
-        self.assertIn(f"platform:      {url} (pid {proc.pid})", got.stdout)
-        with open(galaxia_home.address_file(), encoding="utf-8") as fh:        # run/address.json: by which it is found
-            self.assertEqual({k: v for k, v in json.load(fh).items() if k in ("url", "pid")}, {"url": url, "pid": proc.pid})
+        self.assertIn(f"platform:      {url} (pid {said['pid']})", got.stdout)
         got = galaxia("apps", "list")                                             # `galaxia apps list --all`, on this home
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("Settings", got.stdout)
@@ -110,9 +115,9 @@ class OnAHomeTest(HomeBase):
         self.assertIn("c1: not an actor this", got.stdout + got.stderr)  # asked, which runs none of them (it answers)
         got = galaxia("stop")
         self.assertEqual(got.returncode, 0, got.stderr)
-        self.assertIn(f"stopped the platform at {url} (pid {proc.pid})", got.stderr)
-        self.assertEqual(proc.wait(30), 0)                                         # as Ctrl-C stops it
-        self.assertFalse(os.path.exists(galaxia_home.address_file()))
+        self.assertIn(f"stopped the platform at {url}/; its agents go on running", got.stderr)
+        self.assertFalse(self.serves(url + "/"))
+        self.assertFalse(os.path.exists(self.address_file()))
 
 
 if __name__ == "__main__":

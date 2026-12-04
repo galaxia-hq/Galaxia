@@ -237,12 +237,11 @@ class SelectorTest(unittest.TestCase):
     def test_a_full_run_selects_everything(self):
         plan = self.s.plan([], base="b", full=True)
         self.assertEqual(set(plan.selected), set(self.m.tests()))
-        self.assertEqual(plan.jobs()["browser_python"], "all")
 
     def test_the_jobs_lists(self):
         jobs = self.s.plan(["pkg/core/store.py"], base="b").jobs()
         self.assertEqual(jobs["python"], "test_core test_svc")
-        self.assertEqual((jobs["browser"], jobs["frontend"], jobs["browser_python"]), ("", "", ""))
+        self.assertEqual((jobs["browser"], jobs["frontend"]), ("", ""))
         jobs = self.s.plan(["e2e/docs.spec.ts"], base="b").jobs()
         self.assertEqual((jobs["python"], jobs["browser"]), ("", "e2e/docs.spec.ts"))
         self.assertEqual(jobs["browser_projects"], "--engine chromium")
@@ -261,15 +260,12 @@ class SelectorTest(unittest.TestCase):
 class QuarantineTest(unittest.TestCase):
     ENTRIES = [
         {"id": "py:mod_q.T.test_flaky", "reason": "r", "added": "2026-12-03"},
-        {"id": "py:mod_q.T.test_python_only", "platform": "python", "reason": "r", "added": "2026-12-03"},
         {"id": "pw:frontend/compositor/e2e/a.spec.ts", "title": "a flaky one", "reason": "r", "added": "2026-12-03"},
     ]
 
     def test_matching(self):
-        self.assertTrue(quarantine.for_unittest("mod_q.T.test_flaky", "ts", self.ENTRIES))
-        self.assertTrue(quarantine.for_unittest("mod_q.T.test_python_only", "python", self.ENTRIES))
-        self.assertIsNone(quarantine.for_unittest("mod_q.T.test_python_only", "ts", self.ENTRIES))
-        self.assertIsNone(quarantine.for_unittest("mod_q.T.test_flakyx", "python", self.ENTRIES))
+        self.assertTrue(quarantine.for_unittest("mod_q.T.test_flaky", self.ENTRIES))
+        self.assertIsNone(quarantine.for_unittest("mod_q.T.test_flakyx", self.ENTRIES))
         self.assertTrue(quarantine.for_playwright("a.spec.ts", ["a flaky one"], self.ENTRIES))
         self.assertIsNone(quarantine.for_playwright("a.spec.ts", ["another"], self.ENTRIES))
 
@@ -281,8 +277,6 @@ class QuarantineTest(unittest.TestCase):
             class T(unittest.TestCase):
                 def test_flaky(self):
                     self.fail("flaked")
-                def test_python_only(self):
-                    self.fail("flaked")
                 def test_fine(self):
                     pass
             """})
@@ -293,8 +287,8 @@ class QuarantineTest(unittest.TestCase):
         self.addCleanup(lambda: env is None or os.environ.__setitem__("GITHUB_STEP_SUMMARY", env))
         out = io.StringIO()
         with redirect_stdout(out), open(os.devnull, "w") as null, _stderr(null):
-            self.assertEqual(pyrun(["mod_q"], "python", entries=self.ENTRIES), 0)
-            self.assertEqual(pyrun(["mod_q"], "ts", entries=self.ENTRIES), 1)      # not quarantined on ts
+            self.assertEqual(pyrun(["mod_q"], entries=self.ENTRIES), 0)
+            self.assertEqual(pyrun(["mod_q"], entries=[]), 1)                  # not quarantined
         self.assertIn("In quarantine", out.getvalue())
 
     def test_browser_reports_judged(self):

@@ -69,9 +69,6 @@ def stale_entries(m: Map) -> List[str]:
         for g in s["tests"]:
             if not any(fnmatch.fnmatchcase(tid, g) for tid in tests):
                 wrong.append(f"support {s['paths']}: {g} matches no test")
-    for mod in m.data.get("suites", {}).get("python-ts", {}).get("modules", []):
-        if not any(t.run.split(".")[0] == mod for t in tests.values() if t.suite == "python"):
-            wrong.append(f"suites.python-ts: no test module {mod}")
     wrong += [f"unrun: {f} is no file" for f in m.data.get("unrun", {}) if f not in m.files]
     wrong += [f"always: no test {t}" for t in m.data.get("always", {}).get("tests", []) if t not in m.tests()]
     for doc, ids in m.docs_checked.items():

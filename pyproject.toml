@@ -27,19 +27,18 @@ dependencies = [
                              # model's price (galaxia/agents/knowledge/history/reads.py)
     "watchdog>=4; sys_platform == 'darwin'",   # the files a session's calls change, as macOS reports them (FSEvents):
                                                # galaxia/utils/files/watch.py; Linux's inotify needs nothing
+    "wsproto>=1.2",          # the test harness's connections to a platform, as a page's and a panel's
+                             # (application_layer/testing/panel.py: Panel, System), which app repositories test with
 ]
 
 [project.optional-dependencies]
-platform = [                     # the platform (`galaxia`): what the agent layer alone doesn't need
-    "pycrdt>=0.12",          # its Editor panel: a file edited by several at once (Yjs's CRDT, application_layer/server/livedocs.py)
-    "fastapi>=0.162",        # its server: a router per feature (application_layer/server/app.py, api/)
-    "uvicorn>=0.54",         # what runs it (application_layer/server/server.py)
-    "sse-starlette>=3.6",    # its streams, the page's server-sent events (application_layer/server/api/common.py's `Events`)
-    "wsproto>=1.2",          # those streams over one WebSocket per page, not a connection each (application_layer/server/api/ws.py)
-]
+# (The platform is the TypeScript one, run on Node: it needs no Python package. The `platform` extra, the Python server's
+# dependencies, went with that server in step 15.12a: of them wsproto stays, the harness's, and pycrdt, the tests'.)
 codex = ["openai-codex>=0.163"]   # codex/<model> as the Gatherer's LLM, on your Codex login (ag's CLIClient)
-dev = [                          # what the checks need beside the platform's: the agent layer's types (tests/test_types.py)
+dev = [                          # what the checks need: the agent layer's types (tests/test_types.py)
     "pyright==1.1.414",
+    "pycrdt>=0.12",          # a live document read as the page's Yjs copy is (tests/test_platform_editor.py, the
+                             # conformance suite's docs part)
 ]
 
 [project.urls]
@@ -90,7 +89,8 @@ include = ["ag", "ag.*", "galaxia", "galaxia.*", "application_layer*",
 # (src/: the shared file editor's), and the interface's and the library's folders as packages of application_layer's
 # (they are `galaxia_interface` and `galaxia_app`). Galaxia comes with no app but its first party ones -- apps/, no
 # package: setup.py's build copies it into the wheel's application_layer/installer/apps/ (MANIFEST.in puts it in an
-# sdist) -- and a home installs those it starts with from git (application_layer/installer/index.toml)
+# sdist) -- and a home installs those it starts with from git (application_layer/installer/index.toml: no package, its
+# data application_layer's, below)
 exclude = ["*.src", "*.src.*",
            "application_layer.interface", "application_layer.interface.*", "application_layer.sdk",
            "application_layer.sdk.*"]
@@ -104,7 +104,7 @@ exclude = ["*.src", "*.src.*",
 "galaxia.core.machines" = ["*.json"]
 "galaxia.agents.execution.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/service/coordinator.md) (AgentAPI as data is the contracts':
-# galaxia/agents/protocols/agent_api.json, read at run time by api/declared.py); and the platform's page and the panel kit it serves apps' panels (both built from frontend/: build.mjs), with what the build puts beside the page -- the vendored scripts, its actors' avatars and what they say, its icons as an app and its manifest
+# galaxia/agents/protocols/agent_api.json, read at run time by api/declared.py)
 # the interface as data: the definition, the capabilities, the manifest's JSON Schema, and the test vectors
 galaxia_interface = ["data/*.json", "vectors/*.json"]
 "galaxia.agents.service" = ["coordinator.md"]
@@ -112,11 +112,16 @@ galaxia_interface = ["data/*.json", "vectors/*.json"]
 "galaxia.utils.files" = ["rules.json"]
 # the request protocol's TypeScript client, which a plugin imports by its path (galaxia/utils/rpc/client.ts)
 "galaxia.utils.rpc" = ["*.ts"]
-# Galaxia's index of apps
-"application_layer.installer" = ["index.toml"]
 # the harness apps test themselves with (application_layer/testing/README.md): its Playwright helpers, its panel lint,
 # and the recorded sessions its homes are built from
 "application_layer.testing" = ["README.md", "e2e/*.ts", "e2e/package.json", "lint_panels.mjs",
                                "fixtures/harnesses/*/*/conversation.json"]
-"application_layer.server" = ["static/*", "static/assets/*", "static/vendor/*", "static/icons/*",
-                                 "static/avatars/hello.toml", "static/avatars/*/*.svg", "panel_kit/*"]
+# the platform, built (build.mjs): its bundle, run on Node (galaxia/platform/dist/platform.mjs)
+"galaxia" = ["platform/dist/platform.mjs"]
+# what the platform reads beside it (its shared/build_paths.ts), in application_layer/'s folders until step 15.12b moves
+# them under galaxia/platform/: Galaxia's index of apps; the page and the panel kit it serves apps' panels (both built
+# from frontend/: build.mjs), with what the build puts beside the page -- the vendored scripts, its actors' avatars and
+# what they say, its icons as an app and its manifest
+"application_layer" = ["installer/index.toml", "server/static/*", "server/static/assets/*", "server/static/vendor/*",
+                       "server/static/icons/*", "server/static/avatars/hello.toml", "server/static/avatars/*/*.svg",
+                       "server/panel_kit/*"]

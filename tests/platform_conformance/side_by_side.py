@@ -2,7 +2,7 @@
 on a clone of its own, several passes; and memory, a page's wait and the event loop under the home's load.
 
     cd tests && PYTHONPATH=.. python -m platform_conformance.side_by_side --snapshot DIR --out DIR
-        [--platform python --platform ts ...] [--agents N] [--passes P] [--busy SECONDS] [--clients K] [--keep]
+        [--platform ts ...] [--agents N] [--passes P] [--busy SECONDS] [--clients K] [--keep]
 
 Each side: clones.py's clone of the snapshot (never written); the harness's Platform on it -- its agent service with
 live updates (the agent layer following the log and keeping what it read: warm, as anyone's is) and the server under
@@ -349,7 +349,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--clients", type=int, default=8)
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args(argv)
-    platforms = a.platform or ["python", "ts"]
+    platforms = a.platform or ["ts", "ts"]
     for p in platforms:
         why = platform_named(p)
         if why:

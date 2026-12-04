@@ -42,7 +42,13 @@ def shape(home: str, groups: int, alone: int, apps: int, notices: int, answers: 
     from galaxia.agents.organization import members as store_groups
     from galaxia.agents.knowledge.agents import placement
     from galaxia.agents.execution.runtime import actions, sessions
-    from application_layer.server.app_events import host_type
+    from galaxia_interface.manifest import HOST_PROPERTIES, HOST_RECORDS
+
+    def host_type(name: str) -> dict:
+        """The host's record `name` as the platform declares it (its apps/event_writes.ts): the host's properties."""
+        assert name in HOST_RECORDS, name
+        return {"name": name, "properties": [{"name": n, "required": r, "identifies": i}
+                                             for n, r, i in HOST_PROPERTIES]}
     from galaxia.agents import db as store
 
     rnd = random.Random(seed)

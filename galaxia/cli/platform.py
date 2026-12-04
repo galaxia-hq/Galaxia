@@ -2,23 +2,21 @@
 `galaxia`. Each command is on one home, Galaxia's -- GALAXIA_HOME, else ~/.galaxia, or `--home DIR` given before the
 command (or among start's, stop's, restart's, status's and home's own options) -- and ag's in it, its ag/.
 
-    galaxia [start] [--port N] [--open | --no-open] [--platform python|ts] [--home DIR] ...
+    galaxia [start] [--port N] [--open | --no-open] [--home DIR] ...
                         the platform: the home's supervisor started (galaxia/core/supervisor/), unless it runs, and through
-                        it the agent service and the web server (python -m application_layer.server, its --help:
-                        the options it takes, passed on; --platform ts: the TypeScript platform, on Node, given the
-                        same -- else config.toml's [platform] server, else the Python one), each started again if it
-                        dies; returns once the platform answers (galaxia/cli/supervised.py)
+                        it the agent service and the web server (the TypeScript platform, galaxia/platform/, on Node
+                        22.13 or newer: the options it takes, passed on), each started again if it dies; returns once
+                        the platform answers (galaxia/cli/supervised.py)
     galaxia stop [--all]
                         the platform stopped; its agents go on running in the supervisor -- with --all, everything
                         stopped: the web server, the agent service, the context service, the hook servers, every agent
     galaxia restart [--host H] [--port N] [--open] [--log] [--agents] [--context] [--hooks] [--web]
-                    [--platform python|ts]
                         started again on the code now on disk, the rest left running, in this order: the log service
                         (--log: writes wait for it, a model call meanwhile goes out unmanaged), the agent service
                         (--agents: its agents go on, taken back as it starts), the context service (--context), the
                         hook servers (--hooks: a model call under way through one is cut), the web server (the
-                        default, --web: as the platform it runs, or --platform's -- its agents and their terminals
-                        going on, the page and panels reconnecting on their ports); the log service started first
+                        default, --web: its agents and their terminals going on, the page and panels reconnecting on
+                        their ports); the log service started first
                         wherever it does not run
     galaxia status      what runs: the supervisor and each of its processes, where the platform listens (exit 1:
                         no platform)
@@ -110,7 +108,8 @@ def platform() -> Tuple[Optional[dict], Optional[str]]:
 
 def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     """`galaxia restart`: through the home's supervisor where one runs (supervised.py), else the platform this home's
-    address file names, stopped and started again by a process of its own (restart.py)."""
+    address file names, stopped and started again by a process of its own (restart.py) -- or, where nothing of the home
+    runs (no platform, no agent service), the home started as `galaxia start` starts it."""
     import argparse
     from . import supervised
     ap = argparse.ArgumentParser(prog="galaxia restart", description="Start again on the code now on disk what is "
@@ -119,9 +118,6 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     ap.add_argument("--host")
     ap.add_argument("--port", type=int)
     ap.add_argument("--open", action=argparse.BooleanOptionalAction, default=False)
-    ap.add_argument("--platform", choices=supervised.PLATFORMS,
-                    help="the web server as this platform: python (the Python server) or ts (the TypeScript one); "
-                         "else as it runs (config.toml's [platform] server, where it says)")
     for name, what in (("web", "the web server, the platform (the default)"),
                        ("log", "the log service: writes wait for it, a model call meanwhile goes out unmanaged"),
                        ("agents", "the agent service: its agents go on running, taken back as it starts"),
@@ -132,57 +128,35 @@ def restart(home: Optional[str], rest: List[str], given: List[str]) -> int:
     _point(args.home or home)
     from galaxia.agents.service import where
     what = [n for n in ("log", "agents", "context", "hooks", "web") if getattr(args, n)] or ["web"]
-    if args.platform and "web" not in what:
-        return _error("restart: --platform is the web server's (--web)")
-    code = supervised.restart(where.home(), what, args.host, args.port, args.open, args.platform)
+    code = supervised.restart(where.home(), what, args.host, args.port, args.open)
     if code != -1:
         return code
     if what != ["web"]:
         return _error(f"no supervisor runs for {where.home()}: only the platform restarts (galaxia start runs one)")
-    if args.platform:
-        return _error(f"no supervisor runs for {where.home()}: --platform needs one (galaxia start runs one)")
+    from galaxia.agents.service import files as agent_service
     from . import restart as unsupervised
+    old, problem = unsupervised.running()
+    if not old and not problem and not agent_service.running(where.home()):
+        start = [*(["--host", args.host] if args.host else []), *(["--port", str(args.port)] if args.port else []),
+                 "--open" if args.open else "--no-open"]
+        return supervised.start(where.home(), start)
     return unsupervised.main(given + rest)
-
-
-def _agents_inside(rest: List[str]) -> Tuple[str, str]:
-    """(how the Python server is asked to hold the agent layer itself -- in-process, loopback: a test's -- and what
-    asked it: --agents or GALAXIA_AGENT_API), or ("", ""): the agent service's socket, the TypeScript platform's way."""
-    mode, named_by = os.environ.get("GALAXIA_AGENT_API", "").strip(), "GALAXIA_AGENT_API="
-    for i, arg in enumerate(rest):
-        name, eq, value = arg.partition("=")
-        if name == "--agents":
-            mode, named_by = (value if eq else (rest[i + 1] if i + 1 < len(rest) else "")), "--agents "
-    return ("", "") if mode in ("", "socket") else (mode, named_by)
 
 
 def foreground(home: Optional[str], given: List[str], rest: List[str]) -> int:
     """`galaxia start` run in this process's place, not under a supervisor (supervised.py's `foreground`: a test's
-    server, --out, --routes): the Python server here, or the TypeScript platform on Node (--platform ts, or config.toml's
-    [platform] server), given the same options but --platform."""
-    import subprocess
+    server, --out, --routes): the platform on Node, given the same options (its agents the agent service's, over its
+    socket)."""
     from . import supervised
-    platform, rest = supervised.platform_given(rest)
     named, _, wrong = _home_among(rest, home)
     if wrong:
         return _error(wrong)
     _point(named)
-    from galaxia.agents.service import where
-    which, _, wrong = supervised.chosen(where.home(), platform)
-    if wrong:
-        return _error(wrong)
-    if which == "python":
-        from application_layer.server.__main__ import main as serve
-        return serve(given + rest)
-    mode, named_by = _agents_inside(rest)
-    if mode:
-        return _error(f"{named_by}{mode}: the agent layer held inside the platform is the Python platform's alone "
-                      f"(`--platform python`); the TypeScript one reaches the agent service's socket")
     problem = supervised.ts_problem("--no-build" not in rest)
     if problem:
         return _error(problem)
-    command = supervised.platform_command(which) or []
-    return subprocess.call([*command, *given, *rest], env={**os.environ, supervised.PYTHON_ENV: sys.executable})
+    return subprocess.call([*supervised.ts_command(), *given, *rest],
+                           env={**os.environ, supervised.PYTHON_ENV: sys.executable})
 
 
 def stop(everything: bool = False) -> int:
@@ -230,7 +204,6 @@ def status() -> int:
     print(f"supervisor:    pid {held['pid']}")
     shown = set()
     kind_of = {p["name"]: (p.get("labels") or {}).get("kind") for p in procs}
-    labels_of = {p["name"]: p.get("labels") or {} for p in procs}
     words = {"agent_service": "agent service", "web": "web server", "context_server": "context service",
              "hook_server": "hook relay", "log_service": "log service", "context_source": "context source"}
     for r in held["services"]:
@@ -246,10 +219,6 @@ def status() -> int:
         line += f"  restarted {r.restarts}x" if r.restarts else ""
         if r.process == "worker":
             line += f"  {r.in_flight} in flight" + (f", holds {', '.join(r.keys)}" if r.keys else "")
-        if kind_of.get(r.name) == "web" and r.state != "absent":     # which platform (supervised.py's PLATFORMS)
-            ran = labels_of[r.name].get("platform") or "python"
-            line += f"  the {'TypeScript' if ran == 'ts' else 'Python' if ran == 'python' else ran} platform"
-            line += " (--platform)" if labels_of[r.name].get("platform_by") == supervised.BY_FLAG else ""
         print(line)
     kinds = {}
     for p in procs:

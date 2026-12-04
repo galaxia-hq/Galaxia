@@ -4,7 +4,7 @@ pages and bodies asked of the server under test through the system tier (agents.
 agent's own now its agents.now's first item -- made on each server's clone, compared, and timed.
 
     cd tests && PYTHONPATH=..:. python -m platform_conformance.chat_views --snapshot DIR --out DIR
-        [--platform python] [--platform ts] [--sessions 40] [--longest 8] [--agents-live]
+        [--platform ts ...] [--sessions 40] [--longest 8] [--agents-live]
 
 The sample: the home's `longest` sessions by their events, and the rest of `sessions` at random by a fixed seed. Each
 server's clone made as clones.py makes it (a copy no one's processes use, its watches disarmed, the stub in every
@@ -192,7 +192,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--agents-live", action="store_true")
     a = ap.parse_args(argv)
     AGENTS_LIVE[0] = True if a.agents_live else None
-    platforms = a.platform or ["python", "ts"]
+    platforms = a.platform or ["ts", "ts"]
     for p in platforms:
         why = platform_named(p)
         if why:

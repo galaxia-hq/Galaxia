@@ -2,7 +2,7 @@
 made of each, on a clone of its own under a supervisor of its own, and compared -- the same answers, no slower.
 
     cd tests && PYTHONPATH=.. python -m platform_conformance.clones --snapshot DIR --out DIR
-        [--platform python] [--platform ts] [--agents N | --agents all] [--rounds R]
+        [--platform ts ...] [--agents N | --agents all] [--rounds R]
 
 `--snapshot`: a copy of a home, never written (step 22's: every database copied with VACUUM INTO, every other file an
 APFS clone, the live processes' run/ left out); `--platform`, again for each server (one alone, twice: the tool's own
@@ -263,7 +263,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--agents", default="40")
     ap.add_argument("--rounds", type=int, default=3)
     a = ap.parse_args(argv)
-    platforms = a.platform or ["python", "python"]
+    platforms = a.platform or ["ts", "ts"]
     for p in platforms:
         why = platform_named(p)
         if why:

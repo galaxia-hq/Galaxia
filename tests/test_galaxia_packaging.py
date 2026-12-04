@@ -18,7 +18,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402
-from application_layer.server.apps import process  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 
 LIBRARY = os.path.join(ROOT, "application_layer", "sdk")
@@ -100,10 +99,10 @@ class ResolutionTest(unittest.TestCase):
         self.assertIs(galaxia_app.manifest, galaxia_interface.manifest)    # a module moved: the same, re-exported
 
     def test_an_app_s_process_on_galaxia_s_python_imports_this_checkout_s_copy(self):
-        folder = os.path.join(self.tmp, "app")
-        os.makedirs(folder)
-        env = process.environment("probe", folder, {k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
-        self.assertEqual(env["PYTHONPATH"].split(os.pathsep)[0], LIBRARY)
+        # as the platform starts one with no environment of its own (galaxia/platform/src/apps/backends/process.ts:
+        # its name, unbuffered output, the library's folder alone on its path: shared/build_paths.ts's `sdk`)
+        env = {**{k: v for k, v in os.environ.items() if k != "PYTHONPATH"}, "GALAXIA_APP": "probe",
+               "PYTHONUNBUFFERED": "1", "PYTHONPATH": LIBRARY}
         done = self.run_python("import galaxia_app, galaxia_interface; print(galaxia_app.__file__); "
                                "print(galaxia_interface.__file__)", env)
         self.assertEqual(done.stdout, "", "an app's process: its print the log's (stderr), never the protocol's")

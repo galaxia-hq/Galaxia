@@ -3,25 +3,24 @@
 stopped on an error where ag heard nothing; a question asked in its terminal, answered or dismissed there; one asked
 as the turn goes on; the plan a Plan-mode turn proposed, which its terminal asks whether to implement; the subagents
 and commands it left running -- and the keys that answer each from the page (answers.py), typed into the platform's
-terminal (sessions.py's `answer`; a message sent while its plan is asked about, the system tier's agents.send). The records' lines
+terminal (sessions.py's `answer`; a message sent while its plan is asked about, AgentAPI's send). The records' lines
 are trimmed from codex 0.164's own, as it wrote them in live runs."""
 import json
 import os
 import sqlite3
 import sys
 import tempfile
-import threading
 import time
 import unittest
 import unittest.mock
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.context.store import schema  # noqa: E402
-from application_layer.server import server  # noqa: E402
+from galaxia.agents.knowledge.feed import Hub  # noqa: E402
+from galaxia.agents.model.errors import Refused  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.model import status as status_words
 from galaxia.agents.knowledge.agents import agent_records
@@ -37,7 +36,6 @@ from galaxia.agents.execution.harnesses.codex import record as codex_rules_recor
 from galaxia.agents.execution.harnesses.codex import transcript as codex_rules_transcript
 from test_platform_sessions import SessionsBase  # noqa: E402
 import typed_asks  # noqa: E402
-import page_calls  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
 
 THREAD = "01a17625-344f-7ce2-8c1e-dd7931e0e2d3"
@@ -475,25 +473,25 @@ class SendTest(SessionsBase, RolloutBase):
         RolloutBase.setUp(self)
         SessionsBase.setUp(self)
         self.addCleanup(SessionsBase.tearDown, self)
-        self.httpd = server.serve("127.0.0.1", 0)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.server_close)
-        self.addCleanup(self.httpd.shutdown)
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=Hub()))
 
     def tearDown(self):
-        pass                                          # SessionsBase's, as a cleanup: after the server's
+        pass                                          # SessionsBase's, as a cleanup
 
-    def post(self, path, body):
-        if path != "/api/sessions":                   # an agent's pane's: the system tier's since step 15.0
-            return page_calls.ask(self.httpd.server_port, path, body)
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
+    def send(self, sid, text):
+        """(200, None) or (403, {"error": why}) of AgentAPI's send (what the system tier's agents.send asks)."""
         try:
-            with urllib.request.urlopen(req, timeout=10) as r:
-                return r.status, json.load(r)
-        except urllib.error.HTTPError as exc:
-            return exc.code, json.load(exc)
+            self.api.send(sid, text)
+        except Refused as exc:
+            return 403, {"error": str(exc)}
+        return 200, None
+
+    def started(self):
+        sid = self.s.create("g", self.work, harness="codex").id
+        self.s.terminal(sid, 100, 30)
+        self.until(lambda: os.path.exists(self.log) and self.logged())
+        time.sleep(0.3)
+        return sid
 
     def typed(self):
         return [x["typed"] for x in self.logged() if "typed" in x]
@@ -507,26 +505,20 @@ class SendTest(SessionsBase, RolloutBase):
         conn.close()
 
     def test_a_message_while_its_plan_is_asked_about_is_what_to_change(self):
-        sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": "codex"})[1]["session_id"]
-        self.post("/api/terminal", {"session_id": sid, "cols": 100, "rows": 30})
-        self.until(lambda: os.path.exists(self.log) and self.logged())
-        time.sleep(0.3)
+        sid = self.started()
         path = self.record_for(sid)
         self.write(started("t1", "plan"), item("t1", {"type": "Plan", "text": "1. Do it"}), complete("t1"), path=path)
         self.gatherer(sid, ("agent_message", {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "plan"}]}))
-        code, got = self.post("/api/send", {"session_id": sid, "text": "make step 2\nsay goodbye"})
+        code, got = self.send(sid, "make step 2\nsay goodbye")
         self.assertEqual(code, 200, got)
         self.until(lambda: self.typed() == ["3", "make step 2 say goodbye", "\r"])          # "No, stay in Plan mode" first
 
     def test_a_message_while_it_waits_on_a_question_there_is_refused(self):
-        sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": "codex"})[1]["session_id"]
-        self.post("/api/terminal", {"session_id": sid, "cols": 100, "rows": 30})
-        self.until(lambda: os.path.exists(self.log) and self.logged())
-        time.sleep(0.3)
+        sid = self.started()
         self.write(started("t1", "plan"), asked("q", [FRUIT]), path=self.record_for(sid))   # codex's rollout: it asks
         self.gatherer(sid, ("tool_call", {"type": "function_call", "name": "request_user_input", "call_id": "q",
                                           "arguments": json.dumps({"questions": [FRUIT]})}))
-        code, got = self.post("/api/send", {"session_id": sid, "text": "2 more things"})
+        code, got = self.send(sid, "2 more things")
         self.assertEqual((code, "is asking a question" in got.get("error", "")), (403, True))
         time.sleep(0.3)
         self.assertEqual(self.typed(), [])                                                  # nothing typed into its dialog

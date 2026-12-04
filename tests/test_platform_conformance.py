@@ -1,6 +1,5 @@
 """The platform conformance suite (tests/platform_conformance/), one test per part of the platform: its scenarios run
-against the server GALAXIA_TEST_PLATFORM names ("ts", the default: the TypeScript platform, skipped where it is not
-built; "python", the Python server kept a release) on a platform of their own, and what each saw compared with what
+against the platform (skipped where it is not built) on a platform of their own, and what each saw compared with what
 was recorded -- the TypeScript platform's answers since step 15b's step 3 (the Python server's before)."""
 import os
 import sys
@@ -11,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from platform_conformance.session import PARTS, compare, platform_named, run  # noqa: E402
 
-PLATFORM = os.environ.get("GALAXIA_TEST_PLATFORM") or "ts"
+PLATFORM = "ts"
 
 
 class ConformanceTest(unittest.TestCase):
@@ -20,7 +19,7 @@ class ConformanceTest(unittest.TestCase):
         if why:
             self.skipTest(why)
         later: list = []
-        diffs = compare(part, run(part, PLATFORM), not_here_yet=later if PLATFORM != "python" else None)
+        diffs = compare(part, run(part, PLATFORM), not_here_yet=later)
         self.assertFalse(diffs, f"{part}: what the {PLATFORM} platform answers is not what was recorded:\n  "
                          + "\n  ".join(diffs))
         if later:
@@ -29,12 +28,6 @@ class ConformanceTest(unittest.TestCase):
 
 for _part in PARTS:
     setattr(ConformanceTest, f"test_{_part}", lambda self, part=_part: self.check(part))
-
-
-class SortedTest(unittest.TestCase):
-    def test_every_test_of_the_python_server_is_sorted_and_marked(self):
-        from platform_conformance import sorted as sorting
-        self.assertEqual(sorting.check(), [])
 
 
 class RecordedTest(unittest.TestCase):

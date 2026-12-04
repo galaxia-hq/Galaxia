@@ -1,20 +1,14 @@
-"""ag's settings (galaxia/agents/execution/runtime/config.py): config.toml read, a new gatherer's defaults and the file itself
-written with its comments kept, and the system tier's config.* that do it through AgentAPI (Settings' calls), from the
-page only. Its
-model is set through AgentAPI, by the real `ag model` (test_local_api_settings.py)."""
+"""ag's settings (galaxia/agents/execution/runtime/config.py): config.toml read, a new gatherer's defaults and the file
+itself written with its comments kept. Its model is set through AgentAPI, by the real `ag model`
+(test_local_api_settings.py). (The system tier's config.* that do it, Settings' calls: the platform's tests.)"""
 
-import json
 import os
 import sys
 import tempfile
-import threading
 import tomllib
 import unittest
 import unittest.mock
-import urllib.error
-import urllib.request
 
-from application_layer.server import server
 from galaxia.agents.execution.runtime import config
 from galaxia.agents.knowledge import feed
 from galaxia.core import home
@@ -94,40 +88,6 @@ class SettingsTest(SettingsBase):
         self.assertNotIsInstance(stale.exception, config.BadSetting)    # the file's, not what was asked
         saved = config.save_text(got["text"].replace("claude-code/haiku", "claude-code/opus"), got["version"])
         self.assertEqual(saved["llm"]["model"], "claude-code/opus")
-
-
-class EndpointTest(SettingsBase):
-    """ag's settings read and set as Settings does -- the system tier's config.*, over the page's own connection (the
-    compositor's: api/page_socket.py), checked as the page's routes were -- and refused from another origin."""
-
-    def setUp(self):
-        super().setUp()
-        self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
-
-    def tearDown(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        super().tearDown()
-
-    def test_the_page_reads_and_sets_them(self):
-        from application_layer.testing import Panel
-        with Panel(port=self.httpd.server_port, origin=self.url, timeout=60) as p:
-            self.assertFalse(p.call("config.read")["value"]["exists"])
-            got = p.call("config.model", {"model": "claude-code/sonnet"})["value"]
-            self.assertEqual(got["llm"]["model"], "claude-code/sonnet")
-            got = p.call("config.defaults", {"version": got["version"], "group": "work"})["value"]
-            self.assertEqual(got["cli"]["gatherer"], "work")
-            err = p.call("config.save", {"version": "stale", "text": got["text"]})
-            self.assertEqual(err["error"], "refused")
-            self.assertIn("changed since", err["message"])
-
-    def test_another_origin_is_refused(self):
-        from application_layer.testing import Panel
-        with self.assertRaises(ConnectionError):
-            Panel(port=self.httpd.server_port, origin="http://evil.example")
-        self.assertFalse(os.path.exists(config.path()))
 
 
 if __name__ == "__main__":

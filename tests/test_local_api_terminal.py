@@ -1,31 +1,23 @@
 """An agent's terminal through AgentAPI (galaxia/agents/service/handlers/terminal.py): opened, typed into, resized, and
-what it prints read by where it ends -- each done with today's sessions.py, its refusals AgentAPI's -- and the system
-tier's agents.terminal, type and resize, which call them (the page's terminal routes until step 15.0). A fake ag runs in each terminal
-(test_platform_sessions.py's); no real agent runs."""
+what it prints read by where it ends -- each done with today's sessions.py, its refusals AgentAPI's. A fake ag runs in
+each terminal (test_platform_sessions.py's); no real agent runs. (The system tier's agents.terminal, type and resize,
+which call them: the platform's tests.)"""
 
-import json
 import os
 import sys
-import threading
 import unittest
 import unittest.mock
-import urllib.error
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from galaxia.agents.execution import harnesses  # noqa: E402
-from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
 from galaxia.agents.model.errors import Invalid, Refused  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
-from application_layer.server import server  # noqa: E402
-from application_layer.testing.system import System  # noqa: E402
 from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
-import socket_mode  # noqa: E402
 
 
 
@@ -123,95 +115,6 @@ class TerminalCallsTest(TerminalBase):
         with unittest.mock.patch.object(sessions, "TERMINALS", False):
             with self.assertRaisesRegex(Refused, "pseudo-terminal"):
                 self.api.open_terminal(agent, 80, 24)
-
-
-@unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
-class RoutesTest(TerminalBase):
-    """api/terminal.py's routes over AgentAPI: what they answer, and the stream's events byte for byte."""
-
-    def setUp(self):
-        super().setUp()
-        self.httpd = server.serve("127.0.0.1", 0)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
-        self.api = self.httpd.agent_api
-
-    def tearDown(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()                 # its terminals end before the home is removed
-        super().tearDown()
-
-    def post(self, path, body):
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=10) as r:
-                return r.status, json.load(r)
-        except urllib.error.HTTPError as exc:
-            return exc.code, json.load(exc)
-
-    def page(self) -> System:
-        """The page's own connection to the server: its system tier's agents.terminal, type and resize (the page's
-        terminal routes until step 15.0)."""
-        page = System(self.httpd.server_port)
-        self.addCleanup(page.close)
-        return page
-
-    def test_a_terminal_opened_answers_its_session_and_streams_what_it_prints(self):
-        agent = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        page = self.page()
-        self.assertIn("stream", page.call("agents.terminal", {"channel": agent, "cols": 80, "rows": 24, "open": True}))
-        opened = self.api.session(agent)
-        self.assertEqual((opened["session_id"], opened["terminal"], opened["status"]), (agent, True, "terminal"))
-        self.until(lambda: "fake terminal 80x24" in self.screen(agent))
-        kept, end, _, _ = self.api.output_after(agent, -1)
-        stream = page.call("agents.terminal", {"channel": agent, "cols": 0, "rows": 0})["stream"]   # (left its size)
-        first = page.item(stream)                                           # all that is kept, to start over
-        self.assertEqual(bytes(first["data"])[:len(kept)], kept)
-        self.assertTrue(first["reset"])
-        self.assertGreaterEqual(first["at"], end)
-        self.assertEqual(page.ask("agents.type", {"channel": agent, "data": b"hi"}), (200, None))
-        self.assertEqual(page.ask("agents.resize", {"channel": agent, "cols": 100, "rows": 30}), (200, None))
-        seen, at = b"", first["at"]
-        while b"[resized 100x30]" not in seen:
-            got = page.item(stream)
-            self.assertIn("data", got)
-            self.assertFalse(got["reset"])                                  # each piece after the last
-            self.assertGreater(got["at"], at)
-            seen, at = seen + bytes(got["data"]), got["at"]
-        self.assertIn(b"[got hi]", seen)
-        page.ask("agents.type", {"channel": agent, "data": b"\x04"})        # the fake ag exits
-        got = page.item(stream)
-        while "data" in got:
-            got = page.item(stream)
-        self.assertIn(got, ({"exit": 0}, {"exit": None}))                   # its code; or, gone between two reads, none
-        self.until(lambda: self.api.output_after(agent, -1) is None)
-        self.assertEqual(page.ask("agents.type", {"channel": agent, "data": b"x"})[1]["error"],
-                         "the session has no terminal open")
-        self.assertEqual(page.ask("agents.resize", {"channel": agent, "cols": 80, "rows": 24})[1]["error"],
-                         "the session has no terminal open")
-        none = page.call("agents.terminal", {"channel": agent, "cols": 80, "rows": 24})["stream"]
-        self.assertEqual(page.item(none), {"exit": None, "none": True})
-
-    @socket_mode.in_process('Sessions.adopt and .terminal, faked')
-    def test_one_not_started_here_is_opened_by_its_group_and_channel(self):
-        agent = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        row = Agent.from_session(self.api.session(agent))
-        runtime_sessions = agent_parts(self.httpd.agent_api).sessions
-        with unittest.mock.patch.object(runtime_sessions, "adopt", return_value=row) as adopted, \
-                unittest.mock.patch.object(runtime_sessions, "terminal") as started:
-            got = self.page().call("agents.terminal", {"group": "g", "channel": "c1", "cols": 120, "rows": 32,
-                                                       "open": True, "fullscreen": True})
-        self.assertIn("stream", got)
-        adopted.assert_called_once_with("g", "c1")
-        started.assert_called_once_with(agent, 120, 32, True)
-
-    def test_its_refusals_answer_as_before(self):
-        page = self.page()
-        self.assertEqual(page.ask("agents.terminal", {"channel": "nope", "cols": 80, "rows": 24, "open": True})[1]["error"],
-                         "nope: no session of the platform's, and no group named")
-        self.assertEqual(page.ask("agents.terminal", {"group": "g", "channel": "not a channel", "cols": 80, "rows": 24,
-                                                      "open": True})[1]["error"], "not a session of a gatherer")
 
 
 if __name__ == "__main__":

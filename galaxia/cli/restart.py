@@ -3,10 +3,9 @@ runs the code now on disk (after a pull). `ag stop` leaves the platform alone: i
 hook servers, which start again only as ag next starts a harness -- until then the sessions that call through them have
 their calls refused; a platform does not come back by itself either. Its agents run in the home's agent daemon
 (galaxia/agents/service/process.py, the default) and go on running while it restarts; only what the platform itself runs
--- its apps' processes (the Terminal app's shells with them), and its agents where it runs them in its own process
-(GALAXIA_AGENT_API=in-process) -- closes with it.
+-- its apps' processes (the Terminal app's shells with them) -- closes with it.
 
-Which platform: the one this home's address file names (galaxia_home.py's `address_file`, written as each starts), and
+Which platform: the one this home's address file names (core's home.py's `address_file`, written as each starts), and
 only once its process runs and its page says it serves this home -- never a process only the file names, whose pid may
 since be another program's. With none running, one is started.
 
@@ -15,8 +14,10 @@ this command's own when it runs in one of them. So the stop and the start are do
 -m galaxia.cli.restart --worker ...`, in a session of its own, writing to LOG), which outlives that
 terminal; the command waits for it and says what it did, if it is still there to say it.
 
-The new platform listens where the old one did (--host / --port: elsewhere) and starts in its working directory, where
-new actors start. Its environment is the caller's less what ties it to an actor (galaxia.agents.service.environment's
+The new platform -- the TypeScript one (supervised.py's `ts_command`), on Node -- listens where the old one did (--host
+/ --port: elsewhere) and starts in its working directory, where new actors start. It reaches its agents through the
+home's agent service, which it never starts itself: with none running (outside a supervisor), nothing is stopped or
+started -- `galaxia start` runs both (galaxia/cli/platform.py's `restart` sends a home where nothing runs there). Its environment is the caller's less what ties it to an actor (galaxia.agents.service.environment's
 `without_agent`): an actor's shell is a usual place to run this from. It is started detached, its output added to LOG.
 Its actors are listed as they were, each to open again; an open page or the desktop app reconnects by itself, but a page
 keeps the script it loaded until it is reloaded."""
@@ -32,11 +33,10 @@ import time
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-from galaxia.agents.service import files as agent_service, environment
+from galaxia.agents.service import files as agent_service, environment, where as homes
 from galaxia.agents.service.where import point_at
+from galaxia.core import home as core_home
 from galaxia.utils.processes import running as process_runs
-
-from application_layer.server import galaxia_home
 
 LOG = "restart.log"                                         # in Galaxia's logs folder of the home
 STOP_WAIT = 30.0            # seconds the old platform is given to close its terminals and end, before it is killed
@@ -64,26 +64,30 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"{MARK} {problem}", file=sys.stderr)
         return 1
     host, port, cwd = where(old, args.host, args.port)
-    if not old and galaxia_home.serves(_url(host, port)):
+    if not agent_service.running(homes.home()):
+        print(f"{MARK} no agent service runs for {homes.home()}, which the platform reaches its agents through: "
+              "`galaxia start` runs both (under a supervisor)", file=sys.stderr)
+        return 1
+    if not old and serves(_url(host, port)):
         print(f"{MARK} a platform of this home answers at {_url(host, port)}, but "
-              f"{galaxia_home.address_file()} names no process for it: stop it yourself (Ctrl-C where it runs), then run this "
+              f"{address_file()} names no process for it: stop it yourself (Ctrl-C where it runs), then run this "
               "again", file=sys.stderr)
         return 1
-    log = os.path.join(galaxia_home.logs_folder(), LOG)
+    log = os.path.join(core_home.logs(homes.home()), LOG)
     os.makedirs(os.path.dirname(log), exist_ok=True)
     if old:
-        daemon = agent_service.running(galaxia_home.home())
+        daemon = agent_service.running(homes.home())
         kept = (f"its agents go on running in the home's agent daemon (pid {daemon}); its apps' shells close"
                 if daemon else "the terminals it runs close")
         print(f"{MARK} stopping the platform at {old['url']} (pid {old['pid']}): {kept}, this one too "
               f"if it is one of them. Then starting it again; its log: {log}", file=sys.stderr)
     else:
-        print(f"{MARK} no platform of {galaxia_home.home()} is running: starting one; its log: {log}",
+        print(f"{MARK} no platform of {homes.home()} is running: starting one; its log: {log}",
               file=sys.stderr)
     since = os.path.getsize(log) if os.path.exists(log) else 0
     with open(log, "ab") as out:
         worker = subprocess.Popen(
-            [sys.executable, "-m", "galaxia.cli.restart", "--worker", "--home", galaxia_home.home(), "--host", host,
+            [sys.executable, "-m", "galaxia.cli.restart", "--worker", "--home", homes.home(), "--host", host,
              "--port", str(port), "--cwd", cwd, "--pid", str(old["pid"] if old else 0),
              "--open" if args.open else "--no-open"],
             env=environ(), cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
@@ -100,6 +104,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     return code
 
 
+def address_file() -> str:
+    """Where the platform serving this home says it listens ({url, pid, host, cwd}: the platform writes it as it
+    starts, core's home.py names it)."""
+    return core_home.address_file(homes.home())
+
+
+def serves(url: str, timeout: float = 10) -> bool:
+    """Whether the server at `url` (ending in "/") is the platform of this home: its /api/home says so, as the desktop
+    app tells its own (frontend/desktop/src/platform.ts)."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url + "api/home", timeout=timeout) as answer:
+            return json.load(answer).get("home") == homes.home()
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def _url(host: str, port: int) -> str:
     """The page's address for a browser on this machine (a platform on every address is on localhost too)."""
     if host in ("", "0.0.0.0", "::"):
@@ -112,16 +133,16 @@ def running() -> Tuple[Optional[dict], Optional[str]]:
     host, cwd} (host and cwd None from one older than them); else None. What is wrong instead, as the second: a
     platform of this home answering whose process is not the file's, which cannot be told apart to stop it."""
     try:
-        with open(galaxia_home.address_file(), encoding="utf-8") as fh:
+        with open(address_file(), encoding="utf-8") as fh:
             kept = json.load(fh)
         url, pid = kept["url"], int(kept["pid"])
     except (OSError, ValueError, KeyError, TypeError):
         return None, None
-    serves = galaxia_home.serves(url + "/")
-    if serves and process_runs(pid):
+    answering = serves(url + "/")
+    if answering and process_runs(pid):
         return {"url": url, "pid": pid, "host": kept.get("host"), "cwd": kept.get("cwd")}, None
-    if serves:
-        return None, (f"a platform of this home answers at {url}, but not the process {galaxia_home.address_file()} names "
+    if answering:
+        return None, (f"a platform of this home answers at {url}, but not the process {address_file()} names "
                       f"(pid {pid}, not running): stop it yourself, then run this again")
     return None, None                                  # stopped, or its pid reused by another program: left alone
 
@@ -192,10 +213,15 @@ def work(argv: List[str]) -> int:
     if not free(args.host, args.port, KILL_WAIT):
         say(f"{args.host}:{args.port} is still taken: not started")
         return 1
-    proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", args.home, "--host", args.host,
-                             "--port", str(args.port), "--open" if args.open else "--no-open"],
+    from . import supervised
+    problem = supervised.ts_problem()
+    if problem:
+        say(f"not started: {problem}")
+        return 1
+    proc = subprocess.Popen([*supervised.ts_command(), "--home", args.home, "--host", args.host, "--port", str(args.port),
+                             "--open" if args.open else "--no-open"],
                             cwd=args.cwd, stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=sys.stderr,
-                            start_new_session=True)
+                            env={**os.environ, supervised.PYTHON_ENV: sys.executable}, start_new_session=True)
     url = _url(args.host, args.port)
     until = time.time() + START_WAIT
     while time.time() < until:
@@ -203,7 +229,7 @@ def work(argv: List[str]) -> int:
         if code is not None:
             say(f"the new platform stopped (exit {code}) before it answered: its lines above say why")
             return 1
-        if galaxia_home.serves(url):
+        if serves(url):
             say(f"started again: {url} (pid {proc.pid}, in {args.cwd})" if args.pid else
                 f"started: {url} (pid {proc.pid}, in {args.cwd})")
             return 0

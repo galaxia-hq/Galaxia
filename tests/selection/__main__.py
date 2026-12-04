@@ -14,7 +14,7 @@
     deps [PART]         each part's dependencies and the parts depending on it
     replay [-n 200] [--window N] [--json]
                         the last n commits of main through the selector: how much each selects
-    pyrun [--platform python|ts] [--failfast] NAME...
+    pyrun [--failfast] [--title T] NAME...
                         unittest names run with the quarantine (tests/quarantine.toml) -- CI's Python jobs
     judge REPORT...     Playwright JSON reports judged with the quarantine -- CI's browser jobs"""
 
@@ -65,7 +65,7 @@ def cmd_run(a) -> int:
     from .runners import run_plan
     plan = _selector().plan_refs(a.base, a.head, full=a.full)
     print(plan.summary(tests=True))
-    return run_plan(plan, suites=a.suite, dry=a.dry_run, failfast=a.failfast, platform=a.platform,
+    return run_plan(plan, suites=a.suite, dry=a.dry_run, failfast=a.failfast,
                     engines=a.engine, first_failure=a.first_failure)
 
 
@@ -141,8 +141,7 @@ def cmd_deps(a) -> int:
 #: CI's minutes (the last full run's, 2026-12-03): each job's set-up, and its tests' all together. A selected run
 #: costs a job's set-up and its share of the tests; GitHub bills each job's minutes rounded up, macOS's tenfold.
 COSTS = {                      # job: (set-up, every test of it), minutes
-    "python": (0.8, 28.5),
-    "python_ts": (0.7, 4.6),
+    "python": (0.8, 28.5),         # (its tests on the Python server then: on the TypeScript platform since 15.12a)
     "context": (0.5, 1.5),
     "frontend": (0.5, 4.8),
     "desktop": (0.3, 0.2),
@@ -151,9 +150,8 @@ COSTS = {                      # job: (set-up, every test of it), minutes
     # the set-up builds what the platforms serve, the TypeScript platform among it (scripts/e2e-build.mjs)
     "browser": (2.0, 10.0),
 }
-FULL_EXTRA = {                 # what a full run adds: Firefox and WebKit, the Python server's leg, macOS
+FULL_EXTRA = {                 # what a full run adds: Firefox and WebKit, macOS
     "browser_engines": 2 * 10.0,   # (one run of every engine's projects: about 10 minutes here, 30 there)
-    "browser_python": 11.0,        # Chromium alone (the TypeScript leg runs all three engines)
     "context_macos": 3.0 * 10,
 }
 
@@ -168,13 +166,10 @@ def billed(plan) -> Dict[str, int]:
         n, total = counts.get(suite, [0, 0])
         return n / total if total else 0.0
 
-    py_ts = [t for t in plan.chosen("python") if t.run.split(".")[0] in set(plan.python_ts)]
-    py_ts_total = [t for t in plan.every("python") if t.run.split(".")[0] in set(plan.python_ts)]
     fe_n = len(plan.chosen("node")) + len(plan.chosen("checks"))
     fe_total = len(plan.every("node")) + len(plan.every("checks"))
     shares = {
         "python": share("python") if jobs["python"] else None,
-        "python_ts": len(py_ts) / max(1, len(py_ts_total)) if jobs["python_ts"] else None,
         "context": share("context") if jobs["context"] or jobs["context_ts"] else None,
         "frontend": fe_n / max(1, fe_total) if jobs["frontend"] else None,
         "desktop": 1.0 if jobs["desktop"] else None,
@@ -187,7 +182,6 @@ def billed(plan) -> Dict[str, int]:
             out[job] = math.ceil(setup + s * total)
     if plan.full:
         out["browser"] = out.get("browser", 0) + math.ceil(FULL_EXTRA["browser_engines"])
-        out["browser_python"] = math.ceil(FULL_EXTRA["browser_python"] + COSTS["browser"][0])
         if plan.macos:
             out["context_macos"] = int(FULL_EXTRA["context_macos"])
     return out
@@ -275,11 +269,10 @@ def main(argv=None) -> int:
     p.add_argument("--head", default="HEAD")
     p.add_argument("--full", action="store_true")
     p.add_argument("--suite", action="append",
-                   choices=["python", "python-ts", "context", "node", "checks", "playwright", "desktop-e2e"])
+                   choices=["python", "context", "node", "checks", "playwright", "desktop-e2e"])
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--failfast", action="store_true", help="each suite stops at its first failure")
     p.add_argument("--first-failure", action="store_true", help="the run stops at the first suite that fails")
-    p.add_argument("--platform", default="ts", choices=["ts", "python"], help="the browser tests' platform")
     p.add_argument("--engine", action="append", choices=["chromium", "firefox", "webkit"])
     p.set_defaults(fn=cmd_run)
     p = sub.add_parser("why")
@@ -313,12 +306,11 @@ def main(argv=None) -> int:
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_replay)
     p = sub.add_parser("pyrun")
-    p.add_argument("--platform", default="python", choices=["python", "ts"])
     p.add_argument("--failfast", action="store_true")
     p.add_argument("--title", default="Python tests")
     p.add_argument("names", nargs="*")
     p.set_defaults(fn=lambda a: __import__(__package__ + ".runners", fromlist=["pyrun"]).pyrun(
-        a.names, a.platform, a.failfast, a.title))
+        a.names, a.failfast, a.title))
     p = sub.add_parser("judge")
     p.add_argument("--title", default="Browser tests")
     p.add_argument("reports", nargs="*")

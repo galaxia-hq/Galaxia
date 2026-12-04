@@ -4,7 +4,8 @@ declared by its layer as core/services runs it (`declared`) and started again if
 the home's one writer of events, galaxia/core/log/service.py), core's machines service (`machines`, a link kept up to
 each machine listed: galaxia/core/machines/service.py), the agent layer's agent service (`agents`, which holds
 the agents' terminals there and ensures the hook relays and context sources as they are wanted) and context service
-(`context`, a pool's front and its workers), and the application's platform (`web`, the web server).
+(`context`, a pool's front and its workers), and the application's platform (`web`, the web server: the TypeScript
+platform, galaxia/platform/, on Node).
 
     declared(home, ...)  the home's services, as each layer declares them: log; machines; agents and context, each
                          needing log; web, needing agents
@@ -21,17 +22,12 @@ the agents' terminals there and ensures the hook relays and context sources as t
     status(home)         what runs: every declared service, a pool's workers (the keys each holds, its requests in
                          flight), the jobs, the hook relays and context sources, and the rest the supervisor holds
 
-Which platform runs as the web service (DESIGN.md, "Step 15", choice 12; step 15.10): the Python server or the
-TypeScript one, the same flags given either -- `--platform python|ts` on `galaxia start` and `galaxia restart`, else
-config.toml's `[platform] server`, else the one the supervisor ran last where `--platform` named it (a trial: kept
-through `galaxia restart --web` and a stop and start, until the supervisor ends), else DEFAULT_PLATFORM (`chosen`). One
-at a time on a home: `galaxia restart --web --platform ts` puts the TypeScript one in the Python one's place, its agents
-going on, and `--platform python` back. The TypeScript one needs Node 22.13 or newer, and its bundle built
-(`ts_problem`).
+The web service is the TypeScript platform (DESIGN.md, "Step 15"; the Python server it replaced, kept a release
+after the switch behind `--platform python`, is gone since step 15.12a): its bundle, galaxia/platform/dist/platform.mjs,
+run on Node 22.13 or newer (`ts_problem`: in a checkout, built first where it is missing).
 
-Where `galaxia start` is asked what a test's server is (--port 0, --ready-file, --watch-stdin, --test-control, another
---agents, GALAXIA_AGENT_API set) or a one-off (--out, --routes, --openapi), it runs the server in its own process as
-before (the command's `start`), no supervisor."""
+Where `galaxia start` is asked what a test's server is (--port 0, --ready-file, --watch-stdin, --test-control) or a
+one-off (--out, --routes), it runs the platform in its own process (the command's `foreground`), no supervisor."""
 
 import os
 import sys
@@ -42,69 +38,30 @@ from typing import Any, Dict, List, Optional, Tuple
 START_WAIT = 120.0          # how long the web server has to answer (a checkout's builds its page first)
 AGENTS_WAIT = 60.0          # how long the agent service has to answer again after a restart
 STOP_WAIT = 60.0            # how long a stop of everything is waited for
-FOREGROUND = ("--out", "--routes", "--openapi", "--ready-file", "--watch-stdin", "--test-control")
+FOREGROUND = ("--out", "--routes", "--ready-file", "--watch-stdin", "--test-control")
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"     # a test's: everything ends with its platform
 WEB = "web"
-#: The platform in TypeScript (DESIGN.md, "Step 15"): its bundle (galaxia/platform's build: build.mjs), run on Node with
-#: the Python server's flags -- what the web service's `command` names to run it in the Python server's place: the
-#: harness's GALAXIA_TEST_SERVER (`ts_command`), the conformance suite's --platform ts, `galaxia start|restart
-#: --platform ts` (step 15.10).
+#: The platform (DESIGN.md, "Step 15"): its bundle (galaxia/platform's build: build.mjs), run on Node -- the web
+#: service's `command` (`ts_command`), and the harness's server under test (application_layer/testing).
 TS_PLATFORM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "platform", "dist",
                            "platform.mjs")
-#: The platforms the web service may run (module doc), by the names `--platform` and `[platform] server` take.
-PLATFORMS = ("python", "ts")
-#: The one `galaxia start` runs where nothing says which: the TypeScript platform since step 15.11 (the Python one,
-#: kept a release, by `--platform python` or `[platform] server = "python"`).
-DEFAULT_PLATFORM = "ts"
 #: The oldest Node the TypeScript platform runs on: node:sqlite with no flag (DESIGN.md, "Step 15", choice 11).
 NODE_LEAST = (22, 13)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-#: Galaxia's Python, named to a platform in another language (the web service's `command`): what it runs Python with --
-#: a Python app's environment made (the Python SDK's command, `python -m galaxia_app.environment`), an app's backend
-#: on Galaxia's Python. The Python server is that Python itself, and is told nothing.
+#: Galaxia's Python, named to the platform (the web service's environment): what it runs Python with -- a Python app's
+#: environment made (the Python SDK's command, `python -m galaxia_app.environment`), an app's backend on Galaxia's
+#: Python.
 PYTHON_ENV = "GALAXIA_PLATFORM_PYTHON"
 
 
-def ts_command(node: str = "node") -> List[str]:
-    """The TypeScript platform's command, before the flags the web service gives it (`web`'s `command`)."""
-    return [node, "--disable-warning=ExperimentalWarning", TS_PLATFORM]     # (node:sqlite is, in Node 22)
-
-
-def platform_command(platform: str) -> Optional[List[str]]:
-    """The web service's `command` for `platform` (module doc): None for the Python server (`python -P -m
-    application_layer.server`, core/services' own), the TypeScript platform's on this machine's Node."""
-    if platform != "ts":
-        return None
+def ts_command(node: str = "") -> List[str]:
+    """The platform's command, before the flags the web service gives it (`web`'s `command`): `node` (none given: this
+    machine's on PATH) running the bundle."""
     import shutil
-    return ts_command(shutil.which("node") or "node")
-
-
-#: Why the web service runs the platform it does (its labels' `platform_by`): named by --platform -- kept by the restarts
-#: after it -- by config.toml, or nothing said.
-BY_FLAG, BY_CONFIG, BY_DEFAULT = "--platform", "config", "default"
-
-
-def chosen(home: str, given: Optional[str] = None, labels: Optional[Dict[str, Any]] = None
-           ) -> Tuple[str, str, Optional[str]]:
-    """(the platform to run, why: BY_*, what is wrong instead) -- `given` (--platform), else config.toml's `[platform]
-    server`, else the one the web service ran (its `labels`, the supervisor's) where --platform named it, else
-    DEFAULT_PLATFORM (module doc); the wrong one said, with where it was named."""
-    if given is not None:
-        wrong = None if given in PLATFORMS else f"--platform {given}: one of {', '.join(PLATFORMS)}"
-        return given, BY_FLAG, wrong
-    from galaxia.agents.settings import agents as settings, config_file
-    named = settings.platform_server(home)
-    if named is not None:
-        if named not in PLATFORMS:
-            return DEFAULT_PLATFORM, BY_DEFAULT, (f"{config_file(home)}: [platform] server = "
-                                                  f"{named!r}: one of {', '.join(PLATFORMS)}")
-        return named, BY_CONFIG, None
-    ran = (labels or {}).get("platform")
-    if ran in PLATFORMS and (labels or {}).get("platform_by") == BY_FLAG:
-        return str(ran), BY_FLAG, None
-    return DEFAULT_PLATFORM, BY_DEFAULT, None
+    node = node or shutil.which("node") or "node"
+    return [node, "--disable-warning=ExperimentalWarning", TS_PLATFORM]     # (node:sqlite is, in Node 22)
 
 
 def node_version(node: str) -> Optional[Tuple[int, ...]]:
@@ -120,9 +77,9 @@ def node_version(node: str) -> Optional[Tuple[int, ...]]:
 
 
 def ts_problem(build: bool = True) -> Optional[str]:
-    """What keeps the TypeScript platform from starting here, or None: no Node, one older than NODE_LEAST, or its
-    bundle not built -- built first in a checkout (`node build.mjs --ensure`, as the platform builds the page as it
-    starts) where `build`."""
+    """What keeps the platform from starting here, or None: no Node, one older than NODE_LEAST, or its bundle not
+    built -- built first in a checkout (`node build.mjs --ensure`, as the platform builds the page as it starts) where
+    `build`."""
     import shutil
     import subprocess
     node = shutil.which("node")
@@ -141,35 +98,15 @@ def ts_problem(build: bool = True) -> Optional[str]:
     return None
 
 
-def platform_given(rest: List[str]) -> Tuple[Optional[str], List[str]]:
-    """(`--platform X` of `rest`, the rest without it)."""
-    given, out, i = None, [], 0
-    while i < len(rest):
-        name, eq, value = rest[i].partition("=")
-        if name == "--platform":
-            if not eq:
-                i += 1
-                value = rest[i] if i < len(rest) else ""
-            given = value
-        else:
-            out.append(rest[i])
-        i += 1
-    return given, out
-
-
 def say(text: str) -> None:
     print(f"galaxia: {text}", file=sys.stderr, flush=True)
 
 
 def foreground(rest: List[str]) -> bool:
-    """Whether `galaxia start <rest>` runs the server in its own process (module doc), not under the supervisor."""
-    if os.environ.get("GALAXIA_AGENT_API", "").strip():
-        return True
+    """Whether `galaxia start <rest>` runs the platform in its own process (module doc), not under the supervisor."""
     for i, arg in enumerate(rest):
         name, _, value = arg.partition("=")
         if name in FOREGROUND or name in ("-h", "--help"):
-            return True
-        if name == "--agents" and (value or (rest[i + 1] if i + 1 < len(rest) else "")) != "socket":
             return True
         if name == "--port" and (value or (rest[i + 1] if i + 1 < len(rest) else "")) == "0":
             return True
@@ -177,7 +114,8 @@ def foreground(rest: List[str]) -> bool:
 
 
 def _options(rest: List[str]) -> Tuple[str, int, bool, List[str]]:
-    """(host, port, --open, the rest passed on to the web server) of `galaxia start`'s options."""
+    """(host, port, --open, the rest passed on to the web server) of `galaxia start`'s options (--agents, the web
+    service's own -- `supervised` -- taken out)."""
     host, port, opened, passed, i = "127.0.0.1", 4200, False, [], 0
     while i < len(rest):
         name, eq, value = rest[i].partition("=")
@@ -219,45 +157,36 @@ def _env(home: str) -> Dict[str, str]:
 
 
 def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optional[Dict[str, str]] = None,
-        command: Optional[List[str]] = None, platform: Optional[str] = None, platform_by: str = BY_DEFAULT) -> Any:
-    """The platform, the application layer's one service: `python -P -m application_layer.server` serving the home at
-    `host`:`port`, its agents the supervisor's agent service's (--agents supervised); asked for nothing by `ensure`
-    (an HTTP server: `_answers` looks that it is this home's), its end ending everything where the environment says
-    so (a test's). `command`: another program in its place, given the same flags (a server under test, another
-    language's: the harness's GALAXIA_TEST_SERVER), told Galaxia's Python (PYTHON_ENV). `platform`: which of PLATFORMS
-    it is (its `command` platform_command's), kept in its labels with why (`platform_by`: `chosen`'s)."""
+        command: Optional[List[str]] = None) -> Any:
+    """The platform, the application layer's one service: the TypeScript platform (`ts_command`) serving the home at
+    `host`:`port`, its agents the supervisor's agent service's (--agents supervised), told Galaxia's Python
+    (PYTHON_ENV); asked for nothing by `ensure` (an HTTP server: `_answers` looks that it is this home's), its end
+    ending everything where the environment says so (a test's). `command`: another program in its place, given the
+    same flags (a server under test: the harness's GALAXIA_TEST_SERVER)."""
     from galaxia.core.services import Service
-    if platform is not None and command is None:
-        command = platform_command(platform)
     ends = (env if env is not None else os.environ).get(STOPS_WITH_PLATFORM, "") not in ("", "0")
-    # (`client`: a platform not in Python -- the TypeScript one -- runs its apps' backends as processes of its own
-    # under the supervisor, given its token: DESIGN.md, "Step 23", 6; `connect`, it may reach a port of another
-    # machine through that machine's supervisor -- machines.port's forwards. The Python server runs its apps itself.)
-    return Service(WEB, "application_layer.server", "", needs=("agents",), restart="never" if ends else "always",
-                   client=command is not None,
+    # (`client`: the platform runs its apps' backends as processes of its own under the supervisor, given its token:
+    # DESIGN.md, "Step 23", 6; `connect`, it may reach a port of another machine through that machine's supervisor --
+    # machines.port's forwards.)
+    return Service(WEB, "", "", needs=("agents",), restart="never" if ends else "always", client=True,
                    stop_wait=30.0, log="platform.log",
                    labels={"kind": "web", "url": _url(host, port), "host": host, "port": port, "passed": passed,
-                           "cwd": cwd, "platform": platform or ("python" if command is None else "command"),
-                           "platform_by": platform_by},
+                           "cwd": cwd},
                    argv=("--home", home, "--host", host, "--port", str(port), "--no-open", "--agents", "supervised",
                          *passed),
-                   cwd=cwd, answers="none", more={"ends_all": ends, **({"connect": True} if command else {})},
-                   command=tuple(command) if command else None,
-                   env={PYTHON_ENV: sys.executable} if command else {})
+                   cwd=cwd, answers="none", more={"ends_all": ends, "connect": True},
+                   command=tuple(command or ts_command()), env={PYTHON_ENV: sys.executable})
 
 
 def declared(home: str, live_updates: bool = True, host: str = "127.0.0.1", port: int = 4200,
-             passed: Optional[List[str]] = None, cwd: str = "", env: Optional[Dict[str, str]] = None,
-             platform: str = DEFAULT_PLATFORM, platform_by: str = BY_DEFAULT) -> List[Any]:
-    """The home's services, as each layer declares them (module doc), in the order `galaxia start` takes them; the web
-    service `platform`'s."""
+             passed: Optional[List[str]] = None, cwd: str = "", env: Optional[Dict[str, str]] = None) -> List[Any]:
+    """The home's services, as each layer declares them (module doc), in the order `galaxia start` takes them."""
     from galaxia.agents.service import process as agents
     from galaxia.agents.context import service as context
     from galaxia.core.log import service as log
     from galaxia.core.machines import service as machines
     return [log.declared(), machines.declared(), agents.declared(live_updates), context.declared(home=home),
-            web(home, host, port, list(passed or []), cwd or os.getcwd(), env, platform=platform,
-                platform_by=platform_by)]
+            web(home, host, port, list(passed or []), cwd or os.getcwd(), env)]
 
 
 def _declared_named(home: str, name: str) -> Any:
@@ -275,13 +204,12 @@ def agents_spec(home: str, env: Dict[str, str], cwd: str, live_updates: bool = T
 
 def web_spec(home: str, env: Dict[str, str], cwd: str, host: str, port: int, passed: List[str],
              command: Optional[List[str]] = None) -> dict:
-    """The web service's spec, in the test's environment `env` -- less, for a platform not in Python (`command`), what
-    would tie it to an agent's session, as the Python platform takes it out of what its apps run in (process.py's
-    `environment`: galaxia.agents.service.environment's `without_agent`): its apps are started in its own."""
+    """The web service's spec, in the test's environment `env` -- less what would tie it to an agent's session
+    (galaxia.agents.service.environment's `without_agent`): its apps are started in its own. `command`: the server
+    under test, if not the platform's own (`web`)."""
+    from galaxia.agents.service import environment
     from galaxia.core import services
-    if command:
-        from galaxia.agents.service import environment
-        env = environment.without_agent(dict(env))
+    env = environment.without_agent(dict(env))
     return services.spec(web(home, host, port, passed, cwd, env, command), home, env, cwd)
 
 
@@ -351,7 +279,6 @@ def start(home: str, rest: List[str]) -> int:
     from galaxia.agents.service import files as agent_service
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
-    given, rest = platform_given(rest)
     host, port, opened, passed = _options(rest)
     url = _url(host, port)
     pid = sv.running(home)
@@ -371,23 +298,14 @@ def start(home: str, rest: List[str]) -> int:
     try:
         env, cwd = _env(home), os.getcwd()
         running_web = _listed(client, WEB)
-        platform, by, wrong = chosen(home, given, (running_web or {}).get("labels"))
-        if wrong:
-            say(wrong)
-            return 1
-        listed = declared(home, "--no-live-updates" not in passed, host, port, passed, cwd, env, platform, by)
+        listed = declared(home, "--no-live-updates" not in passed, host, port, passed, cwd, env)
         if _runs(running_web):
             labels = (running_web or {}).get("labels") or {}
             there = labels.get("url")
             if there and there != url and any(a in rest for a in ("--port", "--host")):
                 say(f"the platform of {home} runs at {there}: `galaxia restart --port {port}` moves it")
                 return 1
-            runs_as = labels.get("platform") or "python"
-            if given is not None and runs_as != platform:
-                say(f"the {_named(runs_as)} runs on {home}: `galaxia restart --web --platform {platform}` puts the "
-                    f"{_named(platform)} in its place")
-                return 1
-        elif platform == "ts":
+        else:
             problem = ts_problem("--no-build" not in passed)
             if problem:
                 say(problem)
@@ -406,8 +324,8 @@ def start(home: str, rest: List[str]) -> int:
                 return 1
             if not _answers(client, url, web_made):
                 return 1
-            print(f"platform: {url}  (home {home}; supervisor pid {sv.running(home)}; its log: {web_made['log']}"
-                  + ("; the TypeScript platform" if platform == "ts" else "") + ")", file=sys.stderr, flush=True)
+            print(f"platform: {url}  (home {home}; supervisor pid {sv.running(home)}; its log: {web_made['log']})",
+                  file=sys.stderr, flush=True)
         if opened:
             webbrowser.open(url)
         return 0
@@ -446,10 +364,9 @@ def stop(home: str, everything: bool = False) -> int:
     return 0
 
 
-def restart(home: str, what: List[str], host: Optional[str], port: Optional[int], opened: bool,
-            platform: Optional[str] = None) -> int:
-    """What is named started again (module doc): "log", "agents", "context", "hooks", "web" -- the web service as
-    `platform` (None: as it runs). -1: no supervisor runs."""
+def restart(home: str, what: List[str], host: Optional[str], port: Optional[int], opened: bool) -> int:
+    """What is named started again (module doc): "log", "agents", "context", "hooks", "web". -1: no supervisor
+    runs."""
     from galaxia.core import services
     from galaxia.core.clients import supervisor as sv
     pid = sv.running(home)
@@ -470,7 +387,7 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
                     say(f"the log service did not answer again: {got.said}")
                     code = 1
             elif name == WEB:
-                if not _restart_web(client, home, env, host, port, opened, platform):
+                if not _restart_web(client, home, env, host, port, opened):
                     code = 1
             elif name == "agents":
                 from galaxia.agents.service import process as agents
@@ -495,10 +412,6 @@ def restart(home: str, what: List[str], host: Optional[str], port: Optional[int]
     return code
 
 
-def _named(platform: str) -> str:
-    return {"ts": "TypeScript platform", "python": "Python platform"}.get(platform, f"platform ({platform})")
-
-
 class _as_client:
     """The supervisor's client this command holds, as the one the agent layer's code starts its processes through
     (galaxia/core/clients/supervisor.py's `use`), for as long as it is in the `with`."""
@@ -518,35 +431,28 @@ class _as_client:
 
 
 def _restart_web(client: Any, home: str, env: Dict[str, str], host: Optional[str], port: Optional[int],
-                 opened: bool, platform: Optional[str] = None) -> bool:
+                 opened: bool) -> bool:
     """The web server started again on the code now on disk, from its declaration: where it listens (`host`, `port`,
-    else as it does), its options passed on as they were; as `platform` (else the one that runs: `chosen`); waited for
-    until it answers."""
+    else as it does), its options passed on as they were; waited for until it answers. (One started before step
+    15.12a as the Python server takes the platform's place the same way.)"""
     from galaxia.core import services
     running_web = _listed(client, WEB)
     labels = (running_web or {}).get("labels") or {}
-    which, by, wrong = chosen(home, platform, labels)
-    if wrong:
-        say(wrong)
-        return False
     passed = list(labels.get("passed") or [])
-    if which == "ts":
-        problem = ts_problem("--no-build" not in passed)
-        if problem:
-            say(problem)
-            return False
+    problem = ts_problem("--no-build" not in passed)
+    if problem:
+        say(problem)
+        return False
     host_now, port_now = host or labels.get("host") or "127.0.0.1", port or labels.get("port") or 4200
-    made = web(home, host_now, int(port_now), passed, labels.get("cwd") or os.getcwd(), env, platform=which,
-               platform_by=by)
+    made = web(home, host_now, int(port_now), passed, labels.get("cwd") or os.getcwd(), env)
     spec = services.spec(made, home, env, made.cwd)
     url = _url(host_now, int(port_now))
     if running_web is None:
         client.start(spec)
     else:
         client.restart(WEB, spec)
-    was = labels.get("platform") or "python"
-    say(f"restarting the platform at {url}" + (f", the {_named(which)} in the {_named(was)}'s place"
-                                               if running_web is not None and was != which else "")
+    say(f"restarting the platform at {url}" + (", the TypeScript platform in the Python server's place"
+                                               if labels.get("platform") == "python" else "")
         + ": its agents go on running")
     time.sleep(0.3)
     if not _answers(client, url, spec):

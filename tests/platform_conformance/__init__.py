@@ -2,11 +2,11 @@
 meets it -- the page's files and its own-page rules, the page's and panels' sockets (/_galaxia/ws: every call, per
 capability, streams and cancels), an app's origin and its process through the apps' protocol, MCP as harnesses ask
 it, the routes the `galaxia` command and agents use, the desktop link, the control routes the harness uses, and what
-the agent service calls back, by its effects -- each a black-box exchange, recorded from the Python server and replayed
-against either server.
+the agent service calls back, by its effects -- each a black-box exchange, recorded (from the Python server until step
+15b's step 3, from the TypeScript platform since) and replayed against the platform.
 
-    cd tests && PYTHONPATH=.. python -m platform_conformance [--platform python|ts] [--part P ...] [--record] [--list]
-    cd tests && GALAXIA_TEST_PLATFORM=ts PYTHONPATH=.. python -m unittest test_platform_conformance
+    cd tests && PYTHONPATH=.. python -m platform_conformance [--part P ...] [--record] [--list]
+    cd tests && PYTHONPATH=.. python -m unittest test_platform_conformance
 
 (The platform's page and the shipped apps' panels built first -- `node build.mjs`, as CI builds them: the page's files
 and the actors' avatars are what the build makes.)
@@ -20,11 +20,7 @@ harness's place, the test apps installed), under its own supervisor, as `galaxia
 
 What it saw is normalised (normalise.py: times, ids, ports, tokens, process ids, the home's and the test's paths each
 a placeholder, the same value the same placeholder) and compared as data -- objects by their keys, numbers by value,
-lists in order -- with what the Python server answered when it was recorded (recorded/<part>.json, written by
---record: on the Python server alone, and only for a change of behaviour that is meant). The server under test is
-`--platform` (or GALAXIA_TEST_PLATFORM): "python", `python -P -m application_layer.server`; "ts", the TypeScript
-platform's bundle (galaxia/platform/dist/platform.mjs, from step 15.2) -- each run by the harness as the home's web
-service (GALAXIA_TEST_SERVER). Each phase of the port runs its own parts' scenarios; 15.10 runs them all.
-
-sorted.py lists, beside it, the in-process tests of the Python server -- each module the agent layer's, the platform's
-(the part whose scenarios carry its rules) or the Python server's own (gone with it) -- and checks the list is whole."""
+lists in order -- with what was recorded (recorded/<part>.json, written by --record, only for a change of behaviour
+that is meant). The server under test is the platform's bundle (galaxia/platform/dist/platform.mjs), run by the
+harness as the home's web service (GALAXIA_TEST_SERVER). The Python server it was first recorded from is gone since
+step 15.12a, with its `--platform python` and sorted.py, the list of its in-process tests."""

@@ -2,15 +2,15 @@
 click on its row to its conversation drawn: the agent layer reading it for the first time), the page loaded again with
 it open (to the conversation drawn), a second page with it open, and pulls up past the top to earlier turns
 (the wheel to the turn above drawn) -- with what came for its view (agents.view's `chat`: its size). On a copy of HOME, a
-long_session.py home (cloned: HOME is never written), served by the checkout's server at PORT (its agent daemon started
-by it, stopped with it). Run by hand, not by the suite, from the checkout to measure (GALAXIA: its folder; this one's by
+long_session.py home (cloned: HOME is never written), served by the checkout's platform at PORT (its bundle on Node),
+which reaches the checkout's agent service, started before it and stopped after. Run by hand, not by the suite, from the checkout to measure (GALAXIA: its folder; this one's by
 default), with this one's driver, Chrome and Playwright:
 
     python tests/probe/long_session.py /tmp/long --events 100000
     GALAXIA=/path/to/other/checkout python tests/probe/chat_long_speed.py /tmp/long before.json [--port 32050]
     python tests/probe/chat_long_speed.py /tmp/long after.json
 
-The checkout's page must be built (`node build.mjs`)."""
+The checkout's page and platform must be built (`node build.mjs`)."""
 import argparse
 import json
 import os
@@ -40,9 +40,13 @@ env.update(GALAXIA_HOME=home, GALAXIA_DAEMON_STOPS_WITH_PLATFORM="1",
                                        os.path.join(W, "application_layer/sdk")]))
 ready = os.path.join(tmp, "address")
 log = open(os.path.join(tmp, "server.log"), "wb")
-server = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", home, "--host", "127.0.0.1",
-                           "--port", str(a.port), "--no-open", "--no-build", "--no-first-run", "--live-updates",
-                           "--ready-file", ready], cwd=W, env=env, stdout=log, stderr=subprocess.STDOUT)
+agents = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.service", "--home", home], cwd=W, env=env,
+                          stdout=log, stderr=subprocess.STDOUT)
+server = subprocess.Popen(["node", "--disable-warning=ExperimentalWarning",
+                           os.path.join(W, "galaxia", "platform", "dist", "platform.mjs"), "--home", home, "--host",
+                           "127.0.0.1", "--port", str(a.port), "--no-open", "--no-build", "--no-first-run",
+                           "--live-updates", "--ready-file", ready], cwd=W,
+                          env={**env, "GALAXIA_PLATFORM_PYTHON": sys.executable}, stdout=log, stderr=subprocess.STDOUT)
 try:
     for _ in range(600):
         if os.path.exists(ready) or server.poll() is not None:

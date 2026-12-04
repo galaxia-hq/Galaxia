@@ -1,17 +1,13 @@
 """ag's settings through AgentAPI (galaxia/agents/service/handlers/settings.py): config.toml read as the agent layer
 reads it (`config`: galaxia/agents/execution/runtime/config.py's `read`), the model ag's policies call set by the real `ag model`
 (`set_model`), a new gatherer's defaults and the file itself set (`set_defaults`, `save_config`), their refusals
-AgentAPI's; and the system tier's config.* that call them, as the server answers them (Settings' calls, in place of the
-page's routes)."""
+AgentAPI's. (The system tier's config.* that call them, Settings' calls: the platform's tests.)"""
 
 import json
 import os
 import sys
-import threading
 import unittest
 import unittest.mock
-import urllib.error
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,11 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents.model.errors import Invalid, Refused
 from galaxia.agents.protocols.agent_api import ModelSet  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
-from application_layer.server import server  # noqa: E402
 from galaxia.agents.execution.runtime import config, launch  # noqa: E402
 from galaxia.agents.knowledge import feed  # noqa: E402
 from test_platform_settings import SettingsBase  # noqa: E402
-import socket_mode  # noqa: E402
 
 # An `ag` that will not set the model: says why, and exits 3.
 #: The context code's command line, as the agent layer runs it (launch.py's `home_command`), refusing what it is asked.
@@ -122,77 +116,6 @@ class WriteTest(CallsBase):
             self.api.save_config(got["text"], "stale")
         saved = self.api.save_config(got["text"].replace("claude-code/haiku", "claude-code/opus"), got["version"])
         self.assertEqual((saved, saved["llm"]["model"]), (self.api.config(), "claude-code/opus"))
-
-
-class CallsOverTheServerTest(SettingsBase):
-    """The system tier's config.* (application_layer/server/apps/config.py, what Settings calls) over AgentAPI, as the
-    platform's server answers them -- the compositor's, through the one dispatcher: in place of the page's routes."""
-
-    def setUp(self):
-        super().setUp()
-        self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-
-    def tearDown(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        super().tearDown()
-
-    def call(self, name, args=None):
-        """`name` made by the compositor -> (status, its answer or {"error": why})."""
-        from application_layer.server.app_backend import AppError
-        from application_layer.server.apps import calls, compositor
-        try:
-            return 200, calls.serve(self.httpd.app_host, compositor.PRINCIPAL, name, dict(args or {}), side="panel")
-        except AppError as exc:
-            return exc.status, {"error": str(exc)}
-
-    def read(self):
-        return self.call("config.read")[1]
-
-    def test_the_settings_are_the_agent_layer_s_config(self):
-        self.assertEqual(self.read(), self.httpd.agent_api.config())
-
-    def test_the_model_set_answers_the_settings_with_what_ag_said(self):
-        code, got = self.call("config.model", {"model": "claude-code/sonnet", "key_env": "MY_KEY"})
-        self.assertEqual(code, 200)
-        said = got.pop("said")
-        self.assertIn("model:     claude-code/sonnet", said)
-        self.assertEqual(got, self.read())
-        self.assertEqual((got["llm"]["model"], got["llm"]["key_env"]), ("claude-code/sonnet", "MY_KEY"))
-
-    def test_its_refusals_said_of_their_kind(self):
-        self.assertEqual(self.call("config.model", {"model": " "}),
-                         (400, {"error": "name a model, e.g. claude-code/sonnet or gemini/gemini-3.8-flash"}))
-        socket_mode.rest_in_process(self, "the context code's command line, patched here, not in the daemon")
-        with unittest.mock.patch.object(launch, "home_command", return_value=REFUSING_HOME):
-            self.assertEqual(self.call("config.model", {"model": "nope/x"}),
-                             (403, {"error": "no such provider: nope"}))          # (refused: ag would not set it)
-        self.assertFalse(self.read()["exists"])
-        self.assertEqual(self.call("config.defaults", {"version": self.read()["version"], "group": "w"}),
-                         (403, {"error": "there is no config.toml yet. Set the model first, or start Galaxia once."}))
-        _, got = self.call("config.model", {"model": "claude-code/sonnet"})
-        self.assertEqual(self.call("config.defaults", {"version": got["version"], "group": "a b"}),
-                         (400, {"error": "a gatherer name can only contain letters, digits, '.', '_' and '-' "
-                                         "(or \".\" for one per session)"}))
-        self.assertEqual(self.call("config.save", {"version": "stale", "text": got["text"]}),
-                         (403, {"error": "config.toml changed since it was loaded. Reload and try again."}))
-
-    def test_defaults_and_the_file_are_set_through_the_agent_layer(self):
-        _, got = self.call("config.model", {"model": "claude-code/sonnet"})
-        code, got = self.call("config.defaults", {"version": got["version"], "policy": None, "pollers": [],
-                                                  "group": "work"})
-        self.assertEqual(code, 200)
-        self.assertEqual(got, self.httpd.agent_api.config())
-        self.assertEqual((got["pollers"]["default"], got["cli"]["gatherer"]), ([], "work"))
-        code, got = self.call("config.save", {"version": got["version"],
-                                              "text": got["text"].replace("claude-code/sonnet", "x/y")})
-        self.assertEqual((code, got["llm"]["model"]), (200, "x/y"))
-
-    def test_the_page_s_routes_are_gone(self):
-        with self.assertRaises(urllib.error.HTTPError) as got:
-            urllib.request.urlopen(f"http://127.0.0.1:{self.httpd.server_port}/api/settings", timeout=10)
-        self.assertEqual(got.exception.code, 404)
 
 
 if __name__ == "__main__":

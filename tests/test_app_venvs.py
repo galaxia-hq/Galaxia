@@ -1,9 +1,9 @@
-"""An app's own Python (the Python SDK's galaxia_app.environment; application_layer/installer/venvs.py its old name):
-an app with dependencies installed gets a virtual environment of its own, galaxia_app (this checkout's) installed in it
-first and its dependencies after -- from its requirements.txt or its pyproject.toml -- and its process runs on it,
-nothing of Galaxia's on its path; an app with none runs on Galaxia's Python. The same made by the SDK's command, `python
--m galaxia_app.environment make FOLDER`, as the TypeScript platform's installer runs it (DESIGN.md, "Step 15", choice
-9). No network: the dependency here is a wheel made by the test, galaxia_app a wheel made from this checkout's copy."""
+"""An app's own Python (the Python SDK's galaxia_app.environment): an app with dependencies installed gets a virtual
+environment of its own, galaxia_app (this checkout's) installed in it first and its dependencies after -- from its
+requirements.txt or its pyproject.toml -- and its process runs on it, nothing of Galaxia's on its path; an app with
+none runs on Galaxia's Python. Made by the SDK's functions, by its command, `python -m galaxia_app.environment make
+FOLDER`, and by a platform installing the app, as its installer runs that command (DESIGN.md, "Step 15", choice 9).
+No network: the dependency here is a wheel made by the test, galaxia_app a wheel made from this checkout's copy."""
 
 import base64
 import hashlib
@@ -23,9 +23,8 @@ sys.path.insert(0, ROOT)
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 import galaxia_app  # noqa: E402
 import galaxia_interface  # noqa: E402
-from application_layer.installer import installing, venvs  # noqa: E402
+from application_layer.testing import HomeBase, Platform  # noqa: E402
 from galaxia_app import environment  # noqa: E402
-from application_layer.server.apps import process  # noqa: E402
 
 TOML = """
 name = "deps"
@@ -99,30 +98,22 @@ class VenvTest(unittest.TestCase):
         os.makedirs(os.path.join(src, ".venv", "bin"))             # a venv of its source's: never copied
         return src
 
-    def install(self, src):
-        return installing.install(self.home, installing.stage(self.home, src).id)
+    def made(self, src):
+        """Its environment made in `src` (its source's own, gone first) -> `src`."""
+        shutil.rmtree(os.path.join(src, ".venv"))
+        environment.make(src)
+        return src
 
-    def test_an_app_with_requirements_runs_on_an_environment_of_its_own(self):
-        m = self.install(self.app(requirements=f"# what it needs\n{self.wheel}\n"))
-        py = venvs.python(m.folder)
-        self.assertEqual(py, os.path.join(m.folder, ".venv", "bin", "python"))
-        self.assertEqual(venvs.interpreter(m.folder), py)
-        p = process.AppProcess(m.name, m.folder, m.backend.command, lambda *a: None,
-                               log=process.Log(os.path.join(self.tmp, "log")))
-        self.addCleanup(p.stop)
-        got = p.request("tool", {"instance": {"id": "i1"}, "tool": "where", "args": {}, "caller": {}}, 60)
-        where = json.loads(got["content"][0]["text"])
-        real = os.path.realpath
-        self.assertEqual(real(os.path.dirname(where["python"])), real(os.path.dirname(py)))   # its own, not Galaxia's
-        self.assertTrue(real(where["library"]).startswith(real(os.path.join(m.folder, ".venv"))))   # installed in it
-        self.assertEqual(where["version"], galaxia_app.__version__)
-        self.assertEqual(where["dep"], 42)
-        self.assertIsNone(where["pythonpath"])                      # nothing of Galaxia's on its path
+    def test_an_app_with_requirements_has_an_environment_of_its_own(self):
+        folder = self.made(self.app(requirements=f"# what it needs\n{self.wheel}\n"))
+        py = environment.python(folder)
+        self.assertEqual(py, os.path.join(folder, ".venv", "bin", "python"))
+        self.assertEqual(environment.interpreter(folder), py)
 
     def test_its_library_is_this_checkout_s_copy(self):
-        m = self.install(self.app(requirements=f"{self.wheel}\n"))
+        folder = self.made(self.app(requirements=f"{self.wheel}\n"))
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
-        said = subprocess.run([venvs.python(m.folder), "-c", "import galaxia_app.protocol as p, inspect; "
+        said = subprocess.run([environment.python(folder), "-c", "import galaxia_app.protocol as p, inspect; "
                                "print(inspect.getsource(p))"], capture_output=True, text=True, env=env, timeout=60)
         with open(os.path.join(ROOT, "application_layer", "interface", "galaxia_interface", "protocol.py")) as fh:
             self.assertEqual(said.stdout.rstrip("\n"), fh.read().rstrip("\n"))
@@ -130,16 +121,16 @@ class VenvTest(unittest.TestCase):
     def test_an_app_with_pyproject_dependencies(self):
         src = self.app(name="proj", pyproject=f'[project]\nname = "proj"\nversion = "1"\n'
                                               f'dependencies = ["tinydep @ file://{self.wheel}"]\n')
-        self.assertEqual(venvs.dependencies(src), [f"tinydep @ file://{self.wheel}"])
-        m = self.install(src)
-        done = subprocess.run([venvs.python(m.folder), "-c", "import tinydep, galaxia_app; print(tinydep.VALUE)"],
+        self.assertEqual(environment.dependencies(src), [f"tinydep @ file://{self.wheel}"])
+        folder = self.made(src)
+        done = subprocess.run([environment.python(folder), "-c", "import tinydep, galaxia_app; print(tinydep.VALUE)"],
                               capture_output=True, text=True, timeout=60)
         self.assertEqual(done.stdout.strip(), "42", done.stderr)
 
     def test_an_app_laid_out_as_a_package(self):
         """Its modules a package of their own (pkgapp/), its command naming it, its dependencies its pyproject's: its
         folder installed in its environment as `pip install -e .` installs one -- importable by its package's name from
-        anywhere its Python runs -- and its process found it in its folder."""
+        anywhere its Python runs."""
         src = self.app(name="pkgapp", toml=TOML.replace('"-m", "app"]', '"-m", "pkgapp.backend"]'),
                        pyproject=f'[project]\nname = "pkgapp"\nversion = "1"\n'
                                  f'dependencies = ["tinydep @ file://{self.wheel}"]\n')
@@ -147,38 +138,31 @@ class VenvTest(unittest.TestCase):
         os.replace(os.path.join(src, "app.py"), os.path.join(src, "pkgapp", "backend.py"))
         with open(os.path.join(src, "pkgapp", "__init__.py"), "w"):
             pass
-        self.assertEqual(venvs.package(src), "pkgapp")
-        self.assertIsNone(venvs.package(self.app(name="flat", pyproject='[project]\nname = "flat"\n')))   # no package
-        m = self.install(src)
+        self.assertEqual(environment.package(src), "pkgapp")
+        self.assertIsNone(environment.package(self.app(name="flat", pyproject='[project]\nname = "flat"\n')))
+        folder = self.made(src)
         elsewhere = tempfile.mkdtemp(dir=self.tmp)
-        done = subprocess.run([venvs.python(m.folder), "-c", "import pkgapp.backend as b, tinydep; print(b.__file__)"],
+        done = subprocess.run([environment.python(folder), "-c",
+                               "import pkgapp.backend as b, tinydep; print(b.__file__)"],
                               cwd=elsewhere, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(os.path.realpath(done.stdout.strip()),
-                         os.path.realpath(os.path.join(m.folder, "pkgapp", "backend.py")))   # the installed copy's
-        p = process.AppProcess(m.name, m.folder, m.backend.command, lambda *a: None,
-                               log=process.Log(os.path.join(self.tmp, "log-pkg")))
-        self.addCleanup(p.stop)
-        got = p.request("tool", {"instance": {"id": "i1"}, "tool": "where", "args": {}, "caller": {}}, 60)
-        self.assertEqual(json.loads(got["content"][0]["text"])["dep"], 42)
+                         os.path.realpath(os.path.join(folder, "pkgapp", "backend.py")))   # its folder's copy
 
     def test_an_app_with_none_runs_on_galaxia_s_python(self):
-        m = self.install(self.app(name="plain"))
-        self.assertEqual(venvs.dependencies(m.folder), [])
-        self.assertFalse(os.path.exists(os.path.join(m.folder, ".venv")))   # its source's not copied either
-        self.assertEqual(venvs.interpreter(m.folder), sys.executable)
-        self.assertEqual(process.command_of(["python", "-m", "x"], m.folder)[0], sys.executable)
-        self.assertEqual(process.command_of(["node", "x.js"], m.folder), ["node", "x.js"])
+        folder = self.app(name="plain")
+        shutil.rmtree(os.path.join(folder, ".venv"))
+        self.assertEqual(environment.dependencies(folder), [])
+        self.assertEqual(environment.interpreter(folder), sys.executable)
 
-    def test_requirements_that_can_t_be_installed_leave_nothing_installed(self):
+    def test_requirements_that_can_t_be_installed_are_said(self):
         missing = os.path.join(self.tmp, "nothing-0.1-py3-none-any.whl")
-        with self.assertRaises(installing.InstallError) as ctx:
-            self.install(self.app(name="broke", requirements=f"{missing}\n"))
+        with self.assertRaises(environment.VenvError) as ctx:
+            self.made(self.app(name="broke", requirements=f"{missing}\n"))
         self.assertIn("requirements.txt couldn't be installed", str(ctx.exception))
-        self.assertFalse(os.path.exists(os.path.join(self.home, "galaxia", "apps", "broke", "app.toml")))
 
     def test_the_library_s_wheels_hold_every_module_and_its_data_and_install_with_no_network(self):
-        interface, library = venvs.library_wheels(self.tmp)
+        interface, library = environment.library_wheels(self.tmp)
         for wheel, package in ((interface, galaxia_interface), (library, galaxia_app)):
             with zipfile.ZipFile(wheel) as z:
                 names = set(z.namelist())
@@ -206,7 +190,6 @@ class CommandTest(unittest.TestCase):
     def test_the_command_makes_the_same_environment(self):
         src = self.app(requirements=f"{self.wheel}\n")
         shutil.rmtree(os.path.join(src, ".venv"))
-        self.assertEqual(venvs.make, environment.make)                         # (the installer's name for it)
         got = self.command("make", src, "--if-needed")
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertEqual(got.stdout.strip(), os.path.join(src, ".venv", "bin", "python"))
@@ -227,6 +210,80 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(got.returncode, 1)
         self.assertEqual(got.stdout, "")
         self.assertTrue(got.stderr.startswith("its requirements.txt couldn't be installed: "), got.stderr)
+
+
+class InstalledTest(HomeBase):
+    """An app installed by a platform (its routes, as `galaxia apps install` and the Apps page install one): its
+    environment made as it is installed (the platform runs the SDK's command), its backend's process run on it -- or,
+    with no dependencies, on Galaxia's Python, its source's environment not copied; one whose requirements can't be
+    installed, refused and nothing of it installed."""
+
+    def setUp(self):
+        super().setUp()
+        self.src_root = tempfile.mkdtemp(dir=self.tmp.name)
+        self.wheel = tiny_wheel(self.src_root)
+        self.d = Platform(apps=[]).within(self)
+
+    def app(self, name="deps", requirements=None, pyproject=None, toml=TOML):
+        return VenvTest.app(type("At", (), {"tmp": self.src_root})(), name, requirements, pyproject, toml)
+
+    def install(self, src):
+        """`src` installed through the platform -> (its status, what was said)."""
+        status, staged, _ = self.d.ask("POST", "/api/apps/stage", {"source": src})
+        if status != 200:
+            return status, staged
+        return self.d.ask("POST", "/api/apps/install", {"id": staged["id"]})[:2]
+
+    def where(self, name):
+        """What the app's tool `where` says, its backend run by the platform."""
+        inst = self.d.open(name, "g", self.tmp.name)
+        got = self.d.tool(name, inst, "where", {}, caller=None)
+        self.assertFalse(got.get("isError"), got)
+        return json.loads(got["content"][0]["text"])
+
+    def test_an_app_with_requirements_runs_on_an_environment_of_its_own(self):
+        self.assertEqual(self.install(self.app(requirements=f"# what it needs\n{self.wheel}\n"))[0], 200)
+        folder = os.path.join(self.home, "apps", "deps")
+        py = environment.python(folder)
+        self.assertEqual(py, os.path.join(folder, ".venv", "bin", "python"))
+        where = self.where("deps")
+        real = os.path.realpath
+        self.assertEqual(real(os.path.dirname(where["python"])), real(os.path.dirname(py)))   # its own, not Galaxia's
+        self.assertTrue(real(where["library"]).startswith(real(os.path.join(folder, ".venv"))))   # installed in it
+        self.assertEqual(where["version"], galaxia_app.__version__)
+        self.assertEqual(where["dep"], 42)
+        self.assertIsNone(where["pythonpath"])                      # nothing of Galaxia's on its path
+
+    def test_an_app_laid_out_as_a_package_runs_from_its_folder(self):
+        src = self.app(name="pkgapp", toml=TOML.replace('"-m", "app"]', '"-m", "pkgapp.backend"]'),
+                       pyproject=f'[project]\nname = "pkgapp"\nversion = "1"\n'
+                                 f'dependencies = ["tinydep @ file://{self.wheel}"]\n')
+        os.makedirs(os.path.join(src, "pkgapp"))
+        os.replace(os.path.join(src, "app.py"), os.path.join(src, "pkgapp", "backend.py"))
+        with open(os.path.join(src, "pkgapp", "__init__.py"), "w"):
+            pass
+        self.assertEqual(self.install(src)[0], 200)
+        self.assertEqual(self.where("pkgapp")["dep"], 42)
+
+    def test_an_app_with_none_runs_on_galaxia_s_python_its_source_s_environment_not_copied(self):
+        src = self.app(name="plain")
+        with open(os.path.join(src, "app.py")) as fh:
+            code = fh.read().replace("import galaxia_app, tinydep", "import galaxia_app").replace(
+                '"dep": tinydep.VALUE, ', "")
+        with open(os.path.join(src, "app.py"), "w") as fh:
+            fh.write(code)
+        self.assertEqual(self.install(src)[0], 200)
+        folder = os.path.join(self.home, "apps", "plain")
+        self.assertFalse(os.path.exists(os.path.join(folder, ".venv")))   # its source's not copied either
+        self.assertIsNone(environment.python(folder))
+        self.assertNotIn(os.path.join(folder, ".venv"), self.where("plain")["python"])   # Galaxia's own Python
+
+    def test_requirements_that_can_t_be_installed_leave_nothing_installed(self):
+        missing = os.path.join(self.src_root, "nothing-0.1-py3-none-any.whl")
+        status, said = self.install(self.app(name="broke", requirements=f"{missing}\n"))
+        self.assertEqual(status, 400, said)
+        self.assertIn("requirements.txt couldn't be installed", said["error"])
+        self.assertFalse(os.path.exists(os.path.join(self.home, "apps", "broke", "app.toml")))
 
 
 if __name__ == "__main__":

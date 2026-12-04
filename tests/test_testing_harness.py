@@ -19,10 +19,18 @@ sys.path.insert(0, ROOT)
 
 from application_layer.testing import Platform, HomeBase, installed, until  # noqa: E402
 from application_layer.testing import e2e_path, home as homes  # noqa: E402
-from application_layer.installer import finding, installing  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
 NOTEPAD = os.path.join(APPS, "notepad")
+SHIPPED = os.path.join(ROOT, "apps")            # the apps Galaxia ships, in a checkout
+INDEX_ENV = "GALAXIA_APPS_INDEX"                # Galaxia's index of apps read from this file instead ("": none)
+
+
+def shipped() -> list:
+    """The names of the apps Galaxia ships: each a folder of SHIPPED holding an app.toml."""
+    from galaxia_interface.manifest import load
+    return sorted(load(os.path.join(SHIPPED, n)).name for n in os.listdir(SHIPPED)
+                  if os.path.isfile(os.path.join(SHIPPED, n, "app.toml")))
 
 
 class HomeTest(HomeBase):
@@ -55,7 +63,7 @@ class NoAppsTest(HomeBase):
         home = self.d.get("/api/home")
         self.assertEqual([a["channel"] for g in home["gatherers"] for a in g["agents"]].count("c1"), 1)
         listed = self.d.get("/api/apps?gatherer=g")                        # Galaxia's own alone
-        self.assertEqual(([a["name"] for a in listed["apps"]], listed["instances"]), (finding.shipped(), []))
+        self.assertEqual(([a["name"] for a in listed["apps"]], listed["instances"]), (shipped(), []))
         self.assertTrue(all(a["first_party"] for a in listed["apps"]))
         catalog = self.d.get("/api/apps/catalog")
         self.assertEqual({a["origin"] for a in catalog["installed"]}, {"galaxia"})
@@ -74,13 +82,13 @@ class NoAppsTest(HomeBase):
     def test_the_control_routes_answer_the_harness_alone(self):
         """The control routes (/_test/...) on the server the harness started with --test-control; on one started
         without it, not found -- a platform of anyone's never answers them."""
+        from galaxia.cli import supervised
         self.assertEqual(self.d.post("/_test/flush"), {})
-        plain = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.home, "--port", "0",
-                                  "--no-open", "--no-build", "--no-first-run", "--no-live-updates", "--agents",
-                                  "in-process", "--ready-file", os.path.join(self.tmp.name, "plain"), "--watch-stdin"],
+        plain = subprocess.Popen([*supervised.ts_command(), "--home", self.home, "--port", "0", "--no-open",
+                                  "--no-build", "--no-first-run", "--no-live-updates",
+                                  "--ready-file", os.path.join(self.tmp.name, "plain"), "--watch-stdin"],
                                  stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                 env={**os.environ, "PYTHONPATH": os.pathsep.join(
-                                     [ROOT, os.environ.get("PYTHONPATH", "")])})
+                                 env={**os.environ, supervised.PYTHON_ENV: sys.executable})
         self.addCleanup(lambda: (plain.stdin.close(), plain.wait(30)))
         self.assertTrue(until(lambda: os.path.exists(os.path.join(self.tmp.name, "plain")), 60))
         with open(os.path.join(self.tmp.name, "plain")) as fh:
@@ -91,25 +99,11 @@ class NoAppsTest(HomeBase):
                                    ("POST", "/_test/backend", {"app": "x"})):
             self.assertEqual(self.d.ask(method, path, body, port=port)[0], 404, path)
         self.assertEqual(self.d.ask("GET", "/api/home", port=port)[0], 200)        # (it serves, all the same)
-        from application_layer.server import app
-        self.assertFalse([p for _, p, _ in app.routes() if p.startswith("/_test")])   # never listed in its schema
-
-
-class NoAppsGatewayTest(HomeBase):
-    """The tool gateway with no app installed (a unit test of the Python server's module, in this process: an agent's
-    tools are a session's, which a test home has none of)."""
-
-    def test_an_agent_is_given_the_apps_tools_alone_and_told_none_is_installed(self):
-        from unittest import mock
-        from application_layer.server import app_host, tool_gateway
-        with mock.patch.dict(os.environ, {app_host.PATH_ENV: installed([]), installing.INDEX_ENV: ""}):
-            host = app_host.AppHost()
-        self.hosts.append(host)
-        with mock.patch.object(tool_gateway, "HOST", host):
-            names = {t["name"] for t in tool_gateway.tools("g", ("c1",))}
-            self.assertTrue(names)
-            self.assertTrue(all(n.startswith(("apps_", "platform_")) for n in names), names)
-            self.assertNotIn("Notes", tool_gateway.instructions("g", channels=("c1",)))
+        listed = subprocess.run([*supervised.ts_command(), "--home", self.home, "--routes"], capture_output=True,
+                                text=True, timeout=60, env={**os.environ, supervised.PYTHON_ENV: sys.executable})
+        routes = listed.stdout.replace("\\", "")                               # (each a pattern: its / escaped)
+        self.assertIn("/api/home", routes)
+        self.assertNotIn("/_test", routes)                                      # never listed among its routes
 
 
 class AroundAnAppTest(HomeBase):
@@ -200,7 +194,7 @@ class ServeTest(unittest.TestCase):
     def test_it_serves_the_home_with_the_apps_given_alone(self):
         port = free_port()
         env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "GALAXIA_APPS_PATH",
-                                                                installing.INDEX_ENV, "GALAXIA_HOME")}
+                                                                INDEX_ENV, "GALAXIA_HOME")}
         env["PYTHONPATH"] = ROOT
         proc = subprocess.Popen([sys.executable, "-m", "application_layer.testing.serve", "--app", NOTEPAD, "--port",
                                  str(port)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
@@ -225,7 +219,7 @@ class ServeTest(unittest.TestCase):
         """A Playwright worker's own platform (frontend/compositor/e2e/platforms.ts): --port 0, its address written to
         the ready file once its page answers; its standard input closed, it stops, its home removed."""
         env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "GALAXIA_APPS_PATH",
-                                                                installing.INDEX_ENV, "GALAXIA_HOME")}
+                                                                INDEX_ENV, "GALAXIA_HOME")}
         env["PYTHONPATH"] = ROOT
         ready = os.path.join(tempfile.mkdtemp(prefix="serve-ready-"), "address")
         self.addCleanup(shutil.rmtree, os.path.dirname(ready), True)

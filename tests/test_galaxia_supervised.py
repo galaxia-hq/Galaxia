@@ -3,8 +3,8 @@ DESIGN.md, "Steps 16-21", 3.3), end to end on a scratch home, the stub in every 
 agent service and the web server, the agent service the context service (a pool); an agent's terminal is the
 supervisor's, so the agent service restarts without ending it -- its terminal taken back, its screen drawn whole again before anything is
 typed into it -- as the web server does; `galaxia stop` leaves the agents running, `galaxia stop --all` ends everything,
-no process left. `--platform ts|python` (step 15.10): the web server switched between the Python platform and the
-TypeScript one and back, its agents going on (PlatformChoiceTest). The test's supervisor is started with its standard input this process's pipe, so it ends with the
+no process left; `galaxia start --out` writes the page with the home inside it (OutTest). The test's supervisor is started
+with its standard input this process's pipe, so it ends with the
 test even where the test is killed; its process group is killed at the end all the same."""
 
 import json
@@ -332,101 +332,23 @@ def _ts_problem() -> str:
     return supervised.ts_problem(build=False) or ""
 
 
-class PlatformChoiceTest(Supervised):
-    """Which platform the web service runs (galaxia/cli/supervised.py: `--platform`, config.toml's [platform] server,
-    a trial kept): switched from the Python one to the TypeScript one and back by `galaxia restart --web --platform`,
-    an agent's terminal going on through both -- the same process, typed into through each platform -- a panel of an
-    instance opened before connecting again at once, and `galaxia status` saying which; config.toml's choice at a start; a wrong one refused; `galaxia start --out` on either."""
+class OutTest(Supervised):
+    """`galaxia start --out FILE`: the page written with the home's data inside it, by the platform in this process's
+    place, its agents the home's agent service's (the supervisor's, running)."""
 
     def setUp(self):
         why = _ts_problem()
         if why:
             self.skipTest(why)
         super().setUp()
-        for k in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):   # (`galaxia apps install` in an agent's shell asks
-            self.env.pop(k, None)                                  # its user first: this test's is no agent's)
 
-    def platform_now(self) -> tuple:
-        labels = self.held()["web"].get("labels") or {}
-        return labels.get("platform"), labels.get("platform_by")
-
-    def panel(self, instance: str):
-        """A panel of Notepad's `instance`, connected on its app's port (ConnectionError: refused)."""
-        import types
-        from application_layer.testing import Panel
-        with open(os.path.join(self.home, "app_ports.json")) as fh:
-            port = int(json.load(fh)["notepad"])
-        return Panel(port=port, origin=f"http://127.0.0.1:{port}", timeout=20,
-                     instance=types.SimpleNamespace(gatherer="g", id=instance, app="notepad"))
-
-    def test_restart_switches_the_platform_and_back_its_agents_going_on(self):
-        self.start("--platform", "python")                             # (the Python one by name: the default is TS)
-        self.assertEqual(self.platform_now(), ("python", "--platform"))
-        self.galaxia("apps", "install", os.path.join(ROOT, "tests", "apps", "notepad"), "--yes")
-        instance = self.http("POST", "/api/apps/open", {"app": "notepad", "gatherer": "g", "folder": self.work})["id"]
-        self.panel(instance).close()
-        sid, stream = self.terminal()
-        pid, service, web = self.agent_pid(sid), self.held()["agents"]["pid"], self.held()["web"]["pid"]
-        said = self.galaxia("restart", "--web", "--platform", "ts").stderr
-        self.assertIn("the TypeScript platform in the Python platform's place", said)
-        self.assertEqual(self.platform_now(), ("ts", "--platform"))
-        self.assertNotEqual(self.held()["web"]["pid"], web)
-        self.assertEqual((self.held()["agents"]["pid"], self.agent_pid(sid)), (service, pid))
-        self.assertIn("the TypeScript platform (--platform)", self.galaxia("status").stdout)
-        self.panel(instance).close()        # (its group read as its panel connects: the first ask of it here)
-        stream = Stream(self.url, sid)                                  # the page's stream again, on the new platform
-        self.assertTrue(stream.has(b"standing in"))
-        kept = len(stream.data)
-        self.http("POST", "/api/terminal/input", {"session_id": sid, "data": "t"})
-        self.assertTrue(stream.has(b"[got t]", kept))
-        self.galaxia("restart", "--web")                                # (an update's restart: the trial kept)
-        self.assertEqual(self.platform_now(), ("ts", "--platform"))
-        self.galaxia("stop")
-        self.start()                                                    # (and a stop and start)
-        self.assertEqual(self.platform_now(), ("ts", "--platform"))
-        self.galaxia("restart", "--web", "--platform", "python")
-        self.assertEqual(self.platform_now(), ("python", "--platform"))
-        self.assertEqual(self.agent_pid(sid), pid)
-        stream = Stream(self.url, sid)
-        self.assertTrue(stream.has(b"standing in"))
-        kept = len(stream.data)
-        self.http("POST", "/api/terminal/input", {"session_id": sid, "data": "p"})
-        self.assertTrue(stream.has(b"[got p]", kept))
-        self.assertIn("the Python platform (--platform)", self.galaxia("status").stdout)
-
-    def test_config_names_the_platform_and_a_wrong_one_is_refused(self):
-        with open(os.path.join(self.home, "config.toml"), "a") as fh:
-            fh.write('\n[platform]\nserver = "ts"\n')
+    def test_out_writes_the_page_with_the_home_inside_it(self):
         self.start()
-        self.assertEqual(self.platform_now(), ("ts", "config"))
-        self.assertEqual(os.path.realpath(self.http("GET", "/api/home")["home"]), os.path.realpath(self.home))
-        got = self.galaxia("start", "--port", str(self.port), "--no-open", "--no-build", "--platform", "python",
-                           check=False)
-        self.assertEqual(got.returncode, 1)
-        self.assertIn("galaxia restart --web --platform python", got.stderr)
-        got = self.galaxia("restart", "--web", "--platform", "rust", check=False)
-        self.assertNotEqual(got.returncode, 0)
-        got = self.galaxia("restart", "--agents", "--platform", "ts", check=False)
-        self.assertIn("--platform is the web server's", got.stderr)
-        self.galaxia("stop")
-        with open(os.path.join(self.home, "config.toml"), "a") as fh:
-            fh.write('\n')
-        text = open(os.path.join(self.home, "config.toml")).read().replace('server = "ts"', 'server = "go"')
-        with open(os.path.join(self.home, "config.toml"), "w") as fh:
-            fh.write(text)
-        got = self.galaxia("start", "--port", str(self.port), "--no-open", "--no-build", check=False)
-        self.assertEqual(got.returncode, 1)
-        self.assertIn("[platform] server = 'go': one of python, ts", got.stderr)
-
-    def test_out_on_either_platform(self):
-        self.start()
-        self.assertEqual(self.platform_now(), ("ts", "default"))      # (step 15.11: the TypeScript one by default)
-        for platform in ("python", "ts"):
-            out = os.path.join(self.tmp, f"{platform}.html")
-            got = self.galaxia("start", "--out", out, "--no-build", "--platform", platform)
-            self.assertIn(f"wrote {out}", got.stdout)
-            with open(out, encoding="utf-8") as fh:
-                self.assertIn("window.AG_SNAPSHOT = {", fh.read())
+        out = os.path.join(self.tmp, "page.html")
+        got = self.galaxia("start", "--out", out, "--no-build")
+        self.assertIn(f"wrote {out}", got.stdout)
+        with open(out, encoding="utf-8") as fh:
+            self.assertIn("window.AG_SNAPSHOT = {", fh.read())
 
 
 if __name__ == "__main__":

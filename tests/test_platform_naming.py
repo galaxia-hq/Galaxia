@@ -11,12 +11,9 @@ import stat
 import sys
 import tempfile
 import textwrap
-import threading
 import time
 import unittest
 import unittest.mock
-import urllib.error
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -25,16 +22,14 @@ from galaxia.agents.execution.harnesses.base import follow  # noqa: E402
 from galaxia.agents.execution.harnesses.claude import ClaudeCode  # noqa: E402
 from galaxia.agents.execution.harnesses.records import fact  # noqa: E402
 from galaxia.agents.context.home.__main__ import main as home_main  # noqa: E402
-from application_layer.server import server  # noqa: E402
-from application_layer.testing.system import System  # noqa: E402
-from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
+from galaxia.agents.knowledge.feed import Hub  # noqa: E402
 from galaxia.agents.organization import names as naming  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.execution.runtime import sessions  # noqa: E402
 from galaxia.agents.execution.runtime.drivers.terminal import drafted  # noqa: E402
 from test_platform import HomeBase  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
-import socket_mode  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
 
 # A fake codex: `codex app-server` answers JSON-RPC on its stdin, one message a line, and logs each to $FAKE_CODEX_LOG;
@@ -270,36 +265,25 @@ class TerminalRenameTest(SessionsBase):
         self.assertEqual(self.s.renames, {})
 
 
-class EndpointTest(SessionsBase):
-    """agents.rename (POST /api/name until step 15.0): the event, the harness's store, the terminal."""
+class RenameCallTest(SessionsBase):
+    """AgentAPI's rename (what the system tier's agents.rename asks): the event, the harness's store, the terminal."""
 
     def setUp(self):
         super().setUp()
         self.keeps_log("g")                           # where the name's event is put in
-        self.httpd = server.serve("127.0.0.1", 0)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=Hub()))
 
-    def tearDown(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        super().tearDown()
+    def rename(self, channel, name, **given):
+        got = self.api.rename(channel, name, **given)
+        return {"name": got.name, "store": got.store, "error": got.error, "terminal": got.terminal}
 
-    def post(self, body):
-        """The system tier's agents.rename, asked as the page asks it (on its own connection), of the route's body as
-        POST /api/name took it until step 15.0: (status, answer)."""
-        args = {("group" if k == "gatherer" else k): v for k, v in body.items()}
-        with System(self.httpd.server_port) as page:
-            return page.ask("agents.rename", args)
-
-    @socket_mode.in_process('ClaudeCode.record_path, faked')
     def test_the_event_put_in_and_the_record_named(self):
         record = os.path.join(self.tmp.name, "s1.jsonl")
         with open(record, "w") as fh:
             fh.write('{"type":"user"}\n')
         with unittest.mock.patch.object(ClaudeCode, "record_path", lambda self, session, cwd=None, config=None: record):
-            code, got = self.post({"gatherer": "g", "channel": "s1", "name": " Night\n watch ", "harness": "claude", "cwd": self.work})
-        self.assertEqual((code, got), (200, {"name": "Night watch", "store": "named in its record", "error": None, "terminal": False}))
+            got = self.rename("s1", " Night\n watch ", group="g", harness="claude", cwd=self.work)
+        self.assertEqual(got, {"name": "Night watch", "store": "named in its record", "error": None, "terminal": False})
         self.assertEqual(self.stored("name"), [("s1", {"text": "Night watch", "by": "user"})])   # in its channel
         self.assertFalse([h for h in self.held() if h[:1] == ["insert"]])                       # no `ag home insert` run
         with open(record) as fh:
@@ -307,22 +291,20 @@ class EndpointTest(SessionsBase):
 
     def test_a_harness_store_that_fails_still_keeps_the_name_here(self):
         with unittest.mock.patch.object(ClaudeCode, "record_path", lambda self, session, cwd=None, config=None: None):
-            code, got = self.post({"gatherer": "g", "channel": "s1", "name": "x", "harness": "claude"})
-        self.assertEqual((code, got["store"], got["error"]), (200, None, "Claude Code's record of the session was not found"))
-        code, got = self.post({"gatherer": "g", "channel": "s1", "name": "x", "harness": "pi"})
-        self.assertEqual((code, got["error"]), (200, "Pi keeps no name ag can set"))          # its rules are its adaptor's
-        self.assertEqual(self.post({"gatherer": "g", "name": "x"})[0], 400)                    # which actor?
+            got = self.rename("s1", "x", group="g", harness="claude")
+        self.assertEqual((got["store"], got["error"]), (None, "Claude Code's record of the session was not found"))
+        got = self.rename("s1", "x", group="g", harness="pi")
+        self.assertEqual(got["error"], "Pi keeps no name ag can set")                         # its rules are its adaptor's
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
-    @socket_mode.in_process('the sessions (Sessions.create, .terminal), called')
     def test_a_session_in_the_platform_s_terminal_is_told_once_idle(self):
-        sid = agent_parts(self.httpd.agent_api).sessions.create("g", self.work, harness="claude").id
-        agent_parts(self.httpd.agent_api).sessions.terminal(sid, 100, 30)
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.terminal(sid, 100, 30)
         with unittest.mock.patch.object(ClaudeCode, "record_path", lambda self, session, cwd=None, config=None: None):
-            code, got = self.post({"gatherer": "g", "channel": sid, "name": "Keeper", "harness": "claude"})
-        self.assertEqual((code, got["terminal"]), (200, True))
-        def typed():                       # a page's home, asked again as its stream is: once its terminal is up, the
-            json.load(urllib.request.urlopen(self.url + "/api/home", timeout=20))   # session is idle, and the name typed
+            got = self.rename(sid, "Keeper", group="g", harness="claude")
+        self.assertTrue(got["terminal"])
+        def typed():                       # the home, read again as a page's stream asks it: once its terminal is up,
+            self.api.home_agents()         # the session is idle, and the name typed
             if not os.path.exists(self.log):                    # (the fake harness not started yet: no log of it)
                 return False
             return "/rename Keeper" in "".join(x.get("typed", "") for x in self.logged())

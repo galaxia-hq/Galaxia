@@ -8,18 +8,14 @@ of the screen's own (`[panel] slot`), a first party app's alone, one app each.""
 import os
 import sys
 import tempfile
-import time
 import unittest
-from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.installer import finding  # noqa: E402
-from application_layer.server.contributions import Contributions  # noqa: E402
-from application_layer.testing import Platform, HomeBase, Panel, until, write_app  # noqa: E402
+from application_layer.testing import Platform, HomeBase, Panel, write_app  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 from galaxia_interface import capabilities  # noqa: E402
@@ -171,79 +167,6 @@ class ConformanceTest(unittest.TestCase):
             **os.environ, "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "application_layer", "sdk"),
                                                          os.path.join(ROOT, "application_layer", "interface")])})
         self.assertEqual({n: p for n, p, _ in got}["command tidy"], False, got)
-
-
-class Hosted:
-    def __init__(self, m):
-        self.manifest = m
-
-
-class RegistryTest(unittest.TestCase):
-    def setUp(self):
-        import threading
-        self.m = load(beacon(tempfile.mkdtemp()))
-        self.host = type("Host", (), {"lock": threading.RLock(), "apps": {"beacon": Hosted(self.m)}})()
-        self.c = Contributions(self.host)
-        self.inst = type("Inst", (), {"id": "i1", "gatherer": "g"})()
-
-    def test_what_every_app_contributes_with_its_values(self):
-        now = self.c.now()
-        self.assertEqual([c["name"] for c in now["commands"]], ["tidy", "sum"])
-        self.assertEqual(now["menus"][0], {"app": "beacon", "command": "sum", "on": "actor.row",
-                                           "when": "status == 'idle'"})
-        self.assertEqual((now["badges"], now["status"]), ([], []))     # none set: none drawn
-        self.c.set_badge("beacon", self.inst, "notes", "c1", "3", "three")
-        self.c.set_status("beacon", "kept", "4 notes")
-        now = self.c.now()
-        self.assertEqual(now["badges"], [{"app": "beacon", "label": "Beacon", "badge": "notes",
-                                          "title": "Notes about it", "icon": "", "group": "g", "channel": "c1",
-                                          "value": "3", "tip": "three"}])
-        self.assertEqual(now["status"][0]["text"], "4 notes")
-        self.c.closed("i1")                                             # its instance closed: its badges gone
-        self.assertEqual(self.c.now()["badges"], [])
-        self.host.apps = {}                                             # uninstalled: nothing of it
-        self.assertEqual(self.c.now(), {"commands": [], "menus": [], "badges": [], "status": []})
-
-    def test_watched_anew_as_it_changes(self):
-        seen = []
-        done = []
-        import threading
-        t = threading.Thread(target=lambda: seen.extend(x for x in self.c.watch(lambda: bool(done))), daemon=True)
-        t.start()
-        self.assertTrue(until(lambda: len(seen) == 1))
-        self.c.set_status("beacon", "kept", "on")
-        self.assertTrue(until(lambda: len(seen) == 2))
-        self.c.set_status("beacon", "kept", "on")                       # the same: not told again
-        time.sleep(0.2)
-        self.assertEqual(len(seen), 2)
-        done.append(True)
-        self.c.wake()
-        t.join(3)
-
-
-class SlotsFoundTest(unittest.TestCase):
-    def test_one_first_party_app_a_slot(self):
-        root = tempfile.mkdtemp()
-        for name in ("dock", "pier"):
-            write_app(root, name, f'name = "{name}"\n[panel]\nentry = "panel/index.html"\nslot = "side"\n')
-        write_app(root, "plain", 'name = "plain"\n[panel]\nentry = "panel/index.html"\nslot = "side"\n')
-        for name in ("monitor", "groups"):                              # the overlay: any number, one shown at a time
-            write_app(root, name, f'name = "{name}"\n[panel]\nentry = "panel/index.html"\nslot = "overlay"\n')
-        home = tempfile.mkdtemp()
-        with mock.patch.dict(os.environ, {finding.PATH_ENV: root, "GALAXIA_FIRST_PARTY_APPS": root}):
-            found, broken = finding.find(home)
-        self.assertIn("dock", found)
-        self.assertNotIn("pier", found)
-        self.assertIn("which dock has", broken[os.path.join(root, "pier")])
-        self.assertIn("monitor", found)
-        self.assertIn("groups", found)
-        with mock.patch.dict(os.environ, {finding.PATH_ENV: root, "GALAXIA_FIRST_PARTY_APPS": ""}):
-            found, broken = finding.find(home)                          # none first party: none holds a slot
-        self.assertEqual(sorted(set(found) - {"chat", "settings", "notifications", "launcher", "sidebar",
-                                              "file_activity"}),
-                         ["dock", "groups", "monitor", "pier", "plain"])
-        #  (Galaxia's own apart: Chat, Settings, Notifications, the Launcher, the Sidebar, File activity -- the
-        #  Monitor's name is the test's too)
 
 
 class InAPlatformTest(HomeBase):

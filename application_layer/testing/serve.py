@@ -8,14 +8,13 @@ as the tests hold the page's, so every run draws the same page. What a Playwrigh
     webServer: { command: `${python} -m application_layer.testing.serve --app . --port ${PORT}`,
                  url: `http://127.0.0.1:${PORT}/api/home` }
 
-The platform is the server under test, in a process of its own, its clock held (--clock-behind), run as `galaxia
-start` runs it (unless GALAXIA_AGENT_API says otherwise): by the home's supervisor (galaxia/core/supervisor/), started here
-and ended with this process -- its standard input this process's pipe, and the web server's end ending everything
-(`ends_all`) -- which runs the agent service on the same clock (`python -m galaxia.agents.service --clock-behind`),
-its agents' terminals held there, and the web server (platform.py's `SERVER_ENV`: GALAXIA_TEST_SERVER names another
-server). Its apps' processes keep that clock too (GALAXIA_CLOCK_BEHIND in their environment: galaxia_app's
-held_clock). With GALAXIA_AGENT_API=in-process (or loopback), the server alone, stopped with this process (its standard
-input watched: --watch-stdin). `--home DIR`: build it there instead (kept after); `--empty`: a home
+The platform is the server under test -- Galaxia's, the TypeScript one (platform.py's `server_command`;
+GALAXIA_TEST_SERVER names another) -- in a process of its own, its clock held (--clock-behind), run as `galaxia start`
+runs it: by the home's supervisor (galaxia/core/supervisor/), started here and ended with this process -- its standard
+input this process's pipe, and the web server's end ending everything (`ends_all`) -- which runs the agent service on
+the same clock (`python -m galaxia.agents.service --clock-behind`), its agents' terminals held there, and the web
+server. Its apps' processes keep that clock too (GALAXIA_CLOCK_BEHIND in their environment: galaxia_app's
+held_clock). `--home DIR`: build it there instead (kept after); `--empty`: a home
 as a first run finds it, no group and no model set; `--as-is` (with `--home`): that home served as it is -- not
 built, on the computer's clock, its streams live -- as the desktop app's tests serve the homes they make.
 
@@ -26,7 +25,6 @@ process's standard input closes (the worker that started it gone, however it wen
 
 import argparse
 import os
-import shlex
 import shutil
 import signal
 import subprocess
@@ -40,18 +38,10 @@ from galaxia_app.app import CLOCK_ENV
 
 from . import home as homes
 from .apps import installed
-from .platform import SERVER_ENV, STUB_ENV, server_env, supervised
+from .platform import INDEX_ENV, STUB_ENV, supervised
 
 STOP_WAIT = 30.0                # seconds the platform has to stop, its apps with it, before it is killed
 START_WAIT = 120.0              # and to listen (a loaded machine's start, a checkout's page built first)
-
-
-def server_command() -> list:
-    """How the platform is started (GALAXIA_TEST_SERVER, else this Python's `-P -m application_layer.server`: no
-    working directory on its path, its environment's PYTHONPATH finding this Galaxia, platform.py's `server_env`),
-    before the flags given here."""
-    said = os.environ.get(SERVER_ENV, "").strip()
-    return shlex.split(said) if said else [sys.executable, "-P", "-m", "application_layer.server"]
 
 
 def _interrupt(signum, frame):
@@ -112,10 +102,8 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
     tmp = tempfile.mkdtemp(prefix="galaxia-test-home-")
     os.environ["GALAXIA_APPS_PATH"] = os.pathsep.join(
         p for p in (installed(apps, os.path.join(tmp, "apps")), os.environ.get("GALAXIA_APPS_PATH", "")) if p)
-    from application_layer.installer.installing import INDEX_ENV
     os.environ.setdefault(INDEX_ENV, "")                         # no index: the first run installs nothing
-    from galaxia.agents.service import client as agent_client
-    supervisor = platform = None
+    supervisor = None
     where = home or os.path.join(tmp, "home")
     stopping = {}
     for name in ("SIGTERM", "SIGHUP"):                           # stopped as Ctrl-C stops it: the platform with it
@@ -140,28 +128,12 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         shift = 0.0 if as_is else time.time() - homes.NOW   # the platform's clock starts at NOW, as the page's is
         if shift:                                           # held, and its apps' processes' (galaxia_app's held_clock)
             os.environ[CLOCK_ENV] = repr(shift)
-        if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as `galaxia start` runs it
-            supervisor, url = _supervised(where, port, shift, address)
-            _ready(ready_file, url)
-            supervisor.wait()
-        else:
-            platform = subprocess.Popen(server_command() + ["--home", where, "--port", str(port), "--no-open",
-                                                             *(["--clock-behind", repr(shift)] if shift else []),
-                                                             "--watch-stdin", "--ready-file", address],
-                                         stdin=subprocess.PIPE, env=server_env())
-            _ready(ready_file, _address(address, lambda: None if platform.poll() is None
-                                        else f"the platform ended (exit {platform.returncode}) before it listened"))
-            platform.wait()
+        supervisor, url = _supervised(where, port, shift, address)      # as `galaxia start` runs it
+        _ready(ready_file, url)
+        supervisor.wait()
     except KeyboardInterrupt:
         pass
     finally:
-        if platform is not None and platform.poll() is None:
-            try:
-                platform.stdin.close()                 # it stops as a SIGTERM stops it
-                platform.wait(STOP_WAIT)
-            except (OSError, subprocess.TimeoutExpired):
-                platform.kill()
-                platform.wait()
         if supervisor is not None and supervisor.poll() is None:
             try:
                 supervisor.stdin.close()               # it ends everything it runs, then itself

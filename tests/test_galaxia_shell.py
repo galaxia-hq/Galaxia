@@ -21,7 +21,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.installer import finding  # noqa: E402
 from application_layer.testing import Platform, HomeBase, Panel, write_app  # noqa: E402
 from galaxia_app import system  # noqa: E402
 from galaxia_app.testing import EMPTY_HOME, FakeGalaxia  # noqa: E402
@@ -29,6 +28,16 @@ from galaxia_interface import capabilities as rules  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.errors import Refused  # noqa: E402
 from galaxia_interface.manifest import CAPABILITIES, parse  # noqa: E402
+
+SHIPPED = os.path.join(ROOT, "apps")    # the apps Galaxia ships, in a checkout
+
+
+def shipped_apps() -> list:
+    """The names of the apps Galaxia ships: each a folder of SHIPPED holding an app.toml."""
+    from galaxia_interface.manifest import load
+    return sorted(load(os.path.join(SHIPPED, n)).name for n in os.listdir(SHIPPED)
+                  if os.path.isfile(os.path.join(SHIPPED, n, "app.toml")))
+
 
 SHELL = ("home", "organize", "layout", "config", "manage_apps", "notifications")
 CALLS = [c for c in definition.SYSTEM.values() if c.capability in SHELL]
@@ -291,7 +300,7 @@ class PlatformTest(HomeBase):
     def test_apps_listed_each_actor_s_turn_and_what_was_seen(self):
         listed = self.value("apps.list", {"group": "g"})
         self.assertEqual([i["id"] for i in listed["instances"]], [self.inst.id])
-        self.assertEqual({a["name"]: a["first_party"] for a in listed["apps"] if a["name"] not in finding.shipped()},
+        self.assertEqual({a["name"]: a["first_party"] for a in listed["apps"] if a["name"] not in shipped_apps()},
                          {"side": True, "pane": True})  # (the page checks the system tier's of its own by it; Galaxia's
         #                                                 own, shipped, apart)
         self.assertEqual(set(listed) >= {"tasks", "now", "attached", "broken"}, True)

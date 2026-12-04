@@ -248,14 +248,12 @@ class TodayTest(Case):
         self.assertEqual([c for c, _ in self.fake.refused], ["events.insert"])
 
     def test_no_home_finds_it_until_phase_23_4(self):
-        from application_layer.installer import finding
+        """No app.toml (app.pending.toml until then): not among the apps Galaxia ships, each a folder of apps/ holding
+        one -- which a platform finds on every home."""
         self.assertFalse(os.path.exists(os.path.join(FOLDER, "app.toml")))
-        home = tempfile.mkdtemp(prefix="gx-ex-home-")
-        self.addCleanup(shutil.rmtree, home, True)
-        apps, broken = finding.find(home)
-        self.assertNotIn("executor", apps)
-        self.assertFalse([f for f in broken if "executor" in f])
-        self.assertNotIn("executor", finding.shipped())
+        shipped = os.path.join(ROOT, "apps")
+        self.assertNotIn("executor", [n for n in os.listdir(shipped)
+                                      if os.path.isfile(os.path.join(shipped, n, "app.toml"))])
 
 
 class SearchTest(Case):

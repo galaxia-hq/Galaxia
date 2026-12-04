@@ -1,21 +1,13 @@
-"""Apps installed for a test; and what Galaxia's own tests of its Python server, run in their process, drive its host
-with (`insert_here`) -- never the harness's Platform, a process of its own.
+"""Apps installed for a test.
 
     installed(folders, into)      a folder holding each app folder (a link to it, under its app's name): what
                                   GALAXIA_APPS_PATH names, so a platform finds those apps as installed
     write_app(root, name, toml, backend, panel)   an app's folder written: app.toml, its backend, a panel's page
-    insert_here(...)              what the host writes through `ag home insert`, run in this process on the test's home
-                                  (an AppHost's `write`: the platform runs ag as a command; a test needs none)
     until(test, seconds)          `test()` true within `seconds` (polled), as a test waits on another thread or process"""
 
-import gc
-import json
 import os
 import tempfile
-import threading
 import time
-import unittest.mock
-import warnings
 from typing import Callable, Iterable, Optional
 
 from galaxia_interface.manifest import load
@@ -52,35 +44,6 @@ def write_app(root: str, name: str, toml: str, backend: Optional[str] = None, pa
     return folder
 
 
-from galaxia.core.log.writes import plain_type as _plain_type  # noqa: E402 - an event type as plain data
-
-_INSERTING = threading.Lock()
-
-
-def insert_here(gatherer: str, properties: dict, events: list, types: list) -> None:
-    """What `ag home insert` does, run here: ag's own code, on the test's home, the types (the platform's EventTypeSpecs, app_events.py)
-    given as the JSON ag takes -- what it prints kept from its module's `print` alone. Never outside a temporary folder:
-    a host's write landing after a test put the home back (its tearDown run, the write still queued) would otherwise go
-    to the real home -- dropped instead."""
-    import galaxia.agents.context.home.__main__ as home_module
-    from galaxia.agents.context.store import paths
-    home = os.path.realpath(paths.HOME or "")
-    if not home.startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
-        return
-    said = []
-    with _INSERTING, unittest.mock.patch.object(home_module, "print", create=True,
-                                                new=lambda *a, **k: said.append(" ".join(map(str, a)))):
-        try:
-            code = home_module.main(["insert", gatherer, "--properties", json.dumps(properties), "--types",
-                                     json.dumps([_plain_type(t) for t in types]), "--events", json.dumps(events)])
-        finally:
-            with warnings.catch_warnings():               # the command's database, which it leaves to its process's
-                warnings.simplefilter("ignore", ResourceWarning)   # end: let go here, not in another test's middle
-                gc.collect()
-    if code:
-        raise RuntimeError("\n".join(said))
-
-
 def until(test: Callable[[], object], seconds: float = 10.0, every: float = 0.05) -> bool:
     """Whether `test()` comes true within `seconds`, asked every `every`."""
     end = time.time() + seconds
@@ -91,4 +54,4 @@ def until(test: Callable[[], object], seconds: float = 10.0, every: float = 0.05
     return bool(test())
 
 
-__all__ = ["installed", "write_app", "insert_here", "until"]
+__all__ = ["installed", "write_app", "until"]

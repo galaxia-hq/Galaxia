@@ -1,21 +1,23 @@
 """The two build steps pyproject.toml can't say.
 
-The platform's page and the panel kit it serves, built from frontend/ into application_layer/server/static/ and
-panel_kit/, and the shipped apps' panels and TypeScript backends (apps/<name>/panel/ into its dist/,
-apps/<name>/backend/ into its dist/backend.mjs: Chat's, Settings' and the Monitor's panels, Chat's backend)
-(build.mjs, at the repository's root, through application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install
-git+...`), so the wheel carries them. With no Node to build them, the wheel goes without them: the agent layer alone needs no Node.
+The platform (galaxia/platform/ into its dist/platform.mjs), the page and the panel kit it serves, built from frontend/
+into application_layer/server/static/ and panel_kit/, and the shipped apps' panels and TypeScript backends
+(apps/<name>/panel/ into its dist/, apps/<name>/backend/ into its dist/backend.mjs) -- `node build.mjs`, at the
+repository's root -- when a wheel is built from a checkout (`pip install .`, `pip install git+...`), so the wheel
+carries them. With no Node to build them, the wheel goes without them: the agent layer alone needs no Node.
 An editable install (`pip install -e .`) builds nothing: the platform builds them when it first starts. From an sdist
 (PyPI's) they come built, and nothing runs.
 
 The apps Galaxia ships (apps/, at the repository's root: no package), copied into the wheel's
 application_layer/installer/apps/ -- after the build above, so with their backends built; not what their packages
-install (node_modules) -- where the installer finds them once installed (finding.py's SHIPPED). An editable install
-copies nothing: the installer finds them in the checkout. An sdist carries apps/ (MANIFEST.in)."""
+install (node_modules) -- where the platform finds them once installed (its shared/build_paths.ts; the context sources'
+found.py), until step 15.12b moves them under galaxia/platform/. An editable install copies nothing: the platform finds
+them in the checkout. An sdist carries apps/ (MANIFEST.in)."""
 
-import importlib.util
 import os
 import shutil
+import subprocess
+import sys
 
 from setuptools import Command, setup
 from setuptools.command.build import build
@@ -25,17 +27,22 @@ from setuptools.errors import SetupError
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
-def _page_build():
-    """application_layer/server/page_build.py (the way to build.mjs), loaded by its path: nothing is installed yet."""
-    path = os.path.join(ROOT, "application_layer", "server", "page_build.py")
-    spec = importlib.util.spec_from_file_location("_ag_page_build", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+BUILD = os.path.join(ROOT, "build.mjs")
+NO_TOOLS = 2                    # build.mjs's exit where there is no Node new enough, or no pnpm
+
+
+def _build_mjs(*args):
+    """`node build.mjs <args>` -> (its exit code, what it said on stderr); (NO_TOOLS, why) where there is no Node."""
+    node = shutil.which("node")
+    if not node:
+        return NO_TOOLS, ("building the platform and its page from source needs Node 22.13 or newer (https://nodejs.org, "
+                          "or `brew install node`), and none is on PATH")
+    proc = subprocess.run([node, BUILD, *args], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return proc.returncode, proc.stdout.strip() if args == ("--check",) else proc.stderr
 
 
 class BuildPage(Command):
-    description = "build the platform's page (frontend/compositor/ into application_layer/server/static/), in a checkout"
+    description = "build the platform and its page (node build.mjs), in a checkout"
     user_options = []
 
     def initialize_options(self):
@@ -45,15 +52,18 @@ class BuildPage(Command):
         pass
 
     def run(self):
-        page = _page_build()
-        if self.editable_mode or not page.checkout() or not page.wrong():
+        checkout = os.path.isfile(os.path.join(ROOT, "pnpm-workspace.yaml")) and os.path.isfile(BUILD)
+        if self.editable_mode or not checkout:
             return
-        try:
-            page.build()
-        except page.NoTools as exc:
-            self.warn(f"the wheel goes without the platform's page: {exc}")
-        except page.BuildError as exc:
-            raise SetupError(str(exc)) from None
+        code, wrong = _build_mjs("--check")
+        if code == 0 and not wrong:
+            return                                   # built, and newer than its source
+        code, said = _build_mjs() if code != NO_TOOLS else (code, wrong)
+        if code == NO_TOOLS:
+            self.warn(f"the wheel goes without the platform and its page: {said.strip()}")
+        elif code:
+            sys.stderr.write(said)
+            raise SetupError(f"`node build.mjs` in {ROOT} failed (exit {code})")
 
     # what an editable install asks of each build step: this one makes files in the source, nothing to map
     def get_outputs(self):

@@ -1,8 +1,8 @@
 """Every harness is one plugin (DESIGN.md, "Step 20c": the harness, defined): its info and its parts, each part what
 the contract says (galaxia/agents/execution/harnesses/contract.py) -- present or not as its info says -- and its recordings,
 beside it (<harness>/tests/: its runs, its runs with Esc, the screens its terminal drew as it started), replayed: each
-run through the reducer and Chat's view, moment by moment, passing Chat's checks, and what an app's agents.state says
-of it the same as of the reducer's own state; each screen's menu read by its terminal. A new harness, or one of the
+run through the reducer and Chat's view, moment by moment, passing Chat's checks; each screen's menu read by its
+terminal. A new harness, or one of the
 user's own, gets these checks by being in the registry and having recordings."""
 
 import inspect
@@ -33,16 +33,6 @@ def members(protocol) -> set:
 
 def setUpModule():
     unittest.enterModuleContext(chat_replay.own_home())
-
-
-def said_before(state) -> dict:
-    """agents.state's answer but its name, as the platform made it of the agent layer's ActorState before AgentAPI's
-    protocol 7: the reducer's own status, ask and failing (the model's AgentState: what ActorState said, field for
-    field)."""
-    from galaxia.agents.model.plain import plain
-    status = state.status.value
-    return {"status": status, "turn_over": status not in ("running", "starting"), "asking": plain(state.asking),
-            "failing": plain(state.failing), "stopped": state.stopped}
 
 
 class ContractTest(unittest.TestCase):
@@ -129,30 +119,6 @@ class RecordingsTest(unittest.TestCase):
                 self.assertIn(run["channel"], states)                                   # (at its end: it has one)
                 sends = tuple(a["at"] for a in run["actions"] if a["what"] == "key Enter")
                 self.assertEqual(check(views, sends=sends), [])
-
-    def test_what_an_app_s_agents_state_says_is_what_the_reducer_s_state_says(self):
-        """agents.state's answer (the platform's apps/calls.py `state_of`), made of AgentAPI's AgentNow of the state alone
-        (the view's status.py `now_of_state`), at every moment of every run -- with Esc too -- is what it was made of
-        the reducer's state itself before AgentAPI's protocol 7 (`said_before`): its code, its turn, what it asks, its
-        calls failing, how its turn was cut off."""
-        from application_layer.server.apps import calls
-        from galaxia.agents.knowledge.state import follow
-        from galaxia.agents.knowledge.state import status
-        import json
-        runs = {**chat_replay.recordings("chat_runs"), **chat_replay.recordings("esc_runs")}
-        for name, path in sorted(runs.items()):
-            with self.subTest(name):
-                with open(path) as fh:
-                    run = json.load(fh)
-                seen = 0
-                for m in chat_replay.moments(run):
-                    state = follow.replayed(m.conn, [run["channel"]], registry.info).get(run["channel"])
-                    if state is None:
-                        continue
-                    now = status.now_of_state(run["channel"], state, state.memory.now, "g", lambda: m.conn)
-                    self.assertEqual(calls.state_of(now), said_before(state), m.at)
-                    seen += 1
-                self.assertTrue(seen)
 
     def test_each_screen_a_terminal_drew_as_it_started_reads_as_a_menu(self):
         for name, path in sorted(chat_replay.recordings("menus", ".txt").items()):

@@ -5,24 +5,7 @@
 #
 #   id        py:<module>[.<Class>.<test>]  ctx:<module>[...]  pw:<spec file from the repository's root>
 #   title     (pw) the test's title; none: every test of the file
-#   platform  (py) any (default), python or ts: quarantined on that platform's job alone
 #   reason, added
-
-[[test]]
-id = "py:test_galaxia_supervised.PlatformChoiceTest.test_restart_switches_the_platform_and_back_its_agents_going_on"
-reason = "about 1 run in 20: the switch to the TypeScript platform and back, its agent's terminal stream read late"
-added = 2026-12-03
-
-[[test]]
-id = "py:test_platform_conformance.ConformanceTest.test_agents"
-platform = "python"
-reason = "failed once on the Python job's run of the conformance suite (the Python server): not seen again"
-added = 2026-12-03
-
-[[test]]
-id = "py:test_platform.CommandTest.test_out_writes_the_page_and_a_bad_argument_is_refused"
-reason = "fails on CI only (the Python server's own --out): passes locally"
-added = 2026-12-03
 
 [[test]]
 id = "pw:frontend/compositor/e2e/groups-app.spec.ts"

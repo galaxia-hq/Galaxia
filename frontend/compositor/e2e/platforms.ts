@@ -11,9 +11,8 @@
 //              (tests/first_party_apps/): platform-*.spec
 //   fresh      a home as a first run finds it: no group, no actor, no model set: fresh-*.spec
 //
-// The server under test: the TypeScript platform (galaxia/platform/dist/platform.mjs, on this Node) -- the one
-// `galaxia start` runs since step 15.11 -- unless GALAXIA_E2E_PLATFORM=python (scripts/e2e.mjs --platform python):
-// the Python one; or, GALAXIA_E2E_PLATFORM unset, the command GALAXIA_TEST_SERVER names (CI's TypeScript leg).
+// The server under test: the platform (galaxia/platform/dist/platform.mjs, on this Node), the one `galaxia start` runs
+// -- or the command GALAXIA_TEST_SERVER names.
 // Each platform's output goes to <the project's output folder>/platform-w<worker>.log.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -47,16 +46,9 @@ const NOT_PASSED = [
 /** Shell words for a path (GALAXIA_TEST_SERVER is split as a shell splits it). */
 const quoted = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 
-/** Which platform the tests run on: "ts" or "python" -- and, for "ts", the command that starts it. */
-export function chosenPlatform(): { name: "ts" | "python" | "command"; command: string } {
-  const said = process.env.GALAXIA_E2E_PLATFORM;
-  const ts = `${quoted(process.execPath)} ${quoted(TS_PLATFORM)}`;
-  if (said === "python") return { name: "python", command: "" };
-  if (said === "ts") return { name: "ts", command: ts };
-  if (said) throw new Error(`GALAXIA_E2E_PLATFORM=${said}: "ts" or "python"`);
-  const given = process.env.GALAXIA_TEST_SERVER;
-  if (given === undefined) return { name: "ts", command: ts };
-  return given.trim() ? { name: "command", command: given } : { name: "python", command: "" };
+/** The command that starts the platform under test (module doc), as shell words. */
+export function platformCommand(): string {
+  return process.env.GALAXIA_TEST_SERVER?.trim() || `${quoted(process.execPath)} ${quoted(TS_PLATFORM)}`;
 }
 
 /** How a home of `kind` is served: serve.py's arguments (or web_home.py's) and what its environment adds. */
@@ -87,9 +79,7 @@ export async function startPlatform(kind: HomeKind, log: string): Promise<Platfo
   const { args, env: added } = served(kind);
   const env: Record<string, string | undefined> = { ...process.env };
   for (const name of NOT_PASSED) delete env[name];
-  const server = chosenPlatform();
-  if (server.command) env.GALAXIA_TEST_SERVER = server.command;
-  else delete env.GALAXIA_TEST_SERVER;
+  env.GALAXIA_TEST_SERVER = platformCommand();
   Object.assign(env, { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" }, added);
   fs.mkdirSync(path.dirname(log), { recursive: true });
   const out = fs.openSync(log, "w");

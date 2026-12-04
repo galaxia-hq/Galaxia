@@ -1,6 +1,6 @@
-"""Sessions started from the platform (galaxia/agents/execution/runtime/sessions.py): its table, the agent it runs
-for each through ag -- here a fake ag that answers each message with a result line -- and the
-server's endpoints for them. No real agent runs."""
+"""Sessions started from the platform (galaxia/agents/execution/runtime/sessions.py): its table, and the agent it runs
+for each through ag -- here a fake ag that answers each message with a result line. No real agent runs. (The
+platform's own routes and calls for them: its TypeScript tests, and the black-box ones on the harness.)"""
 import base64
 import json
 import os
@@ -13,27 +13,14 @@ import threading
 import time
 import unittest
 import unittest.mock
-import urllib.error
 from datetime import datetime, timezone
-import urllib.parse
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents import db as store  # noqa: E402
 from galaxia.agents.execution.runtime import agents as agents_table  # noqa: E402
 from galaxia.agents.knowledge.agents.home_reads import HolderRead  # noqa: E402
-from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
-from application_layer.server import app_notices  # noqa: E402
-from application_layer.testing.system import System  # noqa: E402
-import page_calls  # noqa: E402
-from application_layer.server import store as application_store  # noqa: E402
-from application_layer.server.apps import organize  # noqa: E402
-from application_layer.server.views import home as views_home  # noqa: E402
-from galaxia.agents.service.handlers.testing import parts as agent_parts  # noqa: E402
-from application_layer.server.folders import in_groups as folders  # noqa: E402
 from galaxia.agents.model import status as status_words
-from galaxia.agents.knowledge.agents import agents as view_agents
 from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.organization import scopes  # noqa: E402
@@ -41,16 +28,12 @@ from galaxia.agents.service import guide  # noqa: E402
 from galaxia.agents.execution.runtime import actions, runner, sessions  # noqa: E402
 from galaxia.agents.execution.runtime.drivers import terminal  # noqa: E402
 from galaxia.agents.knowledge.state import step as reducer  # noqa: E402
-from galaxia.agents.knowledge.feed import Hub  # noqa: E402
-from galaxia.agents.model.errors import Invalid, Refused  # noqa: E402
-from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.model.ports import Contributions, ToolServer  # noqa: E402
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.execution.harnesses.base import Box  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
 from galaxia.agents.model.agent import Agent, Listed  # noqa: E402
-import socket_mode  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; answers each
 # after $FAKE_AG_DELAY seconds with a result line; exits when its stdin closes. `new G` makes G's
@@ -100,11 +83,6 @@ FAKE_AG = textwrap.dedent("""
 def stored():
     """The agents the store keeps, each as AgentAPI's `session` says it (the wire's: `session_of`)."""
     return [session_of(x) for x in sessions.stored()]
-
-
-def snapshot_home() -> dict:
-    """The home a snapshot carries (`galaxia --out`: views/home.py's `snapshot`)."""
-    return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))["home"]
 
 
 class SessionsBase(unittest.TestCase):
@@ -1196,8 +1174,8 @@ class KeptTest(SessionsBase):
 
 
 class RestTest(SessionsBase):
-    """An actor saved for later whose process is left unused is put away (saved.py's `Rest`): its process
-    ended as the platform's own end ends it -- kept, shown Idle -- and resumed by its next message."""
+    """An actor put away (the platform's `Rest` asks it of one saved for later whose process is left unused): its
+    process ended as the platform's own end ends it -- kept, shown Idle -- and resumed by its next message."""
 
     def idle_agent(self):
         sid = self.s.create("g", self.work, harness="claude").id
@@ -1264,58 +1242,6 @@ class RestTest(SessionsBase):
             t.hang_up()
         self.s.send(term, "after")
         self.until(lambda: {"message": "after"} in self.logged())   # not pasted into the terminal going away
-
-    def test_which_saved_actors_are_due(self):
-        now = 100.0 + saved.REST_SECONDS
-
-        def due(saved_as=("g", "c"), shown=(), at=now, **change):
-            agent = {"channel": "c", "status": status_words.IDLE, "last": 100.0}
-            s = {"session_id": "c", "pid": 42, "status": "terminal", "queued": [], "typed": None, "since": 50.0}
-            for k, v in change.items():
-                (agent if k in agent else s)[k] = v
-            agent["session"] = s
-            home = {"saved": {saved_as[0]: {saved_as[1]: "2026-10-25T00:00:00+00:00"}} if saved_as else {},
-                    "gatherers": [{"name": "g", "agents": [agent]}]}
-            return saved.resting(home, set(shown), at)
-
-        self.assertEqual(due(), ["c"])
-        self.assertEqual(due(at=now - 1), [])                          # used under REST_SECONDS ago
-        self.assertEqual(due(saved_as=None), [])
-        self.assertEqual(due(saved_as=("other", "c")), [])
-        for status in (status_words.RUNNING, status_words.BACKGROUND, status_words.ASKING, status_words.ERROR, status_words.CLOSED):
-            self.assertEqual(due(status=status), [], status)
-        self.assertEqual(due(**{"status": status_words.IDLE}), ["c"])
-        self.assertEqual(due(pid=None), [])                            # no process of the platform's
-        self.assertEqual(due(queued=["hi"]), [])
-        self.assertEqual(due(shown={"c"}), [])                         # open in a page
-        self.assertEqual(due(typed=now - 10), [])
-        self.assertEqual(due(since=now - 10), [])
-        self.assertEqual(due(last=now - 10), [])
-        renamed = {"saved": {"g": {"first": "x"}}, "gatherers": [{"name": "g", "agents": [
-            {"channel": "thread", "status": status_words.IDLE, "last": 100.0,
-             "session": {"session_id": "thread", "started_as": "first", "pid": 42, "status": "terminal", "since": 50.0}}]}]}
-        self.assertEqual(saved.resting(renamed, set(), now), ["thread"])  # a codex session saved as it started
-
-    def test_the_check_puts_away_saved_actors_left_unused(self):
-        kept, other = self.idle_agent(), self.idle_agent()
-        saved.choose("g", kept, True)
-        shown = set()
-        rest = saved.Rest(LocalAgentAPI(AgentParts(sessions=self.s, hub=Hub())), lambda: shown)
-        try:
-            self.assertEqual(rest.check(), [])                       # just used
-            later = time.time() + saved.REST_SECONDS + 1
-            shown.add(("g", kept))
-            self.assertEqual(rest.check(later), [])                  # open in a page
-            shown.clear()
-            self.assertEqual(rest.check(later), [kept])
-            self.until(lambda: self.session(kept)["status"] == "stopped")
-            self.assertIsNotNone(self.session(other)["pid"])         # not saved: left alone
-            a = next(x for g in view_home.home(self.s.list())["gatherers"] for x in g["agents"] if x["channel"] == kept)
-            self.assertEqual(a["status"], status_words.IDLE)
-            self.assertEqual(rest.check(later), [])                  # no process left to put away
-        finally:
-            rest.close()
-
 
 def listed(last, over, row, said_at=None, alive=None, since=None, now=1000.0):
     """The agent `c` as the home lists it (status.py's `with_state`, from the reducer's state): its turn `over` or at
@@ -1408,53 +1334,9 @@ class EndedTest(SessionsBase):
         self.assertEqual(ended, {"never": 0, "kept": 0, "open": 0})
 
 
-#: the application's tables with a row per actor by its channel, which a discard clears (its store.py's `discard_actor`,
-#: told by the agent layer: `agent_discarded`)
-ACTOR_TABLES = ("saved", "seen", "avatars", "tasked")
-
-
 class DiscardTest(SessionsBase):
-    """A session that never started, discarded: nothing of it kept -- the agent layer's rows, and the application's,
-    which it is told of (as the agent layer is built with the application's side: side.py)."""
-
-    def setUp(self):
-        super().setUp()
-        self.s.on_discarded = application_side.ApplicationSide().agent_discarded
-
-    def actor_rows(self):
-        conn = sqlite3.connect(application_store.path())
-        try:
-            return {t: sorted(conn.execute(f"SELECT group_name, channel FROM {t}").fetchall()) for t in ACTOR_TABLES}
-        finally:
-            conn.close()
-
-    def test_made_and_never_started_it_is_forgotten_with_every_row_kept_of_it(self):
-        sid = self.s.create("g", self.work, harness="claude").id
-        other = self.s.create("g", self.work, harness="claude").id
-        for c in (sid, other):
-            saved.choose("g", c, True)
-            seen.look([["g", c, 1.0]])
-        tasks.add("g", other, [sid, "app:notes"])                       # one task of three
-        conn = sqlite3.connect(application_store.path())
-        conn.execute(avatars.SCHEMA)
-        conn.executemany("INSERT INTO avatars VALUES ('g', ?, 'animals/fox', 'now', NULL)", [(sid,), (other,)])
-        conn.commit()
-        conn.close()
-        self.s.discard(sid)
-        self.assertEqual([x.agent.id for x in self.s.list()], [other])
-        rows = self.actor_rows()
-        self.assertEqual(rows.pop("tasked"), sorted([("g", other), ("g", "app:notes")]))   # the task, two left
-        self.assertEqual(rows, {t: [("g", other)] for t in ACTOR_TABLES if t != "tasked"})
-        with self.assertRaises(sessions.SessionError):                      # gone
-            self.s.discard(sid)
-
-    def test_forgotten_out_of_a_task_of_two_the_task_goes(self):
-        # a task is two items or more: its other one is on its own again, as when taken out
-        sid = self.s.create("g", self.work, harness="claude").id
-        other = self.s.create("g", self.work, harness="claude").id
-        tasks.add("g", other, [sid])
-        self.s.discard(sid)
-        self.assertEqual(tasks.of("g"), {"tasks": [], "tasked": {}})
+    """A session that never started, discarded: nothing of it kept -- the agent layer's rows. (The application's, which
+    it is told of: the platform's tests.)"""
 
     def test_no_table_of_the_others_yet_is_nothing_to_forget(self):
         sid = self.s.create("g", self.work, harness="claude").id
@@ -1555,371 +1437,6 @@ class AvailableTest(SessionsBase):
         self.assertEqual(sessions.available(env), [])
         self.config("[cli\n")
         self.assertEqual(sessions.available(env), [])
-
-
-class EndpointTest(SessionsBase):
-    def setUp(self):
-        super().setUp()
-        self.httpd = server.serve("127.0.0.1", 0)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
-
-    def tearDown(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()                 # its agents end before the home is removed
-        super().tearDown()
-
-    def page(self, call, args):
-        """(status, answer) of the system tier's `call`, asked on the page's own connection: its value, or a refusal's
-        status and {error} -- as a route of the page's answered until step 15.0."""
-        with System(self.httpd.server_port) as page:
-            code, got = page.ask(call, args)
-        return (code, got) if code == 200 else (code, {"error": got["error"]})
-
-    def post(self, path, body, headers=None):
-        if path in page_calls.PANE and not headers:   # an agent's pane's: the system tier's since step 15.0
-            return page_calls.ask(self.httpd.server_port, path, body)
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", **(headers or {})})
-        try:
-            with urllib.request.urlopen(req, timeout=10) as r:
-                return r.status, json.load(r)
-        except urllib.error.HTTPError as exc:
-            return exc.code, json.load(exc)
-
-    def test_a_session_made_and_messaged_from_the_page(self):
-        code, made = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})
-        self.assertEqual((code, made["gatherer"], made["permission_mode"]), (200, "g", "auto"))
-        code, sent = self.post("/api/send", {"session_id": made["session_id"], "text": "hello"})
-        self.assertEqual(code, 200)
-        self.until(lambda: page_calls.session(self.httpd.server_port, made["session_id"])["turns"] == 1)
-        home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
-        self.assertEqual(home["gatherers"][0]["agents"][0]["session"]["session_id"], made["session_id"])
-        self.assertIn("auto", home["permission_modes"])
-
-    def test_groups_are_read_and_changed_by_name_through_the_api(self):
-        code, got = self.post("/api/groups/manage", {"op": "list"})                  # `galaxia groups`
-        self.assertEqual((code, got["said"][0], got["done"]), (200, "Groups: each shares context within itself only.", False))
-        for body in ({"gatherer": "g", "to": "h", "do": "place"}, {"gatherer": "g", "folder": 1, "do": "own"},
-                     {"gatherer": "g", "do": "above"}):                             # a database per gatherer: refused
-            with self.subTest(body), self.assertRaises((ValueError, Invalid, Refused)):  # (groups.*'s calls')
-                organize.group_change(self.httpd.agent_api, body)
-        code, got = self.post("/api/groups/manage", {"op": "nope"})
-        self.assertEqual((code, got["error"]), (400, "no command 'nope': one of list, show, folder, actor, merge, rename"))
-
-    @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
-    @socket_mode.in_process("an agent's terminal output (Sessions.output), read")
-    def test_a_message_opens_its_terminal_at_the_size_and_screen_the_page_sends(self):
-        self.chat(None)
-        sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        code, sent = self.post("/api/send", {"session_id": sid, "text": "hello", "cols": 88, "rows": 22, "fullscreen": True})
-        self.assertEqual((code, sent["terminal"], sent["fullscreen"]), (200, True, True))
-        started = agent_parts(self.httpd.agent_api).sessions
-        self.until(lambda: b"fake terminal 88x22" in (started.output(sid, -1) or (b"",))[0])
-        self.assertEqual([x["argv"] for x in self.logged() if "argv" in x][0][-2:], ["--", "hello"])
-
-    @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
-    @socket_mode.in_process("an agent's terminal (its runner's), read")
-    def test_a_message_its_terminal_cannot_take_says_why_and_where(self):
-        self.chat(None)
-        sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        self.post("/api/terminal", {"session_id": sid, "cols": 80, "rows": 24})
-        t = self.until(lambda: self.term(sid, agent_parts(self.httpd.agent_api).sessions))
-        self.until(lambda: t.box() == Box.EMPTY)
-        with t.screen_lock:
-            t.screen.feed(b"\x1b[?25l")                  # a dialog has the keys
-        code, got = self.post("/api/send", {"session_id": sid, "text": "hello"})
-        self.assertEqual((code, got["kind"]), (409, "busy"))                # (its box: Box.AWAY, a dialog's)
-        self.assertIn("dialog", got["error"])
-
-    @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
-    def test_a_terminal_opened_typed_into_and_streamed_from_the_page(self):
-        sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        page = System(self.httpd.server_port)          # the Terminal view's calls, on the page's own connection
-        self.addCleanup(page.close)
-        stream = page.call("agents.terminal", {"channel": sid, "cols": 80, "rows": 24, "open": True})["stream"]
-        opened = page_calls.session(self.httpd.server_port, sid)
-        self.assertEqual((opened["terminal"], opened["status"]), (True, "terminal"))
-        seen = b""
-
-        def until_seen(what):
-            nonlocal seen
-            while what not in seen:
-                got = page.item(stream)
-                seen += bytes(got.get("data") or b"")
-        until_seen(b"fake terminal 80x24")                 # it is up: what is typed now reaches it
-        self.assertEqual(self.post("/api/terminal/input", {"session_id": sid, "data": "hi"}), (200, {}))
-        until_seen(b"[got hi]")
-        self.assertEqual(self.post("/api/terminal/resize", {"session_id": sid, "cols": 100, "rows": 30}), (200, {}))
-        until_seen(b"[resized 100x30]")
-        self.post("/api/stop", {"session_id": sid})
-        while "exit" not in page.item(stream):
-            pass
-        self.assertNotEqual(self.post("/api/terminal/input", {"session_id": sid, "data": "x"})[0], 200)
-        none = page.call("agents.terminal", {"channel": sid, "cols": 80, "rows": 24})["stream"]
-        self.assertEqual(page.item(none), {"exit": None, "none": True})
-
-    def test_a_gatherer_made_from_the_page(self):
-        from galaxia.agents.context.building import TEMPLATE
-        self.catalog = TEMPLATE + "\n"                     # ag's settings' catalog, as config.toml always has it
-        self.chat("headless")
-        with System(self.httpd.server_port) as page:   # the list's "New group" (groups.create)
-            self.assertEqual(page.value("groups.create", {"name": "fresh"})["made"], {"group": "fresh", "title": "fresh"})
-            self.assertEqual(page.value("groups.create", {"name": "fresh"})["made"]["group"], "fresh_2")
-        home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
-        self.assertIn("fresh", [g["name"] for g in home["gatherers"]])
-
-    def test_a_gatherer_hidden_stays_hidden_for_every_platform_on_the_home(self):
-        self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["hiding"], {})
-        self.assertEqual(self.page("groups.hide", {"group": "old", "choice": "hidden"}), (200, {"old": "hidden"}))
-        self.assertEqual(self.page("groups.hide", {"group": "quiet", "choice": "shown"}),
-                         (200, {"old": "hidden", "quiet": "shown"}))
-        other = server.serve("127.0.0.1", 0)         # another platform: a new port, its own page origin
-        threading.Thread(target=other.serve_forever, daemon=True).start()
-        try:
-            home = json.load(urllib.request.urlopen(f"http://127.0.0.1:{other.server_port}/api/home", timeout=10))
-            self.assertEqual(home["hiding"], {"old": "hidden", "quiet": "shown"})
-        finally:
-            other.shutdown()
-            other.server_close()
-        self.assertEqual(self.page("groups.hide", {"group": "old", "choice": ""}), (200, {"quiet": "shown"}))
-        self.assertEqual(snapshot_home()["hiding"], {"quiet": "shown"})    # snapshots carry it too
-        self.assertEqual(self.page("groups.hide", {"group": "old", "choice": "gone"})[0], 400)
-        self.assertEqual(self.page("groups.hide", {"group": "", "choice": "hidden"})[0], 400)
-        with self.assertRaises(ConnectionError):          # a page elsewhere: its connection refused as it opens
-            System(self.httpd.server_port, origin="https://evil.example")
-        self.assertEqual(hiding.stored(), {"quiet": "shown"})
-
-    def test_a_gatherer_named_by_the_reader_keeps_its_own_name_underneath(self):
-        self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["titles"], {})
-        self.assertEqual(self.page("groups.title", {"group": "ag-mod", "title": "  Ag   work\n"}), (200, {"ag-mod": "Ag work"}))
-        self.assertEqual(self.page("groups.title", {"group": "other", "title": "other"}), (200, {"ag-mod": "Ag work"}))  # its own: none
-        self.assertEqual(snapshot_home()["titles"], {"ag-mod": "Ag work"})
-        self.assertEqual(self.page("groups.title", {"group": "ag-mod", "title": ""}), (200, {}))
-        self.assertEqual(self.page("groups.title", {"group": "", "title": "x"})[0], 400)
-        self.assertEqual(titles.stored(), {})
-
-    def test_an_actor_saved_for_later_stays_saved_for_every_platform_on_the_home(self):
-        self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["saved"], {})
-        code, kept = self.post("/api/saved", {"gatherer": "g", "channel": "c1", "saved": True})
-        self.assertEqual((code, list(kept)), (200, ["g"]))
-        first = kept["g"]["c1"]
-        code, kept = self.post("/api/saved", {"gatherer": "g", "channel": "c2", "saved": True})
-        self.assertEqual(sorted(kept["g"]), ["c1", "c2"])
-        code, kept = self.post("/api/saved", {"gatherer": "g", "channel": "c1", "saved": True})
-        self.assertEqual(kept["g"]["c1"], first)                 # saved again: kept from when it was first
-        other = server.serve("127.0.0.1", 0)         # another platform: a new port, its own page origin
-        threading.Thread(target=other.serve_forever, daemon=True).start()
-        try:
-            home = json.load(urllib.request.urlopen(f"http://127.0.0.1:{other.server_port}/api/home", timeout=10))
-            self.assertEqual(sorted(home["saved"]["g"]), ["c1", "c2"])
-        finally:
-            other.shutdown()
-            other.server_close()
-        code, kept = self.post("/api/saved", {"gatherer": "g", "channel": "c1", "saved": False})
-        self.assertEqual((code, sorted(kept["g"])), (200, ["c2"]))
-        self.assertEqual(sorted(snapshot_home()["saved"]["g"]), ["c2"])    # snapshots carry it too
-        self.assertEqual(self.post("/api/saved", {"gatherer": "g", "channel": "", "saved": True})[0], 400)
-        self.assertEqual(self.post("/api/saved", {"gatherer": "", "channel": "c", "saved": True})[0], 400)
-        self.assertEqual(self.post("/api/saved", {"gatherer": "g", "channel": "c3", "saved": True}, {"Origin": "https://evil.example"})[0], 403)
-        self.post("/api/saved", {"gatherer": "g", "channel": "c2", "saved": False})
-
-    def test_actors_and_apps_are_kept_together_as_tasks(self):
-        ask = lambda body: self.post("/api/tasks", body)         # noqa: E731
-        self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["tasks"], {})
-        code, got = ask({"gatherer": "g", "do": "add", "to": "c1", "channels": ["c2"], "name": "Book the trip"})
-        tid = got["task"]
-        self.assertEqual((code, got["tasks"], got["attached"]),
-                         (200, {"g": {"tasks": [{"id": tid, "name": "Book the trip"}], "tasked": {"c1": tid, "c2": tid}}}, {}))
-        self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["tasks"], got["tasks"])
-        self.assertEqual(ask({"gatherer": "g", "do": "rename", "id": tid, "to": "Trip"})[1]["tasks"]["g"]["tasks"][0]["name"], "Trip")
-        self.assertEqual(ask({"gatherer": "g", "do": "add", "to": "c1", "channels": "c3"}), (400, {"error": "which actors or apps? `items`, a list"}))
-        code, got = ask({"gatherer": "g", "do": "add", "to": "c1", "items": ["app:b1"]})    # an app: an item as an actor is
-        self.assertEqual((code, got["tasks"]["g"]["tasked"]), (200, {"c1": tid, "c2": tid, "app:b1": tid}))
-        self.assertEqual(ask({"gatherer": "g", "do": "out", "items": ["app:b1"]})[0], 200)
-        self.assertEqual(ask({"gatherer": "g", "do": "join"})[0], 400)
-        self.assertEqual(self.post("/api/tasks", {"gatherer": "g", "do": "out", "channels": ["c1"]}, {"Origin": "https://evil.example"})[0], 403)
-        code, got = ask({"gatherer": "g", "do": "out", "channels": ["c1"]})
-        self.assertEqual((code, got["tasks"], type(got["now"])), (200, {}, float))                       # one left: none
-
-    def test_actors_are_kept_in_folders_in_folders(self):
-        ask = lambda body: self.post("/api/folders", body)       # noqa: E731
-        self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["folders"], {})
-        code, got = ask({"gatherer": "g", "do": "new", "name": "  Paper   revisions "})
-        paper = got["made"]
-        self.assertEqual((code, got["folders"]), (200, {"g": {"folders": [{"id": paper, "parent": None, "name": "Paper revisions", "closed": None}], "filed": {}}}))
-        figures = ask({"gatherer": "g", "do": "new", "name": "Figures", "parent": paper})[1]["made"]
-        self.assertEqual(ask({"gatherer": "g", "do": "new", "name": "paper REVISIONS"}), (400, {"error": 'a folder named "Paper revisions" is already there'}))
-        self.assertEqual(ask({"gatherer": "g", "do": "new", "name": "Figures"})[0], 200)       # beside another's: its own
-        self.assertIn("can't contain", ask({"gatherer": "g", "do": "new", "name": "a/b"})[1]["error"])
-        code, got = ask({"gatherer": "g", "do": "file", "channels": ["c1", "c2"], "folder": figures})
-        self.assertEqual((code, got["folders"]["g"]["filed"]), (200, {"c1": figures, "c2": figures}))
-        code, got = ask({"gatherer": "g", "do": "file", "channels": ["c2"]})                     # at the top again
-        self.assertEqual(got["folders"]["g"]["filed"], {"c1": figures})
-        self.post("/api/saved", {"gatherer": "g", "channel": "c1", "saved": True})
-        self.post("/api/saved", {"gatherer": "g", "channel": "c1", "saved": False})
-        self.assertEqual(folders.of("g")["filed"], {"c1": figures})                              # unsaved: where it was
-        self.assertEqual(ask({"gatherer": "g", "do": "move", "id": figures})[0], 400)          # a "Figures" at the top
-        code, got = ask({"gatherer": "g", "do": "rename", "id": figures, "to": "Plots"})
-        self.assertEqual(folders.path(got["folders"]["g"], figures), "Paper revisions/Plots")
-        self.assertEqual(ask({"gatherer": "g", "do": "move", "id": paper, "parent": figures}),
-                         (400, {"error": '"Paper revisions" can\'t go in itself or in one of its own folders'}))
-        code, got = ask({"gatherer": "g", "do": "move", "id": figures})                          # now it can
-        self.assertEqual(folders.path(got["folders"]["g"], figures), "Plots")
-        ask({"gatherer": "g", "do": "move", "id": figures, "parent": paper})
-        code, got = ask({"gatherer": "g", "do": "delete", "id": paper})                          # what was in it: up a level
-        tree = got["folders"]["g"]
-        self.assertEqual(([f["name"] for f in tree["folders"]], tree["filed"]), (["Figures", "Plots"], {"c1": figures}))
-        self.assertEqual(views_home.assembled(view_home.home([]), app_notices.Kept())["folders"], got["folders"])       # snapshots carry them too
-        self.assertEqual(ask({"gatherer": "h", "do": "file", "channels": ["x"], "folder": figures}),
-                         (400, {"error": f"no folder {figures} in h"}))                           # another gatherer's: none
-        self.assertEqual(ask({"gatherer": "g", "do": "delete", "id": 9999})[0], 400)
-        self.assertEqual(ask({"gatherer": "g", "do": "file", "channels": "c1"})[0], 400)
-        self.assertEqual(ask({"gatherer": "g", "do": "frob"})[0], 400)
-        self.assertEqual(ask({"gatherer": "", "do": "new", "name": "x"})[0], 400)
-        self.assertEqual(self.post("/api/folders", {"gatherer": "g", "do": "new", "name": "y"}, {"Origin": "https://evil.example"})[0], 403)
-
-    def test_gatherers_are_kept_in_folders_of_their_own(self):
-        ask = lambda body: self.post("/api/gatherer-folders", body)    # noqa: E731
-        home = lambda: json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))   # noqa: E731
-        self.assertEqual(home()["gatherer_folders"], {"folders": [], "filed": {}})
-        code, got = ask({"do": "new", "name": " Work "})
-        work = got["made"]
-        self.assertEqual((code, got["gatherer_folders"]), (200, {"folders": [{"id": work, "parent": None, "name": "Work"}], "filed": {}}))
-        old = ask({"do": "new", "name": "Old", "parent": work})[1]["made"]
-        self.assertEqual(ask({"do": "new", "name": "work"}), (400, {"error": 'a folder named "Work" is already there'}))
-        code, got = ask({"do": "file", "gatherers": ["g", "h"], "folder": old})
-        self.assertEqual((code, got["gatherer_folders"]["filed"]), (200, {"g": old, "h": old}))
-        self.assertEqual(ask({"do": "file", "gatherers": ["h"]})[1]["gatherer_folders"]["filed"], {"g": old})   # at the top again
-        self.assertEqual(ask({"do": "rename", "id": old, "to": "Earlier"})[0], 200)
-        self.assertEqual(ask({"do": "move", "id": work, "parent": old}),
-                         (400, {"error": '"Work" can\'t go in itself or in one of its own folders'}))
-        ask({"do": "move", "id": old})                                             # at the top
-        code, got = ask({"do": "delete", "id": old})                               # its gatherer: at the top
-        self.assertEqual((code, got["gatherer_folders"]), (200, {"folders": [{"id": work, "parent": None, "name": "Work"}], "filed": {}}))
-        self.assertEqual(views_home.assembled(view_home.home([]), app_notices.Kept())["gatherer_folders"], got["gatherer_folders"])   # snapshots too
-        self.assertEqual(home()["folders"], {})                                    # a gatherer's own folders: none made
-        self.assertEqual(ask({"do": "file", "gatherers": "g"})[0], 400)
-        self.assertEqual(ask({"do": "delete", "id": 9999})[0], 400)
-        self.assertEqual(ask({"do": "frob"})[0], 400)
-        self.assertEqual(self.post("/api/gatherer-folders", {"do": "new", "name": "y"}, {"Origin": "https://evil.example"})[0], 403)
-
-    def test_a_folder_closed_closes_what_is_in_it_and_goes_with_the_closed_ones_till_reopened(self):
-        ask = lambda body: self.post("/api/folders", body)       # noqa: E731
-        paper = ask({"gatherer": "g", "do": "new", "name": "Paper"})[1]["made"]
-        plots = ask({"gatherer": "g", "do": "new", "name": "Plots", "parent": paper})[1]["made"]
-        never = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]   # made, never started
-        ask({"gatherer": "g", "do": "file", "channels": [never, "gone"], "folder": paper})
-        for c in (never, "gone", "elsewhere"):
-            self.post("/api/saved", {"gatherer": "g", "channel": c, "saved": True})
-        code, got = ask({"gatherer": "g", "do": "close", "id": paper})
-        self.assertEqual((code, got["left"], sorted(got["saved"]["g"])), (200, [], ["elsewhere"]))   # its bookmarks off
-        tree = got["folders"]["g"]
-        self.assertTrue(all(f["closed"] for f in tree["folders"]))                              # it and the one in it
-        home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
-        self.assertEqual([a["channel"] for g in home["gatherers"] for a in g["agents"]], [])       # discarded, as its x does
-        code, got = ask({"gatherer": "g", "do": "reopen", "id": paper})
-        self.assertEqual((code, [f["closed"] for f in got["folders"]["g"]["folders"]]), (200, [None, None]))
-        ask({"gatherer": "g", "do": "close", "id": paper})
-        code, got = ask({"gatherer": "g", "do": "file", "channels": ["new"], "folder": plots})   # put in: open again
-        self.assertEqual([f["closed"] for f in got["folders"]["g"]["folders"]], [None, None])
-        self.assertEqual(ask({"gatherer": "g", "do": "close", "id": 9999})[0], 400)
-        self.assertEqual(ask({"gatherer": "g", "do": "reopen", "id": "x"})[0], 400)
-        self.assertEqual(self.post("/api/folders", {"gatherer": "g", "do": "close", "id": paper}, {"Origin": "https://evil.example"})[0], 403)
-
-    def test_a_session_that_never_started_closed_from_the_list_is_listed_no_more(self):
-        sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        self.post("/api/saved", {"gatherer": "g", "channel": sid, "saved": True})
-        home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
-        self.assertEqual([a["channel"] for g in home["gatherers"] for a in g["agents"]], [sid])
-        self.assertEqual(self.post("/api/discard", {"session_id": sid}, {"Origin": "https://evil.example"})[0], 403)
-        self.assertEqual(self.post("/api/discard", {"session_id": sid}), (200, {}))
-        home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
-        self.assertEqual(([a["channel"] for g in home["gatherers"] for a in g["agents"]], home["saved"]), ([], {}))
-        self.assertEqual(self.post("/api/discard", {"session_id": sid})[0], 400)        # gone already
-        socket_mode.rest_in_process(self, "data.has_conversation, faked")
-        kept = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        with unittest.mock.patch.object(view_agents, 'has_conversation', return_value=True):   # its gatherer has its history
-            code, said = self.post("/api/discard", {"session_id": kept})
-        self.assertEqual((code, said["error"]), (400, "it already has a conversation. Close it instead."))
-        self.assertEqual([x["session_id"] for x in stored()], [kept])
-
-    def test_an_app_agent_its_app_told_of_the_user_before_its_first_call_is_closed_from_the_list(self):
-        import contextlib
-        import io
-        from galaxia.agents.context import building as ag_home
-        from galaxia.agents.context.home.__main__ import cmd_insert
-        from context_lines import serve
-        from context_lines import server_for
-        from galaxia.agents.context.store import paths
-        from galaxia_interface.events import context_stream
-        was = paths.TRACE_DIR, paths.HOME
-        paths.HOME = platform_home.HOME                     # ag writing into the platform's home
-        paths.TRACE_DIR = os.path.join(paths.HOME, "groups")
-        ag_home._HOMES.clear()
-
-        def restore():
-            paths.TRACE_DIR, paths.HOME = was
-            ag_home._HOMES.clear()
-        self.addCleanup(restore)
-        self.chat(None)                                         # ag's defaults: a config.toml of the platform's alone names none
-        open(paths.home_db(), "w").close()                      # the home's one database: an actor listed by its group
-        out = io.StringIO()                                     # another actor's call: group g there
-        serve(server_for(), [json.dumps({"op": "insert", "gatherer": "g", "properties": {"channel": "other"}, "id": 1,
-                                         "events": [{"type": "user_message", "payload": {"text": "hi"}}]})], out)
-        self.assertNotIn("error", json.loads(out.getvalue()))
-        sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
-        with contextlib.redirect_stdout(io.StringIO()):         # what the user did in its app, as the app host writes
-            self.assertEqual(cmd_insert(ag_home.home(), "g", json.dumps({"channel": sid}),    # it (`ag home insert`):
-                                        json.dumps([context_stream("Browser", "the user", "opened a page")])), 0)
-        a, = [a for g in json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["gatherers"]
-              for a in g["agents"] if a["channel"] == sid]
-        self.assertEqual((a["events"], a["reads"], a["session"]["turns"]), (0, 0, 0))   # no call yet: in no group's
-        self.assertEqual(self.post("/api/discard", {"session_id": sid}), (200, {}))      # read, so its x discards it
-        self.assertEqual([x["session_id"] for x in stored()], [])
-
-    def test_when_the_reader_last_looked_at_each_actor_is_the_same_for_every_platform_on_the_home(self):
-        self.assertIsNone(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["seen"])   # none kept yet
-        code, kept = self.post("/api/seen", {"seen": [["g", "c1", 100.5], ["g", "c2", 200]]})
-        self.assertEqual((code, kept), (200, {"g": {"c1": 100.5, "c2": 200.0}}))
-        code, kept = self.post("/api/seen", {"seen": [["g", "c1", 50], ["g", "c2", 250], ["h", "c1", 10]]})
-        self.assertEqual(kept, {"g": {"c1": 100.5, "c2": 250.0}, "h": {"c1": 10.0}})   # a look only moves forward
-        other = server.serve("127.0.0.1", 0)         # another platform: a new port, its own page origin
-        threading.Thread(target=other.serve_forever, daemon=True).start()
-        try:
-            home = json.load(urllib.request.urlopen(f"http://127.0.0.1:{other.server_port}/api/home", timeout=10))
-            self.assertEqual(home["seen"], {"g": {"c1": 100.5, "c2": 250.0}, "h": {"c1": 10.0}})
-        finally:
-            other.shutdown()
-            other.server_close()
-        self.assertEqual(snapshot_home()["seen"]["g"]["c2"], 250.0)        # snapshots carry it too
-        for bad in ([], [["g", "c1"]], [["g", "", 1]], [["", "c", 1]], [["g", "c", "1"]], [["g", "c", True]], "g"):
-            self.assertEqual(self.post("/api/seen", {"seen": bad})[0], 400, bad)
-        self.assertEqual(self.post("/api/seen", {"seen": [["g", "c3", 1]]}, {"Origin": "https://evil.example"})[0], 403)
-        self.assertEqual(seen.stored(), {"g": {"c1": 100.5, "c2": 250.0}, "h": {"c1": 10.0}})
-        self.assertEqual(saved.stored(), {})
-
-    def test_what_it_refuses(self):
-        self.assertEqual(self.post("/api/stop", {"session_id": "none"})[0], 403)        # (agents.close's refusal)
-        self.assertEqual(self.post("/api/sessions", {"gatherer": "a b", "cwd": self.work})[0], 400)
-        self.assertEqual(self.post("/api/send", {"session_id": "none", "text": "hi"})[0], 400)
-        self.assertEqual(self.post("/api/sessions", {"gatherer": "g"}, {"Origin": "https://evil.example"})[0], 403)
-        self.assertEqual(self.post("/api/sessions", {"gatherer": "g"}, {"Content-Type": "text/plain"})[0], 403)
-        self.assertEqual(self.post("/api/sessions", {"gatherer": "g"}, {"Host": "rebound.example:80"})[0], 403)
-        self.assertEqual(stored(), [])
-
-    def test_reads_refused_to_a_rebound_name(self):
-        """A page elsewhere whose name was rebound to this address reads nothing: not the apps, the home, a transcript,
-        nor the page (ag's settings, which hold the LLM key, and an agent's transcript are the page's own connection's:
-        checked as it opens)."""
-        for path in ("/api/apps/catalog", "/api/home", "/api/apps?gatherer=g", "/api/stream", "/"):
-            with self.subTest(path):
-                req = urllib.request.Request(self.url + path, headers={"Host": "rebound.example:80"})
-                with self.assertRaises(urllib.error.HTTPError) as got:
-                    urllib.request.urlopen(req, timeout=10)
-                self.assertEqual(got.exception.code, 403)
-        with urllib.request.urlopen(self.url + "/api/home", timeout=10) as r:        # this host as named: read
-            self.assertEqual(r.status, 200)
 
 
 if __name__ == "__main__":

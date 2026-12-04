@@ -81,8 +81,8 @@ ENVIRONMENT = (
     ("GALAXIA_PLATFORM", "", "set by the platform", "The platform `galaxia actors`, `galaxia apps`, `galaxia tasks` and `galaxia groups` "
                                                 "ask: the one that runs the actor, else the one serving the home "
                                                 "(<home>/run/address.json)."),
-    ("GALAXIA_AGENT_API", "", "socket", "How the platform reaches the agent layer: socket (the agent service's), "
-                                        "in-process or loopback (tests)."),
+    ("GALAXIA_AGENT_API", "", "socket", "How Python reaching the agent layer through its client does: socket (the "
+                                        "agent service's), in-process or loopback (the agent layer's tests)."),
     ("GALAXIA_APPS_PATH", "", "", "Folders of apps (os.pathsep apart) found besides those installed: an app being "
                                   "written."),
     ("GALAXIA_FIRST_PARTY_APPS", "", "", "A folder whose apps count as first party (tests)."),
@@ -93,9 +93,8 @@ ENVIRONMENT = (
                                      "runs."),
     ("GALAXIA_STUB_LOG", "", "", "Where the stub harness writes what it was given (GALAXIA_STUB_HARNESS: tests)."),
     ("GALAXIA_STUB_DELAY", "", "0", "Seconds the stub harness waits as it ends a turn."),
-    ("GALAXIA_PLATFORM_PYTHON", "", "set by `galaxia start`", "Galaxia's Python, told a platform not in Python (the "
-                                                            "TypeScript one): an app's backend and environment run on "
-                                                            "it."),
+    ("GALAXIA_PLATFORM_PYTHON", "", "set by `galaxia start`", "Galaxia's Python, told the platform: an app's "
+                                                            "backend and environment run on it."),
     ("GALAXIA_TEST_PYTHON", "", "", "The Python the TypeScript platform's own tests run Galaxia's services with "
                                     "(tests)."),
 )

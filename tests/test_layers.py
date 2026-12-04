@@ -8,8 +8,8 @@ import inside a function counts as much as one at the top.
                           carries (galaxia.agents.model), and the agent service's client side (AGENT_API: its client,
                           where it runs, a process's ties to an agent, the home it keeps to, and in one process its
                           handlers) -- never the agent service behind it nor its parts (`.parts`); and nothing of ag --
-                          in every one of its packages (cli, server,
-                          installer, interface, sdk, testing), at any depth; nor names the agent layer's own folder of
+                          in every one of its packages (interface, sdk, testing: the server and the installer gone
+                          since step 15.12a), at any depth; nor names the agent layer's own folder of
                           the home, <home>/agent_layer/, nor its database (step 13: its store's)
     model                 galaxia/agents/model (step 19b): the agent layer's typed records, which every part of it
                           imports, import the standard library alone -- no part of the agent layer, no I/O
@@ -57,9 +57,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WIRE = "galaxia.agents.protocols.agent_api"     # AgentAPI's wire types, generated: knowledge, the service map to them
 
 AG = ("galaxia",)                                    # the agent layer, core, the supervisor, the utilities, the command
-APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
-# The application layer's packages: each folder of application_layer that holds Python.
-APPLICATION_PACKAGES = {"server", "installer", "interface", "sdk", "testing"}
+APPLICATION = ("application_layer",)                 # galaxia_interface's and galaxia_app's folders, the harness
+# The application layer's packages: each folder of application_layer that holds Python (server/ and installer/, gone
+# in step 15.12a, keep the platform's builds and Galaxia's index of apps until 15.12b moves them: no Python).
+APPLICATION_PACKAGES = {"interface", "sdk", "testing"}
 GALAXIA = APPLICATION
 #: `galaxia`, the one command (galaxia/cli/): the one code that knows every layer (DESIGN.md, "Steps 16-21", 3.1) --
 #: its platform's commands start, stop and restart the platform (platform.py, supervised.py).
@@ -84,10 +85,7 @@ AG_STILL_IMPORTS = set()
 # What the application layer still imports of galaxia's agents besides AgentAPI, (the importing file, the module).
 APPLICATION_STILL_IMPORTS = {
     # the test harness builds a test's home with the context code itself (step 21: ag's code is the agent layer's) --
-    # its paths, its schema, its home's settings, the context service's ops (in the test's process) -- and does the
-    # context side's insert in the test's process (insert_here)
-    ("application_layer/testing/apps.py", "galaxia.agents.context.home.__main__"),
-    ("application_layer/testing/apps.py", "galaxia.agents.context.store.paths"),
+    # its paths, its schema, its home's settings, the context service's ops (in the test's process)
     ("application_layer/testing/home.py", "galaxia.agents.context.building"),
     ("application_layer/testing/home.py", "galaxia.agents.context.store.paths"),
     ("application_layer/testing/home.py", "galaxia.agents.context.store.connection"),
@@ -97,20 +95,14 @@ APPLICATION_STILL_IMPORTS = {
 # test harness alone, which stays so. The server knows harnesses through AgentAPI (`harnesses`, `start` with none named,
 # an EDIT hook the agent layer runs as each harness takes one).
 APPLICATION_STILL_IMPORTS_AG = {
-    # the harness builds a test's home with ag's own code -- its hooks' server, its adaptors, its paths and keys -- and
-    # does `ag home insert` in the test's process (insert_here)
+    # the harness builds a test's home with ag's own code -- its hooks' server, its adaptors, its paths and keys
     ("application_layer/testing/home.py", "galaxia"),          # the harnesses' adaptors, the context code
-    ("application_layer/testing/apps.py", "galaxia"),
     ("application_layer/testing/serve.py", "galaxia"),         # the command's supervised start (galaxia.cli)
     ("application_layer/testing/platform.py", "galaxia"),      # the same, every test platform's (step 15.0)
 }
 # The modules of the application that open the agent layer's database: none since step 21's home move took the list's
 # folders (step 19b, phase 4: folders/kept.py, until then) into the platform's own.
 STILL_OPENS: set = set()
-# The agent side's parts (galaxia/agents/service/handlers/parts.py): a route reaches agents through `srv.agent_api`,
-# never these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
-SERVER_PARTS = {"sessions", "coordination", "known", "calls", "listener", "fallback"}
-ROUTES_STILL_USE = set()
 # The Python packages at the top level: the application layer, ag (until step 21 moves it), galaxia (the agent layer,
 # core, the supervisor), the tests: Galaxia's and ag's (tests/context, its CI job of their own); and agent_layer/, which
 # holds one script: the edit guard's old path, which agents launched before step 19b run by it.
@@ -260,7 +252,7 @@ class LayersTest(unittest.TestCase):
         self.assertEqual(found, set())
         gone = [n for n in ("folders", "gatherer_folders", "coordinators", "group_admin")
                 if os.path.exists(os.path.join(ROOT, "galaxia", "agents", "organization", n + ".py"))]
-        self.assertEqual(gone, [], "the agent layer's folders: the platform's (application_layer/server/folders/)")
+        self.assertEqual(gone, [], "the agent layer's folders: the platform's (galaxia/platform/src/relationships/tree/)")
 
     def test_the_application_layer_uses_only_agent_api(self):
         """Of galaxia's agents, the application imports AgentAPI alone (AGENT_API: its contract, galaxia.agents.protocols
@@ -377,20 +369,6 @@ class LayersTest(unittest.TestCase):
                 found |= {(rel, node.attr) for node in ast.walk(tree)
                           if isinstance(node, ast.Attribute) and node.attr in ("parts", "_local")}
         self.assertEqual(found, set())
-
-    def test_routes_reach_agents_through_agent_api_not_the_servers_parts(self):
-        found = set()
-        for path in _files(os.path.join("application_layer", "server")):
-            rel = os.path.relpath(path, ROOT)
-            if rel == os.path.join("application_layer", "server", "server.py"):
-                continue                                      # it makes them
-            with open(path, encoding="utf-8") as fh:
-                tree = ast.parse(fh.read(), path)
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Attribute) and node.attr in SERVER_PARTS and \
-                        isinstance(node.value, ast.Name) and node.value.id == "srv":
-                    found.add((rel, node.attr))
-        self.assertOnly(found, ROUTES_STILL_USE)
 
 
 # ---------------------------------------------------------------- the agent layer's parts (step 22.4a)

@@ -55,7 +55,7 @@ const NODE_ONLY = Object.keys(globals.node).filter(
 );
 
 export default tseslint.config(
-  // (the page's types.gen.ts: generated from the server's schema by its scripts/gen-types.mjs, over max-lines by far;
+  // (the page's types.gen.ts: generated from the Python server's schema until step 15.12a, over max-lines by far;
   // what is built; the vendored scripts, as their authors built them; and what is no package of the workspace's)
   {
     ignores: [

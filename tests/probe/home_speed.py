@@ -10,7 +10,7 @@ the log followed from its start (what a daemon does once), one whole read of the
 first read kept between reads and the one after (nothing changed), each told of one channel changed (its longest one,
 and a short one), and the home's agents read whole as the background refresh did (`Kept._refresh`, where there is one).
 
-`server`: a platform on HOME at port P (its agent daemon started by it, ended with it): its first /api/home from its
+`server`: a platform on HOME at port P (the agent service it reaches started first, ended with it): its first /api/home from its
 start, and again once warm (WARM_READS of them, with the server's and the daemon's CPU for each); the page's `home.watch`, its first item; the server's and the daemon's CPU over `--idle`
 seconds with that watch open; an event of the group's longest session stored as ag's hook stores it, until the watch
 brings the change; and a name given to an actor (agents.rename, on the page's own connection: written through the daemon's writer, as Chat's message
@@ -138,9 +138,12 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
     log = open(os.path.join(os.path.dirname(home), f"platform-{port}.log"), "a")
     out = {}
     began = time.time()
-    proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", home, "--port", str(port),
-                             "--no-build", "--no-first-run"], cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
-                            stdout=log, stderr=log)
+    from galaxia.cli import supervised           # the platform, and the agent service it reaches over its socket
+    agents = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.service", "--home", home], cwd=ROOT,
+                              env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+    proc = subprocess.Popen([*supervised.ts_command(), "--home", home, "--port", str(port), "--no-build",
+                             "--no-first-run"], cwd=ROOT, env={**env, supervised.PYTHON_ENV: sys.executable},
+                            stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     url = f"http://127.0.0.1:{port}"
     try:
         while True:
@@ -153,9 +156,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
                 time.sleep(0.2)
         out["first_home_from_start_s"] = round(time.time() - began, 2)
         time.sleep(5)
-        with open(os.path.join(home, "agent-daemon.pid")) as fh:
-            said = fh.read().strip()
-        daemon = int(json.loads(said)["pid"]) if said.startswith("{") else int(said.split()[0])
+        daemon = agents.pid
         cpu = _cpu(proc.pid), _cpu(daemon)
         warm = []
         for _ in range(WARM_READS):                    # nothing written meanwhile: what a read costs as it is
@@ -237,11 +238,12 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         conn.close()
         page.close()
     finally:
-        proc.terminate()
-        try:
-            proc.wait(30)
-        except subprocess.TimeoutExpired:
-            proc.kill()
+        for p in (proc, agents):
+            p.terminate()
+            try:
+                p.wait(30)
+            except subprocess.TimeoutExpired:
+                p.kill()
         log.close()
     return out
 

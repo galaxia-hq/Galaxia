@@ -11,8 +11,8 @@ where the pane draws. Needs the page built and Chrome; run by hand, not by the s
 
 Each actor's latest message -- what says its pane is drawn -- read on the page's own connection (agents.events of its
 user messages; GET /api/history before step 15.0 dropped it); the list in the Sidebar's frame, Chat's pane in its own
-(the page drawing neither since). GALAXIA_TEST_SERVER: another platform's command (the TypeScript one's,
-galaxia/cli/supervised.py's `ts_command`), as the harness takes it.
+(the page drawing neither since). GALAXIA_TEST_SERVER: another platform's command in place of this checkout's (its
+bundle on Node: galaxia/cli/supervised.py's `ts_command`), as the harness takes it.
 
 Measured 2026-11-25 (step 4a, two checkouts) and 2026-11-26 (step 4c, page and frame): DESIGN.md, "The end", step 4."""
 import argparse

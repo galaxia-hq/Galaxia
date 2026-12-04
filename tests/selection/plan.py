@@ -35,7 +35,6 @@ class Plan:
     affected: Dict[str, str] = field(default_factory=dict)       # part -> how the change reaches it
     selected: Dict[str, List[str]] = field(default_factory=dict) # test -> why
     tests: Dict[str, Test] = field(default_factory=dict)
-    python_ts: List[str] = field(default_factory=list)
 
     # ------------------------------------------------------------------ the lists
 
@@ -58,7 +57,6 @@ class Plan:
     def jobs(self) -> Dict[str, str]:
         """Each CI job's inputs (.github/workflows/tests.yml): space-separated lists, empty for a job not to run."""
         py = self.chosen("python")
-        ts_modules = set(self.python_ts)
         ctx = self.chosen("context")
         node = [t.run for t in self.chosen("node")]
         specs = [t.run for t in self.chosen("playwright")]                 # (from frontend/compositor/)
@@ -66,7 +64,6 @@ class Plan:
         return {
             "full": "true" if self.full else "false",
             "python": " ".join(t.run for t in py),
-            "python_ts": " ".join(t.run for t in py if t.run.split(".")[0] in ts_modules),
             "context": " ".join(t.run for t in ctx if t.id != "ctx:ts"),
             "context_ts": "yes" if any(t.id == "ctx:ts" for t in ctx) else "",
             "context_os": json.dumps(["ubuntu-latest", "macos-latest"] if self.full and self.macos else ["ubuntu-latest"]),
@@ -79,8 +76,6 @@ class Plan:
             "browser": ("all" if len(specs) == len(self.every("playwright")) else " ".join(specs)) if specs else "",
             "browser_projects": "" if self.full else " ".join(f"--engine {e}" for e in engines),
             "browser_engines": " ".join(engines),
-            # the Python server's browser leg: full runs alone, until step 15.12 deletes it
-            "browser_python": "all" if self.full else "",
         }
 
     # ------------------------------------------------------------------ what it says
@@ -213,8 +208,7 @@ class Selector:
 
     def plan(self, files: List[str], base: str = "", head: str = "", full: bool = False) -> Plan:
         m = self.m
-        p = Plan(base, head, full, tests=self.tests,
-                 python_ts=list(m.data.get("suites", {}).get("python-ts", {}).get("modules", [])))
+        p = Plan(base, head, full, tests=self.tests)
         direct: Dict[str, List[str]] = {}
         if full:
             p.everything.append("a full run")

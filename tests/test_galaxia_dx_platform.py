@@ -153,37 +153,6 @@ class NotepadTest(HomeBase):
             self.assertIn("context = true", fh.read())
 
 
-class ServerModulesTest(HomeBase):
-    """Unit tests of the Python server's own modules, in this process: its settings' first values, and how it says a
-    refusal's kind."""
-
-    def test_a_setting_taken_from_config_toml_the_first_time(self):
-        """Its value of the home's config.toml, as the agent layer reads it (AgentAPI's `config`)."""
-        from galaxia.agents.service import handlers as local
-        from application_layer.server import app_settings
-        from galaxia_interface.manifest import parse
-        config = local.alone().config
-        m = parse({"name": "carried", "settings": [{"name": "browser", "type": "choice", "choices": ["chrome", "edge"],
-                                                   "from_config": "agents.browser"},
-                                                  {"name": "wake", "type": "boolean", "from_config": "agents.wake"}]})
-        with open(os.path.join(self.ag_home, "config.toml"), "a") as fh:
-            fh.write('\n[agents]\nbrowser = "edge"\nwake = "often"\n')
-        self.assertEqual(app_settings.values_of(m, config), {"browser": "edge", "wake": False})   # one it can't take: its default
-        with open(os.path.join(self.ag_home, "config.toml"), "a") as fh:
-            fh.write('\n[other]\nx = 1\n')
-        self.assertEqual(app_settings.set_values(m, {"wake": True}, config), {"browser": "edge", "wake": True})
-        self.assertEqual(app_settings._read()["carried"]["settings"], {"browser": "edge", "wake": True})
-
-    def test_busy_said_as_the_protocol_says_it(self):
-        from application_layer.server.app_backend import AppError
-        from application_layer.server.apps import calls, process
-        from application_layer.server.api import apps as api_apps
-        self.assertEqual(calls.kind_of(AppError("its terminal is busy", 409, kind="busy")), "busy")
-        self.assertEqual(calls.kind_of(AppError("not yours", 409)), "refused")
-        self.assertEqual(process.STATUS["busy"], 409)
-        self.assertEqual(api_apps.PANEL_HEADER, "x-galaxia-panel")                   # what the panel kit sends
-
-
 class NotepadOwnTest(HomeBase):
     def test_its_own_tests_import_it_by_its_package_s_name(self):
         env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "sdk")}

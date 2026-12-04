@@ -8,24 +8,26 @@
 #   pull_request        the PR's change, selected (Linux; the browser tests in Chromium on the TypeScript platform)
 #   workflow_dispatch   base...head (inputs), selected; `full`: every test, as the weekly run; no base: every test of
 #                       a selected run's jobs (Linux, Chromium)
-#   schedule (weekly)   every test: Linux, the browser tests in Chromium, Firefox and WebKit on the TypeScript platform
-#                       and in Chromium on the Python server (until step 15.12 deletes it), the context side on macOS too
-#                       -- in December 2026 every other Sunday (Dec 6, 20) and without macOS (the plan job's first
+#   schedule (weekly)   every test: Linux, the browser tests in Chromium, Firefox and WebKit, the context side on macOS
+#                       too -- in December 2026 every other Sunday (Dec 6, 20) and without macOS (the plan job's first
 #                       step, to delete after 2026-12-27)
 #
-# Billed minutes (GitHub's free plan: 2,000 a month, macOS's tenfold, each job's rounded up): macOS and the Python
-# server's browser leg run in full runs alone. A newer run of the same ref cancels an older one (concurrency).
+# Billed minutes (GitHub's free plan: 2,000 a month, macOS's tenfold, each job's rounded up): macOS runs in full runs
+# alone. A newer run of the same ref cancels an older one (concurrency).
 #
-# The jobs: python -- the Python suite (tests/), on the Python server where a test starts a platform; python-ts -- the
-# harness's black-box tests and the conformance suite on the TypeScript platform; context -- the context side's tests
+# Every platform a test starts is the TypeScript one (galaxia/platform/: the only platform since step 15.12a deleted the
+# Python server and its jobs, browser-python and python-ts).
+#
+# The jobs: python -- the Python suite (tests/), the conformance suite among it; context -- the context side's tests
 # (tests/context/) and the TypeScript plugins'; frontend -- each package's types, unit tests and formatting, and the
 # repository's checks (lint, generated files, builds); desktop -- the desktop app's types and unit tests (its browser
 # tests need a Mac and Electron: run by hand, frontend/desktop/DESIGN.md); browser -- the page's browser tests
-# (frontend/compositor/e2e/) on the TypeScript platform; browser-python -- the same on the Python server. A test in
-# quarantine (tests/quarantine.toml) runs but fails nothing; each job's summary lists how it did.
+# (frontend/compositor/e2e/). A test in quarantine (tests/quarantine.toml) runs but fails nothing; each job's summary
+# lists how it did.
 #
-# Screenshots: Chromium's, per platform (frontend/compositor/e2e/*-snapshots/*-linux.png), checked on the Python
-# server's leg; the "update screenshots" input writes them anew as the run's artifact, to look over and commit.
+# Screenshots: Chromium's (frontend/compositor/e2e/*-snapshots/*-linux.png), checked by the browser job in full runs
+# (a pull request's selected run ignores them); the "update screenshots" input writes them anew as the run's
+# artifact, to look over and commit.
 
 name: Tests
 run-name: "Tests ${{ inputs.head || github.head_ref || github.ref_name }}${{ inputs.base && format(' since {0}', inputs.base) || '' }}${{ (inputs.full || github.event_name == 'schedule') && ' (full)' || '' }}"
@@ -43,7 +45,7 @@ on:
         type: string
         default: ""
       full:
-        description: "Every test: Firefox and WebKit too, the Python server's leg, macOS"
+        description: "Every test: Firefox and WebKit too, the screenshots, macOS"
         type: boolean
         default: false
       update_screenshots:
@@ -66,7 +68,6 @@ jobs:
     outputs:
       full: ${{ steps.plan.outputs.full }}
       python: ${{ steps.plan.outputs.python }}
-      python_ts: ${{ steps.plan.outputs.python_ts }}
       context: ${{ steps.plan.outputs.context }}
       context_ts: ${{ steps.plan.outputs.context_ts }}
       context_os: ${{ steps.plan.outputs.context_os }}
@@ -77,7 +78,6 @@ jobs:
       browser: ${{ steps.plan.outputs.browser }}
       browser_projects: ${{ steps.plan.outputs.browser_projects }}
       browser_engines: ${{ steps.plan.outputs.browser_engines }}
-      browser_python: ${{ steps.plan.outputs.browser_python }}
       resting: ${{ steps.sunday.outputs.rest }}
     steps:
       - name: This Sunday's run (December 2026 -- every other Sunday, without macOS)
@@ -126,50 +126,19 @@ jobs:
       - uses: actions/setup-node@v4 # some tests run the page's code in Node
         with:
           node-version: "22"
-      - name: Galaxia installed, with the platform's dependencies and the checks' (pyright, tests/test_types.py)
-        run: pip install -e ".[platform,dev]"
-      - name: Build the platform's page (its tests serve it)
-        run: node build.mjs
-      - name: The selected tests (a platform a test starts is the Python server)
+      - name: Galaxia installed, with the checks' dependencies (pyright, tests/test_types.py)
+        run: pip install -e ".[dev]"
+      - name: Build the platform, its page and the shipped apps (the platform the tests start, and what it serves)
+        run: |
+          node build.mjs
+          test -f galaxia/platform/dist/platform.mjs
+      - name: The selected tests (a platform a test starts is the TypeScript one)
         working-directory: tests
         env:
           TESTS: ${{ needs.plan.outputs.python }}
         run: |
           # shellcheck disable=SC2086 # (the plan's lists split into words on purpose)
-          PYTHONPATH=.. python -m selection pyrun --platform python $TESTS
-
-  python-ts:
-    # The harness's black-box tests and the conformance suite (tests/platform_conformance/) with the server under test
-    # the TypeScript platform's bundle (GALAXIA_TEST_SERVER; the conformance suite's GALAXIA_TEST_PLATFORM=ts).
-    needs: plan
-    if: needs.plan.outputs.python_ts != ''
-    runs-on: ubuntu-latest
-    env:
-      GALAXIA_TEST_PLATFORM: ts
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.head }}
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Galaxia installed, with the platform's dependencies (its harness, the agent service)
-        run: pip install -e ".[platform,dev]"
-      - name: Build the platform's page and the TypeScript platform
-        run: |
-          node build.mjs
-          test -f galaxia/platform/dist/platform.mjs
-      - name: The selected tests, on the TypeScript platform
-        working-directory: tests
-        env:
-          GALAXIA_TEST_SERVER: node ${{ github.workspace }}/galaxia/platform/dist/platform.mjs
-          TESTS: ${{ needs.plan.outputs.python_ts }}
-        run: |
-          # shellcheck disable=SC2086 # (the plan's lists split into words on purpose)
-          PYTHONPATH=.. python -m selection pyrun --platform ts --title "Python tests on the TypeScript platform" $TESTS
+          PYTHONPATH=.. python -m selection pyrun $TESTS
 
   context:
     # The context side's tests (tests/context/) and the TypeScript plugins' (tests/context/ts/, in Node's own test
@@ -208,8 +177,7 @@ jobs:
 
   frontend:
     # Each selected package's types, unit tests and formatting; the repository's selected checks (parts.toml's
-    # [checks]: the types generated from the server's schema, the kit's and the SDK's from the definition, lint, the
-    # builds, the panels as served).
+    # [checks]: the kit's and the SDK's generated from the definition, lint, the builds, the panels as served).
     needs: plan
     if: needs.plan.outputs.frontend != ''
     runs-on: ubuntu-latest
@@ -217,14 +185,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.head }}
-      - uses: actions/setup-python@v5 # the server, whose schema the page's types of its answers are generated from
+      - uses: actions/setup-python@v5 # the checks that run Galaxia's Python (GALAXIA_PYTHON)
         with:
           python-version: "3.11"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Galaxia installed, with the platform's dependencies
-        run: pip install -e ".[platform]"
+      - name: Galaxia installed
+        run: pip install -e .
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts # (no Electron download: nothing here runs it)
       - name: The selected packages' types, unit tests and formatting
@@ -269,12 +237,13 @@ jobs:
       - run: pnpm --filter @galaxia/desktop test
 
   browser:
-    # The page's browser tests on the TypeScript platform (scripts/e2e.mjs --platform ts): what the platforms serve
-    # built (the TypeScript platform among it), then one Playwright run, each of its workers on a platform of its own
-    # (2 on CI: the config's, by the CI variable) -- the selected spec files in Chromium (--engine chromium); in full
-    # runs every one, in all three engines' projects, the one run's workers shared.
+    # The page's browser tests (scripts/e2e.mjs): what the platforms serve built (the platform among it), then one
+    # Playwright run, each of its workers on a platform of its own (2 on CI: the config's, by the CI variable) -- the
+    # selected spec files in Chromium (--engine chromium); in full runs every one, in all three engines' projects, the
+    # one run's workers shared, the Linux screenshots checked (Chromium's projects; a selected run ignores them). Or the
+    # screenshots written anew ("update screenshots": Chromium's, as an artifact).
     needs: plan
-    if: needs.plan.outputs.browser != ''
+    if: needs.plan.outputs.browser != '' || inputs.update_screenshots
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -289,67 +258,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Galaxia installed, with the platform's dependencies
-        run: pip install -e "../..[platform]"
+      - name: Galaxia installed
+        run: pip install -e "../.."
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm exec playwright install --with-deps ${{ needs.plan.outputs.browser_engines }}
+      - run: pnpm exec playwright install --with-deps ${{ needs.plan.outputs.browser_engines || 'chromium' }}
       - name: Browser tests
         env:
           GALAXIA_PYTHON: python
-          GALAXIA_E2E_PLATFORM: ts
           ENGINES: ${{ needs.plan.outputs.browser_projects }}
           SPECS: ${{ needs.plan.outputs.browser }}
-        run: |
-          if [ "$SPECS" = "all" ]; then SPECS=""; fi
-          # (its one report, playwright-report/e2e.json -- chosen.json where projects are named -- judged below)
-          # shellcheck disable=SC2086
-          pnpm e2e --platform ts $ENGINES --ignore-snapshots $SPECS || echo "a run failed: judged below, with the quarantine"
-          cd ../.. && python3 -m tests.selection judge --title "Browser tests (the TypeScript platform)" \
-            frontend/compositor/playwright-report/*.json
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: frontend/compositor/playwright-report/
-
-  browser-python:
-    # The page's browser tests on the Python server (GALAXIA_E2E_PLATFORM=python: unset, they run on the TypeScript
-    # one), in Chromium -- full runs alone, until step 15.12 deletes that server -- with the Linux screenshots checked;
-    # or the screenshots written anew ("update screenshots").
-    needs: plan
-    if: needs.plan.outputs.browser_python != '' || inputs.update_screenshots
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend/compositor
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.head }}
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Galaxia installed, with the platform's dependencies
-        run: pip install -e "../..[platform]"
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: Browser tests (Chromium, the Python server)
-        env:
-          GALAXIA_PYTHON: python
-          GALAXIA_E2E_PLATFORM: python
+          FULL: ${{ needs.plan.outputs.full }}
           UPDATE: ${{ inputs.update_screenshots }}
         run: |
           if [ "$UPDATE" = "true" ]; then pnpm e2e:update; exit $?; fi
+          if [ "$SPECS" = "all" ]; then SPECS=""; fi
           snapshots=--ignore-snapshots
-          if ls e2e/*-snapshots/*-linux.png >/dev/null 2>&1; then snapshots=""; fi
-          pnpm e2e --platform python --engine chromium $snapshots || echo "a run failed: judged below, with the quarantine"
-          cd ../.. && python3 -m tests.selection judge --title "Browser tests (the Python server)" \
-            frontend/compositor/playwright-report/*.json
+          if [ "$FULL" = "true" ] && ls e2e/*-snapshots/*-linux.png >/dev/null 2>&1; then snapshots=""; fi
+          # (its one report, playwright-report/e2e.json -- chosen.json where projects are named -- judged below)
+          # shellcheck disable=SC2086
+          pnpm e2e $ENGINES $snapshots $SPECS || echo "a run failed: judged below, with the quarantine"
+          cd ../.. && python3 -m tests.selection judge --title "Browser tests" frontend/compositor/playwright-report/*.json
       - if: inputs.update_screenshots
         uses: actions/upload-artifact@v4
         with:
@@ -358,13 +287,13 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-python
+          name: playwright-report
           path: frontend/compositor/playwright-report/
 
   gate:
     # The one check to require: every job passed, or was skipped because the change cannot affect its tests (the plan
     # gave it nothing). A failed or cancelled job, or a plan that failed, fails it.
-    needs: [plan, python, python-ts, context, frontend, desktop, browser, browser-python]
+    needs: [plan, python, context, frontend, desktop, browser]
     if: always() && needs.plan.outputs.resting != 'yes' # (a resting Sunday: nothing ran, nothing to pass)
     runs-on: ubuntu-latest
     steps:

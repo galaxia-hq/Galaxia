@@ -6,16 +6,16 @@
                   `import galaxia_interface`; interface/README.md, its specification)
     sdk           galaxia_app, what a Python app is written with: the `galaxia` object over the app's stdin and stdout,
                   FakeGalaxia, the conformance check (its own package and pyproject: `import galaxia_app`)
-    server        the platform's server: its routes, its views of the agents, the sync hub, the apps' host and their
-                  tool gateway (`/mcp`), and the page it serves (built from frontend/)
-    installer     installing apps: where they are, which Galaxia ships, each one's environment, Galaxia's index
-                  (index.toml), a home's first run
     testing       what an app's own repository tests itself with against an installed Galaxia (testing/README.md)
 
+The platform itself is the TypeScript one (galaxia/platform/; DESIGN.md, "Step 15"): the Python server that was here
+(server/) and its installer (installer/) are gone since step 15.12a. Until step 15.12b moves them under
+galaxia/platform/, two of their folders stay as places, holding no code: server/static/ and server/panel_kit/, where
+`node build.mjs` puts the page and the panel kit (not in git), and installer/, which holds Galaxia's index of apps
+(index.toml) and, in a wheel, its copy of the apps Galaxia ships (setup.py's).
+
 Galaxia comes with no app but its first party ones (apps/ at the repository's root): each other is a repository of its
-own, listed by the installer's index.toml and installed from git by a home's first run (installer/first_run.py). The
-layer reaches the agent layer only through AgentAPI -- its contract (galaxia.agents.protocols), the model's records it
-carries, and the agent service's client side (tests/test_layers.py's AGENT_API, which checks it).
+own, listed by index.toml and installed from git by a home's first run (the platform's installer/first_run.ts).
 
 `import galaxia_interface` and `import galaxia_app` find this checkout's copies, wherever this package was imported
 from: run from a checkout (the main clone, a worktree on PYTHONPATH, an editable install of it), their folders

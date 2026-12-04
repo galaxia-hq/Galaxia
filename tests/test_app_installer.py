@@ -1,10 +1,9 @@
-"""Installing apps, as anything outside the platform meets it (DESIGN.md, "Step 15", 15.9: the installer; its rules
-application_layer/installer/'s and the Python server's app_catalog.py, app_requests.py): through a real platform on a
-test home -- the harness's Platform, so either server (GALAXIA_TEST_SERVER: the TypeScript platform's bundle) -- over
-its routes and the page's own connection alone. Moved here from test_app_first_run.py and test_platform_app_catalog.py,
-which ran the Python server in their own process.
+"""Installing apps, as anything outside the platform meets it (DESIGN.md, "Step 15", 15.9: the installer, the
+platform's installer/): through a real platform on a test home -- the harness's Platform -- over its routes and the
+page's own connection alone. Moved here from test_app_first_run.py and test_platform_app_catalog.py, which ran the
+Python server, gone since step 15.12a, in their own process.
 
-    FirstRunTest      a home's first run (first_run.py; DESIGN.md, "Apps: plan" E): the apps of Galaxia's index marked
+    FirstRunTest      a home's first run (first_run.ts; DESIGN.md, "Apps: plan" E): the apps of Galaxia's index marked
                       `default` installed from git in the background as `galaxia` starts on a home that never had them
                       -- the index the test's (GALAXIA_APPS_INDEX), its sources file:// repositories of the test apps,
                       never GitHub: the platform answers at once, each app said installing, then installed or failed
@@ -29,18 +28,24 @@ import shutil
 import subprocess
 import sys
 import time
+import tomllib
 import unittest
 import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.testing import HomeBase, Platform, write_app  # noqa: E402
+from galaxia_interface.manifest import load  # noqa: E402
 
 CLONES_ENV = "GALAXIA_FIRST_RUN_CLONES"
 SEVEN = ("browser", "docwriter", "files", "latex", "notes", "paper_news", "slack", "terminal")
 MARK = "first_run.json"
+INDEX_ENV = "GALAXIA_APPS_INDEX"        # Galaxia's index of apps read from this file instead ("": none)
+PATH_ENV = "GALAXIA_APPS_PATH"          # folders apps are found in, besides the home's own
+SHIPPED = os.path.join(ROOT, "apps")    # the apps Galaxia ships, in a checkout
+#: Galaxia's own index of apps (what a home's first run installs, the Apps page lists)
+INDEX = os.path.join(ROOT, "application_layer", "installer", "index.toml")
 
 #: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay,
 #: Notifications' corner, Groups' overlay, the Launcher's new tab, the Sidebar's side): the page's, not in the app
@@ -77,6 +82,19 @@ def git_repo(folder: str) -> str:
     return "file://" + folder
 
 
+def shipped() -> list:
+    """The names of the apps Galaxia ships: each a folder of SHIPPED holding an app.toml."""
+    return sorted(load(os.path.join(SHIPPED, n)).name for n in os.listdir(SHIPPED)
+                  if os.path.isfile(os.path.join(SHIPPED, n, "app.toml")))
+
+
+def index_entries() -> list:
+    """Galaxia's own index's [[apps]]: each {name, source, default}."""
+    with open(INDEX, "rb") as fh:
+        return [{"name": e["name"], "source": e["source"], "default": e.get("default") is True}
+                for e in tomllib.load(fh).get("apps") or []]
+
+
 def read_mark(home: str) -> dict:
     try:
         with open(os.path.join(home, MARK), encoding="utf-8") as fh:
@@ -91,7 +109,7 @@ class InstallerBase(HomeBase):
     def setUp(self):
         super().setUp()
         self.index = os.path.join(self.tmp.name, "index.toml")
-        env = unittest.mock.patch.dict(os.environ, {installing.INDEX_ENV: self.index, finding.PATH_ENV: "",
+        env = unittest.mock.patch.dict(os.environ, {INDEX_ENV: self.index, PATH_ENV: "",
                                                     "PYTHONPATH": ROOT})
         env.start()
         self.addCleanup(env.stop)
@@ -158,8 +176,8 @@ class FirstRunTest(InstallerBase):
         installed = self.installed()
         self.assertEqual({k: installed["notepad"][k] for k in ("origin", "kind", "source")},
                          {"origin": "home", "kind": "git", "source": self.notepad})
-        self.assertEqual(sorted(set(installed) - set(finding.shipped())), ["notepad", "shelf"])
-        self.assertEqual({installed[n]["origin"] for n in set(finding.shipped()) - SLOTTED}, {"galaxia"})
+        self.assertEqual(sorted(set(installed) - set(shipped())), ["notepad", "shelf"])
+        self.assertEqual({installed[n]["origin"] for n in set(shipped()) - SLOTTED}, {"galaxia"})
         # the mark: every default tried, written once
         for _ in range(50):
             mark = read_mark(self.home)
@@ -194,8 +212,9 @@ class FirstRunTest(InstallerBase):
 
     def test_a_home_whose_first_run_was_cut_short_tries_again_and_finds_what_is_there(self):
         self.write_index([("notepad", self.notepad, True), ("shelf", self.shelf, True)])
-        st = installing.stage(self.home, self.notepad)                          # installed before it was cut short
-        installing.install(self.home, st.id)
+        self.start()                                                            # installed before it was cut short
+        staged = self.d.post("/api/apps/stage", {"source": self.notepad})
+        self.d.post("/api/apps/install", {"id": staged["id"]})
         self.start(first_run=True)
         self.assertEqual(self.settled(["notepad", "shelf"]), {"notepad": "installed", "shelf": "installed"})
         for _ in range(50):
@@ -206,7 +225,7 @@ class FirstRunTest(InstallerBase):
                          {"notepad": "installed", "shelf": "installed"})
 
     def test_no_index_no_first_run_and_no_mark(self):
-        os.environ[installing.INDEX_ENV] = ""                                    # Galaxia's test harness's
+        os.environ[INDEX_ENV] = ""                                               # Galaxia's test harness's
         self.start(first_run=True)
         self.assertEqual(self.catalog()["available"], [])
         time.sleep(0.5)
@@ -384,13 +403,11 @@ class FirstRunOfTheSevenTest(InstallerBase):
     sources those clones -- and each backend started."""
 
     def test_the_index_s_apps_are_installed_and_run(self):
-        os.environ.pop(installing.INDEX_ENV)
         clones = os.path.abspath(os.environ[CLONES_ENV])
-        entries = installing.index()
+        entries = index_entries()
         self.assertEqual(sorted(e["name"] for e in entries), sorted(SEVEN))
         self.write_index([(e["name"], "file://" + os.path.join(clones, "galaxia-" + e["name"].replace("_", "-")),
                            e["default"]) for e in entries])
-        os.environ[installing.INDEX_ENV] = self.index
         self.start(first_run=True)
         got = self.settled(SEVEN, seconds=900)
         self.assertEqual(got, {n: "installed" for n in SEVEN})

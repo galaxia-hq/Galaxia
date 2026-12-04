@@ -1,8 +1,5 @@
-"""What an app is to Galaxia, besides galaxia_app's own tests: its manifest as galaxia_app reads it, and the event types
-the server declares of it (server/app_events.py: the platform's EventTypeSpecs, plain data, of which ag makes its own
-EventTypes); its links and its context events; the panel kit the server serves (frontend/packages/kit's build); and the
-installer, which imports nothing of any host."""
-import ast
+"""What an app is to Galaxia, besides galaxia_app's own tests: its manifest as galaxia_app reads it; its links and its
+context events; the panel kit the platform serves (frontend/packages/kit's build)."""
 import json
 import os
 import shutil
@@ -14,11 +11,6 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.server import app_events  # noqa: E402
-from galaxia.agents.context.home.__main__ import _event_type as ag_event_type  # noqa: E402
-from galaxia.agents.context.interface import EventType, Property  # noqa: E402
-from application_layer.server.app_events import EventTypeSpec, PropertySpec  # noqa: E402
-from galaxia.agents.model.plain import plain  # noqa: E402
 from galaxia_interface import events, links, manifest  # noqa: E402
 from galaxia_interface.manifest import ManifestError  # noqa: E402
 from galaxia_interface.manifest import EventDef, PropertyDef  # noqa: E402
@@ -92,65 +84,11 @@ def without(toml: str, block: str) -> str:
 
 
 class PanelKitTest(unittest.TestCase):
-    """The panels' kit (js/kit.js, at /_galaxia/kit.js): served by the host, loaded before each panel's own script, and
-    its `el` what each panel builds with. A panel that builds with it loads it before the panel kit
-    (/_galaxia/galaxia.js), its colours (kit.css) its first stylesheet; one with an ES module of its own loads it after
-    both, which it reads as globals."""
+    """The panels' kit (js/kit.js, at /_galaxia/kit.js), its `el` what each panel builds with; the panel kit
+    (/_galaxia/galaxia.js) -- each as its build makes it, where the platform serves it from (build.mjs's `places`:
+    the panel kit's build)."""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-    def panels(self):
-        """Every panel's page of the test apps (tests/apps/) that loads the kit: (its app's folder's name, its page)."""
-        out = []
-        for root in (os.path.join(self.ROOT, "tests", "apps"),):
-            for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
-                page = os.path.join(root, name, "panel", "index.html")
-                if os.path.isfile(page):
-                    with open(page, encoding="utf-8") as fh:
-                        text = fh.read()
-                    if "/_galaxia/kit.js" in text:
-                        out.append((name, text))
-        return out
-
-    def test_it_is_served_and_every_panel_that_builds_with_it_loads_it_first(self):
-        from application_layer.server.api import apps
-        for path, says, kind in (("/_galaxia/kit.js", b"window.agKit", "text/javascript"),
-                                 ("/_galaxia/kit.css", b'[data-ag-theme="dark"]', "text/css")):   # its colours: the
-            with open(apps.KIT_FILES[path], "rb") as fh:                                         # theme's, light and dark
-                self.assertIn(says, fh.read())
-            self.assertTrue(apps.KIT_TYPES[os.path.splitext(path)[1]].startswith(kind))
-        panels = self.panels()
-        self.assertIn("shelf", [name for name, _ in panels])          # a test app's, whatever else is here
-        for name, page in panels:
-            with self.subTest(app=name):
-                sdk = page.index('src="/_galaxia/galaxia.js"')
-                kit = "/_galaxia/kit"
-                self.assertNotIn("/_ag/", page)                                # nothing of the old paths
-                self.assertLess(page.index(f'src="{kit}.js"'), sdk)
-                first_sheet = page.index('<link rel="stylesheet"')        # the kit's colours, before its own
-                self.assertEqual(first_sheet, page.index(f'<link rel="stylesheet" href="{kit}.css">'))
-                module = page.find('<script type="module"')
-                if module >= 0:                                           # its own module: after the kit and the SDK
-                    self.assertLess(sdk, module)
-
-    def test_what_it_serves_ships_with_galaxia(self):
-        # An app's own repository tests against Galaxia installed from its repository, a wheel: every file of the
-        # panel's library the host serves (KIT_FILES: the kit, its colours, the declarations -- the panel kit's build)
-        # is one pyproject.toml's package-data puts in it
-        import glob
-        import tomllib
-        import application_layer.server
-        from application_layer.server.api import apps
-        with open(os.path.join(self.ROOT, "pyproject.toml"), "rb") as fh:
-            data = tomllib.load(fh)["tool"]["setuptools"]["package-data"]
-        root = os.path.dirname(application_layer.server.__file__)
-        shipped = {os.path.realpath(p) for pattern in data["application_layer.server"]
-                    for p in glob.glob(os.path.join(root, pattern), recursive=True) if os.path.isfile(p)}
-        served = [os.path.realpath(p) for p in apps.KIT_FILES.values()]
-        self.assertTrue(served)
-        for path in served:
-            with self.subTest(file=os.path.relpath(path, self.ROOT)):
-                self.assertTrue(os.path.exists(path), "not built: node build.mjs")
-                self.assertTrue(path in shipped, "not in pyproject.toml's package-data")
+    KIT = os.path.join(ROOT, "application_layer", "server", "panel_kit")
 
     def test_el_sets_what_it_is_given_and_leaves_out_what_is_not(self):
         if not shutil.which("node"):
@@ -170,8 +108,7 @@ class PanelKitTest(unittest.TestCase):
             console.log(JSON.stringify({ a: [a.className, a.textContent, a.attrs, a.kids],
                                          i: [i.value, i.checked, i.attrs], j: [j.checked, k.checked] }));
         """)
-        from application_layer.server.api import apps
-        with open(apps.KIT_FILES["/_galaxia/kit.js"], encoding="utf-8") as fh:              # (as it is served)
+        with open(os.path.join(self.KIT, "kit.js"), encoding="utf-8") as fh:              # (as it is served)
             script %= fh.read()
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got["a"], ["b", "Go", {"disabled": "", "aria-pressed": "false", "on:click": True},
@@ -223,8 +160,7 @@ class PanelKitTest(unittest.TestCase):
               console.log(JSON.stringify(out));
             })();
         """)
-        from application_layer.server.api import apps
-        with open(apps.KIT_FILES["/_galaxia/galaxia.js"], encoding="utf-8") as fh:          # (as it is served: built)
+        with open(os.path.join(self.KIT, "galaxia.js"), encoding="utf-8") as fh:          # (as it is served: built)
             script %= fh.read()
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got["hello"], "_hello: the platform did not answer in 30 s")
@@ -233,27 +169,6 @@ class PanelKitTest(unittest.TestCase):
         self.assertEqual((got["waits"], got["timers"]), ([30000, 30000], 1))   # (none for the connection's call)
         self.assertEqual(got["focus"], "ui.focus: the platform did not answer in 30 s")
         self.assertEqual(got["read"], "events.read: the panel's connection is closed")
-
-
-class SeparateTest(unittest.TestCase):
-    def test_the_installer_imports_the_standard_library_the_interface_and_galaxia_app_only(self):
-        """ag's catalog of pollers finds apps with it (installer/finding.py), as `galaxia apps` and the server do: it
-        imports nothing of any host."""
-        root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "application_layer",
-                            "installer")
-        for name in os.listdir(root):
-            if not name.endswith(".py"):
-                continue
-            with open(os.path.join(root, name)) as fh:
-                tree = ast.parse(fh.read())
-            for node in ast.walk(tree):
-                mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
-                    [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
-                for m in mods:
-                    if m.split(".")[0] in ("galaxia_interface", "galaxia_app"):
-                        pass                                    # the interface, the library apps are written with
-                    else:
-                        self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{name} imports {m}")
 
 
 class ManifestTest(unittest.TestCase):
@@ -269,14 +184,6 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(m.tool("pick").input_schema, {"type": "object", "properties": {}})
         self.assertEqual(m.events[0], EventDef("notes.added", (PropertyDef("by"),               # plain data, galaxia_app's
                                                                 PropertyDef("note", required=True, identifies=True))))
-        declared = app_events.event_type(m.events[0])                                    # as the host declares it
-        self.assertIsInstance(declared, EventTypeSpec)
-        self.assertEqual(declared.properties[3:], [PropertySpec("by"), PropertySpec("note", required=True,
-                                                                                    identifies=True)])
-        self.assertEqual(ag_event_type(json.loads(json.dumps(plain(declared)))),         # ag's, made of its JSON
-                         EventType("notes.added", (Property("app", required=True), Property("instance"),
-                                                   Property("channel", identifies=True), Property("by"),
-                                                   Property("note", required=True, identifies=True))))
         self.assertEqual(m.pollers[0].catalog(m.folder),
                          {"class": "InboxPoller", "args": {"root": "{cwd}"},
                           "file": os.path.join(m.folder, "pollers.py")})
@@ -296,16 +203,6 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(manifest.split_tool_name("my_app_go", ["my", "my_app"]), ("my_app", "go"))
         self.assertIsNone(manifest.split_tool_name("other_go", ["notes"]))
         self.assertIsNone(manifest.split_tool_name("notes_", ["notes"]))
-
-    def test_its_event_types_as_the_host_declares_them_carry_the_host_s_properties_first(self):
-        types = app_events.event_types(manifest.load(app_folder()))
-        self.assertEqual([p.name for p in types[0].properties], ["app", "instance", "channel", "by", "note"])
-        self.assertTrue(types[0].properties[0].required)              # app
-        self.assertTrue(types[0].properties[2].identifies)            # channel, as on every type of ag's
-        self.assertEqual({t.name for t in app_events.HOST_TYPES}, set(manifest.HOST_RECORDS))
-        self.assertEqual(app_events.host_type("app_access").properties, list(app_events.HOST_PROPERTIES))
-        with self.assertRaises(KeyError):
-            app_events.host_type("notes.added")
 
     def test_what_it_may_insert_and_read(self):
         m = manifest.load(app_folder())

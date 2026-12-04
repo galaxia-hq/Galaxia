@@ -3,7 +3,6 @@ against a platform and compared with what was recorded -- or, --record, recorded
 answers since step 15b's step 3: for a change of behaviour that is meant, the recording's diff read before it is
 committed).
 
-    --platform ts|python    the server under test (default: GALAXIA_TEST_PLATFORM, else ts)
     --part P                only that part (front, gate, link, apps, places, reader, home, agents, docs, gateway,
                             installer); again for more
     --scenario S            only that scenario's result of the part(s) (every scenario is run: a scenario sees the
@@ -17,7 +16,6 @@ On the TypeScript platform, built part by part, an answer saying its part is "no
 listed after the differences, with the part and phase that bring it."""
 
 import argparse
-import os
 import sys
 import time
 
@@ -26,7 +24,6 @@ from .session import PARTS, compare, platform_named, record, run, scenarios
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m platform_conformance", description=__doc__.split("\n\n")[0])
-    ap.add_argument("--platform", default=os.environ.get("GALAXIA_TEST_PLATFORM") or "ts")
     ap.add_argument("--part", action="append", choices=PARTS)
     ap.add_argument("--scenario", action="append")
     ap.add_argument("--record", action="store_true")
@@ -40,14 +37,14 @@ def main(argv=None) -> int:
             for name, fn in listed:
                 print(f"  {name}: {(fn.__doc__ or '').strip().splitlines()[0] if fn.__doc__ else ''}")
         return 0
-    why = platform_named(a.platform)
+    why = platform_named("ts")
     if why:
         print(why, file=sys.stderr)
         return 2
     failed = 0
     for part in parts:
         start = time.time()
-        got = run(part, a.platform)                         # every scenario: each sees what those before it left
+        got = run(part)                                     # every scenario: each sees what those before it left
         if a.scenario:
             got = {k: v for k, v in got.items() if k in a.scenario}
         if a.record:
@@ -61,7 +58,7 @@ def main(argv=None) -> int:
             print(f"{part}: {len(got)} scenarios recorded in {time.time() - start:.1f} s -> {path}"
                   + (f"; raised: {', '.join(raised)}" if raised else ""))
             continue
-        later: list = [] if a.platform != "python" else None     # (the Python server: every part is there)
+        later: list = []
         diffs = compare(part, got, not_here_yet=later)
         if a.scenario:
             diffs = [d for d in diffs if d.split("/", 1)[1].split(":", 1)[0] in a.scenario]

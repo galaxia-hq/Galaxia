@@ -1,6 +1,8 @@
 """`galaxia restart` (galaxia/cli/restart.py): the home's platform, a real process on a scratch home, stopped and
 started again where it was -- by a process of its own, which finishes even when the command's terminal closes under it --
-or started when none runs; a pid the address file names but no platform of the home answers for is never stopped."""
+or started when none runs; a pid the address file names but no platform of the home answers for is never stopped. With
+no supervisor, the platform's agents are those of an agent service run outside one (as before step 22's supervisor:
+`python -m galaxia.agents.service`), which each platform here reaches over its socket."""
 import json
 import os
 import signal
@@ -14,9 +16,9 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia.agents.service import where  # noqa: E402
-from application_layer.server import galaxia_home  # noqa: E402
-from galaxia.cli import restart  # noqa: E402
+from galaxia.agents.service import files as agent_service, where  # noqa: E402
+from galaxia.cli import restart, supervised  # noqa: E402
+from galaxia.core import home as core_home  # noqa: E402
 from galaxia.utils.processes import running  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,6 +49,17 @@ class RestartTest(unittest.TestCase):
         self.addCleanup(where.point_at, where.point_at(self.home))
         self.children = []                     # the platforms the test started itself
         self.started = []                      # pids of those a restart started, to stop after the test
+        self.env = {**os.environ, "PYTHONPATH": REPO, "GALAXIA_APPS_INDEX": "",   # its first run: nothing to install
+                    "GALAXIA_HOME": self.home}
+        for name in ("GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_AGENT", "GALAXIA_PLATFORM"):
+            self.env.pop(name, None)
+        os.makedirs(self.home)
+        agents = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.service", "--home", self.home,
+                                   "--no-live-updates"], cwd=self.work, env=self.env, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.agents = agents
+        wait_for(lambda: agent_service.running(self.home) or agents.poll() is not None)
+        self.assertIsNone(agents.poll(), "the agent service ended")
 
     def tearDown(self):
         for proc in self.children:
@@ -57,30 +70,29 @@ class RestartTest(unittest.TestCase):
             if pid and running(pid):
                 os.kill(pid, signal.SIGTERM)
                 wait_for(lambda: not running(pid), 20)
+        agent_service.stop(self.home)
+        self.agents.wait(20)
         self.tmp.cleanup()
 
     def address(self) -> dict:
         try:
-            with open(galaxia_home.address_file(), encoding="utf-8") as fh:
+            with open(core_home.address_file(self.home), encoding="utf-8") as fh:
                 return json.load(fh)
         except OSError:
             return {}
 
     def platform(self, port):
         """A platform of the scratch home on `port`, run from the scratch work folder: up once it answers."""
-        proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.home, "--port", str(port),
-                                 "--no-open"], cwd=self.work,
-                                env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
-                                     "GALAXIA_APPS_INDEX": ""},               # its first run: nothing to install
+        proc = subprocess.Popen([*supervised.ts_command(), "--home", self.home, "--port", str(port), "--no-open"],
+                                cwd=self.work, env={**self.env, supervised.PYTHON_ENV: sys.executable},
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 start_new_session=True)
         self.children.append(proc)
-        wait_for(lambda: galaxia_home.serves(f"http://127.0.0.1:{port}/", timeout=2))
+        wait_for(lambda: restart.serves(f"http://127.0.0.1:{port}/", timeout=2))
         return proc
 
     def restart(self, *args):
-        with unittest.mock.patch.dict(os.environ, {"PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
-                                                   "GALAXIA_APPS_INDEX": ""}):
+        with unittest.mock.patch.dict(os.environ, {"PYTHONPATH": REPO, "GALAXIA_APPS_INDEX": ""}):
             return restart.main(["--home", self.home, *args])
 
     def test_the_running_platform_is_stopped_and_started_again_where_it_was(self):
@@ -94,16 +106,15 @@ class RestartTest(unittest.TestCase):
         self.assertNotEqual(new["pid"], old.pid)
         self.assertTrue(running(new["pid"]))
         self.assertEqual((new["url"], new["cwd"]), (f"http://127.0.0.1:{port}", self.work))   # where it was
-        self.assertTrue(galaxia_home.serves(f"http://127.0.0.1:{port}/"))
-        with open(os.path.join(galaxia_home.logs_folder(), restart.LOG), encoding="utf-8") as fh:
+        self.assertTrue(restart.serves(f"http://127.0.0.1:{port}/"))
+        with open(os.path.join(core_home.logs(self.home), restart.LOG), encoding="utf-8") as fh:
             self.assertIn(f"{restart.MARK} started again: http://127.0.0.1:{port}/ (pid {new['pid']}", fh.read())
 
     def test_the_restart_finishes_when_its_caller_is_killed_with_the_old_platform(self):
         port = free_port()
         old = self.platform(port)
         caller = subprocess.Popen([sys.executable, "-m", "galaxia.cli.platform", "restart", "--home", self.home],
-                                  cwd=REPO, env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
-                                                 "GALAXIA_APPS_INDEX": ""},   # as restart() has it: no first run's apps
+                                  cwd=REPO, env=self.env,                 # as restart() has it: no first run's apps
                                   stdin=subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         wait_for(lambda: old.poll() is not None, 40)
@@ -111,21 +122,31 @@ class RestartTest(unittest.TestCase):
         caller.wait(5)
         new = wait_for(lambda: (a := self.address()).get("pid") not in (None, old.pid) and a)
         self.started.append(new["pid"])
-        wait_for(lambda: galaxia_home.serves(f"http://127.0.0.1:{port}/", timeout=2))
+        wait_for(lambda: restart.serves(f"http://127.0.0.1:{port}/", timeout=2))
         self.assertEqual(new["cwd"], self.work)
 
     def test_with_none_running_one_is_started(self):
         port = free_port()
         self.assertEqual(self.restart("--port", str(port)), 0)
         self.started.append(self.address()["pid"])
-        self.assertTrue(galaxia_home.serves(f"http://127.0.0.1:{port}/"))
+        self.assertTrue(restart.serves(f"http://127.0.0.1:{port}/"))
+
+    def test_with_no_agent_service_nothing_is_started_and_why_said(self):
+        """The platform never starts the agent service it reaches its agents through (the Python server did): with
+        none running, the restart refuses, saying `galaxia start` runs both."""
+        agent_service.stop(self.home)
+        self.agents.wait(20)
+        port = free_port()
+        with unittest.mock.patch("sys.stderr") as said:
+            self.assertEqual(self.restart("--port", str(port)), 1)
+        self.assertIn("no agent service runs", "".join(str(c.args[0]) for c in said.write.call_args_list))
+        self.assertFalse(restart.serves(f"http://127.0.0.1:{port}/", timeout=2))
 
     def test_a_pid_the_file_names_is_left_alone_when_no_platform_of_the_home_answers_for_it(self):
         other = subprocess.Popen(["sleep", "60"])            # the file's pid, reused by another program
         self.addCleanup(other.kill)
         port = free_port()
-        os.makedirs(os.path.dirname(galaxia_home.address_file()))
-        with open(galaxia_home.address_file(), "w", encoding="utf-8") as fh:
+        with open(core_home.address_file(self.home), "w", encoding="utf-8") as fh:
             json.dump({"url": f"http://127.0.0.1:{port}", "pid": other.pid}, fh)
         self.assertEqual(restart.running(), (None, None))
         self.assertEqual(self.restart("--port", str(port)), 0)  # one started, the other program untouched
@@ -135,15 +156,15 @@ class RestartTest(unittest.TestCase):
     def test_a_platform_of_the_home_the_file_does_not_name_is_said_not_started_over(self):
         port = free_port()
         old = self.platform(port)
-        os.remove(galaxia_home.address_file())                  # as another platform of the home, stopping, took it away
+        os.remove(core_home.address_file(self.home))            # as another platform of the home, stopping, took it away
         self.assertEqual(self.restart("--port", str(port)), 1)
         self.assertIsNone(old.poll())
-        self.assertFalse(os.path.exists(os.path.join(galaxia_home.logs_folder(), restart.LOG)))   # nothing was started
+        self.assertFalse(os.path.exists(os.path.join(core_home.logs(self.home), restart.LOG)))   # nothing was started
 
     def test_a_platform_older_than_the_file_s_cwd_is_started_in_its_process_s_directory(self):
         port = free_port()
         old = self.platform(port)
-        with open(galaxia_home.address_file(), "w", encoding="utf-8") as fh:   # as written before it kept host and cwd
+        with open(core_home.address_file(self.home), "w", encoding="utf-8") as fh:   # as written before it kept host and cwd
             json.dump({"url": f"http://127.0.0.1:{port}", "pid": old.pid}, fh)
         self.assertEqual(restart.where(restart.running()[0], None, None), ("127.0.0.1", port, self.work))
 

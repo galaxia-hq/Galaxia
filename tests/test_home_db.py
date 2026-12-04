@@ -1,6 +1,7 @@
 """The home's one database (`ag home merge`'s): once `<home>/context.db` exists, every gatherer's database is that one
 (ag's paths.merged), and a gatherer is a group of its channels -- those whose latest `group` record names it. The
-platform lists each gatherer's actors as those of its group."""
+platform lists each gatherer's actors as those of its group. (A gatherer's apps -- its instances and their notices --
+are the platform's: its own tests.)"""
 import os
 import subprocess
 import sys
@@ -16,17 +17,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from galaxia.agents.context.manager import Manager  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
-from application_layer.server import app_host  # noqa: E402
-from application_layer.server.views import home as views_home  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
-from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.knowledge.history import files, group as group_view, tasks as view_tasks  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
 from replies import insert  # noqa: E402
 from scripted import PREAMBLE, ScriptedLLM, conversation  # noqa: E402
-from test_platform_app_host import NOTES, insert_here, write_app  # noqa: E402
 import scripted  # noqa: E402
 
 
@@ -203,61 +200,6 @@ class MergedHomeTest(unittest.TestCase):
         self.assertEqual(answers[0], answers[1])
         self.assertEqual(list(json.loads(answers[0])), ["a.py", "b.py", "c.py", "deep/a.py", "sub/b.py",
                                                         "sub/deep/a.py"])
-
-class MergedAppsTest(MergedHomeTest):
-    """Apps in the home's one database: a gatherer's are the instances opened in it."""
-
-    def setUp(self):
-        super().setUp()
-        apps = os.path.join(self.tmp.name, "apps-src")
-        write_app(apps, "notes", NOTES.replace('reads = ["user_message"]', 'reads = ["user_message"]\nnotify = true'))
-        patch = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: apps})
-        patch.start()
-        self.addCleanup(patch.stop)
-        self.hosts = []
-        self.folder = tempfile.mkdtemp(dir=self.tmp.name)
-
-    def tearDown(self):
-        for h in self.hosts:                                         # closed before the home goes
-            h.close()
-        super().tearDown()
-
-    def new_host(self):
-        h = app_host.AppHost(0, write=insert_here)
-        self.hosts.append(h)
-        return h
-
-    def test_a_gatherer_has_the_instances_opened_in_it(self):
-        host = self.new_host()
-        a = host.open("notes", "a", self.folder, {"title": "A's"})
-        host.flush()
-        again = self.new_host()                                       # read back from the one database
-        self.assertEqual([i.id for i in again.instances_of("a")], [a.id])
-        self.assertEqual(again.instances_of("b"), [])
-
-    def test_a_gatherer_has_the_notices_of_its_instances(self):
-        host = self.new_host()
-        a = host.open("notes", "a", self.folder)
-        host.notify("notes", a, "A note for a")
-        host.flush()
-        api = LocalAgentAPI(AgentParts(sessions=None, hub=None))
-        got = api.home_agents()
-        home = views_home.assembled(got, views_home.notices_of(api, got))
-        listed = {g["name"]: g["apps"] for g in home["gatherers"]}
-        self.assertEqual(list(listed["a"]), [a.id])
-        self.assertEqual(listed["b"], {})
-
-    def test_an_app_s_context_with_no_channel_names_its_group(self):
-        host = self.new_host()
-        a = host.open("notes", "a", self.folder)
-        host.insert("notes", a, [{"type": "context_stream", "text": "news",
-                                  "payload": {"stream": "#x", "author": "bot", "text": "news", "timestamp": 1}}])
-        host.flush()
-        conn = self.m._conn("a")
-        (raw,) = conn.execute("SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = "
-                              "e.event_type_id WHERE t.name = 'context_stream'").fetchone()
-        self.assertEqual(json.loads(raw)["group"], "a")
-
 
 class FirstGroupTest(scripted.ServerHome):
     """In the home's one database ag's server puts a `group` record -- the gatherer the conversation was started under --

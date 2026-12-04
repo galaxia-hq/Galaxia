@@ -1,5 +1,5 @@
 """A home of a test's own: a Galaxia home -- the platform's paths pointed at a folder that is removed after, and ag's at
-its own, as the platform lays its home out (application_layer/server/galaxia_home.py) -- with a group holding two
+its own, as the platform lays its home out (galaxia/platform/src/shared/home_folder.ts) -- with a group holding two
 actors -- a Claude Code one and a Codex one, each the longest conversation of a recorded session of its harness
 (fixtures/harnesses/), stored through the calls ag's hooks make, at a fixed clock -- so a test of an app has agents to
 attach, message and read, as the platform's own tests have. Never the user's own: GALAXIA_HOME and GALAXIA_HOME are the
@@ -11,8 +11,8 @@ test's while it runs.
                                       its own
     HomeBase                          unittest.TestCase: setUp makes one in a temporary folder (group "g", actors "c1",
                                       "c2"; `self.home` Galaxia's home, `self.ag_home` ag's in it), tearDown stops what
-                                      serves on it -- platforms (`serving`), app hosts (`hosts`), anything
-                                      (`before_home_goes`) -- before removing it
+                                      serves on it -- a Platform's `within`, anything (`before_home_goes`) -- before
+                                      removing it
     conn(group)                       the context side's database, the log attached, open (sqlite3): what a test reads
 
 What builds it is ag's own code (its hooks' server calls), the same a platform reads; the clock held at AT while it
@@ -148,12 +148,85 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
             ask({"op": "insert", "gatherer": group, "properties": props, "events": said})
 
 
+#: The actors' pictures, as the page's build puts them beside the page (build.mjs's `places`: static/avatars/), each
+#: "<kind>/<name>.svg" naming its hue at its root; the roles' kind left out (the platform's agents/avatars.ts).
+AVATARS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server", "static", "avatars")
+_AVATAR_ROLES = "roles"
+_AVATAR_STYLES = 4
+_AVATAR_SCHEMA = """CREATE TABLE IF NOT EXISTS avatars (
+    group_name TEXT NOT NULL,
+    channel    TEXT NOT NULL,
+    avatar     TEXT NOT NULL,
+    at         TEXT NOT NULL,
+    said       INTEGER,
+    PRIMARY KEY (group_name, channel)
+)"""
+
+
+def _pictures() -> dict:
+    """{"<kind>/<name>": its hue}: every picture of AVATARS but the roles'."""
+    import re
+    found = {}
+    for kind in sorted(os.listdir(AVATARS)) if os.path.isdir(AVATARS) else []:
+        folder = os.path.join(AVATARS, kind)
+        if not os.path.isdir(folder) or kind == _AVATAR_ROLES:
+            continue
+        for entry in sorted(os.scandir(folder), key=lambda e: e.name):
+            name = f"{kind}/{entry.name[:-4]}"
+            if not entry.name.endswith(".svg") or not re.match(r"^[a-z0-9_-]+/[a-z0-9_-]+$", name):
+                continue
+            with open(entry.path, "rb") as fh:
+                hue = re.search(rb'data-hue="([^"]+)"', fh.read(4096))
+            found[name] = hue.group(1).decode() if hue else name
+    return found
+
+
 def _avatars() -> None:
-    """Each actor of the home pointed at given its avatar now (one it has kept), and the line it says."""
-    from galaxia.agents.service import handlers as local                   # each actor's avatar given now, and the line it says chosen
-    from application_layer.server import avatars     # by a fixed seed: the platform keeps them, not choosing anew
+    """Each actor of the home pointed at given its avatar now, and the line it says, as the platform gives them (its
+    agents/avatars.ts's `assign`, written to galaxia.db's `avatars`) -- the line by a fixed seed, so every run's home
+    draws the same; the platform keeps what it finds there, choosing nothing anew. No pictures built: none given (the
+    platform draws each actor's harness's mark)."""
+    import hashlib
+    from galaxia.agents.service import handlers as local, where
+    pool = _pictures()
+    if not pool:
+        return
     random.seed(0)
-    avatars.assign(local.alone().home_agents())
+    home = local.alone().home_agents()
+    actors = sorted(((g, a) for g in home["gatherers"] for a in g["agents"] if not a.get("role")),
+                    key=lambda ga: ga[1].get("created") or ga[1].get("last") or 0, reverse=True)
+    conn = sqlite3.connect(os.path.join(where.home(), "galaxia.db"), isolation_level=None)
+    try:
+        if conn.execute("PRAGMA user_version").fetchone()[0] < 1:
+            conn.execute("PRAGMA user_version = 1")          # the platform's SCHEMA_VERSION (shared/store.ts)
+        conn.execute(_AVATAR_SCHEMA)
+        conn.execute("BEGIN IMMEDIATE")
+        has = {(g, c): a for g, c, a in conn.execute("SELECT group_name, channel, avatar FROM avatars")}
+        told = [s for (s,) in conn.execute("SELECT said FROM avatars WHERE said IS NOT NULL ORDER BY at")]
+        last = dict(conn.execute("SELECT avatar, max(at) FROM avatars GROUP BY avatar"))
+        own = lambda g, a: has.get((g["name"], a["channel"])) if has.get((g["name"], a["channel"])) in pool else None
+        held = {own(g, a) for g, a in actors} - {None}
+        now, given = datetime.datetime.now(datetime.timezone.utc), []
+        for g, a in actors:
+            if own(g, a):
+                continue
+            at = (now + datetime.timedelta(microseconds=len(given))).isoformat()
+            taken = {pool[own(g, b)] for b in g["agents"] if b is not a and b.get("status") != "closed" and own(g, b)}
+            pick = min(pool, key=lambda n: (pool[n] in taken, n in held, last.get(n, ""),
+                                            hashlib.sha1(n.encode()).hexdigest()))
+            done = told[len(told) - len(told) % _AVATAR_STYLES:]
+            line = random.choice([x for x in range(_AVATAR_STYLES)
+                                  if x not in done and (done or not told or x != told[-1])])
+            has[(g["name"], a["channel"])], last[pick] = pick, at
+            held.add(pick)
+            told.append(line)
+            given.append((g["name"], a["channel"], pick, at, line))
+        conn.executemany("INSERT INTO avatars (group_name, channel, avatar, at, said) VALUES (?, ?, ?, ?, ?) "
+                         "ON CONFLICT (group_name, channel) DO UPDATE SET avatar = excluded.avatar, at = excluded.at, "
+                         "said = excluded.said", given)
+        conn.execute("COMMIT")
+    finally:
+        conn.close()
 
 
 def conn(group: str) -> sqlite3.Connection:
@@ -165,8 +238,7 @@ def conn(group: str) -> sqlite3.Connection:
 
 class HomeBase(unittest.TestCase):
     """A test with a home of its own (module doc): group `g`, actors c1 (Codex) and c2 (Claude Code). `self.home` its
-    folder, Galaxia's home; `self.ag_home` ag's in it; `self.hosts` the app hosts it made (closed in tearDown);
-    `serving(httpd)` a platform it serves on it."""
+    folder, Galaxia's home; `self.ag_home` ag's in it; what serves on it stopped before it goes (`before_home_goes`)."""
 
     GROUP = "g"
     ACTORS: Sequence[Actor] = TEST_ACTORS
@@ -184,16 +256,12 @@ class HomeBase(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):  # (ag's word on each event it stores)
             self.home = build(home, self.GROUP, self.ACTORS, cwd=self.tmp.name)
         self.ag_home = self.home                         # (ag's home was its ag/ until step 21: Galaxia's since)
-        self.hosts = []                                  # apps' hosts a test makes: closed in tearDown
         self.stops = []                                  # what a test serves on the home: stopped in tearDown
 
     def tearDown(self):
-        # Before the home goes: what writes in it stopped -- a platform the test serves, its apps' backends (an app in
-        # its own process among them), the hosts' writes of what they were handed.
+        # Before the home goes: what writes in it stopped -- a platform the test serves, its apps' backends with it.
         for stop in reversed(self.stops):
             stop()
-        for h in self.hosts:
-            h.close()
         from galaxia.agents.context.store import paths
         from galaxia.agents.service import where
         paths.TRACE_DIR, paths.HOME, home = self.saved
@@ -216,13 +284,7 @@ class HomeBase(unittest.TestCase):
     def data_folder(self, app: str) -> str:
         """Where app `app`'s data folder is in the test's home: <home>/apps/<app>/data (the platform makes it as
         the app first asks for it: Platform.data_folder)."""
-        from application_layer.installer import installing
-        return installing.data_path(self.home, app)
-
-    def serving(self, httpd) -> None:
-        """A platform the test serves on its home (server.serve, its serve_forever started): shut down and closed
-        before the home goes."""
-        self.before_home_goes(lambda: (httpd.shutdown(), httpd.server_close()))
+        return os.path.join(self.home, "apps", app, "data")
 
     def conn(self, group: Optional[str] = None) -> sqlite3.Connection:
         return conn(group or self.GROUP)

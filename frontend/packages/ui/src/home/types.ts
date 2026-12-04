@@ -1,5 +1,5 @@
 // THE HOME as its rules read it (the platform's /api/home, as home.watch and the page's stream send it): the server's own
-// types, generated from its schema (./types.gen.ts: frontend/compositor/scripts/gen-types.mjs), each part as far as a
+// types, generated from its schema until step 15.12a (./types.gen.ts: kept by hand since), each part as far as a
 // caller has it -- a home of some of its fields (a panel's home.watch of some topics), an actor of some (a test's) --
 // what a field holds always the server's. Generic over the group (`G`) and the open app (`O`) a caller has, so what a
 // rule hands back is the caller's own: the actors of a group it was given, the groups of its home, its apps.

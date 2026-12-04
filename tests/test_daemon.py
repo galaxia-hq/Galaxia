@@ -1,8 +1,8 @@
 """The agent layer's daemon (galaxia/agents/service/process.py) and its socket (utils/rpc's frames, agent_api.json;
-client.py, callbacks.py): the platform in socket mode leaves its agents running in the daemon when it stops, and finds
-them there when it starts again; one daemon per home; a platform and a daemon of different versions of agent_api refuse
-each other; what crosses the socket (errors by their kind, feeds, calls back both ways); and what each call back does
-while no application is connected.
+client.py, callbacks.py): its clients reach it, and find it again when it restarts; one daemon per home; a client and a
+daemon of different versions of agent_api refuse each other; what crosses the socket (errors by their kind, feeds, calls
+back both ways); and what each call back does while no application is connected. (That a platform's agents outlive it
+in the agent service: the supervised tests, test_galaxia_supervised.py.)
 
 Every daemon runs on a scratch home, with the fake ag the sessions tests use: no real agent runs."""
 
@@ -10,7 +10,6 @@ import fcntl
 import json
 import os
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -18,8 +17,6 @@ import tempfile
 import threading
 import time
 import unittest
-import urllib.error
-import urllib.request
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -37,16 +34,9 @@ from galaxia.agents.protocols.agent_api import AgentsMoved, App, AppInstance, Gr
 from galaxia.agents.model.plain import plain, typed  # noqa: E402
 from galaxia.agents.execution.runtime import launch  # noqa: E402
 from test_platform_sessions import FAKE_AG  # noqa: E402
-import page_calls  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PYTHON = sys.executable
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def _alive(pid: int) -> bool:
@@ -121,48 +111,6 @@ class DaemonBase(unittest.TestCase):
             time.sleep(0.05)
         self.fail(f"timed out waiting for {what}\n--- the daemon's log:\n{self.daemon_log()}")
 
-    # -- a platform of its own process
-
-    def platform(self, env=None):
-        """`python -m application_layer.server` on the home, in socket mode: (its process, its url)."""
-        port = _free_port()
-        proc = subprocess.Popen([PYTHON, "-m", "application_layer.server", "--home", self.home, "--port", str(port), "--no-open"],
-                                cwd=self.work, env=env or self.env, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-        self.platforms.append(proc)
-        said = []
-        threading.Thread(target=lambda: said.extend(iter(proc.stderr.readline, "")), daemon=True).start()
-        url = f"http://127.0.0.1:{port}"
-
-        def up():
-            if proc.poll() is not None:
-                self.fail(f"the platform ended ({proc.returncode}): {''.join(said)}")
-            try:
-                with urllib.request.urlopen(url + "/api/home", timeout=5) as r:
-                    return r.status == 200
-            except OSError:
-                return False
-        self.until(up, 60, "the platform")
-        proc.said = said
-        return proc, url
-
-    def get(self, url, path):
-        if path == "/api/sessions":                     # as the home lists them (the route went in step 15.0)
-            return page_calls.sessions(int(url.rsplit(":", 1)[1]))
-        with urllib.request.urlopen(url + path, timeout=30) as r:
-            return json.load(r)
-
-    def post(self, url, path, body):
-        if path != "/api/sessions":                     # an agent's pane's: the system tier's since step 15.0
-            return page_calls.ask(int(url.rsplit(":", 1)[1]), path, body)
-        req = urllib.request.Request(url + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", "Origin": url})
-        try:
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return r.status, json.load(r)
-        except urllib.error.HTTPError as exc:
-            return exc.code, json.load(exc)
-
     def fake_log(self):
         try:
             with open(self.log) as fh:
@@ -172,51 +120,6 @@ class DaemonBase(unittest.TestCase):
 
 
 class RestartTest(DaemonBase):
-    def test_a_platform_stopped_leaves_its_agent_running_and_the_next_one_finds_and_messages_it(self):
-        first, url = self.platform()
-        daemon = wire.running(self.home)
-        self.assertIsNotNone(daemon, "the platform in socket mode started the home's daemon")
-        code, made = self.post(url, "/api/sessions", {"gatherer": "g", "cwd": self.work})
-        self.assertEqual(code, 200, made)
-        agent = made["session_id"]
-        code, sent = self.post(url, "/api/send", {"session_id": agent, "text": "hello"})
-        self.assertEqual(code, 200, sent)
-        row = lambda u: next(s for s in self.get(u, "/api/sessions") if s["session_id"] == agent)   # noqa: E731
-        self.until(lambda: row(url)["turns"] == 1 and row(url)["status"] == "idle", what="its first turn")
-        pid = row(url)["pid"]
-        self.assertTrue(pid and _alive(pid))
-        self.assertNotEqual(pid, daemon)
-
-        first.send_signal(signal.SIGTERM)                   # the platform stopped, as Ctrl-C or a kill stops it
-        self.assertEqual(first.wait(30), 0)
-        time.sleep(0.5)
-        self.assertTrue(_alive(pid), "the agent's process outlives the platform")
-        self.assertEqual(wire.running(self.home), daemon, "and so does the daemon that holds it")
-
-        second, url = self.platform()                      # started again: the same daemon, reached
-        self.assertEqual(wire.running(self.home), daemon)
-        again = row(url)
-        self.assertEqual((again["pid"], again["status"], again["turns"]), (pid, "idle", 1))
-        home = self.get(url, "/api/home")
-        listed = [a for g in home["gatherers"] for a in g["agents"] if a["channel"] == agent]
-        self.assertEqual(len(listed), 1)
-        self.assertNotIn(listed[0].get("status"), ("stopped", "failed", "closed"))
-        code, sent = self.post(url, "/api/send", {"session_id": agent, "text": "again"})
-        self.assertEqual(code, 200, sent)
-        self.until(lambda: row(url)["turns"] == 2, what="its second turn")
-        self.assertEqual(row(url)["pid"], pid)
-        logged = self.fake_log()
-        self.assertEqual(len([x for x in logged if "argv" in x]), 1, "one process, started once")
-        self.assertEqual([x["message"] for x in logged if "message" in x], ["hello", "again"])
-        self.assertIn("an application left", self.daemon_log())
-
-        second.send_signal(signal.SIGTERM)
-        self.assertEqual(second.wait(30), 0)
-        self.assertEqual(wire.stop(self.home), daemon)     # the daemon stopped: its agent ends with it
-        self.until(lambda: not _alive(pid), what="the agent to end with its daemon")
-        self.assertIsNone(wire.running(self.home))
-        self.assertFalse(os.path.exists(wire.paths(self.home)["socket"]))
-
     def test_the_platform_connects_again_when_the_daemon_restarts(self):
         env = mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "GALAXIA_STUB_HARNESS": self.env["GALAXIA_STUB_HARNESS"]})
         env.start()
@@ -311,7 +214,7 @@ class LongHomeTest(DaemonBase):
         self.home = home
         self.env.update(GALAXIA_HOME=home)
 
-    def test_a_home_at_a_long_path_starts_its_daemon_and_its_applications_reach_it(self):
+    def test_a_home_at_a_long_path_starts_its_daemon_and_its_clients_reach_it(self):
         where = wire.paths(self.home)
         self.assertEqual(os.path.dirname(where["socket"]), tempfile.gettempdir())
         self.assertLess(len(os.fsencode(where["socket"])), wire.SOCKET_MAX)
@@ -320,19 +223,18 @@ class LongHomeTest(DaemonBase):
         os.symlink(self.folder, short)                      # another spelling of the home: the same socket
         self.assertEqual(wire.paths(os.path.join(short, "home"))["socket"], where["socket"])
 
-        proc, url = self.platform()                        # an application: it starts the daemon, and reaches it
-        daemon = wire.running(self.home)
-        self.assertIsNotNone(daemon)
-        self.assertTrue(os.path.exists(where["socket"]))
-        self.assertFalse(os.path.exists(os.path.join(self.home, "run", "galaxia.sock")))   # too long: in the temporary folder
-        code, made = self.post(url, "/api/sessions", {"gatherer": "g", "cwd": self.work})    # through the daemon
-        self.assertEqual(code, 200, made)
-        self.assertIn(made["session_id"], [s["session_id"] for s in self.get(url, "/api/sessions")])
         with mock.patch.dict(os.environ, {"GALAXIA_HOME": self.home, "GALAXIA_STUB_HARNESS": self.env["GALAXIA_STUB_HARNESS"]}):
+            first = client.SocketAgentAPI(self.home, {}, live_updates=False)      # a client: it starts the daemon
+            self.addCleanup(first.shutdown)
+            daemon = wire.running(self.home)
+            self.assertIsNotNone(daemon)
+            self.assertTrue(os.path.exists(where["socket"]))
+            self.assertFalse(os.path.exists(os.path.join(self.home, "run", "galaxia.sock")))   # too long: in the temporary folder
+            self.assertEqual(first.sessions(), [])                                         # reached
             api = client.SocketAgentAPI(os.path.join(short, "home"), {}, live_updates=False, start=False)
             try:                                            # another, by the other spelling: the same daemon
                 self.assertEqual(api._attached[id(api._client)]["pid"], daemon)
-                self.assertIn(made["session_id"], [s["session_id"] for s in api.sessions()])
+                self.assertEqual(api.sessions(), [])
             finally:
                 api.shutdown()
 
@@ -405,24 +307,20 @@ class OneDaemonTest(DaemonBase):
 
     def test_a_tests_daemon_stops_once_its_last_platform_is_killed(self):
         """GALAXIA_DAEMON_STOPS_WITH_PLATFORM's daemon (the tests'): stopped once no platform has been connected for
-        a moment, even one killed without saying it leaves -- as the browser tests' server is."""
-        proc, url = self.platform(env={**self.env, client.STOPS_WITH_PLATFORM: "1"})
+        a moment, even one killed without saying it leaves -- as the browser tests' server is. (Its platform here: a
+        process of the agent layer's client, which starts the daemon as it connects.)"""
+        code = ("import sys, time; from galaxia.agents.service import client; "
+                "client.SocketAgentAPI(sys.argv[1], {}, live_updates=False); print('connected', flush=True); "
+                "time.sleep(120)")
+        proc = subprocess.Popen([PYTHON, "-c", code, self.home], env={**self.env, client.STOPS_WITH_PLATFORM: "1"},
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.platforms.append(proc)
+        self.assertEqual(proc.stdout.readline().strip(), "connected")
         pid = self.until(lambda: wire.running(self.home), 20, "the daemon")
         proc.kill()                                         # no atexit, no `leave`
         proc.wait(10)
         self.until(lambda: not _alive(pid), agent_daemon.ALONE_GRACE + 20, "the daemon to stop")
         self.assertIn("no platform connected for", self.daemon_log())
-
-    def test_the_platform_runs_its_agents_in_the_daemon_unless_told_otherwise(self):
-        """With no GALAXIA_AGENT_API, `python -m application_layer.server` is the home's daemon's client (its default); with
-        "in-process", it starts none."""
-        plain = {k: v for k, v in self.env.items() if k != client.ENV}
-        proc, url = self.platform(env={**plain, "GALAXIA_AGENT_API": "in-process"})
-        self.assertIsNone(wire.running(self.home))
-        proc.terminate()
-        proc.wait(20)
-        proc, url = self.platform(env={**plain, client.STOPS_WITH_PLATFORM: "1"})
-        self.assertIsNotNone(self.until(lambda: wire.running(self.home), 20, "the daemon"))
 
     def test_stop_with_none_running_says_so(self):
         got = subprocess.run([PYTHON, "-m", "galaxia.agents.service", "--home", self.home, "--stop"], env=self.env,
@@ -452,12 +350,6 @@ class ProtocolTest(DaemonBase):
         self.assertIn(f"agent_api {other}, its client speaks {agent_api.VERSION}", said)
         self.assertIn("they refuse each other", said)
         self.assertIn("--stop", said)
-        env = {**self.env}                                # the platform itself: says so, and does not start
-        port = _free_port()
-        got = subprocess.run([PYTHON, "-m", "application_layer.server", "--home", self.home, "--port", str(port), "--no-open"],
-                             cwd=self.work, env=env, capture_output=True, text=True, timeout=120)
-        self.assertEqual(got.returncode, 1, got.stderr)
-        self.assertIn("they refuse each other", got.stderr)
 
     def test_a_daemon_refuses_a_platform_of_another_protocol(self):
         self.start_daemon()

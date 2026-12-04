@@ -1,17 +1,15 @@
-"""The platform's History view: a gatherer's history, light, with its tasks, searched, and the events picked as one
-transcript -- what the model is given, what is exported -- as Chat's backend lays them out (apps/chat/backend/src/
-history/, run in Node: tests/chat_history.py) of the agent layer's general reads
-(galaxia/agents/knowledge/history/group.py, tasks.py, parts.py) through the system tier, as the platform answers it; ag
-asked to build an actor's history (galaxia/agents/execution/runtime/builds.py); and the context model asked once (`Home.complete`,
-what the context service's `complete` job runs for AgentAPI's `complete`), as a policy asks it. (What the model made,
-the History view's records, are Chat's backend's too, tested with it: tests/test_app_chat.py.)"""
+"""The History view's agent-layer reads: an event as the transcript shows it (galaxia/agents/knowledge/history/
+parts.py); ag asked to build an actor's history (galaxia/agents/execution/runtime/builds.py); and the context model
+asked once (`Home.complete`, what the context service's `complete` job runs for AgentAPI's `complete`), as a policy
+asks it. (The view itself, Chat's backend's -- its outline, search, export and model run, apps/chat/backend/src/history/
+-- went through the Python server's system tier here until step 15.12a; what the model made, the History view's
+records, are Chat's backend's too, tested with it: tests/test_app_chat.py.)"""
 import json
 import os
 import shutil
 import sqlite3
 import sys
 import tempfile
-import time
 import unittest
 import unittest.mock
 
@@ -73,102 +71,6 @@ class HistoryBase(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "Chat's backend runs on Node")
-class HistoryTest(HistoryBase):
-    @classmethod
-    def setUpClass(cls):
-        import chat_history
-        cls.h = chat_history.History(LocalAgentAPI(AgentParts(sessions=None, hub=None)))
-        cls.Refused = chat_history.Refused
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.h.close()
-
-    def test_the_outline_is_every_event_light_with_its_tasks(self):
-        got = self.h.outline("g")
-        self.assertEqual([e["row_id"] for e in got["events"]], list(range(1, 9)))
-        self.assertEqual(got["events"][1], {"row_id": 2, "channel": "c1", "type": "user_message", "tokens": 5,
-                                            "at": got["events"][1]["at"], "text": "deploy the site"})
-        self.assertEqual([a["call"] for a in self.h.asked], ["agents.group_events", "agents.tasks"])   # the view's
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
-        conn.executescript("CREATE TABLE cleaned_messages (row_id INTEGER PRIMARY KEY, text TEXT NOT NULL, build_id INTEGER);"
-                           "INSERT INTO cleaned_messages VALUES (2, 'deploy it', 1);")
-        conn.commit()
-        conn.close()
-        self.assertEqual(self.h.outline("g")["events"][1]["text"], "deploy it")   # a request as ag cleaned it
-        self.assertEqual([t["name"] for t in got["tasks"]], ["Deploy", "Roll back"])
-        self.assertEqual(got["events"][2]["text"], "make deploy")             # a call: what it is for (a shell call with no description: its command), not its JSON
-        mine = self.h.outline("g", "c1", after=4)
-        self.assertEqual([e["row_id"] for e in mine["events"]], [5, 7, 8])
-        self.assertEqual({e["channel"] for e in mine["events"]}, {"c1"})
-        self.assertFalse(mine["more"])
-
-    def test_each_actor_s_build_and_its_messages_since(self):
-        builds_now = self.h.outline("g")["builds"]
-        self.assertEqual(builds_now, {"c1": {"since": 2}, "c2": {"since": 1}})      # no builds: every user message
-        conn = sqlite3.connect(os.path.join(platform_home.HOME, "log.db"))
-        conn.executescript("""CREATE TABLE _builds (build_id INTEGER PRIMARY KEY, channel_key TEXT, status TEXT, started_at REAL,
-            finished_at REAL, through_row INTEGER, open_from_row INTEGER, ranking_json TEXT, parallel_mark INTEGER, error TEXT, reason TEXT);
-            INSERT INTO _builds VALUES (1, 'c1', 'ready', 1, 2, 5, 2, '[]', 0, NULL, 'asked');
-            INSERT INTO _builds VALUES (2, 'c1', 'ready', 3, 4, 8, 8, '[]', 0, NULL, 'join');""")   # a join: not counted
-        conn.commit()
-        conn.close()
-        got = self.h.outline("g", "c1")["builds"]["c1"]
-        self.assertEqual((got["since"], got["status"], got["reason"], got["build_id"]), (1, "ready", "asked", 1))
-
-    def test_search_finds_words_and_what_only_the_payload_holds(self):
-        hits = self.h.search("g", None, "ROLL")["hits"]
-        self.assertEqual([h["row_id"] for h in hits], [7, 8])                 # any case: "roll it back", "Rolled back."
-        self.assertEqual(hits[0]["snippet"], "now roll it back")
-        self.assertEqual([h["row_id"] for h in self.h.search("g", "c1", "make deploy")["hits"]], [3, 5])   # 3: in its input
-        self.assertEqual(self.h.search("g", "c2", "deploy")["hits"], [])
-        self.assertEqual(self.h.search("g", None, "100%")["hits"], [])        # % is a character, not a wildcard
-        self.assertEqual(self.h.search("g", None, "  "), {"hits": [], "more": False})
-
-    def test_the_picked_events_as_one_transcript_given_the_model(self):
-        job = self.h.complete("g", [[2, 5], 6, 8], "Sum it up.", "Summarize it.", "platform-summary")
-        about = {k: job[k] for k in ("messages", "turns", "channels", "dirs", "tokens")}
-        self.assertEqual(about, {"messages": 6, "turns": 3, "channels": ["c1", "c2"], "dirs": [], "tokens": 30})
-        self.assertEqual((job["gatherer"], job["purpose"], job["rows"], job["running"]),
-                         ("g", "platform-summary", [[2, 6], [8, 8]], True))
-        asked = self.h.prompts[-1]
-        self.assertEqual((asked["instruction"], asked["purpose"], asked["group"]), ("Sum it up.", "platform-summary", "g"))
-        self.assertNotIn("channel", asked)                                    # two agents' events: put to neither
-        text = asked["prompt"]
-        self.assertEqual(job["prompt_tokens"], len(text) // 4)
-        self.assertTrue(text.startswith("Summarize it.\n\n# The history\n\n# Session c1"))
-        self.assertLess(text.index("# Session c1"), text.index("## Task 1: Deploy"))
-        self.assertLess(text.index("### Turn 1"), text.index("**User:**\n\ndeploy the site"))
-        self.assertIn("**Tool call** `Bash`:\n\n```\nmake deploy\n```", text)
-        self.assertIn("````\ndeployed ```fenced``` ok\n````", text)           # a fence longer than the output's own
-        self.assertIn("## Task 2: Roll back\n\nUndoing it\n\n### Turn 2", text)
-        self.assertLess(text.index("Rolled back."), text.index("# Session c2"))  # an actor's events together
-        self.h.complete("g", [[7, 8]], "Sum it up.")
-        self.assertEqual(self.h.prompts[-1]["channel"], "c1")                  # one agent's events: put to it too
-        for picked, why in (([], "nothing picked. Pick some of the history first."),
-                            ([[1, 10 ** 9]], "at most 200,000 events at once"),
-                            (["x"], "rows are the events' row numbers, or [first, last] runs of them")):
-            with self.subTest(picked=picked), self.assertRaises(self.Refused) as refused:
-                self.h.complete("g", picked, "Sum it up.")
-            self.assertEqual((refused.exception.kind, refused.exception.message), ("refused", why))
-
-    def test_export_as_markdown_or_as_the_events_stored(self):
-        now = time.mktime((2026, 11, 29, 16, 5, 0, 0, 0, -1))
-        md = self.h.export("g", [1, 2], "md", now)
-        self.assertEqual(md["name"], "history-g-20261129-1605.md")
-        self.assertIn("You are Claude Code.", md["text"])
-        self.assertTrue(md["text"].endswith("deploy the site\n"))
-        got = self.h.export("g", [[1, 2]], "json", now)
-        self.assertEqual(got["name"], "history-g-20261129-1605.json")
-        js = json.loads(got["text"])
-        self.assertEqual([e["type"] for e in js["events"]], ["context", "user_message"])
-        self.assertEqual(js["events"][1]["payload"]["content"][0]["text"], "deploy the site")
-        self.assertEqual(got["text"], json.dumps(js, ensure_ascii=False, indent=1))      # as Python writes it
-        with self.assertRaises(self.Refused) as refused:
-            self.h.export("g", [1], "pdf")
-        self.assertEqual((refused.exception.kind, refused.exception.message), ("invalid", "a format of md or json"))
-
-
 class ViewTest(HistoryBase):
     def test_a_build_is_ag_s_to_start(self):
         class Done:

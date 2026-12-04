@@ -149,8 +149,8 @@ def _ready(worktree: str, env: dict, out) -> str:
         if subprocess.run([python, "-m", "venv", venv], stdout=out, stderr=subprocess.STDOUT).returncode != 0:
             return "python -m venv"
     if not _stamped(venv, digest):
-        _say("golive: pip install -e '.[platform,dev]' (its dependencies changed)")
-        if subprocess.run([os.path.join(venv, "bin", "pip"), "install", "-q", "-e", ".[platform,dev]"], cwd=worktree,
+        _say("golive: pip install -e '.[dev]' (its dependencies changed)")
+        if subprocess.run([os.path.join(venv, "bin", "pip"), "install", "-q", "-e", ".[dev]"], cwd=worktree,
                           env=env, stdout=out, stderr=subprocess.STDOUT).returncode != 0:
             return "pip install"
         _stamp(venv, digest)

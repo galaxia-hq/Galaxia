@@ -10,8 +10,6 @@
 //   --workers N, -j N        that many workers at once (default: the config's -- E2E_WORKERS, else 2 on CI, else
 //                            min(4, cores / 2)); each is a browser and a platform
 //   --engine E               that engine's four projects alone (chromium, firefox, webkit; again for another)
-//   --platform ts|python     the platform the tests run on (GALAXIA_E2E_PLATFORM; default the TypeScript one, or the
-//                            command GALAXIA_TEST_SERVER names if set)
 //   e2e/list.spec.ts ...     those spec files alone (Playwright's file filters: a path, or part of one)
 //
 // Everything else goes to `playwright test` as it is (--project=webkit, --update-snapshots=changed, --grep ...).
@@ -27,30 +25,24 @@ const KINDS = ["", "-bare", "-platform", "-fresh"];
 const HERE = path.resolve(import.meta.dirname, ".."); // frontend/compositor
 const REPORT = path.join(HERE, "playwright-report");
 
-/** The command line: what is ours taken out (--engine, --platform), the rest Playwright's. */
+/** The command line: what is ours taken out (--engine), the rest Playwright's. */
 function parsed(argv) {
   const engines = [];
-  let platform = null;
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const eq = a.startsWith("--") ? a.indexOf("=") : -1;
     const [flag, inline] = eq > 0 ? [a.slice(0, eq), a.slice(eq + 1)] : [a, null];
-    if (flag !== "--engine" && flag !== "--platform") {
+    if (flag !== "--engine") {
       rest.push(a);
       continue;
     }
     const value = inline ?? argv[++i];
     if (!value) throw new Error(`${flag}: a value`);
-    if (flag === "--engine") {
-      if (!ENGINES.includes(value)) throw new Error(`--engine ${value}: one of ${ENGINES.join(", ")}`);
-      engines.push(value);
-    } else {
-      if (value !== "ts" && value !== "python") throw new Error(`--platform ${value}: ts or python`);
-      platform = value;
-    }
+    if (!ENGINES.includes(value)) throw new Error(`--engine ${value}: one of ${ENGINES.join(", ")}`);
+    engines.push(value);
   }
-  return { engines, platform, rest };
+  return { engines, rest };
 }
 
 let args;
@@ -60,7 +52,6 @@ try {
   console.error(`e2e: ${err.message}`);
   process.exit(2);
 }
-if (args.platform) process.env.GALAXIA_E2E_PLATFORM = args.platform;
 
 if (!buildForE2E()) process.exit(1);
 fs.mkdirSync(REPORT, { recursive: true });

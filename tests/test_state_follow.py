@@ -337,37 +337,6 @@ class ApiTest(HomeTest):
         got = api.changes(since)
         self.assertEqual([(c.id, c.set["code"], c.set["asking"]) for c in got], [("asking", "running", None)])
 
-    def test_an_app_s_agents_state_says_what_the_reducer_s_state_says(self):
-        """agents.state's answer (apps/calls.py's `state_of` of AgentAPI's `state`) is what it was made of the reducer's
-        state before AgentAPI's protocol 7 -- whatever an agent asks: a question (its first one's options, by their
-        labels, one given as itself, one with none), a permission (what it is for, else its tool), a plan, each cut as
-        the reducer cuts them."""
-        from application_layer.server.apps import calls
-        from test_harness_conformance import said_before
-        self.some_agents()
-        long = "Which of these? " + "x" * 5000
-        for channel, payload in (
-                ("question", {"call": "toolu_a", "kind": "question", "questions": [
-                    {"question": long, "options": [{"label": "a.csv", "description": "the first"}, "b.csv", {}]},
-                    {"question": "And then?", "options": [{"label": "no"}]}]}),
-                ("permission", {"call": "perm-1", "kind": "permission", "tool": "Bash", "said": "Run " + "y" * 4500,
-                                "tool_call": "toolu_b", "input": {"command": "make"}}),
-                ("tool", {"call": "perm-2", "kind": "permission", "tool": "Write", "tool_call": "toolu_c"}),
-                ("plan", {"call": "toolu_p", "kind": "plan", "plan": "1. read\n" + "z" * 25000}),
-                ("other", {"call": "toolu_o", "kind": "elicitation", "questions": [{"title": "Name?"}]})):
-            read = self.turn(channel, [user("go on")])
-            self.reply(channel, f"m-{channel}", [TEXT, CALL], "tool_use", read)
-            self.fact(channel, Facts.ASKED, **payload)
-        api = LocalAgentAPI(AgentParts(sessions=None, hub=None))
-        agents = [*FollowTest.WANT, "question", "permission", "tool", "plan", "other"]
-        got = {a: calls.state_of(api.state(a)) for a in agents}
-        follower = api._follower()
-        self.assertEqual(got, {a: said_before(follower.tracked(a)) for a in agents})
-        self.assertEqual({a: (got[a]["asking"] or {}).get("kind") for a in agents if got[a]["asking"]},
-                         {"asking": "question", "question": "question", "permission": "permission",
-                          "tool": "permission", "plan": "plan", "other": "question"})
-        self.assertTrue(got["failing"]["failing"] and got["stopped"]["stopped"] == "esc")
-
 
 if __name__ == "__main__":
     unittest.main()

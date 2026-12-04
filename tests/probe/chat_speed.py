@@ -10,8 +10,8 @@ message box to the frame showing it, a global shortcut from there, a press in it
 where the pane draws -- the page, or Chat's frame -- on a clock both share. On a black-box platform
 (application_layer.testing) on a scratch home -- the test home's two actors and their conversations, and a session of
 its own whose terminal's harness is a stand-in (terminal_speed_ag.py, which says when it read what) -- the checkout's
-own page, built. Run by hand, not by the suite, once for each checkout to compare (GALAXIA: its folder; this one's by
-default), from that checkout's folder -- `python -m application_layer.server` takes the working directory's first --
+own page and platform, built. Run by hand, not by the suite, once for each checkout to compare (GALAXIA: its folder;
+this one's by default: its harness, and so its platform's bundle, first on the path), from that checkout's folder,
 with this one's page, Chrome and Playwright:
 
     cd /path/to/other/checkout && GALAXIA=$PWD python /path/to/this/tests/probe/chat_speed.py before.json

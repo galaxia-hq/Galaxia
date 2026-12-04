@@ -1,19 +1,15 @@
-"""`galaxia` (application_layer.server): what it reads from a home -- its gatherers and agents,
-one agent over time, what a read held, the Gatherer's own model calls -- and the page,
-served on localhost or written with its data inside it."""
+"""What the platform reads from a home, through the agent layer: its gatherers and agents, one agent over time, what a
+read held, the Gatherer's own model calls; a part's close; `galaxia`, the one command. (The Python server's page and
+snapshot tests went with it, step 15.12a: the platform's own are galaxia/platform's and the browser tests'.)"""
 import json
 import os
-import re
-import sqlite3
 from joined import joined  # noqa: E402
-import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
 import unittest.mock
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -22,9 +18,6 @@ from galaxia.agents.context.store import operations as store  # noqa: E402
 from galaxia.agents.context.store import paths  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from galaxia.agents.context.policies.proactive_context_manager import tables  # noqa: E402
-from application_layer.server import livedocs, saved, server  # noqa: E402
-from application_layer.server.views import home as views_home  # noqa: E402
-from application_layer.testing.system import System  # noqa: E402
 from galaxia.agents.service import actors as coordination
 from galaxia.agents.service import listing as view_actors  # noqa: E402
 from galaxia.agents.service import watches as crew_watches  # noqa: E402
@@ -34,14 +27,10 @@ from galaxia.agents.knowledge.agents import home as view_home
 from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.agents.knowledge.history import reads as view_reads
 from galaxia.agents.execution.runtime import sessions  # noqa: E402
-from galaxia.agents.knowledge import feed  # noqa: E402
-from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents import db as dstore  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
-import page_source  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user  # noqa: E402
-from test_platform_store import old_branch_rows  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
 from galaxia.agents.execution.harnesses import records  # noqa: E402
@@ -507,155 +496,9 @@ class PartsTest(unittest.TestCase):
         self.assertTrue(got.startswith("x" * view_parts.TEXT_CHARS) and got.endswith("(10 more characters)"))
 
 
-def snapshot() -> dict:
-    """What `galaxia --out` writes inside the page (views/home.py's `snapshot`)."""
-    return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))
-
-
-@unittest.skipUnless(os.path.exists(server.INDEX), "the page is not built: node build.mjs")
-class PageTest(HomeBase):
-    def test_a_snapshot_stands_alone(self):
-        text = server.page(snapshot())
-        self.assertNotIn("/*SNAPSHOT*/null", text)
-        self.assertNotIn('src="/assets/', text)                            # its script and styles inside it
-        self.assertEqual(len(re.findall(r'^\s*<script type="module">', text, re.M)), 1)   # (its own code, inlined, may
-        #                                                                  # say it in a string: the Sidebar's frame's)
-        embedded = text.split("window.AG_SNAPSHOT = ", 1)[1].split(";</script>", 1)[0]
-        snap = json.loads(embedded.replace("<\\/", "</"))
-        self.assertIn("g\u0000c1", snap["agents"])
-        self.assertIn(f"g\u0000{self.reads[-1]}", snap["reads"])     # the last read's contents, inside
-        self.assertIn(f"g\u0000{self.reads[-1]}", snap["contexts"])
-
-    @unittest.skipUnless(server.side_snapshot(), "the Sidebar's panel is not built for a snapshot")
-    def test_a_snapshot_carries_the_sidebar(self):
-        """Its list the Sidebar's: the Sidebar's snapshot build inside it (SNAPSHOT.side), its stylesheet in its page,
-        its one script beside it, never closing what it goes in."""
-        text = server.page(snapshot())
-        snap = json.loads(text.split("window.AG_SNAPSHOT = ", 1)[1].split(";</script>", 1)[0].replace("<\\/", "</"))
-        side = snap["side"]
-        self.assertIn('<aside id="agents">', side["html"])
-        self.assertIn("<style>", side["html"])
-        self.assertNotIn("<script", side["html"])
-        self.assertNotIn("</script", side["script"])
-        self.assertIn("GALAXIA_SNAPSHOT_HOST", side["script"])
-
-    def test_the_page_carries_its_markdown_libraries(self):
-        text = server.page()
-        self.assertNotIn("<!--VENDOR-->", text)
-        self.assertIn("marked v15", text)
-        self.assertIn("DOMPurify", text)
-        self.assertEqual(len(re.findall(r"^<script>", text, re.M)), 6)          # the two libraries, xterm.js and its fit and WebGL add-ons, the snapshot's line
-        self.assertRegex(text, r'<script type="module" crossorigin src="/assets/[\w.-]+\.js">')   # then the page's own
-        self.assertIn(".xterm-helper-textarea", text)                       # xterm.js's stylesheet
-
-    def test_a_snapshot_has_no_terminal(self):
-        text = server.page(snapshot())
-        self.assertEqual(len(re.findall(r"^<script>", text, re.M)), 3)    # the two libraries, the snapshot's line (the page's
-        #                                                                  # own code, inlined, may say "<script>" in a string)
-        self.assertNotIn(".xterm-helper-textarea", text)
-
-    def test_the_build_s_files_are_served_and_nothing_beside_them(self):
-        name = re.search(r'src="/assets/([\w.-]+\.js)"', server.page()).group(1)
-        self.assertTrue(server.asset(name))
-        self.assertIsNone(server.asset("../index.html"))
-        self.assertIsNone(server.asset(".hidden"))
-        self.assertIsNone(server.asset("no-such.js"))
-
-    def test_a_snapshot_cannot_close_its_script(self):
-        text = server.page({"home": {"x": "</script><script>alert(1)</script>"}})
-        self.assertEqual(text.count("</script>"), server.page({}).count("</script>"))
-
-    def test_each_harness_as_harness_kit_describes_it_and_the_page_names_none(self):
-        from galaxia.agents.execution import harnesses
-        info = view_home.home(sessions.stored())["harness_info"]
-        self.assertEqual(set(info), set(harnesses.HARNESSES))
-        self.assertEqual(info["codex"]["label"], "Codex")
-        self.assertTrue(info["claude"]["mark"].startswith("<svg"))
-        self.assertEqual([n for n, i in info.items() if i["runs"]], harnesses.runnable())
-        self.assertFalse(info["codex"]["fullscreen"])
-        self.assertEqual(info["claude"]["stopped"]["lead"], "⎿")
-        snap = server.page(snapshot()).split("window.AG_SNAPSHOT = ", 1)[1].split(";</script>", 1)[0]
-        self.assertIn("harness_info", json.loads(snap.replace("<\\/", "</"))["home"])       # a snapshot's, too
-        page = page_source.script()
-        for gone in ("const HARNESS =", "BADGES", "ANTIGRAVITY_ARCH", "CHAT_HARNESSES", "STOPPED_SAYS", '!== "codex"'):
-            self.assertNotIn(gone, page)                  # each harness's look and screen: harness_kit's
-
-    def test_the_server_answers_the_page_and_its_data(self):
-        httpd = server.serve("127.0.0.1", 0)
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        self.serving(httpd)                               # stopped before the home goes
-        url = f"http://127.0.0.1:{httpd.server_port}"
-        get = lambda path: urllib.request.urlopen(url + path, timeout=10)  # noqa: E731
-        self.assertIn("<title>Galaxia</title>", get("/").read().decode())     # the page, built or saying how to build it
-        self.assertIn(b"marked v15", get("/vendor/marked.min.js").read(300))   # a vendored script, on its own
-        self.assertEqual(json.load(get("/api/home"))["gatherers"][0]["name"], "g")
-        with System(httpd.server_port) as page:          # an agent's own reads: the system tier's, on the page's socket
-            self.assertEqual(len(page.value("agents.detail", {"group": "g", "channel": "c1"})["reads"]), 3)
-            self.assertTrue(page.value("agents.context", {"group": "g", "read": self.reads[0]})["items"])
-            self.assertTrue(page.value("agents.history", {"group": "g", "channel": "c1", "first": 1, "last": 5})["items"])
-            self.assertTrue(page.value("agents.transcript", {"group": "g", "channel": "c1"})["items"])
-            self.assertTrue(page.value("agents.transcript", {"group": "g", "channel": "c1", "after": 1})["items"])
-            self.assertEqual(page.call("agents.context", {"group": "g", "read": "x"})["error"], "invalid")
-
-    def test_a_home_with_agent_branches_from_before_opens_and_keeps_their_tables_as_they_were(self):
-        old_branch_rows("projects", gatherer="g", path="/w/repo", remote=None, added=1.0)
-        old_branch_rows("branches", session_id="c1", gatherer="g", project="/w/repo", worktree="/w/repo-worktrees/ag-c1",
-                        branch="ag/c1", start="abc", approve=1, created=1.0)
-        old_branch_rows("branch_files", session_id="c1", path="a.py", base="x = 1\n", held='{"k": "file"}')
-
-        def tables():
-            conn = sqlite3.connect(dstore.path())
-            try:
-                return {t: sorted(conn.execute(f"SELECT * FROM {t}")) for t in ("projects", "branches", "branch_files")}
-            finally:
-                conn.close()
-        before = tables()
-        httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        self.serving(httpd)                               # stopped before the home goes
-        with urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/api/home", timeout=30) as r:
-            home = json.load(r)
-        [g] = [g for g in home["gatherers"] if g["name"] == "g"]
-        self.assertIn("c1", [a["channel"] for a in g["agents"]])
-        self.assertNotIn("branches", home)
-        self.assertEqual(tables(), before)                # not read, moved or dropped: another platform's, if any
-
-    def test_the_page_installs_as_an_app_with_its_icons(self):
-        httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        self.serving(httpd)                               # stopped before the home goes
-        url = f"http://127.0.0.1:{httpd.server_port}"
-        get = lambda path: urllib.request.urlopen(url + path, timeout=10)  # noqa: E731
-        size = lambda png: (int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big"))  # noqa: E731
-        r = get("/manifest.webmanifest")
-        self.assertEqual(r.headers["content-type"], "application/manifest+json")
-        app = json.load(r)
-        self.assertEqual((app["name"], app["start_url"], app["display"]), ("Galaxia", "/", "standalone"))
-        for icon in app["icons"]:                         # each there, a PNG of the size it says
-            r = get(icon["src"])
-            png = r.read()
-            self.assertEqual((r.headers["content-type"], png[:8]), ("image/png", b"\x89PNG\r\n\x1a\n"))
-            self.assertEqual("%dx%d" % size(png), icon["sizes"])
-        kinds = {(i["purpose"], i["sizes"]) for i in app["icons"]}
-        self.assertTrue({("any", "192x192"), ("any", "512x512"), ("maskable", "512x512")} <= kinds)  # Chrome's install
-        self.assertEqual(size(get("/icons/apple-touch-icon.png").read()), (180, 180))
-        for other in ("/icons/..", "/icons/logo.py", "/icons/%2e%2e%2fapi%2fpage.py"):
-            with self.assertRaises(urllib.error.HTTPError) as caught:
-                get(other)
-            self.assertEqual(caught.exception.code, 404)
-        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-        with open(os.path.join(root, "frontend", "compositor", "index.html")) as fh:
-            head = fh.read().split("</head>")[0]
-        self.assertIn('<link rel="manifest" href="/manifest.webmanifest">', head)
-        self.assertIn('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">', head)
-        with open(os.path.join(root, "frontend", "desktop", "icon.png"), "rb") as fh:   # the desktop app's, in the Dock
-            self.assertEqual(size(fh.read(24)), (1024, 1024))
-
-
 class StopTest(HomeBase):
-    """A platform stopped (`server_close`) is stopped: what its parts' threads have under way -- a look at the files
-    open live, at the saved actors, at the watches -- ended before it returns, so none of it reaches the home after, as
-    the home is removed."""
+    """A part stopped is stopped: what its thread has under way -- a look at the watches -- ended before its close
+    returns, so none of it reaches the home after, as the home is removed."""
 
     def test_each_part_s_close_returns_once_its_look_under_way_has_ended(self):
         started = sessions.Sessions()
@@ -672,20 +515,15 @@ class StopTest(HomeBase):
                     time.sleep(0.2)
                 return step(*args, **kwargs)
             return look
-        patches = [unittest.mock.patch.object(livedocs.LiveDocs, "look", held("live-docs", livedocs.LiveDocs.look)),
-                   unittest.mock.patch.object(saved.Rest, "check", held("ag-rest", saved.Rest.check)),
-                   unittest.mock.patch.object(saved, "REST_CHECK", 0.01),
-                   unittest.mock.patch.object(coordination.Coordination, "check",
+        patches = [unittest.mock.patch.object(coordination.Coordination, "check",
                                               held("ag-watches", coordination.Coordination.check)),
                    unittest.mock.patch.object(crew_watches, 'WATCH_CHECK', 0.01)]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
-        docs = livedocs.LiveDocs(poll=0.01)
-        parts = [docs, saved.Rest(LocalAgentAPI(AgentParts(sessions=started, hub=feed.Hub())), lambda: set()),
-                 coordination.Coordination(started, watch=True, records=view_actors.Records())]
+        parts = [coordination.Coordination(started, watch=True, records=view_actors.Records())]
         try:
-            for name in ("live-docs", "ag-rest", "ag-watches"):
+            for name in ("ag-watches",):
                 self.assertTrue(under_way.setdefault(name, threading.Event()).wait(10), name)
         finally:
             closing.set()
@@ -694,81 +532,15 @@ class StopTest(HomeBase):
         self.assertEqual([name for name, t in looking.items() if t.is_alive()], [])
 
 
-class CommandTest(HomeBase):
-    def waits_for_what_it_starts(self):
-        """Every process the test starts from here on waited for before the home goes: one still writing there as the
-        home is removed fails its removal (Directory not empty)."""
-        started = []
-
-        class Recorded(subprocess.Popen):
-            def __init__(self, *args, **kwargs):
-                super().__init__(*args, **kwargs)
-                started.append(self)
-        patch = unittest.mock.patch("subprocess.Popen", Recorded)
-        patch.start()
-
-        def ended():
-            patch.stop()
-            for process in started:
-                try:
-                    process.wait(timeout=120)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
-        self.before_home_goes(ended)
-
-    def test_out_writes_the_page_and_a_bad_argument_is_refused(self):
-        from application_layer.server.__main__ import main as platform_main
-        self.waits_for_what_it_starts()
-        out = os.path.join(self.tmp.name, "d.html")
-        with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": platform_home.GALAXIA}):   # the test's home
-            self.assertEqual(platform_main(["--home", platform_home.GALAXIA, "--out", out]), 0)
-            with open(out) as fh:
-                self.assertIn('"g\\u0000c1"', fh.read())
-            with unittest.mock.patch("sys.stderr"), self.assertRaises(SystemExit) as refused:
-                platform_main(["--bogus"])
-        self.assertEqual(refused.exception.code, 2)
-
+class CommandTest(unittest.TestCase):
     def test_galaxia_is_the_platform_s_own_command(self):
         """`galaxia`, the console script Galaxia installs, is its one command (galaxia/cli/main.py: `galaxia start` the
-        server's main, `python -m application_layer.server`; actors, apps, a harness's agent, ...); no `ag` since step
-        21."""
+        platform; actors, apps, a harness's agent, ...); no `ag` since step 21."""
         import tomllib
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
             scripts = tomllib.load(fh)["project"]["scripts"]
         self.assertEqual(scripts, {"galaxia": "galaxia.cli.main:main"})
-
-    def run_platform(self, *args):
-        """application_layer.server's main on this home, its server stopped at once: (its exit code, the URLs it opened).
-        Its agents in its own process (--agents in-process): by default it starts the home's agent daemon, which
-        outlives it -- still writing in the home as the test removes it ("Directory not empty")."""
-        from application_layer.server.__main__ import main as platform_main
-        with unittest.mock.patch.dict(os.environ, {"DISPLAY": ":0", "GALAXIA_APPS_INDEX": ""}), \
-                unittest.mock.patch("sys.stderr"), \
-                unittest.mock.patch.object(server.Server, "serve_forever", side_effect=KeyboardInterrupt), \
-                unittest.mock.patch("webbrowser.open", return_value=True) as opened:
-            code = platform_main(["--home", platform_home.GALAXIA, "--agents", "in-process", *args])
-        return code, [c.args[0] for c in opened.call_args_list]
-
-    def test_open_opens_the_page_once_it_listens_and_only_then(self):
-        code, urls = self.run_platform("--port", "0", "--open")
-        self.assertEqual(code, 0)
-        self.assertRegex(urls[0], r"^http://127\.0\.0\.1:\d+/$")
-        self.assertEqual(self.run_platform("--port", "0"), (0, []))
-
-    def test_open_on_a_port_taken_opens_the_platform_there_if_it_is_this_homes(self):
-        httpd = server.serve("127.0.0.1", 0, live_updates=False)          # this home's, running already
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        self.serving(httpd)                               # stopped before the home goes
-        port = httpd.server_port
-        self.assertEqual(self.run_platform("--port", str(port), "--open"), (0, [f"http://127.0.0.1:{port}/"]))
-        import http.server
-        other = http.server.HTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)   # not a platform
-        threading.Thread(target=other.serve_forever, daemon=True).start()
-        self.addCleanup(other.server_close)
-        self.addCleanup(other.shutdown)
-        self.assertEqual(self.run_platform("--port", str(other.server_port), "--open"), (1, []))
 
 
 if __name__ == "__main__":

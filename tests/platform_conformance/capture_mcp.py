@@ -5,7 +5,7 @@ MCP server through a proxy that keeps every request (its headers but Host, Autho
 body as sent), and its model at a fake on this machine that asks for one tool (apps_mine), then says "done". No
 credentials: each harness runs with a configuration folder of its own and a made-up key; nothing leaves the machine.
 
-    cd tests && PYTHONPATH=.. python -m platform_conformance.capture_mcp [--platform python|ts] [--out FILE]
+    cd tests && PYTHONPATH=.. python -m platform_conformance.capture_mcp [--platform ts] [--out FILE]
 
 writes mcp_requests.json beside this file (the gateway's scenarios read it): for each harness its version and its
 requests in order. Run again when a harness's way of asking changes; then record the gateway's part again (on the
@@ -153,7 +153,7 @@ def _served(handler) -> http.server.ThreadingHTTPServer:
     return server
 
 
-def capture(platform: str = "python") -> Dict[str, Any]:
+def capture(platform: str = "ts") -> Dict[str, Any]:
     """Each harness's requests, as it sent them to a scratch platform's apps' MCP server (module doc)."""
     for exe in ("claude", "codex"):
         if not shutil.which(exe):
@@ -209,7 +209,7 @@ def capture(platform: str = "python") -> Dict[str, Any]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m platform_conformance.capture_mcp",
                                  description=__doc__.split("\n\n")[0])
-    ap.add_argument("--platform", default="python")
+    ap.add_argument("--platform", default="ts")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
     got = capture(a.platform)

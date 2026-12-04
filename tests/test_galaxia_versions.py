@@ -1,7 +1,7 @@
 """Versions of Galaxia's app protocol: within a major only additions -- the definition's schema checked against the
 recorded copy of each 1.x (tests/galaxia_schema/), so a change that removes or alters a call or handler fails here and
 one that adds passes; an app's manifest saying which version it needs (`galaxia`), refused at install and found broken
-when this Galaxia speaks an older minor or another major."""
+-- by a platform, through its routes -- when this Galaxia speaks an older minor or another major."""
 
 import copy
 import glob
@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.installer import finding, installing  # noqa: E402
+from application_layer.testing import HomeBase, Platform  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.manifest import ManifestError, parse, too_new  # noqa: E402
 
@@ -118,38 +118,38 @@ class ManifestVersionTest(unittest.TestCase):
         with self.assertRaises(ManifestError):
             parse({"name": "a", "galaxia": "one"})
 
+
+
+class OnAPlatformTest(HomeBase):
+    """The manifest's version as a platform takes it: installing (its routes, as the Apps page and `galaxia apps
+    install` install one) and finding the apps it is given."""
+
     def folder(self, version: str) -> str:
-        src = tempfile.mkdtemp()
+        src = tempfile.mkdtemp(dir=self.tmp.name)
         with open(os.path.join(src, "app.toml"), "w") as fh:
             fh.write(TOML % version)
         return src
 
     def test_install_refuses_an_app_needing_a_newer_protocol_saying_which(self):
-        home = tempfile.mkdtemp()
+        d = Platform().within(self)
         major, minor = definition.PROTOCOL
-        with self.assertRaises(installing.InstallError) as ctx:
-            installing.stage(home, self.folder(f"{major}.{minor + 1}"))
-        self.assertIn(f"{major}.{minor + 1}", str(ctx.exception))
-        self.assertIn(f"{major}.{minor}", str(ctx.exception))
-        self.assertEqual(os.listdir(os.path.join(home, "apps", installing.INCOMING)), [])   # none staged
-        st = installing.stage(home, self.folder(f"{major}.{minor}"))
-        self.assertEqual(installing.install(home, st.id).galaxia, f"{major}.{minor}")
+        status, said, _ = d.ask("POST", "/api/apps/stage", {"source": self.folder(f"{major}.{minor + 1}")})
+        self.assertEqual(status, 400, said)
+        self.assertIn(f"{major}.{minor + 1}", said["error"])
+        self.assertIn(f"{major}.{minor}", said["error"])
+        incoming = os.path.join(self.home, "apps", ".incoming")
+        self.assertEqual(os.listdir(incoming) if os.path.isdir(incoming) else [], [])   # none staged
+        staged = d.post("/api/apps/stage", {"source": self.folder(f"{major}.{minor}")})
+        d.post("/api/apps/install", {"id": staged["id"]})
+        with open(os.path.join(self.home, "apps", "future", "app.toml")) as fh:           # installed
+            self.assertIn(f'galaxia = "{major}.{minor}"', fh.read())
 
     def test_one_found_that_needs_a_newer_protocol_is_broken_saying_why(self):
-        root = tempfile.mkdtemp()
-        os.rename(self.folder("%d.%d" % (definition.PROTOCOL[0] + 1, 0)), os.path.join(root, "future"))
-        home = tempfile.mkdtemp()
-        old = os.environ.get(finding.PATH_ENV)
-        os.environ[finding.PATH_ENV] = root
-        try:
-            found, broken_ = finding.find(home)
-        finally:
-            if old is None:
-                os.environ.pop(finding.PATH_ENV)
-            else:
-                os.environ[finding.PATH_ENV] = old
-        self.assertNotIn("future", found)
-        self.assertIn("different major", broken_[os.path.join(root, "future")])
+        d = Platform(apps=[self.folder("%d.%d" % (definition.PROTOCOL[0] + 1, 0))]).within(self)
+        listed = d.get("/api/apps")
+        self.assertNotIn("future", [a["name"] for a in listed["apps"]])
+        (broken_,) = [b for b in listed["broken"] if os.path.basename(b["folder"]) == "future"]
+        self.assertIn("different major", broken_["error"])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-// Browser tests of the platform (application_layer/server/DESIGN.md, step A0): the page as a reader uses it, on a home of
+// Browser tests of the platform (DESIGN.md, "The front end"): the page as a reader uses it, on a home of
 // recorded sessions (tests/web_home.py), at a fixed clock and zone so every run draws the same page -- in each of the
 // three engines: Chromium (Chrome's, the desktop app's), Firefox, and WebKit (Safari's). Screenshots are kept per
 // platform, Chromium's only: the other engines draw the same page with their own fonts' rendering, a pixel off here and
@@ -6,14 +6,13 @@
 //
 // Each worker runs on a platform of its own (e2e/platforms.ts, e2e/test.ts's `platform`): started as the worker
 // starts, on a fresh home of its project's kind (`homeKind`), at ports of its own, its clock the tests' -- so the
-// workers run side by side, none seeing what another's tests change -- on the TypeScript platform (GALAXIA_E2E_PLATFORM=
-// python: the Python one). DESIGN.md, "Browser tests in parallel".
+// workers run side by side, none seeing what another's tests change -- on the TypeScript platform. DESIGN.md, "Browser
+// tests in parallel".
 //
 //   pnpm e2e                      run them in each engine (scripts/e2e.mjs: built first, then one run of every
 //                                 project; GALAXIA_PYTHON: the Python with Galaxia's dependencies, default python3)
 //   pnpm e2e --workers 6          that many workers (default E2E_WORKERS, else 2 on CI, else min(4, cores / 2))
 //   pnpm e2e --engine chromium    one engine's four projects; e2e/list.spec.ts ...: those spec files alone
-//   pnpm e2e --platform python    on the Python platform
 //   pnpm e2e --project=webkit     in one project (chromium, firefox, webkit: the host's tests; chromium-bare, ...:
 //                                 the host with no app). Each app's own browser tests are in its repository, and the
 //                                 file editor's in galaxia-fileedit's

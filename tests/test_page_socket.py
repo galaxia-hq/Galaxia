@@ -1,6 +1,6 @@
-"""The page's own connection (DESIGN.md, "The end", step 3: api/page_socket.py): a WebSocket from the platform's page
+"""The page's own connection (DESIGN.md, "The end", step 3): a WebSocket from the platform's page
 to its own origin's /_galaxia/ws, speaking the protocol a panel's does, its calls dispatched by the one dispatcher and
-capability check as the compositor's (apps/compositor.py) -- Galaxia's own, trusted as a first party app: the system
+capability check as the compositor's -- Galaxia's own, trusted as a first party app: the system
 tier and the public calls that need no instance, bound to no instance unless a call names one. Checked as the page's
 routes are: the page's own origin, to this host as named. And the Terminal view's calls over it, as the page makes them
 (the compositor's features/terminal/term.ts): a terminal opened and followed, keys and bytes typed, resized, Esc, its
@@ -16,55 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.server.app_backend import AppError  # noqa: E402
-from application_layer.server.apps import calls, capabilities, compositor  # noqa: E402
 from application_layer.testing import Platform, HomeBase, Panel, until  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
-
-
-class StubHost:
-    """What the check and `serve` ask of the host before anything is done, for a call that reaches no agent."""
-
-    def __init__(self):
-        import threading
-        self.lock = threading.RLock()
-        self.instances = {}
-
-    def agents_of(self, instance):
-        return []
-
-    def hosted(self, name):
-        raise AppError(f"{name}: no such app", 404)
-
-
-class PrincipalTest(unittest.TestCase):
-    def test_it_makes_the_system_tier_s_calls_and_the_public_ones_of_no_instance(self):
-        self.assertEqual(set(compositor.SERVED), {*definition.SYSTEM, "agents.harnesses"})
-        p = compositor.PRINCIPAL
-        self.assertTrue(p.first_party and not p.instanced)
-        self.assertEqual({c for c in definition.SYSTEM_CAPABILITIES if getattr(p.manifest.capabilities, c)},
-                         set(definition.SYSTEM_CAPABILITIES))
-        host = StubHost()
-        for c in definition.SYSTEM.values():                   # any agent of the home: no instance needed
-            with self.subTest(c.name):
-                args = {n.rstrip("?"): {"string": "x", "integer": 1, "boolean": True, "object": {}, "array": [],
-                                        "bytes": b"x", "number": 1.0}[t] for n, t in c.params.items()
-                        if not n.endswith("?")}
-                capabilities.check(host, p, None, c.name, args, definition.PANEL)
-        for call, args in (("agents.list", {}), ("events.read", {"types": ["x.y"]}), ("notices.send", {"title": "t"}),
-                           ("instances.close", {})):
-            with self.subTest(call), self.assertRaises(AppError) as ctx:  # an instance's: not the page's to make
-                capabilities.check(host, p, None, call, args, definition.PANEL)
-            self.assertEqual(ctx.exception.status, 404)
-        with self.assertRaises(AppError) as ctx:
-            capabilities.check(host, p, None, "agents.view", {"channel": 3}, definition.PANEL)   # checked as any
-        self.assertEqual(ctx.exception.status, 400)
-
-    def test_an_instance_only_where_a_call_names_one(self):
-        with self.assertRaises(AppError) as ctx:
-            calls.serve(StubHost(), compositor.PRINCIPAL, "agents.harnesses",
-                        {"instance": {"id": "0" * 16, "gatherer": "g"}}, side=definition.PANEL)
-        self.assertEqual(ctx.exception.status, 404)                   # named, and no such instance open
 
 
 class PageSocketTest(HomeBase):
@@ -129,7 +82,8 @@ class PageSocketTest(HomeBase):
 
     def test_its_hello_lists_the_compositor_s_calls(self):
         hello = self.p.hello["hello"]
-        self.assertEqual(sorted(hello["calls"]), sorted(compositor.SERVED))
+        self.assertEqual(sorted(hello["calls"]), sorted({*definition.SYSTEM, "agents.harnesses"}))   # the system tier,
+        #                                                                         and the public calls of no instance
         self.assertTrue(hello["conn"])
         self.assertIsInstance(self.value("agents.harnesses"), list)         # a public call of no instance
         for call, args in (("agents.list", {}), ("ui.focus", {"channel": "c1"}), ("events.read", {"types": []})):

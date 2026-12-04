@@ -1,6 +1,6 @@
 """The log service's writers (DESIGN.md, "Steps 16-21", 3.2; step 19): ag's store and manager where GALAXIA_LOG_SOCKET
-names it (the context server's workers, the agent service), the agent layer's writer, the platform's (apps' events);
-what a call does while it is down. The service itself: test_log_core.py."""
+names it (the context server's workers, the agent service), the agent layer's writer; what a call does while it is
+down. The service itself: test_log_core.py; the platform's writes of apps' events, the TypeScript platform's tests."""
 
 import json
 import os
@@ -111,50 +111,6 @@ class AgThroughTheServiceTest(ServiceBase):
         self.assertEqual(len(rows), 1)
         with query.reading(self.db) as conn:
             self.assertEqual(len(query.rows(conn, types=["x.y"])), 1)
-
-
-class PlatformWritesTest(ServiceBase):
-    """The platform's writes of apps' events (application_layer/server/events_log.py): to the log service."""
-
-    def test_its_types_declared_once_its_events_typed_and_tagged(self):
-        from application_layer.server.app_events import EventTypeSpec, PropertySpec
-        from application_layer.server.events_log import EventsLog, NoLog
-        log = EventsLog(self.home)
-        with self.assertRaisesRegex(NoLog, "no database for gatherer g"):
-            log.insert("g", [{"type": "app_opened", "payload": {}}])
-        self.call("open", db=self.db, create=True)
-        t = EventTypeSpec("app_opened", [PropertySpec("app", required=True), PropertySpec("instance"),
-                                         PropertySpec("channel", identifies=True)])
-        seen = []
-        feed = log_client.follow(self.path, seen.append)
-        self.addCleanup(feed.close)
-        self.assertTrue(feed.following.wait(5))
-        asked = []
-        real = log_client.Client.call
-        with mock.patch.object(log_client.Client, "call", lambda c, op, *a, **k: asked.append(op) or real(c, op, *a, **k)):
-            log.insert("g", [{"type": "app_opened", "payload": {"n": 1}}], {"app": "notes", "instance": "i1"}, [t])
-            log.insert("g", [{"type": "app_opened", "payload": {"n": 2}, "properties": {"by": "x"}}],
-                       {"app": "notes", "channel": "c1"}, [t])
-        self.assertEqual(asked, ["declare", "insert", "insert"])
-        with query.reading(self.db) as conn:
-            got = query.rows(conn, types=["app_opened"])
-        self.assertEqual([r["properties"] for r in got], [{"app": "notes", "instance": "i1"},
-                                                          {"app": "notes", "channel": "c1", "by": "x"}])
-        end = time.time() + 5
-        while len([c for c in seen if c["kind"] == "rows"]) < 2 and time.time() < end:
-            time.sleep(0.02)
-        self.assertEqual([c["tag"] for c in seen if c["kind"] == "rows"], [{"gatherer": "g"}] * 2)
-
-    def test_with_no_service_written_here(self):
-        """No log service: the platform writes the log itself (a test's home; the doorbell that rang for it is gone
-        since step 21 -- the agent service's fallback finds the write by the file)."""
-        from application_layer.server.events_log import EventsLog
-        self.call("open", db=self.db, create=True)
-        self._stop()
-        rows = EventsLog(self.home).insert("g", [{"type": "x.y", "payload": {}}], {"channel": "c1"})
-        self.assertEqual(rows, [1])
-        with query.reading(self.db) as conn:
-            self.assertEqual([r[0] for r in conn.execute("SELECT p_channel FROM events")], ["c1"])
 
 
 if __name__ == "__main__":

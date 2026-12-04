@@ -1,5 +1,5 @@
 // What the platform's routes answer, by the names the page gives it: the types generated from the server's schema
-// (./types.gen.ts, from application_layer/server/models.py: `pnpm gen:types`), so a change of the server's that breaks what the page
+// (./types.gen.ts: the Python server's models, kept by hand since step 15.12a), so a change of the server's that breaks what the page
 // reads fails `tsc` where it is read (application_layer/server/DESIGN.md, B2). Each type's fields, and what each is, are the
 // model's: a field always there is required, one sometimes left out optional, one perhaps null `| null`. Only what the
 // page reads is named here: the home and the apps (an actor's own views are Chat's: apps/chat).

@@ -1,7 +1,7 @@
 """The home's layout (DESIGN.md, "Steps 16-21", 3.8, as step 21's home move laid it out): what core keeps in a home's
 run/ folder -- the supervisor's files, the services' sockets, what a running home has -- and where core's processes log;
 and where the agent layer reads and keeps what it does in the home. Standard library only, and galaxia.utils.processes;
-what the platform keeps in the home is its own (application_layer/server/galaxia_home.py).
+what the platform keeps in the home is its own (galaxia/platform/src/shared/home_folder.ts).
 
     <home>/
       config.toml           the settings (the agent layer's: galaxia/agents/settings/)

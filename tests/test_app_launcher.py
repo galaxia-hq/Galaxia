@@ -1,5 +1,5 @@
 """The Launcher (apps/launcher: Galaxia's first party app of the new_tab slot, a new tab's page) in a platform: found
-where Galaxia keeps its own (finding.SHIPPED) on any home, first party, listed with its slot and offered to no one; its
+where Galaxia keeps its own (apps/) on any home, first party, listed with its slot and offered to no one; its
 instance the home's own (in no group, as the page's slots open theirs), its panel's connection making the system
 tier's calls it asks (the home followed, an actor started) and none it does not."""
 import os
@@ -11,11 +11,12 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.installer import finding  # noqa: E402
 from application_layer.testing import Platform, HomeBase, Panel  # noqa: E402
+from galaxia_interface.capabilities import first_party  # noqa: E402
 from galaxia_interface.manifest import load  # noqa: E402
 
-LAUNCHER = os.path.join(finding.SHIPPED, "launcher")
+SHIPPED = os.path.join(ROOT, "apps")                    # where Galaxia keeps the apps it ships, in a checkout
+LAUNCHER = os.path.join(SHIPPED, "launcher")
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
 
 
@@ -23,7 +24,7 @@ class ManifestTest(unittest.TestCase):
     def test_a_new_tab_s_page_asking_what_it_calls(self):
         m = load(LAUNCHER)
         self.assertEqual((m.name, m.slot, m.panel), ("launcher", "new_tab", "panel/dist/index.html"))
-        self.assertTrue(finding.first_party(m))
+        self.assertTrue(first_party(m, (SHIPPED,)))
         caps = {c for c, on in m.to_dict()["capabilities"].items() if on}
         self.assertEqual(caps, {"home", "organize", "chat", "layout", "notifications"})
 

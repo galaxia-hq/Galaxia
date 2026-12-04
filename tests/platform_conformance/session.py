@@ -2,7 +2,7 @@
 under test the one `platform` names), and the exchanges its scenarios make with it, each said as it was seen --
 normalised (normalise.py) -- to be recorded or compared.
 
-    with Session(platform="python", apps=APPS) as s:
+    with Session(apps=APPS) as s:
         s.http("GET", "/api/home")                     # a request of the platform's own origin (or `port=`): what came
         s.page("home.read", {})                        # a call on the page's own connection: {"value"} or {"error"}
         s.stream("home.watch", {}, items=1)            # a stream's first items, then cancelled
@@ -37,11 +37,11 @@ ROOT = os.path.dirname(TESTS)
 #: The apps a part's platform has installed, besides Galaxia's own: the test apps (tests/apps, tests/platform_apps).
 APPS = [os.path.join(TESTS, "apps", "notepad"), os.path.join(TESTS, "apps", "scribe"),
         os.path.join(TESTS, "apps", "shelf"), os.path.join(TESTS, "platform_apps", "beacon")]
-#: The servers a run may be asked of: the command the harness starts as the home's web service (None: its default).
+#: The servers a run may be asked of: the command the harness starts as the home's web service -- the platform's bundle
+#: alone since step 15.12a (the Python server, "python", gone).
 from galaxia.cli.supervised import ts_command  # noqa: E402
 
 PLATFORMS: Dict[str, Optional[List[str]]] = {
-    "python": None,
     "ts": ts_command(),
 }
 #: What an answer of the TypeScript platform says of a part not ported yet (its shared/phases.ts's words): an exchange
@@ -72,7 +72,7 @@ class Session:
     (the home's patches, apps' events), as a platform of anyone's; `index`: Galaxia's index of apps it reads (its
     text, "{tmp}" the run's folder; none: the harness's, none at all) -- a part's module's INDEX."""
 
-    def __init__(self, platform: str = "python", apps: Iterable[str] = APPS, live_updates: bool = True,
+    def __init__(self, platform: str = "ts", apps: Iterable[str] = APPS, live_updates: bool = True,
                  index: Optional[str] = None):
         self.platform = platform
         self.tmp = tempfile.mkdtemp(prefix="gx-conf-")                      # (short: sockets in the home)
@@ -310,7 +310,7 @@ def scenarios(part: str) -> List[Tuple[str, Callable[[Session], None]]]:
     return sorted(fns, key=lambda nf: nf[1].__code__.co_firstlineno)
 
 
-def run(part: str, platform: str = "python", only: Optional[List[str]] = None) -> Dict[str, Any]:
+def run(part: str, platform: str = "ts", only: Optional[List[str]] = None) -> Dict[str, Any]:
     """The part's scenarios run on a platform of their own -> {scenario: what it saw}; a scenario that raised says so
     ({"raised": its last line}) and the next goes on."""
     module = importlib.import_module(f"{__package__}.parts.{part}")

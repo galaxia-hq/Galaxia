@@ -14,7 +14,6 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.installer import installing  # noqa: E402
 from application_layer.testing import Platform, HomeBase  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 from galaxia_interface import frames  # noqa: E402
@@ -68,11 +67,13 @@ class InAPlatformTest(HomeBase):
 
 class InstalledTest(HomeBase):
     def test_it_installs_from_a_folder_with_nothing_installed_for_it_and_runs(self):
-        st = installing.stage(self.home, built(MEMO))
-        m = installing.install(self.home, st.id)
-        self.assertEqual(sorted(os.listdir(m.folder)), [".ag-installed.json", ".gitignore", "app.toml", "build.mjs",
-                                                        "dist", "package.json", "panel", "src", "tsconfig.json"])
-        got = conformance.check(["node", "dist/backend.mjs"], m.folder)                  # its one file, alone
+        d = Platform().within(self)                                       # installed through it, as the Apps page does
+        staged = d.post("/api/apps/stage", {"source": built(MEMO)})
+        d.post("/api/apps/install", {"id": staged["id"]})
+        folder = os.path.join(self.home, "apps", "memo")
+        self.assertEqual(sorted(os.listdir(folder)), [".ag-installed.json", ".gitignore", "app.toml", "build.mjs",
+                                                      "dist", "package.json", "panel", "src", "tsconfig.json"])
+        got = conformance.check(["node", "dist/backend.mjs"], folder)                    # its one file, alone
         self.assertTrue(all(passed for _, passed, _ in got), got)
 
 

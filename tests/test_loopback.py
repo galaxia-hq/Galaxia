@@ -1,17 +1,13 @@
 """AgentAPI through JSON (galaxia/agents/protocols/loopback.py): each call's arguments and answer go as JSON, as over
 the agent layer's socket -- values made again by their declared types, errors by their kind, a feed's items one by one
--- and nothing of the agent side is reached through it. Then a platform served with GALAXIA_AGENT_API=loopback answers
-its routes as it does in one process: the boundary holds nothing live."""
+-- and nothing of the agent side is reached through it: the boundary holds nothing live."""
 
 import inspect
-import json
 import os
 import sqlite3
 import sys
 import threading
 import unittest
-import urllib.error
-import urllib.request
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -25,9 +21,6 @@ from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.service.handlers.rings import RingsHub  # noqa: E402
 from galaxia.agents.service.handlers.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
 from galaxia.agents.knowledge.agents import home as view_home
-from application_layer.server import hub as application_hub  # noqa: E402
-from application_layer.testing.system import System  # noqa: E402
-import test_local_api_organization  # noqa: E402
 from session_rows import listed, listed_all  # noqa: E402
 
 
@@ -91,7 +84,7 @@ class LoopbackTest(unittest.TestCase):
 
     def test_insert_is_no_call_since_step_19(self):
         """(The platform declares an app's types to the log service, and writes its events there, itself:
-        application_layer/server/events_log.py.)"""
+        galaxia/platform/src/apps/event_writes.ts.)"""
         self.assertFalse(hasattr(self.api, "insert"))
 
     def test_bytes_go_as_base64(self):
@@ -148,20 +141,6 @@ class LoopbackTest(unittest.TestCase):
         self.assertEqual(next(rings), Ring(v=5, group="h", agent="a1"))
         hub.close()
 
-    def test_the_application_s_hub_is_rung_by_the_agent_layer_s_changes(self):
-        mine = application_hub.Hub()
-        heard, watch = [], mine.watch("g", "a1")
-        watch.take()
-        mine.listen(heard.append)
-        changes = application_hub.AgentChanges(mine, self.api)
-        self.hub.ring("g", "a1", "events")
-        self.hub.ring(None, what="list")
-        self.assertTrue(changes.caught_up(2))
-        self.assertEqual((mine.version, heard, watch.take()), (2, ["g"], (True, True, set())))
-        self.local.shutdown()
-        changes.thread.join(5)
-        self.assertFalse(changes.thread.is_alive())
-
     def test_chosen_by_the_environment(self):
         with mock.patch.dict(os.environ, {loopback.ENV: ""}):
             self.assertIs(loopback.chosen(self.local), self.local)
@@ -177,53 +156,6 @@ class LoopbackTest(unittest.TestCase):
     def test_sent_and_other_answers_compare_equal_after_the_trip(self):
         with mock.patch.object(LocalAgentAPI, "send", return_value=Sent(v=4, queued=True)):
             self.assertEqual(self.api.send("a1", "hi", cols=80), Sent(v=4, queued=True))
-
-
-class LoopbackRoutesTest(test_local_api_organization.RoutesTest):
-    """api/home.py's routes, and a route of each other area, through a platform whose AgentAPI is the loopback."""
-
-    def setUp(self):
-        through_json = mock.patch.dict(os.environ, {loopback.ENV: loopback.LOOPBACK})
-        through_json.start()
-        self.addCleanup(through_json.stop)
-        super().setUp()
-        self.assertIsInstance(self.httpd.agent_api, loopback.Loopback)
-
-    def get(self, path):
-        try:
-            with urllib.request.urlopen(self.url + path, timeout=30) as r:
-                return r.status, r.read()
-        except urllib.error.HTTPError as exc:
-            return exc.code, exc.read()
-
-    def test_a_route_of_each_area(self):
-        code, body = self.get("/api/home")
-        home = json.loads(body)
-        self.assertEqual((code, sorted(g["name"] for g in home["gatherers"])), (200, ["a", "b"]))
-        self.assertEqual(self.get("/api/apps/catalog")[0], 200)
-        with System(int(self.url.rsplit(":", 1)[1])) as page:       # the system tier's, on the page's own connection
-            code, got = page.ask("agents.detail", {"group": "a", "channel": "c1"})
-            self.assertEqual((code, "reads" in got), (200, True))
-            code, got = page.ask("agents.event_parts", {"group": "a", "row": 1})
-            self.assertEqual((code, "parts" in got), (200, True))
-            self.assertEqual(page.ask("agents.image", {"group": "a", "row": 1, "call": "nope"})[0], 404)  # NotFound, through JSON
-            stream = page.call("agents.terminal", {"channel": "nope", "cols": 80, "rows": 24})["stream"]
-            self.assertEqual(page.item(stream), {"exit": None, "none": True})
-            self.assertEqual(page.ask("agents.type", {"channel": "nope", "data": b"x"})[0], 404)  # Refused, through JSON
-            self.assertEqual(page.ask("agents.close", {"channel": "nope"})[0], 403)
-
-    def test_the_stream_sends_the_home_and_wakes_for_the_agent_layer_s_changes(self):
-        with urllib.request.urlopen(self.url + "/api/stream?gatherer=a&channel=c1", timeout=30) as r:
-            names = []
-            while "home" not in names:
-                line = r.readline().decode()
-                if line.startswith("event: "):
-                    names.append(line[len("event: "):].strip())
-            self.assertEqual(names[0], "agent")
-            before = self.httpd.hub.version
-            agent_parts(self.httpd.agent_api).hub.ring("a", "c1", "events")           # as ag's notification would
-            self.assertTrue(self.httpd.agent_changes.caught_up(agent_version(self.httpd.agent_api)))
-            self.assertGreater(self.httpd.hub.version, before)
 
 
 if __name__ == "__main__":

@@ -19,11 +19,11 @@ def _unittest_id(entry_id: str) -> Optional[str]:
     return {"py": rest, "ctx": "context." + rest}.get(kind)
 
 
-def for_unittest(test_id: str, platform: str, entries: Optional[List[dict]] = None) -> Optional[dict]:
-    """The entry quarantining a unittest test (its id as unittest names it: module.Class.method), on this platform."""
+def for_unittest(test_id: str, entries: Optional[List[dict]] = None) -> Optional[dict]:
+    """The entry quarantining a unittest test (its id as unittest names it: module.Class.method)."""
     for e in load() if entries is None else entries:
         name = _unittest_id(e["id"])
-        if name and (test_id == name or test_id.startswith(name + ".")) and e.get("platform", "any") in ("any", platform):
+        if name and (test_id == name or test_id.startswith(name + ".")):
             return e
     return None
 
@@ -73,6 +73,6 @@ def problems(tests: Dict[str, object], entries: Optional[List[dict]] = None, roo
                 text = fh.read()
             if f"class {parts[1]}" not in text or f"def {parts[2]}(" not in text:
                 wrong.append(f"{tid}: no such test")
-        if e.get("platform", "any") not in ("any", "python", "ts"):
-            wrong.append(f"{tid}: platform is any, python or ts")
+        if "platform" in e:
+            wrong.append(f"{tid}: `platform` is gone with the Python server (step 15.12a): one platform runs every test")
     return wrong

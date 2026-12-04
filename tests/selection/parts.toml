@@ -60,15 +60,12 @@ platform-all = [
   "@platform-core", "platform.apps", "platform.relationships", "platform.agents", "platform.live_docs",
   "platform.tool_gateway", "platform.installer", "platform.machines",
 ]
-# the page as every browser test loads it: the compositor, the Sidebar (the list), the platform's frame -- on the
-# TypeScript platform (the Python server's browser leg runs in full runs alone, every test)
+# the page as every browser test loads it: the compositor, the Sidebar (the list), the platform's frame
 page = ["compositor", "app.sidebar", "@platform-core"]
 # a platform started for a test (the harness's Platform, its serve): the command, the supervisor and services, the
-# agent service and the log service, and the server -- the Python one on the python job, the TypeScript one on
-# python-ts (the conformance suite's two legs)
+# agent service and the log service, and the platform's frame
 stack = [
-  "cli", "core", "core.services", "core.supervisor", "core.log", "agents.service", "py.server", "py.installer",
-  "@platform-core",
+  "cli", "core", "core.services", "core.supervisor", "core.log", "agents.service", "@platform-core",
 ]
 # an agent's pane shown: Chat's panel and backend, the platform's agents part (a test that also sends, types or starts
 # an agent is tagged with the agent layer's runtime besides: @agent)
@@ -279,7 +276,7 @@ paths = ["galaxia/utils/terminal/"]
 paths = ["galaxia/cli/"]
 deps = [
   "agents.context", "agents.harnesses", "agents.model", "agents.model_calls", "agents.protocols", "agents.service",
-  "agents.settings", "core", "core.link", "core.log", "core.machines", "core.services", "py.server", "utils.processes",
+  "agents.settings", "core", "core.link", "core.log", "core.machines", "core.services", "utils.processes",
   "utils.rpc",
 ]
 
@@ -328,27 +325,17 @@ paths = ["galaxia/platform/src/live_docs/"]
 paths = ["galaxia/platform/src/tool_gateway/"]
 
 [parts."platform.installer"]
-paths = ["galaxia/platform/src/installer/"]
+# (Galaxia's index of apps, which it reads, in the Python installer's folder until step 15.12b moves it)
+paths = ["galaxia/platform/src/installer/", "application_layer/installer/"]
 
 [parts."platform.machines"]
 # the machines as the platform sees them (step 23): reachability, machines.*, a machine's supervisor and its ports
 paths = ["galaxia/platform/src/machines/"]
 
-# ---------------------------------------------------------------------------------------------------- the Python platform
-# application_layer/: the Python server, frozen since step 15 and deleted at 15.12 (its tests go with it), and what
-# stays Python -- the interface's readers, the SDK, the installer the command uses. (application_layer/testing, the
-# harness: the shared base.)
-
-[parts."py.server"]
-paths = ["application_layer/server/"]
-deps = [
-  "agents.model", "agents.protocols", "agents.service", "contract.agent_api", "contract.log", "core", "core.log",
-  "py.installer", "py.interface", "py.sdk",
-]
-
-[parts."py.installer"]
-paths = ["application_layer/installer/"]
-deps = ["py.interface", "py.sdk"]
+# ---------------------------------------------------------------------------------------------------- the Python SDK
+# application_layer/: what stays Python of the application layer -- the interface's readers, the SDK (the Python server
+# and its installer, deleted in step 15.12a, went with their tests). (application_layer/testing, the harness: the
+# shared base.)
 
 [parts."py.interface"]
 paths = ["application_layer/interface/"]
@@ -487,15 +474,6 @@ tests = ["py:test_selection", "py:test_layers", "ctx:test_layout", "py:test_agen
 # ---------------------------------------------------------------------------------------------------- the suites
 # Which tests run where (tests/selection/plan.py makes the jobs' lists of them).
 
-[suites.python-ts]
-# the harness's black-box tests and the conformance suite, again on the TypeScript platform (the python-ts job)
-modules = [
-  "test_platform_conformance", "test_testing_harness", "test_app_chat", "test_app_contributions", "test_app_installer",
-  "test_app_launcher", "test_app_node", "test_app_notifications", "test_app_process", "test_galaxia_dx_platform",
-  "test_galaxia_instances_close", "test_galaxia_pane", "test_galaxia_program", "test_galaxia_settings",
-  "test_galaxia_shell", "test_home_instances", "test_page_socket", "test_platform_editor",
-]
-
 [suites.python]
 # a Python test that imports one of these starts a platform (or talks to one): tagged @stack besides its imports
 harness = ["application_layer.testing"]
@@ -503,11 +481,6 @@ harness = ["application_layer.testing"]
 # ---------------------------------------------------------------------------------------------------- checks
 # The front end's checks of the repository (CI's frontend job), each with the parts it checks. (Each package's own
 # typecheck, unit tests and formatting: node:<package>, by its parts.)
-
-[checks.gen-types]
-run = "pnpm --filter @galaxia/compositor gen:types && git diff --exit-code -- frontend/compositor/src/core/model/schema.gen.ts apps/chat/panel/src/core/api/types.gen.ts apps/sidebar/panel/src/core/api/types.gen.ts frontend/packages/ui/src/home/types.gen.ts"
-parts = ["py.server", "compositor", "app.chat.panel", "app.sidebar.panel", "fe.ui"]
-why = "the front end's types of the server's answers are its schema's"
 
 [checks.kit]
 run = "pnpm --filter @galaxia/kit check:kit"
@@ -648,7 +621,7 @@ why = "files shared live"
 
 [[tag]]
 tests = ["pw:frontend/compositor/e2e/apps-page.spec.ts", "pw:frontend/compositor/e2e/fresh-first-run.spec.ts", "pw:frontend/compositor/e2e/no-apps.spec.ts"]
-parts = ["platform.installer", "py.installer"]
+parts = ["platform.installer"]
 why = "apps installed, a first run"
 
 [[tag]]
@@ -727,13 +700,8 @@ why = "the conformance suite's gateway part"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_installer"]
-parts = ["platform.installer", "py.installer"]
+parts = ["platform.installer"]
 why = "the conformance suite's installer part"
-
-[[tag]]
-tests = ["py:test_platform_conformance.SortedTest", "py:test_platform_conformance.RecordedTest"]
-parts = ["py.server"]
-why = "the Python server's tests sorted; every scenario recorded"
 
 [[tag]]
 tests = ["py:test_platform_ts"]
@@ -746,7 +714,7 @@ parts = ["@agent"]
 why = "an agent's pane through the platform: Chat's backend, a send, a terminal"
 
 [[tag]]
-tests = ["py:test_app_contributions", "py:test_app_process", "py:test_app_node", "py:test_galaxia_dx_platform", "py:test_galaxia_program", "py:test_galaxia_instances_close", "py:test_home_instances", "py:test_app_notifications", "py:test_app_launcher", "py:test_galaxia_settings"]
+tests = ["py:test_app_contributions", "py:test_app_node", "py:test_galaxia_dx_platform", "py:test_galaxia_program", "py:test_galaxia_instances_close", "py:test_home_instances", "py:test_app_notifications", "py:test_app_launcher", "py:test_galaxia_settings"]
 parts = ["platform.apps", "py.sdk", "fe.app"]
 why = "apps run by the platform: their backends' processes, the SDKs"
 
@@ -757,7 +725,7 @@ why = "app instances opened, moved, closed"
 
 [[tag]]
 tests = ["py:test_app_installer", "py:test_testing_harness", "py:test_galaxia_command"]
-parts = ["platform.installer", "py.installer"]
+parts = ["platform.installer"]
 why = "apps installed through the platform"
 
 [[tag]]
@@ -801,11 +769,6 @@ parts = ["app.chat.backend", "fe.turns"]
 why = "Chat's backend in Node: its views of recorded runs"
 
 [[tag]]
-tests = ["py:test_livedocs_parity"]
-parts = ["fe.livedocs"]
-why = "the Python merge held to @galaxia/livedocs'"
-
-[[tag]]
 tests = ["py:test_panel_kit"]
 parts = ["fe.kit", "contract.interface"]
 why = "the panel kit run in Node"
@@ -821,9 +784,9 @@ parts = ["contract.context", "utils.rpc"]
 why = "rpc's TypeScript client against the Python services"
 
 [[tag]]
-tests = ["py:test_page_build"]
-parts = ["compositor", "fe.kit"]
-why = "the page's build"
+tests = ["py:test_app_host_served"]
+parts = ["agents.runtime", "platform.apps"]
+why = "the edit guard, run by its path, asking an app's guard as the platform answers it"
 
 [[tag]]
 tests = ["py:test_suite_home"]
@@ -837,7 +800,7 @@ why = "pyright strict over the agent layer, core, the utilities and the command"
 
 [[tag]]
 tests = ["py:test_layers", "ctx:test_layout", "py:test_agent_parts"]
-parts = ["@platform-all", "py.server", "py.installer", "py.interface", "py.sdk", "agents.service", "cli", "core.supervisor", "app.file_activity"]
+parts = ["@platform-all", "py.interface", "py.sdk", "agents.service", "cli", "core.supervisor", "app.file_activity"]
 why = "the import rules between the layers and parts"
 
 [[tag]]

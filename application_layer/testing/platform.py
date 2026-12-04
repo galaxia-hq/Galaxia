@@ -4,8 +4,8 @@ folders installed and no other (Galaxia's index of apps read as empty, GALAXIA_A
 repositories), as an app's own tests run it. The test reaches it only as anything else does -- over HTTP: the page's
 routes, each app's own origin, an app panel's connection (panel.py) -- and, for what no such route gives, through its
 control routes (/_test/...), which the server answers only when the harness starts it so (README.md, "The control
-routes"). So any server -- Python's now, one in another language later (GALAXIA_TEST_SERVER) -- passes or fails the
-same tests.
+routes"). The server is Galaxia's platform, the TypeScript one (galaxia/platform/'s bundle, on Node) -- or the command
+GALAXIA_TEST_SERVER names -- and passes or fails the tests as any server would.
 
     with Platform(apps=["path/to/my-app"]) as d:      # in a HomeBase test: its home is the one served
         inst = d.open("my_app", "g", folder)           # an instance opened, as the page opens one (galaxia_app's Instance)
@@ -51,17 +51,14 @@ from galaxia_app import Instance
 
 from .apps import installed
 
-#: The command that starts the server under test, as shell words (the harness's flags follow it): one in another language,
-#: say. None set: this Python's `-P -m application_layer.server` (`server_command`). The supervisor runs it as the
-#: home's web service, in place of the Python one (core/services' Service `command`).
+#: The command that starts the server under test, as shell words (the harness's flags follow it): another build of the
+#: platform, say. None set: the platform's own (galaxia/cli/supervised.py's `ts_command`, its bundle built first where it
+#: is missing in a checkout). The supervisor runs it as the home's web service (core/services' Service `command`).
 SERVER_ENV = "GALAXIA_TEST_SERVER"
 APPS_PATH_ENV = "GALAXIA_APPS_PATH"           # the folders apps are found in, besides the home's own (the installer's)
 INDEX_ENV = "GALAXIA_APPS_INDEX"         # Galaxia's index of apps read from this file instead ("": none)
 START_WAIT = 60.0                        # seconds the server has to listen
 STOP_WAIT = 30.0                         # and to stop, its apps with it, before it is killed
-#: The root this harness is in (the folder holding application_layer): put first on the server's PYTHONPATH, so the
-#: server is this Galaxia's, whatever else is installed.
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 #: What the server says as it starts, not shown: where it listens, and that its page is not built (the Python tests
 #: need none) or older than frontend/.
 QUIET = ("platform: http", "galaxia: the platform's page")
@@ -81,11 +78,17 @@ STUB_ENV = "GALAXIA_STUB_HARNESS"
 
 
 def server_command() -> List[str]:
-    """How the server under test is started (SERVER_ENV), before the harness's flags (README.md, "The server")."""
+    """How the server under test is started (SERVER_ENV, else the platform's own), before the harness's flags
+    (README.md, "The server"). The platform's own not there to run -- no Node 22.13, its bundle not built and no
+    checkout to build it in -- is said (RuntimeError)."""
     said = os.environ.get(SERVER_ENV, "").strip()
     if said:
         return shlex.split(said)
-    return [sys.executable, "-P", "-m", "application_layer.server"]
+    from galaxia.cli import supervised as declared
+    problem = declared.ts_problem()
+    if problem:
+        raise RuntimeError(f"no platform to test: {problem}")
+    return declared.ts_command()
 
 
 def supervised(home: str, port: int, passed: List[str], live_updates: bool = False,
@@ -110,9 +113,7 @@ def supervised(home: str, port: int, passed: List[str], live_updates: bool = Fal
             if clock_behind:
                 agents["argv"] += ["--clock-behind", repr(float(clock_behind))]
             client.start(agents)
-            said = os.environ.get(SERVER_ENV, "").strip()
-            web = declared.web_spec(home, env, cwd, "127.0.0.1", port, passed,
-                                    command=shlex.split(said) if said else None)
+            web = declared.web_spec(home, env, cwd, "127.0.0.1", port, passed, command=server_command())
             client.start(web)
         finally:
             client.close()
@@ -153,30 +154,11 @@ def _end(proc: subprocess.Popen, home: str = "") -> None:
         proc.wait()
 
 
-_FOUND: dict = {}                        # PYTHONPATH -> where Python finds application_layer then (-P: no working
-                                         # directory on its path)
-
-
 def server_env() -> dict:
     """The environment the server is started in: the test's own -- what it passes on to its apps, which a test of an
-    app compares with its own -- with this harness's root first on PYTHONPATH only where Python's server would not find
-    this Galaxia without it (a test run from a checkout that is not installed): nothing added for an installed Galaxia.
-    Asked as the server runs, with no working directory on its path (-P): in this checkout, it is not found there."""
-    env = dict(os.environ)
-    if env.get(SERVER_ENV, "").strip():
-        return env
-    key = env.get("PYTHONPATH", "")
-    if key not in _FOUND:
-        try:
-            _FOUND[key] = subprocess.run(
-                [sys.executable, "-P", "-c", "import os, application_layer as a; "
-                                       "print(os.path.dirname(os.path.dirname(os.path.abspath(a.__file__))))"],
-                env=env, capture_output=True, text=True, timeout=60).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            _FOUND[key] = ""
-    if not _FOUND[key] or os.path.realpath(_FOUND[key]) != os.path.realpath(ROOT):
-        env["PYTHONPATH"] = os.pathsep.join(p for p in (ROOT, env.get("PYTHONPATH", "")) if p)
-    return env
+    app compares with its own (the supervisor's services find this Galaxia first on their PYTHONPATH: core/services'
+    `environment`)."""
+    return dict(os.environ)
 
 
 def ended_left(home: str) -> None:
@@ -497,9 +479,10 @@ class Platform:
 
     def data_folder(self, app: str) -> str:
         """Its data folder in the home, made, as galaxia.data.folder() answers it: <home>/apps/<app>/data (the
-        home's layout: the installer's `data_folder`)."""
-        from application_layer.installer import installing
-        return installing.data_folder(self.home, app)
+        home's layout: the platform's installer's `dataFolder`)."""
+        folder = os.path.join(self.home, "apps", app, "data")
+        os.makedirs(folder, exist_ok=True)
+        return folder
 
     def schedules(self, groups: Iterable[str] = ("g",), clock: Union[None, float, Callable[[], float]] = None) -> Any:
         """Its apps' [[schedules]], as the platform runs them, looked at by the test alone, afresh (POST

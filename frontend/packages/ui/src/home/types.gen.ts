@@ -1,6 +1,6 @@
-// What the platform's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
-// scripts/gen-types.mjs: `pnpm gen:types` writes it again, and CI fails when it is stale. Not edited by hand: the page
-// names these types through ./types.ts.
+// What the platform's routes answer, as generated from the Python server's OpenAPI schema (its models.py) until step
+// 15.12a deleted that server: kept by hand since, until the platform's own TypeScript types take their place (DESIGN.md,
+// "Step 15", choice 5). The page names these types through ./types.ts.
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
 export interface components {

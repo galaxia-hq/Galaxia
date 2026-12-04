@@ -8,11 +8,8 @@ import os
 import sqlite3
 import sys
 import tempfile
-import threading
 import time
 import unittest
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest import mock
@@ -32,8 +29,9 @@ from galaxia.agents.execution.harnesses.claude import launcher as launch  # noqa
 from galaxia.agents.execution.model_calls.relays import HookServers  # noqa: E402
 from context_lines import Requests, Typed  # noqa: E402
 from galaxia.agents.execution.model_calls.relay import Answer  # noqa: E402
-from application_layer.server import server  # noqa: E402
-from application_layer.testing.system import System  # noqa: E402
+from galaxia.agents.knowledge.feed import Hub  # noqa: E402
+from galaxia.agents.model.errors import Refused  # noqa: E402
+from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 import chat_backend  # noqa: E402
 from galaxia.agents.knowledge.state import status as view_status
 from galaxia.agents.execution.runtime import answers, sessions  # noqa: E402
@@ -42,7 +40,6 @@ from galaxia.agents import db as store  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from test_platform_answers import GathererBase, call  # noqa: E402
 from test_platform_sessions import SessionsBase  # noqa: E402
-import socket_mode  # noqa: E402
 
 #: What Claude Code 2.1.319's PermissionRequest hook POSTed for a Bash call, as it drew its dialog.
 REPORT = {"session_id": "sess", "transcript_path": "/u/.claude/projects/-w/sess.jsonl", "cwd": "/w",
@@ -463,43 +460,24 @@ class WatchTest(SessionsBase):
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
-class EndpointTest(SessionsBase):
+class AnswerCallTest(SessionsBase):
+    """AgentAPI's answer (what the system tier's agents.answer asks) of a permission, by its id."""
+
     def setUp(self):
         super().setUp()
-        self.httpd = server.serve("127.0.0.1", 0)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=Hub()))
 
-    def tearDown(self):
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        super().tearDown()
-
-    def post(self, body, path="/api/answer"):
-        """(status, answer) of what the page asks: an agent's question answered (the system tier's agents.answer, then
-        its session's `answer`, as POST /api/answer gave it until step 15.0), its terminal opened (agents.terminal), or
-        a route's (POST `path`)."""
-        if path in ("/api/answer", "/api/terminal"):
-            with System(self.httpd.server_port) as page:
-                if path == "/api/terminal":
-                    return page.ask("agents.terminal", {"channel": body["session_id"], "cols": body["cols"],
-                                                        "rows": body["rows"], "open": True})
-                code, got = page.ask("agents.answer", {"channel": body["session_id"],
-                                                       "call": str(body.get("id") or body.get("call") or ""),
-                                                       "choice": body.get("choice") or {}})
-            return (code, self.httpd.agent_api.session(body["session_id"])["answer"]) if code == 200 else (code, got)
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
+    def answer(self, sid, call, choice):
+        """(200, the session's answer kept) or (403, {"error": why}): as the page was answered."""
         try:
-            with urllib.request.urlopen(req, timeout=10) as r:
-                return r.status, json.load(r)
-        except urllib.error.HTTPError as exc:
-            return exc.code, json.load(exc)
+            self.api.answer(sid, call, choice)
+        except Refused as exc:
+            return 403, {"error": str(exc)}
+        return 200, self.session(sid)["answer"]
 
-    @socket_mode.in_process('Terminal.dialog, faked')
-    def test_the_page_answers_a_permission_by_its_id(self):
-        sid = self.post({"gatherer": "g", "cwd": self.work}, "/api/sessions")[1]["session_id"]
-        self.post({"session_id": sid, "cols": 100, "rows": 30}, "/api/terminal")
+    def test_a_permission_answered_by_its_id(self):
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.terminal(sid, 100, 30)
         self.until(lambda: os.path.exists(self.log) and self.logged())
         time.sleep(0.3)
         os.makedirs(os.path.join(platform_home.HOME, "groups", "g"), exist_ok=True)
@@ -520,8 +498,8 @@ class EndpointTest(SessionsBase):
         conn.commit()
         conn.close()
         with mock.patch.object(terminal.Terminal, "dialog", lambda *a: dialog()):
-            self.assertEqual(self.post({"session_id": sid, "id": "permission:other", "choice": {"allow": True}})[0], 403)
-            code, got = self.post({"session_id": sid, "id": f.key, "choice": {"allow": True}})
+            self.assertEqual(self.answer(sid, "permission:other", {"allow": True})[0], 403)
+            code, got = self.answer(sid, f.key, {"allow": True})
         self.assertEqual((code, got["summary"], got["call"]), (200, "Allowed", f.key))
         self.until(lambda: [x["typed"] for x in self.logged() if "typed" in x] == ["1"])
 
