@@ -140,6 +140,7 @@
        "adds": [
         "the command “Tidy the beacon”, in the command palette and its item in the top bar",
         "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Note this task”, in a task's menu",
         "the command “Count this tab”, in a tab's menu",
         "the command “Which panel is this”, in a panel's menu",
         "the badge “Noted by Beacon” on actors' rows",
@@ -500,6 +501,7 @@
        "adds": [
         "the command “Tidy the beacon”, in the command palette and its item in the top bar",
         "the command “Note this actor”, in an actor's menu in the list and an actor's pane's menu",
+        "the command “Note this task”, in a task's menu",
         "the command “Count this tab”, in a tab's menu",
         "the command “Which panel is this”, in a panel's menu",
         "the badge “Noted by Beacon” on actors' rows",
@@ -1036,6 +1038,12 @@
          "palette": false
         },
         {
+         "name": "note_task",
+         "title": "Note this task",
+         "icon": "list",
+         "palette": false
+        },
+        {
          "name": "count_tab",
          "title": "Count this tab",
          "icon": "list",
@@ -1057,6 +1065,11 @@
         {
          "command": "note_actor",
          "on": "actor.pane",
+         "when": "<time>"
+        },
+        {
+         "command": "note_task",
+         "on": "task",
          "when": "<time>"
         },
         {
@@ -2199,6 +2212,101 @@
        "failed": null
       },
       {
+       "name": "sandboxes",
+       "label": "Sandboxes",
+       "version": "<version>",
+       "description": "the machines Galaxia runs agents' commands on: your servers, VMs and containers",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "sandboxes.backend"
+        ]
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [
+        {
+         "form": "machines",
+         "about": "the machines Galaxia reaches, and adding one"
+        },
+        {
+         "form": "task/<group>/<task>",
+         "about": "where a task's commands run: a machine and a folder there picked for the task (`task` its t<n>)"
+        }
+       ],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "overlay",
+       "commands": [
+        {
+         "name": "run_on_machine",
+         "title": "Run commands on a machine…",
+         "icon": "play",
+         "palette": false
+        }
+       ],
+       "menus": [
+        {
+         "command": "run_on_machine",
+         "on": "task",
+         "when": "<time>"
+        }
+       ],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "machines": true,
+        "chat": false,
+        "home": true,
+        "organize": true,
+        "layout": false,
+        "config": false,
+        "manage_apps": true,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:10>",
+       "folder": "<repo>/apps/sandboxes",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
        "name": "scribe",
        "label": "Scribe",
        "version": "<version>",
@@ -2311,7 +2419,7 @@
         "notifications": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:10>",
+       "origin": "http://127.0.0.1:<port:11>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
        "first_party": false,
@@ -2400,7 +2508,7 @@
         "notifications": true,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:11>",
+       "origin": "http://127.0.0.1:<port:12>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
        "first_party": true,
@@ -2509,7 +2617,7 @@
         "notifications": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:12>",
+       "origin": "http://127.0.0.1:<port:13>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
        "first_party": false,
@@ -2581,7 +2689,7 @@
         "notifications": true,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:13>",
+       "origin": "http://127.0.0.1:<port:14>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
        "first_party": true,
@@ -2660,6 +2768,12 @@
          "palette": false
         },
         {
+         "name": "note_task",
+         "title": "Note this task",
+         "icon": "list",
+         "palette": false
+        },
+        {
          "name": "count_tab",
          "title": "Count this tab",
          "icon": "list",
@@ -2681,6 +2795,11 @@
         {
          "command": "note_actor",
          "on": "actor.pane",
+         "when": "<time>"
+        },
+        {
+         "command": "note_task",
+         "on": "task",
          "when": "<time>"
         },
         {
@@ -3823,6 +3942,101 @@
        "failed": null
       },
       {
+       "name": "sandboxes",
+       "label": "Sandboxes",
+       "version": "<version>",
+       "description": "the machines Galaxia runs agents' commands on: your servers, VMs and containers",
+       "instances": "one",
+       "access": "task",
+       "on_task": "join",
+       "instructions": "",
+       "agent": {
+        "offered": false,
+        "name": "{app} · {folder}"
+       },
+       "asked": {
+        "when": "<time>",
+        "pattern": "",
+        "otherwise": ""
+       },
+       "mark": false,
+       "backend": {
+        "python": null,
+        "command": [
+         "python",
+         "-m",
+         "sandboxes.backend"
+        ]
+       },
+       "panel": "panel/dist/index.html",
+       "compact": false,
+       "popups": [],
+       "tools": [],
+       "events": [],
+       "pollers": [],
+       "handles": [],
+       "links": [
+        {
+         "form": "machines",
+         "about": "the machines Galaxia reaches, and adding one"
+        },
+        {
+         "form": "task/<group>/<task>",
+         "about": "where a task's commands run: a machine and a folder there picked for the task (`task` its t<n>)"
+        }
+       ],
+       "replaces": [],
+       "folded": "",
+       "schedules": [],
+       "settings": [],
+       "slot": "overlay",
+       "commands": [
+        {
+         "name": "run_on_machine",
+         "title": "Run commands on a machine…",
+         "icon": "play",
+         "palette": false
+        }
+       ],
+       "menus": [
+        {
+         "command": "run_on_machine",
+         "on": "task",
+         "when": "<time>"
+        }
+       ],
+       "badges": [],
+       "status": [],
+       "capabilities": {
+        "native_view": false,
+        "reads": [],
+        "files": false,
+        "commands": false,
+        "message_agents": false,
+        "transcript": false,
+        "edit_guard": false,
+        "docs": false,
+        "actors": false,
+        "notify": false,
+        "message_actors": false,
+        "context": false,
+        "machines": true,
+        "chat": false,
+        "home": true,
+        "organize": true,
+        "layout": false,
+        "config": false,
+        "manage_apps": true,
+        "notifications": false,
+        "contributions": false
+       },
+       "origin": "http://127.0.0.1:<port:10>",
+       "folder": "<repo>/apps/sandboxes",
+       "opens_with_agent": false,
+       "first_party": true,
+       "failed": null
+      },
+      {
        "name": "scribe",
        "label": "Scribe",
        "version": "<version>",
@@ -3935,7 +4149,7 @@
         "notifications": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:10>",
+       "origin": "http://127.0.0.1:<port:11>",
        "folder": "<apps>/scribe",
        "opens_with_agent": true,
        "first_party": false,
@@ -4024,7 +4238,7 @@
         "notifications": true,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:11>",
+       "origin": "http://127.0.0.1:<port:12>",
        "folder": "<repo>/apps/settings",
        "opens_with_agent": false,
        "first_party": true,
@@ -4133,7 +4347,7 @@
         "notifications": false,
         "contributions": false
        },
-       "origin": "http://127.0.0.1:<port:12>",
+       "origin": "http://127.0.0.1:<port:13>",
        "folder": "<apps>/shelf",
        "opens_with_agent": false,
        "first_party": false,
@@ -4205,7 +4419,7 @@
         "notifications": true,
         "contributions": true
        },
-       "origin": "http://127.0.0.1:<port:13>",
+       "origin": "http://127.0.0.1:<port:14>",
        "folder": "<repo>/apps/sidebar",
        "opens_with_agent": false,
        "first_party": true,
@@ -4375,7 +4589,7 @@
      "first": "<!doctype html>"
     },
     "headers": {
-     "content-security-policy": "frame-ancestors 'self' http://127.0.0.1:<port:14> http://localhost:<port:14>",
+     "content-security-policy": "frame-ancestors 'self' http://127.0.0.1:<port:15> http://localhost:<port:15>",
      "x-content-type-options": "nosniff"
     }
    }
