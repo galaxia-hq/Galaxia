@@ -68,7 +68,6 @@ import { MachinesService } from "./connections/services/machines_service.ts";
 import { PortForwards } from "./connections/forwards/forwards.ts";
 import { Machines, PART as MACHINES } from "./machines/machines.ts";
 import { PART as UPDATES, Updates } from "./updates/updates.ts";
-import { galaxiaPython } from "./shared/app_python.ts";
 import { LOCAL } from "./interfaces/machines.ts";
 import { instanceDict, Instances } from "./apps/instances.ts";
 import { Relationships } from "./relationships/relationships.ts";
@@ -158,19 +157,8 @@ export async function build(o: {
     say: o.say ?? say,
   });
   gate.answer(MACHINES, machines.answers());
-  // updates/: Galaxia's own update (Settings' Update): the `galaxia update` command's work, run as jobs; the home's
-  // agents and the installer's apps with a newer commit added to its plan
-  const updates = new Updates({
-    home: home.folder,
-    jobs,
-    python: galaxiaPython(),
-    env: process.env,
-    appUpdates: () => installer.catalog.updates(),
-    installed: async () => ((await installer.catalog.catalog()).installed ?? []) as Record<string, unknown>[],
-    agents: async () => ((await agents.call("agents", {})) ?? []) as Record<string, unknown>[],
-    now: () => clock.now(),
-  });
-  gate.answer(UPDATES, updates.answers());
+  // updates/: Galaxia's own update (Settings' Update), the `galaxia update` command's work run as jobs
+  gate.answer(UPDATES, new Updates({ home: home.folder, jobs, catalog: installer.catalog, agents }).answers());
   const machineAt = (name: string) => {
     const why = machines.unreachable(name);
     const there = machines.list().find((x) => x.name === name)?.there;

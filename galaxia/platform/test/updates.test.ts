@@ -29,16 +29,25 @@ function made(answer: (argv: readonly string[]) => Partial<Ran> = () => ({ stdou
     jobs,
     python: "/py",
     env: { PATH: "/bin", VIRTUAL_ENV: "/venv" },
-    appUpdates: async () => ({ notes: "c0ffee", slack: "beef" }),
-    installed: async () => [
-      { name: "notes", label: "Notes", open: { making_ag: 2, other: 1 } },
-      { name: "slack", label: "Slack", open: {} },
-    ],
-    agents: async () => [
-      { agent: "a1", name: "one", group: "g", status: "running" },
-      { agent: "a2", name: null, group: "g", status: "idle" },
-      { agent: "a3", name: "gone", group: "g", status: "closed" },
-    ],
+    catalog: {
+      updates: async () => ({ notes: "c0ffee", slack: "beef" }),
+      catalog: async () => ({
+        installed: [
+          { name: "notes", label: "Notes", open: { making_ag: 2, other: 1 } },
+          { name: "slack", label: "Slack", open: {} },
+        ],
+      }),
+    },
+    agents: {
+      call: async (op) => {
+        assert.equal(op, "agents");
+        return [
+          { agent: "a1", name: "one", group: "g", status: "running" },
+          { agent: "a2", name: null, group: "g", status: "idle" },
+          { agent: "a3", name: "gone", group: "g", status: "closed" },
+        ];
+      },
+    },
     now: () => now,
   });
   return { u, home, ran, tick: (s: number) => (now += s), answers: u.answers() };

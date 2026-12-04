@@ -21,6 +21,7 @@ import path from "node:path";
 import type { Answer } from "../interfaces/dispatch.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import type { Jobs } from "../interfaces/services.ts";
+import { galaxiaPython } from "../shared/app_python.ts";
 
 export const PART = "updates";
 /** seconds a plan (without the tests') is kept and answered again */
@@ -37,18 +38,17 @@ export interface UpdatesParts {
   home: string;
   /** the jobs of the home's supervisor */
   jobs: Jobs;
-  /** Galaxia's Python (shared/app_python.ts's galaxiaPython), the one `galaxia start` runs on */
-  python: string;
-  /** the environment the command runs in */
-  env: NodeJS.ProcessEnv;
-  /** the apps from git with a newer commit: {name: commit} (the installer's) */
-  appUpdates(): Promise<Record<string, string>>;
-  /** each app installed: its label, and its windows open in each group (the installer's catalog) */
-  installed(): Promise<Row[]>;
-  /** the home's open agents (the agent service's `agents`) */
-  agents(): Promise<Row[]>;
-  /** the platform's clock, in seconds */
-  now(): number;
+  /** the installer's catalog: the apps from git with a newer commit ({name: commit}), and each app installed with
+   * its label and its windows open in each group */
+  catalog: { updates(): Promise<Record<string, string>>; catalog(): Promise<Record<string, unknown>> };
+  /** the agent service: its `agents`, the home's agents */
+  agents: { call(op: string, args?: Record<string, unknown>): Promise<unknown> };
+  /** the clock a plan is kept by, in seconds (default: the computer's) */
+  now?: () => number;
+  /** Galaxia's Python, the one `galaxia start` runs on (default: shared/app_python.ts's galaxiaPython) */
+  python?: string;
+  /** the environment the command runs in (default: the platform's) */
+  env?: NodeJS.ProcessEnv;
 }
 
 export class Updates {
@@ -61,10 +61,10 @@ export class Updates {
 
   /** The command, `galaxia update <args> --json`, run to its end -> what it answered. */
   private async command(args: string[], wait: number): Promise<Row> {
-    const env: NodeJS.ProcessEnv = { ...this.p.env };
+    const env: NodeJS.ProcessEnv = { ...(this.p.env ?? process.env) };
     for (const k of ["PYTHONHOME", "VIRTUAL_ENV"]) delete env[k];
     const ran = await this.p.jobs.run(
-      [this.p.python, "-P", "-m", "galaxia.cli.update", "--home", this.p.home, ...args, "--json"],
+      [this.p.python ?? galaxiaPython(), "-P", "-m", "galaxia.cli.update", "--home", this.p.home, ...args, "--json"],
       { wait, env, cwd: this.p.home },
     );
     if (ran.timedOut) throw new AppError(`galaxia update ${args[0]} took over ${wait} s`, 503, "gone");
@@ -81,7 +81,7 @@ export class Updates {
 
   /** The plan (module doc): the command's, then the home's agents and the apps with a newer commit. */
   async plan(tests: boolean): Promise<Row> {
-    const now = this.p.now();
+    const now = this.p.now ? this.p.now() : Date.now() / 1000;
     const running = this.progressNow()?.state === "running";
     if (!tests && !running && this.kept && now - this.kept.at < PLAN_KEPT) return this.kept.plan;
     const [plan, agents, apps] = await Promise.all([
@@ -95,9 +95,9 @@ export class Updates {
   }
 
   private async agentsNow(): Promise<Row[]> {
-    let listed: Row[] = [];
+    let listed: Row[];
     try {
-      listed = await this.p.agents();
+      listed = ((await this.p.agents.call("agents", {})) ?? []) as Row[];
     } catch {
       return [];
     }
@@ -107,10 +107,11 @@ export class Updates {
   }
 
   private async appsNewer(): Promise<Row[]> {
-    let newer: Record<string, string> = {};
-    let installed: Row[] = [];
+    let newer: Record<string, string>;
+    let installed: Row[];
     try {
-      [newer, installed] = await Promise.all([this.p.appUpdates(), this.p.installed()]);
+      const [n, c] = await Promise.all([this.p.catalog.updates(), this.p.catalog.catalog()]);
+      [newer, installed] = [n, (c.installed ?? []) as Row[]];
     } catch {
       return [];
     }
