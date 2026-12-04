@@ -600,7 +600,7 @@ export interface components {
     };
     /**
      * HomeChange
-     * @description A record of the home changed (application_layer/server/sync/patch.py), named by its kind and id -- the keys on the way to it
+     * @description A record of the home changed (galaxia/platform/src/overview/patch.ts), named by its kind and id -- the keys on the way to it
      *     from the home: an agent's, its group's name and its channel -- with `set` and `unset` (some of its own fields, new
      *     or changed, and gone), `put` (the record whole) or `delete`.
      */

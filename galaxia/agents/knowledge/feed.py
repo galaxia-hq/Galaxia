@@ -1,7 +1,7 @@
 """Knowing when the home changed, the moment it does: the agent layer's own change feed. What the page's streams and the
-apps' subscriptions wait on is the platform's hub (application_layer/server/hub.py: since step 22.4c the only one with
-streams), rung by this one's changes as AgentAPI's `rings` carries them (service/handlers/rings.py's RingsHub: each
-change counted once all it does here is done).
+apps' subscriptions wait on is the platform's hub (galaxia/platform/src/overview/hub.ts: since step 22.4c the only one
+with streams), rung by this one's changes as AgentAPI's `rings` carries them (service/handlers/rings.py's RingsHub:
+each change counted once all it does here is done).
 
     Hub        every change rung (`ring`): counted (`version`: what the state follower and `rings` are at), told to
                what the agent layer keeps of it (`on_change`: the actors kept between reads of the home, home.py's

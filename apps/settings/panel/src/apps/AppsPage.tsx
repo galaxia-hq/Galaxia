@@ -1,7 +1,7 @@
-// THE APP MANAGER, Settings' Apps (DESIGN.md, "Apps: the platform"; application_layer/server/app_catalog.py): every app
-// installed -- each on in every group, there being no turning one off in a group -- with what it gives agents and costs
-// them, where it came from and its windows open; the apps that can be installed (Galaxia's index: those a new home
-// installs on its first run said installing, or failed with why and a Retry -- app_first_run.py); the folders that
+// THE APP MANAGER, Settings' Apps (DESIGN.md, "Apps: the platform"; galaxia/platform/src/installer/catalog.ts): every
+// app installed -- each on in every group, there being no turning one off in a group -- with what it gives agents and
+// costs them, where it came from and its windows open; the apps that can be installed (Galaxia's index: those a new
+// home installs on its first run said installing, or failed with why and a Retry -- app_first_run.py); the folders that
 // couldn't load. A row clicked shows its details beside the list; its ⋯ opens it, updates it (one from git) or
 // uninstalls it (not one that comes with Galaxia), each asked in a dialog first (Dialogs.tsx). Its state is the
 // store's (store.ts).

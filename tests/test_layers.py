@@ -644,8 +644,8 @@ class AgentPartsTest(unittest.TestCase):
     def test_what_left_the_agent_layer_in_22_4c_stays_out(self):
         """What the agent layer gave up in step 22.4c is read nowhere in it: the kind of work a call does (Chat's
         backend's, frontend/packages/turns/src/work.ts -- no work.py, no part's `doing`), the page's streams (the
-        platform's hub, application_layer/server/hub.py -- the agent layer's feed watches for none), and which group
-        each app instance sits in (the platform's: no module reads the app host's `app_opened` or `app_regrouped`
+        platform's hub, galaxia/platform/src/overview/hub.ts -- the agent layer's feed watches for none), and which
+        group each app instance sits in (the platform's: no module reads the app host's `app_opened` or `app_regrouped`
         records but the catalog that names them)."""
         found = set()
         for path, rel in _agent_files():

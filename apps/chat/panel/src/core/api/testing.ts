@@ -35,7 +35,7 @@ export const appListedOf = (name: string, more: Partial<api.AppListed> = {}): ap
     notify: false,
     message_actors: false,
   },
-  origin: `http://127.0.0.1:${4300 + name.length}`, // (a port of its own: application_layer/server/app_ports.py)
+  origin: `http://127.0.0.1:${4300 + name.length}`, // (a port of its own: the platform's app_ports.ts)
   folder: null,
   opens_with_agent: false,
   failed: null,

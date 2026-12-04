@@ -67,10 +67,11 @@ export const INSTANCE_ARG = "instance";
 /** How many instances of an app there are: one per gatherer, one per folder, one per git checkout, one per git
  * repository (its worktrees share it), or any number. */
 export const INSTANCES: readonly string[] = TOP.instances.enum;
-/** Who may use an app's instances (application_layer/server/access.py, checked at every call): the agents in the same
- * task as the instance ("task"), or every agent of the instance's group ("group"). A coordinator agent may use every
- * instance of the groups it is over, either way. A "task" app's instructions go in the agent's own instructions when
- * it starts able to use one (the harness's `instruction_args`); a "group" app's in its MCP server's, for every agent. */
+/** Who may use an app's instances (galaxia/platform/src/relationships/access/access.ts, checked at every call): the
+ * agents in the same task as the instance ("task"), or every agent of the instance's group ("group"). A coordinator
+ * agent may use every instance of the groups it is over, either way. A "task" app's instructions go in the agent's own
+ * instructions when it starts able to use one (the harness's `instruction_args`); a "group" app's in its MCP server's,
+ * for every agent. */
 export const ACCESS: readonly string[] = TOP.access.enum;
 /** The older key `offer`, read as `access`: "always" -> "group", "attached" -> "task". */
 export const OFFERS: Readonly<Record<string, string>> = { always: "group", attached: "task" };
@@ -81,7 +82,7 @@ export const OFFERS: Readonly<Record<string, string>> = { always: "group", attac
  * otherwise, app by app, on the Apps page (application_layer/server/app_policy.py). */
 export const ON_TASK: readonly string[] = TOP.on_task.enum;
 /** Names no app may take: the tools agents are given for the apps themselves are named <name>_<what> (`apps_list`,
- * `platform_ls`: application_layer/server/tool_gateway.py's AG_TOOLS), as an app's are <app>_<tool>. */
+ * `platform_ls`: galaxia/platform/src/tool_gateway/tool_gateway.ts's AG_TOOLS), as an app's are <app>_<tool>. */
 export const RESERVED: readonly string[] = TOP.name.not.enum;
 /** Who answers a tool's calls: the app's backend, or its open panel (the call waits for one to be open). */
 export const HANDLED_BY: readonly string[] = DEFS.tool.properties.handled_by.enum;
@@ -312,7 +313,7 @@ export function capabilitiesAsked(c: Capabilities): string[] {
 }
 
 /** One of the app's [[settings]] (protocol 1.2): what the user sets for the app on the Apps page, kept by the platform
- * per home (application_layer/server/app_settings.py) and read by the app with `settings.get()`, its backend told of a
+ * per home (galaxia/platform/src/apps/settings.ts) and read by the app with `settings.get()`, its backend told of a
  * change (`settings.on_change`). `type` one of SETTING_TYPES (a choice's `choices` its values); `default` its value
  * until the user sets one -- or, `from_config` naming a key of the home's config.toml ("platform.browser"), that key's
  * value the first time, where it has one. Its JSON is itself (Setting.to_dict). */
@@ -393,7 +394,7 @@ export interface Asked {
 
 /** `[agent]`: whether the app can be opened with an agent of its own -- a new agent attached to the new instance (not
  * the agent in focus attached); the gatherer's menus list it once, opened that way or alone as the user chose on the
- * Apps page (application_layer/server/app_settings.py: with one, until they say not) -- and the name that agent is
+ * Apps page (galaxia/platform/src/apps/settings.ts: with one, until they say not) -- and the name that agent is
  * given ({folder}: the instance's folder's name; {app}: its label). `offered` is the key; `start`, its older name, is
  * read too. */
 export interface Agent {

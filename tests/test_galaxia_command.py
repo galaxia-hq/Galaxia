@@ -1,4 +1,4 @@
-"""`galaxia`, the platform's one command (application_layer/cli): its help says what each command does, the platform's;
+"""`galaxia`, the platform's one command (galaxia/cli): its help says what each command does, the platform's;
 `galaxia home` names the homes; with no platform running, `status` says so, `stop` has none to stop and ag's commands
 are not run; and a real platform on the test's home, started by `galaxia start` (its supervisor, the agent service and
 the web server), is found by `status`, named where ag finds it (<home>/run/address.json), asked through ag's own

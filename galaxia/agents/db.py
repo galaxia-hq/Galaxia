@@ -6,7 +6,7 @@ the sessions' claims (runtime/claims.py),
 agent service's (OWNERS). I/O alone: it knows no part's rows. Besides them it holds what git did to files as knowledge
 found it (`git_read`, `git_found`): galaxia/utils/files/git_found.py's tables, made and kept by that library in the
 database knowledge hands it (since step 22.4c), not declared here. (The application keeps its own in a database of its
-own, <galaxia home>/galaxia.db: application_layer/server/store.py.)
+own, <galaxia home>/galaxia.db: galaxia/platform/src/shared/store.ts.)
 
 Each table of agent.db is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its
 indexes), the columns added to it since, and what becomes of its rows when what they name changes:

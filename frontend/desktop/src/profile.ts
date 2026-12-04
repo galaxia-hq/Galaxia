@@ -1,5 +1,5 @@
-// The app's own files, its Electron profile, in Galaxia's home: <home>/desktop/ (application_layer/server/galaxia_home.py:
-// the home's layout).
+// The app's own files, its Electron profile, in Galaxia's home: <home>/desktop/
+// (galaxia/platform/src/shared/home_folder.ts: the home's layout).
 import path from "node:path";
 
 export const PROFILE = "desktop"; // the app's own folder in Galaxia's home

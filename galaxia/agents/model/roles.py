@@ -1,6 +1,6 @@
 """An agent's role (DESIGN.md, "Step 20c", "Attachments: the platform's"): the agent layer's own -- a coordinator -- or
 none. An app's own agent (DocWriter's, Paper news's picker) is no role of the agent layer's: the platform's app host
-records whom an instance was started for (application_layer/server/own_agents.py), beside whom it may use. Standard
+records whom an instance was started for (galaxia/platform/src/apps/own_agents.ts), beside whom it may use. Standard
 library only."""
 
 from typing import Optional

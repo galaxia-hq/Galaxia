@@ -4,7 +4,8 @@ the protocol's core it is built on (@galaxia/protocol: the definition's calls, m
 replies both ways, streams, bytes, frames, errors by kind) into one plain script (build.mjs).
 
 The panel is a page on the app's own origin -- http://127.0.0.1:<its port>, a port of the app's own, kept for it in the
-home (application_layer/server/app_ports.py) -- in an iframe of the platform's page. It loads this file and connects:
+home (galaxia/platform/src/connections/http/app_ports.ts) -- in an iframe of the platform's page. It loads this file and
+connects:
 
     <script src="/_galaxia/galaxia.js"></script>
     const galaxia = await Galaxia.connect();      // bound to the instance the panel shows: galaxia.instance

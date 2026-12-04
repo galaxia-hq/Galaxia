@@ -9058,7 +9058,10 @@ installs the workspace's packages again where pnpm-lock.yaml changed (step 15 ad
   `contract.interface` galaxia/platform/protocols/, the index the installer's part, the forwarders the shared base.
 - **The update scripts**: full-restart-22.sh's SDK-changed paths name galaxia/sdk and galaxia/platform/protocols too
   (a diff beside the change); update-platform.sh and restart.sh name none of the moved paths.
-- **Left**: the comments naming the deleted Python server's and installer's modules (below, the last commit's count);
+- **Left**: the comments naming the deleted Python server's and installer's modules -- those outside
+  galaxia/platform/src with one plain successor now name it (26 files); left, 185 mentions in 173 files:
+  galaxia/platform/src's "ported from" notes (84 files), the old server's own DESIGN.md and CHAT_VIEW.md (24), and
+  modules with no single successor (api/apps.py, views/home.py, app_host.py, app_policy.py, apps/pane.py, folders/);
   the agent layer's `platform_server` (settings/agents.py) and its client's in-process and loopback modes; the app
   repositories move to `galaxia.testing` in their own time (their CI also still runs `application_layer.server.page_build`
   and the `platform` extra, gone in 15.12a).

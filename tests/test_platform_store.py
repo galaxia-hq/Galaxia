@@ -19,7 +19,7 @@ from galaxia.core import home as platform_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Where the modules that keep agent.db's tables are: the agent layer and its kit for the home, store.py's (the
-#: application keeps its own in a database of its own: application_layer/server/store.py).
+#: application keeps its own in a database of its own: galaxia/platform/src/shared/store.ts).
 PACKAGES = (os.path.join("galaxia", "agents"),)
 #: The tables agent branches kept (removed since), as a home from before has them: left as they are -- another
 #: platform on the same home may still keep them -- never read, moved, merged or discarded here.

@@ -32,7 +32,7 @@ galaxia/agents/execution/runtime/agents.py, its one owner, typed as the model's 
                      (coordination's actors.py), run with that role's instructions added to its harness's own on every run
                      (`instructions`); NULL, an actor like any other
     app, app_instance   NOT THE AGENT LAYER'S since step 20c's phase 5: the app instance an app started an agent for,
-                     as kept before the platform's app host kept it (application_layer/server/own_agents.py) -- read
+                     as kept before the platform's app host kept it (galaxia/platform/src/apps/own_agents.ts) -- read
                      once there, by the platform's one adapter; step 21's home move drops them
     (its scope, whom a coordinator agent coordinates, is the store's scopes.py's, as the application set it)
 

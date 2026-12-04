@@ -1,6 +1,6 @@
 # Actor avatars
 
-Each actor in the platform's list has one of these pictures (application_layer/server/avatars.py gives them out
+Each actor in the platform's list has one of these pictures (galaxia/platform/src/agents/avatars.ts gives them out
 and keeps who has which), with its harness's mark small at the corner. The page's build puts them beside the page
 (static/avatars/: frontend/compositor/vite.config.ts), where the platform finds them. Every SVG here is in the pool:
 `<kind>/<name>.svg`, where kind and name are lowercase letters, digits, `-` and `_`.
@@ -45,13 +45,13 @@ Under it waving, it says something to start: one of its lines in `hello.toml`, h
 every hue, `daruma-red`, under its name without the hue, `daruma`). The drawn ones have four each, one of each
 style -- playful, plain with its name, its sound and "Ready when you are.", a haiku. Each actor says one, the
 same always: the next actor given a picture says another, at random, every style coming round in turn
-(application_layer/server/avatars.py's `next_said`). The platform reads the build's copy again whenever it changes, so an
+(galaxia/platform/src/agents/avatars.ts's `next_said`). The platform reads the build's copy again whenever it changes, so an
 edited line, built again (`node build.mjs`), shows from the next update, or a reload of the page. With none, it says only that there are no messages yet.
 
 A platform running sees a new one once the page is built again. Removing one gives its actors another.
 
 `roles/` holds the pictures of actors with a role, which are never given out: every actor in the role has its role's
-picture (application_layer/server/avatars.py's `ROLES`). A gatherer's gatherer agent, the actor that coordinates the others, is the
+picture (galaxia/platform/src/agents/avatars.ts's `ROLES`). A gatherer's gatherer agent, the actor that coordinates the others, is the
 manager, `roles/manager.svg` (drawn by frontend/packages/ui/art/avatars/roles.py); what it says is under `manager` in hello.toml.
 A role's picture is drawn on a gold-edged hexagon, not a circle, so it is never taken for another actor's: its first
 shape is that badge, in a group `<g data-frame="1">`, which the platform takes away to show the character alone.

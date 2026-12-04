@@ -1,7 +1,7 @@
 // The ports the app's end-to-end tests listen on. AG_E2E_PORT given, each spec
 // has a block of its own from there -- its platforms', its test site's, and its homes' apps' panels' (app_ports.json:
-// application_layer/server/app_ports.py) -- so a run keeps to the range it was given, and a spec's ports are free of
-// the one before it's (a platform it left stopping); none given, free ones the system gives.
+// galaxia/platform/src/connections/http/app_ports.ts) -- so a run keeps to the range it was given, and a spec's ports
+// are free of the one before it's (a platform it left stopping); none given, free ones the system gives.
 import { writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
