@@ -34,8 +34,10 @@ describe("an agent's own executor (relationships/)", () => {
     const free = await ins.open("executor", "g", work); // (the user's: no one agent's)
     assert.ok(![one.id, two.id].includes(free.id), "no one agent's: another");
     // c2 put in c1's task: its executor goes with it, and each runs its own agent's machine tools
-    await places.taskChange({ gatherer: "g", do: "add", to: "c1", items: ["c2"] });
+    await places.taskChange({ gatherer: "g", do: "add", to: "c1", items: ["c2"], name: "Both" });
     assert.equal(tasked()[`app:${two.id}`], tasked().c1);
+    const named = places.tasksKept.of("g").tasks.find((t) => t.id === tasked().c1);
+    assert.equal(named?.name, "Both", "made of an agent with its executor alone: named as asked");
     const known = places.tasksKept.of("g");
     assert.deepEqual(
       rows.map((r) => heldExecutor(ins, r, known)?.id ?? null),

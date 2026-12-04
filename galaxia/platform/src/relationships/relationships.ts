@@ -318,7 +318,7 @@ export class Relationships implements Offered {
    * tasks), rename {id, to} ("": named by what is in it again). `channels` is `items`, as it was called before apps
    * were items. An app among `items` is put in the task only if that is what adding it to an actor or a task does.
    * An agent's own executor (step 25) goes with it: into the task it is put in, and out of one with it -- the two a
-   * task of their own then. */
+   * task of their own then; an agent in a task of its own executor alone is as one in none (the task named `name`). */
   async taskChange(body: Row): Promise<Row> {
     const g = textOf(body.gatherer);
     const doing = textOf(body.do);
@@ -338,7 +338,16 @@ export class Relationships implements Offered {
       if (out.length)
         throw new Mistake(`${out.join(", ")} isn't added to a task: the Apps page says what adding it does`);
       const own = (await this.ownOf(g, [to, ...named])).filter((x) => x !== to && !named.includes(x));
-      const [tid, attached] = await links.change(g, () => tasksKept.add(g, to, [...named, ...own], body.name ?? null));
+      // `to` in a task of its own executor alone (step 25: an agent and its executor) is as one in none: the task
+      // made of it and the items is called `name`
+      const was = tasksKept.taskOf(g, to);
+      const mine = await this.ownOf(g, [to]);
+      const pair = was !== null && tasksKept.members(g, was).every((x) => x === to || mine.includes(x));
+      const [tid, attached] = await links.change(g, () => {
+        const into = tasksKept.add(g, to, [...named, ...own], body.name ?? null);
+        if (pair && textOf(body.name).trim()) tasksKept.rename(g, into, textOf(body.name));
+        return into;
+      });
       got = { task: tid, attached };
     } else if (doing === "out") {
       const named = (items as unknown[]).map(asText);
