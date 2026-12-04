@@ -1,11 +1,11 @@
-// agent_api 10.4's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.5's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.4";
+export const VERSION = "10.5";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1467,13 +1467,18 @@ export interface AppShown {
  * what it was asked, its recap, when last active, whether it is the asker, a coordinator agent, the agent that started
  * it; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own
  * agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's
- * (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`).
+ * (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`); the link
+ * to it (`link`).
  */
 export interface ActorShown {
 	saved?: boolean;
 	folder?: unknown;
 	id: AgentId;
 	channel: AgentId;
+	/** the link to it, `ag://actors/<id>`, which an agent writes in a reply -- `[its name](ag://actors/<id>)` -- for the
+	 * user to open its Chat with a click
+	 */
+	link?: string;
 	name?: string | null;
 	status?: string;
 	harness?: string | null;

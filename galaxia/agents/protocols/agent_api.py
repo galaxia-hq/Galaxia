@@ -1,4 +1,4 @@
-"""agent_api 10.4's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.5's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.4"
+VERSION = "10.5"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1476,11 +1476,14 @@ class ActorShown(TypedDict):
     that started it; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill);
     an app's own agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change
     of a file's (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`,
-    `find`). (And any other key, a boolean: its older form.)"""
+    `find`); the link to it (`link`). (And any other key, a boolean: its older form.)"""
     saved: NotRequired[bool]
     folder: NotRequired[Any]
     id: AgentId
     channel: AgentId
+    link: NotRequired[str]
+    """the link to it, `ag://actors/<id>`, which an agent writes in a reply -- `[its name](ag://actors/<id>)` -- for the
+    user to open its Chat with a click"""
     name: NotRequired[Optional[str]]
     status: NotRequired[str]
     harness: NotRequired[Optional[str]]

@@ -14,7 +14,7 @@ actors.py's Coordination), whose Reacher says who reaches whom (organization/rea
     (`latest`) who(coordination, actor, path)         the actors that changed a file lately, the latest first
                                    (files.py's `writers`): those the asker reaches in full, any other by its id and
                                    group alone
-    as_shown(agent, me, saved)     an agent as `galaxia actors` shows it
+    as_shown(agent, me, saved)     an agent as `galaxia actors` shows it, with the link an agent writes to it
     reach_of(coordination, actor), find(coordination, actor, ref, ownable)
                                    what the asker can name, and the agent `ref` names for it, for the application
     latest(group, channel, cwd)    of an agent's latest turn: what it was asked, what it said, what it is doing, the
@@ -33,6 +33,7 @@ from galaxia.agents.organization import reach as reaching, scopes
 from galaxia.agents.service import messages as messaging
 from galaxia.agents.organization.reach import Reach
 from galaxia.agents.model import status as status_words
+from galaxia.agents.model.actor_guide import actor_link
 from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents import db as store
@@ -61,7 +62,7 @@ def as_shown(a: HomeAgent, me: Optional[HomeAgent] = None,
     s = a.agent
     mark: Dict[str, Any] = {} if saved is None else {"saved": reaching.kept_as(a, saved) is not None,
                                                      **dict.fromkeys(LEFT_TO_APPLICATION)}
-    return {**mark, "id": a.id, "channel": a.id, "name": a.name or (scopes.COORDINATOR_NAME if a.coordinator else None),
+    return {**mark, "id": a.id, "channel": a.id, "link": actor_link(a.id), "name": a.name or (scopes.COORDINATOR_NAME if a.coordinator else None),
             "status": a.status, "harness": a.harness or (s.harness if s is not None else None),
             "cwd": a.cwd or (s.cwd if s is not None else None),
             "asked": reaching.clip(messaging.unwrapped(a.asked, a.asked_by), reaching.ASKED_CHARS),
@@ -176,7 +177,8 @@ def who(coordination: Any, actor: str, path: str) -> Dict[str, Any]:
         if w["channel"] in by:
             out.append({**as_shown(by[w["channel"]], sc.me), "how": w["how"], "at": w["at"]})
         elif not str(w.get("gatherer") or "").startswith(reaching.ALONE):
-            out.append({"id": w["channel"], "channel": w["channel"], "group": w.get("gatherer"), "other": True,
+            out.append({"id": w["channel"], "channel": w["channel"], "link": actor_link(w["channel"]),
+                        "group": w.get("gatherer"), "other": True,
                         "how": w["how"], "at": w["at"]})
     return {"path": full, "actors": out}
 

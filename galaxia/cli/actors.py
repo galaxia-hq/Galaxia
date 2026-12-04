@@ -421,6 +421,17 @@ def _over_line(over: List[dict], node: Optional[str]) -> str:
         f"{_quoted(a.get('over'))} ({a['id']})" for a in over) + "."
 
 
+#: What a list of actors ends with: how an agent links one in a reply (the agent layer's actor_guide.py's `actor_link`;
+#: each actor's `link` in the answer, as the actors_* tools give it).
+LINK_ONE = "To name one to the user, link it: [its name](ag://actors/<its id>)."
+
+
+def _link(a: dict) -> str:
+    """How an agent links actor `a` in a reply: `[its name](ag://actors/<id>)` -- its `link` as the answer gives it."""
+    name = (a.get("name") or "").replace("[", "(").replace("]", ")") or str(a.get("id"))
+    return f"[{name}]({a.get('link') or 'ag://actors/' + str(a.get('id'))})"
+
+
 def shown(op: str, got: dict) -> str:
     if op == "list":
         node = got.get("node")
@@ -435,6 +446,7 @@ def shown(op: str, got: dict) -> str:
                 lines.append(f"    recap: {a['recap']}")
         if got.get("closed"):
             lines.append(f"({got['closed']} closed, not listed: --all lists them.)")
+        lines.append(LINK_ONE)
         return "\n".join(lines)
     if op == "coordinators":
         lines = [_over_line(got.get("over") or [], got.get("node"))]
@@ -453,6 +465,7 @@ def shown(op: str, got: dict) -> str:
         elif now.get("kind") == "thinking":
             lines.append("Doing now: thinking")
         lines.append("Files its latest turn changed: " + (", ".join(got["changed"]) if got.get("changed") else "none"))
+        lines.append(f"To name it to the user: {_link(got)}")
         return "\n".join(lines)
     if op == "who":
         if not got["actors"]:
@@ -481,7 +494,8 @@ def shown(op: str, got: dict) -> str:
                     f"message. It works with the user in {label}, in the platform, whose panel shows beside its "
                     f"conversation.")
         started = f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}) with your message" \
-            + (f', in the folder "{a["folder"]}".' if a.get("folder") else ".")
+            + (f', in the folder "{a["folder"]}".' if a.get("folder") else ".") \
+            + f" To name it to the user: {_link(a)}"
         return started + (f"\n\n{got['lead']}" if got.get("lead") else "")
     if op == "when":
         t = got["target"]

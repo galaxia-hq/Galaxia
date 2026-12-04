@@ -12,10 +12,26 @@ part (prompts.py's CONTEXT_GUIDE: what it adds to the context) and then this. Th
 coordinator agent is told it too, and its own instructions besides, on its harness's instructions at every run
 (service/guide.py's `instructions`: coordinator.md), whatever its group's policy.
 
+How an agent links another in a reply, `[its name](ag://actors/<id>)`, for the user to open its Chat with a click
+(galaxia_interface's links.py, `actor_href`: the rule here again, held to the same vectors by tests/test_interface.py):
+`actor_link`, which every actor an answer of the actors' calls names carries ready (service/listing.py's `as_shown`, its
+`link`), so an agent copies it rather than building it.
+
 What it says is what every model call reads: a change to it changes running agents' contexts (and their prompt
 caches) once. No placeholders: a policy may format its own text around it (the built-in's `{db_path}`). Standard
 library only: a part of the model, which the context side and the agent service both import.
 """
+
+import urllib.parse
+
+#: Links to actors: `ag://actors/<id>` (galaxia_interface's links.py's ACTORS).
+ACTOR_LINKS = "ag://actors/"
+
+
+def actor_link(id: str) -> str:
+    """The link to the actor `id` names (its id, or its first characters), as galaxia_interface's actor_href makes it."""
+    return ACTOR_LINKS + urllib.parse.quote(str(id), safe="")
+
 
 #: What every agent is told of the others (module doc), word for word as the built-in policy's guide has said it.
 ACTOR_GUIDE = (
@@ -28,7 +44,8 @@ ACTOR_GUIDE = (
     "(`galaxia actors --help` lists its commands), which talks to the agent service on this machine -- under Codex, "
     "with sandbox_permissions \"require_escalated\" from the first try: Codex's sandbox has no network, even to this "
     "machine. A message from another actor reaches you as a message of this conversation starting \"Message from "
-    "actor <id>\"; answer it the same way.\n\n"
+    "actor <id>\"; answer it the same way. When you name an actor to the user, link it -- `[its name](ag://actors/"
+    "<id>)`, the `link` each actor in those answers carries -- so the user opens its conversation with a click.\n\n"
     "**Subagents.** For an independent part of your task, start a subagent: actors_new with `subagent` true and, as "
     "`text`, the task, whole -- it does not see this conversation; several at once for parallel work. Then wait on "
     "them (actors_wait, which gives each one's final reply) or go on and be told as each is done (actors_when); "

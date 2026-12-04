@@ -21,6 +21,7 @@ import galaxia  # noqa: E402,F401 - this checkout's galaxia_interface first (gal
 from galaxia_interface import (capabilities, contributions, definition, errors, frames, links,  # noqa: E402
                                manifest, protocol, read_data, read_vectors, schedules)
 from galaxia_interface.errors import GalaxiaError  # noqa: E402
+from galaxia.agents.model import actor_guide  # noqa: E402
 
 try:
     import jsonschema
@@ -258,6 +259,8 @@ class WireVectorsTest(unittest.TestCase):
         for case in got["actor_href"]:
             self.assertEqual(links.actor_href(case["id"]), case["href"])
             self.assertEqual(links.actor_id(case["href"]), case["id"])
+            # the agent layer's own copy, which hands agents each actor's link (it imports no galaxia_interface)
+            self.assertEqual(actor_guide.actor_link(case["id"]), case["href"])
 
     def test_versions(self):
         for case in self.vectors["versions"]:

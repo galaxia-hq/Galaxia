@@ -10809,6 +10809,9 @@ name, group and status on hover -- the actor's name for a link whose words are o
 message names bare (outside code blocks and links) such a link too, where it names one actor (`@galaxia/ui`'s
 `actor-links.ts`, from the panel's `ui.all_actors`). A click shows the actor as a plain click on its row in the list
 does (the page's `openActorLink` -> `showItem`), whichever group it is of; one no actor here has: a note saying so.
+Agents are told to link an actor they name to the user (the actor guide), and every actor an answer of the actors'
+calls names carries its link ready (ActorShown's `link`, AgentAPI 10.5: the agent layer's actor_guide.py's
+`actor_link`); `galaxia actors list`, `show` and `new` say how to write it.
 
 **Installing** (`installer/`): an app found is installed and on in every group. Installed from a folder, a git URL or
 the name of an app of Galaxia's index: staged into `<home>/apps/.incoming/<id>`, its manifest checked, then

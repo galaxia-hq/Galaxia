@@ -1,4 +1,4 @@
-// agent_api 10.4's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.5's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1463,13 +1463,18 @@ export interface AppShown {
  * what it was asked, its recap, when last active, whether it is the asker, a coordinator agent, the agent that started
  * it; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own
  * agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's
- * (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`).
+ * (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`); the link
+ * to it (`link`).
  */
 export interface ActorShown {
   saved?: boolean;
   folder?: unknown;
   id: AgentId;
   channel: AgentId;
+  /** the link to it, `ag://actors/<id>`, which an agent writes in a reply -- `[its name](ag://actors/<id>)` -- for the
+   * user to open its Chat with a click
+   */
+  link?: string;
   name?: string | null;
   status?: string;
   harness?: string | null;

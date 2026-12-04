@@ -177,6 +177,7 @@ class InstructionsTest(unittest.TestCase):
                      "`galaxia actors new --subagent`", "unless you were asked to stay",
                      "settle their conflicts -- and go on with your own task"):
             self.assertIn(said, guide)                                          # subagents (step 26)
+        self.assertIn("When you name an actor to the user, link it -- `[its name](ag://actors/<id>)`", guide)
 
 
 #: coordination's latest turn of an actor, as it reads it (the tests' own fake stands for it)
@@ -274,6 +275,9 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual(got["gatherer"], "g")
         self.assertEqual({x["channel"]: (x["you"], x["status"], x["name"]) for x in got["actors"]},
                          {self.a: (True, status_words.IDLE, "Fix the editor"), self.b: (False, status_words.RUNNING, "Write the docs")})
+        # each with the link an agent writes to it, ready (actor_guide.py's actor_link)
+        self.assertEqual({x["channel"]: x["link"] for x in got["actors"]},
+                         {c: f"ag://actors/{c}" for c in (self.a, self.b)})
         self.status[self.b] = status_words.CLOSED
         self.assertEqual([x["channel"] for x in view_actors.listed(self.coordination, self.a)["actors"]],
                          [self.a])     # closed: left out
