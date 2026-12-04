@@ -82,7 +82,8 @@ things (`layout.new_tab`, `layout.set_draft`, `layout.set_start`: the Launcher's
 its frame host's (`apps.watch`, `apps.handle`);
 `config` -- ag's settings (`config.read`, `model`, `defaults`, `save`) and the page's look (`config.look`);
 `manage_apps` -- the app manager (`apps.catalog` ... `apps.decide`), and the machines added and removed by kind as
-the machines service does it (`machines.create`, `delete`, `jobs`, `answer`, `details`: Settings' Machines, step 25);
+the machines service does it (`machines.create`, `delete`, `jobs`, `answer`, `details`: Settings' Machines, step 25),
+and Galaxia's own update (`update.plan`, `start`, `progress`: the `galaxia update` command's, Settings' Update);
 `notifications` -- the platform's notes and
 notifications (`notify.*`; not the public `notify`, an app's own `notices.*`).
 

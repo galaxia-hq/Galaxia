@@ -116,7 +116,9 @@ def lock_file(home: str) -> str:
 
 
 def git(repo: str, *args: str, check: bool = True) -> str:
-    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    # (never a prompt for a password: a fetch with no way in fails, and says so, rather than waits)
+    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                          env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     if check and done.returncode != 0:
         raise UpdateError(f"git {' '.join(args)}: {(done.stderr or done.stdout).strip()}")
     return done.stdout.strip()
@@ -447,19 +449,20 @@ class Progress:
 
 
 def steps_of(p: Dict[str, Any], force: bool, apps: List[str]) -> List[Dict[str, Any]]:
-    """An update's steps, as its progress lists them."""
+    """An update's steps, as its progress lists them (Galaxia up to date: the apps' alone)."""
     full = bool(p.get("full"))
     out = []
-    if not force:
-        out.append(("check", "Running the tests these changes can affect"))
-    if full:
-        out.append(("stop", "Stopping everything: every agent ends"))
-    out.append(("code", f"Updating the code to {p['target']['short']}"))
-    out.append(("build", "Building the page and the platform"))
-    if full:
-        out.append(("start", "Starting Galaxia again"))
-    else:
-        out.append(("restart", "Restarting " + ", ".join(r["label"] for r in p["restarts"])))
+    if not p.get("up_to_date"):
+        if not force:
+            out.append(("check", "Running the tests these changes can affect"))
+        if full:
+            out.append(("stop", "Stopping everything: every agent ends"))
+        out.append(("code", f"Updating the code to {p['target']['short']}"))
+        out.append(("build", "Building the page and the platform"))
+        if full:
+            out.append(("start", "Starting Galaxia again"))
+        else:
+            out.append(("restart", "Restarting " + ", ".join(r["label"] for r in p["restarts"])))
     if apps:
         out.append(("apps", "Updating " + ", ".join(apps)))
     return [{"name": n, "label": label, "state": "waiting", "said": "", "at": None} for n, label in out]
@@ -559,15 +562,15 @@ def work(home: str, repo: str, to: str, log: str, force: bool, apps: List[str]) 
     try:
         known = bool(git(repo, "rev-parse", "-q", "--verify", f"{to}^{{commit}}", check=False))
         p = plan(home, repo, to=to, fetch=not known)       # (the plan shown fetched it: fetched again where it didn't)
+        ready = p.get("can") or p.get("up_to_date")
         data = {"state": "running", "said": "", "started": time.time(), "ended": None, "pid": os.getpid(),
                 "log": log, "from": p.get("live"), "to": p.get("target"), "full": bool(p.get("full")),
-                "force": force, "apps": apps, "steps": steps_of(p, force, apps) if p.get("can") else [],
-                "step": None}
+                "force": force, "apps": apps, "steps": steps_of(p, force, apps) if ready else [], "step": None}
         prog = Progress(home, data)
-        if p.get("up_to_date"):
+        if p.get("up_to_date") and not apps:
             prog.end("done", "Galaxia is up to date")
             return 0
-        if not p.get("can"):
+        if not ready:
             prog.end("failed", p.get("why_not") or "nothing to update")
             return 1
         labels = web_labels(home)
@@ -584,6 +587,29 @@ def work(home: str, repo: str, to: str, log: str, force: bool, apps: List[str]) 
 
 
 def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps: List[str]) -> int:
+    prog = run.prog
+    sha = p["target"]["commit"]
+    if not p.get("up_to_date"):
+        rc = _galaxia(run, p, labels, force)
+        if rc != 0:
+            return rc
+    if apps:
+        prog.step("apps", "running")
+        failed = [a for a in apps if run.gx("apps", "update", a, "--yes") != 0]
+        if failed:
+            prog.step("apps", "failed", "not updated: " + ", ".join(failed))
+            prog.end("failed", ("Galaxia is updated, but not every app: " if not p.get("up_to_date") else
+                                "not updated: ") + ", ".join(failed))
+            return 1
+        prog.step("apps", "done")
+    prog.end("done", f"Galaxia is updated to {sha[:8]}" if not p.get("up_to_date") else
+             f"Updated {', '.join(apps)}")
+    run.say("Done")
+    return 0
+
+
+def _galaxia(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool) -> int:
+    """Galaxia's own part of the update (module doc): 0 once it runs on the target."""
     prog = run.prog
     frm, sha = p["live"]["commit"], p["target"]["commit"]
     full = bool(p.get("full"))
@@ -636,16 +662,6 @@ def _work(run: Run, p: Dict[str, Any], labels: Dict[str, Any], force: bool, apps
             prog.end("failed", f"Galaxia's code is at {sha[:8]}, but a restart failed (its log says which)")
             return 1
         prog.step("restart", "done")
-    if apps:
-        prog.step("apps", "running")
-        failed = [a for a in apps if run.gx("apps", "update", a, "--yes") != 0]
-        if failed:
-            prog.step("apps", "failed", "not updated: " + ", ".join(failed))
-            prog.end("failed", f"Galaxia is updated to {sha[:8]}, but not every app: {', '.join(failed)}")
-            return 1
-        prog.step("apps", "done")
-    prog.end("done", f"Galaxia is updated to {sha[:8]}")
-    run.say("Done")
     return 0
 
 

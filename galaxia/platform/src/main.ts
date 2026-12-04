@@ -14,7 +14,8 @@
 // agent's pane, the public agents.* calls, starts, `config`, avatars, idle agents put away), files/ (a folder's files
 // read for an app's panel, what the actors changed of them, the edit guard), connections/mcp/ (agents' way to agents/'
 // tools for the apps), installer/ (which apps are installed, the catalog, the first run, the agents' requests to
-// install), machines/ (the machines the home reaches, each one's supervisor).
+// install), machines/ (the machines the home reaches, each one's supervisor), updates/ (Galaxia's own update, the
+// `galaxia update` command's work run as jobs).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -66,6 +67,8 @@ import { jobsOf } from "./connections/services/jobs.ts";
 import { MachinesService } from "./connections/services/machines_service.ts";
 import { PortForwards } from "./connections/forwards/forwards.ts";
 import { Machines, PART as MACHINES } from "./machines/machines.ts";
+import { PART as UPDATES, Updates } from "./updates/updates.ts";
+import { galaxiaPython } from "./shared/app_python.ts";
 import { LOCAL } from "./interfaces/machines.ts";
 import { instanceDict, Instances } from "./apps/instances.ts";
 import { Relationships } from "./relationships/relationships.ts";
@@ -155,6 +158,19 @@ export async function build(o: {
     say: o.say ?? say,
   });
   gate.answer(MACHINES, machines.answers());
+  // updates/: Galaxia's own update (Settings' Update): the `galaxia update` command's work, run as jobs; the home's
+  // agents and the installer's apps with a newer commit added to its plan
+  const updates = new Updates({
+    home: home.folder,
+    jobs,
+    python: galaxiaPython(),
+    env: process.env,
+    appUpdates: () => installer.catalog.updates(),
+    installed: async () => ((await installer.catalog.catalog()).installed ?? []) as Record<string, unknown>[],
+    agents: async () => ((await agents.call("agents", {})) ?? []) as Record<string, unknown>[],
+    now: () => clock.now(),
+  });
+  gate.answer(UPDATES, updates.answers());
   const machineAt = (name: string) => {
     const why = machines.unreachable(name);
     const there = machines.list().find((x) => x.name === name)?.there;

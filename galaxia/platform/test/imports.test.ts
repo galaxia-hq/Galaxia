@@ -27,6 +27,7 @@ export const PARTS = [
   "connections/forwards",
   "installer",
   "machines",
+  "updates",
 ];
 const SHARED = ["interfaces", "shared", "testing"];
 /** Node's modules that reach the network (connections/' alone), and those that start a process (none's) */

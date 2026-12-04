@@ -820,6 +820,34 @@ class SystemTree(parts.Part):
         return self._call("tree.hide", {"node": node, "choice": choice})
 
 
+class SystemUpdate(parts.Part):
+    _part = "update"
+
+    def plan(self, tests: Optional[bool] = None) -> Dict[str, Any]:
+        """what updating Galaxia would do (`galaxia update --plan`, its repository fetched first): {can, why_not,
+        up_to_date, live, target ({commit, short, subject, date}), changes [{commit, short, subject}], more,
+        files, restarts [{name, label, closes, why}] (the platform's last), full {why, closes} or null (the
+        supervisor's code: every agent ends), backends [{name, label}] (code changed, left running), install
+        {python, packages}, check (`tests`: the go-live check's {tests, of, suites, minutes, everything}, null
+        where it can't tell), running (an update under way: its progress)} -- and, of the home, `agents` [{agent,
+        name, group, status}] (each open agent: those a full restart ends; those running, whose reply a hook
+        server's restart may cut) and `apps` [{name, label, commit, open}] (each app from git with a newer commit,
+        and how many of its windows are open) (capability `manage_apps`)"""
+        return self._call("update.plan", {"tests": tests})
+
+    def start(self, to: str, force: Optional[bool] = None, apps: Optional[List[Any]] = None) -> Dict[str, Any]:
+        """Galaxia updated to commit `to` (as update.plan named it), on its own (`galaxia update --start`, which
+        outlives the restarts it makes): the go-live check first unless `force`, then the update, then the `apps`
+        named updated -> {started, log} or {started: false, why} (capability `manage_apps`)"""
+        return self._call("update.start", {"to": to, "force": force, "apps": apps})
+
+    def progress(self) -> Dict[str, Any]:
+        """the last update's progress (<home>/run/update.json), null where none ran: {state (running, done, failed),
+        said, started, ended, log, from, to, full, force, apps, steps [{name, label, state (waiting, running,
+        done, failed, skipped), said, at}], step} (capability `manage_apps`)"""
+        return self._call("update.progress", {})
+
+
 class System:
     """The system tier's calls of one instance (`at`), part by part."""
 
@@ -833,6 +861,7 @@ class System:
     machines: SystemMachines
     notify: SystemNotify
     tree: SystemTree
+    update: SystemUpdate
 
     def __init__(self, session: Any, instance: Any) -> None:
         self.agents = SystemAgents(session, instance)
@@ -845,6 +874,7 @@ class System:
         self.machines = SystemMachines(session, instance)
         self.notify = SystemNotify(session, instance)
         self.tree = SystemTree(session, instance)
+        self.update = SystemUpdate(session, instance)
 
 
 def at(here: Any) -> System:

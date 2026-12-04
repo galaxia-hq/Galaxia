@@ -655,6 +655,12 @@
     "ui.theme": [
      "not_found",
      "ui.theme: the page's (postMessage)"
+    ],
+    "update.plan": "answers",
+    "update.progress": "answers",
+    "update.start": [
+     "invalid",
+     "update.start: to is required"
     ]
    }
   ],

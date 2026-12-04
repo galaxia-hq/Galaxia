@@ -4536,7 +4536,10 @@
      "ui.pane",
      "ui.set_opened",
      "ui.set_view",
-     "ui.theme"
+     "ui.theme",
+     "update.plan",
+     "update.progress",
+     "update.start"
     ],
     "conn": "<conn>"
    }

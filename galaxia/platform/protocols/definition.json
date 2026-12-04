@@ -1720,6 +1720,30 @@
       "stream": false,
       "doc": "(step 25) what is known of each machine listed, and of each added by kind and listed no more: {name, listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home, added, container: {name, host, image}, copied: {from, to, how, files, bytes}}"
     },
+    "update.plan": {
+      "where": "both",
+      "params": {"tests?": "boolean"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "what updating Galaxia would do (`galaxia update --plan`, its repository fetched first): {can, why_not, up_to_date, live, target ({commit, short, subject, date}), changes [{commit, short, subject}], more, files, restarts [{name, label, closes, why}] (the platform's last), full {why, closes} or null (the supervisor's code: every agent ends), backends [{name, label}] (code changed, left running), install {python, packages}, check (`tests`: the go-live check's {tests, of, suites, minutes, everything}, null where it can't tell), running (an update under way: its progress)} -- and, of the home, `agents` [{agent, name, group, status}] (each open agent: those a full restart ends; those running, whose reply a hook server's restart may cut) and `apps` [{name, label, commit, open}] (each app from git with a newer commit, and how many of its windows are open)"
+    },
+    "update.start": {
+      "where": "both",
+      "params": {"to": "string", "force?": "boolean", "apps?": "array"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "Galaxia updated to commit `to` (as update.plan named it), on its own (`galaxia update --start`, which outlives the restarts it makes): the go-live check first unless `force`, then the update, then the `apps` named updated -> {started, log} or {started: false, why}"
+    },
+    "update.progress": {
+      "where": "both",
+      "params": {},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "the last update's progress (<home>/run/update.json), null where none ran: {state (running, done, failed), said, started, ended, log, from, to, full, force, apps, steps [{name, label, state (waiting, running, done, failed, skipped), said, at}], step}"
+    },
     "notify.say": {
       "where": "panel",
       "params": {"text": "string"},

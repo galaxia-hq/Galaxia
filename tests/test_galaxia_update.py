@@ -184,6 +184,10 @@ class ProgressTest(unittest.TestCase):
         p = {"target": {"short": "x"}, "full": {"why": "s"}, "restarts": []}
         self.assertEqual([s["name"] for s in update.steps_of(p, True, [])], ["stop", "code", "build", "start"])
 
+    def test_galaxia_up_to_date_its_apps_alone(self):
+        p = {"target": {"short": "x"}, "up_to_date": True, "full": None, "restarts": []}
+        self.assertEqual([s["name"] for s in update.steps_of(p, False, ["notes"])], ["apps"])
+
 
 class WorkTest(unittest.TestCase):
     """An update run (`--work`, as `--start` runs it) whose build fails: the checkout put back where it was, built

@@ -557,6 +557,16 @@ export interface SystemTree {
   hide(node: string, choice: string): Promise<JSONObject>;
 }
 
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `update.*`. */
+export interface SystemUpdate {
+  /** what updating Galaxia would do (`galaxia update --plan`, its repository fetched first): {can, why_not, up_to_date, live, target ({commit, short, subject, date}), changes [{commit, short, subject}], more, files, restarts [{name, label, closes, why}] (the platform's last), full {why, closes} or null (the supervisor's code: every agent ends), backends [{name, label}] (code changed, left running), install {python, packages}, check (`tests`: the go-live check's {tests, of, suites, minutes, everything}, null where it can't tell), running (an update under way: its progress)} -- and, of the home, `agents` [{agent, name, group, status}] (each open agent: those a full restart ends; those running, whose reply a hook server's restart may cut) and `apps` [{name, label, commit, open}] (each app from git with a newer commit, and how many of its windows are open) (capability `manage_apps`) */
+  plan(options?: { tests?: boolean }): Promise<JSONObject>;
+  /** Galaxia updated to commit `to` (as update.plan named it), on its own (`galaxia update --start`, which outlives the restarts it makes): the go-live check first unless `force`, then the update, then the `apps` named updated -> {started, log} or {started: false, why} (capability `manage_apps`) */
+  start(to: string, options?: { force?: boolean; apps?: unknown[] }): Promise<JSONObject>;
+  /** the last update's progress (<home>/run/update.json), null where none ran: {state (running, done, failed), said, started, ended, log, from, to, full, force, apps, steps [{name, label, state (waiting, running, done, failed, skipped), said, at}], step} (capability `manage_apps`) */
+  progress(): Promise<JSONObject>;
+}
+
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone, part by part. */
 export interface SystemCalls {
   readonly agents: SystemAgents;
@@ -569,4 +579,5 @@ export interface SystemCalls {
   readonly machines: SystemMachines;
   readonly notify: SystemNotify;
   readonly tree: SystemTree;
+  readonly update: SystemUpdate;
 }

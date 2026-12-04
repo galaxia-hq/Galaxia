@@ -59,7 +59,7 @@ paths = ["*.md", "**/*.md", "LICENSE"]
 platform-core = ["platform.http", "platform.dispatch", "platform.services", "platform.overview", "platform.shared", "platform.main"]
 platform-all = [
   "@platform-core", "platform.apps", "platform.relationships", "platform.agents", "platform.files",
-  "platform.mcp", "platform.installer", "platform.machines", "platform.forwards",
+  "platform.mcp", "platform.installer", "platform.machines", "platform.forwards", "platform.updates",
 ]
 # the page as every browser test loads it: the compositor, the Sidebar (the list), the platform's frame
 page = ["compositor", "app.sidebar", "@platform-core"]
@@ -331,6 +331,11 @@ paths = ["galaxia/platform/src/installer/", "galaxia/platform/index.toml"]
 [parts."platform.machines"]
 # the machines as the platform sees them (step 23): reachability, machines.*, a machine's supervisor and its ports
 paths = ["galaxia/platform/src/machines/"]
+
+[parts."platform.updates"]
+# Galaxia's own update (Settings' Update): update.*, the `galaxia update` command's work run as jobs
+paths = ["galaxia/platform/src/updates/"]
+deps = ["cli"]
 
 [parts."platform.forwards"]
 # a port of another machine listened for on the home, each connection a supervisor `connect` there (machines.port's)
