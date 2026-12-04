@@ -23,6 +23,7 @@
 //
 // An app installed or uninstalled is found again at once (`refind`): those that follow the apps told (its backend
 // stopped, its port listened on), the page told (the list read again).
+import { placeOn, sdkFolders } from "./on_machine.ts";
 import type { Manifest } from "@galaxia/protocol";
 import { truthy } from "../shared/arguments.ts";
 import { AppError, type Answer } from "../protocols/dispatch.ts";
@@ -76,6 +77,8 @@ export class Installer implements Installed {
   readonly catalog: Catalog;
   readonly asked: Requests;
   private agents: AgentCalls;
+  private parts: CatalogParts;
+  private sdk: string | null;
 
   constructor(o: {
     home: string;
@@ -90,6 +93,8 @@ export class Installer implements Installed {
     const env = o.env ?? process.env;
     const list = () => o.changes.ring(null, "list"); // the page's list read again
     this.agents = o.agents;
+    this.parts = o.parts;
+    this.sdk = o.built.sdk ?? null;
     this.finding = new Finding(o.home, o.built.shipped, env);
     this.finding.follow(list);
     this.installing = new Installing({
@@ -212,6 +217,14 @@ export class Installer implements Installed {
       }),
       "apps.uninstall": installing((a) => this.catalog.uninstall(String(a.name), truthy(a.data))),
       "apps.decide": (_c, a) => this.asked.settle(String(a.id), truthy(a.approve)),
+      "apps.place": installing(async (a) => {
+        const name = String(a.app);
+        const m = this.finding.found().apps.get(name);
+        if (!m || !m.folder) throw new AppError(`${name}: no such app installed`, 404);
+        const at = this.parts.machine?.(String(a.machine)) ?? { why: "this platform reaches no machines" };
+        if ("why" in at) throw new AppError(at.why, 503, "gone");
+        return placeOn({ app: name, folder: m.folder, sdk: sdkFolders(this.sdk), machine: String(a.machine), ...at });
+      }),
     };
   }
 

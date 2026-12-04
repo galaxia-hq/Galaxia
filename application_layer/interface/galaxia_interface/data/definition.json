@@ -1512,12 +1512,12 @@
         "folder?": "string",
         "args?": "object",
         "channel?": "string",
-        "reuse?": "boolean"
+        "reuse?": "boolean", "machine?": "string"
       },
       "returns": "object",
       "capability": "organize",
       "stream": false,
-      "doc": "app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` \"\", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too"
+      "doc": "app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` \"\", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the app placed there (apps.place) -- none: the home's"
     },
     "apps.start": {
       "where": "both",
@@ -1733,6 +1733,14 @@
       "capability": "manage_apps",
       "stream": false,
       "doc": "the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its data kept unless `data` -> {name, how}"
+    },
+    "apps.place": {
+      "where": "both",
+      "params": {"app": "string", "machine": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 23) app `app` placed on machine `machine` (one machines.list names): its folder copied to <its Galaxia folder there>/apps/<app>, Galaxia's SDK beside it (.galaxia/sdk), what was there before replaced -- so an instance opened there (apps.open's `machine`) runs its backend there, on that machine's Python 3 -> {app, machine, folder}"
     },
     "apps.choose": {
       "where": "both",

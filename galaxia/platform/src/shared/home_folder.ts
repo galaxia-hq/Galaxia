@@ -83,6 +83,27 @@ export class Home {
   get logSocket(): string {
     return socketPath(this.folder, "log.sock");
   }
+  /** The machines service's socket (galaxia/core/home.py's `machines_socket`). */
+  get machinesSocket(): string {
+    return socketPath(this.folder, "machines.sock");
+  }
+  /** Machine `name`'s supervisor, as the home reaches it through its link: run/machines/<name>/supervisor.sock, or a
+   * file in the temporary folder where that is too long for a socket (galaxia/core/home.py's `machine_socket`). */
+  machineSocket(name: string): string {
+    const sock = path.join(this.folder, "run", "machines", name, "supervisor.sock");
+    let real: string;
+    try {
+      real = fs.realpathSync(this.folder);
+    } catch {
+      real = path.resolve(this.folder);
+    }
+    if (Buffer.byteLength(path.join(real, "run", "machines", name, "supervisor.sock")) >= SOCKET_MAX) {
+      const key = createHash("sha256").update(Buffer.concat([Buffer.from(real), Buffer.from([0]), Buffer.from(name)]));
+      return path.join(os.tmpdir(), `galaxia-${key.digest("hex").slice(0, 16)}-machine.sock`);
+    }
+    if (Buffer.byteLength(sock) >= SOCKET_MAX) return path.join(real, "run", "machines", name, "supervisor.sock");
+    return sock;
+  }
 
   /** `url` kept as where this platform listens (the address file), with this process, the address it was asked to
    * listen on (`host`: url names 127.0.0.1 for 0.0.0.0) and its working directory (where new actors start), for

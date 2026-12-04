@@ -25,9 +25,11 @@ export interface Instance {
   title: string;
   data: Record<string, unknown>;
   name: string;
+  /** (step 23) the machine it runs on -- where its backend runs: none, the home's own (`local`) */
+  machine?: string;
 }
 
-/** An instance as its JSON says it (Instance.to_dict). */
+/** An instance as its JSON says it (Instance.to_dict): its machine only where it is not the home (step 23). */
 export function instanceDict(i: Instance): Record<string, unknown> {
   return {
     id: i.id,
@@ -37,6 +39,7 @@ export function instanceDict(i: Instance): Record<string, unknown> {
     title: i.title,
     data: i.data,
     name: i.name,
+    ...(i.machine && i.machine !== "local" ? { machine: i.machine } : {}),
   };
 }
 
@@ -52,6 +55,7 @@ export function instanceOf(d: Record<string, unknown>): Instance {
     title: typeof d.title === "string" ? d.title : "",
     data: d.data && typeof d.data === "object" && !Array.isArray(d.data) ? { ...(d.data as object) } : {},
     name: typeof d.name === "string" ? d.name : "",
+    ...(typeof d.machine === "string" && d.machine && d.machine !== "local" ? { machine: d.machine } : {}),
   };
 }
 
@@ -216,7 +220,10 @@ export interface AppInstances extends InstancesSeen {
     folder?: string | null,
     args?: Record<string, unknown>,
     by?: string,
+    machine?: string | null,
   ): Promise<Instance>;
+  /** (step 23) the instance run on machine `machine` from now on (`app_machine`) */
+  toMachine(group: string, id: string, machine: string, by?: string): Promise<Instance>;
   adopt(name: string, group: string, id: string, folder: string | null, channel: string): Promise<Instance>;
   rename(group: string, id: string, name: unknown, by?: string): Promise<Instance>;
   sleep(group: string, id: string): Promise<void>;

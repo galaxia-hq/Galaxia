@@ -110,8 +110,9 @@ PLATFORM_RECORDS: Tuple[str, ...] = (FOLDER, FILED)
 APP_OPENED, APP_CLOSED, APP_ATTACHED, APP_DETACHED = "app_opened", "app_closed", "app_attached", "app_detached"
 APP_CALL, APP_NOTIFIED, APP_NOTICE_SETTLED = "app_call", "app_notified", "app_notice_settled"
 APP_NAMED, APP_REGROUPED, APP_ACCESS = "app_named", "app_regrouped", "app_access"
+APP_MACHINE = "app_machine"          # (step 23) an instance run on another machine from then on
 APP_RECORDS: Tuple[str, ...] = (APP_OPENED, APP_CLOSED, APP_ATTACHED, APP_DETACHED, APP_CALL, APP_NOTIFIED,
-                                APP_NOTICE_SETTLED, APP_NAMED, APP_REGROUPED, APP_ACCESS)
+                                APP_NOTICE_SETTLED, APP_NAMED, APP_REGROUPED, APP_ACCESS, APP_MACHINE)
 
 #: Every type the agent layer reads for what it says, never as the conversation: the hooks', the harness's record's,
 #: the runtime's, coordination's and the platform's (in this order, as the store's SQL names them).

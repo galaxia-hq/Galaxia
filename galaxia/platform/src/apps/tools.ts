@@ -17,7 +17,7 @@ export const TOOL_WAIT = 120; // and for the panel's answer
 /** What a tool call needs of the host. */
 export interface ToolHost {
   need(name: string): { manifest: Manifest };
-  backend(name: string): Promise<Backend>;
+  backend(name: string, on?: Instance | null): Promise<Backend>;
   mayUse(instance: Instance, caller: Caller): Promise<boolean>;
   record(instance: Instance, kind: string, payload: Record<string, unknown>, channel?: string | null): void;
 }
@@ -56,7 +56,7 @@ export class Tools {
       got =
         t.handled_by === "panel"
           ? await this.askPanel(m.label, instance, tool, { ...args }, caller, pageWait ?? this.pageWait)
-          : await (await this.host.backend(name)).call(instance, tool, { ...args }, caller);
+          : await (await this.host.backend(name, instance)).call(instance, tool, { ...args }, caller);
     } catch (err) {
       if (err instanceof AppError) got = toolError(err.message);
       else got = toolError(`${tool} failed: ${(err as Error)?.name ?? "Error"}: ${(err as Error)?.message ?? err}`);

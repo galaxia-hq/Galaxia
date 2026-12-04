@@ -1,0 +1,216 @@
+// machines/ (step 23) on a fake machines service, and a real supervisor (galaxia/core/supervisor/supervisor.py, run here
+// on a home of its own) standing in for another machine's: the machines listed, each reachable or not as `watch` says;
+// machines.list, add, remove; a port of a machine reached from the home through a forward; an app's backend refused
+// on a machine that can't be reached, saying so; an app placed on a machine (installer/on_machine.ts); an instance's
+// machine in its JSON.
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import type { Manifest } from "@galaxia/protocol";
+import { instanceDict, instanceOf } from "../src/apps/instance_keys.ts";
+import { backendOf, Hosted, type Starts } from "../src/apps/hosted.ts";
+import { Supervisor, type SupervisorAt } from "../src/connections/services/supervisor.ts";
+import { placeOn } from "../src/installer/on_machine.ts";
+import { Machines } from "../src/machines/machines.ts";
+import type { CallContext } from "../src/protocols/dispatch.ts";
+import { appFolderOn, LOCAL } from "../src/protocols/machines.ts";
+import type { Feed, MachinesCalls } from "../src/protocols/services.ts";
+
+const ROOT = path.resolve(import.meta.dirname, "../../..");
+const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
+
+/** A machines service: `vm` listed, its states as the test pushes them. */
+function service() {
+  const listed = [{ name: "vm", reach: ["ssh", "vm", "python3"], home: "~/.galaxia-node" }];
+  const pushed: Record<string, unknown>[] = [];
+  let wake: (() => void) | null = null;
+  const calls: string[] = [];
+  const s: MachinesCalls = {
+    call: async (op, args = {}) => {
+      calls.push(`${op} ${JSON.stringify(args)}`);
+      if (op === "list") return listed;
+      if (op === "add") {
+        listed.push({ name: String(args.name), reach: args.reach as string[], home: "~/.galaxia-node" });
+        return listed[listed.length - 1];
+      }
+      if (op === "remove")
+        return (
+          listed.splice(
+            listed.findIndex((m) => m.name === args.name),
+            1,
+          ).length > 0
+        );
+      throw new Error(op);
+    },
+    feed: async () => {
+      let over = false;
+      const feed: Feed = {
+        cancel: () => {
+          over = true;
+          wake?.();
+        },
+        async *[Symbol.asyncIterator]() {
+          while (!over) {
+            if (pushed.length) yield pushed.shift();
+            else await new Promise<void>((ok) => (wake = ok));
+          }
+        },
+      };
+      return feed;
+    },
+  };
+  const push = (state: Record<string, unknown>) => {
+    pushed.push(state);
+    wake?.();
+  };
+  return { s, push, calls };
+}
+
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+};
+
+let home = "";
+let sup: ChildProcess | null = null;
+let at: SupervisorAt = { socket: "", token: "" };
+
+before(async () => {
+  home = fs.mkdtempSync(path.join(TMP, "gx-machines-"));
+  const script = path.join(ROOT, "galaxia/core/supervisor/supervisor.py");
+  sup = spawn(process.env.GALAXIA_TEST_PYTHON || "python3", ["-I", "-S", script, "--home", home, "--watch-stdin"], {
+    stdio: ["pipe", "ignore", "inherit"],
+  });
+  const pidFile = path.join(home, "run", "supervisor.pid");
+  for (let i = 0; i < 200 && !fs.existsSync(pidFile); i++) await new Promise((ok) => setTimeout(ok, 50));
+  const said = JSON.parse(fs.readFileSync(pidFile, "utf8")) as { socket: string };
+  at = { socket: said.socket, token: fs.readFileSync(path.join(home, "run", "supervisor.token"), "utf8").trim() };
+});
+after(() => {
+  sup?.stdin?.end();
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+describe("machines/: the machines as the platform sees them", () => {
+  it("lists the home and each machine, reachable or not as the service says, and answers machines.*", async () => {
+    const { s, push, calls } = service();
+    const changed: string[] = [];
+    const m = new Machines({
+      service: s,
+      home: null,
+      supervisorAt: () => new Supervisor(at),
+      folder: "/h",
+      machineOf: () => LOCAL,
+      changed: (name) => changed.push(name),
+      say: () => undefined,
+    });
+    m.start();
+    await until(() => calls.includes("list {}"));
+    assert.deepEqual(
+      m.list().map((x) => [x.name, x.state]),
+      [
+        [LOCAL, "reachable"],
+        ["vm", "connecting"],
+      ],
+    );
+    assert.match(String(m.unreachable("vm")), /machine vm is unreachable/);
+    assert.equal(m.unreachable(LOCAL), null);
+    push({ name: "vm", state: "reachable", since: 1, there: home });
+    await until(() => changed.includes("vm"));
+    assert.equal(m.unreachable("vm"), null);
+    assert.equal(m.list()[1].there, home);
+    assert.match(String(m.unreachable("nope")), /not one this home reaches/);
+    const answers = m.answers();
+    const c = {} as CallContext;
+    await answers["machines.add"](c, { name: "box", reach: ["ssh", "box", "python3"] });
+    assert.deepEqual(
+      ((await answers["machines.list"](c, {})) as { name: string }[]).map((x) => x.name),
+      [LOCAL, "box", "vm"],
+    );
+    await answers["machines.remove"](c, { name: "box" });
+    assert.ok(calls.includes('remove {"name":"box"}'));
+    assert.deepEqual(await m.port(LOCAL, 8000), { machine: LOCAL, port: 8000, address: "127.0.0.1:8000" });
+    m.close();
+  });
+
+  it("reaches a port of a machine through a forward: each connection a `connect` there", async () => {
+    const { s, push } = service();
+    const m = new Machines({
+      service: s,
+      home: null,
+      supervisorAt: () => new Supervisor(at),
+      folder: "/h",
+      machineOf: () => LOCAL,
+      changed: () => undefined,
+      say: () => undefined,
+    });
+    m.start();
+    push({ name: "vm", state: "reachable", since: 1, there: home });
+    await until(() => m.unreachable("vm") === null);
+    const echo = net.createServer((sock) => sock.pipe(sock));
+    await new Promise<void>((ok) => echo.listen(0, "127.0.0.1", () => ok()));
+    const port = (echo.address() as net.AddressInfo).port;
+    const got = await m.port("vm", port);
+    assert.notEqual(got.address, `127.0.0.1:${port}`); // (a forward of its own)
+    const [host, p] = got.address.split(":");
+    const said = await new Promise<string>((ok) => {
+      const c = net.createConnection(Number(p), host, () => c.write("hello"));
+      c.on("data", (d) => {
+        ok(d.toString());
+        c.destroy();
+      });
+    });
+    assert.equal(said, "hello");
+    assert.equal((await m.port("vm", port)).address, got.address); // (kept)
+    m.close();
+    echo.close();
+  });
+});
+
+describe("an app on another machine", () => {
+  it("is refused while its machine can't be reached, saying so", async () => {
+    const h = new Hosted({ name: "notes", label: "Notes", backend: { command: ["python"] } } as unknown as Manifest);
+    const starts = {
+      machines: {
+        list: () => [],
+        unreachable: (n: string) => `machine ${n} is unreachable since then: its link ended`,
+        supervisor: () => null,
+        onChange: () => undefined,
+      },
+    } as unknown as Starts;
+    await assert.rejects(backendOf(h, starts, { machine: "vm" }), /Notes: machine vm is unreachable since then/);
+  });
+
+  it("is placed there: its folder copied whole, the SDK beside it", { timeout: 60_000 }, async () => {
+    const app = path.join(home, "src-app");
+    fs.mkdirSync(path.join(app, "pkg"), { recursive: true });
+    fs.mkdirSync(path.join(app, ".venv"), { recursive: true });
+    fs.writeFileSync(path.join(app, "app.toml"), 'name = "probe"\n');
+    fs.writeFileSync(path.join(app, "pkg", "x.py"), "print(1)\n");
+    const sdk = path.join(home, "src-sdk", "galaxia_app");
+    fs.mkdirSync(sdk, { recursive: true });
+    fs.writeFileSync(path.join(sdk, "__init__.py"), "");
+    const there = path.join(home, "there");
+    const client = new Supervisor(at);
+    const got = await placeOn({ app: "probe", folder: app, sdk: [sdk], machine: "vm", there, sup: client });
+    assert.equal(got.folder, appFolderOn(there, "probe"));
+    assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(1)\n");
+    assert.ok(!fs.existsSync(path.join(got.folder, ".venv"))); // (its environment stays here)
+    assert.ok(fs.existsSync(path.join(got.folder, ".galaxia", "sdk", "galaxia_app", "__init__.py")));
+    fs.writeFileSync(path.join(app, "pkg", "x.py"), "print(2)\n");
+    await placeOn({ app: "probe", folder: app, sdk: [sdk], machine: "vm", there, sup: client }); // (again: replaced)
+    assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(2)\n");
+    client.close();
+  });
+
+  it("says its machine in its JSON, the home's said by none", () => {
+    const i = { id: "0123456789abcdef", app: "a", gatherer: "g", folder: null, title: "", data: {}, name: "" };
+    assert.equal("machine" in instanceDict(i), false);
+    assert.equal(instanceDict({ ...i, machine: "vm" }).machine, "vm");
+    assert.equal(instanceOf({ ...i, machine: "vm" }).machine, "vm");
+    assert.equal("machine" in instanceOf({ ...i, machine: LOCAL }), false);
+  });
+});

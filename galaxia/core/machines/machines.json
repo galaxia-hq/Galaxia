@@ -74,5 +74,8 @@
    "ordered": false
   }
  },
- "generated": {"python": "machines_client.py"}
+ "generated": {
+  "python": "machines_client.py",
+  "typescript": [{"file": "../../platform/src/connections/services/machines_service_client.gen.ts"}]
+ }
 }

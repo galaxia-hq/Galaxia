@@ -49,6 +49,7 @@ export const HOST_RECORDS = [
   "app_named",
   "app_regrouped",
   "app_access",
+  "app_machine",
 ] as const;
 /** The arguments the way a call came adds, not the call's own: the instance it is bound to. */
 export const CARRIED = ["instance"] as const;

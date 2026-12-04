@@ -1,0 +1,40 @@
+// What machines/ offers the other parts (DESIGN.md, step 23, 6: the machines as the platform sees them): each machine
+// -- the home itself, `local`, and those the machines service lists -- reachable or not, and its supervisor, as apps/
+// starts an app's backend there and reaches it.
+import type { SupervisorCalls } from "./services.ts";
+
+/** The home's own machine: never listed by the machines service, always reachable. */
+export const LOCAL = "local";
+/** Where Galaxia's SDK is beside an app placed on another machine: on its Python's path there. */
+export const SDK_THERE = ".galaxia/sdk";
+
+/** An app's folder on a machine whose Galaxia folder there is `there` (the installer's `apps.place` puts it there; an
+ * instance there runs its backend in it): <there>/apps/<app>. */
+export function appFolderOn(there: string, app: string): string {
+  return `${there.replace(/\/+$/, "")}/apps/${app}`;
+}
+
+/** A machine as machines.list says it: its name, the command that reaches it and its Galaxia folder there (the home's:
+ * none, and the home's folder), and how it is reached now -- "reachable", "connecting" or "unreachable" (`since`
+ * when, `why`). */
+export interface MachineSeen {
+  name: string;
+  reach: string[];
+  home: string;
+  state: string;
+  since: number | null;
+  why: string | null;
+  /** its Galaxia folder's real path there, as its link last said (the home's: its folder; null: not reached yet) */
+  there: string | null;
+}
+
+export interface MachinesOffered {
+  /** every machine: the home first, then those listed, by name, as last told */
+  list(): MachineSeen[];
+  /** why machine `name` can't be reached now (in words for a refusal), or null: it can */
+  unreachable(name: string): string | null;
+  /** machine `name`'s supervisor, the platform its client there (null: not one listed) */
+  supervisor(name: string): SupervisorCalls | null;
+  /** told each time a machine's state changes (its name) */
+  onChange(fn: (name: string) => void): void;
+}

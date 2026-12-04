@@ -1,0 +1,134 @@
+// An app as the host holds it (apps.ts's): its manifest, and its backends once started -- the home's, and (step 23)
+// one on each other machine an instance of it runs on -- each started the first time it is needed: a process of the
+// supervisor the platform runs under, else spawned here (backends/supervised.ts's `backendProcess`); on another
+// machine, that machine's supervisor's (backends/on_machine.ts), refused while it is unreachable, saying so.
+import path from "node:path";
+import type { Manifest } from "@galaxia/protocol";
+import type { HostedApp, Instance } from "../protocols/apps.ts";
+import { AppError } from "../protocols/dispatch.ts";
+import { LOCAL, type MachinesOffered } from "../protocols/machines.ts";
+import type { SupervisorCalls } from "../protocols/services.ts";
+import { Backend, type Served } from "./backends/backend.ts";
+import type { Serve } from "./backends/connection.ts";
+import { machineBackend } from "./backends/on_machine.ts";
+import { environment } from "./backends/process.ts";
+import { backendProcess } from "./backends/supervised.ts";
+
+/** An app the host found: its manifest, and its backends once started. */
+export class Hosted implements HostedApp {
+  readonly manifest: Manifest;
+  app: Backend | null = null;
+  starting: Promise<Backend> | null = null;
+  failed: string | null = null;
+  /** (step 23) its backends on other machines, by machine */
+  readonly on = new Map<string, Backend>();
+
+  constructor(manifest: Manifest) {
+    this.manifest = manifest;
+  }
+
+  /** each backend of its running: the home's, and those on other machines */
+  backends(): Backend[] {
+    return [...(this.app ? [this.app] : []), ...this.on.values()];
+  }
+}
+
+/** What starting an app's backend needs of the host. */
+export interface Starts {
+  /** what the app's backend asks, served */
+  serve(name: string): Serve;
+  /** the calls the platform serves the app's backend */
+  calls(name: string): string[];
+  /** a file its answer names, checked */
+  served(name: string): Served;
+  appsFolder: string;
+  sdk: string | null;
+  supervisor: SupervisorCalls | null;
+  machines: MachinesOffered | null;
+}
+
+/** App `h`'s backend, started the first time it is needed -- for instance `on`, the one on the machine it runs on.
+ * AppError: none, or it failed to start; another machine's unreachable now ("gone", saying so). */
+export function backendOf(h: Hosted, s: Starts, on: Pick<Instance, "machine"> | null = null): Promise<Backend> {
+  if (on?.machine && on.machine !== LOCAL) return backendOn(h, s, on.machine);
+  const m = h.manifest;
+  const name = m.name;
+  if (h.app) return Promise.resolve(h.app);
+  if (h.failed) return Promise.reject(new AppError(`${name}'s backend failed to start: ${h.failed}`, 502));
+  if (h.starting) return h.starting;
+  if (!m.backend.command.length) {
+    if (!m.backend.python) return Promise.reject(new AppError(`${name}: has no backend`, 404));
+    h.failed =
+      `its backend is in the platform's own process ([backend] python = ${JSON.stringify(m.backend.python)}), ` +
+      "which this platform no longer runs: give it a process of its own ([backend] command)";
+    return Promise.reject(new AppError(`${name}'s backend failed to start: ${h.failed}`, 502));
+  }
+  const proc = backendProcess(
+    {
+      name,
+      folder: m.folder as string,
+      command: m.backend.command,
+      serve: s.serve(name),
+      calls: s.calls(name),
+      env: environment(name, m.folder as string, s.sdk),
+      log: path.join(s.appsFolder, name, "log"),
+      client: !!m.capabilities.processes,
+    },
+    s.supervisor,
+  );
+  proc.label = m.label;
+  const b = new Backend(name, proc, s.served(name));
+  h.starting = b.start().then(
+    () => {
+      h.starting = null;
+      h.app = b;
+      return b;
+    },
+    (err) => {
+      h.starting = null;
+      void b.stop(); // (its process stopped: started afresh on the next need)
+      throw err;
+    },
+  );
+  return h.starting;
+}
+
+/** (step 23) App `h`'s backend on machine `machine`, started the first time it is needed there. AppError "gone": the
+ * machine unreachable now -- saying so -- or not one this home reaches; started again on the next need once it is
+ * back, its process there attached again. */
+async function backendOn(h: Hosted, s: Starts, machine: string): Promise<Backend> {
+  const m = h.manifest;
+  const name = m.name;
+  const machines = s.machines;
+  const why =
+    machines === null ? `machine ${machine}: this platform reaches no machines` : machines.unreachable(machine);
+  if (why !== null) throw new AppError(`${m.label}: ${why}`, 503, "gone");
+  const had = h.on.get(machine);
+  if (had) return had;
+  const seen = (machines as MachinesOffered).list().find((x) => x.name === machine);
+  const sup = (machines as MachinesOffered).supervisor(machine);
+  if (!seen?.there || sup === null)
+    throw new AppError(`${m.label}: machine ${machine} has said no folder yet`, 503, "gone");
+  const proc = machineBackend(
+    {
+      name,
+      command: m.backend.command,
+      serve: s.serve(name),
+      calls: s.calls(name),
+      log: path.join(s.appsFolder, name, "log"),
+      client: !!m.capabilities.processes,
+    },
+    { machine, there: seen.there, supervisor: sup },
+  );
+  proc.label = m.label;
+  const b = new Backend(name, proc, s.served(name));
+  h.on.set(machine, b);
+  try {
+    await b.start();
+  } catch (err) {
+    h.on.delete(machine);
+    void b.stop();
+    throw err;
+  }
+  return b;
+}

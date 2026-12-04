@@ -110,7 +110,7 @@ EXECUTOR_TYPES = ("file_touched",)
 #: NOTICE_TYPES). Records like the harness's: no policy groups them, and no agent is shown them. An app reads its own;
 #: no app inserts them.
 HOST_RECORDS = ("app_opened", "app_closed", "app_attached", "app_detached", "app_call", "app_notified",
-                "app_notice_settled", "app_named", "app_regrouped", "app_access")
+                "app_notice_settled", "app_named", "app_regrouped", "app_access", "app_machine")
 #: A NOTIFICATION an app sends the user, as an agent's `asked` is: open until settled, as `ask_settled` settles that.
 #:     app_notified        {id, key, title, text, show, where}: listed by the platform, and where it pops up too
 #:                         (SHOWS: "ag", a pop-up in the platform; "system", the computer's notification; none: only

@@ -386,13 +386,15 @@ class SystemApps(parts.Part):
         args: Optional[Dict[str, Any]] = None,
         channel: Optional[str] = None,
         reuse: Optional[bool] = None,
+        machine: Optional[str] = None,
     ) -> Dict[str, Any]:
         """app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one,
         or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent
         attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task)
         -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's,
         kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app),
-        which a home with no group has too (capability `organize`)"""
+        which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the
+        app placed there (apps.place) -- none: the home's (capability `organize`)"""
         return self._call("apps.open", {
             "app": app,
             "group": group,
@@ -400,6 +402,7 @@ class SystemApps(parts.Part):
             "args": args,
             "channel": channel,
             "reuse": reuse,
+            "machine": machine,
         })
 
     def start(
@@ -484,6 +487,13 @@ class SystemApps(parts.Part):
         """the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its
         data kept unless `data` -> {name, how} (capability `manage_apps`)"""
         return self._call("apps.uninstall", {"name": name, "data": data})
+
+    def place(self, app: str, machine: str) -> Dict[str, Any]:
+        """(step 23) app `app` placed on machine `machine` (one machines.list names): its folder copied to <its
+        Galaxia folder there>/apps/<app>, Galaxia's SDK beside it (.galaxia/sdk), what was there before replaced
+        -- so an instance opened there (apps.open's `machine`) runs its backend there, on that machine's Python 3
+        -> {app, machine, folder} (capability `manage_apps`)"""
+        return self._call("apps.place", {"app": app, "machine": machine})
 
     def choose(
         self,

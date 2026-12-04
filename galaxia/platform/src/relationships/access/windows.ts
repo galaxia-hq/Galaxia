@@ -74,6 +74,8 @@ export class Answers {
         group,
         folder,
         (body.args as Row) && typeof body.args === "object" ? (body.args as Row) : {},
+        "user",
+        typeof body.machine === "string" && body.machine ? body.machine : null, // (step 23: on another machine)
       );
     const m = this.d.instances.app(name);
     if (body.channel && m && this.d.policy.of(m) === "join") await this.d.links.link(group, i.id, String(body.channel));

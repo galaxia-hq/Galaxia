@@ -9,6 +9,8 @@
 //     app_named     {name, by}: what the user called it ("": its own title again) -- the page shows it over its title
 //     app_regrouped {group, was}: it moved to another group with its task's or folder's actors (groups.ts): listed,
 //                   reached and heard there from then on, as if opened there
+//     app_machine   {machine, was, by}: (step 23) it runs on another machine from now on -- its backend there; its
+//                   `app_opened` says the machine it opened on (none: the home's, `local`)
 //     app_closed    {}
 //     app_attached  {by}: in the agent's channel
 //     app_detached  {by}
@@ -24,21 +26,28 @@
 // `home_instances`, one row per instance open: {id, app, instance (its JSON, as listed), at}. No agent is attached to
 // one, no event of its kept.
 import { AsyncLocalStorage } from "node:async_hooks";
-import fs from "node:fs";
-import path from "node:path";
 import crypto from "node:crypto";
-import os from "node:os";
 import type { AppInstances } from "../protocols/apps.ts";
 import type { AgentCalls } from "../protocols/services.ts";
 import type { AppSeen, AppsHost, Instance, InstanceHooks } from "../protocols/relationships.ts";
 import { AppError } from "../protocols/dispatch.ts";
+import { folderOf, instanceDict, instanceKey, instanceOf, LOCAL } from "./instance_keys.ts";
 import { cut, oneLine } from "../shared/text.ts";
 import { isoNow } from "../shared/clock.ts";
 import { has, type Store } from "../shared/store.ts";
 
 export const HOME = ""; // the group of an instance of the home's own
 export const NAME_CHARS = 120; // the longest name the user gives an instance
-export const LOADED = ["app_opened", "app_named", "app_regrouped", "app_closed", "app_attached", "app_detached"];
+export const LOADED = [
+  "app_opened",
+  "app_named",
+  "app_regrouped",
+  "app_closed",
+  "app_attached",
+  "app_detached",
+  "app_machine",
+];
+
 const OWNER = "apps";
 const SCHEMA = `CREATE TABLE IF NOT EXISTS home_instances (
     id       TEXT PRIMARY KEY,
@@ -50,87 +59,7 @@ const SYSTEM_SLOTS = ["side", "overlay", "corner", "new_tab", "agent"];
 /** the groups whose read's follow-up runs now (`load`) */
 const READING = new AsyncLocalStorage<Set<string>>();
 
-/** An instance as listed (Instance.to_dict). */
-export function instanceDict(i: Instance): Record<string, unknown> {
-  return { id: i.id, app: i.app, gatherer: i.gatherer, folder: i.folder, title: i.title, data: i.data, name: i.name };
-}
-
-/** An instance read back from its JSON (Instance.from_dict); TypeError: no id, app or gatherer. */
-export function instanceOf(d: Record<string, unknown>): Instance {
-  for (const k of ["id", "app", "gatherer"]) if (!(k in d)) throw new TypeError(`an instance's ${k}`);
-  return {
-    id: String(d.id),
-    app: String(d.app),
-    gatherer: String(d.gatherer),
-    folder: (d.folder as string | null | undefined) ?? null,
-    title: (d.title as string) || "",
-    data: d.data && typeof d.data === "object" ? { ...(d.data as Record<string, unknown>) } : {},
-    name: (d.name as string) || "",
-  };
-}
-
-/** An instance's folder as given -- a path shown with ~, or relative -- made absolute, its links followed; none
- * given, null. */
-export function folderOf(folder: string | null | undefined): string | null {
-  if (!folder) return null;
-  const expanded = folder === "~" || folder.startsWith("~/") ? path.join(os.homedir(), folder.slice(1)) : folder;
-  return realpath(path.resolve(expanded));
-}
-
-/** os.path.realpath: the path with every link followed (one not there: as far as there is). */
-function realpath(p: string): string {
-  try {
-    return fs.realpathSync(p);
-  } catch {
-    const parent = path.dirname(p);
-    return parent === p ? p : path.join(realpath(parent), path.basename(p));
-  }
-}
-
-/** git's answer for a folder as `git rev-parse` gives it, read from the checkout's own files (a part starts no
- * process: DESIGN.md, step 15, section 2, rule 3): its top (`--show-toplevel`), or its repository's
- * (`--git-common-dir`:
- * a worktree's, its main checkout's) -- "" for a folder in no checkout. */
-export function gitDir(folder: string, ask: "toplevel" | "common"): string {
-  let at = folder;
-  for (;;) {
-    const dot = path.join(at, ".git");
-    const stat = fs.statSync(dot, { throwIfNoEntry: false }) ?? null;
-    if (stat) {
-      if (ask === "toplevel") return at;
-      if (stat.isDirectory()) return dot;
-      const said = /^gitdir:\s*(.*)$/m.exec(fs.readFileSync(dot, "utf8"));
-      if (!said) return "";
-      const gitdir = path.resolve(at, said[1].trim());
-      try {
-        return path.resolve(gitdir, fs.readFileSync(path.join(gitdir, "commondir"), "utf8").trim());
-      } catch {
-        return gitdir;
-      }
-    }
-    const up = path.dirname(at);
-    if (up === at) return "";
-    at = up;
-  }
-}
-
-/** What an instance of an app with `instances` ("one", "per-folder", "per-checkout", "per-repository") at `folder` is
- * one of: none, the folder, its checkout's top, or its repository's (a worktree's: as its other worktrees'). */
-export function instanceKey(instances: string, folder: string | null): string | null {
-  if (instances === "one" || !folder) return null;
-  const real = realpath(folder);
-  let kind = instances;
-  if (kind === "per-repository") {
-    const got = gitDir(real, "common");
-    if (got) return realpath(path.basename(got) === ".git" ? path.dirname(got) : got);
-    kind = "per-checkout";
-  }
-  if (kind === "per-checkout") {
-    const got = gitDir(real, "toplevel");
-    if (got) return realpath(got);
-  }
-  return real;
-}
+export { folderOf, gitDir, instanceDict, instanceKey, instanceOf } from "./instance_keys.ts";
 
 export type Hooks = InstanceHooks;
 
@@ -235,19 +164,22 @@ export class Instances implements AppInstances {
     folder: string | null = null,
     args: Record<string, unknown> = {},
     by = "user",
+    machine: string | null = null,
   ) {
     const m = this.hosted(name).manifest;
+    const on = machine && machine !== LOCAL ? machine : null; // (step 23: another machine's folder, as given)
     if (group === HOME && !this.firstParty(name))
       throw new AppError(
         `${m.label}: only an app that comes with Galaxia has an instance of the home's own (no group)`,
         403,
       );
     await this.load(group);
-    const where = folderOf(folder);
+    const where = on ? folder : folderOf(folder);
+    const keyOf = (f: string | null) => (on ? f : instanceKey(m.instances, f));
     if (m.instances !== "many") {
-      const key = instanceKey(m.instances, where);
+      const key = keyOf(where);
       for (const i of [...this.byId.values()].filter((x) => x.app === name && x.gatherer === group))
-        if (instanceKey(m.instances, i.folder) === key) return i;
+        if ((i.machine ?? LOCAL) === (on ?? LOCAL) && keyOf(i.folder) === key) return i;
     }
     let made: Instance = {
       id: crypto.randomBytes(8).toString("hex"),
@@ -257,6 +189,7 @@ export class Instances implements AppInstances {
       title: "",
       data: {},
       name: "",
+      ...(on ? { machine: on } : {}),
     };
     if (this.apps.hasBackend(name)) {
       const got = await this.apps.opened(made, { ...args });
@@ -334,6 +267,20 @@ export class Instances implements AppInstances {
     await this.changed(group);
     await this.changed(to);
     return i;
+  }
+
+  /** (step 23) The instance run on machine `machine` from now on (`app_machine`): its backend there -> it. Its
+   * panels told. */
+  async toMachine(group: string, id: string, machine: string, by = "user"): Promise<Instance> {
+    const i = await this.instance(group, id);
+    const was = i.machine ?? LOCAL;
+    if (machine === was) return i;
+    const now = instanceOf({ ...instanceDict(i), machine });
+    this.byId.set(i.id, now);
+    this.record(now, "app_machine", { machine, was, by });
+    this.ring(now);
+    await this.changed(group);
+    return now;
   }
 
   /** What the app keeps for the group `was` carried into `instance`'s (groups.ts's `merge`). */
@@ -526,6 +473,8 @@ export class Instances implements AppInstances {
         opened.set(inst, { ...(opened.get(inst) as Instance), name: String(p.name || "") });
       else if (e.type === "app_regrouped" && opened.has(inst) && p.group)
         opened.set(inst, { ...(opened.get(inst) as Instance), gatherer: String(p.group) });
+      else if (e.type === "app_machine" && opened.has(inst) && typeof p.machine === "string")
+        opened.set(inst, instanceOf({ ...instanceDict(opened.get(inst) as Instance), machine: p.machine }));
       else if (e.type === "app_closed") {
         opened.delete(inst);
         attached.delete(inst);

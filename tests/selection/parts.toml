@@ -58,7 +58,7 @@ paths = ["*.md", "**/*.md", "LICENSE"]
 platform-core = ["platform.http", "platform.dispatch", "platform.services", "platform.overview", "platform.shared", "platform.main"]
 platform-all = [
   "@platform-core", "platform.apps", "platform.relationships", "platform.agents", "platform.live_docs",
-  "platform.tool_gateway", "platform.installer",
+  "platform.tool_gateway", "platform.installer", "platform.machines",
 ]
 # the page as every browser test loads it: the compositor, the Sidebar (the list), the platform's frame -- on the
 # TypeScript platform (the Python server's browser leg runs in full runs alone, every test)
@@ -102,8 +102,11 @@ paths = [
 ]
 
 [parts."contract.machines"]
-# the machines service's interface (its Python client, machines_client.py, is core.machines': it imports rpc)
-paths = ["galaxia/core/machines/machines.json"]
+# the machines service's interface and the TypeScript generated of it (its Python client, machines_client.py, is
+# core.machines': it imports rpc)
+paths = [
+  "galaxia/core/machines/machines.json", "galaxia/platform/src/connections/services/machines_service_client.gen.ts",
+]
 
 [parts."contract.interface"]
 paths = [
@@ -304,7 +307,7 @@ deps = ["contract.interface"]
 
 [parts."platform.services"]
 paths = ["galaxia/platform/src/connections/services/"]
-deps = ["contract.agent_api", "contract.log"]
+deps = ["contract.agent_api", "contract.log", "contract.machines"]
 
 [parts."platform.apps"]
 paths = ["galaxia/platform/src/apps/"]
@@ -326,6 +329,10 @@ paths = ["galaxia/platform/src/tool_gateway/"]
 
 [parts."platform.installer"]
 paths = ["galaxia/platform/src/installer/"]
+
+[parts."platform.machines"]
+# the machines as the platform sees them (step 23): reachability, machines.*, a machine's supervisor and its ports
+paths = ["galaxia/platform/src/machines/"]
 
 # ---------------------------------------------------------------------------------------------------- the Python platform
 # application_layer/: the Python server, frozen since step 15 and deleted at 15.12 (its tests go with it), and what

@@ -298,7 +298,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "tasks.rename": { where: "both", params: ["group", "id", "to"], capability: "organize", stream: false },
   "apps.open": {
     where: "both",
-    params: ["app", "group", "folder?", "args?", "channel?", "reuse?"],
+    params: ["app", "group", "folder?", "args?", "channel?", "reuse?", "machine?"],
     capability: "organize",
     stream: false,
   },
@@ -353,6 +353,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "apps.retry": { where: "both", params: ["name"], capability: "manage_apps", stream: false },
   "apps.discard": { where: "both", params: ["id"], capability: "manage_apps", stream: false },
   "apps.uninstall": { where: "both", params: ["name", "data?"], capability: "manage_apps", stream: false },
+  "apps.place": { where: "both", params: ["app", "machine"], capability: "manage_apps", stream: false },
   "apps.choose": {
     where: "both",
     params: ["app", "agent?", "on_task?", "every_agent?", "settings?"],
@@ -1274,6 +1275,7 @@ export const TYPED: Readonly<{
         "args?": "object",
         "channel?": "string",
         "reuse?": "boolean",
+        "machine?": "string",
       },
       returns: "object",
       capability: "organize",
@@ -1434,6 +1436,13 @@ export const TYPED: Readonly<{
     "apps.uninstall": {
       where: "both",
       params: { name: "string", "data?": "boolean" },
+      returns: "object",
+      capability: "manage_apps",
+      stream: false,
+    },
+    "apps.place": {
+      where: "both",
+      params: { app: "string", machine: "string" },
       returns: "object",
       capability: "manage_apps",
       stream: false,

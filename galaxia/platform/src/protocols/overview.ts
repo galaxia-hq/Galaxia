@@ -4,6 +4,7 @@
 // agents/' panes (step 15.6: an agent as the home lists it, its stream woken as the page's is) read and wait on, as the
 // Python server's apps/pane.py read its host's `home_view` and waited on its `hub`. And what overview/ asks of the
 // parts whose records it folds in (`HomeParts`: main.ts hands each in).
+import type { MachineSeen } from "./machines.ts";
 import type { InstallRequest } from "./installer.ts";
 import type { AgentCalls } from "./services.ts";
 import type { Relationships } from "./relationships.ts";
@@ -92,6 +93,8 @@ export interface HomeParts {
   /** apps/: GET /api/apps' answer -- every app found (each with its on_task as the user chose it), the broken ones,
    * and of `group` its open instances and the agents attached to each (null: none) */
   listed(group: string | null): Promise<Row>;
+  /** (step 23) machines/: every machine the home reaches, the home first, each reachable or not (none: no machines/) */
+  machines?(): MachineSeen[];
   /** the one "now", seconds */
   now(): number;
   /** a line on stderr */

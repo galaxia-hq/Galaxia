@@ -49,6 +49,14 @@ export interface SupervisorCalls {
   collect(name: string): Promise<number | null>;
   /** the process's stdin and stdout, a connection of its own (its output "stream") -> [it, the process's pid] */
   stream(name: string): Promise<[Duplex, number]>;
+  /** a raw stream to a port (127.0.0.1) or a Unix socket on its machine, a connection of its own */
+  connect(to: { port: number } | { path: string }): Promise<Duplex>;
+}
+
+/** The machines service's calls (galaxia/core/machines/machines.json's ops: add, remove, list, state, watch). */
+export interface MachinesCalls {
+  call(op: string, args?: Record<string, unknown>): Promise<unknown>;
+  feed(op: string, args?: Record<string, unknown>): Promise<Feed>;
 }
 
 /** The log service's calls (log.json's ops). */

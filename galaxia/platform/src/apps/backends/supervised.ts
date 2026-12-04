@@ -57,6 +57,7 @@ export class SupervisedProcess implements BackendProcess {
   readonly up: (() => void)[] = [];
   private sup: SupervisorCalls;
   private client: boolean;
+  private logThere: string;
   private pidNow: number | null = null;
   private attaching: Promise<void> | null = null;
   /** let go of, the platform ending (`detach`): attached no more, its process running on */
@@ -74,6 +75,8 @@ export class SupervisedProcess implements BackendProcess {
     supervisor: SupervisorCalls;
     /** its own supervisor token (`client: true`): an app asking `processes` */
     client?: boolean;
+    /** where the supervisor keeps its stderr (another machine's: a file there); none, `log`'s file */
+    logThere?: string;
   }) {
     this.name = o.name;
     this.folder = o.folder;
@@ -84,6 +87,7 @@ export class SupervisedProcess implements BackendProcess {
     this.env = o.env;
     this.sup = o.supervisor;
     this.client = !!o.client;
+    this.logThere = o.logThere ?? o.log.file;
     this.process = `app-${o.name}`;
   }
 
@@ -109,7 +113,7 @@ export class SupervisedProcess implements BackendProcess {
       output: "stream",
       framing: "messages",
       restart: "always",
-      log: this.log.file,
+      log: this.logThere,
       labels: { kind: "app", app: this.name, [MADE]: this.made() },
       ...(this.client ? { client: true } : {}),
     };
@@ -184,7 +188,7 @@ export class SupervisedProcess implements BackendProcess {
     }
     if (listed === undefined || listed.state === "exited") {
       if (listed !== undefined) await this.sup.collect(this.process).catch(() => null);
-      fs.mkdirSync(path.dirname(this.log.file), { recursive: true });
+      if (this.logThere === this.log.file) fs.mkdirSync(path.dirname(this.log.file), { recursive: true });
       const got = await this.sup.start(this.spec());
       this.starts += 1;
       this.log.say(`started by the supervisor: ${this.command.join(" ")} (pid ${got.pid})`);

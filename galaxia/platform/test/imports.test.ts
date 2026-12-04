@@ -24,6 +24,7 @@ export const PARTS = [
   "live_docs",
   "tool_gateway",
   "installer",
+  "machines",
 ];
 const SHARED = ["protocols", "shared", "testing"];
 

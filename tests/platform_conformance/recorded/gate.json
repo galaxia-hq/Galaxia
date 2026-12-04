@@ -417,6 +417,10 @@
      "invalid",
      "apps.open: app is required"
     ],
+    "apps.place": [
+     "invalid",
+     "apps.place: app is required"
+    ],
     "apps.rename": [
      "invalid",
      "apps.rename: group is required"
@@ -790,19 +794,19 @@
     "instances.close": "answers",
     "machines.add": [
      "not_found",
-     "machines.add: machines answers none here"
+     "<id:1>: no such instance of notepad in g"
     ],
     "machines.list": [
      "not_found",
-     "machines.list: machines answers none here"
+     "<id:1>: no such instance of notepad in g"
     ],
     "machines.port": [
      "not_found",
-     "machines.port: machines answers none here"
+     "<id:1>: no such instance of notepad in g"
     ],
     "machines.remove": [
      "not_found",
-     "machines.remove: machines answers none here"
+     "<id:1>: no such instance of notepad in g"
     ],
     "notices.clear": [
      "not_found",

@@ -1,0 +1,256 @@
+// MACHINES (DESIGN.md, step 23, 5 and 6): the machines as the platform sees them -- the home itself (`local`), and
+// those the machines service (galaxia/core/machines) lists and keeps a link up to -- each reachable or not, as the
+// service's `watch` says; a machine's supervisor (its socket on the home, run/machines/<name>/supervisor.sock, the
+// platform its client there with its own token, as on the home); a port of a machine reached from the home. No other
+// part imports it: main.ts hands apps/ what it offers (protocols/machines.ts) and registers its answers with the gate.
+//
+//     machines.list                   every machine, the home first: {name, reach, home, state, since, why}
+//     machines.add {name, reach, home?}   one listed (the service's `add`), its link kept up from then on -> it
+//     machines.remove {name}          one no longer listed: its link closed, what runs there running on
+//     machines.port {port, machine?}  a port of a machine (none named: the one the calling instance runs on) reached
+//                                     from the home -> {machine, port, address}: the home's own port itself; another
+//                                     machine's through a forward listening on the home, each connection to it a
+//                                     supervisor `connect` there
+//
+// What it keeps: the last state the service told of each machine (`watch`, followed again with backoff while the
+// service can't be reached: no machine but the home is reachable then), and the forwards it opened, closed with it.
+import net from "node:net";
+import type { Answer, Bound } from "../protocols/dispatch.ts";
+import { AppError } from "../protocols/dispatch.ts";
+import { LOCAL, type MachineSeen, type MachinesOffered } from "../protocols/machines.ts";
+import type { MachinesCalls, SupervisorCalls } from "../protocols/services.ts";
+
+export const PART = "machines";
+/** seconds before the service's `watch` is followed again, after the first; doubling to the second */
+export const AGAIN = [1, 30];
+
+type Row = Record<string, unknown>;
+
+export interface MachinesParts {
+  /** the machines service */
+  service: MachinesCalls;
+  /** the home's own supervisor, the platform's (null: it runs under none) */
+  home: SupervisorCalls | null;
+  /** another machine's supervisor, reached at its socket on the home (connections/services/supervisor.ts's) */
+  supervisorAt(name: string): SupervisorCalls;
+  /** the home's folder (`local`'s) */
+  folder: string;
+  /** the machine an instance runs on (apps/: its `machine`; none, the home) */
+  machineOf(bound: Bound): string;
+  /** told each time a machine's state changes: the home's pages and apps/ */
+  changed(name: string): void;
+  say(line: string): void;
+}
+
+export class Machines implements MachinesOffered {
+  private p: MachinesParts;
+  private listed = new Map<string, Row>();
+  private states = new Map<string, Row>();
+  private clients = new Map<string, SupervisorCalls>();
+  private forwards = new Map<string, { server: net.Server; address: string }>();
+  private told: ((name: string) => void)[] = [];
+  private closed = false;
+  private following: { cancel(): void } | null = null;
+
+  constructor(parts: MachinesParts) {
+    this.p = parts;
+  }
+
+  /** The service's machines and their states followed from now on (again, with backoff, while it can't be). */
+  start(): void {
+    void this.follow();
+  }
+
+  private async follow(): Promise<void> {
+    let wait = AGAIN[0];
+    while (!this.closed) {
+      try {
+        await this.readList();
+        const feed = await this.p.service.feed("watch", {});
+        this.following = feed;
+        wait = AGAIN[0];
+        for await (const state of feed) {
+          if (this.closed) break;
+          const s = state as Row;
+          const name = String(s.name ?? "");
+          if (!name) continue;
+          if (!this.listed.has(name)) await this.readList();
+          this.states.set(name, s);
+          this.tell(name);
+        }
+      } catch {
+        // (the service not there, or gone: the machines but the home unreachable until it is back)
+      }
+      this.following = null;
+      if (this.closed) return;
+      for (const name of [...this.states.keys()]) {
+        this.states.set(name, { name, state: "unreachable", since: Date.now() / 1000, why: "no machines service" });
+        this.tell(name);
+      }
+      await new Promise((ok) => setTimeout(ok, wait * 1000).unref()); // (nothing kept running for it)
+      wait = Math.min(wait * 2, AGAIN[1]);
+    }
+  }
+
+  private async readList(): Promise<void> {
+    const got = (await this.p.service.call("list", {})) as Row[];
+    this.listed = new Map(
+      (Array.isArray(got) ? got : [])
+        .map((m) => [String(m.name), m] as [string, Row])
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
+    for (const name of [...this.states.keys()]) if (!this.listed.has(name)) this.states.delete(name);
+  }
+
+  private tell(name: string): void {
+    for (const fn of [...this.told]) {
+      try {
+        fn(name);
+      } catch {
+        // (its own)
+      }
+    }
+    try {
+      this.p.changed(name);
+    } catch {
+      // (the pages read it next time all the same)
+    }
+  }
+
+  // -- what it offers (protocols/machines.ts)
+
+  list(): MachineSeen[] {
+    const home: MachineSeen = {
+      name: LOCAL,
+      reach: [],
+      home: this.p.folder,
+      state: "reachable",
+      since: null,
+      why: null,
+      there: this.p.folder,
+    };
+    return [
+      home,
+      ...[...this.listed.values()].map((m) => {
+        const s = this.states.get(String(m.name));
+        return {
+          name: String(m.name),
+          reach: Array.isArray(m.reach) ? m.reach.map(String) : [],
+          home: String(m.home ?? ""),
+          state: s ? String(s.state) : "connecting",
+          since: s && typeof s.since === "number" ? s.since : null,
+          why: s && typeof s.why === "string" ? s.why : null,
+          there: s && typeof s.there === "string" ? s.there : null,
+        };
+      }),
+    ];
+  }
+
+  unreachable(name: string): string | null {
+    if (name === LOCAL) return null;
+    if (!this.listed.has(name)) return `machine ${name} is not one this home reaches (galaxia machines lists them)`;
+    const s = this.states.get(name);
+    if (s && s.state === "reachable") return null;
+    const since = s && typeof s.since === "number" ? ` since ${new Date(s.since * 1000).toISOString()}` : "";
+    const why = s && typeof s.why === "string" && s.why ? `: ${s.why}` : "";
+    return `machine ${name} is unreachable${since}${why}`;
+  }
+
+  supervisor(name: string): SupervisorCalls | null {
+    if (name === LOCAL) return this.p.home;
+    if (!this.listed.has(name)) return null;
+    let got = this.clients.get(name);
+    if (got === undefined) this.clients.set(name, (got = this.p.supervisorAt(name)));
+    return got;
+  }
+
+  onChange(fn: (name: string) => void): void {
+    this.told.push(fn);
+  }
+
+  // -- a port
+
+  /** A port of machine `name` reached from the home -> its address there: the home's own port; another machine's,
+   * a forward (one per machine and port, kept while the platform runs). AppError: unreachable, or no supervisor. */
+  async port(name: string, port: number): Promise<{ machine: string; port: number; address: string }> {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new AppError(`port: no port ${port}`, 400);
+    if (name === LOCAL) return { machine: name, port, address: `127.0.0.1:${port}` };
+    const why = this.unreachable(name);
+    if (why !== null) throw new AppError(why, 503, "gone");
+    const key = `${name}:${port}`;
+    const had = this.forwards.get(key);
+    if (had) return { machine: name, port, address: had.address };
+    const sup = this.supervisor(name) as SupervisorCalls;
+    const server = net.createServer((client) => {
+      client.pause();
+      sup.connect({ port }).then(
+        (there) => {
+          client.pipe(there);
+          there.pipe(client);
+          client.resume();
+          const end = () => {
+            client.destroy();
+            there.destroy();
+          };
+          client.on("error", end).on("close", end);
+          there.on("error", end).on("close", end);
+        },
+        () => client.destroy(),
+      );
+    });
+    await new Promise<void>((ok, fail) => {
+      server.once("error", fail);
+      server.listen(0, "127.0.0.1", () => ok());
+    });
+    const address = `127.0.0.1:${(server.address() as net.AddressInfo).port}`;
+    this.forwards.set(key, { server, address });
+    return { machine: name, port, address };
+  }
+
+  /** Its answers (module doc), registered with the gate by main.ts. */
+  answers(): Record<string, Answer> {
+    const service = (op: string, args: Row) =>
+      this.p.service.call(op, args).catch((err: unknown) => {
+        const e = err as { kind?: unknown; message?: unknown };
+        throw new AppError(String(e?.message ?? err), e?.kind === "refused" ? 403 : 503);
+      });
+    return {
+      "machines.list": async () => {
+        await this.readList().catch(() => undefined);
+        return this.list();
+      },
+      "machines.add": async (_c, a) => {
+        const got = (await service("add", {
+          name: a.name,
+          reach: a.reach,
+          ...(typeof a.home === "string" && a.home ? { home: a.home } : {}),
+        })) as Row;
+        await this.readList().catch(() => undefined);
+        return this.list().find((m) => m.name === String(got.name)) ?? got;
+      },
+      "machines.remove": async (_c, a) => {
+        await service("remove", { name: a.name });
+        this.clients.delete(String(a.name));
+        for (const [key, f] of [...this.forwards])
+          if (key.startsWith(`${String(a.name)}:`)) {
+            f.server.close();
+            this.forwards.delete(key);
+          }
+        await this.readList().catch(() => undefined);
+        return null;
+      },
+      "machines.port": (c, a) => {
+        const named = typeof a.machine === "string" && a.machine ? a.machine : null;
+        return this.port(named ?? (c.instance ? this.p.machineOf(c.instance) : LOCAL), Number(a.port));
+      },
+    };
+  }
+
+  /** Its forwards closed, the service no longer followed. */
+  close(): void {
+    this.closed = true;
+    this.following?.cancel();
+    for (const f of this.forwards.values()) f.server.close();
+    this.forwards.clear();
+  }
+}

@@ -37,6 +37,8 @@ export interface Instance {
   title: string;
   data: Record<string, unknown>;
   name: string;
+  /** (step 23) the machine it runs on -- where its backend runs: none, the home's own (`local`) */
+  machine?: string;
 }
 
 /** What relationships/ asks of apps/ for an instance as it opens, closes, sleeps, moves and is attached (apps/' Host,

@@ -3253,6 +3253,7 @@
      "apps.install",
      "apps.list",
      "apps.open",
+     "apps.place",
      "apps.rename",
      "apps.retry",
      "apps.sleep",

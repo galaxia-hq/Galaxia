@@ -52,8 +52,8 @@ import { Live, type Sub } from "./live.ts";
 import { nativeLink } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
-import { environment } from "./backends/process.ts";
-import { backendProcess } from "./backends/supervised.ts";
+import { backendOf, Hosted, type Starts } from "./hosted.ts";
+import type { MachinesOffered } from "../protocols/machines.ts";
 import { servedAs, servedFile } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
 import { peerAnswer } from "./backends/streamed.ts";
@@ -67,18 +67,6 @@ export const ACCESS_STREAM = "Apps";
 export const ACCESS_AUTHOR = "ag";
 /** records that change what the page shows of the group's apps */
 export const TOLD = ["app_notified", "app_notice_settled", "app_closed"];
-
-/** An app the host found: its manifest, and its backend once started. */
-class Hosted implements HostedApp {
-  readonly manifest: Manifest;
-  app: Backend | null = null;
-  starting: Promise<Backend> | null = null;
-  failed: string | null = null;
-
-  constructor(manifest: Manifest) {
-    this.manifest = manifest;
-  }
-}
 
 /** Where no part keeps instances yet (before relationships/' instances): what asks of them is told so. */
 export const NO_PLACES: AppPlaces = new Proxy({} as AppPlaces, {
@@ -114,6 +102,8 @@ export interface AppsOptions {
   /** the supervisor the platform runs under (step 23): each app's backend its process, attached to by its stream; none
    * (a platform started on its own), each spawned here */
   supervisor?: SupervisorCalls | null;
+  /** (step 23) the machines: an instance's backend on the machine it runs on, through that machine's supervisor */
+  machines?: MachinesOffered | null;
   say?: (line: string) => void;
 }
 
@@ -144,7 +134,7 @@ export class Apps implements Host {
     this.tools = new Tools(
       {
         need: (name) => this.need(name),
-        backend: (name) => this.backend(name),
+        backend: (name, on) => this.backend(name, on),
         mayUse: (instance, caller) => this.mayUse(instance, caller),
         record: (instance, kind, payload, channel) => this.record(instance, kind, payload, channel),
       },
@@ -192,7 +182,7 @@ export class Apps implements Host {
     for (const [n, m] of manifests) this.hostedApps.set(n, same.has(n) ? was.get(n)! : new Hosted(m));
     this.broken = new Map(broken);
     if (moved) this.version += 1;
-    for (const h of stopped) if (h.app) void h.app.stop().catch(() => {});
+    for (const h of stopped) for (const b of h.backends()) void b.stop().catch(() => {});
     if (moved) {
       this.contributions.wake(); // (what they add read again by its watchers)
       try {
@@ -224,48 +214,29 @@ export class Apps implements Host {
     return !!m && !!(m.backend.command.length || m.backend.python);
   }
 
-  /** The app's backend, started the first time it is needed (module doc). AppError: none, or it failed to start. */
-  backend(name: string): Promise<Backend> {
-    const h = this.need(name);
-    if (h.app) return Promise.resolve(h.app);
-    if (h.failed) return Promise.reject(new AppError(`${name}'s backend failed to start: ${h.failed}`, 502));
-    if (h.starting) return h.starting;
-    const m = h.manifest;
-    if (!m.backend.command.length) {
-      if (!m.backend.python) return Promise.reject(new AppError(`${name}: has no backend`, 404));
-      h.failed =
-        `its backend is in the platform's own process ([backend] python = ${JSON.stringify(m.backend.python)}), ` +
-        "which this platform no longer runs: give it a process of its own ([backend] command)";
-      return Promise.reject(new AppError(`${name}'s backend failed to start: ${h.failed}`, 502));
+  /** The app's backend, started the first time it is needed (module doc) -- for instance `on`, the one on the machine
+   * it runs on (step 23). AppError: none, or it failed to start; its machine unreachable, saying so. */
+  backend(name: string, on: Pick<Instance, "machine"> | null = null): Promise<Backend> {
+    let h: Hosted;
+    try {
+      h = this.need(name);
+    } catch (err) {
+      return Promise.reject(err);
     }
-    const proc = backendProcess(
-      {
-        name,
-        folder: m.folder as string,
-        command: m.backend.command,
-        serve: (call, args, incoming, serial) => this.served(name, call, args, incoming.whenCancelled, serial),
-        calls: this.o.callsServed(name),
-        env: environment(name, m.folder as string, this.o.sdk ?? null),
-        log: path.join(this.o.home.appsFolder, name, "log"),
-        client: !!m.capabilities.processes,
-      },
-      this.o.supervisor ?? null,
-    );
-    proc.label = m.label;
-    const b = new Backend(name, proc, (instance, named) => this.servedFile(name, instance, named));
-    h.starting = b.start().then(
-      () => {
-        h.starting = null;
-        h.app = b;
-        return b;
-      },
-      (err) => {
-        h.starting = null;
-        void b.stop(); // (its process stopped: started afresh on the next need)
-        throw err;
-      },
-    );
-    return h.starting;
+    return backendOf(h, this.starts, on);
+  }
+
+  /** What starting a backend needs of the host (hosted.ts). */
+  private get starts(): Starts {
+    return {
+      serve: (name) => (call, args, incoming, serial) => this.served(name, call, args, incoming.whenCancelled, serial),
+      calls: (name) => this.o.callsServed(name),
+      served: (name) => (instance, named) => this.servedFile(name, instance, named),
+      appsFolder: this.o.home.appsFolder,
+      sdk: this.o.sdk ?? null,
+      supervisor: this.o.supervisor ?? null,
+      machines: this.o.machines ?? null,
+    };
   }
 
   /** A call the app's backend made, served (calls.py's `serve` by way of ProcessApp's `_serve`): its seat, as the
@@ -313,7 +284,9 @@ export class Apps implements Host {
     this.over = true;
     this.live.over = true;
     // (a supervisor's process let go of, to be attached again by the next platform; one spawned here, stopped)
-    await Promise.all([...this.hostedApps.values()].map((h) => (h.app ? h.app.detach().catch(() => {}) : null)));
+    await Promise.all(
+      [...this.hostedApps.values()].flatMap((h) => h.backends().map((b) => b.detach().catch(() => {}))),
+    );
     await this.writer.close();
   }
 
@@ -321,24 +294,24 @@ export class Apps implements Host {
 
   async opened(instance: Instance, args: Record<string, unknown>) {
     if (!this.hasBackend(instance.app)) return { title: instance.title, data: instance.data };
-    const got = await (await this.backend(instance.app)).open(instance, args);
+    const got = await (await this.backend(instance.app, instance)).open(instance, args);
     return { title: got.title, data: got.data };
   }
 
   async closed(instance: Instance, by: string): Promise<void> {
-    if (this.hasBackend(instance.app)) await (await this.backend(instance.app)).close(instance);
+    if (this.hasBackend(instance.app)) await (await this.backend(instance.app, instance)).close(instance);
     this.tell(instance, { ag: "instance", attached: [], name: instance.name, closed: by }); // its panels: by whom
     this.contributions.closed(instance.id); // its badges taken off
   }
 
   async sleep(instance: Instance): Promise<void> {
-    if (this.hasBackend(instance.app)) await (await this.backend(instance.app)).sleep(instance);
+    if (this.hasBackend(instance.app)) await (await this.backend(instance.app, instance)).sleep(instance);
   }
 
   async folded(instance: Instance, was: string, title: string): Promise<void> {
     if (!this.hasBackend(instance.app)) return;
     try {
-      await (await this.backend(instance.app)).folded(instance, was, title);
+      await (await this.backend(instance.app, instance)).folded(instance, was, title);
     } catch (err) {
       this.say(`platform: ${instance.app} kept nothing of ${was} for ${instance.gatherer}: ${(err as Error).message}`);
     }
@@ -346,7 +319,7 @@ export class Apps implements Host {
 
   async takesOver(app: string, instance: Instance): Promise<number> {
     try {
-      return await (await this.backend(app)).takesOver({ ...instance, app });
+      return await (await this.backend(app, instance)).takesOver({ ...instance, app });
     } catch {
       return 0;
     }
@@ -363,7 +336,7 @@ export class Apps implements Host {
       const h = this.hostedApps.get(name);
       if (!i || !h || i.app !== name || this.over) return; // closed, its app gone, or the host
       try {
-        if (attached) await (await this.backend(name)).attached(i, channel);
+        if (attached) await (await this.backend(name, i)).attached(i, channel);
         else if (h.app) await h.app.detached(i, channel);
       } catch (err) {
         if (!this.over)
@@ -493,7 +466,7 @@ export class Apps implements Host {
   async guard(gatherer: string, channel: string, filePath: string): Promise<string | null> {
     for (const i of await this.places.attachedTo(gatherer, channel)) {
       if (!this.hostedApps.get(i.app)?.manifest.capabilities.edit_guard) continue;
-      const said = await this.backend(i.app)
+      const said = await this.backend(i.app, i)
         .then((b) => b.guard(i, filePath, { channel, gatherer }))
         .catch(() => null);
       if (said) return String(said);
@@ -619,7 +592,7 @@ export class Apps implements Host {
     query: Record<string, string>,
     body: Buffer,
   ): Promise<BackendResponse> {
-    return (await this.backend(name)).request(instance, method, rest, query, body);
+    return (await this.backend(name, instance)).request(instance, method, rest, query, body);
   }
 
   /** App `name`'s settings changed by the user: its backend told, if it runs. */

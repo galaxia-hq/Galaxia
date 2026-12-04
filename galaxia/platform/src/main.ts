@@ -58,6 +58,9 @@ import { Installer } from "./installer/installer.ts";
 import { AgentService } from "./connections/services/agent_service.ts";
 import { LogService } from "./connections/services/log_service.ts";
 import { Supervisor, supervisorFrom } from "./connections/services/supervisor.ts";
+import { MachinesService } from "./connections/services/machines_service.ts";
+import { Machines, PART as MACHINES } from "./machines/machines.ts";
+import { LOCAL } from "./protocols/machines.ts";
 import { instanceDict, Instances } from "./apps/instances.ts";
 import { Relationships } from "./relationships/relationships.ts";
 import { AppError, type Principal, type Sockets } from "./protocols/dispatch.ts";
@@ -118,6 +121,7 @@ export async function build(o: {
         }));
       },
       tellAgent: async (group, channel, text, record) => apps?.tellAgent(group, channel, text, record),
+      machine: (name) => machineAt(name), // (step 23: an app placed on a machine)
     },
   });
   const config = async () => (await agents.call("config", {})) as Record<string, unknown>;
@@ -126,6 +130,26 @@ export async function build(o: {
   // apps/: the apps' backends and what they keep -- each backend's calls served by the gate as its app's
   let front: Http | null = null;
   const supervised = supervisorFrom(process.env); // (the supervisor the platform runs under, if one)
+  const homeSupervisor = supervised === null ? null : new Supervisor(supervised); // (each app's backend its process)
+  // machines/: the machines the home reaches (step 23), each one's supervisor reached through its link with the
+  // platform's own token, as the home's is; followed from the serve (`main`), not by a build alone
+  const machinesService = new MachinesService(home.machinesSocket);
+  const machines = new Machines({
+    service: machinesService,
+    home: homeSupervisor,
+    supervisorAt: (name) => new Supervisor({ socket: home.machineSocket(name), token: supervised?.token ?? "" }),
+    folder: home.folder,
+    machineOf: (bound) => apps?.places.get(bound.id)?.machine ?? LOCAL,
+    changed: () => changes.ring(null, "list"),
+    say: o.say ?? say,
+  });
+  gate.answer(MACHINES, machines.answers());
+  const machineAt = (name: string) => {
+    const why = machines.unreachable(name);
+    const there = machines.list().find((x) => x.name === name)?.there;
+    const sup = machines.supervisor(name);
+    return why === null && there && sup ? { sup, there } : { why: why ?? `machine ${name} has said no folder yet` };
+  };
   apps = new Apps({
     home,
     clock,
@@ -145,7 +169,8 @@ export async function build(o: {
     origin: (app) => (front ? front.origin(app) : null),
     sdk: at.sdk ?? null,
     say: o.say,
-    supervisor: supervised === null ? null : new Supervisor(supervised), // (each app's backend its process)
+    supervisor: homeSupervisor,
+    machines,
   });
   const places = new Relationships({
     store,
@@ -266,6 +291,7 @@ export async function build(o: {
       },
       now: () => clock.now(),
       say: o.say ?? say,
+      machines: () => machines.list(),
     },
     changes,
   );
@@ -338,6 +364,8 @@ export async function build(o: {
     gateway,
     docs,
     agentsPart,
+    machines,
+    machinesService,
   };
 }
 
@@ -353,35 +381,8 @@ export const STARTED_WITH: readonly [string, string][] = [
  * backends started, each app's actors from before it was an app attached to it (own_agents.ts's `adoptAll`), the
  * apps' [[schedules]] run as they come due. -> what stops it. */
 function liveStart(parts: Awaited<ReturnType<typeof build>>, say: (line: string) => void, live: boolean): () => void {
-  let following = true;
-  let feed: { cancel(): void } | null = null;
-  void (async () => {
-    let lost = false;
-    while (following) {
-      try {
-        const f = await parts.log.feed("follow", {});
-        feed = f;
-        if (lost) parts.changes.ring(null, "log");
-        lost = false;
-        for await (const c of f as AsyncIterable<Record<string, unknown>>) {
-          if (["rows", "revived", "withdrawn"].includes(String(c.kind))) {
-            const tag = c.tag && typeof c.tag === "object" ? (c.tag as Record<string, unknown>) : {};
-            parts.changes.ring(typeof tag.gatherer === "string" ? tag.gatherer : null, "log");
-          }
-        }
-      } catch (err) {
-        if (!lost && following)
-          say(`platform: the log service's feed ended (${(err as Error).message}): followed again as it answers`);
-        lost = true;
-      }
-      if (following) await new Promise((r) => setTimeout(r, 1000));
-    }
-  })();
-  if (!live)
-    return () => {
-      following = false;
-      feed?.cancel();
-    };
+  const unfollow = parts.log.commits((group) => parts.changes.ring(group, "log"), say);
+  if (!live) return unfollow;
   void (async () => {
     for (const [name, label] of STARTED_WITH) {
       try {
@@ -411,8 +412,7 @@ function liveStart(parts: Awaited<ReturnType<typeof build>>, say: (line: string)
     clock: () => parts.clock.now(),
   }).start();
   return () => {
-    following = false;
-    feed?.cancel();
+    unfollow();
     schedules.close();
   };
 }
@@ -489,6 +489,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   }
   parts.gateway.origin = `http://127.0.0.1:${parts.front.port}`; // (the url each agent is given its tools at)
   const stopLive = liveStart(parts, say, live);
+  parts.machines.start(); // (the machines service followed: each machine's state as it changes)
   let addressFile: string | null = null;
   if (live) {
     await parts.agents.serveAt(url).catch((err: Error) => say(`platform: serve_at: ${err.message}`));
@@ -507,6 +508,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     await Promise.race([parts.apps.close(), new Promise((ok) => setTimeout(ok, 20_000))]); // its backends stopped, its writes written
     parts.agents.close();
     parts.log.close();
+    parts.machines.close();
+    parts.machinesService.close();
     process.exit(0);
   };
   for (const sig of ["SIGTERM", "SIGHUP", "SIGINT"] as const) process.on(sig, () => void stop());

@@ -3,6 +3,7 @@
 // app is first party (shipped with Galaxia), where an app keeps its data and its own Python, what changed each time
 // they are found again, and the agents' requests to install waiting for the user. And what it asks of the parts that
 // keep what the Apps page's catalog shows beside it (`CatalogParts`: main.ts hands them in).
+import type { SupervisorCalls } from "./services.ts";
 import type { Manifest } from "@galaxia/protocol";
 
 export interface Found {
@@ -76,4 +77,7 @@ export interface CatalogParts {
   open(): Promise<Record<string, Record<string, number>>>;
   /** apps/: an agent told in its conversation, a message from "Apps", and `record` kept beside it */
   tellAgent(group: string, channel: string, text: string, record: Record<string, unknown>): Promise<void>;
+  /** (step 23) machines/: machine `name`'s supervisor and its Galaxia folder there, reachable now (null: not one, or
+   * unreachable -- `why`) */
+  machine?(name: string): { sup: SupervisorCalls; there: string } | { why: string };
 }

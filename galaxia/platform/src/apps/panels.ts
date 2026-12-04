@@ -204,12 +204,12 @@ export class Panels implements PanelSide {
     const over = new Promise<void>((resolve) => (gone = resolve));
     void (async () => {
       try {
-        (await this.host.backend(instance.app)).panelOpened(instance, panel);
+        (await this.host.backend(instance.app, instance)).panelOpened(instance, panel);
       } catch (err) {
         this.host.say(`platform: ${instance.app} not told of its panel ${panel}: ${(err as Error).message}`);
       }
       await over;
-      await this.host.backend(instance.app).then(
+      await this.host.backend(instance.app, instance).then(
         (b) => b.panelClosed(instance, panel),
         () => {}, // its backend gone meanwhile
       );

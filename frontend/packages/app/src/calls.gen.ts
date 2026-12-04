@@ -395,11 +395,11 @@ export interface SystemAgents {
 export interface SystemApps {
   /** the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps) (capability `home`) */
   list(options?: { group?: string }): Promise<JSONObject>;
-  /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too (capability `organize`) */
+  /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too; `machine` (step 23), the machine it runs on -- its backend there, the app placed there (apps.place) -- none: the home's (capability `organize`) */
   open(
     app: string,
     group: string,
-    options?: { folder?: string; args?: JSONObject; channel?: string; reuse?: boolean },
+    options?: { folder?: string; args?: JSONObject; channel?: string; reuse?: boolean; machine?: string },
   ): Promise<JSONObject>;
   /** a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session} (capability `organize`) */
   start(app: string, group: string, options?: { cwd?: string; harness?: string; model?: string }): Promise<JSONObject>;
@@ -433,6 +433,8 @@ export interface SystemApps {
   discard(id: string): Promise<void>;
   /** the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its data kept unless `data` -> {name, how} (capability `manage_apps`) */
   uninstall(name: string, options?: { data?: boolean }): Promise<JSONObject>;
+  /** (step 23) app `app` placed on machine `machine` (one machines.list names): its folder copied to <its Galaxia folder there>/apps/<app>, Galaxia's SDK beside it (.galaxia/sdk), what was there before replaced -- so an instance opened there (apps.open's `machine`) runs its backend there, on that machine's Python 3 -> {app, machine, folder} (capability `manage_apps`) */
+  place(app: string, machine: string): Promise<JSONObject>;
   /** the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an app that can have one); `on_task`, what adding it to an actor or a task does ("join", "folder", "no": one it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is kept, the app told (settings_changed); `every_agent` (an app with the [executor] role's: the Local executor's), a Local executor for every agent -- the platform setting, off unless chosen -> {agent?, on_task?, settings?, every_agent?} (capability `manage_apps`) */
   choose(
     app: string,
