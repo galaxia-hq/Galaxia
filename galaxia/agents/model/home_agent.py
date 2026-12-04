@@ -1,6 +1,6 @@
 """An agent as the home lists it, as coordination reads it (DESIGN.md, "Step 20c": a read model) -- its id, its row
 where the agent layer started it, its harness and folder, its status in the home's words, its name, what it was last
-asked, its recap and latest activity -- and what coordination finds of it as it answers `galaxia actors`: the group it
+asked, its recap and latest activity, the agent that started it -- and what coordination finds of it as it answers `galaxia actors`: the group it
 was found in, a coordinator agent's scope's label, whether it is the one asking. The view makes them of the home's
 records (service/listing.py's Records); coordination reads them, and says them as `galaxia actors` shows them. And of an
 agent's latest turn, what it was asked, said and is doing (LatestTurn); and who holds a session open (HolderRead).
@@ -42,6 +42,7 @@ class HomeAgent:
     group: Optional[GroupId] = None        # the group it was found in
     over: Optional[str] = None         # a coordinator agent's: its scope's label
     you: bool = False                  # the one asking
+    started_by: Optional[AgentId] = None   # the agent that started it, where one did (`galaxia actors new`)
 
     @property
     def coordinator(self) -> bool:

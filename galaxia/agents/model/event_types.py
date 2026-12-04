@@ -105,9 +105,12 @@ RUNTIME_ACTIONS: Tuple[str, ...] = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT, DEL
 # ---------------------------------------------------------------- coordination, roles, groups
 
 ACTOR_MESSAGE = "actor_message"      # what one agent sent another (`galaxia actors send`)
-ROLE = "role"                        # an agent's role, as the store keeps it: {role, private, reads}
+ROLE = "role"                        # an agent's role, as the store keeps it: {role, reads, names}; {role: null}, no
+                                     # longer one (`set_role`)
 GROUP = "group"                      # an agent's group: the one record of a group's members
-COORDINATION: Tuple[str, ...] = (ACTOR_MESSAGE, ROLE, GROUP)
+STARTED_BY = "started_by"            # who started an agent, in its channel as it starts (`galaxia actors new`): {by
+                                     # (the starter's id), subagent}
+COORDINATION: Tuple[str, ...] = (ACTOR_MESSAGE, ROLE, GROUP, STARTED_BY)
 
 # ---------------------------------------------------------------- the platform's, in the log
 
@@ -129,7 +132,7 @@ RECORDS: Tuple[str, ...] = (MODEL_CALL, REPLY_PART, REPLY_END, CALL_FAILED, RECA
                             ASK_SETTLED, TURN_STOPPED, TASK_STARTED, TASK_ENDED, TASK_ACTIVITY, MESSAGE_QUEUED,
                             MESSAGE_SENT, MESSAGE_WITHDRAWN, FILE_TOUCHED, CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT,
                             ACTOR_MESSAGE, ROLE, GROUP, FOLDER, FILED, SESSION_MADE, SESSION_STATE, SESSION_DISCARDED,
-                            DELIVERED, CHAT_SENDING, CHAT_STORED)
+                            DELIVERED, CHAT_SENDING, CHAT_STORED, STARTED_BY)
 
 # ---------------------------------------------------------------- properties
 

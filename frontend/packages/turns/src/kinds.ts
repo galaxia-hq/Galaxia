@@ -10,7 +10,7 @@ export const RECORDS = new Set([
   "message_withdrawn", "file_touched", "chat_sent", "answer_given", "terminal_input", "actor_message", "role",
   "group", "folder", "filed", "session_made", "session_state", "session_discarded", "delivered",
   "app_opened", "app_closed", "app_attached", "app_detached", "app_call", "app_notified", "app_notice_settled",
-  "app_named", "app_regrouped", "app_access", "app_machine", "chat_sending", "chat_stored",
+  "app_named", "app_regrouped", "app_access", "app_machine", "chat_sending", "chat_stored", "started_by",
 ]); // prettier-ignore
 export const isRecord = (type: string): boolean => RECORDS.has(type) || type.includes(".");
 /** What the agent is told, not what it says or is asked (data.py's TOLD): no call carrying an answer back. */

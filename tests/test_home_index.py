@@ -28,6 +28,11 @@ from galaxia.agents import db as store  # noqa: E402
 from galaxia.agents.knowledge.agents import home_reads  # noqa: E402
 
 
+def started_by(by, event_id):
+    """The agent layer's record of who started an agent (service/actors.py's `_started_by`)."""
+    return {"type": "started_by", "id": event_id, "payload": {"by": by}}
+
+
 class BigHomeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -71,26 +76,33 @@ class BigHomeTest(unittest.TestCase):
 
     def write(self, rnd, n):
         """`n` events stored as ag's hooks store them, each of a random actor of the big group: a message, an answer, a
-        user's message, a recap or a name, now and then a model call."""
-        from context_lines import serve
-        from context_lines import server_for
+        user's message, a recap or a name, now and then a model call -- or who started it (`started_by`, the agent
+        layer's record)."""
         from galaxia.agents.execution.harnesses import records
-        server, asks = server_for(), []
+        asks = []
         for i in range(n):
             channel = rnd.choice(self.made["channels"])
-            kind = rnd.choice(["agent_message", "user_message", "recap", "name", "reply"])
+            kind = rnd.choice(["agent_message", "user_message", "recap", "name", "reply", "started_by"])
             if kind == "recap":
                 events = [records.recap(f"recap {i}")]
             elif kind == "name":
                 events = [records.name(f"name {i}", rnd.choice(["user", "claude"]))]
             elif kind == "reply":
                 events = [records.reply_end(f"answer-{i}", "end_turn")]
+            elif kind == "started_by":
+                events = [started_by(f"lead-{i}", f"w{i}-{time.time()}")]
             else:
                 events = [{"type": kind, "id": f"w{i}-{time.time()}", "payload": {"text": f"said {i}"}, "text": f"said {i}"}]
             asks.append({"op": "insert", "id": i, "gatherer": self.made["group"], "properties": {"channel": channel},
                          "events": events})
+        self.serve(asks)
+
+    def serve(self, asks):
+        """The inserts `asks` made, as ag's hooks make them."""
+        from context_lines import serve
+        from context_lines import server_for
         with contextlib.redirect_stderr(io.StringIO()):
-            serve(server, [json.dumps(a) for a in asks], io.StringIO())
+            serve(server_for(), [json.dumps(a) for a in asks], io.StringIO())
 
     def test_the_index_is_the_sql_read_and_reads_what_was_written_since(self):
         mine, theirs, folded = self.read()
@@ -104,6 +116,26 @@ class BigHomeTest(unittest.TestCase):
             mine, theirs, folded = self.read()
             self.assertEqual(mine, theirs)
             self.assertEqual(folded, 25)                   # what was written, alone
+
+    def test_who_started_an_agent_is_its_newest_started_by_record(self):
+        """Step 26: the agent layer's `started_by` record in an agent's channel, as `galaxia actors new` writes it -- the
+        newest one's `by`, in the index and the SQL read alike; and on the home's record of it. One started here with
+        no message yet (of its session's row alone) has it too."""
+        one, other = self.made["channels"][:2]
+        self.serve([{"op": "insert", "id": i, "gatherer": self.made["group"], "properties": {"channel": ch},
+                     "events": [started_by(by, f"s{i}")]}
+                    for i, (ch, by) in enumerate(((one, "lead-1"), (one, "lead-2"), ("fresh-1", "lead-3")))])
+        mine, theirs, _ = self.read()
+        self.assertEqual(mine, theirs)
+        by = {a.channel: a.started_by for a in mine}
+        self.assertEqual((by[one], by[other]), ("lead-2", None))
+        self.assertNotIn("fresh-1", by)                 # records alone: no agent of the list until its first message
+        from galaxia.agents.model.agent import Agent, Listed
+        fresh = Listed(agent=Agent(id="fresh-1", group=self.made["group"], harness="claude", cwd="/w",
+                                   permission_mode="auto", created_at="2026-12-04T00:00:00+00:00"))
+        records = {a["channel"]: a for a in view_home.group_agents(self.made["group"], [fresh])}
+        self.assertEqual((records[one]["started_by"], records["fresh-1"]["started_by"]), ("lead-2", "lead-3"))
+        self.assertNotIn("started_by", records[other])
 
     def test_some_agents_alone(self):
         self.read()

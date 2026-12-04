@@ -192,6 +192,7 @@ class CoordinationBase(SessionsBase):
         self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=None, coordination=self.coordination,
                                             application=self.side))
         self.delivered = []                                             # the runtime's records of who sent what
+        self.starts = []                                                # and of who started an actor: (group, it, payload)
 
     def start_crew(self, group, cwd=None):
         """A coordinator agent over the group `group`, as the platform starts one for the user (AgentAPI's start of
@@ -204,7 +205,8 @@ class CoordinationBase(SessionsBase):
         return [{"channel": r["session_id"], "session": r, "harness": r["harness"], "cwd": r["cwd"],
                  "status": self.status.get(r["session_id"], status_words.IDLE), "last": time.time(),
                  "name": {"text": self.names[r["session_id"]]} if r["session_id"] in self.names else None,
-                 "last_user_message": None, "recap": None, "role": r.get("role")}
+                 "last_user_message": None, "recap": None, "role": r.get("role"),
+                 **{"started_by": p["by"] for gg, ch, p in self.starts if ch == r["session_id"]}}
                 for r in rows if r["gatherer"] == g]
 
     def _group_names(self):
@@ -220,6 +222,8 @@ class CoordinationBase(SessionsBase):
             payload = events[0]["payload"]
             self.delivered.append((channel, payload["text"], payload["sender"]))
             assert crew_senders.opened(payload["text"]) == payload["sender"], (payload["text"], payload["sender"])
+        elif events[0]["type"] == "started_by":       # who started an actor, in its channel
+            self.starts.append((gatherer, channel, events[0]["payload"]))
 
     def _latest(self, g, channel, cwd=""):
         return LatestTurn(turns=1, asked="write the docs", said="The docs are written.", now=None,
@@ -332,6 +336,18 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual(crew_senders.opened(self.until(lambda: self.messages(new))[0])["text"],
                          "Take over the docs: README.md is half done.")
         self.assertEqual(self.kept[-1][2][0]["payload"]["kind"], "new")
+
+    def test_who_started_a_new_actor_is_kept_in_its_channel_and_shown(self):
+        """Step 26: its `started_by` record, in its channel before its first message -- which the home's reads give as
+        its `started_by`, and `galaxia actors` shows."""
+        got = self.coordination.new(self.a, "Write the tests.")
+        new = got["actor"]["channel"]
+        self.assertEqual(got["actor"]["started_by"], self.a)
+        self.assertEqual(self.starts, [("g", new, {"by": self.a})])
+        listed = {x["channel"]: x for x in view_actors.listed(self.coordination, self.a)["actors"]}
+        self.assertEqual(listed[new]["started_by"], self.a)
+        self.assertNotIn("started_by", listed[self.b])                   # the user's: none
+        self.assertEqual(view_actors.show(self.coordination, self.b, new[:8])["started_by"], self.a)
 
     def test_a_new_actors_name_is_recorded_in_its_channel_at_once_whatever_its_harness(self):
         """Codex picks its thread's id at its first call, but its session is kept under the platform's id from that call

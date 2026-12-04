@@ -55,7 +55,8 @@ class Entry:
 def wire(e: Entry) -> Dict[str, Any]:
     """The agent's AgentRecord: its keys in the order the home's reads always laid them out -- the log's read (its
     process's `since` before its holder where its newest call named the process, after it where only the holder is
-    known), then its session, role and answer where it has them, then its status fields, then whether it is chattable."""
+    known), then its session, role, starter and answer where it has them, then its status fields, then whether it is
+    chattable."""
     a = e.read
     if a.started:                                # one started here with no event yet: of its row alone
         out: Dict[str, Any] = {
@@ -89,6 +90,8 @@ def wire(e: Entry) -> Dict[str, Any]:
         out["session"] = e.session
     if e.role:
         out["role"] = e.role
+    if a.started_by:
+        out["started_by"] = a.started_by
     if e.answer is not None:
         out["answer"] = e.answer
     if e.stated:

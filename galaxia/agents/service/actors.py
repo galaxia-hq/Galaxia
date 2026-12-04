@@ -10,7 +10,8 @@ shell, asks the agent service, each op its own call of AgentAPI's, answered as t
     new       a new actor in the asker's group -- a coordinator agent's over groups: in `group`, one of them -- started
               with a message: in a directory, on a harness and model, as given, else as the actor it is `like` has them,
               else as the asker's -- or an app's actor (`--<name>`, an app that starts an agent of its own: the
-              application's side's `start_app_agent`), its actor attached to it and named as asked
+              application's side's `start_app_agent`), its actor attached to it and named as asked -- who started it
+              kept in its channel before its first message (a `started_by` record: knowledge's `started_by` of it)
     apps      the apps whose own agent `new --<name>` starts
     when, watches, unwatch   the watches (watches.py)
 
@@ -81,6 +82,7 @@ STOP_WAIT = 10.0                # seconds `close` waits for a look at the watche
 ACTOR_MESSAGE = event_types.ACTOR_MESSAGE
 ROLE = event_types.ROLE                             # the record that says a channel is a coordinator agent's
 GROUP = event_types.GROUP                           # an actor's group record
+STARTED_BY = event_types.STARTED_BY                 # who started an actor, in its channel
 
 
 class Coordination:
@@ -255,8 +257,9 @@ class Coordination:
             row = self.started.create(g, cwd or "", mode, harness=harness, model=model)
             if name:
                 threading.Thread(target=_name_it, args=(self.organization, g, row.id, name), daemon=True).start()
+        self._started_by(g, row.id, me.id)
         to = HomeAgent(id=row.id, agent=row, harness=harness, cwd=row.cwd, status=status_words.IDLE, name=name or None,
-                       group=g)
+                       group=g, started_by=me.id)
         said = self.reacher.sender(sc)
         self._deliver(g, to, messaging.envelope(said, text), messaging.sender_of(said, text))
         self._keep(sc.g, me.id, "new", to, text)
@@ -266,6 +269,12 @@ class Coordination:
         return {"started": True, "actor": view, **({chosen[0].name: made, "app": {"name": chosen[0].name,
                                                                                  "label": chosen[0].label, **made}}
                                                   if made else {})}
+
+    def _started_by(self, group: GroupId, channel: str, by: str) -> None:
+        """Who started the new actor `channel` -- the agent `by` -- kept in its channel, before its first message: a
+        `started_by` record (one a channel: its id the channel's), which knowledge reads as its `started_by`."""
+        self.runtime.record(group, channel, [{"type": STARTED_BY, "id": f"{STARTED_BY}:{channel}",
+                                              "payload": {"by": by}}])
 
     def _group_for(self, sc: "reaching.Reach", group: Optional[GroupId]) -> str:
         """The group a new actor the asker starts goes in: its own -- or, a coordinator agent's on its own, `group`, one

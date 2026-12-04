@@ -68,6 +68,7 @@ def as_shown(a: HomeAgent, me: Optional[HomeAgent] = None,
             "recap": reaching.clip(a.recap, reaching.ASKED_CHARS),
             "last": a.last, "you": me is not None and a.id == me.id,
             "gatherer_agent": a.coordinator,
+            **({"started_by": a.started_by} if a.started_by else {}),
             **({"over": a.over} if a.coordinator and a.over is not None else {}),
             **({"group": a.group} if a.group else {})}
 
@@ -244,5 +245,6 @@ def as_home_agents(records: List[Dict[str, Any]], rows: List[Listed], group: Opt
                              name=(n.get("text") if is_object(n) else n) or None,
                              asked=a.get("last_user_message"), asked_by=by.get(a["channel"]),
                              recap=recap.get("text") if is_object(recap) else None,
-                             last=a.get("last"), role=a.get("role"), group=a.get("group")))
+                             last=a.get("last"), role=a.get("role"), group=a.get("group"),
+                             started_by=a.get("started_by") or None))
     return out

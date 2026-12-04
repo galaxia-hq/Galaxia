@@ -23,7 +23,7 @@ What is kept of each channel, folded in from each new row of `events` and `_read
 the conversation it has (not a record: log.py's NOT_RECORD) and when the first and the newest were stored; when its newest answer's
 part or end came (`reply_part`, `reply_end`); its newest user messages (not a background agent's report), of which the
 newest not withdrawn is its last; its newest recap, its harness (its newest `model_call` or `harness` record), its
-names (the reader's newest and another's); its reads, the newest read's sizes, where it ran and what it sent (`_sent`),
+names (the reader's newest and another's), who started it (its newest `started_by` record's `by`); its reads, the newest read's sizes, where it ran and what it sent (`_sent`),
 and the process of its newest read that named one, with when it first called (each process's first read kept). ag
 never deletes a row of either, so nothing is counted twice or missed; a database made again (its newest row below the
 last read, or another row there) is read from its start.
@@ -63,7 +63,8 @@ store.table(STATE, "CREATE TABLE IF NOT EXISTS home_index (file TEXT PRIMARY KEY
 store.table(CHANNELS, "CREATE TABLE IF NOT EXISTS home_index_channels (file TEXT NOT NULL, channel TEXT NOT NULL, "
                       "kept TEXT NOT NULL, PRIMARY KEY (file, channel))")
 
-VERSION = 2                  # what a snapshot was kept by: another's is read again from the start
+VERSION = 3                  # what a snapshot was kept by: another's is read again from the start (3: who started each
+#                              agent, its `started_by` record, kept too)
 BATCH = 20000                # rows read at once
 USERS_KEPT = 8               # a channel's newest user messages kept: one withdrawn, the one before is there
 NEWEST_COUNTED = 20          # "counts" naming nothing: the sizes of the channels of this many newest reads read again
@@ -195,7 +196,7 @@ def save_all() -> None:
 def _new() -> Dict[str, Any]:
     return {"row": 0, "n": 0, "first": None, "last": None, "ans": None, "users": [], "recap": None, "harness": None,
             "uname": None, "oname": None, "reads": 0, "read_at": None, "read": 0, "sizes": {}, "cwd": None,
-            "sent": None, "prow": 0, "pid": None, "pstart": None, "firsts": [], "msg": None}
+            "sent": None, "prow": 0, "pid": None, "pstart": None, "firsts": [], "msg": None, "by": None}
 
 
 def _max(a: Optional[str], b: Optional[str]) -> Optional[str]:
@@ -297,7 +298,7 @@ class Index:
             self._types(conn)
         while True:
             user = [t for t, n in self.types.items() if n == "user_message"]
-            payload = [t for t, n in self.types.items() if n in HARNESS + ("recap", "name")]
+            payload = [t for t, n in self.types.items() if n in HARNESS + ("recap", "name", event_types.STARTED_BY)]
             rows = conn.execute(
                 f"SELECT row_id, event_type_id, {agent_log.CHANNEL}, inserted_at, "
                 f"CASE WHEN event_type_id IN ({', '.join(map(str, user)) or 'NULL'}) THEN text END, "
@@ -340,6 +341,10 @@ class Index:
         elif name in HARNESS:
             if c["harness"] is None or row > c["harness"][0]:
                 c["harness"] = [row, (agent_log.parsed(raw) or NO_OBJECT).get("harness")]
+        elif name == event_types.STARTED_BY and ch:
+            by = (agent_log.parsed(raw) or NO_OBJECT).get("by")
+            if by and (c.get("by") is None or row > c["by"][0]):
+                c["by"] = [row, str(by)]
         elif name == "name" and ch:
             got = agent_log.parsed(raw) or {}
             key = [agent_log.seconds(at) or 0, row]
@@ -476,6 +481,7 @@ class Index:
         a.building = ch in self.building
         a.said_at = said_at
         a.watch = watch
+        a.started_by = c["by"][1] if c.get("by") else None
         return a
 
     def _sizes(self, conn: sqlite3.Connection, c: Dict[str, Any]) -> None:

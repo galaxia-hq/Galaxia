@@ -120,6 +120,7 @@ def home(started: List[Listed], kept: Optional["Kept"] = None, given: Given = NO
     now = time.time()
     groups: List[Dict[str, Any]] = []
     named: Dict[str, Dict[str, NameRead]] = {}   # the names of sessions started here with no message yet, which `_agents` lists not
+    starters: Dict[str, Dict[str, str]] = {}     # and who started them, where an agent did
     theirs: Dict[str, Set[Any]] = {}          # each group's sessions started here
     stored: Dict[str, Dict[str, Answered]] = {}   # and its stored answers (`answers_given`)
     for s in started:
@@ -142,6 +143,7 @@ def home(started: List[Listed], kept: Optional["Kept"] = None, given: Given = NO
                 agents = kept.agents(conn, name, now) if kept is not None else read.agents(conn, name, now)
                 if theirs.get(name, set()) - {a.channel for a in agents}:
                     named[name] = read.names(conn)
+                    starters[name] = read.starters(conn)
                 if name in theirs:
                     stored[name] = read.answers(conn)
             except sqlite3.Error as exc:
@@ -152,7 +154,7 @@ def home(started: List[Listed], kept: Optional["Kept"] = None, given: Given = NO
                            **({"alone": True} if name in lone else {})})
     finally:
         read.close()
-    with_started(groups, started, now, named, newest=kept is not None, stored=stored, reading=given)
+    with_started(groups, started, now, named, newest=kept is not None, stored=stored, reading=given, starters=starters)
     changes = dict(place.changed)        # when what each holds last changed: an actor or a folder moved in or out, ...
     for g in groups:
         if g["name"] in changes:
@@ -183,8 +185,8 @@ def home(started: List[Listed], kept: Optional["Kept"] = None, given: Given = NO
 class _Reading:
     """What one read of the home opens and works out once, not once a group: each database it reads, opened once (in
     the home's one database every group's is the one file), its placement (placement.py's: each group's members, the
-    groups of one), its agents where nothing is kept between reads (`agents`), each channel's name (`_names`, for the
-    sessions with no message yet) and its sessions' stored answers (`answers_given`), read once and handed each group
+    groups of one), its agents where nothing is kept between reads (`agents`), each channel's name and who started it
+    (`names`, `starters`: for the sessions with no message yet) and its sessions' stored answers (`answers_given`), read once and handed each group
     its own. In no transaction of its own: the index begins each read's under its lock (home_index.py's `agents`) -- one
     begun before it may be older than what another read caught the index up to, which the index's check takes for a
     database made again, and reads from its start."""
@@ -193,6 +195,7 @@ class _Reading:
         self.opened: Dict[str, Optional[sqlite3.Connection]] = {}
         self.failed: Dict[str, sqlite3.Error] = {}
         self.named: Dict[str, Dict[str, NameRead]] = {}
+        self.started_by: Dict[str, Dict[str, str]] = {}
         self.stored: Dict[str, Dict[str, Answered]] = {}
         self.every: Dict[str, List[AgentRead]] = {}      # each database's agents, read once (`agents`)
 
@@ -240,6 +243,12 @@ class _Reading:
             self.named[key] = home_reads.names_of(conn)
         return self.named[key]
 
+    def starters(self, conn: sqlite3.Connection) -> Dict[str, str]:
+        key = agent_log.file_of(conn)
+        if key not in self.started_by:
+            self.started_by[key] = home_reads.starters_of(conn)
+        return self.started_by[key]
+
     def answers(self, conn: sqlite3.Connection) -> Dict[str, Answered]:
         key = agent_log.file_of(conn)
         if key not in self.stored:
@@ -264,14 +273,17 @@ def entries(group: GroupId, channels: Set[Any], started: List[Listed], given: Gi
     """`actors`' agents as the read's Entries (records.py), before they are made the wire's records."""
     now = time.time()
     conn = store.group_db(group)
+    mine = [s for s in started if s.agent.group == group and s.agent.id in channels]
+    starters: Dict[str, Dict[str, str]] = {}
     try:
         agents = indexed(conn, now, set(channels)) if conn is not None else []
+        if conn is not None and {s.agent.id for s in mine} - {a.channel for a in agents}:
+            starters[group] = home_reads.starters_of(conn)
     finally:
         if conn is not None:
             conn.close()
     g: List[Dict[str, Any]] = [{"name": group, "agents": [Entry(read=a) for a in agents], "last": None}]
-    with_started(g, [s for s in started if s.agent.group == group and s.agent.id in channels], now,
-                 reading=given)
+    with_started(g, mine, now, reading=given, starters=starters)
     return g[0]["agents"]                            # (what home() would watch: not from here)
 
 
@@ -312,16 +324,18 @@ def group_agents(group: GroupId, started: List[Listed], given: Given = NOTHING) 
     now = time.time()
     conn = store.group_db(group)
     named: Dict[str, Dict[str, NameRead]] = {}
+    starters: Dict[str, Dict[str, str]] = {}
     try:
         agents = indexed(conn, now, placement.members(conn, group)) if conn is not None else []
         mine = [s for s in started if s.agent.group == group]
         if conn is not None and {s.agent.id for s in mine} - {a.channel for a in agents}:
             named[group] = home_reads.names_of(conn)
+            starters[group] = home_reads.starters_of(conn)
     finally:
         if conn is not None:
             conn.close()
     g: List[Dict[str, Any]] = [{"name": group, "agents": [Entry(read=a) for a in agents], "last": None}]
-    with_started(g, mine, now, named, reading=given)
+    with_started(g, mine, now, named, reading=given, starters=starters)
     return [wire(a) for a in g[0]["agents"]]       # (what home() would watch: not from here)
 
 
@@ -358,9 +372,11 @@ class Kept:
 
 def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optional[float] = None,
                  named: Optional[Dict[str, Dict[str, NameRead]]] = None, newest: bool = False,
-                 stored: Optional[Dict[str, Dict[str, Answered]]] = None, reading: Given = NOTHING) -> None:
+                 stored: Optional[Dict[str, Dict[str, Answered]]] = None, reading: Given = NOTHING,
+                 starters: Optional[Dict[str, Dict[str, str]]] = None) -> None:
     """Each session started here on its agent's record (each group's `agents` the read's Entries: its `session`); one
-    with no message yet listed all the same, with the name the reader gave it (`named`: {gatherer: names}), if any. Then
+    with no message yet listed all the same, with the name the reader gave it (`named`: {gatherer: names}), if any, and
+    the agent that started it (`starters`: {gatherer: {channel: its starter's id}}), if one did. Then
     every agent's status (status.py's `with_states`). `newest`: the home's index was caught up by this read (home()'s,
     with a `Kept`), so what an answer became is looked for again only in an agent written to since it was last looked
     for (`answer_result`'s `newest`). `stored`: each group's stored answers, read for all its sessions at once
@@ -385,7 +401,9 @@ def with_started(groups: List[Dict[str, Any]], started: List[Listed], now: Optio
         if a is None:
             a = mine[s.id] = Entry(read=AgentRead(channel=s.id, cwd=s.cwd, harness=s.harness,
                                                   name=((named or NO_OBJECT).get(s.group) or NO_OBJECT).get(s.id),
-                                                  last=agent_log.seconds(s.created_at), started=True))
+                                                  last=agent_log.seconds(s.created_at), started=True,
+                                                  started_by=((starters or NO_OBJECT).get(s.group)
+                                                              or NO_OBJECT).get(s.id)))
             g["agents"].append(a)
         session = a.session = view_agents.session_of(listed)
         role = session["role"]                   # (as AgentAPI says it: an attachment's, its JSON)

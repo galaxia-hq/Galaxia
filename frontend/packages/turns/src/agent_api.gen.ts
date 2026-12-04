@@ -1,4 +1,4 @@
-// agent_api 10.3's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.4's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -740,6 +740,8 @@ export interface AgentRecord {
   session?: SessionRow;
   /** its session's role, where it has one: a coordinator agent's */
   role?: string;
+  /** the agent that started it, where one did (`actors_new`: its `started_by` record in its channel) */
+  started_by?: AgentId;
   answer?: AnswerNow;
   /** the page's word: running, background, asking, idle, error, closed */
   status: string;
@@ -1458,10 +1460,10 @@ export interface AppShown {
 }
 
 /** An agent as `galaxia actors` shows it (coordination's reach.py `shown`): its id, name, status, harness, directory,
- * what it was asked, its recap, when last active, whether it is the asker, a coordinator agent; where its group's saved
- * ones are read, whether it is saved and its folder (the platform's to fill); an app's own agent's app (and, its older
- * form, `<app>: true`); the group it is in; and as some answers add: a change of a file's (`who`), what it said and was
- * asked in its latest turn (`show`), its row's id and group (`reach`, `find`).
+ * what it was asked, its recap, when last active, whether it is the asker, a coordinator agent, the agent that started
+ * it; where its group's saved ones are read, whether it is saved and its folder (the platform's to fill); an app's own
+ * agent's app (and, its older form, `<app>: true`); the group it is in; and as some answers add: a change of a file's
+ * (`who`), what it said and was asked in its latest turn (`show`), its row's id and group (`reach`, `find`).
  */
 export interface ActorShown {
   saved?: boolean;
@@ -1477,6 +1479,8 @@ export interface ActorShown {
   last?: number | null;
   you?: boolean;
   gatherer_agent?: boolean;
+  /** the agent that started it, where one did (`actors_new`) */
+  started_by?: AgentId;
   app?: AppShown;
   over?: unknown;
   group?: string | null;
