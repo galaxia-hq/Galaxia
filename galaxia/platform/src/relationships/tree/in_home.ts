@@ -5,6 +5,8 @@
 //     nodes, items       the list's tree: its folders, groups, tasks and where each item is (nodes.ts's `listOf`)
 //     over               on each coordinator agent, and on its session, the node it is over (CoordinatorOver's
 //                        `overs`; none: its group's) -- every session's own `over`, null but a coordinator agent's
+//     lead               (step 26) on a coordinator agent that is a lead (leads.ts: an actor made the coordinator
+//                        agent of its subagents' folder): true -- the page draws it where it is filed, as an actor
 //     changed            a group's: the later of the agent layer's and of when its folders, or what is filed in them,
 //                        last changed (kept.ts's `changed`)
 import type { CoordinatorOver } from "../titles.ts";
@@ -17,9 +19,13 @@ type Row = Record<string, unknown>;
 
 /** The agent layer's home (AgentAPI's `home_agents`) with the list's folders folded in (module doc): a new object, the
  * agent layer's own left as it was. */
-export function join(home: Row, o: { kept: Kept; inGroups: InGroups; ofGroups: OfGroups; over: CoordinatorOver }): Row {
+export function join(
+  home: Row,
+  o: { kept: Kept; inGroups: InGroups; ofGroups: OfGroups; over: CoordinatorOver; leads?: () => ReadonlySet<string> },
+): Row {
   return o.kept.oneRead(() => {
     const overs = o.over.overs();
+    const leads = o.leads?.() ?? new Set<string>();
     const changed = o.kept.changed();
     const groups: Row[] = [];
     for (let g of (home.gatherers ?? []) as Row[]) {
@@ -32,7 +38,7 @@ export function join(home: Row, o: { kept: Kept; inGroups: InGroups; ofGroups: O
           joined = true;
         }
         if (a.role && overs[String(a.channel || "")]) {
-          a = { ...a, over: overs[String(a.channel)] };
+          a = { ...a, over: overs[String(a.channel)], ...(leads.has(String(a.channel)) ? { lead: true } : {}) };
           joined = true;
         }
         agents.push(a);

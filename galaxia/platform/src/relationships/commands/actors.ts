@@ -20,6 +20,9 @@
 //               folder at the path `folder` if given (made if new; from the asker's node down, a coordinator agent's)
 //               -- a coordinator agent over a folder's, in its folder -- in the asker's group, a coordinator agent's
 //               above groups: `group`, or the one its path starts with; then, started, filed there
+//     placeSubagent, fileSubagent   the same for a subagent (`--subagent`, step 26: leads.ts): a coordinator agent's
+//               where any of its actors goes; any other asker made the lead of a folder of its own first, then as a
+//               coordinator agent over that folder -- its subagents there, or in the folder at the path `folder` in it
 //
 // A coordinator agent is over a node of the list (tree.ts): it names a folder by its path from its node down, and
 // moves and files actors under it alone. Each change is made whole (`changing`), the coordinator agents' scopes set
@@ -40,9 +43,10 @@ import type { CoordinatorOver } from "../titles.ts";
 import type { Whole } from "../calls.ts";
 import type { Coordinators } from "../coordinators.ts";
 import type { Groups } from "../groups.ts";
+import type { Leads } from "../leads.ts";
 import { folderName, folderPath, type InGroups, pathNames, TOP, trimSlashes } from "../tree/group_folders.ts";
 import type { GroupTree } from "../tree/storage.ts";
-import { aboveGroups, kind, nodeOf, type Tree } from "../tree/walk.ts";
+import { aboveGroups, ALONE, kind, nodeOf, type Tree } from "../tree/walk.ts";
 
 export const OWN = ["folders", "folder", "move", "save", "unsave", "alone"];
 export const CLOSED = "closed";
@@ -79,6 +83,8 @@ export type Deps = {
   whole: Whole;
   ring: () => void;
   appInstances: (group: string) => AppInstance[];
+  /** where subagents go, and how long (leads.ts) */
+  leads: Leads;
 };
 
 /** Who asks, and what it can name (the agent layer's `reach`), with the list's tree: its group `g`, itself `me`, the
@@ -396,6 +402,53 @@ export class ActorCalls {
     let folder = keptOf[1][channel] ?? null;
     if (folder && sc.node) folder = sc.shownPath(group, folder);
     return { saved: keptAs({ channel }, keptOf[0]) !== null, folder };
+  }
+
+  /** Where a subagent the agent `actor` starts goes (module doc; leads.ts): {group, folder (its id; null: the group's
+   * top), lead?: {folder: its path} -- the asker made the lead of that folder now}. A coordinator agent's as any actor
+   * it starts (`placeNew`); any other asker, the lead of a folder of its own first (leads.ts's `make`), which a lead
+   * whose folder the reader deleted is again -- then as that folder's coordinator agent. The lead's folder held till
+   * the subagent is filed (`fileSubagent`). FolderError: an actor on its own (no folder holds one), or a folder or
+   * group the asker may not name. */
+  async placeSubagent(actor: string, folder: string | null, group: string | null): Promise<Row> {
+    return this.d.whole.run(async () => {
+      const sc = await Asker.of(this.d, actor);
+      const me = String(sc.me.channel);
+      let lead: Row | null = null;
+      const gone = kind(sc.node) === "folder" && sc.tree.path(sc.node) === null && this.d.leads.isLead(me);
+      if (sc.node === null || gone) {
+        if (sc.g.startsWith(ALONE))
+          throw new FolderError(
+            "you are an actor on its own, in no group: a subagent goes in a folder of your group -- ask the user " +
+              "to put you in one, or start an actor without --subagent",
+          );
+        const filedAs = [me, ...(sc.me.started_as ? [String(sc.me.started_as)] : [])];
+        const made = await this.d.leads.make(me, sc.g, filedAs, sc.me.name);
+        sc.node = `folder:${made.folder}`; // (as a coordinator agent over it now: its paths from its folder down)
+        sc.tree = await this.d.coordinators.tree();
+        lead = { folder: made.path };
+      }
+      const [g, where] = sc.where(String(folder || ""), String(group || "") || null);
+      const fid = where ? this.d.inGroups.findOrMake(g, where) : null;
+      const held = this.d.leads.folderOf(me);
+      if (held !== null) this.d.leads.hold(held);
+      return { group: g, folder: fid, ...(lead ? { lead } : {}) };
+    });
+  }
+
+  /** The subagent `channel` the agent `actor` started filed in the folder `target` (`placeSubagent`'s; null: its
+   * group's top, nothing filed) and kept as the asker's subagent where the asker leads a folder; the asker's folder
+   * held no longer -> {saved, folder: its path as the asker names it}. */
+  async fileSubagent(actor: string, group: string, target: number | null, channel: string): Promise<Row> {
+    try {
+      this.d.leads.started(actor, channel);
+      if (target !== null) return await this.fileNew(actor, group, target, channel);
+      const sc = await Asker.of(this.d, actor);
+      return { saved: keptAs({ channel }, sc.kept(group)[0]) !== null, folder: null };
+    } finally {
+      const held = this.d.leads.folderOf(actor);
+      if (held !== null) this.d.leads.unhold(held);
+    }
   }
 
   /** The answer to one `galaxia actors <op>` of the list's folders' (module doc), the platform's own. The rest are the

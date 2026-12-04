@@ -15,6 +15,8 @@
 //                                     changed set (a repeat changes nothing; what the agent layer has asked of it
 //                                     once, then kept as they are set); one whose node is gone (its folder deleted)
 //                                     closed, once a platform's run -- it is over nothing now, and no message goes to it
+//                                     -- but a lead (leads.ts: an actor made the coordinator agent of its subagents'
+//                                     folder), which goes on with its own task, made ordinary again there
 //     withOver(row)                   a session's row as the page reads it: its node beside it (`over`)
 import { compare, sortedBy } from "../shared/order.ts";
 import type { Agents, Row } from "./agent_calls.ts";
@@ -40,6 +42,10 @@ export class Coordinators {
   /** {coordinator: its scope as the agent layer has it}: read once (AgentAPI's `scopes`), then kept as this platform
    * sets them -- it alone sets them */
   private known: Map<string, Scope> | null = null;
+
+  /** (step 26) the leads (leads.ts): coordinator agents made so while they ran, over their subagents' folder -- one
+   * whose folder is gone is not closed here, but made ordinary again by leads.ts */
+  leads: () => ReadonlySet<string> = () => new Set();
 
   private agents: Agents;
 
@@ -171,7 +177,7 @@ export class Coordinators {
         }
         have.set(c, want);
       }
-      if (t.path(nodes[c]) === null && !this.closed.has(c)) {
+      if (t.path(nodes[c]) === null && !this.closed.has(c) && !this.leads().has(c)) {
         this.closed.add(c);
         try {
           if (r.pid || r.terminal) await this.agents.stop(c);
@@ -181,6 +187,12 @@ export class Coordinators {
       }
     }
     return out;
+  }
+
+  /** The agent's scope as the agent layer has it no longer known (step 26: its role changed while it ran, its scope
+   * set anew by the agent layer -- none, or dropped): asked again of it by the next `follow` that has one to set. */
+  forget(agent: string): void {
+    this.known?.delete(agent);
   }
 
   /** The scopes the agent layer has (`known`): asked of it the first time. */

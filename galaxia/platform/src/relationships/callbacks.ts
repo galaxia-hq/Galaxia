@@ -33,8 +33,13 @@
 // What `galaxia actors` shows of the platform's own: each agent's folder in the list (`marks`: {agent: {"folder": its
 // path}}), an app's own agent's app (`app_agents`: own_agents', of the apps found), and where a new actor an agent
 // starts goes (`place`, then `placed`: actors.ts's `placeNew` and `fileNew`). The agent layer knows none of it but as
-// the application's own. Besides, what an app's move needs: whether apps run here (`runs_apps`: a platform serving
-// does), the apps found (`apps`), a group's open instances (`app_instances`).
+// the application's own. A subagent (`place`'s `subagent`, step 26: leads.ts) is placed by actors.ts's
+// `placeSubagent` -- the answer's `lead` ({folder: its path}) where the asker was made the lead of its folder now --
+// its `then` {folder, subagent} handed back to `placed`, which files it (`fileSubagent`) and gives it its executor
+// where its starter's is (`subagentExecutor`: on its starter's executor's machine, at its folder) -- before its first
+// message, which launches it (the agent layer's `actors_new` calls `placed` first). Besides, what an app's move needs:
+// whether apps run here (`runs_apps`: a platform serving does), the apps found (`apps`), a group's open instances
+// (`app_instances`).
 import type { Manifest } from "@galaxia/protocol";
 import { SYSTEM_SLOTS } from "@galaxia/protocol";
 import type { Callbacks } from "../interfaces/services.ts";
@@ -69,6 +74,8 @@ export type Deps = {
   host: () => Host | null;
   own: OwnAgents;
   installed: InstalledApps;
+  /** (step 26) the subagent `agent` of `asker` given its own executor where its starter's is (relationships.ts's) */
+  subagentExecutor?: (asker: string, agent: string) => Promise<unknown>;
 };
 
 export class Application {
@@ -88,23 +95,42 @@ export class Application {
     return out;
   }
 
-  /** actors.ts's `placeNew` -> {group, then: the folder's id, or null}: its refusal (FolderError) Refused, in its
-   * words. */
-  async place(asker: string, place: string | null, group: string | null): Promise<Row> {
+  /** actors.ts's `placeNew` -> {group, then: the folder's id, or null}; a subagent's, `placeSubagent` -> {group,
+   * then: {folder, subagent: true}, lead?: {folder}}: its refusal (FolderError) Refused, in its words. */
+  async place(asker: string, place: string | null, group: string | null, subagent = false): Promise<Row> {
     try {
-      const got = await this.d.actors.placeNew(asker, place, group);
-      return { group: got.group, then: got.folder };
+      if (!subagent) {
+        const got = await this.d.actors.placeNew(asker, place, group);
+        return { group: got.group, then: got.folder };
+      }
+      const got = await this.d.actors.placeSubagent(asker, place, group);
+      return {
+        group: got.group,
+        then: { folder: got.folder, subagent: true },
+        ...(got.lead ? { lead: got.lead } : {}),
+      };
     } catch (err) {
       if (err instanceof FolderError) throw new Refused(err.message);
       throw err;
     }
   }
 
-  /** actors.ts's `fileNew`, in the folder `then` -> {saved, folder}. */
+  /** actors.ts's `fileNew`, in the folder `then` -> {saved, folder}; a subagent's (`then` {folder, subagent}),
+   * `fileSubagent`, then its executor opened where its starter's is (one that does not open said: it runs its own
+   * tools then). */
   async placed(asker: string, agent: string, group: string, then: unknown): Promise<Row | null> {
-    if (typeof then !== "number" || !Number.isInteger(then)) return null;
+    const sub = then !== null && typeof then === "object" && (then as Row).subagent === true ? (then as Row) : null;
+    if (sub === null && (typeof then !== "number" || !Number.isInteger(then))) return null;
     try {
-      return await this.d.actors.fileNew(asker, group, then, agent);
+      if (sub === null) return await this.d.actors.fileNew(asker, group, then as number, agent);
+      const fid = typeof sub.folder === "number" && Number.isInteger(sub.folder) ? sub.folder : null;
+      const shown = await this.d.actors.fileSubagent(asker, group, fid, agent);
+      try {
+        await this.d.subagentExecutor?.(asker, agent);
+      } catch (err) {
+        process.stderr.write(`platform: ${agent}: its executor did not open: ${(err as Error)?.message ?? err}\n`);
+      }
+      return shown;
     } catch (err) {
       if (err instanceof FolderError) throw new Refused(err.message);
       throw err;
@@ -299,7 +325,8 @@ export class Application {
       },
       tasks: (a) => this.d.tasks.of(String(a.group)),
       marks: (a) => this.marks(String(a.group)),
-      place: (a) => this.place(String(a.asker), (a.place as string) ?? null, (a.group as string) ?? null),
+      place: (a) =>
+        this.place(String(a.asker), (a.place as string) ?? null, (a.group as string) ?? null, a.subagent === true),
       placed: (a) => this.placed(String(a.asker), String(a.agent), String(a.group), a.then),
       runs_apps: () => true,
       apps: () => this.apps(),

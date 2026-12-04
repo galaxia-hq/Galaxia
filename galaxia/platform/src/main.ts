@@ -279,7 +279,7 @@ export async function build(o: {
   const theHome = new Overview(
     {
       agents,
-      rings: (since) => agents.rings(since),
+      rings: (since) => places.leads.follow(agents.rings(since)), // (heard by the leads too: step 26)
       places,
       marks: places.marks,
       avatars,
@@ -509,7 +509,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   parts.store.upgrade();
   parts.homeView.start(); // the agent layer's changes followed: what wakes the home's streams
   parts.agentsPart.putAway.start(); // saved actors' processes put away when left unused
-  parts.places.coordinators.followAtStart(); // every coordinator agent's scope set: the folders have it now
+  parts.places.atStart(); // every coordinator agent's scope set, every lead's folder looked at again (step 26)
   let url: string;
   try {
     url = await parts.front.start();

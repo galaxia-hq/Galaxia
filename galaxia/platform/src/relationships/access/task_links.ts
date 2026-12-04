@@ -36,7 +36,9 @@
 // (`link`, from apps' own agents) whatever it says.
 //
 // A gatherer's own agent (a coordinator: AgentAPI's COORDINATOR role) is in no task, and attached to no app
-// (`attachable`, the host's check): it reaches every app without.
+// (`attachable`, the host's check): it reaches every app without. Not a lead (step 26, leads.ts: an actor made the
+// coordinator agent of its subagents' folder while it ran), which keeps its task, and its place in the list, as the
+// actor it was.
 import type { Access } from "./access.ts";
 import { channelsOf, GROUP } from "./access.ts";
 import type { Agents, Row } from "../agent_calls.ts";
@@ -53,6 +55,8 @@ export class TaskLinks {
   private policy: AppPolicy;
   private agents: Agents;
   private ring: () => void;
+  /** the leads (leads.ts): coordinator agents kept as the actors they were */
+  leads: () => ReadonlySet<string> = () => new Set();
 
   constructor(
     host: () => Host | null,
@@ -74,10 +78,14 @@ export class TaskLinks {
     return this.agents.sessions();
   }
 
-  /** Whether `channel` is a gatherer's own agent's. */
+  /** Whether `channel` is a gatherer's own agent's (a lead's is not). */
   async coordinator(channel: string): Promise<boolean> {
+    const leads = this.leads();
     return (await this.rows()).some(
-      (r) => r.role === COORDINATOR && (channel === r.session_id || channel === r.started_as),
+      (r) =>
+        r.role === COORDINATOR &&
+        (channel === r.session_id || channel === r.started_as) &&
+        !leads.has(String(r.session_id)),
     );
   }
 

@@ -1,11 +1,11 @@
 // RELATIONSHIPS (DESIGN.md, step 15b): where things are -- the list's tree, one table of nodes and one of items
 // (tree/nodes.ts): the folders, the groups, the tasks, the actors and app windows in them; groups' titles and hidden
-// marks; the coordinator agents over its nodes -- what attachment follows from tasks (task_links.ts), who may use what
-// (access.ts), which window serves an agent's call (serving.ts) -- the only part that writes galaxia.db's `nodes`,
-// `items`, `node_numbers`, `tasks_grouped` and `coordinator_over`, and the one that tells the store what the agent
-// layer's changes of groups do to every part's rows (application.ts). What the reader does through the page's own
-// calls and routes -- a folder renamed or moved, actors moved or put in a folder -- is marked touched as it is done
-// (marks/touched.ts). Its answers:
+// marks; the coordinator agents over its nodes; where subagents go and how long (leads.ts, step 26) -- what attachment
+// follows from tasks (task_links.ts), who may use what (access.ts), which window serves an agent's call (serving.ts) --
+// the only part that writes galaxia.db's `nodes`, `items`, `node_numbers`, `tasks_grouped`, `coordinator_over`,
+// `lead_folders` and `lead_subagents`, and the one that tells the store what the agent layer's changes of groups do
+// to every part's rows (application.ts). What the reader does through the page's own calls and routes -- a folder
+// renamed or moved, actors moved or put in a folder -- is marked touched as it is done (marks/touched.ts). Its answers:
 //
 //     tree.make, rename, move, task, merge, make_group, alone,     the list's tree, by node ("group:<name>",
 //          remove, close, reopen, hide                             "folder:<n>", "task:<n>"; tree/calls.ts)
@@ -48,6 +48,7 @@ import type { AppInstances, Instance } from "../interfaces/apps.ts";
 import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import type { InstanceHooks } from "../interfaces/relationships.ts";
 import { Lock } from "./lock.ts";
+import { LeadRecords, Leads } from "./leads.ts";
 import { folderItem } from "./marks/touched.ts";
 import { Tree } from "./tree/walk.ts";
 import { Marks } from "./marks/marks.ts";
@@ -85,6 +86,8 @@ export class Relationships implements Offered {
   readonly instanceAnswers: InstanceAnswers;
   /** the user's marks on the list: saved, seen, hidden, touched (marks/) */
   readonly marks: Marks;
+  /** (step 26) where subagents go, and how long: the leads' folders (leads.ts) */
+  readonly leads: Leads;
   /** which window serves an agent's tool call, and which apps' tools it is given (access/serving.ts) */
   readonly serving: Serving;
   private changesBus: Changes;
@@ -117,6 +120,16 @@ export class Relationships implements Offered {
     this.coordinators = new Coordinators(this.agents, this.inGroups, this.ofGroups, this.titlesKept, this.over);
     this.groups = new Groups(this.agents, this.kept, this.inGroups, this.ofGroups, this.over);
     this.whole = new Whole(new Lock());
+    this.leads = new Leads({
+      records: new LeadRecords(o.store),
+      agents: this.agents,
+      inGroups: this.inGroups,
+      over: this.over,
+      coordinators: this.coordinators,
+      touched: this.marks.touchedMarks,
+      whole: this.whole,
+      ring,
+    });
     this.policy = new AppPolicy(o.settingsFile);
     this.instances = o.instances(
       {
@@ -142,6 +155,7 @@ export class Relationships implements Offered {
     const hostNow = () => this.instances;
     this.access = new Access(hostNow, this.tasksKept, this.agents, (row, known) => heldExecutor(hostNow(), row, known));
     this.links = new TaskLinks(hostNow, this.tasksKept, this.access, this.policy, this.agents, ring);
+    this.links.leads = () => this.leads.leads(); // (a lead keeps its task: step 26)
     this.folderCalls = new FolderCalls({
       agents: this.agents,
       groups: this.groups,
@@ -176,6 +190,7 @@ export class Relationships implements Offered {
       whole: this.whole,
       ring,
       appInstances: (g) => this.application.heldInstances(g),
+      leads: this.leads,
     });
     this.manage = new Manage({
       agents: this.agents,
@@ -199,6 +214,7 @@ export class Relationships implements Offered {
       host: hostNow,
       own: this.own,
       installed: o.installed,
+      subagentExecutor: (asker, agent) => this.subagentExecutor(asker, agent),
     });
     this.instanceAnswers = new InstanceAnswers({
       instances: this.instances,
@@ -281,6 +297,25 @@ export class Relationships implements Offered {
     };
   }
 
+  /** (step 26) The subagent `agent` of `asker` given its own executor where its starter's is (serving.ts's
+   * `openAsStarter`): on its starter's executor's machine, at its folder; none where its starter has none. */
+  async subagentExecutor(asker: string, agent: string): Promise<unknown> {
+    const rows = await this.agents.sessions();
+    const of = (id: string) => rows.find((r) => channelsOf(r).includes(id));
+    const starter = of(asker);
+    const mine = of(agent);
+    if (!starter || !mine) return null;
+    return this.serving.openAsStarter(mine, starter);
+  }
+
+  /** What it does as the platform starts, in the background: every coordinator agent's scope set (the folders have it
+   * now: coordinators.ts's `followAtStart`), and every lead's folder looked at again (step 26: what closed while it was
+   * down, leads.ts's `atStart`). */
+  atStart(): void {
+    this.coordinators.followAtStart();
+    this.leads.atStart();
+  }
+
   /** Every open page's list told to read the home again (the Python server's lists_changed). */
   ring(): void {
     this.changesBus.ring(null, "list");
@@ -294,7 +329,13 @@ export class Relationships implements Offered {
   }
 
   join(home: Row): Row {
-    return join(home, { kept: this.kept, inGroups: this.inGroups, ofGroups: this.ofGroups, over: this.over });
+    return join(home, {
+      kept: this.kept,
+      inGroups: this.inGroups,
+      ofGroups: this.ofGroups,
+      over: this.over,
+      leads: () => this.leads.leads(),
+    });
   }
 
   changes(): number {

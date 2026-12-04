@@ -18,6 +18,7 @@ import path from "node:path";
 import { INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
 import type { Instance } from "../../interfaces/apps.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
+import { LOCAL } from "../../interfaces/machines.ts";
 import { asText, textOf } from "../../shared/text.ts";
 import { sortedStrings } from "../../shared/order.ts";
 import { truthy } from "../../shared/arguments.ts";
@@ -261,6 +262,20 @@ export class Serving {
     const window = await this.p.open(LOCAL_EXECUTOR, group, folder, {}, agent, agent, where.machine || null);
     await this.p.link(group, window.id, agent);
     return window;
+  }
+
+  /** (step 26) A subagent's own executor, where its starter's is: the agent of `row` (its session's row), started by
+   * the agent of `starter` (its), given its own (`openOwn`) on the machine of its starter's executor window -- its own,
+   * else its task's (`heldExecutor`) -- at that window's folder -> it; null: its starter has none (its harness runs its
+   * own tools: so does the subagent's), or none could be opened. */
+  async openAsStarter(row: Row, starter: Row): Promise<Instance | null> {
+    const group = typeof starter.gatherer === "string" ? starter.gatherer : "";
+    if (!group) return null;
+    await this.p.instancesOf(group, null);
+    const theirs = heldExecutor(this.p.host(), starter, this.p.tasksOf(group), false);
+    if (theirs === null) return null;
+    const machine = theirs.machine && theirs.machine !== LOCAL ? theirs.machine : null;
+    return this.openOwn(row, { machine, folder: theirs.folder });
   }
 
   private async noneYours(gatherer: string, m: Manifest): Promise<string> {

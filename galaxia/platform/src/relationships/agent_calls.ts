@@ -60,6 +60,17 @@ export class Agents {
     return this.call("stop", { agent });
   }
 
+  /** (step 26) The running agent made a coordinator agent (`role` "coordinator": a lead, its scope this platform's to
+   * set) or an ordinary one again (null): AgentAPI's `set_role`. */
+  setRole(agent: string, role: string | null): Promise<unknown> {
+    return this.call("set_role", { agent, role });
+  }
+
+  /** What the agent is now, as the home lists it (AgentAPI's `agent_now`): its `status` among it ("closed": closed). */
+  agentNow(agent: string, group: string): Promise<Row> {
+    return this.call("agent_now", { agent, group });
+  }
+
   discard(agent: string): Promise<unknown> {
     return this.call("discard", { agent });
   }
