@@ -431,6 +431,14 @@ deps = ["app.notifications.panel"]
 [parts."app.notifications.panel"]
 paths = ["apps/notifications/panel/"]
 
+[parts."app.sandboxes"]
+# its backend Python on the SDK (sandboxes/), its panel a package of the workspace
+paths = ["apps/sandboxes/"]
+deps = ["py.sdk", "app.sandboxes.panel"]
+
+[parts."app.sandboxes.panel"]
+paths = ["apps/sandboxes/panel/"]
+
 [parts."app.settings"]
 paths = ["apps/settings/"]
 deps = ["app.settings.panel"]
@@ -493,12 +501,12 @@ why = "the Node SDK's calls are the definition's"
 [checks.lint]
 run = "pnpm lint"
 files = ["frontend/lint/imports.test.mjs"]
-parts = ["@platform-all", "compositor", "desktop", "fe.app", "fe.kit", "fe.livedocs", "fe.protocol", "fe.tokens", "fe.turns", "fe.ui", "app.chat.panel", "app.chat.backend", "app.groups.panel", "app.launcher.panel", "app.monitor.panel", "app.monitor.backend", "app.notifications.panel", "app.settings.panel", "app.sidebar.panel"]
+parts = ["@platform-all", "compositor", "desktop", "fe.app", "fe.kit", "fe.livedocs", "fe.protocol", "fe.tokens", "fe.turns", "fe.ui", "app.chat.panel", "app.chat.backend", "app.groups.panel", "app.launcher.panel", "app.monitor.panel", "app.monitor.backend", "app.notifications.panel", "app.sandboxes.panel", "app.settings.panel", "app.sidebar.panel"]
 why = "every package's lint, and the imports between them"
 
 [checks.build]
 run = "pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter \"./apps/**\" build"
-parts = ["fe.kit", "compositor", "app.chat.panel", "app.chat.backend", "app.groups.panel", "app.launcher.panel", "app.monitor.panel", "app.monitor.backend", "app.notifications.panel", "app.settings.panel", "app.sidebar.panel"]
+parts = ["fe.kit", "compositor", "app.chat.panel", "app.chat.backend", "app.groups.panel", "app.launcher.panel", "app.monitor.panel", "app.monitor.backend", "app.notifications.panel", "app.sandboxes.panel", "app.settings.panel", "app.sidebar.panel"]
 why = "the panel kit, the page and the shipped apps' panels and backends build"
 
 [checks.test-build]
@@ -509,7 +517,7 @@ why = "the build script's rules (build.mjs: the shared base, so a change to it r
 
 [checks.lint-panels]
 run = "pnpm --filter @galaxia/kit --filter \"./apps/**\" build && pnpm lint:panels"
-parts = ["fe.kit", "app.chat", "app.groups", "app.launcher", "app.monitor", "app.notifications", "app.settings", "app.sidebar"]
+parts = ["fe.kit", "app.chat", "app.groups", "app.launcher", "app.monitor", "app.notifications", "app.sandboxes", "app.settings", "app.sidebar"]
 why = "the apps' panels and the kit's plain scripts, as served"
 
 # ---------------------------------------------------------------------------------------------------- tags of black-box tests

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sandboxes</title>
+    <!-- the panel kit, served by Galaxia on the app's own origin (its `galaxia`) -->
+    <script src="/_galaxia/galaxia.js"></script>
+  </head>
+  <body class="sbx-panel">
+    <!-- the panel's one React root (src/main.tsx): the machines, adding one, where a task's commands run -->
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

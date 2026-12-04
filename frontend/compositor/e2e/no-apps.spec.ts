@@ -49,6 +49,7 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
     ["launcher", "new_tab"],
     ["monitor", "overlay"],
     ["notifications", "corner"],
+    ["sandboxes", "overlay"],
     ["settings", "panel"],
     ["sidebar", "side"],
   ]); // Galaxia's own alone (Settings: opened by the page's own controls)

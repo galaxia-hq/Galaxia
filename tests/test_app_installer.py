@@ -48,9 +48,9 @@ SHIPPED = os.path.join(ROOT, "apps")    # the apps Galaxia ships, in a checkout
 INDEX = os.path.join(ROOT, "galaxia", "platform", "index.toml")
 
 #: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay,
-#: Notifications' corner, Groups' overlay, the Launcher's new tab, the Sidebar's side): the page's, not in the app
-#: manager's catalog.
-SLOTTED = {"chat", "monitor", "notifications", "groups", "launcher", "sidebar"}
+#: Notifications' corner, Groups' and Sandboxes' overlay, the Launcher's new tab, the Sidebar's side): the page's,
+#: not in the app manager's catalog.
+SLOTTED = {"chat", "monitor", "notifications", "groups", "launcher", "sidebar", "sandboxes"}
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 

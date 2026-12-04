@@ -184,8 +184,8 @@ class InAPlatformTest(HomeBase):
     def test_the_page_watches_them_and_runs_a_command_where_it_is_offered(self):
         sid = self.call("contributions.watch", {})["stream"]
         first = self.p.item(sid)
-        self.assertEqual([(c["app"], c["name"], c["palette"]) for c in first["commands"]],
-                         [("beacon", "tidy", True), ("beacon", "sum", False)])
+        self.assertEqual([(c["app"], c["name"], c["palette"]) for c in first["commands"] if c["app"] == "beacon"],
+                         [("beacon", "tidy", True), ("beacon", "sum", False)])     # (and Galaxia's own apps')
         self.assertEqual(first["status"], [])
         got = self.call("commands.run", {"app": "beacon", "command": "tidy", "target": {"point": "palette"}})
         self.assertEqual(got["value"], {"tidied": {"point": "palette"}})
