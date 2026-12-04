@@ -238,7 +238,7 @@ def _kind(st: os.stat_result) -> str:
 
 
 def listing(here, args: dict, caller) -> dict:
-    p = places.place(here, args.get("path") or here.instance.folder)
+    p = places.place(here, args.get("path") or places.folder_of(here))
     if not os.path.isdir(p.real):
         raise (NotFound(f"{p.path}: no such folder") if not os.path.exists(p.real) else
                Invalid(f"{p.path}: not a folder"))

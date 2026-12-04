@@ -10,13 +10,14 @@ the connection -- its commands, the supervisor's processes, running on whatever 
                                                       machines part (phase 23.4)
 
 Each answers JSON, or a refusal of its kind (Invalid, NotFound, Refused, Gone), which reaches the agent as its call's
-error. An instance opened with `folders` (`open {folders}`) may reach those folders too (places.py)."""
+error. An instance opened with `folders` (`open {folders}`) may reach those folders too (places.py). Its folder is
+made as it is opened where it is not there (`~` its user's home on its machine)."""
 import os
 from typing import Callable, Dict, Optional
 
 from galaxia_app import Refused, connect
 
-from . import commands, files, search
+from . import commands, files, places, search
 
 TOOLS = ("run", "output", "input", "stop", "read", "write", "replace", "list", "stat", "remove", "move", "mkdir",
          "grep", "glob", "port")
@@ -38,7 +39,14 @@ def setup(galaxia, supervisor: Optional[Callable] = None,
     @galaxia.instances.on_open
     def opened(here, args):
         name = os.path.basename((here.instance.folder or "").rstrip("/"))
-        folders = [f for f in args.get("folders") or [] if isinstance(f, str) and os.path.isabs(f)]
+        folders = [f for f in args.get("folders") or [] if isinstance(f, str)
+                   and os.path.isabs(os.path.expanduser(f))]
+        own = places.folder_of(here)
+        if own and os.path.isabs(own):
+            try:
+                os.makedirs(own, exist_ok=True)          # (a folder on another machine, opened before anything is there)
+            except OSError:
+                pass                                     # (its paths refused, saying it is not there: places.py)
         return {"title": name or "Executor", "data": {"folders": folders}}
 
     handlers = {"run": ran.run, "output": ran.output, "input": ran.input, "stop": ran.stop,

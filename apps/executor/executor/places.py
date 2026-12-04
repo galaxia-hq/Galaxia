@@ -7,6 +7,8 @@ outside too.
                              name), `real` where it leads (what is read and written)
     place(here, path, base)  `path` (relative: from `base`, else the instance's folder) as a Place; Refused outside
     roots(here)              the folders, as their real paths
+    folder_of(here)          the instance's folder as a path of this machine: `~` its user's home here (the platform
+                             keeps another machine's folder as it was given), None for none
 """
 import os
 import tempfile
@@ -25,12 +27,19 @@ class Place:
     real: str
 
 
+def folder_of(here) -> Optional[str]:
+    folder = here.instance.folder
+    return os.path.expanduser(folder) if folder else None
+
+
 def roots(here) -> List[str]:
     """The instance's folders, then the temporary folder's: each real, each once, those that are there."""
     inst = here.instance
-    given = [inst.folder] if inst.folder else []
+    own = folder_of(here)
+    given = [own] if own else []
     data = inst.data if isinstance(inst.data, dict) else {}
-    given += [f for f in data.get("folders") or [] if isinstance(f, str) and os.path.isabs(f)]
+    given += [os.path.expanduser(f) for f in data.get("folders") or [] if isinstance(f, str)]
+    given = [f for f in given if os.path.isabs(f)]
     given += list(TEMPORARY)
     out: List[str] = []
     for f in given:
@@ -51,7 +60,7 @@ def place(here, path: object, base: Optional[str] = None, what: str = "path") ->
         raise Invalid(f"{what}: a path, please")
     p = os.path.expanduser(path)
     if not os.path.isabs(p):
-        start = base or here.instance.folder
+        start = base or folder_of(here)
         if not start:
             raise Invalid(f"{path}: a relative path, and this executor has no folder to start it from")
         p = os.path.join(start, p)
@@ -59,5 +68,7 @@ def place(here, path: object, base: Optional[str] = None, what: str = "path") ->
     real = os.path.realpath(p)
     folders = roots(here)
     if not inside(real, folders):
-        raise Refused(f"{path}: outside the folders this executor may use ({', '.join(folders) or 'none'})")
+        own = folder_of(here)
+        gone = f"; its own, {own}, is not there" if own and not os.path.isdir(own) else ""
+        raise Refused(f"{path}: outside the folders this executor may use ({', '.join(folders) or 'none'}{gone})")
     return Place(p, real)

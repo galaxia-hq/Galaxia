@@ -211,6 +211,22 @@ class FilesTest(Case):
         self.assertEqual(self.call("read", {"path": os.path.join(elsewhere, "secret")}, inst=inst,
                                    fake=fake)["content"], "no")
 
+    def test_its_folder_from_its_user_s_home_and_made_as_it_is_opened(self):
+        home = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-home-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        work = os.path.join(home, "work")
+        with mock.patch.dict(os.environ, {"HOME": home}):
+            fake, inst = self.make(folder="~/work")                # (another machine's folder, as the user gave it)
+            self.assertEqual(inst.folder, "~/work")
+            self.assertTrue(os.path.isdir(work))                   # made as it was opened
+            self.assertEqual(self.call("stat", {"path": "."}, inst=inst, fake=fake)["path"], work)
+            self.assertEqual(self.call("write", {"path": "a.txt", "content": "a"}, inst=inst, fake=fake)["path"],
+                             os.path.join(work, "a.txt"))
+            self.assertEqual([e["name"] for e in self.call("list", {}, inst=inst, fake=fake)["entries"]], ["a.txt"])
+            shutil.rmtree(work)                                    # gone since: a path in it refused, saying so
+            with self.assertRaisesRegex(Refused, "its own, .*work, is not there"):
+                self.call("read", {"path": "a.txt"}, inst=inst, fake=fake)
+
     def test_the_edit_guard_is_asked_before_a_write(self):
         path = os.path.join(self.folder, "held.txt")
         with mock.patch.object(records, "guard", lambda here, p, caller: f"{p}: open in a live document"):

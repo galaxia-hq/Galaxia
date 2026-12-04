@@ -650,9 +650,11 @@ class FakePlatform:
 
     def open(self, folder: Optional[str] = None, args: Optional[dict] = None, gatherer: Optional[str] = None,
              instance_id: Optional[str] = None) -> Instance:
-        """A new instance, opened by its `open` handler -> it, its title and data the app's."""
+        """A new instance, opened by its `open` handler -> it, its title and data the app's. A folder from `~` is kept
+        as given, as the platform keeps the folder of an instance on another machine."""
+        kept = folder if folder and folder.startswith("~") else os.path.realpath(folder) if folder else None
         made = Instance(id=instance_id or secrets.token_hex(8), app=self.name, gatherer=gatherer or self.group,
-                        folder=os.path.realpath(folder) if folder else None)
+                        folder=kept)
         with self.lock:
             self.instances[made.id] = made
             self.attached.setdefault(made.id, [])

@@ -30,7 +30,7 @@ RG: Optional[str] = shutil.which("rg")
 
 
 def _root(here, args: dict) -> places.Place:
-    p = places.place(here, args.get("path") or here.instance.folder)
+    p = places.place(here, args.get("path") or places.folder_of(here))
     if not os.path.exists(p.real):
         raise NotFound(f"{p.path}: nothing there")
     return p

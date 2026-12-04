@@ -169,7 +169,7 @@ class Commands:
         command = args.get("command")
         if not isinstance(command, str) or not command.strip():
             raise Invalid("command: the command line, please")
-        cwd = places.place(here, args.get("cwd") or here.instance.folder or os.getcwd(), what="cwd").path
+        cwd = places.place(here, args.get("cwd") or places.folder_of(here) or os.getcwd(), what="cwd").path
         if not os.path.isdir(cwd):
             raise NotFound(f"{cwd}: no such folder to run in")
         env = dict(self.environment)
