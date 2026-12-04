@@ -207,7 +207,13 @@ export class SupervisedProcess implements BackendProcess {
       return false;
     }
     const ended = new Promise<string>((resolve) => conn.onEnd(resolve));
-    const mine = { protocol: VERSION, calls: this.calls, app: this.name, ...(this.label ? { label: this.label } : {}) };
+    const mine = {
+      protocol: VERSION,
+      calls: this.calls,
+      app: this.name,
+      pid: process.pid, // (1.6: the platform's process -- a reattach's, the new platform's)
+      ...(this.label ? { label: this.label } : {}),
+    };
     const check = (theirs: Record<string, unknown>) =>
       refusal(VERSION, theirs.protocol, `${this.name} (its galaxia_app)`, "this Galaxia");
     const saidBefore = Number(listed.labels?.[SAID]) === pid;

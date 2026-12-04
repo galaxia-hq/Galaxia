@@ -137,6 +137,7 @@ export function environment(
   base: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...base, GALAXIA_APP: name, PYTHONUNBUFFERED: "1" };
+  env[PLATFORM_PID_ENV] = String(process.pid); // (the platform's process: a supervisor's backend's parent is no platform)
   delete env[PYTHON_ENV]; // (the platform's own word, not its apps')
   for (const own of SUPERVISOR_OWN) delete env[own]; // (the platform's supervisor token is its own: an app's, its)
   const own = ownPython(folder);
@@ -148,6 +149,10 @@ export function environment(
   } else env.PYTHONPATH = [sdk ?? "", env.PYTHONPATH ?? ""].filter((p) => p).join(path.delimiter);
   return env;
 }
+
+/** The platform's process, as it tells an app's backend in its environment (and, 1.6, its hello's `pid`, which a
+ * backend reattached after the platform started again takes): @galaxia/app's PLATFORM_PID_ENV. */
+export const PLATFORM_PID_ENV = "GALAXIA_PLATFORM_PID";
 
 /** What the supervisor tells a process it runs (galaxia/core/clients/supervisor.py's OWN): the platform's, never
  * handed on to an app -- a backend asking `processes` is given its own by the supervisor. */
@@ -324,6 +329,7 @@ export class AppProcess implements BackendProcess {
           protocol: VERSION,
           calls: this.calls,
           app: this.name,
+          pid: process.pid, // (1.6: the platform's process)
           ...(this.label ? { label: this.label } : {}),
         },
         (theirs) => refusal(VERSION, theirs.protocol, `${this.name} (its galaxia_app)`, "this Galaxia"),

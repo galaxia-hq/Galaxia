@@ -15,7 +15,7 @@
 // What it keeps of a record is what it was given, `server` aside: the view's to say.
 import fs from "node:fs";
 import path from "node:path";
-import { Invalid } from "@galaxia/app";
+import { Invalid, platformPid } from "@galaxia/app";
 
 /** What a group's model was asked for (the view's features/history/kinds.ts), and "claude": an AGENTS.md made as a
  * CLAUDE.md, before AGENTS.md was. */
@@ -35,8 +35,9 @@ const ID = /^[0-9a-f]{12}$/;
 export type Rec = Record<string, unknown> & { id: string; gatherer: string; kind: string; status: string };
 
 export interface RecordsOptions {
-  /** The process of the platform this backend runs under -- whose jobs the records it is given running are -- the one
-   * that started it (process.ppid). */
+  /** The process of the platform this backend runs under -- whose jobs the records it is given running are -- as the
+   * platform says it (@galaxia/app's `platformPid`: its hello, the one of each reattach, else its environment): under a
+   * supervisor, the backend's parent is the supervisor, not the platform. */
   owner?: number;
   /** Whether a process runs (`alive`, below). */
   alive?: (pid: unknown) => boolean;
@@ -60,15 +61,21 @@ export function alive(pid: unknown): boolean {
 
 export class Records {
   readonly folder: string;
-  readonly owner: number;
+  readonly #owner: () => number;
   readonly #alive: (pid: unknown) => boolean;
   readonly #now: () => number;
 
   constructor(folder: string, o: RecordsOptions = {}) {
     this.folder = folder;
-    this.owner = o.owner ?? process.ppid;
+    const given = o.owner;
+    this.#owner = given !== undefined ? () => given : platformPid; // (asked each time: a platform started again)
     this.#alive = o.alive || alive;
     this.#now = o.now || (() => Date.now() / 1000);
+  }
+
+  /** The platform's process now: the one its running records name. */
+  get owner(): number {
+    return this.#owner();
   }
 
   /** Record `id`'s file; Invalid: not an id of ours (nothing outside the folder is ever named). */

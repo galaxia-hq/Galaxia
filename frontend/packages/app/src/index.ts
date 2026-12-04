@@ -17,5 +17,6 @@ export { FRAMES, PROTOCOL, UNBOUND } from "./calls.gen.ts";
 export type * from "./calls.gen.ts";
 export { asGalaxiaError, Busy, errorOf, GalaxiaError, Gone, Invalid, NotFound, Refused, STATUS } from "./errors.ts";
 export { CLOCK_ENV, NAME_ENV, takeStdio } from "./stdio.ts";
+export { PLATFORM_PID_ENV, platformPid } from "./platform.ts";
 export type { Following, Galaxia, GalaxiaEvent, Here, Maybe, RouteValues, TellOptions } from "./types.ts";
 export type { GalaxiaStream } from "@galaxia/protocol";

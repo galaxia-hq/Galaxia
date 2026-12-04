@@ -12,6 +12,7 @@ import { callerOf, frameOf, instanceOf, Link, Request, Response, ToolResult, typ
 import { asGalaxiaError, GalaxiaError, Invalid, NotFound, Refused } from "./errors.ts";
 import { Each, Follower, Route } from "./parts.ts";
 import type { Pipe } from "./pipe.ts";
+import { platformSaid } from "./platform.ts";
 import type { Galaxia, Here } from "./types.ts";
 
 type Fn = (...a: never[]) => unknown;
@@ -65,6 +66,7 @@ export class Session {
     this.label = String(hello.label || "") || name;
     this.protocol = String(hello.protocol || "");
     this.calls = new Set((Array.isArray(hello.calls) ? hello.calls : []).map(String));
+    platformSaid(hello); // (the platform's process: platform.ts)
     this.#hello = mine;
     this.#peer = this.#attached(1);
     pipe.each((m: Message) => {
@@ -119,6 +121,7 @@ export class Session {
     this.label = String(hello.label || "") || this.label;
     this.protocol = String(hello.protocol || "");
     this.calls = new Set((Array.isArray(hello.calls) ? hello.calls : []).map(String));
+    platformSaid(hello); // (a platform started again: the new one's process)
   }
 
   /** Its handlers served from now on (galaxia.run()). */

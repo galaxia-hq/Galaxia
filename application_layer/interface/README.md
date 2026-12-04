@@ -108,7 +108,7 @@ app's origin). Both carry the same messages.
 | Message | What |
 |---|---|
 | `{"hello": {"protocol", "app", "library", "reattach"}}` | the app's first message (a panel's: `protocol`, `library`); `"reattach": true`, it takes a reattach (below) |
-| `{"hello": {"protocol", "calls"}}` | Galaxia's answer: the calls it serves this app (its system calls only to a first party app), or with `"refused"`, why it refuses the app, and the end |
+| `{"hello": {"protocol", "calls", "pid"}}` | Galaxia's answer: the calls it serves this app (its system calls only to a first party app), or with `"refused"`, why it refuses the app, and the end; (1.6) `pid`, the platform's process -- a backend run by a supervisor has the supervisor for its parent (GALAXIA_PLATFORM_PID in its environment says it until a hello does) |
 | `{"hello": {"protocol", "calls", "reattach": true}}` | Galaxia, mid-session: attached to the app's process again (below); the app answers with its hello again |
 | `{"id", "call", "args"}` | a request, either way: a call of the definition's, or a handler's |
 | `{"reply": id, "value"}` | its answer |
