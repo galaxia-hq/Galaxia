@@ -112,8 +112,8 @@ function home(o: { windows?: Instance[]; noLocal?: boolean } = {}) {
     shown: (i) => `${manifests.get(i.app)?.label} (id ${i.id})`,
     instancesOf: async (g, which) => host.instancesOf(g, which),
     reusable: async () => null,
-    open: async (a, _g, folder, _args, by, agent = null) => {
-      opened.push(`${a} ${folder} ${by}${agent ? ` for ${agent}` : ""}`);
+    open: async (a, _g, folder, _args, by, agent = null, machine = null) => {
+      opened.push(`${a} ${folder} ${by}${agent ? ` for ${agent}` : ""}${machine ? ` on ${machine}` : ""}`);
       const made = inst(`n${opened.length}`, a, folder ?? "", agent ?? undefined);
       windows.push(made);
       return made;
@@ -271,6 +271,8 @@ describe("an executor's tools (agents/tools.ts)", () => {
     assert.equal(heldExecutor(h.host, ROWS[3], h.known)?.id, "n1");
     assert.deepEqual((await gateway(h).g.launchKit(ROWS[3])).executor, { server: APPS_SERVER, prefix: "executor_" });
     assert.equal(await h.serving.openOwn({ ...ROWS[3], cwd: "" }), null); // no folder
+    await h.serving.openOwn(ROWS[6], { machine: "vm", folder: "/far" }); // (where another start says: step 26's)
+    assert.equal(h.opened.at(-1), "executor /far c7 for c7 on vm");
     assert.equal(await home({ noLocal: true }).serving.openOwn(ROWS[3]), null); // no Local executor found
   });
 });

@@ -206,7 +206,8 @@ export class Answers {
         args: Record<string, unknown>,
         by: string,
         agent: string | null = null,
-      ) => ins.open(app, group, folder, args, by, null, agent),
+        machine: string | null = null,
+      ) => ins.open(app, group, folder, args, by, machine, agent),
       close: (group: string, id: string, by: string) => ins.closeInstance(group, id, by),
     };
   }

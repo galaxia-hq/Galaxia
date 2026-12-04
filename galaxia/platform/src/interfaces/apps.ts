@@ -135,7 +135,8 @@ export interface AppPlaces {
   /** the app instance `id` is now once its group is read (another, if one took it over); null: none open */
   moved(gatherer: string, id: string): Promise<string | null>;
   /** app `app`'s instance for `gatherer` and `folder`: the open one where there is one to be, else a new one, opened
-   * by its backend (app_host.py's `open`); `agent` (step 25), one agent's own (an executor), kept apart from any other */
+   * by its backend (app_host.py's `open`); `agent` (step 25), one agent's own (an executor), kept apart from any other;
+   * `machine`, the machine it runs on (none: the home's) */
   open(
     app: string,
     gatherer: string,
@@ -143,10 +144,15 @@ export interface AppPlaces {
     args: Record<string, unknown>,
     by: string,
     agent?: string | null,
+    machine?: string | null,
   ): Promise<Instance>;
   /** (step 25) a new agent's own executor opened, in its task (relationships/' serving.ts's `openOwn`): the session
-   * row's {gatherer, session_id, cwd} -> it; null: none could be */
-  ownExecutor?(row: Record<string, unknown>): Promise<Instance | null>;
+   * row's {gatherer, session_id, cwd}, and where (`machine`, none: this one; `folder`, none: the agent's) -> it; null:
+   * none could be */
+  ownExecutor?(
+    row: Record<string, unknown>,
+    where?: { machine?: string | null; folder?: string | null },
+  ): Promise<Instance | null>;
   /** the instance closed (`by`): its backend told, its agents detached (app_host.py's `close_instance`) */
   close(gatherer: string, id: string, by: string): Promise<void>;
 }

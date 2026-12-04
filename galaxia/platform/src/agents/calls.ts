@@ -21,6 +21,7 @@
 import fs from "node:fs";
 import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../interfaces/dispatch.ts";
 import type { AgentsParts } from "../interfaces/agents.ts";
+import { openExecutor } from "./starts.ts";
 import { cut } from "../shared/text.ts";
 import { agentError, notReadNow, refusals } from "./errors.ts";
 import { isChat, type Pane } from "./pane/pane.ts";
@@ -366,8 +367,7 @@ export class Calls {
     };
     const started = (await this.agents.call("start", { spec })) as Row;
     const agent = asText(started.agent);
-    if (started.machine === true && this.parts.ownExecutor)
-      await this.parts.ownExecutor({ gatherer: inst.gatherer, session_id: agent, cwd }).catch(() => null); // (step 25)
+    if (started.machine === true) await openExecutor(this.parts, { gatherer: inst.gatherer, session_id: agent, cwd });
     await this.parts.apps.messenger.send(inst.gatherer, agent, text as string, c.who.name);
     return agent;
   }

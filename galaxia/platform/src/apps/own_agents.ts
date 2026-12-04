@@ -236,9 +236,9 @@ export class Messenger {
     cwd: string,
   ): Promise<string> {
     let agent: string;
-    let machine: boolean;
+    let machinePart: boolean;
     try {
-      ({ agent, machine } = await startAgent(this.agents, instance.gatherer, cwd, harness, model));
+      ({ agent, machinePart } = await startAgent(this.agents, instance.gatherer, cwd, harness, model));
     } catch (err) {
       throw new AppError((err as Error).message);
     }
@@ -246,7 +246,7 @@ export class Messenger {
     const places = this.places();
     if (await places.link(instance.gatherer, instance.id, agent))
       await places.attach(instance.gatherer, instance.id, agent, "app"); // the app and its agent: one task
-    await withExecutor(places, instance.gatherer, agent, cwd, machine); // (in that task: before its first message)
+    if (machinePart) await withExecutor(places, instance.gatherer, agent, cwd); // (in that task: before its message)
     void named(this.agents, instance.gatherer, agent, name);
     await this.send(instance.gatherer, agent, text, instance.app);
     return agent;
@@ -255,7 +255,7 @@ export class Messenger {
 
 /** A new agent started (AgentAPI's `start`, StartSpec's defaults but those given, its permission mode "auto"; its
  * harness the home's default where none is named, step 25) -> its id, and whether its harness has a machine part
- * (Started's `machine`). */
+ * (Started's `machine`: `machinePart`). */
 export async function startAgent(
   agents: AgentCalls,
   group: string,
@@ -263,7 +263,7 @@ export async function startAgent(
   harness: string | null,
   model: string | null,
   name: string | null = null,
-): Promise<{ agent: string; machine: boolean }> {
+): Promise<{ agent: string; machinePart: boolean }> {
   const spec = {
     group,
     cwd,
@@ -278,22 +278,22 @@ export async function startAgent(
     contributions: null,
   };
   const got = (await agents.call("start", { spec })) as { agent: string; machine?: boolean };
-  return { agent: got.agent, machine: !!got.machine };
+  return { agent: got.agent, machinePart: !!got.machine };
 }
 
-/** (step 25) The new agent `agent` of `gatherer` given its own executor -- the Local executor's window at its folder
- * `cwd`, in its task (relationships/' `ownExecutor`) -- where its harness has a machine part (`machine`). One that does
+/** (step 25) The new agent `agent` of `gatherer`, whose harness has a machine part, given its own executor -- the Local
+ * executor's window on `machine` (none: this one) at `cwd`, in its task (relationships/' `ownExecutor`). One that does
  * not open is said on stderr: the agent runs its own tools then. */
 export async function withExecutor(
   places: AppPlaces,
   gatherer: string,
   agent: string,
   cwd: string,
-  machine: boolean,
+  machine: string | null = null,
 ): Promise<void> {
-  if (!machine || !places.ownExecutor) return;
+  if (!places.ownExecutor) return;
   try {
-    await places.ownExecutor({ gatherer, session_id: agent, cwd });
+    await places.ownExecutor({ gatherer, session_id: agent, cwd }, { machine });
   } catch (err) {
     process.stderr.write(`platform: ${agent}'s executor did not open (${(err as Error)?.message ?? String(err)})\n`);
   }
@@ -389,16 +389,16 @@ export async function startWithAgent(
   if (!isDir) throw new AppError(`no directory ${where}`);
   const inst = await o.places.open(app, gatherer, where, {}, "user");
   let agent: string;
-  let machine: boolean;
+  let machinePart: boolean;
   try {
-    ({ agent, machine } = await startAgent(o.agents, gatherer, where, harness || null, model));
+    ({ agent, machinePart } = await startAgent(o.agents, gatherer, where, harness || null, model));
   } catch (err) {
     await o.places.close(gatherer, inst.id, "user");
     throw new AppError((err as Error).message);
   }
   o.own.put(agent, app, inst.id); // the instance's own agent
   if (await o.places.link(gatherer, inst.id, agent)) await o.places.attach(gatherer, inst.id, agent, "user"); // one task
-  await withExecutor(o.places, gatherer, agent, where, machine); // (its own executor, in that task)
+  if (machinePart) await withExecutor(o.places, gatherer, agent, where); // (its own executor, in that task)
   const folder = path.basename(where.replace(/\/+$/, "")) || where;
   void named(o.agents, gatherer, agent, name || format(m.agent.name, { app: m.label, folder }));
   const session = (await o.agents.call("session", { agent })) as Record<string, unknown>;

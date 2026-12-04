@@ -6,126 +6,17 @@
 // Python's habits.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import type { Manifest } from "@galaxia/protocol";
-import { Relationships } from "../src/relationships/relationships.ts";
-import { heldExecutor } from "../src/relationships/access/serving.ts";
-import { Instances } from "../src/apps/instances.ts";
 import { Tree } from "../src/relationships/tree/walk.ts";
-import type { AppsHost, Instance } from "../src/interfaces/relationships.ts";
 import { Avatars } from "../src/agents/avatars.ts";
-import { Changes } from "../src/shared/changes.ts";
 import { compare } from "../src/shared/order.ts";
 import { isoMicros } from "../src/shared/clock.ts";
 import { linesOf, oneLine, quoted } from "../src/shared/text.ts";
 import { whole } from "../src/shared/arguments.ts";
-import { Store, version } from "../src/shared/store.ts";
+import { version } from "../src/shared/store.ts";
 import { DatabaseSync } from "node:sqlite";
-
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gxp-")));
-let n = 0;
-
-type Row = Record<string, unknown>;
-
-/** A fake agent service: the calls relationships/ makes, each answered from `rows` (its sessions) and `events` (the
- * host's
- * records it keeps, by group), every call kept. */
-function agentService(o: { rows?: Row[]; events?: Record<string, Row[]> } = {}) {
-  const asked: [string, Row][] = [];
-  const rows = o.rows ?? [];
-  return {
-    asked,
-    call: async (op: string, args: Row = {}) => {
-      asked.push([op, args]);
-      if (op === "sessions") return rows;
-      if (op === "group_names") return ["g", "h"];
-      if (op === "scopes") return {};
-      if (op === "has_calls") return true;
-      if (op === "app_events") return (o.events ?? {})[String(args.group)] ?? [];
-      return null;
-    },
-    feed: async () => {
-      throw new Error("no feed");
-    },
-  };
-}
-
-const manifest = (name: string, more: Partial<Manifest> = {}) =>
-  ({
-    name,
-    label: name.toUpperCase(),
-    instances: "many",
-    access: "task",
-    on_task: "join",
-    replaces: [],
-    slot: "panel",
-    backend: { python: null, command: ["x"] },
-    agent: { offered: false },
-    ...more,
-  }) as unknown as Manifest;
-
-/** A fake apps/: every app of `apps` found, each with a backend that titles an instance by its folder's name; what it
- * records, tells and is told kept. */
-function appsHost(apps: Manifest[]) {
-  const recorded: [string, string, Row, string | null][] = [];
-  const told: [string, string, boolean][] = [];
-  const found = new Map(apps.map((m) => [m.name, { manifest: m, failed: null as string | null }]));
-  const host: AppsHost = {
-    hosted: (app) => found.get(app) ?? null,
-    apps: () => found,
-    hasBackend: (app) => found.has(app),
-    opened: async (i: Instance) => ({ title: path.basename(i.folder ?? "") || i.app, data: { n: 1 } }),
-    closed: async () => undefined,
-    sleep: async () => undefined,
-    folded: async () => undefined,
-    takesOver: async () => 0,
-    tellBackend: (i, channel, attached) => void told.push([i.id, channel, attached]),
-    tell: () => undefined,
-    record: (i, kind, payload, channel) => void recorded.push([i.id, kind, payload, channel ?? null]),
-    flush: async () => undefined,
-    chosen: () => ({}),
-    ownAgents: {
-      every: () => new Map(),
-      of: () => null,
-      ofInstance: () => [],
-      put: () => undefined,
-      forget: () => undefined,
-    },
-  };
-  return { host, recorded, told };
-}
-
-function platform(
-  o: { rows?: Row[]; events?: Record<string, Row[]>; apps?: Manifest[]; before?: (file: string) => void } = {},
-) {
-  const home = path.join(tmp, `home${++n}`);
-  fs.mkdirSync(home, { recursive: true });
-  o.before?.(path.join(home, "galaxia.db"));
-  const store = new Store(path.join(home, "galaxia.db"));
-  const changes = new Changes();
-  const agents = agentService(o);
-  const installed = {
-    found: () => ({ apps: new Map(), broken: new Map() }),
-    firstParty: () => false,
-    origin: () => "home",
-  };
-  const apps = appsHost(
-    o.apps ?? [manifest("pad", { instances: "per-folder" }), manifest("board", { access: "group" })],
-  );
-  const places = new Relationships({
-    store,
-    changes,
-    agents,
-    installed,
-    settingsFile: path.join(home, "app_settings.json"),
-    now: () => 1000,
-    apps: apps.host,
-    instances: (hooks, calls) => new Instances(store, calls, apps.host, hooks),
-  });
-  return { home, store, changes, agents, reader: places.marks, places, apps };
-}
+import { platform, type Row } from "./relationships_home.ts";
 
 describe("an app's instances, kept by apps/ for relationships/", () => {
   it("opens one per folder, names it, attaches an agent into its task, detaches, moves, closes", async () => {
@@ -222,49 +113,6 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     assert.deepEqual(ins.agentsOf(a.id), ["c1", "c2"]);
     await places.application.agentDiscarded("g", "c2"); // (never started: the agent layer forgot it)
     assert.deepEqual(ins.agentsOf(a.id), ["c1"]);
-  });
-
-  it("opens an agent's own executor for it alone, in a task of the two, and keeps it with it (step 25)", async () => {
-    const rows: Row[] = [
-      { session_id: "c1", gatherer: "g", cwd: "" },
-      { session_id: "c2", gatherer: "g", cwd: "" },
-      { session_id: "c3", gatherer: "g", cwd: "" },
-    ];
-    const executor = manifest("executor", { instances: "per-folder", executor: true } as Partial<Manifest>);
-    const { places, home, apps } = platform({ rows, apps: [executor, manifest("pad", { instances: "per-folder" })] });
-    const work = path.join(home, "work");
-    fs.mkdirSync(work);
-    for (const r of rows) r.cwd = work;
-    const ins = places.instances;
-    const tasked = () => places.tasksKept.of("g").tasked;
-    const one = (await places.serving.openOwn(rows[0])) as Instance;
-    assert.deepEqual([one.agent, one.folder], ["c1", work]);
-    assert.equal(tasked()[`app:${one.id}`], tasked().c1, "a task of the two");
-    assert.deepEqual(ins.agentsOf(one.id), ["c1"]);
-    const two = (await places.serving.openOwn(rows[1])) as Instance;
-    assert.notEqual(two.id, one.id, "the same folder: each agent its own");
-    assert.equal((await places.serving.openOwn(rows[1]))?.id, two.id, "its own again");
-    const free = await ins.open("executor", "g", work); // (the user's: no one agent's)
-    assert.ok(![one.id, two.id].includes(free.id), "no one agent's: another");
-    // c2 put in c1's task: its executor goes with it, and each runs its own agent's machine tools
-    await places.taskChange({ gatherer: "g", do: "add", to: "c1", items: ["c2"] });
-    assert.equal(tasked()[`app:${two.id}`], tasked().c1);
-    const known = places.tasksKept.of("g");
-    assert.deepEqual(
-      rows.map((r) => heldExecutor(ins, r, known)?.id ?? null),
-      [one.id, two.id, free.id], // (c3, started before: none of its own -- its Local one, at its folder)
-    );
-    // taken out of the task, the agent and its executor a task again
-    await places.taskChange({ gatherer: "g", do: "out", items: ["c2"] });
-    assert.equal(tasked()[`app:${two.id}`], tasked().c2);
-    assert.notEqual(tasked().c2, tasked().c1);
-    // kept as one agent's own: its record says so
-    const kept = apps.recorded.find(([id, kind]) => id === two.id && kind === "app_opened");
-    assert.equal((kept?.[2].instance as Row).agent, "c2");
-    // a discarded agent's own executor closed, out of its task
-    await places.application.agentDiscarded("g", "c2");
-    assert.equal(ins.get(two.id), null);
-    assert.equal(tasked()[`app:${two.id}`], undefined);
   });
 
   it("keeps the home's own in galaxia.db, a first party app's alone", async () => {

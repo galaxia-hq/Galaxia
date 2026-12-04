@@ -44,15 +44,28 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
     contributions: null,
   };
   const started = (await parts.agents.call("start", { spec })) as Row;
-  const agent = started.agent;
-  const session = await parts.agents.call("session", { agent });
-  if (started.machine === true && parts.ownExecutor && session && typeof session === "object")
-    await parts
-      .ownExecutor(session as Row)
-      .catch((err: unknown) =>
-        parts.say(`${String(agent)}: its executor did not open: ${(err as Error)?.message ?? String(err)}`),
-      );
+  const session = await parts.agents.call("session", { agent: started.agent });
+  if (started.machine === true && session && typeof session === "object") await openExecutor(parts, session as Row);
   return session;
+}
+
+/** (step 25) The new agent of `session` ({gatherer, session_id, cwd}: its row) given its own executor -- for one whose
+ * harness has a machine part (AgentAPI's Started `machine`, the caller's to know): the Local executor's window on
+ * `machine` (none: This Mac) at `folder` (none: the agent's folder), for it alone, in its task (relationships/'
+ * `ownExecutor`). Awaited before the agent's first message, which launches it with its executor. One that does not
+ * open is said; the agent runs its own tools then. */
+export async function openExecutor(
+  parts: AgentsParts,
+  session: Row,
+  machine: string | null = null,
+  folder: string | null = null,
+): Promise<void> {
+  if (!parts.ownExecutor) return;
+  try {
+    await parts.ownExecutor(session, { machine, folder });
+  } catch (err) {
+    parts.say(`${String(session.session_id)}: its executor did not open: ${(err as Error)?.message ?? String(err)}`);
+  }
 }
 
 /** {over | gatherer, cwd?, harness?}: the coordinator agent over the node `over` ("all", "groups:<id>",

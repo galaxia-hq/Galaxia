@@ -27,6 +27,9 @@ import { channelsOf, GROUP, GROUP_WHY, lead } from "./access.ts";
 
 type Row = Record<string, unknown>;
 
+/** Where an agent's own executor opens (`openOwn`): on `machine` (none: this one), at `folder` (none: the agent's). */
+export type OwnWhere = { machine?: string | null; folder?: string | null };
+
 /** What serving reads of the rest of relationships/ (as the tool gateway read it through its parts). */
 export interface ServingParts {
   usable(row: Row, app?: string | null): Promise<[Instance, string][]>;
@@ -40,6 +43,7 @@ export interface ServingParts {
     args: Record<string, unknown>,
     by: string,
     agent?: string | null,
+    machine?: string | null,
   ): Promise<Instance>;
   reusable(gatherer: string, app: string, folder: string | null): Promise<Instance | null>;
   onTask(m: Manifest): string;
@@ -102,9 +106,8 @@ export function heldExecutor(host: Host | null, row: Row, known: GroupTasks, wit
   const local =
     cwd === null
       ? null
-      : (held.find(
-          (i) => i.app === LOCAL_EXECUTOR && !i.agent && i.folder !== null && realFolder(i.folder) === cwd,
-        ) ?? null);
+      : (held.find((i) => i.app === LOCAL_EXECUTOR && !i.agent && i.folder !== null && realFolder(i.folder) === cwd) ??
+        null);
   return executorOf(own, windows, isExecutor, local);
 }
 
@@ -245,16 +248,17 @@ export class Serving {
   }
 
   /** A new agent's own executor (step 25: agents/starts.ts and the other starts, for an agent whose harness has a
-   * machine part -- AgentAPI's Started `machine`, the caller's to know): the Local executor's window at its folder, on
-   * this machine, opened for it alone (its `agent`), and put in its task -- a task of the two where it is in none
-   * (task_links.ts's `link`; a coordinator agent is in none, ever) -> it; null: no Local executor found, or no group,
-   * folder or agent. */
-  async openOwn(row: Row): Promise<Instance | null> {
+   * machine part -- AgentAPI's Started `machine`, the caller's to know): the Local executor's window on `where.machine`
+   * (none: this one) at `where.folder` (none: the agent's folder), opened for it alone (its `agent`), and put in its
+   * task -- a task of the two where it is in none (task_links.ts's `link`; a coordinator agent is in none, ever) -> it;
+   * null: no Local executor found, or no group, folder or agent. */
+  async openOwn(row: Row, where: OwnWhere = {}): Promise<Instance | null> {
     const group = typeof row.gatherer === "string" ? row.gatherer : "";
     const cwd = typeof row.cwd === "string" && row.cwd ? row.cwd : null;
+    const folder = where.folder || cwd;
     const agent = typeof row.session_id === "string" ? row.session_id : "";
-    if (!group || cwd === null || !agent || !this.p.host()?.app(LOCAL_EXECUTOR)?.executor) return null;
-    const window = await this.p.open(LOCAL_EXECUTOR, group, cwd, {}, agent, agent);
+    if (!group || folder === null || !agent || !this.p.host()?.app(LOCAL_EXECUTOR)?.executor) return null;
+    const window = await this.p.open(LOCAL_EXECUTOR, group, folder, {}, agent, agent, where.machine || null);
     await this.p.link(group, window.id, agent);
     return window;
   }

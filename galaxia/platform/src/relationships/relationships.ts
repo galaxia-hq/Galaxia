@@ -47,7 +47,7 @@ import type { InstanceHooks } from "../interfaces/relationships.ts";
 import { Lock } from "./lock.ts";
 import { Tree } from "./tree/walk.ts";
 import { Marks } from "./marks/marks.ts";
-import { heldExecutor, Serving } from "./access/serving.ts";
+import { heldExecutor, Serving, type OwnWhere } from "./access/serving.ts";
 import { Answers as InstanceAnswers } from "./access/windows.ts";
 import { TaskLinks } from "./access/task_links.ts";
 import { appItem, appOf, Tasks } from "./tasks.ts";
@@ -218,10 +218,11 @@ export class Relationships implements Offered {
     });
   }
 
-  /** (step 25) A new agent's own executor, opened at its folder in its task (serving.ts's `openOwn`), for a start
-   * whose harness has a machine part: the session row -> it; null: none could be. */
-  ownExecutor(row: Row): Promise<unknown> {
-    return this.serving.openOwn(row);
+  /** (step 25) A new agent's own executor, opened in its task on `where.machine` (none: this one) at `where.folder`
+   * (none: its folder) -- serving.ts's `openOwn` -- for a start whose harness has a machine part: the session row ->
+   * it; null: none could be. */
+  ownExecutor(row: Row, where: OwnWhere = {}): Promise<unknown> {
+    return this.serving.openOwn(row, where);
   }
 
   /** Every open page's list told to read the home again (the Python server's lists_changed). */

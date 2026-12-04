@@ -51,9 +51,10 @@ export interface AgentsParts {
   say(line: string): void;
   /** every actor saved for later (relationships/' marks): put_away.ts leaves the others alone */
   saved(): SavedMarks;
-  /** relationships/: a new agent's own executor (step 25), for one whose harness has a machine part -- opened at its
-   * folder, in its task (serving.ts's `openOwn`) */
-  ownExecutor?(session: Row): Promise<unknown>;
+  /** relationships/: a new agent's own executor (step 25), for one whose harness has a machine part -- opened on
+   * `where.machine` (none: this one) at `where.folder` (none: the agent's folder), in its task (serving.ts's
+   * `openOwn`); agents/starts.ts's `openExecutor` asks it */
+  ownExecutor?(session: Row, where?: { machine?: string | null; folder?: string | null }): Promise<unknown>;
 }
 
 /** Each actor's avatar (agents/avatars.ts), as the overview gives every actor of the home one. */

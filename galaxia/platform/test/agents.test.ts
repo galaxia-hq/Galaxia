@@ -13,7 +13,7 @@ import { describe, it } from "node:test";
 import { detailOf, signature, terminalOutput, type Printed } from "../src/agents/pane/details.ts";
 import { asking, Calls, failing, stateOf } from "../src/agents/calls.ts";
 import { refusals } from "../src/agents/errors.ts";
-import { answers } from "../src/agents/starts.ts";
+import { answers, openExecutor } from "../src/agents/starts.ts";
 import { Pane } from "../src/agents/pane/pane.ts";
 import { guessType, saveUpload } from "../src/agents/uploads.ts";
 import { bytesOf, decimal } from "../src/shared/arguments.ts";
@@ -412,7 +412,8 @@ describe("the public agents.* calls", () => {
         session: (a) => ({ session_id: a.agent, gatherer: "g", cwd: "/w", harness: "claude" }),
       },
     });
-    p.ownExecutor = async (row) => void opened.push(row);
+    const where: unknown[] = [];
+    p.ownExecutor = async (row, at) => void (opened.push(row), where.push(at));
     const create = answers(p)["agents.create"];
     assert.deepEqual(await create(ctx(), { group: "g", cwd: "/w" }), {
       session_id: "new1",
@@ -433,6 +434,12 @@ describe("the public agents.* calls", () => {
     await new Calls(p, new Pane(p)).answers()["agents.start"](app, { text: "hi", attach: false });
     assert.deepEqual(opened.at(-1), { gatherer: "g", session_id: "new1", cwd: fs.realpathSync(os.tmpdir()) });
     assert.deepEqual(sent, ["sent new1 after 2"]);
+    assert.deepEqual(where, [
+      { machine: null, folder: null },
+      { machine: null, folder: null },
+    ]); // (This Mac, its own folder) -- or as a start says
+    await openExecutor(p, { session_id: "new2", gatherer: "g", cwd: "/w" }, "vm", "/far");
+    assert.deepEqual(where.at(-1), { machine: "vm", folder: "/far" });
   });
 
   it("refuse Esc with no terminal of the platform's, while it starts, and while it is idle", async () => {

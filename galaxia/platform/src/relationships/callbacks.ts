@@ -189,8 +189,7 @@ export class Application {
       if (instance.agent === agent) {
         await host.closeInstance(group, instance.id, "discarded"); // (its own executor: no one else's)
         this.d.links.closed(group, instance.id);
-      } else if (host.agentsOf(instance.id).includes(agent))
-        await host.detach(group, instance.id, agent, "discarded");
+      } else if (host.agentsOf(instance.id).includes(agent)) await host.detach(group, instance.id, agent, "discarded");
   }
 
   private async moved(change: Row): Promise<void> {

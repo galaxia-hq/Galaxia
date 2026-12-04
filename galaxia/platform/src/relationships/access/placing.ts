@@ -44,7 +44,6 @@ export class AppPolicy {
     return out;
   }
 
-
   /** Whether app `m` may be given `value`: one of ON_TASK, and not "join" for an app in no task (a group app). */
   allowed(m: Pick<AppSeen, "access">, value: unknown): boolean {
     return allowed(m.access, value);
