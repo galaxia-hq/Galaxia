@@ -27,11 +27,17 @@
 //     tree.remove {node}                      a folder gone, what was in it moved up
 //     tree.close, tree.reopen {node}          a folder's actors closed and it marked closed; open again
 //     tree.hide {node, choice}                a node kept "hidden" or "shown" ("": as its activity has it)
+//
+// Each is the reader's own (the page's, the Sidebar's, the Launcher's, Groups': never an agent's), so what it does to
+// an actor or a group's folder is marked touched as it is done (marks/touched.ts, step 26): a folder renamed or moved,
+// actors moved (into another folder, group or task, or on their own) and the folder they go in -- as a new actor put
+// in the folder it was started in ("+") is.
 import { quoted, textOf } from "../../shared/text.ts";
 import { FolderError, Mistake } from "../errors.ts";
 import type { FolderCalls } from "../calls.ts";
 import type { Tasks } from "../tasks.ts";
-import { ALL, folderNode, groupNamed, groupNode, kindOf, markKey, numberOf, type Snapshot } from "./nodes.ts";
+import { ALL, APP_ITEM, folderNode, groupNamed, groupNode, kindOf, markKey, numberOf, type Snapshot } from "./nodes.ts";
+import { folderItem } from "../marks/touched.ts";
 
 type Row = Record<string, unknown>;
 
@@ -48,6 +54,8 @@ export type TreeDeps = {
   nodes: () => Snapshot;
   /** the list's tree as the home gives it: {nodes, items, now} */
   tree: () => Promise<Row>;
+  /** the reader touched these items of `group` (marks/touched.ts): actors' channels, folders' "folder:<n>" */
+  touch?: (group: string | null, items: string[]) => void;
 };
 
 /** A node named in a call: its id; null for the list's top. Mistake for what names none. */
@@ -81,6 +89,14 @@ export class TreeCalls {
   /** What a change answered, with the tree after it, and `extra`. */
   private async answer(got: Row, extra: Row = {}): Promise<Row> {
     return { ...got, ...extra, ...(await this.d.tree()) };
+  }
+
+  /** The actors among `items` moved under `to` (null: none) touched, and the group's folder they went in. */
+  private touchMoved(s: Snapshot, items: readonly string[], to: string | null): void {
+    const into = to === null ? null : s.groupOf(to);
+    const fid = to === null ? null : this.folderAt(s, to);
+    const actors = items.filter((i) => !i.startsWith(APP_ITEM) && kindOf(i) === null);
+    this.d.touch?.(into, [...actors, ...(into !== null && fid !== null ? [folderItem(fid)] : [])]);
   }
 
   /** Folder `node` in `s`: [its group (null: a folder of groups), its number]. Mistake for a node not a folder's;
@@ -139,11 +155,11 @@ export class TreeCalls {
       );
     }
     const [group, id] = this.folder(s, node);
-    return this.answer(
-      group === null
-        ? await this.d.folders.groupsFolderChange({ do: "rename", id, to: textOf(a.name) })
-        : await this.d.folders.folderChange({ gatherer: group, do: "rename", id, to: textOf(a.name) }),
-    );
+    if (group === null)
+      return this.answer(await this.d.folders.groupsFolderChange({ do: "rename", id, to: textOf(a.name) }));
+    const got = await this.d.folders.folderChange({ gatherer: group, do: "rename", id, to: textOf(a.name) });
+    this.d.touch?.(group, [folderItem(id)]);
+    return this.answer(got);
   }
 
   async move(a: Row): Promise<Row> {
@@ -154,9 +170,18 @@ export class TreeCalls {
     if (!items.length && !nodes.length) throw new Mistake("move what? `items` or `nodes`");
     if (items.length && nodes.length) throw new Mistake("`items` or `nodes`, not both at once");
     const s = this.d.nodes();
-    if (items.length) return this.moveItems(s, textOf(a.group).trim(), items, to, plan);
+    if (items.length) {
+      const got = await this.moveItems(s, textOf(a.group).trim(), items, to, plan);
+      if (!plan) this.touchMoved(s, items, to);
+      return got;
+    }
     if (nodes.length > 1) throw new Mistake("one node at a time");
-    return this.moveNode(s, needed(nodes[0], "which node?"), to, plan);
+    const node = needed(nodes[0], "which node?");
+    const got = await this.moveNode(s, node, to, plan);
+    if (!plan && kindOf(node) === "task") this.touchMoved(s, s.itemsIn(node), to);
+    else if (!plan && kindOf(node) === "folder" && s.groupOf(node) !== null)
+      this.d.touch?.(s.groupOf(node), [folderItem(numberOf(node) as number)]);
+    return got;
   }
 
   /** The task item `item` of `group` is in: its id; null for none. */
@@ -287,9 +312,9 @@ export class TreeCalls {
     const group = textOf(a.group).trim();
     const item = textOf(a.item).trim();
     if (!item) throw new Mistake("which actor? `item`");
-    return this.answer(
-      await this.d.folders.groupChange({ gatherer: group, do: "alone", channel: item, here: !!a.here }),
-    );
+    const got = await this.d.folders.groupChange({ gatherer: group, do: "alone", channel: item, here: !!a.here });
+    this.d.touch?.(group, [item]);
+    return this.answer(got);
   }
 
   async remove(a: Row): Promise<Row> {

@@ -329,7 +329,7 @@ export async function build(o: {
     uploads: path.join(home.folder, UPLOADS),
     now: () => clock.now(),
     say: o.say ?? say,
-    saved: () => places.marks.saved(),
+    ...places.readerMarks(), // every actor saved (put_away.ts); the reader's touch of an agent (step 26)
     ...executorParts(places, installer), // (step 25: an agent's own executor opened as it starts, and moved)
   });
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)

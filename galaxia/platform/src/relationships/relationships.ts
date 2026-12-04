@@ -3,7 +3,9 @@
 // marks; the coordinator agents over its nodes -- what attachment follows from tasks (task_links.ts), who may use what
 // (access.ts), which window serves an agent's call (serving.ts) -- the only part that writes galaxia.db's `nodes`,
 // `items`, `node_numbers`, `tasks_grouped` and `coordinator_over`, and the one that tells the store what the agent
-// layer's changes of groups do to every part's rows (application.ts). Its answers:
+// layer's changes of groups do to every part's rows (application.ts). What the reader does through the page's own
+// calls and routes -- a folder renamed or moved, actors moved or put in a folder -- is marked touched as it is done
+// (marks/touched.ts). Its answers:
 //
 //     tree.make, rename, move, task, merge, make_group, alone,     the list's tree, by node ("group:<name>",
 //          remove, close, reopen, hide                             "folder:<n>", "task:<n>"; tree/calls.ts)
@@ -20,7 +22,7 @@ import { AppError } from "../interfaces/dispatch.ts";
 import type { Req, Routes } from "../interfaces/http.ts";
 import type { InstalledApps } from "../interfaces/installer.ts";
 import type { AgentCalls, Callbacks } from "../interfaces/services.ts";
-import type { AppsHost, Relationships as Offered } from "../interfaces/relationships.ts";
+import type { AppsHost, Relationships as Offered, SavedMarks } from "../interfaces/relationships.ts";
 import type { Changes } from "../shared/changes.ts";
 import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
 import { asText, textOf } from "../shared/text.ts";
@@ -46,6 +48,7 @@ import type { AppInstances, Instance } from "../interfaces/apps.ts";
 import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import type { InstanceHooks } from "../interfaces/relationships.ts";
 import { Lock } from "./lock.ts";
+import { folderItem } from "./marks/touched.ts";
 import { Tree } from "./tree/walk.ts";
 import { Marks } from "./marks/marks.ts";
 import { heldExecutor, Serving, type OwnWhere } from "./access/serving.ts";
@@ -80,7 +83,7 @@ export class Relationships implements Offered {
   /** the apps' instances and the agents attached to them (instances.ts) */
   readonly instances: AppInstances;
   readonly instanceAnswers: InstanceAnswers;
-  /** the user's marks on the list: saved, seen, hidden (marks/) */
+  /** the user's marks on the list: saved, seen, hidden, touched (marks/) */
   readonly marks: Marks;
   /** which window serves an agent's tool call, and which apps' tools it is given (access/serving.ts) */
   readonly serving: Serving;
@@ -160,6 +163,7 @@ export class Relationships implements Offered {
       tasks: this.tasksKept,
       nodes: () => this.kept.nodes.read(),
       tree: async () => ({ ...this.listTree(), now: this.now() }),
+      touch: (group, items) => this.marks.touch(group, items),
     });
     this.actors = new ActorCalls({
       agents: this.agents,
@@ -266,6 +270,15 @@ export class Relationships implements Offered {
       if (name === LOCAL || machines.list().some((m) => m.name === name)) return;
       void this.closeOwnOn(name).catch((err: Error) => say(`platform: executors on ${name}: ${err.message}`));
     });
+  }
+
+  /** What agents/ is handed of the reader's marks: every actor saved (put_away.ts), and the reader's touch of an agent
+   * -- Chat's message, its answer, a rename (step 26: marks/touched.ts). */
+  readerMarks(): { saved: () => SavedMarks; touched: (channel: string, group?: string | null) => void } {
+    return {
+      saved: () => this.marks.saved(),
+      touched: (channel, group) => this.marks.touch(group ?? "", [channel]),
+    };
   }
 
   /** Every open page's list told to read the home again (the Python server's lists_changed). */
@@ -423,6 +436,19 @@ export class Relationships implements Offered {
     return held.filter((i) => agents.has(i.agent as string)).map((i) => appItem(i.id));
   }
 
+  /** What a folder change through /api/folders touched (marks/touched.ts): a folder renamed or moved; actors put in a
+   * folder, and the folder. */
+  private touchedBy(body: Row): void {
+    const g = textOf(body.gatherer);
+    const id = Number(body.id);
+    if ((body.do === "rename" || body.do === "move") && Number.isInteger(id)) this.marks.touch(g, [folderItem(id)]);
+    else if (body.do === "file" && Array.isArray(body.channels)) {
+      const into = body.folder === null || body.folder === undefined || body.folder === "" ? NaN : Number(body.folder);
+      const items = body.channels.map(asText).filter((c) => !c.startsWith("app:") && !c.startsWith("group:"));
+      this.marks.touch(g, [...items, ...(Number.isInteger(into) ? [folderItem(into)] : [])]);
+    }
+  }
+
   /** The calls it answers, registered with the gate; its routes, with connections/http/; its calls back, with
    * connections/services/. */
   register(gate: Calls, routes: Routes, callbacks: Callbacks): void {
@@ -434,7 +460,11 @@ export class Relationships implements Offered {
     routes.add(
       "POST",
       "/api/folders",
-      route((body) => this.folderCalls.folderChange(body)),
+      route(async (body) => {
+        const got = await this.folderCalls.folderChange(body);
+        this.touchedBy(body); // (the page's own route: the reader's)
+        return got;
+      }),
       PART,
     );
     routes.add(

@@ -61,6 +61,9 @@ export interface AgentsParts {
   moveExecutor?(session: Row, where: { machine: string | null; folder: string }): Promise<Row>;
   /** installer/: app `app` placed on machine `machine` (apps.place's, the caller asked no `manage_apps`) */
   place?(app: string, machine: string): Promise<unknown>;
+  /** (step 26) the reader touched the agent `channel` (of `group`, where known): messaged it from Chat, answered it,
+   * renamed it (relationships/' marks/touched.ts) */
+  touched?(channel: string, group?: string | null): void;
 }
 
 /** Each actor's avatar (agents/avatars.ts), as the overview gives every actor of the home one. */

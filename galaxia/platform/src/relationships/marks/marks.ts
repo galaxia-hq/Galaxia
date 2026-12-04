@@ -1,11 +1,13 @@
 // READER (DESIGN.md, step 15, section 2): what the reader chose -- actors saved for later (saved.ts), looked at
-// (seen.ts), groups hidden or kept in view (hiding.ts), each actor's avatar (avatars.ts) -- the only part that writes
-// galaxia.db's `saved`, `seen`, `hiding` and `avatars`; and saved actors' processes put away when left unused
-// (rest.ts). Its answers (the Python server's apps/organize.py's save and hide, apps/home.py's `looked`, api/home.py's
-// /api/saved and /api/seen, application_side.py's saved, save, unsave):
+// (seen.ts), groups hidden or kept in view (hiding.ts), each actor's avatar (avatars.ts), the actors and folders the
+// reader touched (touched.ts, step 26) -- the only part that writes galaxia.db's `saved`, `seen`, `hiding`, `avatars`
+// and `touched`; and saved actors' processes put away when left unused (rest.ts). Its answers (the Python server's
+// apps/organize.py's save and hide, apps/home.py's `looked`, api/home.py's /api/saved and /api/seen,
+// application_side.py's saved, save, unsave):
 //
 //     agents.save {group, channel, saved}     POST /api/saved {gatherer, channel, saved}: saved for later, or no
-//                                             longer -> every one saved; every open page's list rung
+//                                             longer -> every one saved; every open page's list rung; the actor
+//                                             touched (the reader's own: an agent's `galaxia actors save` is not)
 //     home.seen {seen}                        POST /api/seen {seen: [[gatherer, channel, last], ...]}: those actors
 //                                             looked at -> every one seen. Not rung: the page that looked has it, the
 //                                             others with their next home
@@ -28,6 +30,7 @@ import { MarkError } from "../errors.ts";
 import { Hiding } from "./hidden_groups.ts";
 import { Saved } from "./saved.ts";
 import { Seen } from "./seen.ts";
+import { Touched } from "./touched.ts";
 
 export const PART = "relationships";
 
@@ -35,6 +38,7 @@ export class Marks implements Offered {
   readonly savedMarks: Saved;
   readonly seenMarks: Seen;
   readonly hidden: Hiding;
+  readonly touchedMarks: Touched;
   private changes: Changes;
 
   constructor(o: { store: Store; changes: Changes }) {
@@ -42,6 +46,18 @@ export class Marks implements Offered {
     this.savedMarks = new Saved(o.store);
     this.seenMarks = new Seen(o.store);
     this.hidden = new Hiding(o.store);
+    this.touchedMarks = new Touched(o.store);
+  }
+
+  /** (step 26) The items of `group` the reader touched now (touched.ts): actors by their channels, folders as
+   * "folder:<n>". */
+  touch(group: string | null | undefined, items: Iterable<string>): void {
+    this.touchedMarks.touch(group, items);
+  }
+
+  /** Every item the reader touched, whatever its group. */
+  touched(): Set<string> {
+    return this.touchedMarks.items();
   }
 
   // -- what it offers the other parts
@@ -71,6 +87,7 @@ export class Marks implements Offered {
   /** {gatherer, channel, saved}: the actor saved for later, or no longer -> every one saved (organize.py's `save`). */
   save(body: Record<string, unknown>): SavedMarks {
     const kept = this.savedMarks.choose(textOf(body.gatherer), textOf(body.channel), truthy(body.saved));
+    this.touch(textOf(body.gatherer), [textOf(body.channel)]); // (the reader's own: the page's call, its route)
     this.ring();
     return kept;
   }

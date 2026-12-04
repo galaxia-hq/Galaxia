@@ -12,7 +12,7 @@
 //                                message_actors alone), apps/' Messenger (as Chat sends) -- "gatherer" the group's
 //                                coordinator agent, started if it has none (relationships/'); of an app asking `chat`, the
 //                                user's own (pane.ts)
-//     agents.answer              AgentAPI's `answer`
+//     agents.answer              AgentAPI's `answer` -- Chat's (the reader's own) marking the agent touched (step 26)
 //     agents.interrupt           Esc typed (AgentAPI's `type`) as Chat types it, only while it works
 //     agents.transcript          AgentAPI's `transcript`
 //     agents.start               apps/' startAgent (attached); attach=false, an actor of the group started and sent its
@@ -380,12 +380,14 @@ export class Calls {
       "agents.state": (c, a) => this.state(c, asText(a.channel)),
       "agents.states": (c, a) => this.states(c, a),
       "agents.send": (c, a) => this.send(c, a),
-      "agents.answer": async (_c, a) => {
+      "agents.answer": async (c, a) => {
         await this.agents.call("answer", {
           agent: asText(a.channel),
           ask_id: asText(a.call),
           choice: objectOf(a.choice),
         });
+        // (Chat's: the reader's own)
+        if (isChat(c)) this.parts.touched?.(asText(a.channel), truthy(a.group) ? asText(a.group) : null);
         return null;
       },
       "agents.interrupt": (c, a) => this.interrupt(c, a),

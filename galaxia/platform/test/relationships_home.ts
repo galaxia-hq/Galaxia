@@ -1,6 +1,7 @@
-// The fixture the relationships/ tests share (relationships.test.ts, own_executor.test.ts): relationships/ built whole on
-// a store of its own, over a fake agent service (its sessions and the host's records) and a fake apps/ (each app's
-// backend titling an instance by its folder's name), what each is asked kept.
+// The fixture the relationships/ tests share (relationships.test.ts, own_executor.test.ts, touched.test.ts,
+// leads.test.ts): relationships/ built whole on a store of its own, over a fake agent service (its sessions and the
+// host's records; `withAgents`: the agents' roles and statuses too) and a fake apps/ (each app's backend titling an
+// instance by its folder's name), what each is asked kept.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -19,13 +20,17 @@ export type Row = Record<string, unknown>;
 /** A fake agent service: the calls relationships/ makes, each answered from `rows` (its sessions) and `events` (the
  * host's
  * records it keeps, by group), every call kept. */
-export function agentService(o: { rows?: Row[]; events?: Record<string, Row[]> } = {}) {
+export function agentService(
+  o: { rows?: Row[]; events?: Record<string, Row[]>; answer?: (op: string, args: Row) => unknown } = {},
+) {
   const asked: [string, Row][] = [];
   const rows = o.rows ?? [];
   return {
     asked,
     call: async (op: string, args: Row = {}) => {
       asked.push([op, args]);
+      const given = o.answer?.(op, args); // (a test's own answers first: undefined, none)
+      if (given !== undefined) return given;
       if (op === "sessions") return rows;
       if (op === "group_names") return ["g", "h"];
       if (op === "scopes") return {};
@@ -85,9 +90,16 @@ export function appsHost(apps: Manifest[]) {
 }
 
 export function platform(
-  o: { rows?: Row[]; events?: Record<string, Row[]>; apps?: Manifest[]; before?: (file: string) => void } = {},
+  o: {
+    rows?: Row[];
+    events?: Record<string, Row[]>;
+    apps?: Manifest[];
+    before?: (file: string) => void;
+    answer?: (op: string, args: Row) => unknown;
+    home?: string;
+  } = {},
 ) {
-  const home = path.join(tmp, `home${++n}`);
+  const home = o.home ?? path.join(tmp, `home${++n}`);
   fs.mkdirSync(home, { recursive: true });
   o.before?.(path.join(home, "galaxia.db"));
   const store = new Store(path.join(home, "galaxia.db"));
@@ -112,4 +124,57 @@ export function platform(
     instances: (hooks, calls) => new Instances(store, calls, apps.host, hooks),
   });
   return { home, store, changes, agents, reader: places.marks, places, apps };
+}
+
+/** An agent layer's NotFound, as connections/services/ throws one (RpcError's shape). */
+export const notFound = (what: string) =>
+  Object.assign(new Error(what), { name: "RpcError", kind: "not_found", details: {} });
+
+/** (step 26) relationships/ over an agent service of `rows` (sessions: session_id, gatherer, name?, role?), which keeps each
+ * one's role (`set_role`) and status (`agent_now`; `stop`: closed), and answers `actors_reach` as the asker. */
+export function withAgents(rows: Row[], o: { apps?: Manifest[]; home?: string; status?: Record<string, string> } = {}) {
+  const status: Record<string, string> = o.status ?? {};
+  const byId = (id: string) => rows.find((r) => r.session_id === id);
+  const p = platform({
+    rows,
+    apps: o.apps,
+    home: o.home,
+    answer: (op, a) => {
+      if (op === "actors_reach") {
+        const me = byId(String(a.actor)) as Row;
+        return {
+          gatherer: me.gatherer,
+          you: me.session_id,
+          coordinator: me.role === "coordinator",
+          agents: rows
+            .filter((r) => r.gatherer === me.gatherer)
+            .map((r) => ({ channel: r.session_id, id: r.session_id, name: r.name ?? null, group: r.gatherer })),
+        };
+      }
+      if (op === "set_role") {
+        const r = byId(String(a.agent));
+        if (!r) throw notFound(`no agent ${String(a.agent)} started here`);
+        r.role = a.role ?? null;
+        return 1;
+      }
+      if (op === "agent_now") {
+        if (!byId(String(a.agent))) throw notFound("the home lists no such agent");
+        return { agent: a.agent, status: status[String(a.agent)] ?? "idle" };
+      }
+      if (op === "stop") {
+        status[String(a.agent)] = "closed";
+        return 1;
+      }
+      if (op === "actors_find") {
+        const r = byId(String(a.ref));
+        if (!r) throw notFound(`no actor ${String(a.ref)}`);
+        return { channel: r.session_id, id: r.session_id, group: r.gatherer };
+      }
+      if (op === "session") return byId(String(a.agent)) ?? null;
+      if (op === "set_scope") return 1;
+      return undefined;
+    },
+  });
+  const asked = (op: string) => p.agents.asked.filter(([o2]) => o2 === op).map(([, a]) => a);
+  return { ...p, status, asked };
 }

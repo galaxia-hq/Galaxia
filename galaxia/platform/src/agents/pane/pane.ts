@@ -12,7 +12,8 @@
 //                           (of agents.events and agents.now)
 //     agents.detail         AgentAPI's detail
 //     agents.send           Chat's own: the user's message, its `cid`: AgentAPI's send -- calls.ts's agents.send hands
-//                           an app asking `chat` here
+//                           an app asking `chat` here; the agent marked touched (step 26: relationships/' marks), as
+//                           agents.rename marks it
 //     agents.upload         uploads.ts's saveUpload (Chat's alone)
 //     agents.terminal       `open`: AgentAPI's open_terminal; else one open resized, as the page sizes one opened
 //                           elsewhere -- then agent_pane's terminalOutput
@@ -161,6 +162,7 @@ export class Pane {
       throw err;
     }
     const row = (await this.session(channel)) ?? {};
+    this.parts.touched?.(channel, group ?? (truthy(row.gatherer) ? asText(row.gatherer) : null)); // (the reader's)
     return { channel, queued: truthy(sent?.queued), terminal: truthy(row.terminal) };
   }
 
@@ -276,6 +278,7 @@ export class Pane {
       harness: textOrNone(a, "harness"),
       cwd: textOrNone(a, "cwd"),
     })) as Row;
+    this.parts.touched?.(channel, group); // (the reader's: the list's or Chat's rename)
     return { name: got.name, store: got.store ?? null, error: got.error ?? null, terminal: got.terminal ?? false };
   }
 

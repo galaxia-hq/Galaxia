@@ -1,0 +1,138 @@
+// What the reader touched (step 26: relationships/marks/touched.ts), in relationships/ whole (relationships_home.ts's
+// fixture): a folder renamed or moved, actors moved and the folder they went in, an actor saved -- through the page's
+// own calls (tree.*) and routes (/api/folders, /api/saved) -- and nothing an agent's own `galaxia actors` does; and
+// what agents/' pane marks (its `touched` part): Chat's message, answer and rename, not a terminal opened.
+import assert from "node:assert/strict";
+import os from "node:os";
+import { describe, it } from "node:test";
+import { Calls } from "../src/agents/calls.ts";
+import { Pane } from "../src/agents/pane/pane.ts";
+import type { AgentsParts } from "../src/interfaces/agents.ts";
+import type { CallContext } from "../src/interfaces/dispatch.ts";
+import { type Row, withAgents as home } from "./relationships_home.ts";
+
+/** agents/' parts over an agent service answering `calls` (none: refused, NotFound), its other parts idle. */
+function parts(calls: Record<string, (a: Row) => unknown>): AgentsParts {
+  return {
+    saved: () => ({}),
+    agents: {
+      call: async (op, args = {}) => {
+        const fn = calls[op];
+        if (!fn) throw Object.assign(new Error(`no ${op} here`), { name: "RpcError", kind: "not_found", details: {} });
+        return fn(args);
+      },
+      feed: async () => {
+        throw new Error("no feed");
+      },
+    },
+    home: {
+      read: async () => ({}),
+      watch: () => ({ wait: async () => false, take: () => [false, false, new Set<number>()], wake: () => undefined }),
+      drop: () => undefined,
+      timing: { keepalive: 15, coalesce: 0 },
+    },
+    coordinator: async () => ({ session_id: "coord" }),
+    attached: () => [],
+    instance: (b) => ({ title: "", data: {}, name: "", folder: null, ...b }),
+    apps: {
+      sendAgent: async () => undefined,
+      startAgent: async () => "new",
+      messenger: { send: async () => undefined },
+    },
+    uploads: os.tmpdir(),
+    now: () => 1000,
+    say: () => undefined,
+  };
+}
+
+/** A call's context: an app's, first party and asking `chat` by default (Chat's). */
+function ctx(caps: Row = { chat: true }, firstParty = true, name = "chat"): CallContext {
+  return {
+    who: { name, manifest: { name, label: name, capabilities: caps }, firstParty, instanced: true, serves: null },
+    instance: null,
+    seat: "s",
+    panel: null,
+    signal: new AbortController().signal,
+  } as CallContext;
+}
+
+describe("what the reader touched (step 26)", () => {
+  it("marks a folder renamed or moved, actors moved and the folder they went in, an actor saved", async () => {
+    const p = home([
+      { session_id: "a1", gatherer: "g", cwd: "" },
+      { session_id: "a2", gatherer: "g", cwd: "" },
+    ]);
+    const f = p.places.inGroups.make("g", "F");
+    const k = p.places.inGroups.make("g", "K");
+    const t = p.places.treeCalls;
+    assert.deepEqual(p.reader.touched(), new Set(), "nothing yet");
+    await t.rename({ node: `folder:${f}`, name: "Renamed" });
+    assert.deepEqual(p.reader.touched(), new Set([`folder:${f}`]));
+    await t.move({ to: `folder:${k}`, items: ["a1"], group: "g" }); // (dragged in, or started there with "+")
+    assert.deepEqual(p.reader.touched(), new Set([`folder:${f}`, "a1", `folder:${k}`]));
+    await t.move({ to: `folder:${k}`, nodes: [`folder:${f}`] });
+    await t.move({ to: "group:g", items: ["a2"], group: "g", plan: true });
+    assert.ok(!p.reader.touched().has("a2"), "a plan moves nothing");
+    p.reader.save({ gatherer: "g", channel: "a2", saved: true });
+    assert.ok(p.reader.touched().has("a2"), "saved");
+  });
+
+  it("marks nothing for an agent's own `galaxia actors` moves, nor its saves", async () => {
+    const p = home([
+      { session_id: "c", gatherer: "g", cwd: "", role: "coordinator" },
+      { session_id: "a1", gatherer: "g", cwd: "" },
+    ]);
+    p.places.inGroups.make("g", "F");
+    await p.places.actors.answer("c", "move", { refs: ["a1"], folder: "F" });
+    await p.places.actors.answer("c", "folder", { do: "rename", name: "F", to: "G" });
+    assert.deepEqual(p.reader.touched(), new Set());
+  });
+
+  it("marks what the page's /api/folders route does", async () => {
+    const p = home([{ session_id: "a1", gatherer: "g", cwd: "" }]);
+    const f = p.places.inGroups.make("g", "F");
+    const routes: [string, string, (req: Row) => Promise<Row>][] = [];
+    p.places.register(
+      { answer: () => undefined } as never,
+      { add: (m: string, at: string, fn: (req: Row) => Promise<Row>) => routes.push([m, at, fn]) } as never,
+      { answer: () => undefined } as never,
+    );
+    const post = routes.find(([, at]) => at === "/api/folders")?.[2] as (req: Row) => Promise<Row>;
+    await post({ body: Buffer.from(JSON.stringify({ gatherer: "g", do: "file", channels: ["a1"], folder: f })) });
+    assert.deepEqual(p.reader.touched(), new Set(["a1", `folder:${f}`]));
+  });
+});
+
+describe("what the reader touched, as agents/' pane marks it (step 26)", () => {
+  it("mark an agent the reader messaged, answered or renamed touched -- not one whose terminal they opened (step 26)", async () => {
+    const touched: [string, string | null | undefined][] = [];
+    const p = parts({
+      session: () => ({ session_id: "a", gatherer: "g", terminal: true }),
+      send: () => ({ queued: false }),
+      answer: () => 1,
+      rename: () => ({ name: "Night watch" }),
+      open_terminal: () => "a",
+      resize: () => 1,
+    });
+    p.touched = (channel, group) => void touched.push([channel, group]);
+    const pane = new Pane(p);
+    const answers = pane.answers();
+    const calls = new Calls(p, pane).answers();
+    const opened = new AbortController();
+    const c = { ...ctx(), signal: opened.signal };
+    await answers["agents.terminal"](c, { channel: "a", open: true, cols: 80, rows: 24 });
+    await answers["agents.terminal"](c, { channel: "a", cols: 80, rows: 24 });
+    opened.abort();
+    assert.deepEqual(touched, [], "its Chat or Terminal opened: not touched");
+    await calls["agents.answer"](ctx({ agents: true }, false, "notes"), { channel: "a", call: "q", choice: {} });
+    assert.deepEqual(touched, [], "an app's answer: not the reader's");
+    await calls["agents.send"](ctx(), { channel: "a", text: "hi" });
+    await calls["agents.answer"](ctx(), { channel: "a", call: "q", choice: { answer: "yes" } });
+    await answers["agents.rename"](ctx(), { channel: "a", name: "Night watch", group: "g" });
+    assert.deepEqual(touched, [
+      ["a", "g"],
+      ["a", null],
+      ["a", "g"],
+    ]);
+  });
+});
