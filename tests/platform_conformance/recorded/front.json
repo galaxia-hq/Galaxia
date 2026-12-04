@@ -1227,8 +1227,8 @@
        },
        "asked": {
         "when": "<time>",
-        "pattern": "",
-        "otherwise": ""
+        "pattern": "^(?=\\(From the executor: [^)]*\\)\\s*([\\s\\S]*)$)\\(From the executor: ([^)]*)\\)",
+        "otherwise": "A background command's end"
        },
        "mark": false,
        "backend": {
@@ -1278,6 +1278,10 @@
            "shown": {
             "type": "string",
             "description": "the command as the agent gave it, where `command` wraps it: what its records and the note of its end say"
+           },
+           "followed": {
+            "type": "boolean",
+            "description": "its caller reads it to its end itself (`output`): its agent is told nothing of its end"
            },
            "call": {
             "type": "string"
@@ -2961,8 +2965,8 @@
        },
        "asked": {
         "when": "<time>",
-        "pattern": "",
-        "otherwise": ""
+        "pattern": "^(?=\\(From the executor: [^)]*\\)\\s*([\\s\\S]*)$)\\(From the executor: ([^)]*)\\)",
+        "otherwise": "A background command's end"
        },
        "mark": false,
        "backend": {
@@ -3012,6 +3016,10 @@
            "shown": {
             "type": "string",
             "description": "the command as the agent gave it, where `command` wraps it: what its records and the note of its end say"
+           },
+           "followed": {
+            "type": "boolean",
+            "description": "its caller reads it to its end itself (`output`): its agent is told nothing of its end"
            },
            "call": {
             "type": "string"

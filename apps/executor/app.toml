@@ -24,6 +24,14 @@ command = ["python", "-m", "executor.backend"]
 
 [executor]
 
+# Its note of a command an agent left running, now ended (executor/records.py's `told`), is the message that starts the
+# agent's next turn where its turn was over (the platform's: protocol 1.6). As Chat and the list show that message: from
+# the executor ("background command"), its words after who it is from -- not the user's.
+[asked]
+when = "(From the executor: "
+pattern = '^(?=\(From the executor: [^)]*\)\s*([\s\S]*)$)\(From the executor: ([^)]*)\)'
+otherwise = "A background command's end"
+
 [capabilities]
 context = true
 processes = true
@@ -38,7 +46,7 @@ description = "A command run: {id, command, cwd, code, seconds, background}, in 
 [[tools]]
 name = "run"
 description = "Run a shell command (bash -lc) in the executor's folder: waited for up to `timeout` seconds, or left running in the background. Answers {id, output, code, seconds} once it ended; {id, output, next, running} while it runs on (read on with `output`)."
-input_schema = { type = "object", required = ["command"], properties = { command = { type = "string" }, cwd = { type = "string", description = "where it runs: the executor's folder by default" }, env = { type = "object", description = "variables over its environment (null: unset)" }, timeout = { type = "number", description = "seconds to wait for it: 120 by default, 600 at most" }, background = { type = "boolean", description = "return at once, leaving it running" }, stdin = { type = "boolean", description = "keep its input open for `input` (a background command's is, by default)" }, shown = { type = "string", description = "the command as the agent gave it, where `command` wraps it: what its records and the note of its end say" }, call = { type = "string" } } }
+input_schema = { type = "object", required = ["command"], properties = { command = { type = "string" }, cwd = { type = "string", description = "where it runs: the executor's folder by default" }, env = { type = "object", description = "variables over its environment (null: unset)" }, timeout = { type = "number", description = "seconds to wait for it: 120 by default, 600 at most" }, background = { type = "boolean", description = "return at once, leaving it running" }, stdin = { type = "boolean", description = "keep its input open for `input` (a background command's is, by default)" }, shown = { type = "string", description = "the command as the agent gave it, where `command` wraps it: what its records and the note of its end say" }, followed = { type = "boolean", description = "its caller reads it to its end itself (`output`): its agent is told nothing of its end" }, call = { type = "string" } } }
 
 [[tools]]
 name = "output"

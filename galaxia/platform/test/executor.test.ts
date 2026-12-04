@@ -3,8 +3,13 @@
 // executor") -- an executor's tools offered to no agent by name, called through the agent's MCP server all the same
 // (tool_gateway/), the executor an agent is given at launch, and edits.check (files/).
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
-import type { Manifest } from "@galaxia/protocol";
+import { fileURLToPath } from "node:url";
+import { parseManifest, type Manifest } from "@galaxia/protocol";
+import { parse as parseToml } from "smol-toml";
 import { Access, EXECUTOR_WHY } from "../src/relationships/access/access.ts";
 import {
   executorOf,
@@ -16,13 +21,23 @@ import {
 import type { Agents } from "../src/relationships/agent_calls.ts";
 import type { GroupTasks, Tasks } from "../src/relationships/tasks.ts";
 import type { Host } from "../src/protocols/relationships.ts";
-import type { Caller, Instance, ToolResult } from "../src/protocols/apps.ts";
+import type { AppPlaces, Caller, Instance, ToolResult } from "../src/protocols/apps.ts";
 import type { CallContext } from "../src/protocols/dispatch.ts";
 import type { Row, ToolGatewayParts } from "../src/protocols/tool_gateway.ts";
 import { handle, Listings } from "../src/tool_gateway/mcp.ts";
 import { AgentTools, NAME } from "../src/tool_gateway/tools.ts";
 import { answers } from "../src/files/calls.ts";
 import { checkedInsert } from "../src/apps/events.ts";
+import { Apps } from "../src/apps/apps.ts";
+import { Messenger } from "../src/apps/own_agents.ts";
+import type { AgentCalls } from "../src/protocols/services.ts";
+import { Clock } from "../src/shared/clock.ts";
+import { Home } from "../src/shared/home_folder.ts";
+import { Store } from "../src/shared/store.ts";
+
+const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
+/** The checkout's root (apps/executor's manifest read from it). */
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 const tool = (name: string) => ({
   name,
@@ -304,5 +319,120 @@ describe("an executor's file_touched (apps/events.ts)", () => {
       ),
       /not an event type book/,
     );
+  });
+});
+
+describe("an executor's note of a command's end (apps/apps.ts, own_agents.ts)", () => {
+  const MANIFEST = parseManifest(
+    parseToml(fs.readFileSync(path.join(ROOT, "apps", "executor", "app.toml"), "utf8")) as Record<string, unknown>,
+  );
+  const NOTE =
+    '(From the executor: background command) Background command "sleep 3" completed (exit code 0, after 3 s; ' +
+    "executor command executor-1): read its output to see what it printed.";
+
+  /** The agent layer as the Messenger asks it: `started` (its session is the platform's), its state's `code`, and
+   * whether its terminal takes a message; each call kept. */
+  function agentsOf(o: { started?: boolean; code?: string; takes?: boolean }) {
+    const asked: [string, Record<string, unknown>][] = [];
+    const agents: AgentCalls = {
+      call: async (op: string, args: Record<string, unknown> = {}) => {
+        asked.push([op, args]);
+        if (op === "session") {
+          if (o.started === false) throw Object.assign(new Error("no such session"), { kind: "not_found" });
+          return { session_id: args.agent };
+        }
+        if (op === "agent_now") return { agent: args.agent, code: o.code ?? "idle" };
+        if (op === "send") {
+          if (o.takes === false) throw Object.assign(new Error("its box holds text"), { details: { box: "holds" } });
+          return { queued: false };
+        }
+        return null;
+      },
+      feed: async () => ({}) as never,
+    };
+    return { agents, asked };
+  }
+
+  it("wakes an agent whose turn is over -- idle, its own background work running, cut off -- and no other", async () => {
+    for (const code of ["idle", "background", "stopped"]) {
+      const { agents, asked } = agentsOf({ code });
+      assert.equal(
+        await new Messenger(agents, {} as never, () => ({}) as never).wake("g", "c1", "hi", "executor"),
+        true,
+      );
+      assert.deepEqual(asked.at(-1), [
+        "send",
+        { agent: "c1", text: "hi", sender: "executor", group: null, fullscreen: null },
+      ]);
+      assert.deepEqual(asked[1], ["agent_now", { agent: "c1", group: "g" }]);
+    }
+    for (const code of ["running", "asking", "starting", "closed", "failed", "error"]) {
+      const { agents, asked } = agentsOf({ code });
+      assert.equal(
+        await new Messenger(agents, {} as never, () => ({}) as never).wake("g", "c1", "hi", "executor"),
+        false,
+      );
+      assert.ok(!asked.some(([op]) => op === "send"), code);
+    }
+    const notHere = agentsOf({ started: false }); // (never taken in to be woken)
+    assert.equal(
+      await new Messenger(notHere.agents, {} as never, () => ({}) as never).wake("g", "c9", "hi", "x"),
+      false,
+    );
+    assert.deepEqual(
+      notHere.asked.map(([op]) => op),
+      ["session"],
+    );
+    const busy = agentsOf({ takes: false });
+    assert.equal(await new Messenger(busy.agents, {} as never, () => ({}) as never).wake("g", "c1", "hi", "x"), false);
+  });
+
+  it("is the message that starts an idle agent's turn, not a note too; to one at work, a note as before", async () => {
+    const i = { id: "e1e1e1e1e1e1e1e1", app: "executor", gatherer: "g", folder: "/w", title: "", data: {}, name: "" };
+    const note = { type: "context_stream", payload: { stream: "Executor", author: "executor", text: NOTE } };
+    const ran = { type: "executor.ran", payload: { id: "executor-1", code: 0 }, properties: { call: "b1" } };
+    for (const [code, woken] of [
+      ["idle", true],
+      ["running", false],
+    ] as const) {
+      const { agents, asked } = agentsOf({ code });
+      const host = new Apps({
+        home: new Home(fs.mkdtempSync(path.join(TMP, "gx-wake-"))),
+        clock: new Clock(),
+        installed: {
+          found: () => ({ apps: new Map([["executor", MANIFEST]]), broken: new Map() }),
+          firstParty: () => true,
+          origin: () => "path",
+        },
+        agents,
+        log: { call: async () => ({ rows: [] }), feed: async () => ({}) as never },
+        store: new Store(path.join(fs.mkdtempSync(path.join(TMP, "gx-wake-db-")), "galaxia.db")),
+        serve: async () => null,
+        callsServed: () => [],
+        origin: () => null,
+      });
+      host.places = { get: () => i, agentsOf: () => ["c1"] } as unknown as AppPlaces;
+      const written: Record<string, unknown>[] = [];
+      host.write = (_g, _props, events) => void written.push(...events);
+      await host.insert("executor", i, [ran], "c1");
+      await host.insert("executor", i, [note], "c1");
+      const sent = asked.filter(([op]) => op === "send").map(([, a]) => a);
+      assert.deepEqual(
+        written.map((e) => e.type),
+        woken ? ["executor.ran"] : ["executor.ran", "context_stream"],
+      );
+      assert.deepEqual(
+        sent,
+        woken ? [{ agent: "c1", text: NOTE, sender: "executor", group: null, fullscreen: null }] : [],
+      );
+      await host.close();
+    }
+  });
+
+  it("is shown as the executor's: its [asked] reads who it is from and its words", () => {
+    const m = NOTE.match(new RegExp(MANIFEST.asked.pattern));
+    assert.ok(NOTE.includes(MANIFEST.asked.when));
+    assert.equal(m?.[2], "background command");
+    assert.ok(m?.[1].startsWith('Background command "sleep 3" completed'));
   });
 });

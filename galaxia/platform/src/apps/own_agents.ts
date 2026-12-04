@@ -18,7 +18,8 @@
 //   role(app, key), roleOf(said)   an app's agent's role as the page reads it, and read back
 //   Messenger           an app's messages to its agents (`send`: AgentAPI's, the app its sender -- typed into the
 //                       agent's terminal as Chat sends a message, the terminal opened and the agent started if they are
-//                       not) and an agent of its own started with a message (`start`)
+//                       not), an agent of its own started with a message (`start`), and (1.6) a message that starts an
+//                       agent's next turn only where its turn is over (`wake`: an executor's note of a command's end)
 //   adoptAll            each session an app started attached to that app's instance -- made, if it is not yet, on the
 //                       session's folder (relationships/' `adopt`), once each; one whose app is no longer found, whose instance
 //                       another app took over (its manifest `replaces` the one gone), recorded as that app's first
@@ -40,6 +41,9 @@ export const SCHEMA = `CREATE TABLE IF NOT EXISTS own_agents (
 )`;
 export const NAME_WAIT = 600; // how long a new actor's first call is waited for, to name it (its gatherer has it then)
 export const NAME_EVERY = 2; // seconds between looks for it
+/** An agent's state (AgentAPI's StatusCode) whose turn is over -- idle, its own background work alone running, its turn
+ * cut off -- so that a message starts its next turn at once (`wake`). */
+export const TURN_OVER = ["idle", "background", "stopped"];
 export const NOT_AT_BOX =
   "the agent's terminal is showing a dialog or question, or has unsent text. Nothing was sent. Try again later.";
 
@@ -200,6 +204,22 @@ export class Messenger {
         throw new AppError(`${channel}: ${(err as Error).message}`, 404);
       const details = (err as { details?: Record<string, unknown> }).details ?? {};
       throw new AppError("box" in details ? NOT_AT_BOX : (err as Error).message, 409, "busy");
+    }
+  }
+
+  /** (1.6) The message to an agent started here whose turn is over (TURN_OVER: its state as the home lists it now,
+   * AgentAPI's `agent_now`), the app `sender` its sender, as `send` types it -> whether it was sent: not to an agent at
+   * work or asking (its next call carries what the caller would have said), closed or failed, not started here (never
+   * taken in for this), or whose terminal could not take a message now. */
+  async wake(gatherer: string, channel: string, text: string, sender: string): Promise<boolean> {
+    try {
+      if (!(await this.startedHere(channel))) return false;
+      const now = (await this.agents.call("agent_now", { agent: channel, group: gatherer })) as Record<string, unknown>;
+      if (!TURN_OVER.includes(String(now?.code ?? ""))) return false;
+      await this.agents.call("send", { agent: channel, text, sender, group: null, fullscreen: null });
+      return true;
+    } catch {
+      return false;
     }
   }
 

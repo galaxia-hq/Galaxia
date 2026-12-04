@@ -4,14 +4,15 @@ GALAXIA_SUPERVISOR_TOKEN in its environment) -- so a command runs on while the b
 its output kept in its ring until read, its exit until collected; the backend keeps nothing of them that the
 supervisor does not (each command's labels say what it was started as).
 
-    run {command, cwd?, env?, timeout?, background?, stdin?, shown?, call?}
+    run {command, cwd?, env?, timeout?, background?, stdin?, shown?, followed?, call?}
         `bash -lc <command>`, in `cwd` (the instance's folder by default; inside its folders), its environment the
         backend's own (less the supervisor's word to it) with `env` over it (a null: unset), its own process group,
         its output (stdout and stderr) a ring; its stdin a pipe `input` writes to (`stdin`; by default a background
         command's), else none; `shown`, the command as the agent gave it where `command` wraps it (a translation's
         own lines around it), what its labels, records and the note of its end say. Waited for up to `timeout` s (TIMEOUT; MOST_TIMEOUT at most) -> {id, output, code,
         seconds, cut?} once it ended within it; {id, output, next, running: true, cut?} if it runs on -- or,
-        `background`, at once: {id, output: "", next: 0, running: true}
+        `background`, at once: {id, output: "", next: 0, running: true}. `followed`: its caller reads it to its end
+        itself (`output`: Codex's exec-server follows each of its processes), so its agent is told nothing of its end
     output {id, after?, wait?}
         what it printed after byte `after` (0: from its start), waiting up to `wait` s (MOST_WAIT at most) for some
         -> {id, output, next, running, code?, cut?}: `next`, where to read on from; `code` once it ended and all it
@@ -31,7 +32,8 @@ recorded. An id names a command of the instance asking only.
 
 A command LEFT RUNNING -- started in the background, or still running when `run` stopped waiting -- is watched
 (`_watch`: the supervisor's `wait`, on a thread of its own): its end recorded as it comes, and the agent that ran it
-told in its conversation (records.ran's note), as a harness tells its model of its own background command's end."""
+told in its conversation (records.ran's note), as a harness tells its model of its own background command's end --
+but one its caller follows itself (`followed`), whose end it reads."""
 import hashlib
 import os
 import secrets
@@ -229,7 +231,7 @@ class Commands:
         name = f"executor-{secrets.token_hex(6)}"
         labels = {LABEL: "command", "instance": here.instance.id, "command": shown_of(args)[:2000], "cwd": cwd,
                   "background": background, "started": time.time(), "channel": getattr(caller, "channel", None),
-                  "call": records.call_id(args), "line": line_mark(args)}
+                  "call": records.call_id(args), "line": line_mark(args), "followed": bool(args.get("followed"))}
         spec = {"name": name, "argv": [self.bash, "-lc", command], "env": env, "cwd": cwd,
                 "stdin": "pipe" if stdin else "null",
                 "output": "ring", "keep": KEEP, "restart": "never", "stop_wait": STOP_WAIT, "labels": labels}
@@ -397,12 +399,13 @@ class Commands:
             records.ran(here, labels, code, now - started if isinstance(started, (int, float)) else None)
 
     def _watch(self, here, name: str) -> None:
-        """A command left running (module doc): its end recorded as it comes -- its agent told (`left`) -- on a thread
-        of its own, waiting on the supervisor until it ends (or the supervisor or the command is gone)."""
+        """A command left running (module doc): its end recorded as it comes -- its agent told (`left`), unless its
+        caller follows it itself (`followed`) -- on a thread of its own, waiting on the supervisor until it ends (or
+        the supervisor or the command is gone)."""
         labels = self._labels.get(name)
         if labels is None:
             return
-        labels["left"] = True
+        labels["left"] = not labels.get("followed")
 
         def watching() -> None:
             while True:

@@ -7,6 +7,7 @@ backend restarts too: the command runs on in the supervisor), input, stop. And t
 
 import hashlib
 import os
+import re
 import shutil
 import signal
 import stat
@@ -471,10 +472,26 @@ class CommandsTest(Case):
         note = [r for r in self.fake.rows if r["type"] == "context_stream"]
         self.assertEqual(len(note), 1)
         self.assertEqual(note[0]["properties"]["channel"], "c1")
-        self.assertIn('Background command "sleep 0.3; exit 2" failed (exit code 2', note[0]["payload"]["text"])
+        said = note[0]["payload"]["text"]
+        self.assertTrue(said.startswith(records.FROM + 'Background command "sleep 0.3; exit 2" failed (exit code 2'))
+        asked = manifest().asked                                   # as Chat shows it: the executor's, its words
+        self.assertIn(asked.when, said)
+        shown = re.match(asked.pattern, said)
+        self.assertEqual(shown.group(2), "background command")
+        self.assertTrue(shown.group(1).startswith('Background command "sleep 0.3; exit 2" failed'))
         self.assertEqual([r["code"] for r in self.ran() if r["id"] == got["id"]], [2])     # recorded once
         self.call("run", {"command": "true"})                    # (a command waited for: told nothing)
         self.assertEqual(len([r for r in self.fake.rows if r["type"] == "context_stream"]), 1)
+
+    def test_a_command_its_caller_follows_is_recorded_its_agent_told_nothing(self):
+        got = self.call("run", {"command": "sleep 0.2; echo x", "background": True, "followed": True, "call": "p1"})
+        self.assertEqual(self.until_ended(got["id"]), ("x\n", 0))         # (read to its end, as Codex's reads it)
+        deadline = time.time() + 1.0
+        while time.time() < deadline and not [r for r in self.ran() if r["id"] == got["id"]]:
+            time.sleep(0.05)
+        self.assertEqual([r["code"] for r in self.ran() if r["id"] == got["id"]], [0])     # recorded
+        time.sleep(0.3)                                            # (its watch has seen it end too)
+        self.assertEqual([r for r in self.fake.rows if r["type"] == "context_stream"], [])
 
     def test_its_output_after_the_backend_restarts(self):
         got = self.call("run", {"command": "echo one; sleep 1; echo two", "background": True})

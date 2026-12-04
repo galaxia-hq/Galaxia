@@ -17,7 +17,9 @@
 - **`executor.ran`**: a command, its code, how long it ran -- in the channel of the agent that ran it (none: the
   instance's alone). A command left running (in the background, or past its wait) told that agent too as it ends: a
   `context_stream` note in its conversation, from "Executor" (`told`), as a harness tells its model of its own
-  background command's end.
+  background command's end. Where the agent's turn is over, the platform makes the note the message that starts its
+  next turn (protocol 1.6: an executor's note to an idle agent wakes it); so the note opens with who it is from
+  (FROM), which Chat reads by the app's [asked] and shows as the executor's, not as the user's words.
 
 The edit guard (`guard`): before a write the executor asks the platform whether the file may be edited by its caller
 (a live document, an edit guard) -- `edits.check {path, caller}` (protocol 1.6), answered by the rule the harness's own
@@ -35,6 +37,8 @@ LINE_CHARS = 400           # the most of one line sent
 MAX_HUNKS = 50             # the most changed places sent for one file
 CONTEXT = 2                # the lines around a change sent with it
 MAX_BYTES = 2 << 20        # the most of a file whose lines are told: a larger one is told changed alone
+#: What a note of a command's end opens with: who it is from, and what about (app.toml's [asked] reads it so).
+FROM = "(From the executor: background command) "
 
 _said = threading.Event()
 
@@ -140,14 +144,14 @@ def ran(here, command: dict, code: Optional[int], seconds: Optional[float]) -> N
 
 
 def told(command: dict, code: Optional[int], seconds: Optional[float]) -> str:
-    """What the agent is told of a command it left running, as it ends: which (as the agent gave it: `run`'s `shown`;
-    its first line), how it ended, after how long."""
+    """What the agent is told of a command it left running, as it ends: who tells it (FROM), which command (as the
+    agent gave it: `run`'s `shown`; its first line), how it ended, after how long."""
     lines = str(command.get("command") or "").strip().split("\n")
     shown = lines[0][:300] + (" ..." if len(lines) > 1 or len(lines[0]) > 300 else "")
     how = "completed" if code == 0 else "failed" if code is not None else "ended"
     took = f", after {seconds:.0f} s" if isinstance(seconds, (int, float)) else ""
-    return (f'Background command "{shown}" {how} (exit code {code}{took}; executor command {command.get("id")}): '
-            f"read its output to see what it printed.")
+    return (f'{FROM}Background command "{shown}" {how} (exit code {code}{took}; executor command '
+            f'{command.get("id")}): read its output to see what it printed.')
 
 
 def guard(here, path: str, caller) -> Optional[str]:

@@ -14,7 +14,8 @@ no "jsonrpc" member) and makes each call the executor's:
                                    executorVersion (its Codex's), cwd (the executor's folder)}}; `initialized` taken
     process/start                  `run` in the background ({processId, sandboxType: "none"}): its argv a command line
                                    (`bash -lc X` -> X), `cwd`, `env` (and an `envPolicy`'s `set`) over the executor's,
-                                   its input kept open where it is a terminal or `pipeStdin`; then its output pumped
+                                   its input kept open where it is a terminal or `pipeStdin`, `followed` (Codex reads
+                                   it to its end: the agent is told nothing of its end); then its output pumped
                                    (`output`, waiting) into `process/output` notifications (stream "pty" for a terminal,
                                    else "stdout": the executor keeps one stream), then `process/exited` and
                                    `process/closed`, each with the next seq
@@ -331,7 +332,7 @@ class Connection:
         try:
             got = await again(lambda: self.call("run", command=command_of(argv), cwd=cwd, env=env or None,
                                                 background=True, stdin=tty or bool(p.get("pipeStdin")),
-                                                call=f"codex:{self.session}:{pid}"))
+                                                followed=True, call=f"codex:{self.session}:{pid}"))
         except ExecutorError as exc:
             raise refused(exc, missing_as_not_found=False) from None
         proc = self.processes[pid] = Process(pid, str(got.get("id")), "pty" if tty else "stdout")

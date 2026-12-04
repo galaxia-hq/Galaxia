@@ -26,7 +26,7 @@ from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 from galaxia_app import GalaxiaError  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
-from executor import backend  # noqa: E402
+from executor import backend, records  # noqa: E402
 from galaxia.agents.execution.harnesses import executor as executors, launching, registry  # noqa: E402
 from galaxia.agents.execution.harnesses.claude import machine as claude_machine  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.transcript import tool_call  # noqa: E402
@@ -253,8 +253,9 @@ class StandInsTest(Supervised):
             await asyncio.sleep(0.05)
         notes = sorted(r["payload"]["text"] for r in self.fake.rows if r["type"] == "context_stream")
         self.assertEqual(len(notes), 2)
-        self.assertTrue(notes[0].startswith('Background command "sleep 0.2" completed'), notes[0])
-        self.assertTrue(notes[1].startswith('Background command "sleep 0.6; echo late" completed'), notes[1])
+        self.assertTrue(notes[0].startswith(records.FROM + 'Background command "sleep 0.2" completed'), notes[0])
+        self.assertTrue(notes[1].startswith(records.FROM + 'Background command "sleep 0.6; echo late" completed'),
+                        notes[1])
         ran = [r["payload"]["command"] for r in self.fake.rows if r["type"] == "executor.ran"]
         self.assertEqual(sorted(ran), ["echo hi", "sleep 0.2", "sleep 0.6; echo late"])
 
@@ -402,6 +403,10 @@ class ExecServerTest(Supervised):
         self.assertEqual(base64.b64decode(read["chunks"][0]["chunk"]), b"hello\n")
         self.assertIn("error", await self.ask("process/start", processId="p1", argv=["true"], cwd=self.uri(), env={},
                                               tty=False, pipeStdin=False, arg0=None))
+        await asyncio.sleep(0.3)                    # (the executor's watch has seen it end too)
+        self.assertEqual([r["payload"]["code"] for r in self.fake.rows if r["type"] == "executor.ran"], [4])
+        self.assertEqual([r for r in self.fake.rows if r["type"] == "context_stream"], [],
+                         "Codex follows its processes to their end: its agent told nothing of one's end")
 
     async def test_where_its_executor_s_folder_is_not_codex_s_own(self):
         # (an executor on another machine: Codex started in a folder of the home that is not there)
