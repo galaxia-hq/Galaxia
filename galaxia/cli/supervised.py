@@ -230,7 +230,10 @@ def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optio
     if platform is not None and command is None:
         command = platform_command(platform)
     ends = (env if env is not None else os.environ).get(STOPS_WITH_PLATFORM, "") not in ("", "0")
+    # (`client`: a platform not in Python -- the TypeScript one -- runs its apps' backends as processes of its own
+    # under the supervisor, given its token: DESIGN.md, "Step 23", 6. The Python server, frozen, runs them itself.)
     return Service(WEB, "application_layer.server", "", needs=("agents",), restart="never" if ends else "always",
+                   client=command is not None,
                    stop_wait=30.0, log="platform.log",
                    labels={"kind": "web", "url": _url(host, port), "host": host, "port": port, "passed": passed,
                            "cwd": cwd, "platform": platform or ("python" if command is None else "command"),

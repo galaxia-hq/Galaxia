@@ -41,7 +41,7 @@ import {
 } from "../protocols/apps.ts";
 import { AppError } from "../protocols/dispatch.ts";
 import type { InstalledApps } from "../protocols/installer.ts";
-import type { AgentCalls, LogCalls } from "../protocols/services.ts";
+import type { AgentCalls, LogCalls, SupervisorCalls } from "../protocols/services.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { Home } from "../shared/home_folder.ts";
 import type { Store } from "../shared/store.ts";
@@ -52,7 +52,8 @@ import { Live, type Sub } from "./live.ts";
 import { nativeLink } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
-import { AppProcess, environment, Log } from "./backends/process.ts";
+import { environment } from "./backends/process.ts";
+import { backendProcess } from "./backends/supervised.ts";
 import { servedAs, servedFile } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
 import { peerAnswer } from "./backends/streamed.ts";
@@ -110,6 +111,9 @@ export interface AppsOptions {
   origin: (app: string) => string | null;
   /** the folder this Galaxia's galaxia_app is in, in a checkout (built.ts's `sdk`) */
   sdk?: string | null;
+  /** the supervisor the platform runs under (step 23): each app's backend its process, attached to by its stream; none
+   * (a platform started on its own), each spawned here */
+  supervisor?: SupervisorCalls | null;
   say?: (line: string) => void;
 }
 
@@ -234,15 +238,19 @@ export class Apps implements Host {
         "which this platform no longer runs: give it a process of its own ([backend] command)";
       return Promise.reject(new AppError(`${name}'s backend failed to start: ${h.failed}`, 502));
     }
-    const proc = new AppProcess({
-      name,
-      folder: m.folder as string,
-      command: m.backend.command,
-      serve: (call, args, incoming, serial) => this.served(name, call, args, incoming.whenCancelled, serial),
-      calls: this.o.callsServed(name),
-      log: new Log(path.join(this.o.home.appsFolder, name, "log")),
-      env: environment(name, m.folder as string, this.o.sdk ?? null),
-    });
+    const proc = backendProcess(
+      {
+        name,
+        folder: m.folder as string,
+        command: m.backend.command,
+        serve: (call, args, incoming, serial) => this.served(name, call, args, incoming.whenCancelled, serial),
+        calls: this.o.callsServed(name),
+        env: environment(name, m.folder as string, this.o.sdk ?? null),
+        log: path.join(this.o.home.appsFolder, name, "log"),
+        client: !!m.capabilities.processes,
+      },
+      this.o.supervisor ?? null,
+    );
     proc.label = m.label;
     const b = new Backend(name, proc, (instance, named) => this.servedFile(name, instance, named));
     h.starting = b.start().then(
@@ -304,7 +312,8 @@ export class Apps implements Host {
     if (this.over) return;
     this.over = true;
     this.live.over = true;
-    await Promise.all([...this.hostedApps.values()].map((h) => (h.app ? h.app.stop().catch(() => {}) : null)));
+    // (a supervisor's process let go of, to be attached again by the next platform; one spawned here, stopped)
+    await Promise.all([...this.hostedApps.values()].map((h) => (h.app ? h.app.detach().catch(() => {}) : null)));
     await this.writer.close();
   }
 

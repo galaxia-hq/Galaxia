@@ -1,6 +1,10 @@
 // An app's backend as a process of its own, over the apps' protocol on its stdin and stdout
 // (application_layer/server/apps/process.py, its rules):
 //
+// Where the platform runs under a supervisor (its spec's `client: true`), an app's backend is that supervisor's process
+// instead (supervised.ts: SupervisedProcess, the same face, BackendProcess); AppProcess spawns one itself where there is
+// none (a platform started on its own: a test's).
+//
 //   AppProcess    the process: started when it is first needed, in the app's folder, on its own Python (its
 //                 environment's, else Galaxia's, with this Galaxia's galaxia_app on its path); restarted after it dies,
 //                 after a backoff (1 s, 2 s, ... a minute; back to 1 s once one has run a minute); stopped with the
@@ -26,9 +30,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { failure, Peer, PROTOCOL, type GalaxiaError, type Incoming, type Message } from "@galaxia/protocol";
+import type { Readable, Writable } from "node:stream";
+import { PROTOCOL, type GalaxiaError } from "@galaxia/protocol";
 import { galaxiaPython, PYTHON_ENV } from "../../shared/app_python.ts";
-import { encode, LineReader } from "./pipe.ts";
+import { Connection, failed, g, refusal, type Serve } from "./connection.ts";
 
 export const START_WAIT = 20; // seconds a started process has to say hello
 export const CALL_WAIT = 300; // seconds a handler's answer is waited for (a tool call can take a while)
@@ -50,8 +55,6 @@ export const STATUS: Readonly<Record<string, number>> = {
   invalid: 400,
   timeout: 504,
 };
-
-let serials = 0; // each connection's number in this process: no other connection's (protocol.py's `serial`)
 
 /** An app's log (module doc): what its process writes on stderr, and the platform's lines about it. */
 export class Log {
@@ -101,9 +104,6 @@ function stamp(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-/** Seconds as Python's `{:g}` says them (1, 2.5, 0.1). */
-export const g = (s: number): string => String(Number(s.toPrecision(6)));
-
 /** The interpreter of the app's own environment, if it has one (the installer's venvs.py's `python`). */
 export function ownPython(folder: string): string | null {
   for (const rel of [
@@ -138,6 +138,7 @@ export function environment(
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...base, GALAXIA_APP: name, PYTHONUNBUFFERED: "1" };
   delete env[PYTHON_ENV]; // (the platform's own word, not its apps')
+  for (const own of SUPERVISOR_OWN) delete env[own]; // (the platform's supervisor token is its own: an app's, its)
   const own = ownPython(folder);
   if (own !== null) {
     delete env.PYTHONPATH;
@@ -148,199 +149,34 @@ export function environment(
   return env;
 }
 
-/** A GalaxiaError of `kind`. */
-const failed = (kind: string, message: string): GalaxiaError => failure(kind, message);
+/** What the supervisor tells a process it runs (galaxia/core/clients/supervisor.py's OWN): the platform's, never
+ * handed on to an app -- a backend asking `processes` is given its own by the supervisor. */
+export const SUPERVISOR_OWN = ["GALAXIA_SUPERVISOR", "GALAXIA_SUPERVISOR_TOKEN", "GALAXIA_SUPERVISOR_PID"];
 
-/** Why a side speaking protocol `mine` can't work with one speaking `theirs` (protocol.py's `refusal`); null: it can.
- * */
-export function refusal(mine: string, theirs: unknown, who: string, me: string): string | null {
-  const first = String(theirs ?? "").split(".", 1)[0];
-  if (/^\s*[+-]?\d+\s*$/.test(first) && Number(first) === Number(mine.split(".")[0])) return null;
-  return (
-    `${who} speaks Galaxia's app protocol ${theirs || "(none)"} and ${me} speaks ${mine}: a different major ` +
-    `version, so they refuse each other. Update whichever is older (the platform, or the app's galaxia_app).`
-  );
-}
-
-/** What a call of the app's is served with: its name, its arguments, the call being answered, and the connection's
- * number (its `serial`: a process restarted is another). */
-export type Serve = (
-  call: string,
-  args: Record<string, unknown>,
-  incoming: Incoming,
-  serial: number,
-) => Promise<unknown>;
-
-/** The app's process's connection (module doc): Galaxia's side of protocol.py's Connection. */
-export class Connection {
-  readonly serial = ++serials;
+/** An app's backend's process as the host holds it, spawned here (AppProcess) or its supervisor's
+ * (supervised.ts's SupervisedProcess). */
+export interface BackendProcess {
   readonly name: string;
-  readonly peer: Peer;
-  closed = false;
-  why = "";
-  /** the app's hello, once read */
-  theirs: Record<string, unknown> | null = null;
-  private child: ChildProcess;
-  private hello: { resolve: (m: Message) => void; reject: (e: Error) => void } | null = null;
-  private ends: ((why: string) => void)[] = [];
-
-  constructor(child: ChildProcess, name: string, serve: Serve) {
-    this.child = child;
-    this.name = name;
-    this.peer = new Peer({
-      send: (m) => this.write(m),
-      open: () => !this.closed,
-      first: 2,
-      what: name,
-      serve: (call, args, incoming) => serve(call, args, incoming, this.serial),
-      ready: () => this.drained(),
-    });
-    const reader = new LineReader();
-    child.stdout?.on("data", (chunk: Buffer) => {
-      if (this.closed) return;
-      let got: Message[];
-      try {
-        got = reader.push(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.length));
-      } catch (err) {
-        this.lost(`the other side broke the protocol: ${(err as Error).message}`);
-        return;
-      }
-      for (const m of got) this.take(m);
-    });
-    child.stdout?.on("end", () => this.lost("the other side ended"));
-    child.stdout?.on("error", (err) => this.lost(`its input failed: ${err.message}`));
-    child.stdin?.on("error", () => {}); // (a write to a process gone: its end is told by its output's)
-  }
-
-  private take(m: Message): void {
-    if (this.hello) {
-      const h = this.hello;
-      this.hello = null;
-      if (!m.hello || typeof m.hello !== "object") {
-        this.lost("its first message was not a hello");
-        h.reject(
-          failed("invalid", `${this.name}: its first message was not a hello: ${JSON.stringify(m).slice(0, 200)}`),
-        );
-        return;
-      }
-      h.resolve(m);
-      return;
-    }
-    if (!this.theirs) return; // (before its hello was asked for: nothing reads it)
-    try {
-      this.peer.take(m);
-    } catch (err) {
-      process.stderr.write(`${(err as Error).stack ?? err}\n`); // one message's trouble ends nothing
-    }
-  }
-
-  private write(m: Message): void {
-    if (this.closed) throw failed("gone", `${this.name} is closed (${this.why})`);
-    let bytes: Uint8Array;
-    try {
-      bytes = encode(m);
-    } catch (err) {
-      throw failed("invalid", `not something the protocol carries: ${(err as Error).message}`);
-    }
-    this.child.stdin?.write(bytes);
-  }
-
-  private drained(): Promise<void> | null {
-    const s = this.child.stdin;
-    if (!s || !s.writableNeedDrain) return null;
-    return new Promise((resolve) => {
-      const done = () => {
-        s.off("drain", done);
-        s.off("close", done);
-        resolve();
-      };
-      s.once("drain", done);
-      s.once("close", done);
-    });
-  }
-
-  /** The hellos, Galaxia's side (protocol.py's `exchange(first=False)`): the app's read, `check` reading it -- what it
-   * says is why the app is refused, sent in Galaxia's hello as `refused` -> the app's hello. A GalaxiaError: refused,
-   * gone (it ended before saying hello), invalid. */
-  exchange(
-    mine: Record<string, unknown>,
-    check: (theirs: Record<string, unknown>) => string | null,
-  ): Promise<Record<string, unknown>> {
-    return new Promise<Message>((resolve, reject) => {
-      if (this.closed) return reject(failed("gone", `${this.name}: it ended before saying hello`));
-      this.hello = { resolve, reject };
-      this.ends.push(() => {
-        if (this.hello === null) return;
-        this.hello = null;
-        reject(failed("gone", `${this.name}: it ended before saying hello`));
-      });
-    }).then((m) => {
-      const theirs = m.hello as Record<string, unknown>;
-      const said = check(theirs);
-      this.write({ hello: { ...mine, ...(said ? { refused: said } : {}) } });
-      if (said) {
-        this.lost(said);
-        throw failed("refused", said);
-      }
-      this.theirs = theirs;
-      return theirs;
-    });
-  }
-
-  /** `call` asked of the app with `args`: its value, or {id, stream} (a stream); a GalaxiaError of its failure, or
-   * "timeout" after `timeout` seconds with no answer (the request cancelled). */
-  async request(
-    call: string,
+  readonly log: Log;
+  label: string;
+  conn: Connection | null;
+  readonly up: (() => void)[];
+  readonly pid: number | null;
+  /** its connection, the process started (or attached to) if it isn't: "gone", "refused" */
+  connection(wait?: number): Promise<Connection>;
+  request(
+    handler: string,
     args: Record<string, unknown>,
-    timeout: number | null,
-  ): Promise<{ value: unknown } | { id: number; stream: AsyncIterable<unknown> & { close(): void } }> {
-    if (this.closed) throw failed("gone", `${call}: ${this.name} is closed (${this.why})`);
-    const asked = this.peer.request(call, args);
-    if (timeout === null) return asked as never;
-    let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(failed("timeout", `${call}: no answer within ${g(timeout)} s`)), timeout * 1000);
-    });
-    try {
-      return (await Promise.race([asked, late])) as never;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /** Over from this side: the app sees its input end, every call waiting here fails ("gone"). */
-  close(): void {
-    this.lost("closed by this side");
-  }
-
-  /** Told once it ends (now, if it has). */
-  onEnd(fn: (why: string) => void): void {
-    if (this.closed) fn(this.why);
-    else this.ends.push(fn);
-  }
-
-  private lost(why: string): void {
-    if (this.closed) return;
-    this.closed = true;
-    this.why = why;
-    this.peer.gone(`${this.name}: ${why}`);
-    try {
-      this.child.stdin?.end();
-    } catch {
-      // (closed already)
-    }
-    for (const fn of this.ends.splice(0)) {
-      try {
-        fn(why);
-      } catch {
-        // (its own)
-      }
-    }
-  }
+    timeout?: number | null,
+  ): Promise<{ value: unknown } | { id: number; stream: AsyncIterable<unknown> & { close(): void } }>;
+  /** stopped for good */
+  stop(): Promise<void>;
+  /** let go of, the platform ending: a supervisor's process runs on, to be attached again (one spawned here: stopped) */
+  detach(): Promise<void>;
 }
 
 /** One app's process (module doc). `serve` answers what it asks; `calls` is what Galaxia's hello says it serves. */
-export class AppProcess {
+export class AppProcess implements BackendProcess {
   readonly name: string;
   readonly folder: string;
   readonly command: string[];
@@ -403,6 +239,11 @@ export class AppProcess {
 
   async request(handler: string, args: Record<string, unknown>, timeout: number | null = CALL_WAIT) {
     return (await this.connection()).request(handler, args, timeout);
+  }
+
+  /** The platform ending: stopped, as nothing runs it once the platform is gone. */
+  detach(): Promise<void> {
+    return this.stop();
   }
 
   /** Stopped for good: its stdin closed, so it ends; else SIGTERM, else SIGKILL. */
@@ -469,7 +310,11 @@ export class AppProcess {
       proc.stderr?.on("end", () => resolve());
       proc.stderr?.on("error", () => resolve());
     });
-    const conn = new Connection(proc, this.name, this.serve);
+    const conn = new Connection(
+      { input: proc.stdout as Readable, output: proc.stdin as Writable },
+      this.name,
+      this.serve,
+    );
     this.proc = proc;
     let peer: Record<string, unknown> | null = null;
     let error: GalaxiaError | null = null;

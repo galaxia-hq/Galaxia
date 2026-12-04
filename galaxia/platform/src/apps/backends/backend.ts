@@ -14,7 +14,8 @@
 import { frameBytes, type GalaxiaError } from "@galaxia/protocol";
 import { AppError } from "../../protocols/dispatch.ts";
 import { callerDict, instanceDict, type Caller, type Instance, type ToolResult } from "../../protocols/apps.ts";
-import { AppProcess, CALL_WAIT, SCHEDULED_WAIT, START_WAIT, STATUS, type Connection } from "./process.ts";
+import type { Connection } from "./connection.ts";
+import { CALL_WAIT, SCHEDULED_WAIT, START_WAIT, STATUS, type BackendProcess } from "./process.ts";
 
 /** The definition's media type of a stream of frames. */
 export const FRAMES = "application/vnd.galaxia.frames";
@@ -51,10 +52,10 @@ export type Served = (instance: Instance | null, named: unknown) => { path: stri
 /** An app in its own process, as the host holds a backend (module doc). */
 export class Backend {
   readonly name: string;
-  readonly process: AppProcess;
+  readonly process: BackendProcess;
   private served: Served;
 
-  constructor(name: string, process: AppProcess, served: Served) {
+  constructor(name: string, process: BackendProcess, served: Served) {
     this.name = name;
     this.process = process;
     this.served = served;
@@ -71,6 +72,11 @@ export class Backend {
 
   stop(): Promise<void> {
     return this.process.stop();
+  }
+
+  /** Let go of, the platform ending (its process's `detach`: a supervisor's runs on). */
+  detach(): Promise<void> {
+    return this.process.detach();
   }
 
   private async ask(handler: string, args: Record<string, unknown>, timeout: number | null = CALL_WAIT) {

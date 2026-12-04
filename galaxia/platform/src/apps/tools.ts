@@ -9,7 +9,7 @@ import { callerDict, toolError, type Caller, type Instance, type ToolResult } fr
 import { AppError } from "../protocols/dispatch.ts";
 import type { Backend } from "./backends/backend.ts";
 import type { Live } from "./live.ts";
-import { g } from "./backends/process.ts";
+import { g } from "./backends/connection.ts";
 
 export const PAGE_WAIT = 30; // seconds a tool its panel answers waits for a panel of the instance to be open
 export const TOOL_WAIT = 120; // and for the panel's answer

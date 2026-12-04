@@ -1,0 +1,220 @@
+// The apps' protocol over a backend's two ends, Galaxia's side (galaxia_interface's protocol.py's Connection; process.ts's
+// module doc): a process spawned here -- its stdin and stdout -- or a supervisor's, over its `stream` (supervised.ts).
+// The app's hello read first, Galaxia's sent after -- `refused` in it where the app speaks another major -- then
+// requests both ways (@galaxia/protocol's Peer, Galaxia's ids even), each call the app makes served as it comes; the
+// other side gone fails every call waiting ("gone"), ends every stream, cancels every stream being answered.
+import type { Readable, Writable } from "node:stream";
+import { failure, Peer, type GalaxiaError, type Incoming, type Message } from "@galaxia/protocol";
+import { encode, LineReader } from "./pipe.ts";
+
+let serials = 0; // each connection's number in this process: no other connection's (protocol.py's `serial`)
+
+/** Seconds as Python's `{:g}` says them (1, 2.5, 0.1). */
+export const g = (s: number): string => String(Number(s.toPrecision(6)));
+
+/** A GalaxiaError of `kind`. */
+export const failed = (kind: string, message: string): GalaxiaError => failure(kind, message);
+
+/** What a connection reads and writes: a child's stdout and stdin, or one socket both ways (a supervisor's `stream`);
+ * `close`, how it lets go of them (none: its output ended). */
+export interface Ends {
+  input: Readable;
+  output: Writable;
+  close?: () => void;
+}
+
+/** Why a side speaking protocol `mine` can't work with one speaking `theirs` (protocol.py's `refusal`); null: it can.
+ * */
+export function refusal(mine: string, theirs: unknown, who: string, me: string): string | null {
+  const first = String(theirs ?? "").split(".", 1)[0];
+  if (/^\s*[+-]?\d+\s*$/.test(first) && Number(first) === Number(mine.split(".")[0])) return null;
+  return (
+    `${who} speaks Galaxia's app protocol ${theirs || "(none)"} and ${me} speaks ${mine}: a different major ` +
+    `version, so they refuse each other. Update whichever is older (the platform, or the app's galaxia_app).`
+  );
+}
+
+/** What a call of the app's is served with: its name, its arguments, the call being answered, and the connection's
+ * number (its `serial`: a process restarted is another). */
+export type Serve = (
+  call: string,
+  args: Record<string, unknown>,
+  incoming: Incoming,
+  serial: number,
+) => Promise<unknown>;
+
+/** The app's process's connection (module doc): Galaxia's side of protocol.py's Connection. */
+export class Connection {
+  readonly serial = ++serials;
+  readonly name: string;
+  readonly peer: Peer;
+  closed = false;
+  why = "";
+  /** the app's hello, once read */
+  theirs: Record<string, unknown> | null = null;
+  private io: Ends;
+  private hello: { resolve: (m: Message) => void; reject: (e: Error) => void } | null = null;
+  private ends: ((why: string) => void)[] = [];
+
+  constructor(io: Ends, name: string, serve: Serve) {
+    this.io = io;
+    this.name = name;
+    this.peer = new Peer({
+      send: (m) => this.write(m),
+      open: () => !this.closed,
+      first: 2,
+      what: name,
+      serve: (call, args, incoming) => serve(call, args, incoming, this.serial),
+      ready: () => this.drained(),
+    });
+    const reader = new LineReader();
+    io.input.on("data", (chunk: Buffer) => {
+      if (this.closed) return;
+      let got: Message[];
+      try {
+        got = reader.push(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.length));
+      } catch (err) {
+        this.lost(`the other side broke the protocol: ${(err as Error).message}`);
+        return;
+      }
+      for (const m of got) this.take(m);
+    });
+    io.input.on("end", () => this.lost("the other side ended"));
+    io.input.on("close", () => this.lost("the other side ended"));
+    io.input.on("error", (err) => this.lost(`its input failed: ${err.message}`));
+    io.output.on("error", () => {}); // (a write to a process gone: its end is told by its output's)
+    io.input.resume(); // (a supervisor's stream comes paused: what it was sent after its answer kept for here)
+  }
+
+  private take(m: Message): void {
+    if (this.hello) {
+      const h = this.hello;
+      this.hello = null;
+      if (!m.hello || typeof m.hello !== "object") {
+        this.lost("its first message was not a hello");
+        h.reject(
+          failed("invalid", `${this.name}: its first message was not a hello: ${JSON.stringify(m).slice(0, 200)}`),
+        );
+        return;
+      }
+      h.resolve(m);
+      return;
+    }
+    if (!this.theirs) return; // (before its hello was asked for: nothing reads it)
+    try {
+      this.peer.take(m);
+    } catch (err) {
+      process.stderr.write(`${(err as Error).stack ?? err}\n`); // one message's trouble ends nothing
+    }
+  }
+
+  private write(m: Message): void {
+    if (this.closed) throw failed("gone", `${this.name} is closed (${this.why})`);
+    let bytes: Uint8Array;
+    try {
+      bytes = encode(m);
+    } catch (err) {
+      throw failed("invalid", `not something the protocol carries: ${(err as Error).message}`);
+    }
+    this.io.output.write(bytes);
+  }
+
+  /** A message sent as it is, outside any request (a supervised backend's gate: supervised.ts's OPEN). */
+  send(m: Message): void {
+    this.write(m);
+  }
+
+  private drained(): Promise<void> | null {
+    const s = this.io.output;
+    if (!s.writableNeedDrain) return null;
+    return new Promise((resolve) => {
+      const done = () => {
+        s.off("drain", done);
+        s.off("close", done);
+        resolve();
+      };
+      s.once("drain", done);
+      s.once("close", done);
+    });
+  }
+
+  /** The hellos, Galaxia's side (protocol.py's `exchange(first=False)`): the app's read, `check` reading it -- what it
+   * says is why the app is refused, sent in Galaxia's hello as `refused` -> the app's hello. A GalaxiaError: refused,
+   * gone (it ended before saying hello), invalid. */
+  exchange(
+    mine: Record<string, unknown>,
+    check: (theirs: Record<string, unknown>) => string | null,
+  ): Promise<Record<string, unknown>> {
+    return new Promise<Message>((resolve, reject) => {
+      if (this.closed) return reject(failed("gone", `${this.name}: it ended before saying hello`));
+      this.hello = { resolve, reject };
+      this.ends.push(() => {
+        if (this.hello === null) return;
+        this.hello = null;
+        reject(failed("gone", `${this.name}: it ended before saying hello`));
+      });
+    }).then((m) => {
+      const theirs = m.hello as Record<string, unknown>;
+      const said = check(theirs);
+      this.write({ hello: { ...mine, ...(said ? { refused: said } : {}) } });
+      if (said) {
+        this.lost(said);
+        throw failed("refused", said);
+      }
+      this.theirs = theirs;
+      return theirs;
+    });
+  }
+
+  /** `call` asked of the app with `args`: its value, or {id, stream} (a stream); a GalaxiaError of its failure, or
+   * "timeout" after `timeout` seconds with no answer (the request cancelled). */
+  async request(
+    call: string,
+    args: Record<string, unknown>,
+    timeout: number | null,
+  ): Promise<{ value: unknown } | { id: number; stream: AsyncIterable<unknown> & { close(): void } }> {
+    if (this.closed) throw failed("gone", `${call}: ${this.name} is closed (${this.why})`);
+    const asked = this.peer.request(call, args);
+    if (timeout === null) return asked as never;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(failed("timeout", `${call}: no answer within ${g(timeout)} s`)), timeout * 1000);
+    });
+    try {
+      return (await Promise.race([asked, late])) as never;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Over from this side: the app sees its input end, every call waiting here fails ("gone"). */
+  close(): void {
+    this.lost("closed by this side");
+  }
+
+  /** Told once it ends (now, if it has). */
+  onEnd(fn: (why: string) => void): void {
+    if (this.closed) fn(this.why);
+    else this.ends.push(fn);
+  }
+
+  private lost(why: string): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.why = why;
+    this.peer.gone(`${this.name}: ${why}`);
+    try {
+      if (this.io.close) this.io.close();
+      else this.io.output.end();
+    } catch {
+      // (closed already)
+    }
+    for (const fn of this.ends.splice(0)) {
+      try {
+        fn(why);
+      } catch {
+        // (its own)
+      }
+    }
+  }
+}

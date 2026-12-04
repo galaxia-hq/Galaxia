@@ -57,6 +57,7 @@ import { Overview } from "./overview/overview.ts";
 import { Installer } from "./installer/installer.ts";
 import { AgentService } from "./connections/services/agent_service.ts";
 import { LogService } from "./connections/services/log_service.ts";
+import { Supervisor, supervisorFrom } from "./connections/services/supervisor.ts";
 import { instanceDict, Instances } from "./apps/instances.ts";
 import { Relationships } from "./relationships/relationships.ts";
 import { AppError, type Principal, type Sockets } from "./protocols/dispatch.ts";
@@ -124,6 +125,7 @@ export async function build(o: {
   const avatars = new Avatars(store, path.join(at.static, "avatars")); // agents/': each actor's avatar
   // apps/: the apps' backends and what they keep -- each backend's calls served by the gate as its app's
   let front: Http | null = null;
+  const supervised = supervisorFrom(process.env); // (the supervisor the platform runs under, if one)
   apps = new Apps({
     home,
     clock,
@@ -143,6 +145,7 @@ export async function build(o: {
     origin: (app) => (front ? front.origin(app) : null),
     sdk: at.sdk ?? null,
     say: o.say,
+    supervisor: supervised === null ? null : new Supervisor(supervised), // (each app's backend its process)
   });
   const places = new Relationships({
     store,
