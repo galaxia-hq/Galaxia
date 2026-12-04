@@ -6,7 +6,8 @@
 // to this platform or to no web page (mailto:, file:), a click with a key held (⌘, Ctrl, Shift, ⌥) or another button,
 // a link where there is no agent to give the app (a terminal of its own, the gatherer agent's), and any link when no
 // app installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there
-// (openAppLink, openFileLink).
+// (openAppLink, openFileLink); a link to an actor (ag://actors/<id>) shows that actor (openActorLink).
+import { ACTORS, actorId } from "@galaxia/protocol";
 import { key } from "../../core/model/keys";
 import { paneNote } from "./heads";
 import { frames, snap, state, gathererNamed } from "./common";
@@ -20,6 +21,7 @@ import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./t
 import * as H from "./home";
 import * as I from "./items";
 import * as paneView from "./pane-view";
+import * as pageData from "./page-data";
 import * as appHost from "../apps/host";
 import * as appLinks from "../apps/links";
 
@@ -120,6 +122,7 @@ export async function openAppLink(
 ): Promise<void> {
   const h = appLinks.parseHref(href);
   if (!h) throw new Error(`Not a link to anything in an app: ${href}`);
+  if (h.app === ACTORS) return openActorLink(href);
   const app = appHost.named(h.app);
   if (!app || app.failed) throw new Error(`No app called ${h.app} here, to open ${href}`);
   const m = appLinks.matchPath(app.links, h.path);
@@ -183,6 +186,45 @@ export async function openAppLink(
   // held by the panel's host until a panel just opened has connected
   p?.panel.intent("link", linked);
   if (fresh) await H.readApps(gname, true); // the list's rows, the app now open
+}
+
+// A LINK TO AN ACTOR (`ag://actors/<id>`, @galaxia/protocol's links.ts) -- clicked in a pane, or opened by a panel --
+// the actor shown as a plain click on its row in the list shows it (items.ts's showItem: its task entered, its pane
+// picked), whichever group it is of. Its id, or its first characters (8 at least) -- as the actors_* tools and `galaxia
+// actors` name it -- read as one actor's (actorsNamed); none such, the home read again first (one started a moment
+// ago). A click sends nothing, attaches nothing and is no event: the user only looks. What can't be opened: an error
+// saying why.
+async function openActorLink(href: string): Promise<void> {
+  const id = actorId(href);
+  if (!id) throw new Error(`Not a link to an actor: ${href}`);
+  if (snap()) return;
+  let found = actorsNamed(id);
+  if (!found.length) {
+    await pageData.loadHome();
+    found = actorsNamed(id);
+  }
+  if (!found.length) throw new Error(`No actor ${id} here`);
+  if (found.length > 1) throw new Error(`${id} starts the ids of ${found.length} actors: the link needs more of it`);
+  const [g, a] = found[0];
+  await I.showItem(g, a.channel, {}, null);
+}
+/** The actors an id names, of every group, [its group's name, the actor]: the one whose id it is, else each whose id
+ * starts with it (an actor's first characters, as an agent writes them). Case is not read; an actor listed in more than
+ * one group counted once, in the first. */
+export function actorsNamed(id: string): [string, Actor][] {
+  const want = id.toLowerCase(),
+    seen = new Set<string>(),
+    exact: [string, Actor][] = [],
+    starts: [string, Actor][] = [];
+  for (const g of state.home?.gatherers || [])
+    for (const a of g.agents as Actor[]) {
+      const c = a.channel.toLowerCase();
+      if (seen.has(c)) continue;
+      seen.add(c);
+      if (c === want) exact.push([g.name, a]);
+      else if (c.startsWith(want)) starts.push([g.name, a]);
+    }
+  return exact.length ? exact : starts;
 }
 /** A FILE'S PATH an agent wrote (features/apps/links.ts's `file`: `[parser.py](src/parser.py#L12)`, file:///…, a path its
  * terminal marks as a link) opened as a link to it (openAppLink) in an app that shows files -- one whose [[links]] take
