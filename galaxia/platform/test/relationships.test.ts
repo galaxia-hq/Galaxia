@@ -210,6 +210,19 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     await assert.rejects(gate.found("board", { id: opened.id, gatherer: "g" }), /not an instance of board/);
   });
 
+  it("lets go of a discarded agent: detached from each instance it was attached to", async () => {
+    const { places, home } = platform();
+    const ins = places.instances;
+    const work = path.join(home, "work");
+    fs.mkdirSync(work);
+    const a = await ins.open("pad", "g", work);
+    await places.instanceAnswers.attach("g", a.id, "c1");
+    await places.instanceAnswers.attach("g", a.id, "c2");
+    assert.deepEqual(ins.agentsOf(a.id), ["c1", "c2"]);
+    await places.application.agentDiscarded("g", "c2"); // (never started: the agent layer forgot it)
+    assert.deepEqual(ins.agentsOf(a.id), ["c1"]);
+  });
+
   it("keeps the home's own in galaxia.db, a first party app's alone", async () => {
     const { places, store } = platform();
     await assert.rejects(places.instances.open("pad", ""), /only an app that comes with Galaxia/);
@@ -259,7 +272,7 @@ describe("what the agent layer's changes of groups do to every part's rows", () 
     });
     assert.deepEqual(Object.keys(reader.saved()), ["g"]);
     assert.deepEqual(Object.keys(places.tasksKept.stored()), ["g"]);
-    places.application.agentDiscarded("g", "c2");
+    await places.application.agentDiscarded("g", "c2");
     assert.deepEqual(places.tasksKept.stored(), {}, "a task left with one item: gone");
     assert.equal(
       store.reading(
