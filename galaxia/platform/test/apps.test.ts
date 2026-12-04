@@ -6,6 +6,7 @@
 // error "the panel went"), what its backend tells its panels, a handler the page hands a panel gone. (What the host
 // keeps and checks: apps_kept.test.ts.)
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,8 +17,8 @@ import { Backend } from "../src/apps/backends/backend.ts";
 import { Apps } from "../src/apps/apps.ts";
 import { Panels } from "../src/apps/panels.ts";
 import { refusal } from "../src/apps/backends/connection.ts";
-import { environment, Log } from "../src/apps/backends/process.ts";
-import { SupervisedProcess } from "../src/apps/backends/supervised.ts";
+import { commandOf, environment, Log } from "../src/apps/backends/process.ts";
+import { backendProcess, SupervisedProcess } from "../src/apps/backends/supervised.ts";
 import { Hosted, backendOf, type Starts } from "../src/apps/hosted.ts";
 import { encode, LineReader } from "../src/apps/backends/pipe.ts";
 import { Dispatch } from "../src/connections/dispatch/dispatch.ts";
@@ -28,6 +29,7 @@ import { Clock } from "../src/shared/clock.ts";
 import { Home } from "../src/shared/home_folder.ts";
 import { Store } from "../src/shared/store.ts";
 import { NO_SUPERVISOR } from "../src/interfaces/services.ts";
+import { PYTHON_ENV } from "../src/shared/app_python.ts";
 import { startSupervisor, type TestSupervisor } from "./supervisor.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());
@@ -62,6 +64,31 @@ rl.on("line", (line) => {
   if (m.call) send({ reply: m.id, value: null });
 });
 `;
+
+/** A backend in Python, by hand: its hello, then each tool call answered with the Python it runs on (and whether its
+ * own environment's started it: OWN_PYTHON). */
+const FAKE_PY = `
+import json, os, sys
+def send(m):
+    sys.stdout.write(json.dumps(m) + "\\n")
+    sys.stdout.flush()
+send({"hello": {"protocol": "1.5", "app": "pyfake", "library": "fake 1"}})
+for line in sys.stdin:
+    m = json.loads(line)
+    if "call" not in m:
+        continue
+    said = json.dumps({"python": os.path.realpath(sys.executable), "own": os.environ.get("OWN_PYTHON")})
+    send({"reply": m["id"], "value": {"content": [{"type": "text", "text": said}], "isError": False} if m["call"] == "tool" else None})
+`;
+
+/** A program's path, found on the test's PATH. */
+function onPath(name: string): string {
+  for (const d of (process.env.PATH || "").split(path.delimiter)) {
+    const p = path.join(d, name);
+    if (d && fs.existsSync(p)) return p;
+  }
+  throw new Error(`no ${name} on PATH`);
+}
 
 let dir = "";
 let sup: TestSupervisor;
@@ -204,6 +231,59 @@ describe("an app's backend, a supervisor's process", () => {
     assert.equal(h.app, null);
   });
 
+  it("runs a `python` command on Galaxia's Python, or its own environment's, whatever its PATH holds", async () => {
+    // (macOS has no `python`: a `python -m ...` backend run as its manifest says it, the PATH's to find, exited 127)
+    const python = onPath("python3");
+    // (the Python it is, as it says so itself: macOS's /usr/bin/python3 a shim no realpath sees through)
+    const itself = execFileSync(python, ["-c", "import os, sys; print(os.path.realpath(sys.executable))"], {
+      encoding: "utf8",
+    }).trim();
+    const nothing = fs.mkdtempSync(path.join(dir, "nopython-")); // (its PATH: a folder with no Python in it)
+    const was = process.env[PYTHON_ENV];
+    process.env[PYTHON_ENV] = python; // (the platform's word of Galaxia's Python, as the web service's declaration says it)
+    const ran = async (name: string, folder: string) => {
+      fs.writeFileSync(path.join(folder, "fake.py"), FAKE_PY);
+      const p = backendProcess(
+        {
+          name,
+          folder,
+          command: ["python", "fake.py"],
+          serve: async () => null,
+          calls: [],
+          env: environment(name, folder, null, { PATH: nothing }),
+          log: path.join(folder, "log"),
+          client: false,
+        },
+        sup.client,
+      );
+      const b = new Backend(name, p, () => {
+        throw new Error("no file");
+      });
+      try {
+        await b.start();
+        const got = (await b.call(inst("0123456789abcdef", name), "which", {}, { channel: null, gatherer: "g" })) as {
+          content: { text: string }[];
+        };
+        return JSON.parse(got.content[0].text) as { python: string; own: string | null };
+      } finally {
+        await b.stop();
+        await sup.client.collect(`app-${name}`).catch(() => null);
+      }
+    };
+    try {
+      const galaxias = fs.mkdtempSync(path.join(dir, "pyapp-"));
+      assert.deepEqual(await ran("pygalaxia", galaxias), { python: itself, own: null });
+      const own = fs.mkdtempSync(path.join(dir, "pyown-"));
+      fs.mkdirSync(path.join(own, ".venv", "bin"), { recursive: true });
+      const its = path.join(own, ".venv", "bin", "python"); // (its own environment's: says so, then Python)
+      fs.writeFileSync(its, `#!/bin/sh\nOWN_PYTHON=1 exec "${python}" "$@"\n`, { mode: 0o755 });
+      assert.deepEqual(await ran("pyown", own), { python: itself, own: "1" });
+    } finally {
+      if (was === undefined) delete process.env[PYTHON_ENV];
+      else process.env[PYTHON_ENV] = was;
+    }
+  });
+
   it("is started on Galaxia's Python with this Galaxia's galaxia_app first on its path, or its own environment", () => {
     const env = environment("notepad", dir, "/sdk", { PYTHONPATH: "/x", PATH: "/bin" });
     assert.equal(env.GALAXIA_APP, "notepad");
@@ -216,6 +296,16 @@ describe("an app's backend, a supervisor's process", () => {
     assert.equal(venv.PYTHONPATH, undefined);
     assert.equal(venv.VIRTUAL_ENV, path.join(own, ".venv"));
     assert.equal(venv.PATH, `${path.join(own, ".venv", "bin")}${path.delimiter}/bin`);
+    // its command: a `python` (or `python3`) its own environment's, else Galaxia's (the platform's word); others as is
+    const platform = { [PYTHON_ENV]: "/galaxia/python" };
+    assert.deepEqual(commandOf(["python", "-m", "x"], dir, platform), ["/galaxia/python", "-m", "x"]);
+    assert.deepEqual(commandOf(["python3", "-m", "x"], dir, platform), ["/galaxia/python", "-m", "x"]);
+    assert.deepEqual(commandOf(["python", "-m", "x"], own, platform), [
+      path.join(own, ".venv", "bin", "python"),
+      "-m",
+      "x",
+    ]);
+    assert.deepEqual(commandOf(["node", "python"], dir, platform), ["node", "python"]);
   });
 });
 

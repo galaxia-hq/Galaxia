@@ -26,7 +26,7 @@ import path from "node:path";
 import { failure, type GalaxiaError } from "@galaxia/protocol";
 import type { SupervisorCalls } from "../../interfaces/services.ts";
 import { Connection, g, refusal, type Serve } from "./connection.ts";
-import { Log, START_WAIT, STOP_WAIT, VERSION, type BackendProcess } from "./process.ts";
+import { commandOf, Log, START_WAIT, STOP_WAIT, VERSION, type BackendProcess } from "./process.ts";
 
 /** The gate a backend starts behind (module doc): its first line read, then the backend run in its place. */
 export const GATE = ["/bin/sh", "-c", 'IFS= read -r _ || exit 0; exec "$@"', "galaxia-app"];
@@ -44,6 +44,8 @@ export class SupervisedProcess implements BackendProcess {
   readonly name: string;
   readonly folder: string;
   readonly command: string[];
+  /** what is run: its command, a Python in it resolved (process.ts's commandOf, the home's); none given, the command */
+  readonly run: string[];
   readonly serve: Serve;
   readonly calls: string[];
   readonly log: Log;
@@ -70,6 +72,8 @@ export class SupervisedProcess implements BackendProcess {
     name: string;
     folder: string;
     command: readonly string[];
+    /** what is run in its place (`run`); none, the command */
+    run?: readonly string[];
     serve: Serve;
     calls: string[];
     log: Log;
@@ -83,6 +87,7 @@ export class SupervisedProcess implements BackendProcess {
     this.name = o.name;
     this.folder = o.folder;
     this.command = [...o.command];
+    this.run = [...(o.run ?? o.command)];
     this.serve = o.serve;
     this.calls = o.calls;
     this.log = o.log;
@@ -97,7 +102,7 @@ export class SupervisedProcess implements BackendProcess {
     return this.pidNow;
   }
 
-  /** What it was made of: its command and folder, hashed (MADE). */
+  /** What it was made of: its command (the manifest's, not `run`) and folder, hashed (MADE). */
   made(): string {
     return createHash("sha256")
       .update(JSON.stringify([this.command, this.folder]))
@@ -105,11 +110,11 @@ export class SupervisedProcess implements BackendProcess {
       .slice(0, 16);
   }
 
-  /** What it is started as: the gate, then its command, in its folder, its stderr in its log. */
+  /** What it is started as: the gate, then what is run (`run`), in its folder, its stderr in its log. */
   spec(): Record<string, unknown> {
     return {
       name: this.process,
-      argv: [...GATE, ...this.command],
+      argv: [...GATE, ...this.run],
       env: Object.fromEntries(Object.entries(this.env).filter((kv): kv is [string, string] => kv[1] !== undefined)),
       cwd: this.folder,
       output: "stream",
@@ -193,7 +198,7 @@ export class SupervisedProcess implements BackendProcess {
       if (this.logThere === this.log.file) fs.mkdirSync(path.dirname(this.log.file), { recursive: true });
       const got = await this.sup.start(this.spec());
       this.starts += 1;
-      this.log.say(`started by the supervisor: ${this.command.join(" ")} (pid ${got.pid})`);
+      this.log.say(`started by the supervisor: ${this.run.join(" ")} (pid ${got.pid})`);
       return this.attachOnce();
     }
     if (listed.state !== "running") return false; // (to be restarted by the supervisor: attached once it is)
@@ -297,7 +302,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** An app's backend's process: the supervisor's the platform runs under (`supervisor`), its log the supervisor's to
  * append to (the platform's own lines among it; rotated by none). `client`: its own supervisor token (an app asking
- * `processes`). */
+ * `processes`). Its command run as process.ts's commandOf says: a `python` in it the app's own environment's, else
+ * Galaxia's, not the PATH's. */
 export function backendProcess(
   o: {
     name: string;
@@ -311,5 +317,6 @@ export function backendProcess(
   },
   supervisor: SupervisorCalls,
 ): BackendProcess {
-  return new SupervisedProcess({ ...o, log: new Log(o.log, Infinity), supervisor });
+  const run = commandOf(o.command, o.folder);
+  return new SupervisedProcess({ ...o, run, log: new Log(o.log, Infinity), supervisor });
 }

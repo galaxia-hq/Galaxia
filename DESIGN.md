@@ -9393,6 +9393,15 @@ app placed on another machine (`installer/on_machine.ts`, its stdout streamed), 
 (`files/reads.ts`, handed the jobs in `DocsNeeds`) and the page's build check as the platform starts
 (`build.mjs --ensure`, `shared/build_paths.ts`' `ensureBuilt`) are jobs.
 
+Fixed after it went live: `AppProcess` had also been the only place a manifest's `python` (or `python3`) was turned
+into an interpreter -- the app's own environment's, else Galaxia's (`GALAXIA_PLATFORM_PYTHON`, the web service's
+declaration's) -- and the supervised path ran the command as written, for the PATH to find. macOS has no `python`, so
+every backend with no environment of its own (Browser, Sandboxes, Notes, Paper news, Terminal) exited 127 (`exec:
+python: not found` in its log); one with its own `.venv` ran, that folder first on its PATH. `process.ts`' `commandOf`
+is back, applied by `backendProcess` as what is run (`SupervisedProcess`' `run`); MADE still hashes the manifest's
+command, so a backend already running is not restarted by the fix. Test: `apps.test.ts`, a Python backend started on
+a PATH holding no Python, without an environment and with one.
+
 A job (`jobs.ts`): a supervisor process with output "stream", read over `stream` (nothing kept in the supervisor's
 memory), its stderr into a file of its own read once it has ended, `restart: "never"`, `stop_signal: "KILL"` (past its
 time it is killed at once, its process group with it), forgotten by `collect`; started behind the same gate as an
