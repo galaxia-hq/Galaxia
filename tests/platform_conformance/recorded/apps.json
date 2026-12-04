@@ -4147,7 +4147,7 @@
    "galaxia actors new --scribe",
    {
     "status": 0,
-    "out": "{\n  \"started\": true,\n  \"actor\": {\n    \"id\": \"<uuid:1>\",\n    \"channel\": \"<uuid:1>\",\n    \"name\": \"Writer\",\n    \"status\": \"idle\",\n    \"harness\": \"codex\",\n    \"cwd\": \"<work>/desk\",\n    \"asked\": null,\n    \"recap\": null,\n    \"last\": null,\n    \"you\": false,\n    \"gatherer_agent\": false,\n    \"group\": \"g\",\n    \"scribe\": true,\n    \"app\": {\n      \"name\": \"scribe\",\n      \"label\": \"Scribe\"\n    }\n  },\n  \"scribe\": {\n    \"key\": \"<id:3>\",\n    \"root\": \"<work>/desk\"\n  },\n  \"app\": {\n    \"name\": \"scribe\",\n    \"label\": \"Scribe\",\n    \"key\": \"<id:3>\",\n    \"root\": \"<work>/desk\"\n  }\n}\n",
+    "out": "{\n  \"started\": true,\n  \"actor\": {\n    \"id\": \"<uuid:1>\",\n    \"channel\": \"<uuid:1>\",\n    \"name\": \"Writer\",\n    \"status\": \"idle\",\n    \"harness\": \"codex\",\n    \"cwd\": \"<work>/desk\",\n    \"asked\": null,\n    \"recap\": null,\n    \"last\": null,\n    \"you\": false,\n    \"gatherer_agent\": false,\n    \"started_by\": \"c1\",\n    \"group\": \"g\",\n    \"scribe\": true,\n    \"app\": {\n      \"name\": \"scribe\",\n      \"label\": \"Scribe\"\n    }\n  },\n  \"scribe\": {\n    \"key\": \"<id:3>\",\n    \"root\": \"<work>/desk\"\n  },\n  \"app\": {\n    \"name\": \"scribe\",\n    \"label\": \"Scribe\",\n    \"key\": \"<id:3>\",\n    \"root\": \"<work>/desk\"\n  }\n}\n",
     "err": []
    }
   ],
