@@ -20,7 +20,7 @@ for the agent layer's own.
 import json
 import re
 import shlex
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple, cast
 
 from galaxia.utils.files import readings
 
@@ -43,6 +43,16 @@ def _tool(name: Any) -> str:
     return re.split(r"__|[./]", text)[-1] if text else ""
 
 
+def _object(value: Any) -> Optional[Dict[str, Any]]:
+    """`value` where it is a JSON object; None: not one."""
+    return cast(Dict[str, Any], value) if isinstance(value, dict) else None
+
+
+def _list(value: Any) -> Optional[List[Any]]:
+    """`value` where it is a JSON array; None: not one."""
+    return cast(List[Any], value) if isinstance(value, list) else None
+
+
 def _answer(output: str) -> Any:
     """The JSON value a tool's result begins with (the platform's answer; a note may follow it) -- or, an MCP result as
     a harness keeps it whole ({"content": [{"type": "text", "text": ...}]}, or its list of blocks), the one its text
@@ -52,10 +62,11 @@ def _answer(output: str) -> Any:
         got, _ = json.JSONDecoder().raw_decode(text)
     except ValueError:
         return None
-    blocks = got.get("content") if isinstance(got, dict) and "content" in got else \
-        got if isinstance(got, list) else None
-    if isinstance(blocks, list):
-        said = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+    whole = _object(got)
+    blocks = _list(whole.get("content") if whole is not None and "content" in whole else got)
+    if blocks is not None:
+        said = "".join(str(b.get("text") or "") for b in map(_object, blocks)
+                       if b is not None and b.get("type") == "text")
         return _answer(said) if said else None
     return got
 
@@ -105,7 +116,7 @@ def _input(call: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             inp = json.loads(inp)
         except ValueError:
             return None
-    return inp if isinstance(inp, dict) else None
+    return _object(inp)
 
 
 def _named(given: Any, task: Any) -> str:
@@ -125,10 +136,10 @@ def started(call: Optional[Dict[str, Any]], output: str) -> Optional[Dict[str, A
     if _tool(call.get("name")) == NEW and inp is not None:
         if not inp.get("subagent"):
             return None
-        got = _answer(output)
-        actor = got.get("actor") if isinstance(got, dict) else None
-        aid = actor.get("id") if isinstance(actor, dict) else None
-        if not isinstance(aid, str) or not aid:
+        got = _object(_answer(output))
+        actor = _object(got.get("actor")) if got is not None else None
+        aid = actor.get("id") if actor is not None else None
+        if actor is None or not isinstance(aid, str) or not aid:
             return None
         return {"id": aid, "name": _named(inp.get("name") or actor.get("name"), inp.get("text")), "later": True,
                 "actor": True}
@@ -148,14 +159,15 @@ def waited(call: Optional[Dict[str, Any]], output: str) -> List[Dict[str, str]]:
     if not call:
         return []
     if _tool(call.get("name")) == WAIT and _input(call) is not None:
-        got = _answer(output)
-        actors = got.get("actors") if isinstance(got, dict) else None
-        return [{"id": a["id"], "text": a["reply"]} for a in (actors if isinstance(actors, list) else [])
-                if isinstance(a, dict) and a.get("done") and isinstance(a.get("id"), str)
+        got = _object(_answer(output))
+        actors = _list(got.get("actors")) if got is not None else None
+        return [{"id": a["id"], "text": a["reply"]} for a in map(_object, actors or [])
+                if a is not None and a.get("done") and isinstance(a.get("id"), str)
                 and isinstance(a.get("reply"), str) and a["reply"]]
     if _command(call)[0] != "wait":
         return []
-    text, out = output or "", []
+    text = output or ""
+    out: List[Dict[str, str]] = []
     heads = list(WAITED.finditer(text))
     for k, m in enumerate(heads):
         if m.group(2) != "done" or not m.group(0).rstrip().endswith(REPLY):

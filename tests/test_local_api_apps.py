@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.model.type_declaration import EventType, Property  # noqa: E402
-from galaxia.agents.model.errors import Invalid  # noqa: E402
+from galaxia.agents.model.errors import Invalid, Refused  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.service.handlers import app_events as local_app_events  # noqa: E402
 from galaxia.agents.organization import groups  # noqa: E402
@@ -185,11 +185,20 @@ class TransitionalTest(unittest.TestCase):
         writers.assert_called_once_with(["/w"], 5.0)
 
     def test_an_agent_s_role_is_the_agent_layer_s_own_never_an_app_s(self):
-        from galaxia.agents.execution.runtime import registry
+        """A role is the agent layer's own -- a coordinator agent's, or none -- never an app's: an app's own agent is the
+        platform's to record. The transitional `set_role` that took an app's went at protocol 7; step 26's (a running
+        agent made a coordinator agent, or ordinary again) takes the agent layer's alone, checked before anything."""
         from galaxia.agents.model import roles
+        app_s = json.dumps({"app": "files", "key": "ab" * 8})          # (the platform's form of one)
         with self.assertRaisesRegex(ValueError, "the platform's to record"):     # (an app's own agent: the platform's)
-            roles.parse(json.dumps({"app": "files", "key": "ab" * 8}))     # (the platform's form of one)
-        self.assertFalse(hasattr(here(), "set_role") or hasattr(registry.Sessions, "set_role"))   # (protocol 7: gone)
+            roles.parse(app_s)
+        api = here()
+        for role in (app_s, "files", "app"):
+            with self.assertRaisesRegex(Invalid, "a role is 'coordinator' or none"):
+                api.set_role("a1", role)
+        for role in ("coordinator", None):      # taken: on to coordination, which this one runs none of
+            with self.assertRaisesRegex(Refused, "runs no coordination"):
+                api.set_role("a1", role)
 
 
 class SendTest(AgentsBase):
