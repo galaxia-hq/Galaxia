@@ -153,6 +153,18 @@ class _Calls:
         path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
         self.key = (path, channel)
         self._delivered: Optional[Dict[str, Dict[str, Any]]] = None
+        self._delivered_rows: Optional[Dict[int, Dict[str, Any]]] = None
+
+    @property
+    def delivered_rows(self) -> Dict[int, Dict[str, Any]]:
+        """The channel's messages delivered from other agents by the row each was stored as (senders.py's
+        `delivered_rows`): read once a page, at its first message of the user's."""
+        if self._delivered_rows is None:
+            try:
+                self._delivered_rows = senders.delivered_rows(self.conn, [self.channel]).get(self.channel, {})
+            except sqlite3.Error:
+                self._delivered_rows = {}
+        return self._delivered_rows
 
     @property
     def delivered(self) -> Dict[str, Dict[str, Any]]:
@@ -257,7 +269,8 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
         told = next((p for p in parts if p.get("kind") == "text" and p.get("role") == "user"), None)
         if told is not None:
             words = properties.get("words")
-            got = senders.sender(words if isinstance(words, str) else told.get("text"), calls.delivered)
+            got = senders.sender(words if isinstance(words, str) else told.get("text"), calls.delivered, row,
+                                 calls.delivered_rows)
             if got is not None:
                 told["sender"] = got
 

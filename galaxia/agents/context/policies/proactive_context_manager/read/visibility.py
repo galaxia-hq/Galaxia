@@ -20,10 +20,10 @@ last read (`has_group_changed`) -- what it is shown follows at once (read/parall
 `group`) is shown only to that group's channels (`get_visible_events`)."""
 
 import threading
-from typing import AbstractSet, Dict, List, Mapping, Tuple
+from typing import AbstractSet, Dict, List, Mapping, NamedTuple, Tuple
 
 from galaxia.agents.context.interface import Row, event_text
-from galaxia.agents.context.interface.event_types import DELIVERED, GROUP, ROLE, WORDS
+from galaxia.agents.context.interface.event_types import CHAT_STORED, DELIVERED, GROUP, ROLE, WORDS
 from galaxia.agents.context.interface.policy import TypeIds
 from galaxia.agents.context.policies.toolkit.properties import channel_filter, channel_of
 
@@ -32,9 +32,17 @@ from galaxia.agents.context.policies.toolkit.properties import channel_filter, c
 # read returns an id once, where it was first stored, whatever its channel (the catalog's; the policy's `reads`)
 OPENING_CHARS = 600             # how far into a message its opening is looked for, past a harness's wrapper (`is_user_request`)
 #: The DELIVERED records read so far, by the store's file (and the type's ids there): [the newest row read, {channel:
-#: the words of each message delivered to it}] (`get_delivered`); one lock for every group's reads
+#: the words of each message delivered to it}, {cid: its channel}, {cid: the row it was stored as}] (`get_delivered`);
+#: one lock for every group's reads
 DELIVERED_KEPT: Dict[Tuple, List] = {}
 DELIVERED_LOCK = threading.Lock()
+
+
+class Delivered(NamedTuple):
+    """What was delivered to one channel from other agents (`get_delivered`): each message's words (`said`), and the
+    rows they were stored as, where the call that stored one said so (CHAT_STORED: its delivery's `cid` and the row)."""
+    words: AbstractSet[str]
+    rows: AbstractSet[int]
 
 
 def get_groups_read(payload: dict) -> frozenset:
@@ -113,32 +121,47 @@ class Visibility:
                 groups_read = get_groups_read(row.payload)
         return groups_read
 
-    def get_delivered(self, conn, types: TypeIds) -> Mapping[str, AbstractSet[str]]:
-        """{channel: the words of each message delivered to it from another agent, or of a watch's news} -- the agent
-        layer's DELIVERED records (each the text typed, and who it is from), each message's words as `said` says them.
-        Kept between reads, by the store's file (DELIVERED_KEPT): a read reads those stored since the last one's alone
-        (a few hundred in a home a month old: 15 ms a read, read whole each time); one made again, read again whole."""
+    def get_delivered(self, conn, types: TypeIds) -> Mapping[str, Delivered]:
+        """{channel: what was delivered to it from another agent, or as a watch's news (Delivered)} -- the agent
+        layer's DELIVERED records (each the text typed, who it is from, and its send's `cid`), each message's words as
+        `said` says them, and the row each was stored as: the CHAT_STORED record of its `cid` (the context service's,
+        as it stores it), which knows a message whatever its harness made of its words. Kept between reads, by the
+        store's file (DELIVERED_KEPT): a read reads those stored since the last one's alone (a few hundred in a home a
+        month old: 15 ms a read, read whole each time); one made again, read again whole."""
         ids = types.of(DELIVERED)
         if not ids:
             return {}
-        key = (getattr(conn, "path", None), tuple(sorted(ids)))
+        stored_ids = types.of(CHAT_STORED)
+        key = (getattr(conn, "path", None), tuple(sorted(ids | stored_ids)))
         top = conn.high_water()
         with DELIVERED_LOCK:
             kept = DELIVERED_KEPT.get(key)
             if kept is None or kept[0] > top:
-                kept = DELIVERED_KEPT[key] = [0, {}]
-            for row in conn.rows(kept[0], ids):
+                kept = DELIVERED_KEPT[key] = [0, {}, {}, {}]       # newest row; channel -> words; cid -> channel; cid -> row
+            for row in conn.rows(kept[0], ids | stored_ids):
                 kept[0] = max(kept[0], row.row_id)
-                row_channel = channel_of(row)
                 payload = row.payload if isinstance(row.payload, dict) else {}
+                cid = payload.get("cid")
+                if row.type.id in stored_ids:
+                    if isinstance(cid, str) and isinstance(payload.get("row"), int):
+                        kept[3][cid] = payload["row"]
+                    continue
+                row_channel = channel_of(row)
                 if row_channel is not None and isinstance(payload.get("text"), str) and isinstance(payload.get("sender"), dict):
                     kept[1].setdefault(row_channel, set()).add(said(payload["text"]))
-            return {channel: frozenset(words) for channel, words in kept[1].items()} if kept[1] else {}
+                    if isinstance(cid, str) and cid:
+                        kept[2][cid] = row_channel
+            rows: Dict[str, set] = {}
+            for cid, channel in kept[2].items():
+                if cid in kept[3]:
+                    rows.setdefault(channel, set()).add(kept[3][cid])
+            return {channel: Delivered(frozenset(words), frozenset(rows.get(channel, ())))
+                    for channel, words in kept[1].items()} if kept[1] else {}
 
-    def is_user_request(self, row: Row, delivered: Mapping[str, AbstractSet[str]] = {}) -> bool:
+    def is_user_request(self, row: Row, delivered: Mapping[str, Delivered] = {}) -> bool:
         """Whether another channel's user message is shown to this one as its user's request: not a message another
-        agent sent it, nor a watch's news -- one its delivery's record names (`delivered`: `get_delivered`'s), its
-        words the same; or, events before step 22.4b (no record of who a message was from), one that opens a line with
+        agent sent it, nor a watch's news -- one its delivery's record names (`delivered`: `get_delivered`'s), by the
+        row it was stored as, else its words the same; or, events before step 22.4b (no record of who a message was from), one that opens a line with
         one of `unshared_openings` -- at its start, or past the wrapper its harness put round it (a mid-turn note, a
         paste's tags). The config's `unshared_openings` empty: every one shown."""
         openings = self.config.unshared_openings
@@ -146,8 +169,10 @@ class Visibility:
             return True
         sent = delivered.get(channel_of(row) or "")
         if sent:
+            if row.row_id in sent.rows:
+                return False
             words = row.properties.get(WORDS)          # (its words as its harness's rules read them; else its text)
-            if said(words if isinstance(words, str) else event_text(row) or "") in sent:
+            if said(words if isinstance(words, str) else event_text(row) or "") in sent.words:
                 return False
         head = (event_text(row) or "")[:OPENING_CHARS]
         return not any(line.lstrip().startswith(openings) for line in head.split("\n"))

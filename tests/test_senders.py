@@ -72,6 +72,30 @@ class SendersTest(SessionsBase):
         self.assertTrue(model_sender.is_sender(messages.news(*WATCH)))
         self.assertIsNone(senders.opened("Message from someone:\n\nno"))
 
+    def test_a_message_its_harness_wrapped_is_known_by_the_row_it_was_stored_as(self):
+        """Step 26: a delivery's `cid` and the `chat_stored` record of it (the row its message was stored as) say who
+        it is from, whatever the harness made of its words -- here a paste's tags round them."""
+        sent = messages.envelope(ACTOR, "Take y.py.")
+        writer.insert(platform_home.galaxia(), "g", [
+            {"type": "delivered", "id": "delivered:5", "payload": {"text": sent, "sender": self.recorded,
+                                                                     "cid": "chat:5"}},
+            user(5, f'<pasted_content id="p5">\n{sent}\n</pasted_content>')], {"channel": "b1"})
+        conn = store.group_db("g")
+        try:
+            row = conn.execute("SELECT max(row_id) FROM events WHERE event_id = 'user_message:5'").fetchone()[0]
+        finally:
+            conn.close()
+        writer.insert(platform_home.galaxia(), "g", [
+            {"type": "chat_stored", "id": f"chat_stored:chat:5:{row}", "payload": {"cid": "chat:5", "row": row}}],
+            {"channel": "b1"})
+        got = [next((p.get("sender") for p in e["parts"] if p.get("sender")), None) for e in self.page()]
+        self.assertEqual(got[-1], self.recorded)                        # the record's, by its row
+        conn = store.group_db("g")
+        try:
+            self.assertEqual(senders.delivered_rows(conn), {"b1": {row: self.recorded}})
+        finally:
+            conn.close()
+
     def test_a_database_with_no_record_of_any_reads_envelopes_alone(self):
         conn = sqlite3.connect(":memory:")
         conn.execute("CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT)")

@@ -1032,6 +1032,27 @@ class PrivateTest(Base):
         self.assertIn("Please stop editing x.py.", "\n".join(self.texts(self.read())))
 
 
+    def test_a_delivered_message_is_known_by_the_row_it_was_stored_as_whatever_its_words_became(self):
+        """Step 26: the context service's `chat_stored` record links a delivery's `cid` to the row its message was
+        stored as -- so a message the harness wrapped (a paste's tags) is known as another agent's though its words
+        no longer match what was delivered, and with no envelope opening to go by."""
+        from replies import insert
+        self.put(PREAMBLE + conversation(3))
+        insert(self.m, "s", ch("c2"), [{"type": "delivered", "id": "delivered:2", "payload": {
+            "text": "Take over x.py.", "cid": "chat:2",
+            "sender": {"from": "actor", "id": "c1", "name": None, "text": "Take over x.py."}}}])
+        wrapped = '<pasted_content id="f1">\nTake over x.py.\n</pasted_content>'
+        self.put([user(wrapped, "d2"), user("an ordinary request", "u2")], "c2")
+        stored = self.m._conn("s").execute("SELECT max(row_id) FROM events WHERE text LIKE ?", ("%Take over x.py.%",)).fetchone()[0]
+        self.put([user("mine", 99)])
+        self.assertIn("Take over x.py.", "\n".join(self.texts(self.read())))     # by its words alone: not known
+        insert(self.m, "s", ch("c2"), [{"type": "chat_stored", "id": f"chat_stored:chat:2:{stored}",
+                                        "payload": {"cid": "chat:2", "row": stored}}])
+        self.put([user("mine again", 98)])
+        mine = "\n".join(self.texts(self.read()))
+        self.assertIn("an ordinary request", mine)
+        self.assertNotIn("Take over x.py.", mine)
+
 
 def grouped(manager, gatherer, channel, group):
     """A `group` record in `channel`, as the platform writes one: the channel is in `group` from then on."""
