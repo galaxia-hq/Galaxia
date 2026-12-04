@@ -26,10 +26,9 @@ import {
   type State,
 } from "./model";
 
-/** What the panel asks of what is around it: its backend, the home followed, the overlay closed. */
+/** What the panel asks of what is around it: its backend. (Esc, or the overlay's own ×, closes it.) */
 export interface PanelHost {
   request(path: string, body?: Record<string, unknown>): Promise<unknown>;
-  close(): void;
 }
 
 const errorOf = (e: unknown): string => String((e as Error)?.message || e);
@@ -81,9 +80,6 @@ export function Sandboxes({
       <header className="sbx-head">
         <h1>Sandboxes</h1>
         <p className="sbx-lede">The machines your agents' commands can run on.</p>
-        <button type="button" className="sbx-x" aria-label="Close" title="Close (Esc)" onClick={() => host.close()}>
-          ×
-        </button>
       </header>
       {error ? (
         <p className="sbx-error" role="alert">
@@ -360,7 +356,7 @@ function AddForm({
   add(body: Record<string, string>): Promise<void>;
 }) {
   const [kind, setKind] = useState<Kind>("ssh");
-  const [v, setV] = useState<Record<string, string>>({ host: LOCAL });
+  const [v, setV] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const set = (k: string, value: string) => setV((x) => ({ ...x, [k]: value }));
   const hosts = machines.filter((m) => reachable(m) && m.kind !== "container");
@@ -413,7 +409,7 @@ function AddForm({
         {kind === "container" ? (
           <label>
             <span>Runs on</span>
-            <select name="host" value={v.host || LOCAL} onChange={(e) => set("host", e.currentTarget.value)}>
+            <select name="on" value={v.on || LOCAL} onChange={(e) => set("on", e.currentTarget.value)}>
               {hosts.map((m) => (
                 <option key={m.name} value={m.name}>
                   {machineShown(m)}

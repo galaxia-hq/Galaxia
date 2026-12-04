@@ -61,8 +61,8 @@ export interface Window {
   machine?: string;
 }
 /** The home as the panel follows it (home.watch's TOPICS). */
-export type PanelHome = Home & { instances?: Record<string, Window> };
-export const TOPICS = ["gatherers", "nodes", "items", "instances", "apps_version"];
+export type PanelHome = Home & { instances?: Record<string, Window>; home_dir?: string };
+export const TOPICS = ["gatherers", "nodes", "items", "instances", "home_dir"];
 
 /** A task, or an actor on its own: what a machine can be picked for. */
 export interface Place {
@@ -176,7 +176,7 @@ export const reachable = (m: Machine): boolean => m.local || m.state === "reacha
 export function defaultFolder(m: Machine | null, home: PanelHome | null): string {
   if (!m) return "";
   if (m.copied?.to) return m.copied.to;
-  if (m.local) return (home as { home_dir?: string } | null)?.home_dir || "";
+  if (m.local) return home?.home_dir || "";
   return m.home_dir || "";
 }
 
@@ -219,11 +219,13 @@ export const FIELDS: Record<Kind, Field[]> = {
 export const COPIED =
   "In a git repository: the files git tracks, and new ones it doesn't ignore (no .git). Otherwise the whole folder.";
 
-/** A form's values as sent to `add`: the kind's fields, its name, the folder to copy and Galaxia's folder there. */
+/** A form's values as sent to `add`: the kind's fields, its name, the folder to copy and Galaxia's folder there -- and
+ * a container's machine (the form's `on`: its `host` is a server's), this Mac by default. */
 export function addBody(kind: Kind, v: Record<string, string>): Record<string, string> {
-  const keys = ["name", "folder", "home", ...FIELDS[kind].map((f) => f.key), ...(kind === "container" ? ["host"] : [])];
+  const keys = ["name", "folder", "dest", "home", ...FIELDS[kind].map((f) => f.key)];
   const out: Record<string, string> = { kind };
   for (const k of keys) if ((v[k] || "").trim()) out[k] = v[k].trim();
+  if (kind === "container") out.host = (v.on || "").trim() || LOCAL;
   return out;
 }
 
@@ -248,7 +250,7 @@ export function since(t: number | null): string {
 export function stateOf(m: Machine): string {
   if (m.local) return "ready";
   if (!m.listed) return "not added";
-  if (m.state === "reachable") return "connected";
+  if (m.state === "reachable") return m.since ? `connected since ${since(m.since)}` : "connected";
   if (m.state === "connecting") return "connecting";
   return m.since ? `unreachable since ${since(m.since)}` : "unreachable";
 }

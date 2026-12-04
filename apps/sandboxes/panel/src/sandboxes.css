@@ -73,9 +73,6 @@ button:focus-visible {
   display: grid;
   gap: 18px;
 }
-.sbx-head {
-  position: relative;
-}
 .sbx-head h1 {
   margin: 0;
   font-size: 18px;
@@ -83,16 +80,6 @@ button:focus-visible {
 .sbx-lede {
   margin: 2px 0 0;
   color: var(--ink-2);
-}
-.sbx-x {
-  position: absolute;
-  top: 0;
-  right: 0;
-  border: 0;
-  background: none;
-  font-size: 20px;
-  line-height: 1;
-  color: var(--muted);
 }
 h2 {
   margin: 0 0 8px;

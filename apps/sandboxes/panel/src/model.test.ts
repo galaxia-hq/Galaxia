@@ -80,6 +80,8 @@ describe("a machine, in words", () => {
     expect(stateOf(machine("local"))).toBe("ready");
     expect(stateOf(machine("vm", { state: "unreachable" }))).toBe("unreachable");
     expect(stateOf(machine("vm", { listed: false }))).toBe("not added");
+    expect(stateOf(machine("vm"))).toBe("connected");
+    expect(stateOf(machine("vm", { since: Date.now() / 1000 }))).toMatch(/^connected since \d/);
     expect(defaultFolder(machine("c", { home_dir: "/root" }), null)).toBe("/root");
     expect(
       defaultFolder(
@@ -100,12 +102,14 @@ describe("the form", () => {
       zone: "z",
       instance: "i",
     });
-    expect(addBody("container", { name: "c", host: "vm", folder: "~/p" })).toEqual({
+    expect(addBody("container", { name: "c", on: "vm", host: "box", folder: "~/p" })).toEqual({
       kind: "container",
       name: "c",
-      host: "vm",
+      host: "vm", // (the machine it runs on: not a server's field)
       folder: "~/p",
     });
+    expect(addBody("container", { name: "c" }).host).toBe("local");
+    expect(addBody("ssh", { name: "s", host: "box", on: "vm" })).toEqual({ kind: "ssh", name: "s", host: "box" });
     expect(missing("ssh", { name: "s" })).toEqual(["Server"]);
     expect(missing("container", {})).toEqual(["Name"]);
   });

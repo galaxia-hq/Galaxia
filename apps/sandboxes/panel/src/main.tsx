@@ -77,7 +77,6 @@ function App({ g }: { g: GalaxiaFirstParty }) {
 
   const host: PanelHost = {
     request: (path, body) => g.request(path, body as JSONObject),
-    close: () => void g.ui.close(),
   };
   return <Sandboxes host={host} state={state} home={home} focus={focus} refresh={() => setTick((t) => t + 1)} />;
 }
