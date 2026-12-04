@@ -100,9 +100,9 @@ class UpdateError(Exception):
 
 
 def checkout() -> str:
-    """The folder Galaxia runs from: the repository above this package (a checkout installed with `pip -e`)."""
-    import galaxia
-    return os.path.dirname(os.path.dirname(os.path.abspath(galaxia.__file__)))
+    """The folder Galaxia runs from: the repository above this package (a checkout installed with `pip -e`), found from
+    this file's own place (galaxia/cli/update.py) -- the command imports nothing of Galaxia but core's."""
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def progress_file(home: str) -> str:
