@@ -17,6 +17,13 @@ it (END_WAIT), and are checked against it once it comes. A call that already has
 recorded them: the switch from it) is not recorded again: the app watches `file_touched` too, and in its first minutes
 holds what it found a little (SWITCH_WAIT) for such records to come -- the files looked at when the hook looked at them,
 only the storing later. Nothing here holds up a model call: it runs beside them.
+
+An agent whose machine tools an executor runs (DESIGN.md, "Step 23"): the executor records what each of its file
+calls read and changed, exactly (`file_touched` of its own, the `app` property its), on the machine it runs on. A
+call of the agent's own that edits files (an edit, a write, a patch: Codex's apply_patch, whose file reads and writes
+reach the executor without the call's id) in an answer during which the executor recorded files for it is the
+executor's to record: it is not recorded here too (EDITS) -- here it would be found a second time, or, the executor on
+another machine, as touching nothing.
 """
 import queue
 import threading
@@ -25,7 +32,7 @@ from collections import OrderedDict
 from typing import Callable, Dict, List, Optional, Tuple
 
 from galaxia.utils.files import touches
-from galaxia.utils.files.touches import ToolCall
+from galaxia.utils.files.touches import Shape, ToolCall
 from galaxia.utils.files.watch import LAG, Watcher
 
 SETTLE = 0.3                # seconds after a call's results are stored before they are checked: the watcher's last
@@ -37,6 +44,8 @@ KEPT_CALLS = 20_000         # calls seen recorded (theirs or the hook's), and ca
 SWITCH_SPAN, SWITCH_WAIT = 180.0, 2.0   # in its first SWITCH_SPAN seconds, what each check found is held SWITCH_WAIT
                                         # before it is stored, for the hook's records of the same calls to come (an
                                         # update from the hook to this app): a call they record is not recorded again
+APP = "file_activity"       # this app's name: a `file_touched` another app put in is an executor's (module doc)
+EDITS = (Shape.EDIT, Shape.WRITE, Shape.PATCH)   # the calls an executor's records stand for (module doc)
 
 
 #: What a call did to a file, as the event that records it (`file_touched`): the hook's record, its id the same, so
@@ -72,6 +81,7 @@ class Activity:
         self.early: Dict[str, dict] = {}                            # channel -> results stored before their answer's end
         self.calls = _Kept()                                        # call id -> the call (its `tool_call`), any channel
         self.recorded = _Kept()                                     # call ids with records already
+        self.executed: Dict[str, float] = {}                        # channel -> when an executor last recorded for it
         self.seen: "OrderedDict[str, List[str]]" = OrderedDict()
         self.checks: "queue.Queue" = queue.Queue()                  # checks, done one at a time in the order due
         threading.Thread(target=self._checking_in_order, name="files-check", daemon=True).start()
@@ -111,6 +121,9 @@ class Activity:
             if cid:
                 with self.lock:
                     self.recorded.keep(cid)
+            if props.get("app") and props.get("app") != APP:        # an executor's (module doc)
+                with self.lock:
+                    self.executed[channel] = max(self.executed.get(channel, 0.0), e.get("at") or time.time())
         elif typ == "reply_part":
             answer = str(props.get("answer_id") or "")
             key = (channel, answer)
@@ -307,8 +320,13 @@ class Activity:
         try:
             with self.lock:
                 done = [e for e in entries if e[0] in self.recorded]
+                executed = self.executed.get(channel)
             if done:                                     # recorded already (the hook's, before the switch)
                 entries = [e for e in entries if e[0] not in self.recorded]
+                if not entries:
+                    return
+            if executed is not None and executed >= (opened["at"] - LAG if opened else 0.0):
+                entries = [e for e in entries if (e[1].view or {}).get("shape") not in EDITS]   # the executor's
                 if not entries:
                     return
             found = self.touches(cwd, entries, opened, at + SETTLE)

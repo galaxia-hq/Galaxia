@@ -192,6 +192,31 @@ class ActivityTest(unittest.TestCase):
         time.sleep(1.0)
         self.assertEqual(run.records, [])
 
+    def test_an_edit_its_executor_recorded_is_left_to_the_executor_s_record(self):
+        # (Codex's apply_patch, its file read and written by the executor, which records them with ids of its own)
+        patch = "*** Begin Patch\n*** Update File: b.py\n@@\n-z = 3\n+z = 4\n*** End Patch\n"
+        for executor in (True, False):
+            run = Run(self.d, watcher=None)
+            write(os.path.join(self.d, "b.py"), "z = 3\n")
+            items = [{"type": "custom_tool_call", "name": "apply_patch", "input": patch, "call_id": "p1"}]
+            calls = parts("codex", items)
+            self.assertEqual(calls[0]["view"]["shape"], "patch")
+            time.sleep(0.05)
+            run.answer(calls, time.time())
+            write(os.path.join(self.d, "b.py"), "z = 4\n")
+            if executor:                                                   # the executor's record of its write
+                run.a.take([run.event("file_touched", payload={"call": "executor-1", "path": os.path.join(
+                    self.d, "b.py"), "how": "modified"}, properties={"call_id": "executor-1", "app": "executor",
+                                                                    "instance": "e1"})])
+            res = results("codex", [{"type": "custom_tool_call_output", "call_id": "p1",
+                                     "output": "Success. Updated the following files:\nM b.py\n"}], calls)
+            run.results(calls, res)
+            if executor:
+                time.sleep(1.0)
+                self.assertEqual(run.records, [], "the executor's record stands for it")
+            else:
+                self.assertIn(("p1", "b.py", "modified"), run.touches(1))   # (its own tools: found here)
+
     def test_a_file_a_script_creates_and_changes_is_found_on_disk(self):
         run = Run(self.d, watcher=None)
         call = {"type": "custom_tool_call", "call_id": "c1", "name": "exec", "input": SCRIPT}
