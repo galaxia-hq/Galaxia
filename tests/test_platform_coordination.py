@@ -752,6 +752,34 @@ class CommandTest(CoordinationBase):
         self.assertEqual(out.splitlines()[0], f'Coordinator agents over you, the nearest first: "g" ({crew}).')
         self.assertIn(f'{crew} "Coordinator agent" (the coordinator agent over "g") -- idle', out)   # as the test lists it
 
+    def test_subagents_from_the_shell_started_waited_on_and_closed(self):
+        """Step 26: `new --subagent` (not an app named subagent), `wait` -- each one's status and whole final reply --
+        and `close`, the asker's own once its turn is over."""
+        code, out, err = self.run_cli("new", "--subagent", "Port", "the", "parser.")
+        self.assertEqual((code, err), (0, ""))
+        new = re.search(r"Started actor (\S+) ", out).group(1)
+        self.assertEqual(self.starts[-1], ("g", new, {"by": self.a, "subagent": True}))
+        self.status[new] = status_words.RUNNING
+        code, out, err = self.run_cli("wait", self.b[:8], new[:8], "--timeout", "0.3")
+        self.assertEqual((code, err), (0, ""))
+        done, waiting = out.split("\n\n")
+        self.assertEqual(done, f'Actor {self.b} ("Write the docs") is done (idle). Its final reply:\n'
+                               "The docs are written.")
+        self.assertEqual(waiting.strip(), f"Actor {new} is not done yet (running): wait again, or be told with "
+                                          f"`galaxia actors when {new}`.")
+        stopped = []
+        with unittest.mock.patch.object(self.s, "stop", side_effect=stopped.append):
+            code, out, err = self.run_cli("close", new[:8])
+            self.assertEqual((code, out.strip(), err), (0, f"Closed actor {new}.", ""))
+            code, _, err = self.run_cli("close", self.b)
+            self.assertIn(f"actor {self.b} is not yours to close", err)
+            self.status[self.a] = status_words.RUNNING                   # asked from its own turn
+            code, out, _ = self.run_cli("close")
+            self.assertEqual(out.strip(), "You will be closed once your turn is over: end it with your answer.")
+            self.status[self.a] = status_words.IDLE
+            self.assertEqual(self.coordination.close_due(), [self.a])
+        self.assertEqual(stopped, [new, self.a])
+
     def test_an_actor_on_a_branch_is_refused(self):
         """(An older `galaxia`'s --branch and --approve, which the platform refused saying agent branches were removed,
         until step 22.5b's full restart: the command has no such flag.)"""

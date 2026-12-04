@@ -16,16 +16,24 @@ kinds of caller"); what the platform's list keeps -- its folders, the actors sav
                                         its conversation now -- as a new turn, or in the one it is running -- saying who
                                         it is from. `coordinator`: the coordinator agent of the nearest folder that holds
                                         this actor and those given --with <actor> (any group's); none: nothing sent
-    galaxia actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app>] <message>
+    galaxia actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app>]
+                       [--subagent] <message>
                                         a new actor in the group, started with the message: in D, on H and M, as given,
                                         else as actor A has them, else as this one; in the platform's list, in folder F
                                         (a path, made if new). --<app> (or --app <app>): the agent of a new instance of
                                         an app that starts one of its own, working with the user in that app, in the
-                                        platform, on D.
+                                        platform, on D. --subagent: a subagent of this actor's, for an independent part
+                                        of its task -- where it goes, the platform's to say; made the lead of its
+                                        folder, this actor is told so
     galaxia actors apps                      the apps that start an agent of their own (`new --<app>`): each one's name and
                                         what it is
     galaxia actors when <actor> [--note T]   an update in this actor's conversation once the actor is done (with T, said back)
     galaxia actors watches | unwatch <n>     what this actor asked to be told and has not been; one of them dropped
+    galaxia actors wait <actor>... [--timeout N]
+                                        until each actor is done (as `when` tells it), or N seconds (600): each one's
+                                        status and its whole final reply
+    galaxia actors close [<actor>]           this actor closed once its turn is over (a subagent, once it has answered);
+                                        or an actor it started -- or, a coordinator agent's, one in its scope -- now
     galaxia actors save <actor> [--folder F | --no-folder]
                                         the actor saved for later, as the bookmark in the platform's list saves one;
                                         put in folder F too (made if new), or at the group's top (--no-folder)
@@ -71,6 +79,8 @@ TIMEOUT = 120               # a message may open the actor's terminal first
 #: layer's, asked of the agent service
 PLATFORM_OPS = ("save", "unsave", "folders", "folder", "move", "alone")
 CONNECT_WAIT = 5.0          # how long the agent service's socket is tried (one restarting: it answers again in seconds)
+WAIT_SECONDS = 600          # how long `wait` waits at most, by default
+WAIT_MORE = 60              # how much longer than that its call waits for the answer
 #: A connection refused by the sandbox the command runs in, not by the platform -- macOS's seatbelt and Linux's seccomp,
 #: as Codex runs its commands: no network, even to this machine.
 SANDBOXED = (errno.EPERM, errno.EACCES)
@@ -182,7 +192,12 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
             if given.get("cwd"):
                 given["cwd"] = os.path.abspath(os.path.expanduser(given["cwd"]))
             return dict(client.actors_new(_words(opts.message), place=opts.folder or None,
-                                          app=opts.app or flagged or None, **given))
+                                          app=opts.app or flagged or None, subagent=bool(opts.subagent), **given))
+        if op == "wait":                          # (its call waits as long as the wait, and then some)
+            return dict(client.actors_wait(list(opts.actors), seconds=opts.timeout,
+                                           timeout=max(opts.timeout, 0) + WAIT_MORE))
+        if op == "close":
+            return dict(client.actors_close(opts.actor))
         if op == "apps":
             return dict(client.actors_apps())
         if op == "when":
@@ -258,12 +273,21 @@ def parser() -> argparse.ArgumentParser:
                      help="the agent of a new instance of this app, which starts one of its own: it works with the "
                           "user in the app, in the platform, on the directory (`galaxia actors apps` lists such apps; "
                           "--<app> is the same)")
+    new.add_argument("--subagent", action="store_true",
+                     help="a subagent of yours, for an independent part of your task (several at once: parallel "
+                          "work); it closes itself once it has answered, unless you ask it to stay")
     new.add_argument("message", nargs="+", help="its first message (- reads it from stdin)")
     when = sub.add_parser("when", help="an update in your conversation once an actor is done")
     when.add_argument("actor")
     when.add_argument("--note", default="", help="what to do then: said back in the message")
     sub.add_parser("watches", help="what you asked to be told, and have not been yet")
     sub.add_parser("unwatch", help="drop one of them").add_argument("watch", type=int)
+    wait = sub.add_parser("wait", help="until each actor is done: each one's status and whole final reply")
+    wait.add_argument("actors", nargs="+")
+    wait.add_argument("--timeout", type=float, default=WAIT_SECONDS, metavar="N",
+                      help=f"wait N seconds at most (default {WAIT_SECONDS}); those not done are said as they are")
+    sub.add_parser("close", help="you closed once your turn is over; or an actor you started, now").add_argument(
+        "actor", nargs="?", help="an actor you started (or, a coordinator agent, one in your scope); none: you")
     save = sub.add_parser("save", help="an actor saved for later, put in a folder too if given")
     save.add_argument("actor")
     where = save.add_mutually_exclusive_group()
@@ -303,7 +327,7 @@ def app_flag(argv: List[str]) -> tuple:
     knows, so any name is passed on and it says if none is one) taken out of `argv` -> (the rest, the app's name or
     None). An app's name: lower case letters, digits and _."""
     valued = {"--like", "--cwd", "--harness", "--model", "--name", "--folder", "--group", "--app", "--as"}
-    known = valued | {"--json", "--all", "--help", "-h"}
+    known = valued | {"--json", "--all", "--help", "-h", "--subagent"}
     at, i = None, 0
     while i < len(argv):                                   # the command: the first word not an option's
         if argv[i] in valued:
@@ -456,8 +480,9 @@ def shown(op: str, got: dict) -> str:
             return (f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}), {label}'s agent, with your "
                     f"message. It works with the user in {label}, in the platform, whose panel shows beside its "
                     f"conversation.")
-        return f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}) with your message" \
+        started = f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}) with your message" \
             + (f', in the folder "{a["folder"]}".' if a.get("folder") else ".")
+        return started + (f"\n\n{got['lead']}" if got.get("lead") else "")
     if op == "when":
         t = got["target"]
         return (f"Watch {got['watch']}: an update comes in your conversation once actor {t['id']} is done"
@@ -469,6 +494,25 @@ def shown(op: str, got: dict) -> str:
                           for w in got["watches"]])
     if op == "unwatch":
         return f"Watch {got['dropped']} dropped."
+    if op == "wait":
+        said = []
+        for a in got["actors"]:
+            who = f"Actor {a['id']}" + (' ("%s")' % a["name"] if a.get("name") else "")
+            if not a.get("done"):
+                said.append(f"{who} is not done yet ({a.get('status')}): wait again, or be told with "
+                            f"`galaxia actors when {a['id']}`.")
+            elif a.get("reply"):
+                said.append(f"{who} is done ({a.get('status')}). Its final reply:\n{a['reply']}")
+            else:
+                said.append(f"{who} is done ({a.get('status')}), saying nothing.")
+        return "\n\n".join(said)
+    if op == "close":
+        a = got["actor"]
+        if got.get("pending"):
+            return "You will be closed once your turn is over: end it with your answer."
+        if a.get("you"):
+            return "You are closed."
+        return f"Closed actor {a['id']}" + (' ("%s")' % a["name"] if a.get("name") else "") + "."
     if op in ("save", "unsave"):
         a = got["actor"]
         who = "Actor %s" % a["id"] + (' ("%s")' % a["name"] if a.get("name") else "")
