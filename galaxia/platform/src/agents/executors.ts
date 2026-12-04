@@ -13,6 +13,7 @@
 // machine unreachable or not listed gone (503: hosted.ts's), the agent layer's by its kind.
 import { AppError, type Answer } from "../interfaces/dispatch.ts";
 import type { AgentsParts, Row } from "../interfaces/agents.ts";
+import { instanceDict, type Instance } from "../interfaces/apps.ts";
 import { LOCAL } from "../interfaces/machines.ts";
 import { textOf } from "../shared/text.ts";
 import { AGENT_STATUS, agentError } from "./errors.ts";
@@ -45,6 +46,24 @@ export async function moveExecutor(parts: AgentsParts, a: Row): Promise<Row> {
     await parts.place(EXECUTOR, where.machine);
     return parts.moveExecutor(session, where);
   }
+}
+
+type Where = { machine?: string | null; folder?: string | null };
+
+/** What agents/ is handed for an agent's own executor (main.ts, in one line): relationships/' opening one as an agent
+ * starts and moving one (`places`), the installer's placing an app on a machine. */
+export function executorParts(
+  places: {
+    ownExecutor(row: Row, where?: Where): Promise<unknown>;
+    moveOwn(row: Row, where: Where & { folder: string }): Promise<Instance>;
+  },
+  installer: { place(app: string, machine: string): Promise<unknown> },
+): Pick<AgentsParts, "ownExecutor" | "moveExecutor" | "place"> {
+  return {
+    ownExecutor: (session, where) => places.ownExecutor(session, where),
+    moveExecutor: async (session, where) => instanceDict(await places.moveOwn(session, where)),
+    place: (app, machine) => installer.place(app, machine),
+  };
 }
 
 /** Its answer, registered with the gate as agents/' (agents.ts): the agent layer's refusal by its kind. */

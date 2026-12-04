@@ -18,6 +18,7 @@ import type { Routes } from "../interfaces/http.ts";
 import { Calls } from "./calls.ts";
 import { answers as configAnswers } from "./config.ts";
 import { answers as executorAnswers } from "./executors.ts";
+export { executorParts } from "./executors.ts";
 import { Pane } from "./pane/pane.ts";
 import { Rest } from "./put_away.ts";
 import { addRoutes, answers as startAnswers } from "./starts.ts";

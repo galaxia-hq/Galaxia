@@ -40,7 +40,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { checkedOf } from "@galaxia/protocol";
-import { Agents } from "./agents/agents.ts";
+import { Agents, executorParts } from "./agents/agents.ts";
 import { Avatars } from "./agents/avatars.ts";
 import { answers as appAnswers, callbacks as appCallbacks, full } from "./apps/calls.ts";
 import { addControlRoutes } from "./apps/test_control.ts";
@@ -330,9 +330,7 @@ export async function build(o: {
     now: () => clock.now(),
     say: o.say ?? say,
     saved: () => places.marks.saved(),
-    ownExecutor: (session, where) => places.ownExecutor(session, where),
-    moveExecutor: async (session, where) => instanceDict(await places.moveOwn(session, where)), // (step 25.3)
-    place: (app, machine) => installer.place(app, machine),
+    ...executorParts(places, installer), // (step 25: an agent's own executor opened as it starts, and moved)
   });
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
 
