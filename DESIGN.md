@@ -9028,6 +9028,67 @@ lifecycle, relationships/ keeping the rules (task_links, access, serving, placin
 table of nodes in place of the folder tables, `titles`, `tasks` and `tasked`; the relationship calls in the contract;
 the four panels on them.
 
+**Step 2c, the tree whole (the plan, for the user; 2026-12-03).** Today the list's tree is 21 `organize` calls
+(`groups.*` 11, `folders.*` 7, `tasks.*` 3) over ten tables (`folders`, `filed`, `placed`, `folders_changed`,
+`gatherer_folders`, `gatherers_filed`, `titles`, `tasks`, `tasked`, `hiding`, and the marker `tasks_grouped`), and the
+home gives it in six fields (`folders`, `gatherer_folders`, `places`, `tasks`, `titles`, `hiding`) that
+`frontend/packages/ui/src/home/` puts back together into one tree for the page, the Sidebar, Groups, the Launcher, the
+Monitor and Chat. Three folder notions (in a group, of groups, a group placed in another's folder) each have their own
+code on both sides. After 2c:
+
+1. *Storage* (`relationships/tree/nodes.ts`, in place of `storage.ts`, `group_folders.ts`, `folders_of_groups.ts`,
+   `titles.ts`' titles and the tasks' tables):
+
+   ```
+   nodes  (id TEXT PRIMARY KEY,  -- "folder:<n>", "task:<n>", "group:<name>" (an actor on its own's: "group:self:<channel>")
+           kind TEXT,            -- folder | group | task
+           parent TEXT,          -- a node's id; NULL: the list's top
+           name TEXT,            -- a folder's or task's name, a group's title ("": its own)
+           hidden TEXT,          -- "hidden" | "shown" | NULL (as its activity has it)
+           closed TEXT, at TEXT, changed REAL)
+   items  (item TEXT PRIMARY KEY, node TEXT NOT NULL, at TEXT)   -- an actor's channel, or "app:<instance id>"
+   node_numbers (kind TEXT PRIMARY KEY, last INTEGER)           -- a number never used again
+   ```
+
+   An item with no row is at its group's top; a group with no row at the list's top, untitled. An actor's group stays
+   the agent layer's: an item under a node of another group reads as at its own group's top, as a `filed` row does
+   now. Folder and task numbers are kept, so the page's saved layouts, coordinator agents' nodes and hidden marks keep
+   working; the folders of groups (`groups:<n>`) become folders like the others, numbered after the last folder, and
+   `coordinator_over` rows naming them rewritten (the live home has none). Unchanged: `saved`, `seen`,
+   `coordinator_over`, `avatars`, `own_agents`, `home_instances`. Migrated once, in one transaction, at the platform's
+   first start on a home; the old tables stay one release unread (an older build still starts on them), then go.
+
+2. *Calls*: `tree.*` in place of `groups.*`, `folders.*`, `tasks.*` (capability `organize`, as now), each answering
+   the tree after it:
+
+   | Call | What it does | In place of |
+   |---|---|---|
+   | `tree.make {name, parent?, kind?}` | a folder under `parent` (none: the top); `kind: "group"`, a new group | folders.create, groups.create |
+   | `tree.rename {node, name}` | a folder's or task's name, a group's title ("": its own again) | folders.rename, groups.title, tasks.rename |
+   | `tree.move {items?, nodes?, to, plan?}` | put under node `to`: within their group, refiled; into another group, moved there by the agent layer (`plan`: what it would do, to ask first); into a task node, joining it; out of a task, leaving it; a group into a folder, keeping its own context | folders.file, folders.move, groups.move(_plan), groups.place, tasks.add, tasks.out |
+   | `tree.task {items, name?}` | a new task of the items, where the first of them sits | tasks.add making one |
+   | `tree.merge {node, into, plan?}` | a group made a folder of another group: all in it shares that group's context | groups.merge(_plan) |
+   | `tree.make_group {node, top?}` | a folder made a group of its own, where it is (`top`: at the list's top) | groups.own, groups.split |
+   | `tree.alone {item, here?}` | an actor taken out of its group, on its own | groups.alone |
+   | `tree.remove {node}` | a folder gone, what was in it moved up | folders.delete |
+   | `tree.close`, `tree.reopen {node}` | a folder's actors closed, or open again | folders.close, folders.reopen |
+   | `tree.hide {node, choice}` | a node kept hidden or shown | groups.hide |
+
+   `agents.coordinator {over}` takes a node id as now. `galaxia actors`, `galaxia groups` and `platform_ls` keep their
+   commands, walking and editing the same tree. Only Galaxia's own Sidebar, Groups, Launcher and Settings hold
+   `organize` (Settings for `apps.*` alone); an outside app using `groups.*` would break -- none known. Protocol 1.7.
+
+3. *The home*: one field `tree`, `{nodes: [{id, kind, parent, name, hidden, closed}], items: {item: node}}`, in place
+   of `folders`, `gatherer_folders`, `places`, `tasks`, `titles` and `hiding`; `ui/src/home/`'s helpers read it, their
+   signatures kept, and the Sidebar's own code for the folders of groups (`GF`, "/") goes.
+
+Order, each landing on its own and checked by the conformance suite recorded from the TypeScript platform: 2c-1 the
+storage and its migration behind today's calls and home (0 differences; the migration also run on a copy of the live
+galaxia.db); 2c-2 the calls, the panels, the SDK's and test harness's helpers, the old calls gone, scenarios recorded
+again; 2c-3 the home's `tree`, recorded again. 2c-2 waits for 15.12b (`application_layer/interface` and `sdk` moved).
+Not changing: AgentAPI, the attachments (`apps/instances.ts`), the access rules, `serving.ts`' `executorOf` (it reads
+`Tree.taskOf`/`windowsOf`, which keep their API).
+
 **Step 3, Python's habits (the plan).** `shared/habits.ts`, `shared/keyed.ts`, `live_docs/paths.ts`,
 `agents/values.ts`, `apps/words.ts`' format and the three media-type tables (`apps/types.ts`, `agents/uploads.ts`,
 `live_docs/file_kinds.ts`) go, with the "not here yet" scaffolding (`shared/phases.ts`, `connections/http/routes.ts`);
