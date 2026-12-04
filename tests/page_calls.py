@@ -1,6 +1,6 @@
 """What the page's routes of an agent's pane answered until step 15.0 -- a message sent, its terminal opened, typed in,
 resized, its agent stopped, its question answered, the sessions listed -- asked now of the system tier on the page's
-own connection (application_layer/testing/system.py; DESIGN.md, "Step 15", choice 6), for the tests that drive an
+own connection (galaxia/testing/system.py; DESIGN.md, "Step 15", choice 6), for the tests that drive an
 agent through them: (status, answer), the answer as the route gave it (the agent's session, as the home lists it).
 
     ask(port, "/api/send", {"session_id": sid, "text": "hi"})     -> (200, its session) | (409, {"error", "kind"})
@@ -10,7 +10,7 @@ import json
 import urllib.request
 from typing import Any, List, Optional, Tuple
 
-from application_layer.testing.system import System
+from galaxia.testing.system import System
 
 #: The routes of an agent's pane `ask` answers.
 PANE = ("/api/send", "/api/terminal", "/api/stop", "/api/terminal/input", "/api/terminal/resize", "/api/answer")

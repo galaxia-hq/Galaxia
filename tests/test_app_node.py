@@ -13,8 +13,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.testing import Platform, HomeBase  # noqa: E402
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
+from galaxia.testing import Platform, HomeBase  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 from galaxia_interface import frames  # noqa: E402
 from node_apps import MEMO, built  # noqa: E402

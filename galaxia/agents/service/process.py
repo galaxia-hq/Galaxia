@@ -790,7 +790,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--stop", action="store_true", help="stop the home's daemon (its agents end), and wait for it")
     ap.add_argument("--clock-behind", type=float, default=0.0, metavar="SECONDS",
                     help="its clock held this many seconds behind the machine's: a test home's, served at the time "
-                         "its sessions say (application_layer/testing/serve.py)")
+                         "its sessions say (galaxia/testing/serve.py)")
     args = ap.parse_args(argv)
     if args.clock_behind:
         real = time.time

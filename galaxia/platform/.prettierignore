@@ -2,3 +2,10 @@
 # galaxia/core/log/log.json): their own --check keeps them
 src/**/*.gen.ts
 dist/
+# the page's and the panel kit's builds (build.mjs), and a wheel's copy of the apps Galaxia ships (setup.py)
+static/
+panel_kit/
+apps/
+# the apps' contract as data, written as its Python writes it (galaxia_interface; tests/test_interface.py checks it) and
+# its specification
+protocols/

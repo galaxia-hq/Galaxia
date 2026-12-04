@@ -1,11 +1,11 @@
-"""`python -m application_layer.testing.serve --app <folder> [--app <folder> ...] --port N`: the browser tests' home --
+"""`python -m galaxia.testing.serve --app <folder> [--app <folder> ...] --port N`: the browser tests' home --
 group `demo` with a Claude Code actor and a Codex actor (home.py, at its fixed clock) -- built in a temporary folder,
 and a platform on it at port N, with those app folders installed and no other, until stopped; the folder removed then.
 Galaxia's index of apps is read as none (GALAXIA_APPS_INDEX empty, unless set already): the home's first run installs
 nothing, and nothing reaches the apps' repositories. Its clock is an hour after the sessions (home.NOW),
 as the tests hold the page's, so every run draws the same page. What a Playwright config's webServer starts:
 
-    webServer: { command: `${python} -m application_layer.testing.serve --app . --port ${PORT}`,
+    webServer: { command: `${python} -m galaxia.testing.serve --app . --port ${PORT}`,
                  url: `http://127.0.0.1:${PORT}/api/home` }
 
 The platform is the server under test -- Galaxia's, the TypeScript one (platform.py's `server_command`;
@@ -172,7 +172,7 @@ def _supervised(where: str, port: int, shift: float, address: str) -> Tuple[subp
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m application_layer.testing.serve", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="python -m galaxia.testing.serve", description=__doc__.split("\n\n")[0])
     ap.add_argument("--app", action="append", default=[], metavar="FOLDER", help="an app's folder, installed")
     ap.add_argument("--port", type=int, help="the platform's port (0: any free one)")
     ap.add_argument("--home", help="build the home here (a folder that does not exist yet), kept after")

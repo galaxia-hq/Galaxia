@@ -1,10 +1,10 @@
-"""`python -m application_layer.testing.e2e_path [--link DIR]`: the folder of Galaxia's Playwright helpers (e2e/: test.ts,
+"""`python -m galaxia.testing.e2e_path [--link DIR]`: the folder of Galaxia's Playwright helpers (e2e/: test.ts,
 home.ts, app-panels.ts), as installed, for an app's browser tests to import -- or, `--link DIR`, DIR made a link to it
 (made again if it points elsewhere), which an app's playwright config makes as it loads, so its specs import the
 helpers by a path of their own (`./galaxia/test`), whichever Galaxia is installed:
 
     // playwright.config.ts
-    execFileSync(python, ["-m", "application_layer.testing.e2e_path", "--link", "e2e/galaxia"]);
+    execFileSync(python, ["-m", "galaxia.testing.e2e_path", "--link", "e2e/galaxia"]);
 
 Shipped with Galaxia as package data. They import Playwright from where the tests run (the app's own node_modules:
 e2e/pw.ts), not from beside themselves; with the app's tsconfig's `preserveSymlinks`, its type checker finds it too."""
@@ -31,7 +31,7 @@ def link(at: str) -> str:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m application_layer.testing.e2e_path", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="python -m galaxia.testing.e2e_path", description=__doc__.split("\n\n")[0])
     ap.add_argument("--link", metavar="DIR", help="make DIR a link to the helpers' folder")
     a = ap.parse_args(argv)
     sys.stdout.write((link(a.link) if a.link else E2E) + "\n")

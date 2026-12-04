@@ -14,7 +14,7 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "application_layer", "interface"))   # this checkout's interface, not another's
+sys.path.insert(0, os.path.join(ROOT, "galaxia", "sdk"))   # this checkout's interface, not another's
 
 from galaxia_interface import definition  # noqa: E402
 

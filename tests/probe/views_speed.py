@@ -30,8 +30,7 @@ W = os.path.dirname(os.path.dirname(HERE))
 def serve(checkout: str, port: int) -> subprocess.Popen:
     """`checkout`'s platform on the browser tests' home at `port`, until stopped."""
     env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT")}
-    env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "application_layer/interface"),
-                                         os.path.join(checkout, "application_layer/sdk")])
+    env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "galaxia/sdk")])
     proc = subprocess.Popen([sys.executable, os.path.join(checkout, "tests/web_home.py"), "--serve", str(port)],
                             cwd=checkout, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)
@@ -50,7 +49,7 @@ def latest_asks(port: int) -> dict:
     """{channel: the first words (30 characters of its first line) of its latest message}, of each actor of the
     platform at `port`: what Chat shows of it."""
     sys.path.insert(0, W)
-    from application_layer.testing.system import System
+    from galaxia.testing.system import System
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/home", timeout=30) as answer:
         home = json.load(answer)
     page = System(port, f"http://127.0.0.1:{port}", timeout=60)

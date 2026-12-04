@@ -28,7 +28,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-PATHS = [ROOT, os.path.join(ROOT, "application_layer", "interface"), os.path.join(ROOT, "application_layer", "sdk")]
+PATHS = [ROOT, os.path.join(ROOT, "galaxia", "sdk")]
 
 
 def _biggest(conn) -> str:
@@ -167,7 +167,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         out["home_warm_cpu_server_s"] = round((_cpu(proc.pid) - cpu[0]) / WARM_READS, 3)
         out["home_warm_cpu_daemon_s"] = round((_cpu(daemon) - cpu[1]) / WARM_READS, 3)
         out["home_bytes"] = len(body)
-        from application_layer.testing.panel import Panel
+        from galaxia.testing.panel import Panel
         t = time.perf_counter()
         page = Panel(port=port, origin=url, timeout=600)
         stream = page.call("home.watch", {})["stream"]
@@ -225,7 +225,7 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
             name = f"probe name {i} {time.time()}"
             top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
             t = time.perf_counter()
-            from application_layer.testing.system import System    # (PATHS: this checkout's)
+            from galaxia.testing.system import System    # (PATHS: this checkout's)
             with System(int(url.rstrip("/").rsplit(":", 1)[1]), timeout=120) as page:   # agents.rename, as the page
                 page.value("agents.rename", {"group": group, "channel": longest, "name": name})
             out.setdefault("name_answered_s", []).append(round(time.perf_counter() - t, 3))

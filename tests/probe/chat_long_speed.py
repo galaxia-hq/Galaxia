@@ -36,8 +36,7 @@ subprocess.run(["cp", "-cR", a.home, home], check=True)    # a clone (APFS): HOM
 env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "ANTHROPIC_BASE_URL")}
 env.update(GALAXIA_HOME=home, GALAXIA_DAEMON_STOPS_WITH_PLATFORM="1",
            CLAUDE_CONFIG_DIR=os.path.join(tmp, "claude"),
-           PYTHONPATH=os.pathsep.join([W, os.path.join(W, "application_layer/interface"),
-                                       os.path.join(W, "application_layer/sdk")]))
+           PYTHONPATH=os.pathsep.join([W, os.path.join(W, "galaxia/sdk")]))
 ready = os.path.join(tmp, "address")
 log = open(os.path.join(tmp, "server.log"), "wb")
 agents = subprocess.Popen([sys.executable, "-P", "-m", "galaxia.agents.service", "--home", home], cwd=W, env=env,

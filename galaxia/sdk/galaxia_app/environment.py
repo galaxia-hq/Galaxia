@@ -3,9 +3,7 @@ with dependencies -- its requirements.txt, or its pyproject.toml's [project] dep
 of its own as it is installed, at <its folder>/.venv, with galaxia_app installed in it first, with the interface it is
 built on, galaxia_interface (this Galaxia's copies: what it was written against speaks with this platform), and its
 dependencies after. An app with none runs on Galaxia's own Python, galaxia_app found on its path (the platform says
-where). Whichever platform installs the app makes it here: the Python installer (application_layer/installer/
-installing.py) in its own process, the TypeScript platform's installer by the command below -- so both make the same
-environment.
+where). The platform's installer (galaxia/platform/src/installer/environment.ts) makes it by the command below.
 
 An app laid out as a Python package -- a pyproject.toml with a [project] name, and its modules in a package folder
 beside it (`notepad/backend.py`, its manifest's command `python -m notepad.backend`) -- has its folder installed in
@@ -21,7 +19,8 @@ import on Galaxia's Python too.
                             VenvError, with pip's last words, when that fails
     library_wheels(dir)     galaxia_interface and galaxia_app, each a wheel made from the copy this process imports:
                             installed with no network and no build, whether Galaxia runs from a checkout or from a
-                            wheel of its own
+                            wheel of its own; galaxia_interface's with the contract as data in its own data/ (in a
+                            checkout that is galaxia/platform/protocols/, outside its folder)
 
 The command, run on Galaxia's Python with this Galaxia's galaxia_app first on its path:
 
@@ -44,7 +43,7 @@ import sys
 import tempfile
 import tomllib
 import zipfile
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 VENV = ".venv"
 REQUIREMENTS = "requirements.txt"
@@ -159,29 +158,34 @@ def _run(cmd: List[str], cwd: str, failed: str) -> None:
 def library_wheels(directory: str) -> List[str]:
     """galaxia_interface and galaxia_app, as this process imports them, each made a wheel in `directory` -> their
     paths, the interface first (module doc)."""
-    import galaxia_app                                          # (this Galaxia's: application_layer, or the command's
+    import galaxia_app                                          # (this Galaxia's: galaxia, or the command's
     import galaxia_interface                                    # PYTHONPATH, puts it first, and galaxia_app the
     #                                                             interface beside it)
     return [_wheel(directory, galaxia_interface, "galaxia-interface", "The galaxia interface: Galaxia's contract with "
-                   "its apps"),
+                   "its apps", also={"data": galaxia_interface.PROTOCOLS}),
             _wheel(directory, galaxia_app, "galaxia-app", "What a Galaxia app is written with")]
 
 
-def _wheel(directory: str, package, dist_name: str, summary: str) -> str:
-    """Package `package` (an imported module), every file of its folder, made a wheel named `dist_name` -> its path."""
+def _wheel(directory: str, package, dist_name: str, summary: str, also: Optional[Dict[str, str]] = None) -> str:
+    """Package `package` (an imported module), every file of its folder -- and of each folder `also` names, as the
+    package's subfolder it is keyed by, where that is not the package's own -- made a wheel named `dist_name` -> its
+    path."""
     root = os.path.dirname(os.path.abspath(package.__file__))
     name, version = package.__name__, package.__version__
     dist = f"{name}-{version}.dist-info"
     path = os.path.join(directory, f"{name}-{version}-py3-none-any.whl")
     files = {}
-    for folder, dirs, names in os.walk(root):
-        dirs[:] = [d for d in dirs if d != "__pycache__"]
-        for file in sorted(names):
-            if file.endswith((".pyc", ".pyo")):
-                continue
-            full = os.path.join(folder, file)
-            with open(full, "rb") as fh:
-                files[f"{name}/" + os.path.relpath(full, root).replace(os.sep, "/")] = fh.read()
+    folders = [(root, "")] + [(os.path.abspath(f), sub + "/") for sub, f in (also or {}).items()
+                              if os.path.abspath(f) != os.path.join(root, sub)]
+    for top, under in folders:
+        for folder, dirs, names in os.walk(top):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            for file in sorted(names):
+                if file.endswith((".pyc", ".pyo")):
+                    continue
+                full = os.path.join(folder, file)
+                with open(full, "rb") as fh:
+                    files[f"{name}/{under}" + os.path.relpath(full, top).replace(os.sep, "/")] = fh.read()
     files[f"{dist}/METADATA"] = (f"Metadata-Version: 2.1\nName: {dist_name}\nVersion: {version}\n"
                                  f"Summary: {summary}\nRequires-Python: >=3.11\n").encode()
     files[f"{dist}/WHEEL"] = b"Wheel-Version: 1.0\nGenerator: galaxia\nRoot-Is-Purelib: true\nTag: py3-none-any\n"

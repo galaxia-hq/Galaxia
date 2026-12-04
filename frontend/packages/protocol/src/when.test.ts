@@ -1,4 +1,4 @@
-// The interface's vectors of a contribution's `when` (application_layer/interface/galaxia_interface/vectors/
+// The interface's vectors of a contribution's `when` (galaxia/platform/protocols/vectors/
 // contributions.json), run against the protocol's: each parsed or refused, and holding or not, as the Python decides.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -6,14 +6,8 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { factsOf, holds, parseWhen } from "./index.ts";
 
-const VECTORS = path.resolve(
-  import.meta.dirname,
-  "../../../../application_layer/interface/galaxia_interface/vectors/contributions.json",
-);
-const POINTS = path.resolve(
-  import.meta.dirname,
-  "../../../../application_layer/interface/galaxia_interface/data/contributions.json",
-);
+const VECTORS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols/vectors/contributions.json");
+const POINTS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols/contributions.json");
 interface Case {
   about: string;
   when: string;

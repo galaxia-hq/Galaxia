@@ -14,8 +14,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.testing import Platform, HomeBase, Panel, write_app  # noqa: E402
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
+from galaxia.testing import Platform, HomeBase, Panel, write_app  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 from galaxia_interface import capabilities  # noqa: E402
@@ -152,8 +152,7 @@ class ConformanceTest(unittest.TestCase):
     def test_each_command_answered(self):
         folder = beacon(tempfile.mkdtemp())
         got = conformance.check([sys.executable, "backend.py"], folder, env={
-            **os.environ, "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "application_layer", "sdk"),
-                                                         os.path.join(ROOT, "application_layer", "interface")])})
+            **os.environ, "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "galaxia", "sdk")])})
         by = {name: (passed, said) for name, passed, said in got}
         self.assertEqual(by["command tidy"][0], True, got)
         self.assertEqual(by["command sum"][0], True, got)              # (on actor.row: its first menu)
@@ -164,8 +163,7 @@ class ConformanceTest(unittest.TestCase):
         with open(os.path.join(folder, "backend.py"), "w") as fh:
             fh.write("from galaxia_app import connect\ng = connect()\ng.run()\n")
         got = conformance.check([sys.executable, "backend.py"], folder, env={
-            **os.environ, "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "application_layer", "sdk"),
-                                                         os.path.join(ROOT, "application_layer", "interface")])})
+            **os.environ, "PYTHONPATH": os.pathsep.join([os.path.join(ROOT, "galaxia", "sdk")])})
         self.assertEqual({n: p for n, p, _ in got}["command tidy"], False, got)
 
 

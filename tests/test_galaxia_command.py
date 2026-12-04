@@ -14,7 +14,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.testing import HomeBase  # noqa: E402
+from galaxia.testing import HomeBase  # noqa: E402
 
 
 def galaxia(*args, env=None, timeout=120) -> subprocess.CompletedProcess:

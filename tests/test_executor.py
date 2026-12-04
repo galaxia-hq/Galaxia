@@ -21,7 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "apps", "executor"))
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 from galaxia_app import GalaxiaError, Invalid, NotFound, Refused  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 from galaxia_interface.manifest import Manifest, parse  # noqa: E402

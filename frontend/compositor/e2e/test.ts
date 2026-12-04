@@ -1,4 +1,4 @@
-// What the browser tests share: Galaxia's Playwright helpers, shipped with it for apps' tests too (application_layer/testing/
+// What the browser tests share: Galaxia's Playwright helpers, shipped with it for apps' tests too (galaxia/testing/
 // e2e/test.ts: `test` with its checks, the apps' origins, a panel's faked connection, an app's panel's menu, the engines'
 // skips, one process for a file's frames...), and, the platform's own tests' alone, the page's home and its own
 // connection changed on their way (chatAs, homeAs, homeStill, galaxiaAs, galaxiaHeld, galaxiaRouted).
@@ -16,11 +16,11 @@ import {
   type PageHome,
   type Routed,
   type StreamAs,
-} from "../../../application_layer/testing/e2e/test";
+} from "../../../galaxia/testing/e2e/test";
 import { applyHomePatch } from "@galaxia/protocol";
 import type { HomeChange } from "../src/core/model/types";
 
-export * from "../../../application_layer/testing/e2e/test";
+export * from "../../../galaxia/testing/e2e/test";
 import { panelRouted } from "./panel-as";
 import { startPlatform, type HomeKind, type Platform } from "./platforms";
 
@@ -56,7 +56,7 @@ export const test = shipped.extend<object, { homeKind: HomeKind; platform: Platf
 // them -- their args the request's query, or its body);
 // the page's own connection carries its home (home.watch: pageHomeRouted, homeAs). One route of those connections for a page (`galaxiaRouted`: each
 // agent pane's, with the same takers as the page's own /_galaxia/ws, which Galaxia's shipped helpers route --
-// application_layer/testing/e2e/connection.ts's pageRouted, which fakePanelSocket adds to too), which each helper below
+// galaxia/testing/e2e/connection.ts's pageRouted, which fakePanelSocket adds to too), which each helper below
 // adds to: calls taken here (answered, held, passed on later), items changed on their way (dropped, sent later),
 // answers changed on their way back.
 //

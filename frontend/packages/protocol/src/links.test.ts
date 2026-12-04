@@ -1,4 +1,4 @@
-// The interface's vectors of links (application_layer/interface/galaxia_interface/vectors/wire.json's "links"), run
+// The interface's vectors of links (galaxia/platform/protocols/vectors/wire.json's "links"), run
 // against the protocol's: each `ag://` link read, each path matched to a form, each bad form refused, each link built.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -6,10 +6,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { href, linkForm, linksTold, matchLink, parseHref } from "./index.ts";
 
-const VECTORS = path.resolve(
-  import.meta.dirname,
-  "../../../../application_layer/interface/galaxia_interface/vectors/wire.json",
-);
+const VECTORS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols/vectors/wire.json");
 interface Links {
   parse: { href: string; result: Record<string, string> | null }[];
   match: { form: string; path: string; values: Record<string, string> | null }[];

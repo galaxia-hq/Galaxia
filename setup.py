@@ -1,18 +1,20 @@
-"""The two build steps pyproject.toml can't say.
+"""The build steps pyproject.toml can't say.
 
 The platform (galaxia/platform/ into its dist/platform.mjs), the page and the panel kit it serves, built from frontend/
-into application_layer/server/static/ and panel_kit/, and the shipped apps' panels and TypeScript backends
+into galaxia/platform/static/ and panel_kit/, and the shipped apps' panels and TypeScript backends
 (apps/<name>/panel/ into its dist/, apps/<name>/backend/ into its dist/backend.mjs) -- `node build.mjs`, at the
 repository's root -- when a wheel is built from a checkout (`pip install .`, `pip install git+...`), so the wheel
 carries them. With no Node to build them, the wheel goes without them: the agent layer alone needs no Node.
 An editable install (`pip install -e .`) builds nothing: the platform builds them when it first starts. From an sdist
 (PyPI's) they come built, and nothing runs.
 
-The apps Galaxia ships (apps/, at the repository's root: no package), copied into the wheel's
-application_layer/installer/apps/ -- after the build above, so with their backends built; not what their packages
-install (node_modules) -- where the platform finds them once installed (its shared/build_paths.ts; the context sources'
-found.py), until step 15.12b moves them under galaxia/platform/. An editable install copies nothing: the platform finds
-them in the checkout. An sdist carries apps/ (MANIFEST.in)."""
+The apps Galaxia ships (apps/, at the repository's root: no package), copied into the wheel's galaxia/platform/apps/ --
+after the build above, so with their backends built; not what their packages install (node_modules) -- where the
+platform finds them once installed (its shared/build_paths.ts; the context sources' found.py). An editable install
+copies nothing: the platform finds them in the checkout. An sdist carries apps/ (MANIFEST.in).
+
+The apps' contract as data (galaxia/platform/protocols/), copied into the wheel's galaxia_interface/data/, its own copy
+(galaxia_interface/__init__.py reads it there; in a checkout, and so in an editable install, it reads protocols/)."""
 
 import os
 import shutil
@@ -89,7 +91,7 @@ class BuildPy(build_py):
         shipped = os.path.join(ROOT, "apps")
         if getattr(self, "editable_mode", False) or not os.path.isdir(shipped):
             return
-        shutil.copytree(shipped, os.path.join(self.build_lib, "application_layer", "installer", "apps"),
+        shutil.copytree(shipped, os.path.join(self.build_lib, "galaxia", "platform", "apps"),
                         dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "node_modules"))
 
 

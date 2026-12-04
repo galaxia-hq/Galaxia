@@ -271,7 +271,7 @@ class Platform:
     @property
     def host(self) -> Any:
         raise AttributeError("Platform.host is gone: the server runs in a process of its own, reached over HTTP alone "
-                             "(application_layer/testing/README.md says what replaces each of its calls)")
+                             "(galaxia/testing/README.md says what replaces each of its calls)")
 
     @property
     def closed(self) -> bool:

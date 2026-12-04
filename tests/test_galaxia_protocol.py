@@ -1,4 +1,4 @@
-"""galaxia_interface's protocol (application_layer/interface/galaxia_interface/protocol.py): one JSON line per message
+"""galaxia_interface's protocol (galaxia/sdk/galaxia_interface/protocol.py): one JSON line per message
 with raw bytes after it, requests and answers both ways matched by id, events in order, streams one way and both ways,
 cancel from either side, the hellos' versions, and a peer that dies."""
 
@@ -11,7 +11,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 from galaxia_interface import protocol  # noqa: E402
 from galaxia_interface.errors import GalaxiaError, Gone, Invalid, NotFound, Refused  # noqa: E402
 from galaxia_interface.protocol import APP, GALAXIA, Connection, Stream, Streamed  # noqa: E402

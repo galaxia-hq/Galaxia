@@ -1,7 +1,7 @@
 // THE PAGE'S BUILD (DESIGN.md, step 15, section 3: the build, a Node script at the workspace's root; until then
 // application_layer/server/page_build.py): the platform's page, built from frontend/compositor/ (Vite) into
-// application_layer/server/static/, and the panel kit it serves every app's panel at /_galaxia/, from
-// frontend/packages/kit/ into application_layer/server/panel_kit/ -- and the panels and TypeScript backends of the apps
+// galaxia/platform/static/, and the panel kit it serves every app's panel at /_galaxia/, from
+// frontend/packages/kit/ into galaxia/platform/panel_kit/ -- and the panels and TypeScript backends of the apps
 // Galaxia ships: each apps/<name>/panel/ (a package of the workspace: Vite) into its dist/, the page its manifest's
 // [panel] entry names (Chat's: every agent's pane; Settings'; the Monitor's), and each apps/<name>/backend/ (laid out as
 // tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command runs on Node; and the platform in
@@ -96,9 +96,9 @@ export class NoTools extends BuildError {}
 
 /** Where a build of the repository at `root` is made, and what it is made from. */
 export function places(root = ROOT) {
-  const server = path.join(root, "application_layer", "server");
-  const STATIC = path.join(server, "static"); // the page's build (its vite.config.ts's outDir), which the package ships
-  const KIT = path.join(server, "panel_kit"); // the panel kit's build (frontend/packages/kit/build.mjs's OUT), too
+  const platform = path.join(root, "galaxia", "platform");
+  const STATIC = path.join(platform, "static"); // the page's build (its vite.config.ts's outDir), which the package ships
+  const KIT = path.join(platform, "panel_kit"); // the panel kit's build (frontend/packages/kit/build.mjs's OUT), too
   return {
     root,
     static: STATIC,
@@ -293,7 +293,7 @@ export function pnpm({ root = ROOT, env = process.env, version = process.version
 export function build({ root = ROOT, quiet = false, env = process.env, version, out = "stderr" } = {}) {
   if (!checkout(root))
     throw new BuildError(
-      `there is no front end around ${path.join(root, "application_layer", "server")} to build the page from ` +
+      `there is no front end around ${path.join(root, "galaxia", "platform")} to build the page from ` +
         "(frontend/, pnpm-workspace.yaml)",
     );
   const run = pnpm({ root, env, version });

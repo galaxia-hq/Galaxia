@@ -150,7 +150,7 @@ class SourceHost:
         """The source as core/services runs it (module doc): its command line the apps' library's, its token and data
         folder in its environment, answering once its socket takes a connection."""
         base = {k: v for k, v in self.h.env().items() if k not in _DROPPED_ENV}
-        sdk = os.path.join(_ROOT, "application_layer", "sdk")
+        sdk = os.path.join(_ROOT, "galaxia", "sdk")
         path = os.pathsep.join([_ROOT, sdk] + [p for p in base.get("PYTHONPATH", "").split(os.pathsep)
                                               if p and p not in (_ROOT, sdk)])
         return Service(self.name, "galaxia_app.context_source", os.path.basename(self.socket), restart="always",

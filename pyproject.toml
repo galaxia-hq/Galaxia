@@ -28,7 +28,7 @@ dependencies = [
     "watchdog>=4; sys_platform == 'darwin'",   # the files a session's calls change, as macOS reports them (FSEvents):
                                                # galaxia/utils/files/watch.py; Linux's inotify needs nothing
     "wsproto>=1.2",          # the test harness's connections to a platform, as a page's and a panel's
-                             # (application_layer/testing/panel.py: Panel, System), which app repositories test with
+                             # (galaxia/testing/panel.py: Panel, System), which app repositories test with
 ]
 
 [project.optional-dependencies]
@@ -69,7 +69,7 @@ strict = ["galaxia/agents/model", "galaxia/agents/db.py", "galaxia/agents/log.py
           "galaxia/agents/execution/model_calls/reach.py", "galaxia/agents/context/sources", "galaxia/agents/protocols",
           "galaxia/utils/rpc", "galaxia/utils/imports.py", "galaxia/utils/files/git_found.py",
           "galaxia/core/services"]
-extraPaths = ["application_layer/interface", "application_layer/sdk"]
+extraPaths = ["galaxia/sdk"]
 
 [tool.galaxia.types.standard]
 # The parts [tool.pyright] checks with its standard checks, not strict: each with why (tests/test_types.py). None now:
@@ -77,23 +77,20 @@ extraPaths = ["application_layer/interface", "application_layer/sdk"]
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are
-# packages of their own with their own pyprojects (application_layer/interface/, application_layer/sdk/): installed
-# beside the rest as `galaxia_interface` and `galaxia_app`, found in their folders -- a wheel and an editable install map
-# each to this checkout's copy (setuptools fills package-dir from `where`), and a run from source finds them by
-# application_layer/__init__.py, which puts both folders first on sys.path
-where = [".", "application_layer/interface", "application_layer/sdk"]
+# packages of their own, the SDK's (galaxia/sdk/, with its own pyproject.toml): installed beside the rest as
+# `galaxia_interface` and `galaxia_app`, found in their folder -- a wheel and an editable install map each to this
+# checkout's copy (setuptools fills package-dir from `where`), and a run from source finds them by galaxia/__init__.py,
+# which puts the folder first on sys.path
+where = [".", "galaxia/sdk"]
 # (ag and galaxia by name: "ag*" would take more than ag)
-include = ["ag", "ag.*", "galaxia", "galaxia.*", "application_layer*",
-           "galaxia_interface*", "galaxia_app*"]
-# not shipped: the sources a bundled page is built from
-# (src/: the shared file editor's), and the interface's and the library's folders as packages of application_layer's
-# (they are `galaxia_interface` and `galaxia_app`). Galaxia comes with no app but its first party ones -- apps/, no
-# package: setup.py's build copies it into the wheel's application_layer/installer/apps/ (MANIFEST.in puts it in an
-# sdist) -- and a home installs those it starts with from git (application_layer/installer/index.toml: no package, its
-# data application_layer's, below)
-exclude = ["*.src", "*.src.*",
-           "application_layer.interface", "application_layer.interface.*", "application_layer.sdk",
-           "application_layer.sdk.*"]
+include = ["ag", "ag.*", "galaxia", "galaxia.*", "application_layer", "application_layer.*",
+           "galaxia_interface", "galaxia_interface.*", "galaxia_app", "galaxia_app.*"]
+# not shipped as packages: the sources a bundled page is built from (src/: the shared file editor's); the SDK's folder
+# as a package of galaxia's (its packages are `galaxia_interface` and `galaxia_app`); and the platform's folders (no
+# Python: what of them a wheel carries is galaxia's package-data, below). Galaxia comes with no app but its first party
+# ones -- apps/, no package: setup.py's build copies it into the wheel's galaxia/platform/apps/ (MANIFEST.in puts it in
+# an sdist) -- and a home installs those it starts with from git (galaxia/platform/index.toml, below)
+exclude = ["*.src", "*.src.*", "galaxia.sdk", "galaxia.sdk.*", "galaxia.platform.*"]
 
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's command and the harness-side code the TypeScript plugins
@@ -105,23 +102,22 @@ exclude = ["*.src", "*.src.*",
 "galaxia.agents.execution.harnesses" = ["*/mark.svg", "*/*.ts", "*.ts", "DESIGN.md"]
 # what a coordinator agent is told (galaxia/agents/service/coordinator.md) (AgentAPI as data is the contracts':
 # galaxia/agents/protocols/agent_api.json, read at run time by api/declared.py)
-# the interface as data: the definition, the capabilities, the manifest's JSON Schema, and the test vectors
-galaxia_interface = ["data/*.json", "vectors/*.json"]
+# the contract as data, in galaxia_interface's own copy (data/: setup.py's build copies galaxia/platform/protocols/ in)
+galaxia_interface = ["data/*.json", "data/vectors/*.json", "data/README.md"]
 "galaxia.agents.service" = ["coordinator.md"]
 # what file tracking leaves out or marks: the one list (galaxia/utils/files/rules.json)
 "galaxia.utils.files" = ["rules.json"]
 # the request protocol's TypeScript client, which a plugin imports by its path (galaxia/utils/rpc/client.ts)
 "galaxia.utils.rpc" = ["*.ts"]
-# the harness apps test themselves with (application_layer/testing/README.md): its Playwright helpers, its panel lint,
+# the harness apps test themselves with (galaxia/testing/README.md): its Playwright helpers, its panel lint,
 # and the recorded sessions its homes are built from
-"application_layer.testing" = ["README.md", "e2e/*.ts", "e2e/package.json", "lint_panels.mjs",
-                               "fixtures/harnesses/*/*/conversation.json"]
-# the platform, built (build.mjs): its bundle, run on Node (galaxia/platform/dist/platform.mjs)
-"galaxia" = ["platform/dist/platform.mjs"]
-# what the platform reads beside it (its shared/build_paths.ts), in application_layer/'s folders until step 15.12b moves
-# them under galaxia/platform/: Galaxia's index of apps; the page and the panel kit it serves apps' panels (both built
-# from frontend/: build.mjs), with what the build puts beside the page -- the vendored scripts, its actors' avatars and
-# what they say, its icons as an app and its manifest
-"application_layer" = ["installer/index.toml", "server/static/*", "server/static/assets/*", "server/static/vendor/*",
-                       "server/static/icons/*", "server/static/avatars/hello.toml", "server/static/avatars/*/*.svg",
-                       "server/panel_kit/*"]
+"galaxia.testing" = ["README.md", "e2e/*.ts", "e2e/package.json", "lint_panels.mjs",
+                     "fixtures/harnesses/*/*/conversation.json"]
+# the platform (galaxia/platform/): its bundle, run on Node (dist/platform.mjs, built by build.mjs); the page and the panel
+# kit it serves apps' panels (static/ and panel_kit/, both built from frontend/ by build.mjs), with what the build puts
+# beside the page -- the vendored scripts, its actors' avatars and what they say, its icons as an app and its manifest;
+# and Galaxia's index of apps (index.toml). (The apps' contract as data, protocols/, is built into the bundle; a wheel
+# carries it once, as galaxia_interface's copy, above.)
+"galaxia" = ["platform/dist/platform.mjs", "platform/index.toml", "platform/static/*", "platform/static/assets/*",
+             "platform/static/vendor/*", "platform/static/icons/*", "platform/static/avatars/hello.toml",
+             "platform/static/avatars/*/*.svg", "platform/panel_kit/*"]

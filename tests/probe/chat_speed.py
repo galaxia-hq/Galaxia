@@ -8,7 +8,7 @@ Esc (the key to the platform's answer); and the pane's own costs where it is Cha
 message box to the frame showing it, a global shortcut from there, a press in it to the page marking it focused
 (focusPress) and to its frame drawing that mark (focusShown), and the memory of four panes side by side. Each measured
 where the pane draws -- the page, or Chat's frame -- on a clock both share. On a black-box platform
-(application_layer.testing) on a scratch home -- the test home's two actors and their conversations, and a session of
+(galaxia.testing) on a scratch home -- the test home's two actors and their conversations, and a session of
 its own whose terminal's harness is a stand-in (terminal_speed_ag.py, which says when it read what) -- the checkout's
 own page and platform, built. Run by hand, not by the suite, once for each checkout to compare (GALAXIA: its folder;
 this one's by default: its harness, and so its platform's bundle, first on the path), from that checkout's folder,
@@ -36,7 +36,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 W = os.path.abspath(os.environ.get("GALAXIA") or os.path.dirname(os.path.dirname(HERE)))
 OUT = os.path.abspath(sys.argv[1])
-PATHS = [W, os.path.join(W, "application_layer/interface"), os.path.join(W, "application_layer/sdk")]
+PATHS = [W, os.path.join(W, "galaxia/sdk")]
 sys.path[:0] = PATHS
 os.environ["PYTHONPATH"] = os.pathsep.join(PATHS)          # the server's, its daemon's, the stand-in's ag: this checkout's
 os.environ.pop("GALAXIA_PLATFORM", None)
@@ -53,8 +53,8 @@ os.environ["GALAXIA_DAEMON_STOPS_WITH_PLATFORM"] = "1"
 agents = "supervised"
 if os.environ.get("PROBE_SERVER"):
     os.environ["GALAXIA_TEST_SERVER"] = os.environ["PROBE_SERVER"]
-from application_layer.testing.home import build  # noqa: E402
-from application_layer.testing import Platform  # noqa: E402
+from galaxia.testing.home import build  # noqa: E402
+from galaxia.testing import Platform  # noqa: E402
 
 with contextlib.redirect_stderr(io.StringIO()):
     build(os.environ["GALAXIA_HOME"], "g", cwd=tmp)

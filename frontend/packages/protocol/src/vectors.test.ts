@@ -1,4 +1,4 @@
-// The interface's test vectors of the wire (application_layer/interface/galaxia_interface/vectors/wire.json, the bar any
+// The interface's test vectors of the wire (galaxia/platform/protocols/vectors/wire.json, the bar any
 // implementation passes: the interface's README.md), run against the protocol's core: each message packed as its line
 // and blob and read back, each frame and a stream of them however cut, whether two versions work together; and the
 // definition's error kinds, the core's KINDS.
@@ -8,8 +8,8 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { compatible, FrameReader, frameBytes, KINDS, pack, unpack } from "./index.ts";
 
-const INTERFACE = path.resolve(import.meta.dirname, "../../../../application_layer/interface/galaxia_interface");
-const read = (rel: string): Record<string, unknown> => JSON.parse(fs.readFileSync(path.join(INTERFACE, rel), "utf8"));
+const PROTOCOLS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols");
+const read = (rel: string): Record<string, unknown> => JSON.parse(fs.readFileSync(path.join(PROTOCOLS, rel), "utf8"));
 const wire = read("vectors/wire.json") as unknown as Wire;
 
 interface Wire {
@@ -64,7 +64,7 @@ describe("the wire's vectors", () => {
   });
 
   it("the error kinds are the definition's", () => {
-    const errors = (read("data/definition.json") as { errors: Record<string, unknown> }).errors;
+    const errors = (read("definition.json") as { errors: Record<string, unknown> }).errors;
     assert.deepEqual([...KINDS].sort(), Object.keys(errors).sort());
   });
 });

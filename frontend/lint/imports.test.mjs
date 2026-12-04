@@ -39,7 +39,7 @@ describe("the boundaries between packages", () => {
       [],
     );
     assert.deepEqual(
-      await rules("frontend/compositor/e2e/x.ts", 'export * from "../../../application_layer/testing/e2e/test";\n'),
+      await rules("frontend/compositor/e2e/x.ts", 'export * from "../../../galaxia/testing/e2e/test";\n'),
       [],
     );
   });

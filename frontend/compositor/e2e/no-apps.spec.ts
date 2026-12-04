@@ -1,5 +1,5 @@
 // The host with no app installed -- none of the test apps, and Galaxia comes with its own alone (Chat, every agent's
-// pane; Settings: a platform started by application_layer/testing/serve.py with no --app: playwright.config.ts's
+// pane; Settings: a platform started by galaxia/testing/serve.py with no --app: playwright.config.ts's
 // second, the projects "<engine>-bare") -- and its own flows: the list and an actor's Chat, a menu with no app in it,
 // Settings' Apps with none installed but Galaxia's own, a new tab, tabs and panes, and links to apps or to web pages,
 // which no app is there to take.

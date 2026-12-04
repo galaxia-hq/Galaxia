@@ -22,10 +22,7 @@ import { pageConnection, panelConnection } from "../src/connections/dispatch/pro
 import { ownerOf } from "../src/connections/dispatch/answered_by.ts";
 import { AppError, Streamed, type Principal, type Transport } from "../src/protocols/dispatch.ts";
 
-const DEFINITION = path.resolve(
-  import.meta.dirname,
-  "../../../application_layer/interface/galaxia_interface/data/definition.json",
-);
+const DEFINITION = path.resolve(import.meta.dirname, "../../../galaxia/platform/protocols/definition.json");
 const definition = JSON.parse(fs.readFileSync(DEFINITION, "utf8")) as {
   calls: Record<string, { where: string; unbound?: boolean }>;
   system: Record<string, { where: string }>;

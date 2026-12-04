@@ -193,13 +193,20 @@ describe("an app on another machine", () => {
     const sdk = path.join(home, "src-sdk", "galaxia_app");
     fs.mkdirSync(sdk, { recursive: true });
     fs.writeFileSync(path.join(sdk, "__init__.py"), "");
+    const protocols = path.join(home, "src-protocols"); // (the contract as data, galaxia_interface's data/ there)
+    fs.mkdirSync(path.join(protocols, "vectors"), { recursive: true });
+    fs.writeFileSync(path.join(protocols, "definition.json"), "{}");
+    fs.writeFileSync(path.join(protocols, "vectors", "wire.json"), "[]");
     const there = path.join(home, "there");
     const client = new Supervisor(at);
-    const got = await placeOn({ app: "probe", folder: app, sdk: [sdk], machine: "vm", there, sup: client });
+    const got = await placeOn({ app: "probe", folder: app, sdk: [sdk], protocols, machine: "vm", there, sup: client });
     assert.equal(got.folder, appFolderOn(there, "probe"));
     assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(1)\n");
     assert.ok(!fs.existsSync(path.join(got.folder, ".venv"))); // (its environment stays here)
     assert.ok(fs.existsSync(path.join(got.folder, ".galaxia", "sdk", "galaxia_app", "__init__.py")));
+    const data = path.join(got.folder, ".galaxia", "sdk", "galaxia_interface", "data");
+    assert.equal(fs.readFileSync(path.join(data, "definition.json"), "utf8"), "{}");
+    assert.equal(fs.readFileSync(path.join(data, "vectors", "wire.json"), "utf8"), "[]");
     fs.writeFileSync(path.join(app, "pkg", "x.py"), "print(2)\n");
     await placeOn({ app: "probe", folder: app, sdk: [sdk], machine: "vm", there, sup: client }); // (again: replaced)
     assert.equal(fs.readFileSync(path.join(got.folder, "pkg", "x.py"), "utf8"), "print(2)\n");

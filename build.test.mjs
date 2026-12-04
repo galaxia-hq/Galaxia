@@ -18,8 +18,8 @@ function write(p, text = "") {
 }
 const touch = (p, when) => fs.utimesSync(p, when, when);
 const at = (...parts) => path.join(root, ...parts);
-const INDEX = () => at("application_layer", "server", "static", "index.html");
-const KIT_INDEX = () => at("application_layer", "server", "panel_kit", "galaxia.js");
+const INDEX = () => at("galaxia", "platform", "static", "index.html");
+const KIT_INDEX = () => at("galaxia", "platform", "panel_kit", "galaxia.js");
 
 /** A stand-in for a program on the test's PATH: `body` JavaScript, `args` its arguments. */
 function tool(name, body = "") {

@@ -1,15 +1,18 @@
 """The layers' import rules (DESIGN.md, "Two layers"; "Step 19b"), checked on every module's imports, at any depth -- an
 import inside a function counts as much as one at the top.
 
-    ag, galaxia           import nothing of the application layer (application_layer), nor of agent_layer/ (since
-                          step 19b only the edit guard's old path: a script, for the agents launched before it)
+    ag, galaxia           import nothing of the application layer (its Python: the SDK, galaxia/sdk/ -- galaxia_app,
+                          galaxia_interface -- the harness, galaxia/testing/, and application_layer/, the old names'
+                          forwarders until 15.13), nor of agent_layer/ (since step 19b only the edit guard's old path:
+                          a script, for the agents launched before it)
     the application layer imports of galaxia only core (galaxia.core), its libraries of no layer (galaxia.utils) and
                           AgentAPI -- its contract (galaxia.agents.protocols), the model's records and errors it
                           carries (galaxia.agents.model), and the agent service's client side (AGENT_API: its client,
                           where it runs, a process's ties to an agent, the home it keeps to, and in one process its
                           handlers) -- never the agent service behind it nor its parts (`.parts`); and nothing of ag --
-                          in every one of its packages (interface, sdk, testing: the server and the installer gone
-                          since step 15.12a), at any depth; nor names the agent layer's own folder of
+                          in every one of its packages (galaxia_interface, galaxia_app, the harness, the forwarders:
+                          the server and the installer gone since step 15.12a, the rest moved into galaxia/ in 15.12b),
+                          at any depth; nor names the agent layer's own folder of
                           the home, <home>/agent_layer/, nor its database (step 13: its store's)
     model                 galaxia/agents/model (step 19b): the agent layer's typed records, which every part of it
                           imports, import the standard library alone -- no part of the agent layer, no I/O
@@ -32,7 +35,7 @@ import inside a function counts as much as one at the top.
                           galaxia.utils.terminal and galaxia.utils.processes, which import the standard library alone;
                           nothing imports a module left at a utility's old place for processes started before it moved
                           (FORWARDERS)
-    core                  galaxia/core (step 18): imports nothing of the layers above it -- application_layer, ag,
+    core                  galaxia/core (step 18): imports nothing of the layers above it -- the application, ag,
                           galaxia.agents -- which both reach it the same way; and the supervisor, galaxia/core/supervisor,
                           run as a script by its path (never imported), imports nothing of Galaxia but its two
                           standard-library utilities, not even core: galaxia/core/__init__.py imports nothing
@@ -56,12 +59,16 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WIRE = "galaxia.agents.protocols.agent_api"     # AgentAPI's wire types, generated: knowledge, the service map to them
 
-AG = ("galaxia",)                                    # the agent layer, core, the supervisor, the utilities, the command
-APPLICATION = ("application_layer",)                 # galaxia_interface's and galaxia_app's folders, the harness
-# The application layer's packages: each folder of application_layer that holds Python (server/ and installer/, gone
-# in step 15.12a, keep the platform's builds and Galaxia's index of apps until 15.12b moves them: no Python).
-APPLICATION_PACKAGES = {"interface", "sdk", "testing"}
-GALAXIA = APPLICATION
+AG = ("galaxia",)                 # the agent layer, core, the supervisor, the utilities, the command: galaxia/ but the
+#                                   application's folders in it (APPLICATION, which _files walks apart)
+#: The application layer's Python, by folder (step 15.12b): the SDK's (galaxia_interface's and galaxia_app's), the
+#: harness, and the old names' forwarders (application_layer/, until 15.13).
+APPLICATION = (os.path.join("galaxia", "sdk"), os.path.join("galaxia", "testing"), "application_layer")
+#: ... and by module: what importing it imports of the application.
+APPLICATION_MODULES = ("application_layer", "galaxia_app", "galaxia_interface", "galaxia.testing")
+#: The SDK's packages (galaxia/sdk/'s folders that hold Python), and the forwarders' (application_layer/'s).
+SDK_PACKAGES = {"galaxia_app", "galaxia_interface"}
+FORWARDING_PACKAGES = {"testing"}
 #: `galaxia`, the one command (galaxia/cli/): the one code that knows every layer (DESIGN.md, "Steps 16-21", 3.1) --
 #: its platform's commands start, stop and restart the platform (platform.py, supervised.py).
 COMMAND = os.path.join("galaxia", "cli")
@@ -86,19 +93,19 @@ AG_STILL_IMPORTS = set()
 APPLICATION_STILL_IMPORTS = {
     # the test harness builds a test's home with the context code itself (step 21: ag's code is the agent layer's) --
     # its paths, its schema, its home's settings, the context service's ops (in the test's process)
-    ("application_layer/testing/home.py", "galaxia.agents.context.building"),
-    ("application_layer/testing/home.py", "galaxia.agents.context.store.paths"),
-    ("application_layer/testing/home.py", "galaxia.agents.context.store.connection"),
-    ("application_layer/testing/home.py", "galaxia.agents.context.service"),
+    ("galaxia/testing/home.py", "galaxia.agents.context.building"),
+    ("galaxia/testing/home.py", "galaxia.agents.context.store.paths"),
+    ("galaxia/testing/home.py", "galaxia.agents.context.store.connection"),
+    ("galaxia/testing/home.py", "galaxia.agents.context.service"),
 }
 # What the application layer still imports of ag and galaxia, (the importing file, the package it imports): the
 # test harness alone, which stays so. The server knows harnesses through AgentAPI (`harnesses`, `start` with none named,
 # an EDIT hook the agent layer runs as each harness takes one).
 APPLICATION_STILL_IMPORTS_AG = {
     # the harness builds a test's home with ag's own code -- its hooks' server, its adaptors, its paths and keys
-    ("application_layer/testing/home.py", "galaxia"),          # the harnesses' adaptors, the context code
-    ("application_layer/testing/serve.py", "galaxia"),         # the command's supervised start (galaxia.cli)
-    ("application_layer/testing/platform.py", "galaxia"),      # the same, every test platform's (step 15.0)
+    ("galaxia/testing/home.py", "galaxia"),          # the harnesses' adaptors, the context code
+    ("galaxia/testing/serve.py", "galaxia"),         # the command's supervised start (galaxia.cli)
+    ("galaxia/testing/platform.py", "galaxia"),      # the same, every test platform's (step 15.0)
 }
 # The modules of the application that open the agent layer's database: none since step 21's home move took the list's
 # folders (step 19b, phase 4: folders/kept.py, until then) into the platform's own.
@@ -106,17 +113,30 @@ STILL_OPENS: set = set()
 # The Python packages at the top level: the application layer, ag (until step 21 moves it), galaxia (the agent layer,
 # core, the supervisor), the tests: Galaxia's and ag's (tests/context, its CI job of their own); and agent_layer/, which
 # holds one script: the edit guard's old path, which agents launched before step 19b run by it.
-TOP_LEVEL = {"galaxia", "application_layer", "tests", "tests/context",
+TOP_LEVEL = {"galaxia", "application_layer", "tests", "tests/context",   # (application_layer: forwarders, to 15.13)
              "apps",            # the shipped apps: File activity's context source is Python (step 20)
              "frontend"}        # @galaxia/ui's drawing scripts (art/: the avatars, the mark), a developer's, run by hand
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
 
 
+def _application(module):
+    """Whether `module` is the application layer's (APPLICATION_MODULES)."""
+    return any(module == m or module.startswith(m + ".") for m in APPLICATION_MODULES)
+
+
+def _of_galaxia(module):
+    """Whether `module` is Galaxia's own: the application's, or galaxia's."""
+    return _application(module) or _top(module) == "galaxia"
+
+
 def _files(package):
+    """The Python files under `package` (a folder of ROOT), but those of an application folder in it (APPLICATION),
+    which is walked as a package of its own."""
     top = os.path.join(ROOT, package)
     for folder, dirs, files in os.walk(top):
-        dirs[:] = [d for d in dirs if d not in ("__pycache__", "node_modules", "static", "vendor")]
+        dirs[:] = [d for d in dirs if d not in ("__pycache__", "node_modules", "static", "vendor")
+                   and os.path.relpath(os.path.join(folder, d), ROOT) not in APPLICATION]
         for name in files:
             if name.endswith(".py"):
                 yield os.path.join(folder, name)
@@ -176,13 +196,14 @@ def _top(module):
 
 
 def _crossings(packages, forbidden, allowed=lambda module: False, precise=False):
-    """{(file, the forbidden package it imports)} for every module of `packages`; `precise`: the module it imports."""
+    """{(file, the forbidden package it imports)} for every module of `packages` (`forbidden(module)`: whether it is);
+    `precise`: the module it imports."""
     found = set()
     for package in packages:
         for path in _files(package):
             rel = os.path.relpath(path, ROOT)
             for module in _imported(path):
-                if _top(module) in forbidden and not allowed(module):
+                if forbidden(module) and not allowed(module):
                     found.add((rel, module if precise else _top(module)))
     return found
 
@@ -201,9 +222,9 @@ class LayersTest(unittest.TestCase):
                                                    "one of them")
 
     def test_galaxia_imports_nothing_of_the_application_but_its_command(self):
-        """galaxia/ imports nothing of application_layer but `galaxia`, the one command (COMMAND), which knows every
-        layer."""
-        found = {(f, m) for f, m in _crossings(AG, GALAXIA) if not f.startswith(COMMAND + os.sep)}
+        """galaxia/ imports nothing of the application (APPLICATION_MODULES) but `galaxia`, the one command (COMMAND),
+        which knows every layer."""
+        found = {(f, m) for f, m in _crossings(AG, _application) if not f.startswith(COMMAND + os.sep)}
         self.assertOnly(found, AG_STILL_IMPORTS)
 
     def test_ag_is_gone(self):
@@ -248,7 +269,7 @@ class LayersTest(unittest.TestCase):
         """The list's folders are the platform's (step 19b, phase 4): no part of the agent layer keeps, reads or names a
         module of them -- it is told each coordinator agent's scope."""
         found = {(os.path.relpath(path, ROOT), m) for path in _files(os.path.join("galaxia", "agents"))
-                 for m in _imported(path) if m.startswith("application_layer")}
+                 for m in _imported(path) if _application(m)}
         self.assertEqual(found, set())
         gone = [n for n in ("folders", "gatherer_folders", "coordinators", "group_admin")
                 if os.path.exists(os.path.join(ROOT, "galaxia", "agents", "organization", n + ".py"))]
@@ -269,23 +290,37 @@ class LayersTest(unittest.TestCase):
     def test_the_application_layer_imports_nothing_of_ag(self):
         """Every package of the application layer, walked to any depth: none imports ag or galaxia but core (galaxia.core:
         both layers reach it the same way), the libraries of no layer (galaxia.utils) and AgentAPI, besides the known
-        exceptions above. Its packages are found, not assumed,
-        so a package added -- or one gone -- is seen."""
-        top = os.path.join(ROOT, "application_layer")
-        found = {name for name in os.listdir(top) if os.path.isdir(os.path.join(top, name)) and not _made(name)
-                 and _holds_python(os.path.join(top, name))}
-        self.assertEqual(found, APPLICATION_PACKAGES)
+        exceptions above -- nor its own (the harness, galaxia.testing) and `galaxia` itself (its __init__: the SDK's
+        folder first on sys.path, which the forwarders import). Its packages are found, not assumed, so a package added
+        -- or one gone -- is seen."""
+        def packages(top):
+            top = os.path.join(ROOT, top)
+            return {name for name in os.listdir(top) if os.path.isdir(os.path.join(top, name)) and not _made(name)
+                    and _holds_python(os.path.join(top, name))}
+        self.assertEqual(packages(os.path.join("galaxia", "sdk")), SDK_PACKAGES)
+        self.assertEqual(packages("application_layer"), FORWARDING_PACKAGES)
         def core_or_api(module):
             return any(module == p or module.startswith(p + ".") for p in ("galaxia.core", "galaxia.utils")) \
-                or _agent_api(module)
-        self.assertOnly(_crossings(APPLICATION, AG, allowed=core_or_api), APPLICATION_STILL_IMPORTS_AG)
+                or _agent_api(module) or _application(module) or module == "galaxia"
+        self.assertOnly(_crossings(APPLICATION, lambda m: _top(m) in AG, allowed=core_or_api),
+                        APPLICATION_STILL_IMPORTS_AG)
+
+    def test_the_sdk_imports_nothing_of_galaxia(self):
+        """galaxia/sdk/ (galaxia_app, galaxia_interface): installable alone (its own pyproject.toml), it imports nothing
+        of Galaxia but itself -- the standard library alone (its build, setup.py, setuptools too)."""
+        import sys
+        stdlib = set(sys.stdlib_module_names)
+        found = {(os.path.relpath(path, ROOT), module) for path in _files(os.path.join("galaxia", "sdk"))
+                 for module in _imported(path) if _top(module) not in stdlib | SDK_PACKAGES
+                 and not (path.endswith(os.sep + "setup.py") and _top(module) == "setuptools")}
+        self.assertEqual(found, set())
 
     def test_core_imports_nothing_of_the_layers_above(self):
-        """galaxia/core: nothing of application_layer, ag, nor galaxia's agents."""
+        """galaxia/core: nothing of the application, ag, nor galaxia's agents."""
         found = set()
         for path in _files(os.path.join("galaxia", "core")):
             for module in _imported(path):
-                if _top(module) in GALAXIA or module == "galaxia.agents" or module.startswith("galaxia.agents."):
+                if _application(module) or module == "galaxia.agents" or module.startswith("galaxia.agents."):
                     found.add((os.path.relpath(path, ROOT), module))
         self.assertEqual(found, set())
 
@@ -351,7 +386,7 @@ class LayersTest(unittest.TestCase):
         it, starts it and, in-process, builds its handlers) and the client side beside it (AGENT_API), which import
         nothing of the application -- nor does anything of the service."""
         for path in _files(os.path.join("galaxia", "agents", "service")):
-            self.assertEqual({m for m in _imported(path) if _top(m) in APPLICATION}, set(), path)
+            self.assertEqual({m for m in _imported(path) if _application(m)}, set(), path)
         found = {(os.path.relpath(path, ROOT), module) for package in APPLICATION for path in _files(package)
                  for module in _imported(path) if module.startswith("galaxia.agents.service") and not _agent_api(module)}
         self.assertEqual(found, set())
@@ -772,7 +807,7 @@ class UtilsTest(unittest.TestCase):
         found = set()
         for path in _files(UTILS) if os.path.isdir(os.path.join(ROOT, UTILS)) else []:
             for module in _imported(path):
-                if _top(module) in GALAXIA + AG and not (module == "galaxia.utils" or module.startswith("galaxia.utils.")):
+                if _of_galaxia(module) and not (module == "galaxia.utils" or module.startswith("galaxia.utils.")):
                     found.add((os.path.relpath(path, ROOT), module))
         self.assertEqual(found, set())
 
@@ -816,7 +851,7 @@ class UtilsTest(unittest.TestCase):
     def test_core_s_services_import_of_galaxia_only_core_and_the_utilities(self):
         """galaxia/core/services (step 22.1): what runs every layer's processes knows none of them."""
         found = {(os.path.relpath(path, ROOT), module) for path in _files(SERVICES) for module in _imported(path)
-                 if _top(module) in GALAXIA + AG and not any(module == p or module.startswith(p + ".")
+                 if _of_galaxia(module) and not any(module == p or module.startswith(p + ".")
                                                             for p in ("galaxia.core", "galaxia.utils"))}
         self.assertEqual(found, set())
         self.assertTrue(os.path.isfile(os.path.join(ROOT, SERVICES, "__init__.py")))
@@ -862,9 +897,8 @@ class UtilsTest(unittest.TestCase):
             rel = os.path.relpath(path, ROOT)
             for module in _imported(path):
                 top = _top(module)
-                if (top in GALAXIA + AG and not (module == "galaxia.utils" or module.startswith("galaxia.utils.")
-                                                 or module.startswith("application_layer.sdk")
-                                                 or module.startswith("application_layer.interface"))
+                if (_of_galaxia(module) and not (module == "galaxia.utils" or module.startswith("galaxia.utils.")
+                                                 or top in SDK_PACKAGES)
                         and not any(rel.startswith(where) and module == m for where, m in SHIPPED_APPS_REACH)):
                     found.add((rel, module))
         self.assertEqual(found, set())

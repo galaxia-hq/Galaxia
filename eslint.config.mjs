@@ -73,6 +73,8 @@ export default tseslint.config(
       "galaxia/*",
       "!galaxia/platform/",
       "galaxia/platform/dist/",
+      "galaxia/platform/static/",
+      "galaxia/platform/panel_kit/",
     ],
   },
   {

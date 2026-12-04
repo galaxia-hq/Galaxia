@@ -111,7 +111,7 @@ class _Page:
 
     def _open(self) -> Any:
         if self.s is None:
-            from application_layer.testing.system import System
+            from galaxia.testing.system import System
             self.s = System(self.port, self.url, timeout=300)
         return self.s
 
@@ -169,7 +169,7 @@ def sample(home: dict, n: Optional[int]) -> List[Tuple[str, str, bool]]:
 
 def side(snapshot: str, out: str, platform: str, n: int, agents: Optional[int], rounds: int) -> str:
     """One server on a clone of its own (module doc): its reads written to <out>/<platform>-<n>.jsonl -> that path."""
-    from application_layer.testing import Platform
+    from galaxia.testing import Platform
     home = clone(snapshot, os.path.join(out, f"home-{platform}-{n}"))
     scratch = os.path.join(out, f"scratch-{platform}-{n}")
     os.makedirs(scratch, exist_ok=True)

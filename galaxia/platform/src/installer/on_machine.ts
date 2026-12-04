@@ -1,7 +1,8 @@
 // An app placed on another machine (DESIGN.md, step 23, 7; `apps.place`): its folder copied to its place there
 // (protocols/machines.ts's `appFolderOn`: <its Galaxia folder there>/apps/<app>), what was there before replaced once
 // the copy is whole, and Galaxia's SDK beside it (.galaxia/sdk: galaxia_app and galaxia_interface, the standard
-// library alone) -- the environment an app's backend there runs in, on that machine's Python 3. Each copy a job of that
+// library alone, galaxia_interface with its own copy of the contract as data, data/, which in a checkout is
+// galaxia/platform/protocols/) -- the environment an app's backend there runs in, on that machine's Python 3. Each copy a job of that
 // machine's supervisor's: a tar of it made here, its bytes counted, given to `head -c <n> | tar -x` there over the
 // supervisor's `stream`. (An app needing more than the SDK -- its own packages -- is not made an environment there yet.)
 import { spawn } from "node:child_process";
@@ -57,12 +58,14 @@ async function unpackThere(sup: SupervisorCalls, shell: string, dest: string, by
 }
 
 /** App `app` (its folder here: `folder`) placed on machine `machine`, whose Galaxia folder there is `there`, through
- * its supervisor `sup` (module doc); `sdk`, the folders of Galaxia's SDK here (galaxia_app, galaxia_interface) ->
+ * its supervisor `sup` (module doc); `sdk`, the folders of Galaxia's SDK here (galaxia_app, galaxia_interface);
+ * `protocols`, the contract as data, galaxia_interface's data/ there, where its folder here has none (sdkFolders) ->
  * {app, machine, folder}: where it is there. */
 export async function placeOn(o: {
   app: string;
   folder: string;
   sdk: string[];
+  protocols?: string | null;
   machine: string;
   there: string;
   sup: SupervisorCalls;
@@ -77,13 +80,30 @@ export async function placeOn(o: {
   );
   const sdk = await tarOf(o.sdk.flatMap((p) => ["-C", path.dirname(p), path.basename(p)]));
   await unpackThere(o.sup, 'mkdir -p "$1" && head -c "$2" | tar -x -C "$1"', `${dest}/${SDK_THERE}`, sdk);
+  if (o.protocols) {
+    const data = await tarOf(["-C", o.protocols, "."]);
+    await unpackThere(
+      o.sup,
+      'mkdir -p "$1" && head -c "$2" | tar -x -C "$1"',
+      `${dest}/${SDK_THERE}/galaxia_interface/data`,
+      data,
+    );
+  }
   return { app: o.app, machine: o.machine, folder: dest };
 }
 
-/** The folders of Galaxia's SDK in a checkout whose application_layer/sdk is `sdk`: galaxia_app, and the
- * galaxia_interface it reads (none: neither there). */
+/** The folders of Galaxia's SDK in a checkout whose galaxia/sdk is `sdk`: galaxia_app, and the galaxia_interface it
+ * reads, beside it (none: neither there). */
 export function sdkFolders(sdk: string | null): string[] {
   if (!sdk) return [];
-  const got = [path.join(sdk, "galaxia_app"), path.join(path.dirname(sdk), "interface", "galaxia_interface")];
+  const got = [path.join(sdk, "galaxia_app"), path.join(sdk, "galaxia_interface")];
   return got.filter((p) => fs.existsSync(p));
+}
+
+/** The contract as data galaxia_interface reads, in a checkout whose galaxia/sdk is `sdk`, where it has no copy of its
+ * own: galaxia/platform/protocols (null: it has one, or neither is there). */
+export function sdkProtocols(sdk: string | null): string | null {
+  if (!sdk || fs.existsSync(path.join(sdk, "galaxia_interface", "data", "definition.json"))) return null;
+  const protocols = path.join(path.dirname(sdk), "platform", "protocols");
+  return fs.existsSync(path.join(protocols, "definition.json")) ? protocols : null;
 }

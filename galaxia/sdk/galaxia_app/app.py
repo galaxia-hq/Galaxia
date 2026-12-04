@@ -115,7 +115,7 @@ STATUS = {"invalid": 400, "refused": 403, "not_found": 404, "busy": 409}
 #: What the platform puts in a request's query itself, left out of what a GET route is given.
 HOST_QUERY = ("_here", "_panel", "gatherer", "instance")
 NAME_ENV = "GALAXIA_APP"          # the app's name, which the platform starts it with
-#: Seconds the app's clock is behind the computer's: a test harness's fixed clock (application_layer.testing.serve,
+#: Seconds the app's clock is behind the computer's: a test harness's fixed clock (galaxia.testing.serve,
 #: whose platform runs at its test home's time), which an app's process started by that platform keeps too.
 CLOCK_ENV = "GALAXIA_CLOCK_BEHIND"
 

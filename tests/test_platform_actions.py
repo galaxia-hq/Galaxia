@@ -17,8 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from galaxia.agents.model.agent import Answered  # noqa: E402
 from galaxia.agents.execution.runtime import actions  # noqa: E402
-from application_layer.testing.apps import until  # noqa: E402
-from application_layer.testing.home import HomeBase  # noqa: E402
+from galaxia.testing.apps import until  # noqa: E402
+from galaxia.testing.home import HomeBase  # noqa: E402
 from galaxia.core.home import db_path  # noqa: E402
 
 

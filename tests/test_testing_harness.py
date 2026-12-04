@@ -1,4 +1,4 @@
-"""The harness apps test themselves with in their own repositories (application_layer/testing/): a home of a test's own,
+"""The harness apps test themselves with in their own repositories (galaxia/testing/): a home of a test's own,
 a platform on it with the app folders given installed, and the browser tests' home served -- and, with it, the host
 itself with no app (DESIGN.md, "Apps: plan" C; Galaxia comes with none since E but its own, Settings): its own flows
 work with no app installed; and a file a process app answers its panel with, served by the platform from disk, ranges and all,
@@ -17,8 +17,8 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.testing import Platform, HomeBase, installed, until  # noqa: E402
-from application_layer.testing import e2e_path, home as homes  # noqa: E402
+from galaxia.testing import Platform, HomeBase, installed, until  # noqa: E402
+from galaxia.testing import e2e_path, home as homes  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
 NOTEPAD = os.path.join(APPS, "notepad")
@@ -188,7 +188,7 @@ def free_port() -> int:
 
 
 class ServeTest(unittest.TestCase):
-    """`python -m application_layer.testing.serve`: the browser tests' home, served with the app folders given and no
+    """`python -m galaxia.testing.serve`: the browser tests' home, served with the app folders given and no
     other, Galaxia's index read as none; and where Galaxia's Playwright helpers are."""
 
     def test_it_serves_the_home_with_the_apps_given_alone(self):
@@ -196,7 +196,7 @@ class ServeTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT", "GALAXIA_APPS_PATH",
                                                                 INDEX_ENV, "GALAXIA_HOME")}
         env["PYTHONPATH"] = ROOT
-        proc = subprocess.Popen([sys.executable, "-m", "application_layer.testing.serve", "--app", NOTEPAD, "--port",
+        proc = subprocess.Popen([sys.executable, "-m", "galaxia.testing.serve", "--app", NOTEPAD, "--port",
                                  str(port)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                 start_new_session=True)
         self.addCleanup(lambda: (proc.terminate(), proc.wait(30)))
@@ -223,7 +223,7 @@ class ServeTest(unittest.TestCase):
         env["PYTHONPATH"] = ROOT
         ready = os.path.join(tempfile.mkdtemp(prefix="serve-ready-"), "address")
         self.addCleanup(shutil.rmtree, os.path.dirname(ready), True)
-        proc = subprocess.Popen([sys.executable, "-m", "application_layer.testing.serve", "--port", "0",
+        proc = subprocess.Popen([sys.executable, "-m", "galaxia.testing.serve", "--port", "0",
                                  "--ready-file", ready, "--watch-stdin"], cwd=ROOT, env=env, stdin=subprocess.PIPE,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
         self.addCleanup(lambda: proc.poll() is None and (proc.terminate(), proc.wait(30)))
@@ -240,7 +240,7 @@ class ServeTest(unittest.TestCase):
         self.assertFalse(os.path.exists(home))
 
     def test_the_playwright_helpers_are_where_it_says(self):
-        got = subprocess.run([sys.executable, "-m", "application_layer.testing.e2e_path"], cwd=ROOT,
+        got = subprocess.run([sys.executable, "-m", "galaxia.testing.e2e_path"], cwd=ROOT,
                              env={**os.environ, "PYTHONPATH": ROOT}, capture_output=True, text=True, check=True)
         folder = got.stdout.strip()
         self.assertEqual(folder, e2e_path.E2E)

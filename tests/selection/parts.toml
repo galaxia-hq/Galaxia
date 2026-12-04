@@ -29,8 +29,9 @@ everything = [
   "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "build.mjs",
   "eslint.config.mjs", "frontend/lint/", "**/.prettierrc.json", "**/.prettierignore",
   "galaxia/__init__.py", "application_layer/__init__.py",
-  # the test harness and the runners: every test of every suite runs on them
-  "application_layer/testing/",
+  # the test harness and the runners: every test of every suite runs on them (application_layer/testing/: its old
+  # name's forwarder, to 15.13)
+  "galaxia/testing/", "application_layer/testing/",
   "tests/selection/", "tests/quarantine.toml",
 ]
 
@@ -106,9 +107,7 @@ paths = [
 ]
 
 [parts."contract.interface"]
-paths = [
-  "application_layer/interface/galaxia_interface/data/", "application_layer/interface/galaxia_interface/vectors/",
-]
+paths = ["galaxia/platform/protocols/"]
 
 # ---------------------------------------------------------------------------------------------------- the agent layer
 
@@ -326,23 +325,22 @@ paths = ["galaxia/platform/src/tool_gateway/"]
 
 [parts."platform.installer"]
 # (Galaxia's index of apps, which it reads, in the Python installer's folder until step 15.12b moves it)
-paths = ["galaxia/platform/src/installer/", "application_layer/installer/"]
+paths = ["galaxia/platform/src/installer/", "galaxia/platform/index.toml"]
 
 [parts."platform.machines"]
 # the machines as the platform sees them (step 23): reachability, machines.*, a machine's supervisor and its ports
 paths = ["galaxia/platform/src/machines/"]
 
 # ---------------------------------------------------------------------------------------------------- the Python SDK
-# application_layer/: what stays Python of the application layer -- the interface's readers, the SDK (the Python server
-# and its installer, deleted in step 15.12a, went with their tests). (application_layer/testing, the harness: the
-# shared base.)
+# galaxia/sdk/: what stays Python of the application layer -- the interface's readers, the SDK (the Python server and
+# its installer, deleted in step 15.12a, went with their tests). (galaxia/testing, the harness: the shared base.)
 
 [parts."py.interface"]
-paths = ["application_layer/interface/"]
+paths = ["galaxia/sdk/galaxia_interface/"]
 deps = ["contract.interface"]
 
 [parts."py.sdk"]
-paths = ["application_layer/sdk/"]
+paths = ["galaxia/sdk/"]
 deps = ["py.interface"]
 
 # ---------------------------------------------------------------------------------------------------- the front end
@@ -476,7 +474,7 @@ tests = ["py:test_selection", "py:test_layers", "ctx:test_layout", "py:test_agen
 
 [suites.python]
 # a Python test that imports one of these starts a platform (or talks to one): tagged @stack besides its imports
-harness = ["application_layer.testing"]
+harness = ["galaxia.testing"]
 
 # ---------------------------------------------------------------------------------------------------- checks
 # The front end's checks of the repository (CI's frontend job), each with the parts it checks. (Each package's own

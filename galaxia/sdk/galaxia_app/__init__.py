@@ -1,7 +1,8 @@
 """galaxia_app: what a Galaxia app is written with (the SDK). An app runs in its own process and talks to Galaxia only
 through this library, over its stdin and stdout; its panel through the panel kit. Both carry the calls the interface
-defines once -- galaxia_interface (application_layer/interface/): the definition as data, the wire protocol, the
-manifest's format, the capability rules, the formats -- which this library is built on and the server uses too.
+defines once -- galaxia_interface (beside this package; its data the platform's, galaxia/platform/protocols/): the
+definition as data, the wire protocol, the manifest's format, the capability rules, the formats -- which this library
+is built on and the platform reads too.
 
     app             the `galaxia` object (Galaxia, Here), its handlers, `connect`
     calls           the object's calls, typed: a class per part, generated from the definition (generate.py)
@@ -42,23 +43,22 @@ import sys as _sys
 
 
 def _interface_beside() -> None:
-    """In a checkout of Galaxia this package is application_layer/sdk/galaxia_app, and the interface it is written
-    against is application_layer/interface/galaxia_interface: that folder put first on sys.path, so
-    `galaxia_interface` is this checkout's copy, whatever else is installed -- as application_layer's __init__ does for
-    both, and as an app's process on Galaxia's Python needs, given this folder alone on its PYTHONPATH. Installed (a
-    wheel, an app's own environment) the two are packages side by side, and nothing is done."""
+    """In a checkout of Galaxia this package is galaxia/sdk/galaxia_app, and the interface it is written against is
+    galaxia/sdk/galaxia_interface, beside it: their folder, sdk/, put first on sys.path, so `galaxia_interface` is this
+    checkout's copy, whatever else is installed -- as galaxia's __init__ does for both, and as an app's process on
+    Galaxia's Python needs, given this folder alone on its PYTHONPATH. Installed (a wheel, an app's own environment)
+    the two are packages side by side in site-packages, and nothing is done."""
     sdk = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-    beside = _os.path.join(_os.path.dirname(sdk), "interface")
-    if not _os.path.isfile(_os.path.join(beside, "galaxia_interface", "__init__.py")):
+    if _os.path.basename(sdk) != "sdk" or not _os.path.isfile(_os.path.join(sdk, "galaxia_interface", "__init__.py")):
         return
     had = _sys.modules.get("galaxia_interface")
     where = _os.path.dirname(_os.path.abspath(getattr(had, "__file__", "") or ""))
-    if had is not None and where != _os.path.join(beside, "galaxia_interface"):
-        raise ImportError(f"galaxia_interface was imported from {where} before galaxia_app from {sdk}: put {beside} "
+    if had is not None and where != _os.path.join(sdk, "galaxia_interface"):
+        raise ImportError(f"galaxia_interface was imported from {where} before galaxia_app from {sdk}: put {sdk} "
                           f"first on PYTHONPATH, so that the interface is the one this galaxia_app is written against")
-    if beside in _sys.path:
-        _sys.path.remove(beside)
-    _sys.path.insert(0, beside)
+    if sdk in _sys.path:
+        _sys.path.remove(sdk)
+    _sys.path.insert(0, sdk)
 
 
 _interface_beside()

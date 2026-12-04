@@ -23,10 +23,10 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.testing.home import build  # noqa: E402
+from galaxia.testing.home import build  # noqa: E402
 from galaxia.core import home as homes  # noqa: E402
 from galaxia.core.clients import supervisor as sv  # noqa: E402
-from application_layer.testing.system import System  # noqa: E402
+from galaxia.testing.system import System  # noqa: E402
 import page_calls  # noqa: E402
 
 

@@ -1,4 +1,4 @@
-// The interface's data the protocol's readers read -- application_layer/interface/galaxia_interface/data/'s
+// The interface's data the protocol's readers read -- galaxia/platform/protocols/'s
 // manifest.schema.json (app.toml's format: what manifest.ts's tables are made of, and schedules.ts's keys),
 // capabilities.json (what an app may ask, in the user's words) and contributions.json (Galaxia's contribution points),
 // read here as they are (no Python run) -- into src/interface.gen.ts, as kit's scripts/gen-kit.mjs writes the
@@ -12,7 +12,7 @@ import path from "node:path";
 import * as prettier from "prettier";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
-const DATA = path.join(ROOT, "application_layer/interface/galaxia_interface/data");
+const DATA = path.join(ROOT, "galaxia/platform/protocols");
 export const OUT = path.resolve(import.meta.dirname, "../src/interface.gen.ts");
 
 /** Each file of the interface's data written, by the name it is exported as, with what it is. */
@@ -36,7 +36,7 @@ export async function generated() {
     const data = JSON.parse(fs.readFileSync(path.join(DATA, file), "utf8"));
     return `/** data/${file}: ${what}. */\nexport const ${name} = ${JSON.stringify(data)} as const;\n`;
   });
-  const body = `// The interface's data (application_layer/interface/galaxia_interface/data/) the protocol's readers read: the manifest's
+  const body = `// The interface's data (galaxia/platform/protocols/) the protocol's readers read: the manifest's
 // (manifest.ts), its schedules' (schedules.ts) and the contribution points' (contributions.ts) -- generated from it by
 // frontend/packages/protocol/scripts/gen-interface.mjs: \`pnpm gen:interface\` writes it again, and \`pnpm
 // check:interface\` fails when it is stale (as interface.test.ts does). Not edited by hand.

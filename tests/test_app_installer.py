@@ -35,7 +35,7 @@ import unittest.mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.testing import HomeBase, Platform, write_app  # noqa: E402
+from galaxia.testing import HomeBase, Platform, write_app  # noqa: E402
 from galaxia_interface.manifest import load  # noqa: E402
 
 CLONES_ENV = "GALAXIA_FIRST_RUN_CLONES"
@@ -45,7 +45,7 @@ INDEX_ENV = "GALAXIA_APPS_INDEX"        # Galaxia's index of apps read from this
 PATH_ENV = "GALAXIA_APPS_PATH"          # folders apps are found in, besides the home's own
 SHIPPED = os.path.join(ROOT, "apps")    # the apps Galaxia ships, in a checkout
 #: Galaxia's own index of apps (what a home's first run installs, the Apps page lists)
-INDEX = os.path.join(ROOT, "application_layer", "installer", "index.toml")
+INDEX = os.path.join(ROOT, "galaxia", "platform", "index.toml")
 
 #: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay,
 #: Notifications' corner, Groups' overlay, the Launcher's new tab, the Sidebar's side): the page's, not in the app
@@ -398,7 +398,7 @@ class CommandTest(InstallerBase):
 
 @unittest.skipUnless(os.environ.get(CLONES_ENV), f"{CLONES_ENV}: a folder of clones of the apps' repositories")
 class FirstRunOfTheSevenTest(InstallerBase):
-    """The apps of Galaxia's index (application_layer/installer/index.toml), installed by a new home's first run from
+    """The apps of Galaxia's index (galaxia/platform/index.toml), installed by a new home's first run from
     clones of their repositories (GALAXIA_FIRST_RUN_CLONES: galaxia-<app> each) -- the index's own entries, their
     sources those clones -- and each backend started."""
 

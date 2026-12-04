@@ -12,7 +12,7 @@ What every app's panel is built with, served by Galaxia to each panel on its own
 | `src/testing.ts`                      | `FakeGalaxia`, below (`@galaxia/kit/testing`)                                                                                                                                                                                                                              |
 | `src/snapshot.ts`                     | a first party panel in a snapshot (`@galaxia/kit/snapshot`'s `snapshotConnect`): no server, so the panel's snapshot build connects to a `FakeGalaxia` fed the snapshot's home, what it asks of the page asked of the snapshot's page (its `SnapshotHost`) -- the Sidebar's |
 
-`node build.mjs` builds what is served into `application_layer/server/panel_kit/` (the page's build runs it). The page's
+`node build.mjs` builds what is served into `galaxia/platform/panel_kit/` (the page's build runs it). The page's
 own client (the compositor's `core/galaxia/galaxia.ts`) is built from the same tables and connection as `galaxia.js`.
 
 ## FakeGalaxia: a panel's unit tests
@@ -39,7 +39,7 @@ fake.refused; // [{call, kind, message}]: what the platform would have refused
 ```
 
 **Each call is checked as the platform checks it**: the protocol's capability check (`@galaxia/protocol`'s
-`check`), which the interface's test vectors (`application_layer/interface/galaxia_interface/vectors/capabilities.json`)
+`check`), which the interface's test vectors (`galaxia/platform/protocols/vectors/capabilities.json`)
 pin as they pin the server's -- the manifest's capabilities, the agents attached, the call's arguments and types, the
 system tier refused to an app not first party. A refused call rejects with a `GalaxiaError` of its kind (`refused`,
 `invalid`, `not_found`), as it would in a panel. Its options:

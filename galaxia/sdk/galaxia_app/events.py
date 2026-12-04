@@ -1,4 +1,4 @@
-"""Moved to galaxia_interface.events (application_layer/interface/), the contract the server and this
+"""Moved to galaxia_interface.events (galaxia/sdk/), the contract the platform and this
 library share. Re-exported here, the same module (`galaxia_app.events is galaxia_interface.events`), so
 that `galaxia_app.events`, as apps written before the move import it, keeps working."""
 

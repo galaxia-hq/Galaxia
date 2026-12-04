@@ -88,7 +88,7 @@ class PanelKitTest(unittest.TestCase):
     (/_galaxia/galaxia.js) -- each as its build makes it, where the platform serves it from (build.mjs's `places`:
     the panel kit's build)."""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    KIT = os.path.join(ROOT, "application_layer", "server", "panel_kit")
+    KIT = os.path.join(ROOT, "galaxia", "platform", "panel_kit")
 
     def test_el_sets_what_it_is_given_and_leaves_out_what_is_not(self):
         if not shutil.which("node"):

@@ -23,7 +23,7 @@ from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents.knowledge.history import parts as view_parts
 from galaxia.agents.knowledge.history import events  # noqa: E402
 from galaxia.agents.knowledge.agents import records as view_records  # noqa: E402
-from application_layer.testing import HomeBase  # noqa: E402
+from galaxia.testing import HomeBase  # noqa: E402
 
 
 def _channel_rows(conn, channel, upto=None):

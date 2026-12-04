@@ -24,7 +24,7 @@ ROOT = os.path.dirname(TESTS)
 sys.path.insert(0, ROOT)
 
 from joined import joined  # noqa: E402
-from application_layer.testing.home import add_group, build  # noqa: E402
+from galaxia.testing.home import add_group, build  # noqa: E402
 from galaxia.agents.context import service  # noqa: E402
 from galaxia.agents.protocols import context_client  # noqa: E402
 from galaxia.core import home as homes  # noqa: E402

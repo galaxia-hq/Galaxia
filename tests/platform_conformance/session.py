@@ -104,13 +104,13 @@ class Session:
             os.environ["GALAXIA_TEST_SERVER"] = shlex.join(command)
         else:
             os.environ.pop("GALAXIA_TEST_SERVER", None)
-        from application_layer.testing import home as homes
+        from galaxia.testing import home as homes
         from galaxia.agents.context.store import paths
         from galaxia.agents.service import where
         self._paths = paths.TRACE_DIR, paths.HOME, where.home()      # put back as it closes, as HomeBase does
         with contextlib.redirect_stderr(io.StringIO()):
             homes.build(self.home, "g", homes.TEST_ACTORS, cwd=self.work)
-        from application_layer.testing import Platform
+        from galaxia.testing import Platform
         self.d = Platform(apps=list(apps), live_updates=live_updates, home=self.home)
         self.norm = Norm({self.home: "<home>", self.work: "<work>", self.tmp: "<tmp>", ROOT: "<repo>",
                           os.path.realpath(self.tmp): "<tmp>", os.path.realpath(ROOT): "<repo>",
@@ -155,7 +155,7 @@ class Session:
     # -- the sockets
 
     def system(self, origin: Optional[str] = None):
-        from application_layer.testing.system import System
+        from galaxia.testing.system import System
         page = System(self.d.port, origin or self.d.url, timeout=30)
         self._closers.append(page.close)
         return page
@@ -170,7 +170,7 @@ class Session:
 
     @contextlib.contextmanager
     def _page(self):
-        from application_layer.testing.system import System
+        from galaxia.testing.system import System
         page = System(self.d.port, self.d.url, timeout=30)
         try:
             yield page
@@ -192,7 +192,7 @@ class Session:
         return out
 
     def panel(self, app: str, inst: Any, origin: Optional[str] = None):
-        from application_layer.testing import Panel
+        from galaxia.testing import Panel
         p = Panel(self.d, app, inst, origin=origin, timeout=30)
         self._closers.append(p.close)
         return p

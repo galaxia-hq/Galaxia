@@ -28,8 +28,7 @@ W = os.path.dirname(os.path.dirname(HERE))
 def serve(checkout: str, port: int, path: str) -> subprocess.Popen:
     """`checkout`'s platform on the browser tests' home at `port`, `path` first on its PATH, until stopped."""
     env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_PLATFORM", "GALAXIA_AGENT")}
-    env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "application_layer/interface"),
-                                         os.path.join(checkout, "application_layer/sdk")])
+    env["PYTHONPATH"] = os.pathsep.join([checkout, os.path.join(checkout, "galaxia/sdk")])
     env["PATH"] = os.pathsep.join([path, env.get("PATH", "")])
     env["GALAXIA_APPS_INDEX"] = ""
     proc = subprocess.Popen([sys.executable, os.path.join(checkout, "tests/web_home.py"), "--serve", str(port)],

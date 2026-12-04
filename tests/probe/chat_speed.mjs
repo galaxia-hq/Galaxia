@@ -78,7 +78,7 @@ await context.addInitScript(() => {
 });
 const page = await context.newPage();
 
-/** The Sidebar's frame: the list of actors, since it is an app (application_layer/testing/e2e/sidebar.ts's SIDEBAR). */
+/** The Sidebar's frame: the list of actors, since it is an app (galaxia/testing/e2e/sidebar.ts's SIDEBAR). */
 const SIDEBAR = "#slot-side > .app-pane[data-app=sidebar] > iframe";
 /** Where the list is: the Sidebar's frame, else the page (a checkout before the list was an app). */
 const list = async () => {

@@ -21,7 +21,7 @@ python -m venv .venv
 ```
 
 That installs `galaxia_app` (what the app is written with, and `galaxia_interface`, the contract it is built on) and
-`application_layer.testing` (this harness).
+`galaxia.testing` (this harness).
 
 ## 2. Python tests
 
@@ -66,7 +66,7 @@ Three levels, from the fastest:
 
   ```python
   import os
-  from application_layer.testing import Platform, HomeBase, Panel
+  from galaxia.testing import Platform, HomeBase, Panel
 
   class NotepadTest(HomeBase):
       def setUp(self):
@@ -115,7 +115,7 @@ Three levels, from the fastest:
   test's, so what a test sets in `os.environ` before it starts (an app's fake outside service, its clock:
   `GALAXIA_CLOCK_BEHIND`) reaches the app's process; what it said on its output is shown once it stops (`d.log`).
 
-  `application_layer.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
+  `galaxia.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
   panel makes, as the panel -- `p.call("docs.open", {...})`, then `p.item(stream, "init")`; `p.call("ui.on_message")`
   a stream of what its backend tells its panels; `p.handle(name, fn)` answers the platform's calls of a handler,
   `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers` are what its requests carry; and
@@ -154,7 +154,7 @@ homes they make with `serve --home H --as-is` (not built, on the computer's cloc
 
 What no route answers -- an agent's pane (a message sent, a question answered, a terminal), the home arranged, an app
 started with its agent -- a test asks the system tier, on the page's own connection (`d.system()`: system.py's
-`System`; `python -m application_layer.testing.system --port N <call> [JSON]` from another language).
+`System`; `python -m galaxia.testing.system --port N <call> [JSON]` from another language).
 
 What no route of the page's, an app's or an agent's gives, the server answers on its control routes -- only when
 started with `--test-control` (never otherwise: a platform of anyone's answers each "not found"), and only to this
@@ -178,7 +178,7 @@ The rest a test reads from the home, whose layout is the server's contract too: 
 
 An app's panel -- its `panel/index.html`'s scripts, sharing one scope, and its ES modules, each import checked against
 what the module it names exports, the panel kit's among them, as this Galaxia serves them -- linted with ESLint's
-recommended rules: `python -m application_layer.testing.lint_panels` in the app's folder (`--app FOLDER` for another).
+recommended rules: `python -m galaxia.testing.lint_panels` in the app's folder (`--app FOLDER` for another).
 It runs Node on `lint_panels.mjs`, which loads ESLint from the app's own `node_modules`: `eslint`, `@eslint/js` and
 `globals` as dev dependencies, at the versions Galaxia's frontend has.
 
@@ -192,15 +192,15 @@ repository, `--modules FOLDER` lints its modules themselves, each an ES module o
 Galaxia serves its test home for Playwright, with the app installed (the server a process of its own, as above):
 
 ```sh
-python -m application_layer.testing.serve --app . --port 47931
+python -m galaxia.testing.serve --app . --port 47931
 ```
 
 The home: group `demo`, a Claude Code actor the list shows as "Parser fixes" and a Codex actor shown by its last
 request, stored at a fixed time, and the platform's clock an hour after (`AT`, `NOW`) -- its apps' processes' too
 (`GALAXIA_CLOCK_BEHIND`, galaxia_app's `held_clock`) -- so every run draws the same page.
 
-Galaxia's Playwright helpers come with it (`application_layer/testing/e2e/`). `python -m
-application_layer.testing.e2e_path --link e2e/galaxia` makes `e2e/galaxia` a link to them, whichever Galaxia is
+Galaxia's Playwright helpers come with it (`galaxia/testing/e2e/`). `python -m
+galaxia.testing.e2e_path --link e2e/galaxia` makes `e2e/galaxia` a link to them, whichever Galaxia is
 installed; they load Playwright from the app's own `node_modules`. The steps:
 
 1. `package.json`: `@playwright/test` as a dev dependency, at the version Galaxia's `frontend/compositor/package.json` has. Then
@@ -209,12 +209,12 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 
    ```ts
    const PYTHON = process.env.GALAXIA_PYTHON || "python3";
-   execFileSync(PYTHON, ["-m", "application_layer.testing.e2e_path", "--link", "e2e/galaxia"]);
+   execFileSync(PYTHON, ["-m", "galaxia.testing.e2e_path", "--link", "e2e/galaxia"]);
    export default defineConfig({
      testDir: "e2e",
      workers: 1,
      projects: [/* chromium, firefox, webkit */],
-     webServer: { command: `${PYTHON} -m application_layer.testing.serve --app . --port ${PORT}`,
+     webServer: { command: `${PYTHON} -m galaxia.testing.serve --app . --port ${PORT}`,
                   url: `http://127.0.0.1:${PORT}/api/home` },
      use: { baseURL: `http://127.0.0.1:${PORT}` },
    });

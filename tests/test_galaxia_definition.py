@@ -1,4 +1,4 @@
-"""The `galaxia` object's definition (application_layer/interface/galaxia_interface/definition.py): well formed, its
+"""The `galaxia` object's definition (galaxia/sdk/galaxia_interface/definition.py): well formed, its
 schema JSON, every capability it names one the manifest knows -- and the typed module generated from it (calls.py, by
 `python -m galaxia_app.generate`) what it makes now, as `pnpm check:kit` holds the panel kit to it."""
 
@@ -8,7 +8,7 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "application_layer", "sdk"))   # this checkout's library, not another's
+sys.path.insert(0, os.path.join(ROOT, "galaxia", "sdk"))   # this checkout's library, not another's
 sys.path.insert(0, ROOT)
 
 from galaxia_app import calls, generate  # noqa: E402

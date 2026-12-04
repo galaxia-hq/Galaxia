@@ -1,4 +1,4 @@
-// The platform's front end (application_layer/server/DESIGN.md). Its build goes to application_layer/server/static/, which the server serves
+// The platform's front end (application_layer/server/DESIGN.md). Its build goes to galaxia/platform/static/, which the server serves
 // and the Python package ships -- with what the platform serves beside the page (besideThePage, and public/: the icons
 // and the PWA manifest); `vite` alone serves it in development, the platform's own routes passed through to the
 // platform at GALAXIA_PLATFORM_URL (default: the one ag runs, http://127.0.0.1:4200).
@@ -84,7 +84,7 @@ const chromeInHtml: Plugin = {
 
 export default defineConfig({
   plugins: [react(), vendorInDev, besideThePage, katexWoff2, chromeInHtml],
-  build: { outDir: "../../application_layer/server/static", emptyOutDir: true },
+  build: { outDir: "../../galaxia/platform/static", emptyOutDir: true },
   server: {
     host: "127.0.0.1", // as the platform's own address
     proxy: Object.fromEntries(

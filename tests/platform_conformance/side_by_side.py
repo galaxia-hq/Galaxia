@@ -113,7 +113,7 @@ def _mcp(d: Any, actor: str) -> Any:
 
 def _panel_calls(d: Any, inst: Any) -> Any:
     """A panel of the instance's app, its calls on opening: instances.list, settings.get, data.folder."""
-    from application_layer.testing import Panel
+    from galaxia.testing import Panel
     p = Panel(d, inst.app, inst, timeout=60)
     try:
         return {call: p.call(call, {}) for call in ("instances.list", "settings.get", "data.folder")}
@@ -237,7 +237,7 @@ def busy(d: Any, agents: List[Tuple[str, str, bool]], seconds: float, clients: i
 def side(snapshot: str, out: str, platform: str, n: int, agents_n: Optional[int], passes: int, busy_s: float,
          clients: int) -> Tuple[str, str]:
     """One server on a clone of its own (module doc) -> (its reads' .jsonl, its process's .json)."""
-    from application_layer.testing import Platform
+    from galaxia.testing import Platform
     home = clone(snapshot, os.path.join(out, f"home-{platform}-{n}"))
     scratch = os.path.join(out, f"scratch-{platform}-{n}")
     os.makedirs(scratch, exist_ok=True)

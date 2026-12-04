@@ -1,52 +1,45 @@
-"""The application layer: the platform apps run on, and what they are written with (DESIGN.md, "The application layer").
+"""The application layer's old name, kept a release as a forwarder (DESIGN.md, "Step 15", 15.12b): it goes in 15.13.
 
-    interface     galaxia_interface, the contract between Galaxia and its apps: the definition of the `galaxia`
-                  object as data (both tiers), the wire protocol, the manifest's format, the capability rules, the
-                  formats, and the test vectors any implementation passes (its own package and pyproject:
-                  `import galaxia_interface`; interface/README.md, its specification)
-    sdk           galaxia_app, what a Python app is written with: the `galaxia` object over the app's stdin and stdout,
-                  FakeGalaxia, the conformance check (its own package and pyproject: `import galaxia_app`)
-    testing       what an app's own repository tests itself with against an installed Galaxia (testing/README.md)
+What was here moved into galaxia/ in step 15.12b (DESIGN.md, "Step 15", section 4):
 
-The platform itself is the TypeScript one (galaxia/platform/; DESIGN.md, "Step 15"): the Python server that was here
-(server/) and its installer (installer/) are gone since step 15.12a. Until step 15.12b moves them under
-galaxia/platform/, two of their folders stay as places, holding no code: server/static/ and server/panel_kit/, where
-`node build.mjs` puts the page and the panel kit (not in git), and installer/, which holds Galaxia's index of apps
-(index.toml) and, in a wheel, its copy of the apps Galaxia ships (setup.py's).
+    application_layer/interface/     the contract as data -> galaxia/platform/protocols/; its Python, galaxia_interface,
+                                     -> galaxia/sdk/galaxia_interface/
+    application_layer/sdk/           galaxia_app -> galaxia/sdk/galaxia_app/ (galaxia/sdk/pyproject.toml: the SDK,
+                                     installable alone, galaxia_interface with it)
+    application_layer/testing/       the test harness -> galaxia.testing (application_layer.testing forwards to it:
+                                     testing/__init__.py)
+    application_layer/installer/index.toml, server/static/, server/panel_kit/, a wheel's installer/apps/
+                                     -> galaxia/platform/{index.toml,static,panel_kit,apps}
 
-Galaxia comes with no app but its first party ones (apps/ at the repository's root): each other is a repository of its
-own, listed by index.toml and installed from git by a home's first run (the platform's installer/first_run.ts).
-
-`import galaxia_interface` and `import galaxia_app` find this checkout's copies, wherever this package was imported
-from: run from a checkout (the main clone, a worktree on PYTHONPATH, an editable install of it), their folders
-application_layer/interface/ and application_layer/sdk/ are put first on sys.path here, before anything imports
-either -- so an editable install of another checkout, which maps them to its own copies, is never asked. A wheel has
-no such folders: both are installed beside this package (pyproject.toml's package-dir), from the same build.
-"""
+`import galaxia_app` and `import galaxia_interface` are as they were: their own packages, now in galaxia/sdk/, put
+first on sys.path by `import galaxia` (galaxia/__init__.py), which this does. As before, it refuses to be imported after
+either of them was imported from elsewhere: put the checkout's galaxia/sdk first on PYTHONPATH, or import this (or
+galaxia) first."""
 
 import os as _os
 import sys as _sys
 
-_HERE = _os.path.dirname(_os.path.abspath(__file__))
-#: The folder galaxia_app (the SDK) is in, in a checkout.
-LIBRARY_ROOT = _os.path.join(_HERE, "sdk")
-#: The folder galaxia_interface is in, in a checkout.
-INTERFACE_ROOT = _os.path.join(_HERE, "interface")
+import galaxia as _galaxia
+
+#: The folder galaxia_app (the SDK) is in, in a checkout: galaxia/sdk.
+LIBRARY_ROOT = _galaxia.SDK_ROOT
+#: The folder galaxia_interface is in, in a checkout: the same, galaxia/sdk (its data in galaxia/platform/protocols).
+INTERFACE_ROOT = _galaxia.SDK_ROOT
 
 
 def _first(root: str, package: str) -> None:
-    """`package`, found in `root`, put first on sys.path; ImportError if another copy of it was imported already."""
+    """`package` found in `root` (a checkout's), or ImportError if another copy of it was imported already."""
     if not _os.path.isfile(_os.path.join(root, package, "__init__.py")):
         return                                         # installed from a wheel: the package is its own there
-    if root in _sys.path:
-        _sys.path.remove(root)
-    _sys.path.insert(0, root)
     had = _sys.modules.get(package)
     where = _os.path.dirname(_os.path.abspath(getattr(had, "__file__", "") or ""))
     if had is not None and where != _os.path.join(root, package):
-        raise ImportError(f"{package} was imported from {where} before application_layer from {_HERE}: import "
-                          f"application_layer first, or put {root} first on PYTHONPATH, so that this checkout's "
-                          f"{package} is the one used")
+        raise ImportError(f"{package} was imported from {where} before application_layer from "
+                          f"{_os.path.dirname(_os.path.abspath(__file__))}: import galaxia (or application_layer) "
+                          f"first, or put {root} first on PYTHONPATH, so that this checkout's {package} is the one used")
+    if root in _sys.path:
+        _sys.path.remove(root)
+    _sys.path.insert(0, root)
 
 
 _first(INTERFACE_ROOT, "galaxia_interface")

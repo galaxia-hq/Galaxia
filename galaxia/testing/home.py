@@ -150,7 +150,7 @@ def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
 
 #: The actors' pictures, as the page's build puts them beside the page (build.mjs's `places`: static/avatars/), each
 #: "<kind>/<name>.svg" naming its hue at its root; the roles' kind left out (the platform's agents/avatars.ts).
-AVATARS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server", "static", "avatars")
+AVATARS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "platform", "static", "avatars")
 _AVATAR_ROLES = "roles"
 _AVATAR_STYLES = 4
 _AVATAR_SCHEMA = """CREATE TABLE IF NOT EXISTS avatars (

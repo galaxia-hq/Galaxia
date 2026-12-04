@@ -31,7 +31,7 @@ FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
 FILE = "app.toml"
 TABLE = "context_source"
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
-_BUILT = os.path.join(_ROOT, "application_layer", "installer", "apps")
+_BUILT = os.path.join(_ROOT, "galaxia", "platform", "apps")
 SHIPPED = os.path.join(_ROOT, "apps") if os.path.isdir(os.path.join(_ROOT, "apps")) else _BUILT
 
 

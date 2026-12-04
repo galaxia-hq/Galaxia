@@ -1,5 +1,5 @@
 // What the panel kit and the protocol's core take from the `galaxia` object's definition -- the interface's data,
-// application_layer/interface/galaxia_interface/data/definition.json, read here as it is (no Python run) -- so the
+// galaxia/platform/protocols/definition.json, read here as it is (no Python run) -- so the
 // panel's object has the backend's calls, with the same names, and the page answers each:
 //
 //   frontend/packages/protocol/src/definition.gen.ts   the calls a panel makes and the handlers it registers, and the
@@ -28,7 +28,7 @@ const DTS = path.join(KIT, "galaxia.d.ts");
 const SYSTEM_DTS = path.join(KIT, "galaxia-system.d.ts");
 const DEFINITION = path.join(ROOT, "frontend/packages/protocol/src/definition.gen.ts");
 /** The interface's definition, as data: its format is definition.schema.json beside it. */
-export const SOURCE = path.join(ROOT, "application_layer/interface/galaxia_interface/data/definition.json");
+export const SOURCE = path.join(ROOT, "galaxia/platform/protocols/definition.json");
 
 /** How a panel registers each of its handlers (the definition's handlers whose `where` is "panel"): the part and name
  * it is registered by, and the parameter it is registered for (a tool's name, an intent's kind), if any. A panel handler
@@ -181,7 +181,7 @@ async function declarations(def, side) {
     (parts[h.as.split(".")[0]] ||= []).push(registration(name, h, def.handlers[name]));
   for (const [part, members] of Object.entries(OWN_PART)) (parts[part] ||= []).push(...members);
   const head = `// The panel's \`galaxia\` object (frontend/packages/kit/src/galaxia.js, served to every panel at /_galaxia/galaxia.js),
-// generated from the interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// generated from the interface's definition (galaxia/platform/protocols/definition.json) by
 // frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is
 // stale. Not edited by hand.
 //
@@ -375,7 +375,7 @@ async function definitionList(side, system) {
   const whole = JSON.parse(fs.readFileSync(SOURCE, "utf8"));
   const body = `// The definition's calls a panel makes, the handlers it registers and the system tier's calls, as the panel kit binds
 // them (frontend/packages/kit/src/galaxia.js) and the page answers them (the compositor's features/apps/calls.ts),
-// generated from the interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// generated from the interface's definition (galaxia/platform/protocols/definition.json) by
 // frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";

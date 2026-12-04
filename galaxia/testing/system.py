@@ -12,7 +12,7 @@ terminal, transcript, history, ...), the home arranged (groups.*, agents.rename,
         s.item(stream)                         # a stream's next item (Panel's)
     call(port, name, args)                     # one call, on a connection of its own
 
-    python -m application_layer.testing.system --port N <call> [JSON args]
+    python -m galaxia.testing.system --port N <call> [JSON args]
                                                its value printed as JSON; exit 1, its error said (the desktop
                                                app's tests: an app started with its agent)"""
 
@@ -70,7 +70,7 @@ def call(port: int, name: str, args: Optional[dict] = None, timeout: float = 30.
 
 
 def main(argv: Optional[list] = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m application_layer.testing.system", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="python -m galaxia.testing.system", description=__doc__.split("\n\n")[0])
     ap.add_argument("--port", type=int, required=True, help="the platform's port (on 127.0.0.1)")
     ap.add_argument("call", help="the system tier's call, e.g. apps.start")
     ap.add_argument("args", nargs="?", default="{}", help="its arguments, as JSON")

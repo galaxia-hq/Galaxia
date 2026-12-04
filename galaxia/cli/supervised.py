@@ -42,7 +42,7 @@ FOREGROUND = ("--out", "--routes", "--ready-file", "--watch-stdin", "--test-cont
 STOPS_WITH_PLATFORM = "GALAXIA_DAEMON_STOPS_WITH_PLATFORM"     # a test's: everything ends with its platform
 WEB = "web"
 #: The platform (DESIGN.md, "Step 15"): its bundle (galaxia/platform's build: build.mjs), run on Node -- the web
-#: service's `command` (`ts_command`), and the harness's server under test (application_layer/testing).
+#: service's `command` (`ts_command`), and the harness's server under test (galaxia/testing).
 TS_PLATFORM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "platform", "dist",
                            "platform.mjs")
 #: The oldest Node the TypeScript platform runs on: node:sqlite with no flag (DESIGN.md, "Step 15", choice 11).
@@ -193,7 +193,7 @@ def _declared_named(home: str, name: str) -> Any:
     return next(s for s in declared(home) if s.name == name)
 
 
-# -- what a test's harness starts as `galaxia start` would (application_layer/testing/serve.py)
+# -- what a test's harness starts as `galaxia start` would (galaxia/testing/serve.py)
 
 
 def agents_spec(home: str, env: Dict[str, str], cwd: str, live_updates: bool = True) -> dict:

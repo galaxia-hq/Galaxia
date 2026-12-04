@@ -1,9 +1,9 @@
 # @galaxia/app: an app's backend in TypeScript
 
 What an app's backend written in TypeScript (or JavaScript) is made with, as `galaxia_app` is a Python one's
-(`application_layer/sdk/README.md`, the guide this one follows: the manifest, the panel, capabilities, the system tier
+(`galaxia/sdk/README.md`, the guide this one follows: the manifest, the panel, capabilities, the system tier
 and versions are the same for both, and said there). The backend is a plain Node program that talks to Galaxia over its
-stdin and stdout, the protocol the interface specifies (`application_layer/interface/README.md`), on the protocol's core
+stdin and stdout, the protocol the interface specifies (`galaxia/platform/protocols/README.md`), on the protocol's core
 the panel kit and the page share (`@galaxia/protocol`).
 
 The example is Memo, Galaxia's test app for it (`tests/apps/memo/`): Notepad's backend, ported. Copy its layout to
@@ -196,7 +196,7 @@ the function runs. Answers that are not JSON:
   `folder` or `manifest` (`manifestOf(data)`), `data`, `home`, `docs`, `calls`.
 
 - **Conformance:** `python -m galaxia_app.conformance --app . -- node dist/backend.mjs`.
-- **Against a real platform, and in a browser:** as any app (the Python guide's "Testing"): `application_layer.testing`
+- **Against a real platform, and in a browser:** as any app (the Python guide's "Testing"): `galaxia.testing`
   runs its manifest's command. Galaxia's own: `tests/test_app_node.py` and `frontend/compositor/e2e/app-node.spec.ts`.
 
 ## Building, installing, running

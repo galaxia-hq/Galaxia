@@ -23,8 +23,8 @@ QUARANTINE_FILE = os.path.join(ROOT, "tests", "quarantine.toml")
 
 #: Python packages a test or module imports by a top-level name of their own (their folder put on sys.path).
 PY_ALIASES = {
-    "galaxia_app": "application_layer/sdk/galaxia_app",
-    "galaxia_interface": "application_layer/interface/galaxia_interface",
+    "galaxia_app": "galaxia/sdk/galaxia_app",
+    "galaxia_interface": "galaxia/sdk/galaxia_interface",
     "file_activity": "apps/file_activity/file_activity",
     "executor": "apps/executor/executor",
 }

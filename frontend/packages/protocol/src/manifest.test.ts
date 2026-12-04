@@ -1,4 +1,4 @@
-// The interface's vectors of the manifest (application_layer/interface/galaxia_interface/vectors/manifest.json, the bar
+// The interface's vectors of the manifest (galaxia/platform/protocols/vectors/manifest.json, the bar
 // any implementation passes), run against the protocol's reader: each app.toml accepted as what it says, its defaults
 // applied -- the JSON the host answers, keys in order -- or refused at its key, as the Python reads it. And a manifest
 // loaded from its folder (@galaxia/protocol/node), its files read there, and the manifest's helpers.
@@ -31,10 +31,7 @@ import {
   type Manifest,
 } from "./index.ts";
 
-const VECTORS = path.resolve(
-  import.meta.dirname,
-  "../../../../application_layer/interface/galaxia_interface/vectors/manifest.json",
-);
+const VECTORS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols/vectors/manifest.json");
 interface Case {
   about: string;
   toml: string[];

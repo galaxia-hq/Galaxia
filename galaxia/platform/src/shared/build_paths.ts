@@ -1,9 +1,10 @@
-// Where what the platform serves is built (build.mjs's `places`): the page's build (static/: the page, its assets,
-// the vendored scripts, the avatars, the icons, the web app manifest) and the panel kit's (panel_kit/), beside the
-// Python server until step 15.12 moves them under galaxia/platform/; the apps Galaxia ships (apps/, the installer's
-// SHIPPED), Galaxia's index of apps to install, and the Python SDK's folder in a checkout (galaxia_app's: what a
-// Python the platform runs finds this Galaxia's by). Found from this module's own place: the repository's root is the
-// folder above it holding application_layer/server (the bundle in galaxia/platform/dist/, a module of src/ under test).
+// Where what the platform serves is built (build.mjs's `places`), beside the platform in galaxia/platform/: the page's
+// build (static/: the page, its assets, the vendored scripts, the avatars, the icons, the web app manifest) and the panel
+// kit's (panel_kit/); the apps Galaxia ships (apps/ at the repository's root, the installer's SHIPPED -- a wheel's copy
+// of it in galaxia/platform/apps/), Galaxia's index of apps to install (galaxia/platform/index.toml), and the Python
+// SDK's folder in a checkout (galaxia/sdk: galaxia_app's and galaxia_interface's, what a Python the platform runs finds
+// this Galaxia's by). Found from this module's own place: the repository's root is the folder above it holding
+// galaxia/platform (the bundle in galaxia/platform/dist/, a module of src/ under test) -- in a wheel, site-packages.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -23,11 +24,11 @@ export interface Built {
   sdk?: string | null;
 }
 
-/** The repository's root: the nearest folder above `from` that holds application_layer/server. */
+/** The repository's root: the nearest folder above `from` that holds galaxia/platform. */
 export function rootFrom(from: string): string {
   let at = path.resolve(from);
   for (;;) {
-    if (fs.existsSync(path.join(at, "application_layer", "server"))) return at;
+    if (fs.existsSync(path.join(at, "galaxia", "platform"))) return at;
     const up = path.dirname(at);
     if (up === at) return path.resolve(from, "..", "..", "..");
     at = up;
@@ -35,17 +36,17 @@ export function rootFrom(from: string): string {
 }
 
 export function built(root: string): Built {
-  const server = path.join(root, "application_layer", "server");
-  const STATIC = path.join(server, "static");
-  const installed = path.join(root, "application_layer", "installer", "apps"); // (a wheel's copy of apps/)
-  const sdk = path.join(root, "application_layer", "sdk");
+  const platform = path.join(root, "galaxia", "platform");
+  const STATIC = path.join(platform, "static");
+  const installed = path.join(platform, "apps"); // (a wheel's copy of apps/)
+  const sdk = path.join(root, "galaxia", "sdk");
   return {
     root,
     static: STATIC,
     index: path.join(STATIC, "index.html"),
-    kit: path.join(server, "panel_kit"),
+    kit: path.join(platform, "panel_kit"),
     shipped: fs.existsSync(installed) ? installed : path.join(root, "apps"),
-    appsIndex: path.join(root, "application_layer", "installer", "index.toml"),
+    appsIndex: path.join(platform, "index.toml"),
     sdk: fs.existsSync(path.join(sdk, "galaxia_app", "__init__.py")) ? sdk : null,
   };
 }

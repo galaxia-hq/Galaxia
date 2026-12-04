@@ -6,7 +6,7 @@ rows. Run by hand, not by the suite (tests/test_home_kept.py builds a small one)
     python tests/probe/big_home.py HOME [--actors 400] [--long 3] [--long-events 150000] [--medium 40]
                                         [--medium-events 8000] [--short-events 1500] [--others 3] [--seed 0]
 
-HOME must not exist yet. What it is made of is ag's own: a seed built with ag's hooks' calls (application_layer/testing/
+HOME must not exist yet. What it is made of is ag's own: a seed built with ag's hooks' calls (galaxia/testing/
 home.py's two recorded conversations, a Claude Code one and a Codex one, and an answer's records), whose event types,
 properties and rows every actor's events are copies of, in turn -- each with its own channel, ids and times, the actors'
 rows interleaved as they would be written -- with a model call per turn (its read in the read log, the newest read's
@@ -31,7 +31,7 @@ from joined import joined  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "application_layer", "interface"), os.path.join(ROOT, "application_layer", "sdk")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "galaxia", "sdk")]
 
 GROUP = "big"
 DAY = 86400.0
@@ -44,9 +44,9 @@ def _stamp(t: float) -> str:
 
 
 def seed(home: str) -> None:
-    """The seed: application_layer/testing/home.py's home, in the home's one database, and an answer's records of one of
+    """The seed: galaxia/testing/home.py's home, in the home's one database, and an answer's records of one of
     its actors (ag's own inserts: the types and properties they declare)."""
-    from application_layer.testing import home as homes
+    from galaxia.testing import home as homes
     homes.build(home, GROUP, homes.ACTORS, f"/w/{GROUP}")       # (the home's one log: every home's, step 21)
     from context_lines import serve
     from context_lines import server_for
@@ -115,7 +115,7 @@ def build(home: str, actors: int = 400, long: int = 3, long_events: int = 150_00
     props = [c for c in cols if c.startswith("p_")]
     read_cols = {r[1] for r in conn.execute("PRAGMA table_info(_reads)")}
     templates = {}                                       # harness -> its conversation's rows
-    from application_layer.testing import home as homes
+    from galaxia.testing import home as homes
     for channel, harness, *_ in homes.ACTORS:
         rows = conn.execute(f"SELECT e.event_type_id, e.event_id, e.payload_json, e.tokens, e.text, "
                             f"{', '.join('e.' + p for p in props)} FROM events e JOIN event_types t USING (event_type_id) "

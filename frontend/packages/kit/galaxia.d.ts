@@ -1,5 +1,5 @@
 // The panel's `galaxia` object (frontend/packages/kit/src/galaxia.js, served to every panel at /_galaxia/galaxia.js),
-// generated from the interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// generated from the interface's definition (galaxia/platform/protocols/definition.json) by
 // frontend/packages/kit/scripts/gen-kit.mjs: `pnpm gen:kit` writes it again, and `pnpm check:kit` fails when it is
 // stale. Not edited by hand.
 //

@@ -26,7 +26,7 @@ function packageDirs() {
 }
 /** Folders outside every package a relative import may still reach, and why. */
 export const ALLOWED_OUTSIDE = {
-  [path.join(ROOT, "application_layer/testing/e2e")]:
+  [path.join(ROOT, "galaxia/testing/e2e")]:
     "Galaxia's Playwright helpers, shipped in the Python package for apps' own tests, which the page's re-export",
 };
 

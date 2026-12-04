@@ -4,7 +4,7 @@ The contract between Galaxia and its apps, and nothing that runs an app: what an
 asks of it, how the two talk, what an app's manifest says, what each capability allows. It is written as **data** that
 any language reads -- `galaxia_interface/data/` -- with **test vectors** any implementation must pass --
 `galaxia_interface/vectors/` -- and, in Python, the codecs and checks Galaxia's server (`application_layer/server/`) and
-the library apps are written with (`galaxia_app`, `application_layer/sdk/`) share. A server written in another language
+the library apps are written with (`galaxia_app`, `galaxia/sdk/`) share. A server written in another language
 (DESIGN.md, "The end", step 15) reads the same data, implements the rules below, and passes the same vectors.
 
 ```
@@ -85,7 +85,7 @@ What is generated from it, each checked for drift:
 | Generated | By | Checked by |
 |---|---|---|
 | `frontend/packages/protocol/src/definition.gen.ts`, `frontend/packages/kit/galaxia.d.ts`, `galaxia-system.d.ts` | `frontend/packages/kit/scripts/gen-kit.mjs`, reading definition.json | `pnpm check:kit`, `tests/test_panel_kit.py` |
-| `application_layer/sdk/galaxia_app/calls.py`, `system.py` | `python -m galaxia_app.generate` | `tests/test_galaxia_definition.py` |
+| `galaxia/sdk/galaxia_app/calls.py`, `system.py` | `python -m galaxia_app.generate` | `tests/test_galaxia_definition.py` |
 | `frontend/packages/app/src/calls.gen.ts` (the Node SDK's calls, both tiers) | `frontend/packages/app/scripts/gen-app.mjs` | `pnpm check:app`, its `process.test.ts` |
 | the public contract as JSON Schema | `python -m galaxia_interface.schema` (`--system`: the system tier) | `tests/test_galaxia_versions.py` |
 

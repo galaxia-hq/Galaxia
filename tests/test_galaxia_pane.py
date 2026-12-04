@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.testing import Platform, HomeBase, Panel, until, write_app  # noqa: E402
+from galaxia.testing import Platform, HomeBase, Panel, until, write_app  # noqa: E402
 from galaxia_app import calls as public_calls  # noqa: E402
 from galaxia_app import system  # noqa: E402
 from galaxia_interface import capabilities as rules  # noqa: E402

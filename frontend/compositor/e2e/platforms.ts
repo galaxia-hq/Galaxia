@@ -53,7 +53,7 @@ export function platformCommand(): string {
 
 /** How a home of `kind` is served: serve.py's arguments (or web_home.py's) and what its environment adds. */
 function served(kind: HomeKind): { args: string[]; env: Record<string, string> } {
-  const serve = ["-m", "application_layer.testing.serve", "--port", "0"];
+  const serve = ["-m", "galaxia.testing.serve", "--port", "0"];
   switch (kind) {
     case "host":
       return { args: ["tests/web_home.py", "--serve", "0"], env: {} };

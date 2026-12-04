@@ -50,7 +50,7 @@ def scenario_an_instance_of_another_app(s):
     mine, other = s.d.open("notepad", "g", s.work), s.d.open("scribe", "g", s.work)
     p = s.panel("notepad", mine)
     s.panel_call(p, "instances.close", {"instance": {"id": other.id, "gatherer": "g"}}, label="another app's instance")
-    from application_layer.testing import until
+    from galaxia.testing import until
     until(lambda: "notepad" not in [i.app for i in s.d.instances("g")], 10)   # (closed as its backend is told)
     s.saw("open after", sorted(i.app for i in s.d.instances("g")))
 

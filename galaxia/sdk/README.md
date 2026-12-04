@@ -562,9 +562,9 @@ its panel imports its modules from there; the Files app and the LaTeX editor are
   stream to its process. Run the tests from the app's folder (`python -m unittest discover -s tests`), or from anywhere after
   `pip install -e .`.
 - **Conformance:** `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
-- **Against a real platform, and in a browser:** `application_layer.testing` (its README). `HomeBase` with
+- **Against a real platform, and in a browser:** `galaxia.testing` (its README). `HomeBase` with
   `Platform(apps=["."])` runs Python tests (`d.panel_tool(...)` calls a tool its panel answers, as an agent; `Panel`
-  plays a panel). `python -m application_layer.testing.serve --app .` with Galaxia's Playwright helpers runs browser
+  plays a panel). `python -m galaxia.testing.serve --app .` with Galaxia's Playwright helpers runs browser
   tests in Chromium, Firefox and WebKit; `holdCalls` holds the calls a panel makes, such as a message to an agent the
   test home can't deliver. Notepad's `e2e/` and `playwright.config.ts` are set up this way.
 
@@ -578,7 +578,7 @@ tests. List its dependencies in `pyproject.toml` (`[project] dependencies`; a `r
 ## Versions
 
 The protocol is `<major>.<minor>`, currently 1.4. Within a major, versions only add: a call, an optional parameter, a
-handler, or a key of an answer. The definition (`application_layer/interface/galaxia_interface/data/definition.json`)
+handler, or a key of an answer. The definition (`galaxia/platform/protocols/definition.json`)
 says the version each call came in (`since`) and what each minor added (`added`), and `tests/galaxia_schema/<v>.json`
 records each version, which the schema test holds the definition to.
 
@@ -595,9 +595,9 @@ records each version, which the schema test holds the definition to.
 - To install it, run `galaxia apps install <folder | git URL>`, or use Settings' Apps. Either one shows what the app may
   do and asks first, then copies it to `<home>/apps/<name>` (`<home>` Galaxia's home, `~/.galaxia`).
 - Galaxia comes with its own apps alone (`apps/`: Settings, the Launcher, ...). Its index
-  (`application_layer/installer/index.toml`) lists the apps Settings' Apps offers -- `galaxia apps install <name>` takes one
+  (`galaxia/platform/index.toml`) lists the apps Settings' Apps offers -- `galaxia apps install <name>` takes one
   of them by its name -- and a new home installs those marked `default` from git on its first run. An app of the index
-  is a repository of its own (github.com/szeighami/galaxia-<app>), set up as `application_layer/testing/README.md` says:
+  is a repository of its own (github.com/szeighami/galaxia-<app>), set up as `galaxia/testing/README.md` says:
   its tests, its CI against Galaxia, and its panel's lint.
 - An app with dependencies gets its own environment at `<folder>/.venv` when installed, with `galaxia_app` (and the
   interface it is built on, `galaxia_interface`) and its dependencies in it; laid out as a package, its folder is installed in it too, as `pip install -e .` installs one.

@@ -1,5 +1,5 @@
 // The `galaxia` object's calls as an app's backend in TypeScript makes them (@galaxia/app), generated from the
-// interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// interface's definition (galaxia/platform/protocols/definition.json) by
 // frontend/packages/app/scripts/gen-app.mjs: `pnpm gen:app` writes it again, and `pnpm check:app` fails when it is
 // stale. Not edited by hand.
 //

@@ -1,5 +1,5 @@
 // What the Node SDK for an app's backend (@galaxia/app) takes from the `galaxia` object's definition -- the interface's
-// data, application_layer/interface/galaxia_interface/data/definition.json, read as it is (no Python run), as the panel
+// data, galaxia/platform/protocols/definition.json, read as it is (no Python run), as the panel
 // kit's gen-kit.mjs reads it -- so a backend in TypeScript has each call typed, with its doc, as galaxia_app's calls.py
 // and system.py type a Python one's:
 //
@@ -21,7 +21,7 @@ import * as prettier from "prettier";
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
 const OUT = path.resolve(import.meta.dirname, "../src/calls.gen.ts");
 /** The interface's definition, as data: its format is definition.schema.json beside it. */
-const SOURCE = path.join(ROOT, "application_layer/interface/galaxia_interface/data/definition.json");
+const SOURCE = path.join(ROOT, "galaxia/platform/protocols/definition.json");
 
 const camel = (s) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 const pascal = (s) => camel(s).replace(/^./, (c) => c.toUpperCase());
@@ -82,7 +82,7 @@ export async function generated() {
   const unbound = Object.fromEntries(Object.entries(backend).filter(([, c]) => c.unbound));
   const system = Object.fromEntries(Object.entries(def.system).filter(([, c]) => c.where !== "panel"));
   const body = `// The \`galaxia\` object's calls as an app's backend in TypeScript makes them (@galaxia/app), generated from the
-// interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// interface's definition (galaxia/platform/protocols/definition.json) by
 // frontend/packages/app/scripts/gen-app.mjs: \`pnpm gen:app\` writes it again, and \`pnpm check:app\` fails when it is
 // stale. Not edited by hand.
 //

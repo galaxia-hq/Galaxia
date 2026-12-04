@@ -18,7 +18,7 @@ class FilesChanged:
         self.home, self.data = home, tempfile.mkdtemp(prefix="files-changed-")
         self.sock = homes.source_socket(home, "file_activity")
         token = "t3st"
-        env = dict(os.environ, PYTHONPATH=os.pathsep.join([REPO, os.path.join(REPO, "application_layer", "sdk")]),
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join([REPO, os.path.join(REPO, "galaxia", "sdk")]),
                    GALAXIA_SOURCE_TOKEN=token, GALAXIA_SOURCE_DATA=self.data, GALAXIA_SOURCE_NAME="file_activity")
         env.pop("GALAXIA_APP", None)
         self.log = open(os.path.join(self.data, "log"), "w")

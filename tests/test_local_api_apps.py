@@ -25,7 +25,7 @@ from galaxia.agents.organization import groups  # noqa: E402
 from galaxia.agents.organization import members as store_groups
 from galaxia.agents.knowledge.history import files  # noqa: E402
 from galaxia.agents.execution.runtime import sessions  # noqa: E402
-from application_layer.testing.home import HomeBase  # noqa: E402
+from galaxia.testing.home import HomeBase  # noqa: E402
 from galaxia.core.home import db_path  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
 from session_rows import listed  # noqa: E402

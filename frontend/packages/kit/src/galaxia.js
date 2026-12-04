@@ -10,7 +10,7 @@ home (application_layer/server/app_ports.py) -- in an iframe of the platform's p
     const galaxia = await Galaxia.connect();      // bound to the instance the panel shows: galaxia.instance
 
 THE OBJECT has the calls of the backend's `galaxia.at(instance)`, with the same names, as galaxia_interface's definition
-gives them once (application_layer/interface/galaxia_interface/definition.py: those whose `where` is "both" or "panel");
+gives them once (galaxia/sdk/galaxia_interface/definition.py: those whose `where` is "both" or "panel");
 its types are galaxia.d.ts. Its list of calls is generated from the definition (scripts/gen-kit.mjs: the protocol's
 CALLS).
 

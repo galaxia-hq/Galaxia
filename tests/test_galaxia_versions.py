@@ -14,8 +14,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.testing import HomeBase, Platform  # noqa: E402
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
+from galaxia.testing import HomeBase, Platform  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.manifest import ManifestError, parse, too_new  # noqa: E402
 

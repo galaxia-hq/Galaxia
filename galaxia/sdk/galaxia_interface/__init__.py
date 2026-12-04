@@ -1,9 +1,10 @@
 """galaxia_interface: the `galaxia` interface, the contract between Galaxia and its apps -- nothing that runs an app.
-What both sides read: the server (application_layer/server/) and the library apps are written with (galaxia_app,
-application_layer/sdk/), and, as data, any other implementation (a TypeScript server, the panel kit's generator). The
-README beside this package is its specification.
+What both sides read: the platform (galaxia/platform/, in TypeScript, as data) and the library apps are written with
+(galaxia_app, beside this package in galaxia/sdk/), and any other implementation (the panel kit's generator).
 
-The data (data/, JSON that every language reads; the Python here loads it):
+The contract as data is the platform's, galaxia/platform/protocols/ (its README.md the specification): this package
+reads it there in a checkout, and in its own copy, data/, where it is installed (a wheel's build copies it in, and so
+do the app environment's wheels and an app's copy on another machine) -- PROTOCOLS, whichever it is:
 
     definition.json         every call and handler of both tiers -- its sides, parameters and their types, what it
                             answers, the capability it needs, whether a stream answers it, its doc, the version it came
@@ -13,7 +14,7 @@ The data (data/, JSON that every language reads; the Python here loads it):
     manifest.schema.json    app.toml's format as JSON Schema: its tables and keys, their types, enums and defaults
     contributions.json      (1.4) Galaxia's contribution points: each one's target and the facts a `when` there tests
 
-The test vectors (vectors/): cases any implementation must pass, the Python here among them (tests/test_interface.py)
+The test vectors (its vectors/): cases any implementation must pass, the Python here among them (tests/test_interface.py)
 
     capabilities.json       a manifest, a call and its context -> allowed, or refused by which kind of error
     manifest.json           an app.toml -> what it says (its defaults applied), or refused at which key
@@ -35,7 +36,7 @@ The Python, standard library only:
     schedules       an app's [[schedules]], read, and when each is due
     schema          `python -m galaxia_interface.schema`: the public contract as JSON Schema
 
-    read_data(name)      a file of data/, parsed; DATA its folder
+    read_data(name)      a file of the data, parsed; DATA its folder (PROTOCOLS)
     read_vectors(name)   a file of vectors/, parsed; VECTORS its folder"""
 
 import json as _json
@@ -44,14 +45,20 @@ from typing import Any as _Any
 
 __version__ = "0.1.0"
 _HERE = _os.path.dirname(_os.path.abspath(__file__))
+#: Its own copy of the contract as data, where it is installed (module doc).
+_COPY = _os.path.join(_HERE, "data")
+#: The contract as data, in a checkout: galaxia/platform/protocols/, this package being galaxia/sdk/galaxia_interface.
+_CHECKOUT = _os.path.join(_os.path.dirname(_os.path.dirname(_HERE)), "platform", "protocols")
+#: The contract as data, as this package reads it: its own copy where it has one, else the checkout's.
+PROTOCOLS = _COPY if _os.path.isfile(_os.path.join(_COPY, "definition.json")) else _CHECKOUT
 #: The interface as data: what any implementation reads.
-DATA = _os.path.join(_HERE, "data")
+DATA = PROTOCOLS
 #: The cases any implementation must pass.
-VECTORS = _os.path.join(_HERE, "vectors")
+VECTORS = _os.path.join(PROTOCOLS, "vectors")
 
 
 def read_data(name: str) -> _Any:
-    """data/<name> (JSON), parsed."""
+    """The data's <name> (JSON), parsed."""
     with open(_os.path.join(DATA, name), encoding="utf-8") as fh:
         return _json.load(fh)
 

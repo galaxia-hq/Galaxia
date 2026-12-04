@@ -9,10 +9,10 @@
 //   linted, nor walked for imports of its own.
 //
 //   node lint_panels.mjs [--app FOLDER ...] [--apps-in FOLDER] [--kit] [--served URL=FOLDER ...] [--modules FOLDER ...]
-//     --app FOLDER      an app's folder (its panel/), linted -- `python -m application_layer.testing.lint_panels`
+//     --app FOLDER      an app's folder (its panel/), linted -- `python -m galaxia.testing.lint_panels`
 //                       runs this with --app . from an app's own repository
 //     --apps-in FOLDER  each app folder in FOLDER (one holding an app.toml)
-//     --kit             Galaxia's own panel kit too (its build, application_layer/server/panel_kit/: kit.js and
+//     --kit             Galaxia's own panel kit too (its build, galaxia/platform/panel_kit/: kit.js and
 //                       galaxia.js): Galaxia's run
 //     --served URL=FOLDER  a path of the app's origin its backend serves from FOLDER: a library's panel code
 //                       (galaxia-fileedit's, /api/fileedit/=<galaxia_fileedit.PANEL>) -- a page's scripts and a module's
@@ -41,7 +41,7 @@ const js = { configs: pick(await load("@eslint/js"), "configs") };
 const globalsMod = await load("globals");
 const globals = { browser: pick(globalsMod, "browser") };
 
-const KIT = path.resolve(import.meta.dirname, "..", "server", "panel_kit"); // the panel kit, as Galaxia serves it
+const KIT = path.resolve(import.meta.dirname, "..", "platform", "panel_kit"); // the panel kit, as Galaxia serves it
 // what the shared libraries a panel loads before its own code put on window (the panel kit's; the platform's vendor/)
 const LIBS = {
   Galaxia: "readonly",

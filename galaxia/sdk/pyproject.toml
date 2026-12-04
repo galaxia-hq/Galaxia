@@ -1,6 +1,9 @@
-# galaxia_app: what a Galaxia app is written with (README.md). Built on galaxia_interface (application_layer/interface/),
-# which is installed beside it -- `pip install application_layer/interface application_layer/sdk` -- and not named as a
-# dependency here: no package index has it, and naming it would let pip take a package of that name from one.
+# The Python SDK (README.md, the author's guide), installable alone -- `pip install galaxia/sdk` -- as galaxia-app: its
+# two packages, galaxia_app, what a Galaxia app is written with, and galaxia_interface, the contract's Python it is
+# built on, with the contract as data in its own copy (galaxia_interface/data/: setup.py's build copies the platform's
+# galaxia/platform/protocols/ in, so build it from a checkout). Standard library only. Galaxia's own wheel installs both
+# packages beside galaxia (the root pyproject.toml); an app's own environment gets its copies from the platform
+# (galaxia_app/environment.py).
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
@@ -8,9 +11,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "galaxia-app"
 version = "0.1.0"
-description = "What a Galaxia app is written with: the galaxia object, over the app's stdin and stdout."
+description = "What a Galaxia app is written with: the galaxia object, over the app's stdin and stdout, and the contract's Python."
 requires-python = ">=3.11"
 dependencies = []
 
 [tool.setuptools.packages.find]
-include = ["galaxia_app*"]
+include = ["galaxia_app", "galaxia_app.*", "galaxia_interface", "galaxia_interface.*"]
+
+[tool.setuptools.package-data]
+galaxia_interface = ["data/*.json", "data/vectors/*.json", "data/README.md"]

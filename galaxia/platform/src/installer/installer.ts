@@ -23,7 +23,7 @@
 //
 // An app installed or uninstalled is found again at once (`refind`): those that follow the apps told (its backend
 // stopped, its port listened on), the page told (the list read again).
-import { placeOn, sdkFolders } from "./on_machine.ts";
+import { placeOn, sdkFolders, sdkProtocols } from "./on_machine.ts";
 import type { Manifest } from "@galaxia/protocol";
 import { truthy } from "../shared/arguments.ts";
 import { AppError, type Answer } from "../protocols/dispatch.ts";
@@ -223,7 +223,14 @@ export class Installer implements Installed {
         if (!m || !m.folder) throw new AppError(`${name}: no such app installed`, 404);
         const at = this.parts.machine?.(String(a.machine)) ?? { why: "this platform reaches no machines" };
         if ("why" in at) throw new AppError(at.why, 503, "gone");
-        return placeOn({ app: name, folder: m.folder, sdk: sdkFolders(this.sdk), machine: String(a.machine), ...at });
+        return placeOn({
+          app: name,
+          folder: m.folder,
+          sdk: sdkFolders(this.sdk),
+          protocols: sdkProtocols(this.sdk),
+          machine: String(a.machine),
+          ...at,
+        });
       }),
     };
   }

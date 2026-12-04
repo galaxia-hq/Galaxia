@@ -68,7 +68,7 @@ test.beforeAll(async () => {
   ].join("\n")], { cwd: REPO, env: { ...env(), GALAXIA_HOME: home } });
   port = await ports.platform();
   ports.keepApps(home);
-  platform = spawn(PYTHON, ["-m", "application_layer.testing.serve", "--home", home, "--as-is", "--port", String(port)], {
+  platform = spawn(PYTHON, ["-m", "galaxia.testing.serve", "--home", home, "--as-is", "--port", String(port)], {
     cwd: REPO, env: { ...env(), PYTHONPATH: REPO, GALAXIA_STUB_HARNESS: "1" },
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore",
   });

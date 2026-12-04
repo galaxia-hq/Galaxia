@@ -20,10 +20,10 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 import galaxia_app  # noqa: E402
 import galaxia_interface  # noqa: E402
-from application_layer.testing import HomeBase, Platform  # noqa: E402
+from galaxia.testing import HomeBase, Platform  # noqa: E402
 from galaxia_app import environment  # noqa: E402
 
 TOML = """
@@ -115,7 +115,7 @@ class VenvTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
         said = subprocess.run([environment.python(folder), "-c", "import galaxia_app.protocol as p, inspect; "
                                "print(inspect.getsource(p))"], capture_output=True, text=True, env=env, timeout=60)
-        with open(os.path.join(ROOT, "application_layer", "interface", "galaxia_interface", "protocol.py")) as fh:
+        with open(os.path.join(ROOT, "galaxia", "sdk", "galaxia_interface", "protocol.py")) as fh:
             self.assertEqual(said.stdout.rstrip("\n"), fh.read().rstrip("\n"))
 
     def test_an_app_with_pyproject_dependencies(self):
@@ -183,7 +183,7 @@ class CommandTest(unittest.TestCase):
     def command(self, *args):
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV",
                                                                  "GALAXIA_APP")}
-        env["PYTHONPATH"] = application_layer.LIBRARY_ROOT
+        env["PYTHONPATH"] = galaxia.SDK_ROOT
         return subprocess.run([sys.executable, "-P", "-m", "galaxia_app.environment", *args], capture_output=True,
                               text=True, env=env, timeout=600, cwd=self.tmp)
 

@@ -13,7 +13,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 import galaxia_app  # noqa: E402
 from galaxia_app import (Busy, Caller, GalaxiaError, Invalid, NotFound, Refused, Response, frames,  # noqa: E402
                          protocol)

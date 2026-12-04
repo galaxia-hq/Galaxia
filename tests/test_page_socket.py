@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.testing import Platform, HomeBase, Panel, until  # noqa: E402
+from galaxia.testing import Platform, HomeBase, Panel, until  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 
 

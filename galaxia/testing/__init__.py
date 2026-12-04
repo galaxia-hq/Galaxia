@@ -11,10 +11,10 @@
                 (each an editor of the shared files of its own)
     system      System: the page's own connection, for the platform's system tier -- what no route answers (an
                 agent's pane, the home arranged, an app started with its agent); `python -m
-                application_layer.testing.system --port N <call> [JSON]` from another language
-    serve       `python -m application_layer.testing.serve --app <folder> --port N`: the browser tests' home, served
+                galaxia.testing.system --port N <call> [JSON]` from another language
+    serve       `python -m galaxia.testing.serve --app <folder> --port N`: the browser tests' home, served
                 for Playwright (the server a process of its own, as Platform starts it)
-    e2e_path    `python -m application_layer.testing.e2e_path`: where Galaxia's Playwright helpers are (e2e/)
+    e2e_path    `python -m galaxia.testing.e2e_path`: where Galaxia's Playwright helpers are (e2e/)
 
 The library an app is written with has its own test double, for unit tests that need no platform: galaxia_app.testing's
 FakeGalaxia, and the conformance check (`python -m galaxia_app.conformance`)."""

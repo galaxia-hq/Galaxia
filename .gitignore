@@ -12,9 +12,9 @@ node_modules/
 build/
 dist/
 # the platform's built front end (frontend/): the page and the panel kit it serves apps' panels, made by `node build.mjs`,
-# shipped in the package -- in the Python server's folders, gone since step 15.12a, until step 15.12b moves them
-application_layer/server/static/
-application_layer/server/panel_kit/
+# shipped in the package
+galaxia/platform/static/
+galaxia/platform/panel_kit/
 # Playwright's runs (frontend/compositor/e2e)
 frontend/compositor/test-results/
 frontend/compositor/playwright-report/

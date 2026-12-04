@@ -2,7 +2,7 @@
 // Python SDK's command (installer/: `python -m galaxia_app.environment make FOLDER`), an app's backend on Galaxia's
 // Python (apps/). Which Python: the one the web service's declaration names (galaxia/cli/supervised.py's PYTHON_ENV:
 // the Python `galaxia start` runs on), else python3 on PATH -- with this Galaxia's galaxia_app first on its path (in a
-// checkout, application_layer/sdk: built.ts's `sdk`, what the Python server's apps/process.py's `library_root` is; a
+// checkout, galaxia/sdk: built.ts's `sdk`, what the Python server's apps/process.py's `library_root` is; a
 // wheel has it installed beside Galaxia, nothing added), and nothing of a virtual environment or an app's own.
 export const PYTHON_ENV = "GALAXIA_PLATFORM_PYTHON";
 

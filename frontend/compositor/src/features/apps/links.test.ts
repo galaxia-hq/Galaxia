@@ -11,10 +11,7 @@ interface LinkVectors {
   match: { form: string; path: string; values: Record<string, string> | null }[];
   bad_forms: string[];
 }
-const VECTORS = path.resolve(
-  import.meta.dirname,
-  "../../../../../application_layer/interface/galaxia_interface/vectors/wire.json",
-);
+const VECTORS = path.resolve(import.meta.dirname, "../../../../../galaxia/platform/protocols/vectors/wire.json");
 const LINKS = (JSON.parse(fs.readFileSync(VECTORS, "utf8")) as { links: LinkVectors }).links;
 
 const FORMS = [{ form: "note/<id>" }, { form: "file/<path...>" }, { form: "bad/<a>/<a>" }];

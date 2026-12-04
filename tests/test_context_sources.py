@@ -15,8 +15,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "application_layer", "sdk"))
-sys.path.insert(0, os.path.join(ROOT, "application_layer", "interface"))
+sys.path.insert(0, os.path.join(ROOT, "galaxia", "sdk"))
 
 from galaxia.agents.context.interface import Event, EventType  # noqa: E402
 from galaxia.agents.context.manager import Manager  # noqa: E402
@@ -102,7 +101,7 @@ def _app(folder: str) -> str:
 
 def _env(data: str, token: str) -> dict:
     env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_APP",)}
-    env["PYTHONPATH"] = os.pathsep.join([ROOT, os.path.join(ROOT, "application_layer", "sdk")])
+    env["PYTHONPATH"] = os.pathsep.join([ROOT, os.path.join(ROOT, "galaxia", "sdk")])
     env.update(GALAXIA_SOURCE_TOKEN=token, GALAXIA_SOURCE_DATA=data, GALAXIA_SOURCE_NAME="echo")
     return env
 

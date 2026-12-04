@@ -87,7 +87,7 @@ def _view(backend: Any, page: Any, group: str, channel: str, at: float, now: Any
 
 def side(snapshot: str, out: str, platform: str, n: int, picked: List[Tuple[str, str]], at: float) -> str:
     """One server on a clone of its own: Chat's views of `picked` written to <out>/<platform>-<n>.jsonl -> its path."""
-    from application_layer.testing import Platform
+    from galaxia.testing import Platform
     from chat_backend import Backend
     home = clone(snapshot, os.path.join(out, f"home-{platform}-{n}"))
     scratch = os.path.join(out, f"scratch-{platform}-{n}")
@@ -228,7 +228,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 def _sample_of(snapshot: str, out: str, platform: str, sessions: int, longest: int) -> List[Tuple[str, str]]:
     """The sample, of the home as a platform on a clone of it lists it."""
-    from application_layer.testing import Platform
+    from galaxia.testing import Platform
     home = clone(snapshot, os.path.join(out, "home-sample"))
     keep = os.environ.get("GALAXIA_HOME")
     os.environ.update({"GALAXIA_HOME": home, "GALAXIA_STUB_HARNESS": "1", "GALAXIA_APPS_INDEX": ""})

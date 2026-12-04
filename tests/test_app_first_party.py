@@ -12,7 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 from galaxia_interface import capabilities as rules  # noqa: E402
 from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.errors import Refused  # noqa: E402

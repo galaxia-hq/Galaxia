@@ -1,7 +1,7 @@
 {
   "name": "galaxia-notepad",
   "private": true,
-  "description": "Notepad's browser tests, run as an app's own repository runs them (application_layer/testing/README.md)",
+  "description": "Notepad's browser tests, run as an app's own repository runs them (galaxia/testing/README.md)",
   "type": "module",
   "scripts": {
     "e2e": "playwright test"

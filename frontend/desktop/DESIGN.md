@@ -262,7 +262,7 @@ The end-to-end tests take the Browser and Notes apps from clones, `GALAXIA_BROWS
 (`e2e/apps.ts`; a spec without its app is skipped), and listen on `AG_E2E_PORT` and the ports after it if it is given
 (`e2e/ports.ts`: each spec a block of its own, its homes' apps' panels' ports too), else on free ones the system gives.
 They reach the platform's page as its own browser tests do: the list is the Sidebar's, in its frame
-(`application_layer/testing/e2e/sidebar.ts`, through `e2e/page.ts`), an actor's pane Chat's.
+(`galaxia/testing/e2e/sidebar.ts`, through `e2e/page.ts`), an actor's pane Chat's.
 
 The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's home,
 `<home>/desktop/` (`src/profile.ts`). A platform it starts writes to `<home>/logs/desktop.log`.

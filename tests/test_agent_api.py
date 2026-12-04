@@ -461,7 +461,7 @@ class CheckTest(unittest.TestCase):
 
 
 class AnswersTest(unittest.TestCase):
-    """Every read of AgentAPI, on a home of two recorded sessions (application_layer/testing/home.py's, the browser
+    """Every read of AgentAPI, on a home of two recorded sessions (galaxia/testing/home.py's, the browser
     tests'), answers what the data says it answers -- as the wire carries it (the interface's `check` of `plain` of
     it)."""
 
@@ -469,7 +469,7 @@ class AnswersTest(unittest.TestCase):
     def setUpClass(cls):
         import tempfile
         from galaxia.agents.context.store import paths as ag_paths
-        from application_layer.testing import home as homes
+        from galaxia.testing import home as homes
         from galaxia.core import home as paths
         cls.tmp = tempfile.TemporaryDirectory()
         cls.saved = ag_paths.TRACE_DIR, ag_paths.HOME, paths.GALAXIA

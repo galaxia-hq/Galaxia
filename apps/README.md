@@ -37,10 +37,10 @@ uninstalled; those of the screen's own places are kept out of what the reader op
 host's `offered`).
 
 An app any home may install or not belongs in a repository of its own (github.com/szeighami/galaxia-<app>), listed by
-Galaxia's index (`application_layer/installer/index.toml`), never here. A test that needs a first party app puts its
+Galaxia's index (`galaxia/platform/index.toml`), never here. A test that needs a first party app puts its
 folder in one `GALAXIA_FIRST_PARTY_APPS` names, never here.
 
-A wheel ships this folder inside the package (`application_layer/installer/apps/`, setup.py's build), where the
+A wheel ships this folder inside the package (`galaxia/platform/apps/`, setup.py's build), where the
 installer finds it once installed.
 
 An app here whose backend is written in TypeScript keeps it as a package of the front end's workspace,

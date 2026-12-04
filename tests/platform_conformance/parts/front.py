@@ -15,7 +15,7 @@ token."""
 import json
 import socket
 
-from application_layer.testing import Panel
+from galaxia.testing import Panel
 
 
 def _raw(s, head: bytes) -> dict:

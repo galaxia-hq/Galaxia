@@ -1,5 +1,5 @@
 """The stub harness: in every harness's place where GALAXIA_STUB_HARNESS is set -- the tests, the homes the browser
-tests and an app's tests serve (application_layer/testing), a dry run of the platform on a copy of a real home -- so that
+tests and an app's tests serve (galaxia/testing), a dry run of the platform on a copy of a real home -- so that
 nothing real is started or resumed there: no Claude Code, codex or agy, no hook server, no probe of one, no session
 claimed. A copy of a home holds live state (actors, watches, terminals saved) and a harness keeps its sessions outside
 the home (~/.claude, ~/.codex): a real harness started on a copy would resume the real sessions.

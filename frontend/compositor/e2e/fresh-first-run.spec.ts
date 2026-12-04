@@ -1,4 +1,4 @@
-// A first run: a home with no group, no actor and no model set (application_layer/testing/serve.py --empty:
+// A first run: a home with no group, no actor and no model set (galaxia/testing/serve.py --empty:
 // playwright.config.ts's fourth platform, the projects "<engine>-fresh"). The page opens Settings -- the home's own
 // instance, in no group (features/layout/settings-page.ts) -- at the model's box, as it opened that box before Settings
 // was an app; and the logo's menu opens it again there, with no group to open it in.

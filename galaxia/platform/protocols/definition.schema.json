@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/szeighami/Galaxia/application_layer/interface/galaxia_interface/data/definition.schema.json",
+  "$id": "https://github.com/szeighami/Galaxia/galaxia/platform/protocols/definition.schema.json",
   "title": "The galaxia interface's definition",
   "description": "definition.json's format: every call an app makes of Galaxia and every handler Galaxia calls of an app, in both tiers -- the public contract (calls, handlers) and the system tier (system), Galaxia's own apps' alone. A call is named \"<part>.<what>\"; its parameters are an object in order (the order a panel's positional arguments follow), each name ending in \"?\" optional; the instance a call is bound to is implied (the backend's at(instance), the panel's binding), never a parameter. README.md beside this package, \"The definition\", says what each key means.",
   "type": "object",

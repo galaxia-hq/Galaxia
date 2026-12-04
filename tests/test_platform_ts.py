@@ -35,7 +35,7 @@ class PlatformTest(unittest.TestCase):
         tmp = tempfile.mkdtemp(prefix="gx-ts-")
         self.addCleanup(shutil.rmtree, tmp, True)
         home = os.path.join(tmp, "home")
-        from application_layer.testing import home as homes
+        from galaxia.testing import home as homes
         from galaxia.agents.context.store import paths
         from galaxia.agents.service import where
         was = paths.TRACE_DIR, paths.HOME, where.home()

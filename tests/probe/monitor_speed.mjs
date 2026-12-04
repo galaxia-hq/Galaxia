@@ -49,7 +49,7 @@ const INIT = () => {
   };
 };
 
-/** The Sidebar's frame: the list of actors, since it is an app (application_layer/testing/e2e/sidebar.ts's SIDEBAR). */
+/** The Sidebar's frame: the list of actors, since it is an app (galaxia/testing/e2e/sidebar.ts's SIDEBAR). */
 const SIDEBAR = "#slot-side > .app-pane[data-app=sidebar] > iframe";
 
 /** The document the Monitor draws in: the page's own (#monitor), or the overlay's frame of the Monitor app's panel. */

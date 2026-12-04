@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.testing import Platform, HomeBase, Panel  # noqa: E402
+from galaxia.testing import Platform, HomeBase, Panel  # noqa: E402
 
 SHELF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "apps", "shelf")
 

@@ -13,7 +13,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.testing import Platform, HomeBase, Panel, until  # noqa: E402
+from galaxia.testing import Platform, HomeBase, Panel, until  # noqa: E402
 from galaxia_interface import frames  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
@@ -155,7 +155,7 @@ class NotepadTest(HomeBase):
 
 class NotepadOwnTest(HomeBase):
     def test_its_own_tests_import_it_by_its_package_s_name(self):
-        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "sdk")}
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "galaxia", "sdk")}
         done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=NOTEPAD,
                               capture_output=True, text=True, env=env, timeout=120)
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])

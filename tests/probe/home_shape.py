@@ -23,7 +23,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "application_layer", "interface"), os.path.join(ROOT, "application_layer", "sdk")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "galaxia", "sdk")]
 
 APPS = ("notes", "files", "browser", "latex", "slack", "paper_news", "docwriter")
 OPEN = 0.03                     # the share of notifications left open

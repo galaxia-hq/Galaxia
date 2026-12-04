@@ -1,4 +1,4 @@
-// The interface's vectors of contributions (application_layer/interface/galaxia_interface/vectors/contributions.json),
+// The interface's vectors of contributions (galaxia/platform/protocols/vectors/contributions.json),
 // run against the protocol's: a `when` at a point refused or not (whenRefusal), and a command's target as its handler
 // is given it, or invalid (targetOf).
 import assert from "node:assert/strict";
@@ -7,10 +7,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { MANIFEST_SCHEMA, MENU_POINTS, POINTS, targetOf, whenRefusal } from "./index.ts";
 
-const VECTORS = path.resolve(
-  import.meta.dirname,
-  "../../../../application_layer/interface/galaxia_interface/vectors/contributions.json",
-);
+const VECTORS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols/vectors/contributions.json");
 interface Vectors {
   when: { about: string; when: string; point: string; refused?: boolean }[];
   targets: { about: string; point: string; target: unknown; given?: unknown; result?: string }[];

@@ -16,13 +16,13 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+import galaxia  # noqa: E402,F401 - this checkout's galaxia_app first (galaxia/sdk)
 from galaxia_app import GalaxiaError, Response, connect  # noqa: E402
 from galaxia_app.app import NAME_ENV  # noqa: E402
 from galaxia_interface.protocol import GALAXIA, Connection  # noqa: E402
 from galaxia_app.testing import FakePlatform, FakeGalaxia, hello  # noqa: E402
 
-LIBRARY = os.path.join(ROOT, "application_layer", "sdk")
+LIBRARY = os.path.join(ROOT, "galaxia", "sdk")
 
 TOML = """
 name = "plain"

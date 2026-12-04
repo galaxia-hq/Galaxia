@@ -21,7 +21,7 @@
 //   PW_CHANNEL=chrome pnpm e2e    Chromium's in the installed Google Chrome, without Playwright's own browser
 //
 // Chromium's page as shipped: each app's panel in a process of its own (api/apps.py's Origin-Agent-Cluster) -- but for
-// the spec files that call oneProcess() (application_layer/testing/e2e/test.ts): their hovers, drags and pulls across frames ask of Playwright's
+// the spec files that call oneProcess() (galaxia/testing/e2e/test.ts): their hovers, drags and pulls across frames ask of Playwright's
 // pointer what it can't do across processes.
 //
 // Playwright's Firefox and WebKit: `corepack pnpm exec playwright install firefox webkit`. A test that can't run in an

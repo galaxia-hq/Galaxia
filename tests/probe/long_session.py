@@ -1,5 +1,5 @@
 """A very long session, made up, for measuring what Chat's view of it costs (chat_long_speed.py): the test home of
-application_layer/testing/home.py (its two recorded actors, for ag's schema, event types and properties), and beside
+galaxia/testing/home.py (its two recorded actors, for ag's schema, event types and properties), and beside
 them in its group one Claude Code session of `events` events -- turns of the user's message (a system reminder before
 some), the model's calls (each logged in the read log, its answer's records after it), thinking, what it says, and its
 tool calls with their outputs: files read (their numbered lines), shell commands and what they print, edits, searches,
@@ -28,7 +28,7 @@ from joined import joined  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "application_layer", "interface"), os.path.join(ROOT, "application_layer", "sdk")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "galaxia", "sdk")]
 
 GROUP = "g"
 CHANNEL = "0c4a1b2c-long-4e5f-8a9b-5e551011aaaa"
@@ -194,7 +194,7 @@ class Session:
 def build(home: str, events: int = 100_000, per_turn: int = 150, seed: int = 0, say=print) -> dict:
     """The home (module doc), made at `home` -- Galaxia's, the context side's too (step 21) -- its paths pointed at it: {group, channel,
     events, turns, rows}."""
-    from application_layer.testing import home as homes
+    from galaxia.testing import home as homes
     ag = home                                         # the context side's home: Galaxia's own (step 21)
     homes.build(home, GROUP, homes.TEST_ACTORS, CWD)
     import io

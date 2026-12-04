@@ -1,4 +1,4 @@
-// The interface's data (application_layer/interface/galaxia_interface/data/) the protocol's readers read: the manifest's
+// The interface's data (galaxia/platform/protocols/) the protocol's readers read: the manifest's
 // (manifest.ts), its schedules' (schedules.ts) and the contribution points' (contributions.ts) -- generated from it by
 // frontend/packages/protocol/scripts/gen-interface.mjs: `pnpm gen:interface` writes it again, and `pnpm
 // check:interface` fails when it is stale (as interface.test.ts does). Not edited by hand.
@@ -6,7 +6,7 @@
 /** data/manifest.schema.json: app.toml's format, as JSON Schema. */
 export const MANIFEST_SCHEMA = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: "https://github.com/szeighami/Galaxia/application_layer/interface/galaxia_interface/data/manifest.schema.json",
+  $id: "https://github.com/szeighami/Galaxia/galaxia/platform/protocols/manifest.schema.json",
   title: "An app's manifest (app.toml)",
   description:
     "app.toml's format, as its TOML parses: its tables and keys, their types, enums and defaults. A key not here is refused, not read past. What no schema can say -- a check across keys or against the app's folder -- is a rule every implementation applies besides (README.md, \"The manifest\"), and vectors/manifest.json pins both. `default` is what a key absent means.",

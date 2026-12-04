@@ -13,7 +13,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "application_layer", "sdk"))
+sys.path.insert(0, os.path.join(ROOT, "galaxia", "sdk"))
 sys.path.insert(0, os.path.join(ROOT, "apps", "file_activity"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
