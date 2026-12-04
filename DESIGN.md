@@ -10194,7 +10194,7 @@ each with what it is), each opened from there. Later the agent's settings.
 | 25.1 | The machines service adds and removes by kind; Settings -> Machines; Sandboxes retired | -- (built: As built (25.1), below) |
 | 25.2 | An agent started with its executor; routing per agent; "+ Agent" and `[start] harness`; `every_agent` gone | -- |
 | 25.3 | Panel-less apps out of the list, rail and tabs; the hover card's Chat and executor with the picker | 25.2 (25.1 for the machines it lists) (built: As built (25.3), below) |
-| 25.4 | Chat's agent section | 25.2, 25.3's picker |
+| 25.4 | Chat's agent section | 25.2, 25.3's picker (built: As built (25.4), below) |
 
 ##### 6. Open choices (settled by the user, 2026-12-04)
 
@@ -10437,6 +10437,74 @@ a real server, the agent's folder under that machine's home; the check typed fol
 executor; a harness with no machine part (Antigravity, OpenCode, Pi) shows an executor row too (This Mac, its folder:
 where its own tools run) and can be moved, to no effect until its harness gives its tools to an executor -- the home
 does not say which harnesses have a machine part.
+
+##### As built (25.4, 2026-12-04)
+
+**One picker, the Sidebar's and Chat's** (f200564f). The picker of where an agent runs its commands moved out of the
+Sidebar's start box popup into @galaxia/ui's `ExecutorPicker` (ExecutorPicker.tsx), and what it offers -- each
+machine's name as said, its trouble, the folder offered there, the one the executor is on now, the head -- into
+home/executors.ts's `executorChoices`; the Sidebar's popup draws it as before (its wire is executorChoices' with its
+kind and error; its tests unchanged). home/executors.ts gains `appsGiven`: the other apps given to an agent -- its
+group's open instances that are its own (`agent`), attached to it, in its task, or of an app every agent of the group
+may use (access "group"), panel-less ones too -- but an executor that is some agent's own (its own is its executor
+row; another's runs that agent's commands).
+
+**agents.executor needs `chat`** (09f7418b), not `organize`. A panel's system call is checked by @galaxia/protocol's
+`check` (galaxia_interface's in Python): the call's one capability, which a first party app's manifest must ask. Chat
+asks `chat`, `notifications` and `contributions`; rather than give it `organize` -- `agents.create`,
+`agents.coordinator`, `agents.save`, every `tree.*` change of groups, folders and tasks, `apps.open`, `start`, `close`,
+`rename`, `sleep` -- the call moved to the capability of an agent's pane, which already lets an app message, answer,
+stop, type into, rename, close and discard any agent of the home; its words for the user add "moving where it runs its
+commands". So Chat gained no capability and one call. The Sidebar asks both and keeps it; Groups and Settings (`organize`
+without `chat`) never made it; the Monitor (`chat`) may now. The system tier alone changed: protocol 1.6 still, the
+kit's, the Node SDK's and the Python SDK's system calls and the interface's capability data generated again;
+conformance 0 differences on all 11 parts, nothing recorded again.
+
+**The page tells Chat what its agent is made of and given** (b1812033). ui.pane's item gains `own`
+(features/layout/agent-own.ts), read off the page's home and the apps found: `executor` (executorOf's, `via` own, task
+or local), `machines` (machinesOf: This Mac first), `apps` (appsGiven's, each {id, app, title as the list says it,
+label, mark's URL, panel}) -- null in a snapshot or with no agent. The panes' panels are told again with every home
+(framesActors, as their actors are), each only where what it says changed, so an executor moved anywhere -- Details,
+the card, an agent -- shows at once. Chat asks no `home` for it. **A link naming an instance and no path**,
+`ag://<app>?instance=<id>`, shows that instance as it is and hands it nothing (pane-links.ts's openAppLink; an app need
+not list an empty form in its [[links]]; an overlay's app still needs a path): what a click on an app in Details asks
+(ui.link), and how the contract's README says links now.
+
+**Chat's Details: the agent's own section** (a801bae1; details/Own.tsx), above the history's other views: the harness
+it runs on (gone from the facts below, so said once); its executor, "Executor · <machine> · <folder>" -- This Mac's
+folder as ~/..., a long one cut at its start (whole in the row's title), "unreachable since ..." where its machine is --
+with **Change...**, which opens under the row the same picker as the card (its folder box given the keys): a machine and
+folder, then Move -- `agents.executor` from Chat's panel (main-view.ts's details host `moveExecutor`); a refusal is
+said in the picker, which stays (Move again); a move closes it, and the row follows the home (the page's next `own`).
+Esc in the picker closes it alone, not Details. **An agent with no executor of its own** (`via` task or local: its
+harness's own tools, an agent started before 25.2, or one whose machine was removed) has no executor row. Then **the
+apps given to it**, each its mark (else an app's icon) and name: one with a panel is a button that shows it (the host's
+`openApp`: the link above), one with none says "no panel".
+
+**Tests**: @galaxia/ui's executors.test (executorChoices: the head, the machines and folders, another machine's; the
+apps given: own, attached, the task's, the group's, no executor that is an agent's own) and ExecutorPicker.test;
+Chat's Details.test (the section first and the harness once; the rows, This Mac's ~/..., a long folder cut and a
+machine's trouble; no row without an executor of its own; Change..., its focus, a move asked and the picker closed, a
+refusal kept, Esc; the apps listed, a click on one with a panel); details-agent.spec in Chromium (the section over the
+home's own executor and machines, Change..., a refusal kept in the picker, agents.executor's arguments, the row after
+the home says the move, a panel-less app listed, a Notepad given to the agent shown by a click -- that instance, no
+link handed it); executor-card.spec and sidebar-popups.spec unchanged and passing; the macOS Details screenshot
+(views.spec) written again -- the Linux one by the workflow's "update screenshots" run.
+
+**Live check** (a scratch home -- tests/web_home.py's, marked a copy: the stub harness -- under `galaxia start`, a
+stand-in machine `m25` added by `galaxia machines add` with a local Python as its reach and its Galaxia folder in the
+scratch folder, the page driven in Chromium): an agent started through POST /api/sessions (the "+"'s way) with its own
+executor at its folder; its Details: "Harness Claude Code", "Executor · This Mac · …/work/proj" (the folder cut at its
+start, whole in the title), Change...; the picker's head "Where this agent runs its commands · now This Mac · <its
+folder>", This Mac (now) and m25, "~/proj" offered on m25; a folder in the scratch folder typed there, Move: placed and
+opened on m25 in 0.95 s (the first time), the picker closed, the row "Executor · m25 · …/m25/proj"; "relative/path"
+refused in the picker ("relative/path: a full path there, please (/... or ~/...)"), which stayed; This Mac picked, its
+own folder offered, Move: back in 0.09 s, the row "Executor · This Mac · …/work/proj"; the home with one executor of the
+agent's own, on This Mac at its folder.
+
+**Left**: the executor row shows only for an agent with its own executor, so one whose own executor's machine was
+removed (closed by `followMachines`) has none in Details until it has one again (its card still moves it); the rule
+"no own executor, no row" stands in for "its harness has no machine part", which the home does not say.
 
 #### Step 26: subagents are actors, the plan
 
