@@ -53,6 +53,10 @@ export {
 export { answeredLink, MENU_POINTS, POINTS, targetOf, whenRefusal, type Point } from "./contributions.ts";
 export {
   ABOUT_CHARS,
+  ACTOR_ID,
+  ACTORS,
+  actorHref,
+  actorId,
   FILE_FORM,
   href,
   linkForm,

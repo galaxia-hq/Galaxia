@@ -18,6 +18,14 @@ plain `[a.py](src/a.py#L3)`) in one of them -- the one whose FILE_FORM says `pat
     href(app, path, part, instance)   the link to it
     told(manifest)       what agents are told of an app's links, after its own instructions
 
+A LINK TO AN ACTOR, `ag://actors/<id>` -- which an agent writes to point at another one, `[the parser's
+actor](ag://actors/8a8c9673-...)` -- names no app: `actors` is the platform's own (manifest.schema.json's reserved
+names, as its actors_* tools are), and the page opens it as a click on the actor's row in the list does: its Chat. The
+id is the actor's, or its first characters (ACTOR_ID: 8 at least), one segment, no `?instance=`; a #part is read past.
+
+    actor_id(href)       the id an `ag://actors/<id>` link names, else None
+    actor_href(id)       the link to that actor
+
 The page's side is frontend/compositor/src/features/apps/links.ts, the panel's frontend/packages/kit/src/galaxia.js
 (`galaxia.links.onOpen`): the same rules."""
 
@@ -108,6 +116,24 @@ def href(app: str, path: str, part: str = "", instance: str = "") -> str:
     segs = "/".join(urllib.parse.quote(s, safe="") for s in str(path).split("/"))
     q = f"?instance={urllib.parse.quote(instance, safe='')}" if instance else ""
     return f"{SCHEME}://{app}/{segs}{q}" + (f"#{urllib.parse.quote(part, safe='')}" if part else "")
+
+
+ACTORS = "actors"   # links to actors: `ag://actors/<id>` (no app's: the platform's own)
+ACTOR_ID = re.compile(r"[A-Za-z0-9._~-]{8,128}")   # an actor's id, or its first characters: 8 at least
+
+
+def actor_id(text: str) -> Optional[str]:
+    """The id (or first characters of one) an `ag://actors/<id>` link names; None if `text` isn't such a link."""
+    h = parse(text)
+    if h is None or h.app != ACTORS or h.instance:
+        return None
+    v = urllib.parse.unquote(h.path)
+    return v if ACTOR_ID.fullmatch(v) else None
+
+
+def actor_href(id: str) -> str:
+    """The link to the actor `id` names (its id, or its first characters)."""
+    return href(ACTORS, id)
 
 
 def told(m) -> str:

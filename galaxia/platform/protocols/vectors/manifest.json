@@ -1209,6 +1209,7 @@
     {"about": "a name not lowercase", "toml": ["name = \"Probe\""], "refused": "name", "by": "schema"},
     {"about": "a name too long", "toml": ["name = \"ppppppppppppppppppppppppp\""], "refused": "name", "by": "schema"},
     {"about": "a name taken", "toml": ["name = \"apps\""], "refused": "name", "by": "schema"},
+    {"about": "a name taken by links to actors", "toml": ["name = \"actors\""], "refused": "name", "by": "schema"},
     {"about": "a key not known", "toml": ["name = \"probe\"", "colour = \"red\""], "refused": "colour", "by": "schema"},
     {
       "about": "a key in the wrong place",

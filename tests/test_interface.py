@@ -253,6 +253,11 @@ class WireVectorsTest(unittest.TestCase):
                 links.form(bad)
         for case in got["href"]:
             self.assertEqual(links.href(case["app"], case["path"], case["part"], case["instance"]), case["href"])
+        for case in got["actors"]:
+            self.assertEqual(links.actor_id(case["href"]), case["id"], case["href"])
+        for case in got["actor_href"]:
+            self.assertEqual(links.actor_href(case["id"]), case["href"])
+            self.assertEqual(links.actor_id(case["href"]), case["id"])
 
     def test_versions(self):
         for case in self.vectors["versions"]:

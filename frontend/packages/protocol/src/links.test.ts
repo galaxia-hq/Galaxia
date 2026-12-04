@@ -1,10 +1,11 @@
 // The interface's vectors of links (galaxia/platform/protocols/vectors/wire.json's "links"), run
-// against the protocol's: each `ag://` link read, each path matched to a form, each bad form refused, each link built.
+// against the protocol's: each `ag://` link read, each path matched to a form, each bad form refused, each link built,
+// each link to an actor read and built.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { href, linkForm, linksTold, matchLink, parseHref } from "./index.ts";
+import { actorHref, actorId, href, linkForm, linksTold, matchLink, parseHref } from "./index.ts";
 
 const VECTORS = path.resolve(import.meta.dirname, "../../../../galaxia/platform/protocols/vectors/wire.json");
 interface Links {
@@ -12,6 +13,8 @@ interface Links {
   match: { form: string; path: string; values: Record<string, string> | null }[];
   bad_forms: string[];
   href: { app: string; path: string; part: string; instance: string; href: string }[];
+  actors: { href: string; id: string | null }[];
+  actor_href: { id: string; href: string }[];
 }
 const links = (JSON.parse(fs.readFileSync(VECTORS, "utf8")) as { links: Links }).links;
 
@@ -21,6 +24,14 @@ describe("the links' vectors", () => {
     for (const c of links.match) assert.deepEqual(matchLink(linkForm(c.form), c.path), c.values, `${c.form} ${c.path}`);
     for (const bad of links.bad_forms) assert.throws(() => linkForm(bad), Error, bad);
     for (const c of links.href) assert.equal(href(c.app, c.path, c.part, c.instance), c.href);
+  });
+
+  it("reads each link to an actor, and builds it", () => {
+    for (const c of links.actors) assert.equal(actorId(c.href), c.id, c.href);
+    for (const c of links.actor_href) {
+      assert.equal(actorHref(c.id), c.href);
+      assert.equal(actorId(c.href), c.id);
+    }
   });
 });
 

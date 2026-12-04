@@ -79,7 +79,7 @@ export function parseManifest(data: unknown, folder: string | null = null, optio
   if (!NAME.test(name))
     r.fail("name", `${strRepr(name)}: lowercase letters, digits and _, starting with a letter, at most 24`);
   if (RESERVED.includes(name))
-    r.fail("name", `${strRepr(name)} is taken by the tools agents are given for the apps (${RESERVED.join(", ")})`);
+    r.fail("name", `${strRepr(name)} is the platform's own, for its tools and links (${RESERVED.join(", ")})`);
   const instances = r.string(data, "instances", "one");
   if (!INSTANCES.includes(instances)) r.fail("instances", `${strRepr(instances)}: one of ${INSTANCES.join(", ")}`);
 

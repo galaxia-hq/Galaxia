@@ -660,7 +660,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     if not NAME.match(name):
         r.fail("name", f"{name!r}: lowercase letters, digits and _, starting with a letter, at most 24")
     if name in RESERVED:
-        r.fail("name", f"{name!r} is taken by the tools agents are given for the apps ({', '.join(RESERVED)})")
+        r.fail("name", f"{name!r} is the platform's own, for its tools and links ({', '.join(RESERVED)})")
     instances = r.string(data, "instances", "one")
     if instances not in INSTANCES:
         r.fail("instances", f"{instances!r}: one of {', '.join(INSTANCES)}")

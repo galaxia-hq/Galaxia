@@ -21,6 +21,14 @@
 //   linkForm(text, about, paths) a form, its pattern compiled: throws saying what is wrong with it
 //   linksTold(manifest)          what agents are told of an app's links, after its own instructions
 //
+// A LINK TO AN ACTOR, `ag://actors/<id>` -- which an agent writes to point at another one, `[the parser's
+// actor](ag://actors/8a8c9673-…)` -- names no app: `actors` is the platform's own (manifest.schema.json's reserved names,
+// as its actors_* tools are), and the page opens it as a click on the actor's row in the list does: its Chat. The id is
+// the actor's, or its first characters (ACTOR_ID: 8 at least), one segment, no `?instance=`; a #part is read past.
+//
+//   actorId(href)                the id an `ag://actors/<id>` link names, else null
+//   actorHref(id)                the link to that actor
+//
 // The page's side is frontend/compositor/src/features/apps/links.ts, the panel's frontend/packages/kit/src/galaxia.js
 // (`galaxia.links.onOpen`): the same rules.
 import { cpLength, parseQs, pyRe, pyRepr, pyStrip, quote, strRepr, unquote } from "./py.ts";
@@ -109,6 +117,24 @@ export function href(app: string, path: string, part = "", instance = ""): strin
     .join("/");
   const q = instance ? `?instance=${quote(instance)}` : "";
   return `${SCHEME}://${app}/${segs}${q}${part ? `#${quote(part)}` : ""}`;
+}
+
+/** Links to actors: `ag://actors/<id>` (no app's: the platform's own). */
+export const ACTORS = "actors";
+/** An actor's id, or its first characters: 8 at least. */
+export const ACTOR_ID = /^[A-Za-z0-9._~-]{8,128}$/;
+
+/** The id (or first characters of one) an `ag://actors/<id>` link names; null if `text` isn't such a link. */
+export function actorId(text: string | null | undefined): string | null {
+  const h = parseHref(text);
+  if (!h || h.app !== ACTORS || h.instance) return null;
+  const v = unquote(h.path);
+  return ACTOR_ID.test(v) ? v : null;
+}
+
+/** The link to the actor `id` names (its id, or its first characters). */
+export function actorHref(id: string): string {
+  return href(ACTORS, id);
 }
 
 /** What `linksTold` reads of a manifest. */
