@@ -1,0 +1,274 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { fakeGalaxia } from "../core/galaxia/testing";
+import { useChrome } from "../core/store/chrome";
+import { About } from "./About";
+import { checkSaid } from "./Update";
+import { page, RELOAD_AFTER, resetUpdate, type Plan, type Progress } from "../features/update/store";
+
+const commit = (c: string, subject = "") => ({ commit: c.padEnd(40, "0"), short: c, subject });
+
+const planOf = (more: Partial<Plan> = {}): Plan => ({
+  can: true,
+  why_not: null,
+  up_to_date: false,
+  live: commit("aaaa1111"),
+  target: commit("bbbb2222"),
+  changes: [commit("bbbb2222", "Machines: a change"), commit("cccc3333", "Chat: another")],
+  more: 0,
+  files: 7,
+  restarts: [
+    { name: "machines", label: "the machines service", closes: "Links reconnect.", why: "x" },
+    { name: "hooks", label: "the hook servers", closes: "A reply streaming at that moment is cut.", why: "y" },
+    { name: "web", label: "the platform", closes: "The page reloads.", why: "" },
+  ],
+  full: null,
+  backends: [{ name: "chat", label: "Chat" }],
+  install: { python: false, packages: false },
+  running: null,
+  agents: [
+    { agent: "a1aaaaaaaaaa", name: "Writer", group: "g", status: "running" },
+    { agent: "a2aaaaaaaaaa", name: null, group: "g", status: "idle" },
+  ],
+  apps: [
+    { name: "notes", label: "Notes", commit: "c0ffee", open: 2 },
+    { name: "slack", label: "Slack", commit: "beef", open: 0 },
+  ],
+  ...more,
+});
+
+const progressOf = (more: Partial<Progress> = {}): Progress => ({
+  state: "running",
+  said: "",
+  log: "/h/logs/update-1.log",
+  from: commit("aaaa1111"),
+  to: commit("bbbb2222"),
+  full: false,
+  apps: ["notes"],
+  steps: [
+    { name: "check", label: "Running the tests these changes can affect", state: "done", said: "passed" },
+    { name: "code", label: "Updating the code to bbbb2222", state: "running", said: "" },
+    { name: "restart", label: "Restarting the platform", state: "waiting", said: "" },
+  ],
+  step: "code",
+  started: 0,
+  ...more,
+});
+
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await act(async () => await Promise.resolve());
+};
+
+describe("Settings' Update, in the logo's menu", () => {
+  let root: Root;
+  let host: HTMLElement;
+  const q = <T extends HTMLElement = HTMLElement>(s: string) => host.querySelector<T>(s);
+  const draw = () => act(() => root.render(<About />));
+
+  beforeEach(() => {
+    resetUpdate();
+    useChrome.setState({ about: true, settings: true });
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    resetUpdate();
+    vi.useRealTimers();
+  });
+
+  it("has its button at the head's right, beside the ×, and none in a snapshot", () => {
+    fakeGalaxia({ answers: { "update.progress": () => null } });
+    draw();
+    const end = q(".about-head .about-head-end")!;
+    expect([...end.children].map((e) => e.id)).toEqual(["update-btn", "about-x"]);
+    expect(q("#update")).toBeNull(); // (the card: once pressed)
+    act(() => useChrome.setState({ settings: false }));
+    expect(q("#update-btn")).toBeNull();
+  });
+
+  it("says what updating changes and closes, the tests first, and the apps with a newer version, ticked", async () => {
+    const fake = fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": (a: Record<string, unknown>) =>
+          a.tests ? { ...planOf(), check: { tests: 40, of: 300, suites: {}, minutes: 4, everything: "" } } : planOf(),
+      },
+    });
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    expect(q("#update")!.textContent).toContain("Checking for updates…");
+    await flush();
+    const card = q("#update")!;
+    expect(card.querySelector("summary")!.textContent).toBe("Galaxia aaaa1111 → bbbb2222 · 2 changes");
+    expect([...card.querySelectorAll(".upd-changes li")].map((li) => li.textContent)).toEqual([
+      "bbbb2222 Machines: a change",
+      "cccc3333 Chat: another",
+    ]);
+    expect([...card.querySelectorAll("[data-restart]")].map((li) => li.textContent)).toEqual([
+      "The machines service. Links reconnect.",
+      "The hook servers. A reply streaming at that moment is cut. Running now: Writer.",
+      "The platform. The page reloads.",
+    ]);
+    expect(card.textContent).toContain("Chat's backend changes; it keeps running its earlier code");
+    expect(card.querySelector(".upd-check")!.textContent).toBe(
+      "First, 40 of 300 tests these changes can affect run, about 4 minutes. If one fails, nothing changes.",
+    );
+    expect(fake.made("update.plan")).toEqual([{}, { tests: true }]);
+    const boxes = [...card.querySelectorAll<HTMLInputElement>(".upd-app input")];
+    expect(boxes.map((b) => [b.dataset.app, b.checked])).toEqual([
+      ["notes", true],
+      ["slack", true],
+    ]);
+    expect(card.querySelector(".upd-app")!.textContent).toContain("2 open panels reload");
+    expect(q("#update-go")!.textContent).toBe("Update Galaxia and 2 apps");
+    expect(q("#update-force")!.textContent).toBe("Update without the tests");
+  });
+
+  it("warns of a full restart, naming every agent it ends", async () => {
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () =>
+          planOf({ full: { why: "galaxia/core/supervisor/supervisor.py", closes: "Every agent ends." } }),
+      },
+    });
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    const full = q(".upd-full")!;
+    expect(full.getAttribute("role")).toBe("alert");
+    expect(full.textContent).toBe("A full restart. Every agent ends.2 agents end: Writer, a2aaaaaa.");
+    expect(q("[data-restart]")).toBeNull();
+    expect(q("#update-go")!.className).toBe("primary danger");
+  });
+
+  it("starts the update with the apps ticked, follows it, and loads the page again once it is done", async () => {
+    vi.useFakeTimers();
+    let progress: Progress | null = null;
+    const fake = fakeGalaxia({
+      answers: {
+        "update.progress": () => progress,
+        "update.plan": () => planOf(),
+        "update.start": () => {
+          progress = progressOf();
+          return { started: true, log: progress.log };
+        },
+      },
+    });
+    const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    act(() => q<HTMLInputElement>('.upd-app input[data-app="slack"]')!.click());
+    expect(q("#update-go")!.textContent).toBe("Update Galaxia and 1 app");
+    act(() => q<HTMLButtonElement>("#update-force")!.click());
+    await flush();
+    expect(fake.made("update.start")).toEqual([{ to: "bbbb2222".padEnd(40, "0"), force: true, apps: ["notes"] }]);
+    expect(q("#update-btn")!.textContent).toBe("Updating…");
+    expect(q(".upd-run .upd-line")!.textContent).toBe("Updating Galaxia to bbbb2222");
+    expect([...host.querySelectorAll(".upd-steps li")].map((li) => li.getAttribute("data-state"))).toEqual([
+      "done",
+      "running",
+      "waiting",
+    ]);
+    // the platform restarting: its reads fail, and are made again
+    fake.answers["update.progress"] = () => {
+      throw new Error("gone");
+    };
+    await act(async () => await vi.advanceTimersByTimeAsync(3000));
+    expect(q(".upd-run")!.getAttribute("data-state")).toBe("running");
+    fake.answers["update.progress"] = () => progressOf({ state: "done", said: "Galaxia is updated to bbbb2222" });
+    await act(async () => await vi.advanceTimersByTimeAsync(1000));
+    expect(q(".upd-run")!.textContent).toContain("Galaxia is updated to bbbb2222. Loading the page again…");
+    expect(reload).not.toHaveBeenCalled();
+    await act(async () => await vi.advanceTimersByTimeAsync(RELOAD_AFTER));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("shows an update under way as the menu opens, and one that stopped with what it said", async () => {
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => progressOf({ state: "running" }),
+        "update.plan": () => planOf(),
+      },
+    });
+    draw();
+    await flush();
+    expect(q("#update")!.querySelector(".upd-run")).not.toBeNull();
+    expect(q("#update-btn")!.getAttribute("aria-expanded")).toBe("true");
+    resetUpdate();
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () => planOf(),
+        "update.start": () => ({ started: false, why: "an update is running already" }),
+      },
+    });
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    act(() => q<HTMLButtonElement>("#update-go")!.click());
+    await flush();
+    expect(q("#update")!.querySelector(".err")!.textContent).toBe("Not started: an update is running already");
+  });
+
+  it("with Galaxia up to date, offers the apps alone; with none newer, nothing", async () => {
+    const fake = fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () => planOf({ up_to_date: true, target: commit("aaaa1111"), changes: [] }),
+        "update.start": () => ({ started: true, log: "/l" }),
+      },
+    });
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q(".upd-line")!.textContent).toBe("Galaxia is up to date aaaa1111");
+    expect(q("#update-force")).toBeNull();
+    expect(q("#update-go")!.textContent).toBe("Update 2 apps");
+    act(() => q<HTMLButtonElement>("#update-go")!.click());
+    await flush();
+    expect(fake.made("update.start")[0]).toEqual({
+      to: "aaaa1111".padEnd(40, "0"),
+      force: false,
+      apps: ["notes", "slack"],
+    });
+    expect(fake.made("update.plan")).toEqual([{}]); // (no tests to plan)
+    resetUpdate();
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () => planOf({ up_to_date: true, apps: [] }),
+      },
+    });
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q("#update")!.textContent).toContain("Every app is up to date.");
+    expect(q<HTMLButtonElement>("#update-go")!.disabled).toBe(true);
+  });
+
+  it("says why Galaxia can't update", async () => {
+    fakeGalaxia({
+      answers: {
+        "update.progress": () => null,
+        "update.plan": () => planOf({ can: false, why_not: "/g has changes of its own", apps: [] }),
+      },
+    });
+    draw();
+    act(() => q<HTMLButtonElement>("#update-btn")!.click());
+    await flush();
+    expect(q(".cfg-note.bad")!.textContent).toBe("Galaxia can't update: /g has changes of its own");
+    expect(q("[data-restart]")).toBeNull();
+  });
+
+  it("says the go-live check as it is known", () => {
+    expect(checkSaid("asking")).toBe("First, the tests these changes can affect run (working out which…).");
+    expect(checkSaid({ tests: 0, of: 9, suites: {}, minutes: 0, everything: "" })).toBe(
+      "No test is affected by these changes.",
+    );
+    expect(checkSaid({ tests: 1, of: 9, suites: {}, minutes: 1, everything: "" })).toContain("about 1 minute.");
+  });
+});

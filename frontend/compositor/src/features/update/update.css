@@ -1,0 +1,162 @@
+/* SETTINGS' UPDATE, in the logo's menu (app/Update.tsx): its button at the head's right, beside the ×, and the card it
+   opens under the head -- what updating changes and closes (a full restart's warning in the critical colour), the apps
+   with a newer version, the update's steps as it goes */
+.about .about-head-end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.about .about-update {
+  font-size: var(--fs-label);
+  padding: 3px 10px;
+  border-radius: 7px;
+  color: var(--ink-2);
+}
+.about .about-update[aria-expanded="true"] {
+  background: var(--selected);
+  color: var(--ink);
+  border-color: transparent;
+}
+.about .update {
+  gap: 10px;
+  border: 1px solid var(--ring);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--wash);
+}
+.about .update ul,
+.about .update ol {
+  margin: 0;
+  padding: 0 0 0 16px;
+  display: grid;
+  gap: 4px;
+}
+.about .upd-line {
+  margin: 0;
+  color: var(--ink);
+}
+.about .upd-changes {
+  display: grid;
+  gap: 6px;
+}
+.about .upd-changes summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  color: var(--ink);
+}
+.about .upd-changes summary::-webkit-details-marker {
+  display: none;
+}
+.about .upd-changes[open] > summary .tw {
+  transform: rotate(90deg);
+}
+.about .upd-changes ul {
+  max-height: 160px;
+  overflow: auto;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+.about .upd-closes {
+  display: grid;
+  gap: 6px;
+}
+.about .upd-closes li {
+  color: var(--ink-2);
+}
+.about .upd-full {
+  border: 1px solid var(--critical);
+  border-radius: 6px;
+  padding: 8px 10px;
+  color: var(--critical);
+  background: color-mix(in srgb, var(--critical) 8%, transparent);
+  display: grid;
+  gap: 4px;
+}
+.about .upd-full .upd-ends {
+  color: var(--ink);
+}
+.about .upd-apps {
+  display: grid;
+  gap: 4px;
+}
+.about .upd-app {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  cursor: pointer;
+}
+.about .upd-app input {
+  margin: 0;
+  align-self: center;
+}
+.about .upd-app .cfg-note {
+  margin-left: auto;
+}
+.about .upd-go {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.about button.primary.danger {
+  background: var(--critical);
+  border-color: var(--critical);
+}
+.about .upd-steps {
+  list-style: none;
+  padding: 0;
+}
+.about .upd-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink-2);
+}
+.about .upd-steps li i {
+  flex: none;
+  width: 12px;
+  font-style: normal;
+  text-align: center;
+  color: var(--muted);
+}
+.about .upd-steps li[data-state="done"] i {
+  color: var(--good);
+}
+.about .upd-steps li[data-state="failed"] i,
+.about .upd-steps li[data-state="failed"] {
+  color: var(--critical);
+}
+.about .upd-steps li[data-state="running"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.about .upd-steps li[data-state="running"] i::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--s1);
+  animation: upd-beat 1.2s ease-in-out infinite;
+}
+.about .upd-steps li[data-state="skipped"] {
+  color: var(--muted);
+}
+.about .upd-log code {
+  overflow-wrap: anywhere;
+}
+@keyframes upd-beat {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .about .upd-steps li[data-state="running"] i::before {
+    animation: none;
+  }
+}

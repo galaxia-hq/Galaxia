@@ -15,3 +15,4 @@ import "./features/apps/app-panes.css";
 import "./features/notify/notify.css";
 import "./features/layout/slots.css";
 import "./features/contributions/contributions.css";
+import "./features/update/update.css";

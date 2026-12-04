@@ -611,6 +611,24 @@ naming the two tests of Chat's records that failed; planning a go-live's range o
 everything (the replay below), about 27 minutes here (the Python suite about 14, the browser tests 4, the packages'
 and the repository's checks 4, the TypeScript platform's Python tests 3, the rest 2: estimated).
 
+**Settings' Update** (the logo's menu, its top right; 2026-12-04, the user's choices) does the same from the page, as
+`galaxia update` (galaxia/cli/update.py) does from a terminal -- the update script's rules in the repository. Pressed,
+it asks the platform's `update.plan` (the system tier's, `manage_apps`: the command's `--plan`, run as a job) and
+shows: the commits, folded; what restarts and what that closes -- decided from the target's own map of parts (a
+service restarts when a changed file is in a part it runs or depends on, so a contract's change restarts both sides
+and the machines service restarts when its code or protocol changes; the platform always), a full restart in red
+with every agent it ends where the supervisor's own code changes; a backend whose code changed and is left running;
+the go-live check's size (`--plan --tests`); the apps from git with a newer commit, each ticked, with its open
+panels. **Update** runs the go-live check first; **Update without the tests** is `--force`. The update itself
+(`update.start`, `--start`) runs in a session of its own, outside the supervisor's process groups, so it outlives the
+restarts it makes -- in a full restart, the supervisor's own: `galaxia stop --all` on the old code, then `galaxia
+start` where the platform listened. A failure before anything restarted puts the checkout back and builds it again.
+Its steps are kept in <home>/run/update.json (`update.progress`, read each second across the platform's restart),
+its output in <home>/logs/update-<time>.log; the page loads itself again once Galaxia runs on the new code. Run on
+a scratch checkout and home (2026-12-04): a machines-service change with an app (the machines service and the
+platform restarted, the log and agent services kept), a full restart (a new supervisor on the same port), and a
+README change through the go-live check (0 tests selected, its worktree readied, the platform alone restarted).
+
 ### Quarantine
 
 `tests/quarantine.toml`: a test that fails without a change to blame -- each with why and the day -- still runs, but

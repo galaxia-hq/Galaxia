@@ -1,0 +1,293 @@
+// SETTINGS' UPDATE, as the logo's menu draws it (About.tsx): its button at the menu's top right, beside the ×, and
+// the card it opens under the menu's head -- what updating would change and close, the apps with a newer version
+// (each ticked to update too), the tests run first, then the update's steps as it goes (features/update/store.ts).
+import { useEffect, useState } from "react";
+import { useChrome } from "../core/store/chrome";
+import {
+  dismiss,
+  peek,
+  RUNNING,
+  start,
+  tick,
+  toggle,
+  useUpdate,
+  type Check,
+  type Plan,
+  type PlanAgent,
+  type Progress,
+  type Step,
+} from "../features/update/store";
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Agents named, a few, then how many more. */
+function named(agents: PlanAgent[], most = 6): string {
+  const names = agents.map((a) => a.name || a.agent.slice(0, 8));
+  return names.length > most ? `${names.slice(0, most).join(", ")} and ${names.length - most} more` : names.join(", ");
+}
+
+/** The button at the menu's top right. */
+export function UpdateButton() {
+  const open = useUpdate((s) => s.open);
+  const running = useUpdate((s) => s.progress?.state === "running");
+  return (
+    <button
+      id="update-btn"
+      type="button"
+      className="about-update"
+      aria-expanded={open ? "true" : "false"}
+      aria-controls="update"
+      title="Update Galaxia and its apps"
+      onClick={toggle}
+    >
+      {running ? "Updating…" : "Update"}
+    </button>
+  );
+}
+
+/** The card, under the menu's head, while its button is pressed. */
+export function UpdateCard() {
+  const about = useChrome((s) => s.about);
+  const settings = useChrome((s) => s.settings);
+  const open = useUpdate((s) => s.open);
+  const progress = useUpdate((s) => s.progress);
+  useEffect(() => {
+    if (about && settings) void peek(); // (an update under way, shown as the menu opens)
+  }, [about, settings]);
+  if (!open) return null;
+  return (
+    <section className="about-sec update" id="update" aria-label="Update">
+      {progress ? <Following p={progress} /> : <Planned />}
+    </section>
+  );
+}
+
+function Planned() {
+  const plan = useUpdate((s) => s.plan);
+  const asking = useUpdate((s) => s.asking);
+  const error = useUpdate((s) => s.error);
+  const ticked = useUpdate((s) => s.ticked);
+  const starting = useUpdate((s) => s.starting);
+  if (!plan) return <p className="cfg-note">{asking || !error ? "Checking for updates…" : error}</p>;
+  const galaxiaToo = plan.can && !plan.up_to_date;
+  const apps = plan.apps.filter((a) => ticked[a.name]).length;
+  const label = galaxiaToo
+    ? apps
+      ? `Update Galaxia and ${plural(apps, "app")}`
+      : "Update Galaxia"
+    : apps
+      ? `Update ${plural(apps, "app")}`
+      : "Nothing to update";
+  return (
+    <>
+      <GalaxiaSaid plan={plan} />
+      {galaxiaToo ? <Closes plan={plan} /> : null}
+      <Apps plan={plan} ticked={ticked} />
+      {error ? <p className="cfg-note err">{error}</p> : null}
+      <div className="upd-go">
+        {galaxiaToo ? (
+          <button type="button" id="update-force" disabled={starting} onClick={() => void start(true)}>
+            Update without the tests
+          </button>
+        ) : null}
+        <button
+          type="button"
+          id="update-go"
+          className={plan.full && galaxiaToo ? "primary danger" : "primary"}
+          disabled={starting || (!galaxiaToo && !apps)}
+          onClick={() => void start(false)}
+        >
+          {starting ? "Starting…" : label}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Galaxia's own part: up to date, or the commits it would take (folded), or why it can't. */
+function GalaxiaSaid({ plan }: { plan: Plan }) {
+  if (plan.up_to_date)
+    return (
+      <p className="upd-line">
+        Galaxia is up to date <code>{plan.live?.short}</code>
+      </p>
+    );
+  if (!plan.can && !plan.target) return <p className="cfg-note bad">Galaxia can't update: {plan.why_not}</p>;
+  const n = plan.changes.length + plan.more;
+  return (
+    <>
+      <details className="upd-changes">
+        <summary>
+          <span className="tw" aria-hidden="true"></span>Galaxia <code>{plan.live?.short}</code> →{" "}
+          <code>{plan.target?.short}</code> · {plural(n, "change")}
+        </summary>
+        <ul>
+          {plan.changes.map((c) => (
+            <li key={c.commit}>
+              <code>{c.short}</code> {c.subject}
+            </li>
+          ))}
+          {plan.more ? <li>… and {plan.more} more</li> : null}
+        </ul>
+      </details>
+      {!plan.can ? <p className="cfg-note bad">Galaxia can't update: {plan.why_not}</p> : null}
+    </>
+  );
+}
+
+/** What updating Galaxia restarts and closes: a full restart's warning, with every agent it ends; else each service
+ * restarted and what that closes. Then the tests run first. */
+function Closes({ plan }: { plan: Plan }) {
+  const running = plan.agents.filter((a) => RUNNING.has(a.status));
+  return (
+    <>
+      {plan.full ? (
+        <div className="upd-full" role="alert">
+          <b>A full restart.</b> {plan.full.closes}
+          {plan.agents.length ? (
+            <div className="upd-ends">
+              {plural(plan.agents.length, "agent")} end: {named(plan.agents)}.
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <div className="upd-closes">
+          <h4>What restarts</h4>
+          <ul>
+            {plan.restarts.map((r) => (
+              <li key={r.name} data-restart={r.name}>
+                <b>{upper(r.label)}.</b> {r.closes}
+                {r.name === "hooks" && running.length ? <> Running now: {named(running)}.</> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {plan.backends.map((b) => (
+        <p className="cfg-note" key={b.name}>
+          {b.label}'s backend changes; it keeps running its earlier code until it next starts.
+        </p>
+      ))}
+      <CheckSaid />
+    </>
+  );
+}
+
+function CheckSaid() {
+  const check = useUpdate((s) => s.check);
+  return <p className="cfg-note upd-check">{checkSaid(check)}</p>;
+}
+
+/** The go-live check, said: what runs first, and that nothing changes if a test fails. */
+export function checkSaid(check: Check | "asking" | null): string {
+  if (check === "asking") return "First, the tests these changes can affect run (working out which…).";
+  if (check && !check.tests) return "No test is affected by these changes.";
+  if (check)
+    return (
+      `First, ${check.tests} of ${check.of} tests these changes can affect run, about ` +
+      `${plural(check.minutes, "minute")}. If one fails, nothing changes.`
+    );
+  return "First, the tests these changes can affect run. If one fails, nothing changes.";
+}
+
+function Apps({ plan, ticked }: { plan: Plan; ticked: Record<string, boolean> }) {
+  if (!plan.apps.length) return <p className="cfg-note">Every app is up to date.</p>;
+  return (
+    <div className="upd-apps">
+      <h4>Apps with a newer version</h4>
+      {plan.apps.map((a) => (
+        <label key={a.name} className="upd-app">
+          <input
+            type="checkbox"
+            data-app={a.name}
+            checked={!!ticked[a.name]}
+            onChange={(e) => tick(a.name, e.currentTarget.checked)}
+          />
+          <span>{a.label}</span>
+          <span className="cfg-note">
+            {a.open ? `restarts; ${plural(a.open, "open panel")} reload` : "restarts; none open"}
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+const MARK: Record<Step["state"], string> = { waiting: "○", running: "", done: "✓", failed: "✕", skipped: "–" };
+
+/** For how long a step has run, said once it is over a minute (the clock read every 15 s, not as it draws). */
+function useMinutes(since: number | undefined): string {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now() / 1000), 15000);
+    return () => clearInterval(t);
+  }, []);
+  if (!since) return "";
+  const m = Math.floor((now - since) / 60);
+  return m >= 1 ? ` · ${plural(m, "minute")} so far` : "";
+}
+
+function StepSaid({ s }: { s: Step }) {
+  const so_far = useMinutes(s.state === "running" ? (s.at ?? undefined) : undefined);
+  return (
+    <li data-state={s.state} data-step={s.name}>
+      <i aria-hidden="true">{MARK[s.state]}</i>
+      <span>
+        {s.label}
+        {so_far}
+        {s.said ? <span className="cfg-note"> · {s.said}</span> : null}
+      </span>
+    </li>
+  );
+}
+
+/** An update under way, or ended: its steps, what it said, its log. */
+function Following({ p }: { p: Progress }) {
+  const galaxia = p.from?.commit !== p.to?.commit;
+  const title =
+    p.state === "running"
+      ? galaxia
+        ? `Updating Galaxia to ${p.to?.short ?? ""}`
+        : "Updating apps"
+      : p.state === "done"
+        ? "Updated"
+        : "The update stopped";
+  return (
+    <div className="upd-run" data-state={p.state}>
+      <p className="upd-line">
+        <b>{title}</b>
+      </p>
+      <ol className="upd-steps">
+        {p.steps.map((s) => (
+          <StepSaid key={s.name} s={s} />
+        ))}
+      </ol>
+      {p.state === "running" ? (
+        <p className="cfg-note">
+          {p.full ? "Every agent ends during the restart. " : ""}
+          {galaxia ? "The page loads again on its own once Galaxia is back." : ""}
+        </p>
+      ) : null}
+      {p.state === "done" ? (
+        <p className="cfg-note">
+          {upper(p.said)}
+          {galaxia ? ". Loading the page again…" : "."}
+        </p>
+      ) : null}
+      {p.state === "failed" ? (
+        <>
+          <p className="cfg-note err">{upper(p.said)}.</p>
+          <div className="upd-go">
+            <button type="button" id="update-close" onClick={dismiss}>
+              Close
+            </button>
+          </div>
+        </>
+      ) : null}
+      <p className="cfg-note upd-log">
+        Its log: <code>{p.log}</code>
+      </p>
+    </div>
+  );
+}

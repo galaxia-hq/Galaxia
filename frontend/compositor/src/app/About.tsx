@@ -1,5 +1,6 @@
 // THE LOGO'S MENU, as the App draws it (Live.tsx: into the top bar's .about-wrap, once first opened), over its store
-// (core/store/chrome.ts): a title and its ×; Settings (the first party app: the look, Galaxia's settings, the apps)
+// (core/store/chrome.ts): a title, its Update (Galaxia's own update and its apps': Update.tsx, the card it opens under
+// the head) and its ×; Settings (the first party app: the look, Galaxia's settings, the apps)
 // opened from it; this page's own choices it has no call for (Chat's earlier turns, the notifications'); the hook servers; the
 // groups' and apps' managers; at its foot, whether it is live and the home it shows. Each button does what the module
 // whose it is set in the store (its `acts`); its parts keep the ids the page's tests and the reader's own views know
@@ -7,6 +8,7 @@
 import { liveState, useChrome } from "../core/store/chrome";
 import { Leave } from "../features/notify/Leave";
 import { X } from "./Chrome";
+import { UpdateButton, UpdateCard } from "./Update";
 
 const pressed = (on: boolean) => (on ? "true" : "false");
 
@@ -124,17 +126,22 @@ export function About() {
     <div className="about" id="about" hidden={!about}>
       <div className="about-head">
         <h3>Settings</h3>
-        <button
-          className="about-x"
-          id="about-x"
-          type="button"
-          title="Close (Esc)"
-          aria-label="Close settings"
-          onClick={() => acts.close?.()}
-        >
-          {X}
-        </button>
+        <div className="about-head-end">
+          {/* Galaxia's own update, and its apps' (Update.tsx): not in a snapshot */}
+          {settings ? <UpdateButton /> : null}
+          <button
+            className="about-x"
+            id="about-x"
+            type="button"
+            title="Close (Esc)"
+            aria-label="Close settings"
+            onClick={() => acts.close?.()}
+          >
+            {X}
+          </button>
+        </div>
       </div>
+      {settings ? <UpdateCard /> : null}
       <div className="row about-open" id="open-cfg" hidden={!settings}>
         <span className="cfg-note">The look, the model Galaxia uses and its settings, the apps</span>
         <button id="open-settings" type="button" className="primary" onClick={() => acts.settings?.("general")}>
