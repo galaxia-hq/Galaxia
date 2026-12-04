@@ -91,6 +91,32 @@ test("a new actor started from the Sidebar's + is shown with its message box rea
     await expect(box).toHaveValue("typed while it loads");
     // started with its own executor (step 25), in a task of the two: an app with no panel, so none opened above it
     await expect(page.locator(".app-pane[data-app=executor]")).toHaveCount(0);
+    // -- and none shown (25.3): the agent alone in the list, its own row, no task's, and no row of its executor's; one
+    // box in its tab's map; its own tile in the rail
+    type Open = { app: string; agent?: string; id: string };
+    const now = (await (await page.request.get("/api/home")).json()) as {
+      gatherers: { agents: { channel: string; session?: { cwd: string } }[] }[];
+      instances: Record<string, Open>;
+    };
+    const channel = now.gatherers.flatMap((g) => g.agents).find((a) => a.session?.cwd === cwd)?.channel ?? "";
+    const own = Object.values(now.instances).find((i) => i.app === "executor" && i.agent === channel);
+    expect(own).toBeTruthy(); // (its own executor, in its task)
+    const cards = (where: string, end: string) =>
+      side(page)
+        .locator(`${where} [data-card]`)
+        .evaluateAll(
+          (els, e) =>
+            els.filter((x) => (x as HTMLElement).dataset.card?.endsWith(`\u0000${e}`)).map((x) => x.className),
+          end,
+        );
+    await expect.poll(() => cards("#agents", channel)).toEqual([expect.not.stringMatching(/\btask\b/)]);
+    expect(await cards("#agents", `app:${own!.id}`)).toEqual([]);
+    const map = page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-mcell");
+    await expect(map).toHaveCount(1);
+    await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-mcell.app")).toHaveCount(0);
+    await side(page).locator("#agents .lb-fold").click();
+    await expect.poll(() => cards("#rail", channel)).toEqual([expect.not.stringMatching(/\br-task\b/)]);
+    expect(await cards("#rail", `app:${own!.id}`)).toEqual([]);
   } finally {
     // the actor started forgotten, never having had a message: the home as it was for the tests after
     type Listed = { session?: { session_id: string; cwd: string } };

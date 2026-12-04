@@ -3,6 +3,7 @@
 // every APPS_READ ms (`now`: at once; -> once read), the page drawn again where they changed (home.ts's homeDrawn). What
 // the layout knows of a group's apps -- a task's panels, a tab's, an app's place -- it reads here. (The Sidebar reads
 // its own, apps.list of a group, in its frame.)
+import { hasPanel } from "@galaxia/ui/home/tasks";
 import type { Apps, Instance } from "../../core/model/types";
 import { appsKnown, appsRead, newerTree, type Known } from "../../core/model/home-read";
 import type { PageHome } from "../../core/page/types";
@@ -88,10 +89,12 @@ export function appsFollowHome(home: PageHome): void {
 }
 
 /** An open instance as the page has it -- {app (its manifest), id, title, name (the user's), folder, inst} -- null: of an
- * app not found here, or one in a place of the screen's own (its slot, a first party app's: always there, no item). */
+ * app not found here, or one the page shows no instance of (@galaxia/ui's `hasPanel`): one in a place of the screen's
+ * own (its slot, a first party app's: always there, no item), or (step 25.3) one with no panel -- an agent's own
+ * executor -- no box of a tab's map, no panel of its task's, its task's still. */
 function appOf(i: Instance, gname: string): AppItem | null {
   const app = appHost.named(i.app);
-  return app && ((app as { slot?: string | null }).slot || "panel") === "panel"
+  return app && hasPanel(app)
     ? ({
         app,
         id: i.id,

@@ -1,6 +1,7 @@
 // The rail's view-model: what nav#rail draws, in its order, from a home, the list's view and the rail's own.
 import { describe, expect, it } from "vitest";
 import { buildRail, type RailView, type RNode } from "./rail-model";
+import { appListedOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
 /** A node as its key, and what is in it, so a rail reads as an outline. */
@@ -72,6 +73,28 @@ describe("the rail", () => {
     expect(m.foot).toBe(true);
     const task = (m.nodes[0] as { kids: RNode[] }).kids.find((n) => n.kind === "task");
     expect(task).toMatchObject({ n: 2, dot: true, what: "2 actors", first: "t1", face: t1 });
+  });
+
+  it("draws an agent in a task with its own executor alone as its own tile, the executor none (25.3)", () => {
+    const solo = actor("g", "solo", { created: 6 });
+    const executor = app("g", "x1", { app: appListedOf("executor", { label: "Executor", panel: null }) });
+    const ctx = ctxOf(
+      {
+        gatherers: [gatherer("g", [solo, t1, t2])],
+        tasks: {
+          g: {
+            tasks: [
+              { id: 1, name: null },
+              { id: 9, name: null },
+            ],
+            tasked: { solo: 1, "app:x1": 1, t1: 9, t2: 9 },
+          },
+        },
+      },
+      { apps: { g: [executor] } },
+    );
+    const m = buildRail(ctx, viewOf(), railOf());
+    expect(m.nodes.map(outline)).toEqual([["g:g", ["a:g/solo", "t:g/9"]]]);
   });
 
   it("shows every folder, and its saved and closed lines, as its foot says; a busy folder folded by the reader", () => {

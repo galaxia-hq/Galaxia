@@ -1,6 +1,7 @@
 // The list's view-model: what aside#agents draws, in its order, from a home and what is shown.
 import { describe, expect, it } from "vitest";
 import { buildList, type ActorRow, type FolderNode, type FoldNode, type GathererNode, type Node } from "./model";
+import { appListedOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
 /** A node, as its kind and key, and what is in it, so a list reads as an outline. */
@@ -202,5 +203,37 @@ describe("the list", () => {
     const opened = buildList(ctx, { ...view, foldersOpen: new Set(["g\u00001"]) });
     const inside = ((opened.top[0] as GathererNode).kids[0] as FoldNode).kids[0] as FolderNode;
     expect(inside.kids!.map(outline)).toEqual(["g/b1"]);
+  });
+
+  it("draws an agent in a task with its own executor alone, as its own row: an app with no panel is no item (25.3)", () => {
+    const solo = actor("g", "solo", { created: 6 }),
+      duo1 = actor("g", "d1", { created: 4 }),
+      duo2 = actor("g", "d2", { created: 3 }),
+      paired = actor("g", "pd", { created: 2 });
+    const executor = (id: string) => app("g", id, { app: appListedOf("executor", { label: "Executor", panel: null }) });
+    const pad = app("g", "p1", { app: appListedOf("notepad", { label: "Notepad", panel: "panel/index.html" }) });
+    const ctx = ctxOf(
+      {
+        gatherers: [gatherer("g", [solo, duo1, duo2, paired])],
+        tasks: {
+          g: {
+            tasks: [
+              { id: 1, name: null },
+              { id: 2, name: null },
+              { id: 3, name: null },
+            ],
+            tasked: { solo: 1, "app:x1": 1, d1: 2, d2: 2, "app:x2": 2, pd: 3, "app:x3": 3, "app:p1": 3 },
+          },
+        },
+      },
+      { apps: { g: [executor("x1"), executor("x2"), executor("x3"), pad] } },
+    );
+    const kids = (buildList(ctx, viewOf()).top[0] as GathererNode).kids;
+    // the agent and its executor alone: its own row, its task's key still its task's; two agents: a task of two
+    // actors, no app said; an agent and an app with a panel: a task
+    expect(kids.map(outline)).toEqual(["g/solo", "g/task:2", "g/task:3"]);
+    expect(kids[0]).toMatchObject({ kind: "actor", task: "g\u0000t1", label: { text: "No message yet" } });
+    expect(kids[1]).toMatchObject({ kind: "task", what: "2 actors" });
+    expect(kids[2]).toMatchObject({ kind: "task", what: "1 actor, 1 app" });
   });
 });

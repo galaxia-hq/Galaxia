@@ -6,6 +6,7 @@ import { as } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { renderAgents } from "./list";
 import { takeTree } from "./seen";
+import { hasPanel } from "./tasks";
 import type { AppItem } from "./types";
 
 /** An instance of an app, as the host lists it. */
@@ -100,11 +101,11 @@ export function appsFollowHome(home: PageHome): void {
   }
 }
 // an open instance as the list has it -- {app (its manifest), id, title, name (the user's), folder, inst} -- null: of an
-// app not found here
+// app not found here, or one the list shows no instance of (`hasPanel`): (1.4) one in a place of the screen's own (its
+// slot, a first party app's), there always; (step 25.3) one with no panel -- an agent's own executor -- its task's still
 function appOf(i: Instance, gname: string): AppItem | null {
   const app = L.appHost.named(i.app);
-  // (1.4) an app in a place of the screen's own (its slot, a first party app's) is no row: it is there always
-  return app && (app.slot || "panel") === "panel"
+  return app && hasPanel(app)
     ? { app, id: i.id, title: i.title || "", name: i.name || "", folder: i.folder || null, group: gname, inst: i }
     : null;
 }

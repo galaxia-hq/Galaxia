@@ -62,9 +62,10 @@ export function taskActors<G extends Group>(ctx: Ctx, g: G, id: number): ActorOf
 /** Its LEAD, whose state its row says: the first of them -- none open, the latest used of all. */
 export const taskLead = <G extends Group>(ctx: Ctx, g: G, id: number): ActorOf<G> | null =>
   taskActors(ctx, g, id)[0] || taskMembers(ctx, g, id).sort((x, y) => (y.last || 0) - (x.last || 0))[0] || null;
-/** A task's apps, as they were opened. */
+/** A task's apps, as they were opened: those shown (`hasPanel`) -- an agent's own executor, with no panel, is its task's
+ * all the same, only not one of its items shown, said or carried along by the list. */
 export const taskApps = <O extends AppItem>(ctx: Ctx<Group, O>, g: Group, id: number): O[] =>
-  ctx.apps(g.name).filter((o) => appTaskOf(ctx, g.name, o.id) === id);
+  ctx.apps(g.name).filter((o) => appTaskOf(ctx, g.name, o.id) === id && hasPanel(o.app));
 /** Its items: its actors' channels, then its apps' (those open). */
 export const taskItems = (ctx: Ctx, g: Group, id: number): string[] => [
   ...taskMembers(ctx, g, id).map((a) => a.channel),
@@ -103,6 +104,19 @@ export function taskWhat(ctx: Ctx, g: Group, id: number): string {
   return [all.length ? plural(all.length, "actor") : null, apps.length ? plural(apps.length, "app") : null]
     .filter(Boolean)
     .join(", ");
+}
+
+/** An app the list, the rail and a tab's map show an instance of (DESIGN.md, step 25.3): one drawn in a panel of its
+ * own -- not one in a place of the screen's own (its slot, a first party app's: there always), nor one with no
+ * `[panel]` (the executor, file activity, any app with none: still its task's and its agent's, only not shown). */
+export const hasPanel = (app: AppManifest | null | undefined): boolean =>
+  !!app && (app.slot || "panel") === "panel" && app.panel !== null;
+/** The one actor a task shows, where it shows nothing else -- its apps with no panel not shown (`hasPanel`: an agent
+ * and its own executor, every agent started since step 25) -- drawn as that actor alone, not as a task; null: it shows
+ * more, or none. */
+export function soleActor<G extends Group>(ctx: Ctx, g: G, id: number): ActorOf<G> | null {
+  const all = taskMembers(ctx, g, id);
+  return all.length === 1 && !taskApps(ctx, g, id).length ? all[0] : null;
 }
 
 /** An app every agent of its group may use (its manifest's access "group"): in no task, ever. */

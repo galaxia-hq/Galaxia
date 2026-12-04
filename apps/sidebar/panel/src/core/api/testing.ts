@@ -15,7 +15,7 @@ export const appListedOf = (name: string, more: Partial<api.AppListed> = {}): ap
   instructions: "",
   agent: { offered: false, name: "{app} · {folder}" },
   mark: false,
-  panel: null,
+  panel: "panel/dist/index.html", // (one with none: not shown in the list, step 25.3)
   tools: [],
   handles: [],
   links: [],

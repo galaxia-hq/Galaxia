@@ -35,6 +35,7 @@ import {
   taskLead,
   taskMembers,
   taskName,
+  soleActor,
   taskOf,
   taskStatus,
 } from "./tasks";
@@ -385,10 +386,11 @@ class RailBuilder {
   }
 
   // -- tiles
-  /** An actor's tile, or its task's -- once, where the first of its items comes. */
+  /** An actor's tile, or its task's -- once, where the first of its items comes. A task that shows it alone (step
+   * 25.3: it and its own executor, which has no panel) is its own tile. */
   private rowsOf(g: Gatherer, a: Actor): RTile[] {
     const id = taskOf(this.ctx, g.name, a);
-    return id === null ? [this.actor(g, a)] : this.taskOnce(g, id);
+    return id === null || soleActor(this.ctx, g, id) ? [this.actor(g, a)] : this.taskOnce(g, id);
   }
   private taskOnce(g: Gatherer, id: number): RTile[] {
     const k = `${g.name}\u0000${id}`;

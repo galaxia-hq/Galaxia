@@ -39,6 +39,7 @@ import {
   taskLead,
   taskMembers,
   taskName,
+  soleActor,
   taskOf,
   taskStatus,
   taskWhat,
@@ -351,10 +352,11 @@ class Builder {
     ];
   }
 
-  /** An actor's rows: its own, or its task's, once -- where the first of its items comes. */
+  /** An actor's rows: its own, or its task's, once -- where the first of its items comes. A task that shows it alone
+   * (step 25.3: it and its own executor, which has no panel) is its own row. */
   rowsOf(g: Gatherer, a: Actor, group: string): Row[] {
     const id = taskOf(this.ctx, g.name, a);
-    return id === null ? [this.actorRow(g, a, group)] : this.taskRows(g, id, group);
+    return id === null || soleActor(this.ctx, g, id) ? [this.actorRow(g, a, group)] : this.taskRows(g, id, group);
   }
   private taskRows(g: Gatherer, id: number, group: string): Row[] {
     const k = `${g.name}\u0000${id}`;

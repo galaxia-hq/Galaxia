@@ -498,6 +498,8 @@ export interface components {
       instances?: {
         [key: string]: components["schemas"]["OpenInstance"];
       };
+      /** @description (step 23) the machines, the home's (`local`) first, then each the machines service lists -- only where one is listed */
+      machines?: components["schemas"]["MachineSeen"][];
       cwd: string;
       permission_modes: string[];
       terminals: boolean;
@@ -594,6 +596,23 @@ export interface components {
       };
       name: string;
       attached: string[];
+      /** @description (step 23) the machine it runs on, where it is not the home's (`local`) */
+      machine?: string;
+      /** @description (step 25) the one agent's whose own it is (its channel): an agent's own executor */
+      agent?: string;
+    };
+    /**
+     * MachineSeen
+     * @description (step 23) A machine as machines.list says it: its name, how it is reached, Galaxia's folder there, and its state now ("reachable", "connecting", "unreachable": since when, why).
+     */
+    MachineSeen: {
+      name: string;
+      reach: string[];
+      home: string;
+      state: string;
+      since: number | null;
+      why: string | null;
+      there: string | null;
     };
     /**
      * Place
