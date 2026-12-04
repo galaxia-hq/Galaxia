@@ -45,7 +45,7 @@ import {
   actorOf,
   APPS_SERVER,
   channelsOf,
-  lead,
+  coordinatesGroup,
   type AgentCall,
   type AgentToolsOffered,
   type AgentToolsParts,
@@ -175,13 +175,14 @@ export class AgentTools implements AgentToolsOffered {
    * guard on its harness's own edit tools: an EDIT hook whose url is /api/apps/guard, which the agent layer runs as its
    * harness takes one. Nothing when no app is installed. (What a harness takes of it -- none of it, for one the agent
    * layer has no rules for -- is the agent layer's to say.) */
-  async launchKit(s: Row): Promise<LaunchKit> {
+  async launchKit(given: Row): Promise<LaunchKit> {
+    const s = this.p.marked(given); // (a lead: as the actor it was)
     const gatherer = textOf(s.gatherer);
     if (!this.origin || !gatherer) return NONE();
     const executor = await this.executor(s);
     if (!this.on().length && executor === null && !this.agentCalls().length) return NONE();
     const channels = channelsOf(s);
-    const head = lead(s);
+    const head = coordinatesGroup(s);
     const mine = head ? [] : await this.taskApps(gatherer, channels);
     const server = {
       name: APPS_SERVER,
@@ -207,11 +208,12 @@ export class AgentTools implements AgentToolsOffered {
 
   // ---- a call
 
-  /** The session an actor's id names (its own, or the one it was started under), else AppError 404. */
+  /** The session an actor's id names (its own, or the one it was started under), marked as relationships/ keeps it
+   * (`marked`: a lead, the actor it was), else AppError 404. */
   rowOf(rows: readonly Row[], actor: string): Row {
     const row = rows.find((r) => actor && (actor === r.session_id || actor === r.started_as));
     if (row === undefined) throw new AppError(`${actor || "(none)"}: not an actor this platform runs`, 404);
-    return row;
+    return this.p.marked(row);
   }
 
   private instanceLine(i: Instance, why: string | null = null): string {
@@ -262,7 +264,7 @@ export class AgentTools implements AgentToolsOffered {
       harness: (row.harness as string | undefined) ?? null,
       folder: textOf(row.cwd) || null,
     };
-    return this.p.call(app, inst, tool, own, caller, lead(row));
+    return this.p.call(app, inst, tool, own, caller, coordinatesGroup(row));
   }
 
   /** An agent call by the actor of `row` (actor_tools.ts): asked of the agent service as that actor, its answer the
@@ -321,7 +323,7 @@ export class AgentTools implements AgentToolsOffered {
   async appsMine(row: Row): Promise<string> {
     const listed = new Set(this.on().map((m) => m.name)); // (an executor's window: no agent's to call by name)
     const mine = (await this.p.usable(row)).filter(([i]) => listed.has(i.app));
-    const head = lead(row)
+    const head = coordinatesGroup(row)
       ? "You coordinate this group: you may use every instance of its apps."
       : "The instances you may use now. Every agent of your group may also use the group's apps (" +
         (this.on()
@@ -349,7 +351,7 @@ export class AgentTools implements AgentToolsOffered {
    * instances of each it may use now (`usable`) -- and every app installed, as apps_list says it (`installed`). */
   async listed(rows: readonly Row[], actor: string): Promise<Record<string, unknown>> {
     const row = this.rowOf(rows, actor);
-    const head = lead(row);
+    const head = coordinatesGroup(row);
     const mine = new Map<string, Record<string, unknown>[]>();
     for (const [i, w] of await this.p.usable(row)) {
       if (!mine.has(i.app)) mine.set(i.app, []);

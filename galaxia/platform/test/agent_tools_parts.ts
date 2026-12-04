@@ -48,6 +48,8 @@ export function parts(
     agentCalls?: AgentCallsDefined;
     /** what the agent service answers a call (op, its arguments): a value, or an error thrown */
     answers?: (op: string, args: Record<string, unknown>) => unknown;
+    /** (step 26) the leads, by session id: their rows marked `lead`, as relationships/ marks them */
+    leads?: string[];
   } = {},
 ) {
   const calls: [string, string, string, Record<string, unknown>, Caller, boolean][] = [];
@@ -94,6 +96,7 @@ export function parts(
     executorApp: (executors, row) => serving.executorApp(executors, row),
     machine: (executors, row, name, given) => serving.machine(executors, row, name, given),
     agentCalls: () => o.agentCalls ?? AGENT_CALLS,
+    marked: (row) => ((o.leads ?? []).includes(String(row.session_id)) ? { ...row, lead: true } : row),
     ask: async (op, args) => {
       asked.push([op, args]);
       return o.answers ? o.answers(op, args) : { asked: op };

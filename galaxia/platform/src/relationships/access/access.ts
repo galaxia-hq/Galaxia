@@ -5,7 +5,9 @@
 //
 //     task     the agent and the instance are in the same task (tasks.ts): an item each, of one task
 //     group    the instance is of the agent's group (an app all of whose agents share, as Notes' one notebook)
-//     lead     the agent is its group's coordinator agent: every instance of its group
+//     lead     the agent is its group's coordinator agent: every instance of its group -- one the user started
+//              (`coordinatesGroup`), not a lead (step 26: an actor made the coordinator agent of its subagents' folder,
+//              its row marked `lead` by relationships.ts's `marked`), which keeps the ordinary actor's access
 //
 // And one for an executor's window (the [executor] role, step 23): the window that runs the agent's machine tools, as
 // serving.ts's executor rule picks it (`executorOf`, handed in) -- its own executor (step 25) or its Local executor,
@@ -27,7 +29,7 @@
 // model call yet (`started`), which is given what it may use as it starts. The first settle of a group after the
 // platform starts only takes note.
 import { sortedStrings } from "../../shared/order.ts";
-import { channelsOf, lead } from "../../interfaces/agents.ts";
+import { channelsOf, coordinatesGroup } from "../../interfaces/agents.ts";
 import type { Agents, Row } from "../agent_calls.ts";
 import type { Host, Instance } from "../apps_seen.ts";
 import { appItem, appOf, type GroupTasks, type Tasks } from "../tasks.ts";
@@ -43,7 +45,7 @@ export const STREAM = "Apps"; // the stream an access change is told in, as the 
 export const AUTHOR = "ag";
 // The channels a session is known by (its own, and the one it was started under: a codex session's), and whether it
 // is its group's coordinator agent (every instance of its group): interfaces/agents.ts's, as agents/' tools read them.
-export { channelsOf, lead };
+export { channelsOf, coordinatesGroup };
 
 type Told = Map<string, [string, string, string]>; // instance id -> [app, its name, as shown]
 
@@ -93,7 +95,7 @@ export class Access {
     if (!g || instance.gatherer !== g) return null;
     const m = this.manifest(instance.app);
     if (m === null) return null;
-    if (lead(row)) return LEAD_WHY;
+    if (coordinatesGroup(row)) return LEAD_WHY;
     const got = known ?? this.tasks.of(g);
     const mine = channelsOf(row)
       .map((c) => got.tasked[c])

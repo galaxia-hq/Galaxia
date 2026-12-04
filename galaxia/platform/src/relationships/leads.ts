@@ -64,6 +64,8 @@ export const START_TRIES = 60;
 export const START_WAIT = 1.0;
 /** the most seconds a change rung goes by whether any lead was kept as last read (another platform's on this home) */
 export const ANY_SECONDS = 5;
+/** the most seconds the lead records are taken as last read (what another platform on this home wrote since) */
+export const RECORDS_SECONDS = 1;
 
 const LEAD_FOLDERS = `CREATE TABLE IF NOT EXISTS lead_folders (
     folder INTEGER PRIMARY KEY,
@@ -79,6 +81,8 @@ const LEAD_SUBAGENTS = `CREATE TABLE IF NOT EXISTS lead_subagents (
 /** The records (module doc): which folder each lead leads, and whose subagent each subagent is. */
 export class LeadRecords {
   private store: Store;
+  /** the folders as last read, and when (ms): read again RECORDS_SECONDS on, or once this platform wrote them */
+  private cache: { at: number; folders: Map<number, string> } | null = null;
 
   constructor(store: Store) {
     this.store = store;
@@ -97,6 +101,13 @@ export class LeadRecords {
 
   /** {folder: its lead}, the oldest first. */
   folders(): Map<number, string> {
+    const now = Date.now();
+    if (this.cache === null || now - this.cache.at > RECORDS_SECONDS * 1000)
+      this.cache = { at: now, folders: this.readFolders() };
+    return new Map(this.cache.folders);
+  }
+
+  private readFolders(): Map<number, string> {
     return this.read(
       "lead_folders",
       (db) =>
@@ -125,6 +136,7 @@ export class LeadRecords {
 
   /** `lead` the lead of `folder` from now on -- of it alone: any other it led forgotten. */
   put(folder: number, lead: string): void {
+    this.cache = null;
     this.store.transaction(OWNER, ["lead_folders"], (db) => {
       db.prepare("DELETE FROM lead_folders WHERE lead = ? AND folder != ?").run(lead, folder);
       db.prepare("INSERT OR REPLACE INTO lead_folders (folder, lead, at) VALUES (?, ?, ?)").run(folder, lead, isoNow());
@@ -133,6 +145,7 @@ export class LeadRecords {
 
   /** The folder no lead's: its lead's subagents forgotten with it. */
   drop(folder: number): void {
+    this.cache = null;
     this.store.transaction(OWNER, ["lead_folders", "lead_subagents"], (db) => {
       const row = db.prepare("SELECT lead FROM lead_folders WHERE folder = ?").get(folder) as
         { lead: string } | undefined;

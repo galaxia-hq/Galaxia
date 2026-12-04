@@ -151,6 +151,56 @@ describe("tools.ts: the apps' tools for an agent", () => {
     assert.equal(calls.at(-1)?.[5], true); // reaches all, attached to none
   });
 
+  it("takes a lead for the actor it was, where a coordinator agent the user started reaches every app (step 26)", async () => {
+    const p1 = { session_id: "p1", gatherer: "g", cwd: "/w", harness: "claude", role: "coordinator" };
+    const rows = [...ROWS, p1];
+    const { p, calls } = parts({
+      apps: [app("book"), app("chart"), app("notes", { access: "group" })],
+      rows,
+      leads: ["p1"], // (its row marked as relationships/ marks a lead's)
+      usable: {
+        p1: [[inst("b1", "book"), "your task (task:1)"]],
+        lead: [
+          [inst("b1", "book"), "you coordinate this group"],
+          [inst("b2", "book"), "you coordinate this group"],
+        ], // (access.ts's, of the rows it is given: leads.test.ts)
+      },
+    });
+    const g = new AgentTools(p);
+    g.origin = "http://127.0.0.1:4999";
+    assert.equal(
+      text(await g.call(rows, "p1", "book_add", { instance: "b2" })),
+      "b2: you may not use Book (id b2): it is not in your task. Yours: Book (id b1) in /w: your task (task:1). The " +
+        "user can put it in your task from the platform.",
+    );
+    assert.equal(text(await g.call(rows, "p1", "book_add", { instance: "b1" })), "book_add on b1");
+    assert.equal(calls.at(-1)?.[5], false, "a lead reaches no instance outside its task");
+    await g.call(rows, "lead", "book_add", { instance: "b2" });
+    assert.equal(calls.at(-1)?.[5], true, "a coordinator agent the user started: every instance of its group");
+    assert.ok(text(await g.call(rows, "p1", "apps_mine", {})).startsWith("The instances you may use now."));
+    assert.equal((await g.launchKit(p1)).instructions, "Use book.", "its task's apps' words, as any actor's");
+    const gw = new AgentRoutes({ tools: g, sessions: async () => rows, now: () => 77 });
+    const routes = new Map<string, (r: Req) => Promise<{ body: Buffer }>>();
+    gw.register(
+      { add: (_m, at, handler) => void routes.set(at, handler as (r: Req) => Promise<{ body: Buffer }>) },
+      { answer: () => undefined },
+      () => undefined,
+    );
+    const listed = async (actor: string) =>
+      (
+        JSON.parse(
+          (
+            await (routes.get("/mcp/{actor}") as (r: Req) => Promise<{ body: Buffer }>)(
+              req(`/mcp/${actor}`, { jsonrpc: "2.0", id: 1, method: "tools/list" }, actor),
+            )
+          ).body.toString(),
+        ).result.tools as Row[]
+      ).map((t) => String(t.name));
+    assert.ok(!(await listed("p1")).includes("chart_add"), "a lead is not offered every app");
+    assert.ok((await listed("p1")).includes("book_add"));
+    assert.ok((await listed("lead")).includes("chart_add"), "a coordinator agent the user started is");
+  });
+
   it("answers the tools for the apps themselves", async () => {
     const { p, calls } = parts({ usable: { c1: [[inst("b1", "book", { name: "Trip" }), "your task (task:1)"]] } });
     const g = new AgentTools(p);

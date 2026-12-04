@@ -101,6 +101,35 @@ describe("where a subagent goes (step 26)", () => {
     assert.equal((await p.places.application.placed("cg", "x", "g", { folder: null, subagent: true })) !== null, true);
   });
 
+  it("leaves a lead the app access of the actor it was, where a coordinator agent the user started has all", async () => {
+    const rows: Row[] = [
+      { session_id: "p1", gatherer: "g", cwd: "" },
+      { session_id: "c", gatherer: "g", cwd: "", role: "coordinator" },
+    ];
+    const p = home(rows);
+    const work = path.join(p.home, "work");
+    fs.mkdirSync(work);
+    const pad = await p.places.instances.open("pad", "g", work); // (a task's app, in no task)
+    await p.places.application.place("p1", null, null, true);
+    const row = async (id: string) => (await p.places.agents.sessions()).find((r) => r.session_id === id) as Row;
+    assert.equal((await row("p1")).lead, true, "its row marked, as every row relationships/ reads");
+    assert.equal(p.places.toolParts().marked({ ...rows[0] }).lead, true, "and every row agents/' tools decide by");
+    assert.equal(p.places.marked({ session_id: "x", role: "coordinator" }).lead, undefined);
+    assert.deepEqual(await p.places.access.usable(await row("p1")), [], "no instance outside its task");
+    assert.equal(await p.places.access.mayUse(pad, { gatherer: "g", channel: "p1" }), false);
+    assert.deepEqual(
+      (await p.places.access.usable(await row("c"))).map(([i, why]) => [i.id, why]),
+      [[pad.id, "you coordinate this group"]],
+    );
+    assert.equal(await p.places.access.mayUse(pad, { gatherer: "g", channel: "c" }), true);
+    await p.places.taskChange({ gatherer: "g", do: "add", to: "p1", items: [`app:${pad.id}`] });
+    assert.equal(
+      await p.places.access.mayUse(pad, { gatherer: "g", channel: "p1" }),
+      true,
+      "in its task: as any actor",
+    );
+  });
+
   it("refuses a subagent to an actor on its own, saying why", async () => {
     const p = home([{ session_id: "solo", gatherer: "self:solo", cwd: "" }]);
     await assert.rejects(p.places.application.place("solo", null, null, true), /an actor on its own/);

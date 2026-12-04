@@ -24,7 +24,7 @@ import { sortedStrings } from "../../shared/order.ts";
 import { truthy } from "../../shared/arguments.ts";
 import type { Host } from "../apps_seen.ts";
 import { appOf, type GroupTasks } from "../tasks.ts";
-import { channelsOf, GROUP, GROUP_WHY, lead } from "./access.ts";
+import { channelsOf, coordinatesGroup, GROUP, GROUP_WHY } from "./access.ts";
 
 type Row = Record<string, unknown>;
 
@@ -120,7 +120,7 @@ export class Serving {
   }
 
   /** The apps whose tools an agent of `gatherer` (any of `channels`) is given by name: each "group" app, and each
-   * "task" app it may use an instance of now. `head`, the gatherer's own agent (`lead`): every one on. */
+   * "task" app it may use an instance of now. `head`, the gatherer's own agent (`coordinatesGroup`): every one on. */
   async offered(on: Manifest[], gatherer: string, channels: readonly string[] = [], head = false): Promise<Manifest[]> {
     if (head) return on;
     const mine = new Set<string>();
@@ -154,7 +154,7 @@ export class Serving {
     given: Record<string, unknown>,
   ): Promise<[string, string, Instance, Record<string, unknown>]> {
     const gatherer = String(row.gatherer);
-    const head = lead(row);
+    const head = coordinatesGroup(row);
     const apps = new Map(on.map((m) => [m.name, m]));
     const split = splitToolName(name, apps.keys());
     if (split === null || toolOf(apps.get(split[0]) as Manifest, split[1]) === null)

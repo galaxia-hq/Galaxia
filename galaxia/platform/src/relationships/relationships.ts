@@ -45,6 +45,7 @@ import { Manage } from "./commands/groups.ts";
 import { OfGroups } from "./tree/folders_of_groups.ts";
 import type { OwnAgents } from "./apps_seen.ts";
 import type { AppInstances, Instance } from "../interfaces/apps.ts";
+import { type AgentToolsParts, COORDINATOR, LEAD } from "../interfaces/agents.ts";
 import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
 import type { InstanceHooks } from "../interfaces/relationships.ts";
 import { Lock } from "./lock.ts";
@@ -120,6 +121,7 @@ export class Relationships implements Offered {
     this.coordinators = new Coordinators(this.agents, this.inGroups, this.ofGroups, this.titlesKept, this.over);
     this.groups = new Groups(this.agents, this.kept, this.inGroups, this.ofGroups, this.over);
     this.whole = new Whole(new Lock());
+    this.agents.marked = (row) => this.marked(row); // (every row it reads: a lead, the actor it was -- step 26)
     this.leads = new Leads({
       records: new LeadRecords(o.store),
       agents: this.agents,
@@ -155,7 +157,6 @@ export class Relationships implements Offered {
     const hostNow = () => this.instances;
     this.access = new Access(hostNow, this.tasksKept, this.agents, (row, known) => heldExecutor(hostNow(), row, known));
     this.links = new TaskLinks(hostNow, this.tasksKept, this.access, this.policy, this.agents, ring);
-    this.links.leads = () => this.leads.leads(); // (a lead keeps its task: step 26)
     this.folderCalls = new FolderCalls({
       agents: this.agents,
       groups: this.groups,
@@ -294,6 +295,37 @@ export class Relationships implements Offered {
     return {
       saved: () => this.marks.saved(),
       touched: (channel, group) => this.marks.touch(group ?? "", [channel]),
+    };
+  }
+
+  /** (step 26) A session row as relationships/ keeps its agent where app access turns on it: a lead's (leads.ts)
+   * marked `lead` (interfaces/agents.ts's LEAD), so `coordinatesGroup` takes it for the ordinary actor it was -- its
+   * task's instances, the group's apps, as any actor -- while a coordinator agent the user started reaches them all.
+   * Every row app access is decided by goes through it: relationships/' own reads (agent_calls.ts), and agents/'
+   * tools' (`toolParts`). Only a coordinator agent's row is looked up; any other, as it is. */
+  marked(row: Row): Row {
+    if (row.role !== COORDINATOR || row[LEAD] === true) return row;
+    const leads = this.leads.leads();
+    return channelsOf(row).some((c) => leads.has(c)) ? { ...row, [LEAD]: true } : row;
+  }
+
+  /** What agents/' tools read of relationships/ (main.ts hands it on whole): who may use what (access.ts), which
+   * window serves a call and an agent's executor (serving.ts), a group's tasks, platform_ls -- and every row they
+   * decide by `marked` first. */
+  toolParts(): Pick<
+    AgentToolsParts,
+    "usable" | "shown" | "tasks" | "treeText" | "offered" | "resolve" | "executorApp" | "machine" | "marked"
+  > {
+    return {
+      usable: (row, app = null) => this.access.usable(row, app),
+      shown: (instance) => this.access.shown(instance),
+      tasks: (gatherer) => this.tasksKept.of(gatherer),
+      treeText: (actor, where) => this.treeText(actor, where),
+      offered: (on, gatherer, channels, head) => this.serving.offered(on, gatherer, channels, head),
+      resolve: (on, row, name, given) => this.serving.resolve(on, row, name, given),
+      executorApp: (executors, row) => this.serving.executorApp(executors, row),
+      machine: (executors, row, name, given) => this.serving.machine(executors, row, name, given),
+      marked: (row) => this.marked(row),
     };
   }
 

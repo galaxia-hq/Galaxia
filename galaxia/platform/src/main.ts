@@ -343,18 +343,11 @@ export async function build(o: {
     forAgents: () => apps.forAgents(),
     executors: () => apps.executors(),
     isExecutorTool: (name) => apps.isExecutorTool(name),
-    usable: (row, app = null) => places.access.usable(row, app),
-    shown: (instance) => places.access.shown(instance),
+    ...places.toolParts(), // relationships/': access, serving, tasks, platform_ls; each row marked (a lead: step 26)
     call: (app, instance, tool, args, caller, reachesAll) =>
       apps.call(app, instance, tool, args, caller, false, reachesAll),
-    tasks: (gatherer) => places.tasksKept.of(gatherer),
-    treeText: (actor, where) => places.treeText(actor, where),
     agentCalls: () => AGENT_CALLS,
     ask: (op, args) => agents.call(op, args),
-    offered: (on, gatherer, channels, head) => places.serving.offered(on, gatherer, channels, head),
-    resolve: (on, row, name, given) => places.serving.resolve(on, row, name, given),
-    executorApp: (executors, row) => places.serving.executorApp(executors, row),
-    machine: (executors, row, name, given) => places.serving.machine(executors, row, name, given),
   });
   const mcp = new AgentRoutes({
     tools: agentTools,

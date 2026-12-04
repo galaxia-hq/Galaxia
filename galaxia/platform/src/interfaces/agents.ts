@@ -83,6 +83,10 @@ export interface AvatarsOffered {
 
 /** a session's role as its group's coordinator agent (AgentAPI's COORDINATOR) */
 export const COORDINATOR = "coordinator";
+/** (step 26) what relationships/ marks a session row with where its agent is a lead -- an actor made the coordinator
+ * agent of its subagents' folder while it ran (relationships/leads.ts) -- which counts as the ordinary actor it was
+ * wherever app access is decided (`coordinatesGroup`) */
+export const LEAD = "lead";
 /** the apps' MCP server's name: harnesses show its tools as mcp__ag-apps__<app>_<tool> */
 export const APPS_SERVER = "ag-apps";
 
@@ -97,10 +101,11 @@ export function channelsOf(s: Row): string[] {
   return [s.session_id, s.started_as].filter((c) => c).map(String);
 }
 
-/** Whether the session `s` is its gatherer's own agent (AgentAPI's COORDINATOR role): given every app on, and may use
- * every instance of its group. */
-export function lead(s: Row): boolean {
-  return s.role === COORDINATOR;
+/** Whether the session `s` is its gatherer's own agent -- a coordinator agent the user started (AgentAPI's COORDINATOR
+ * role), not a lead (`LEAD`: a row relationships/ marked, its `marked`) -- given every app on, and may use every
+ * instance of its group. A lead, and a row not marked yet, the ordinary actor it was. */
+export function coordinatesGroup(s: Row): boolean {
+  return s.role === COORDINATOR && s[LEAD] !== true;
 }
 
 /** A tool as MCP lists it: its name, description and input schema. */
@@ -199,6 +204,9 @@ export interface AgentToolsParts {
   /** one of them asked of the agent service (connections/services/' AgentAPI client): its answer; a refusal thrown
    * (an RpcError of the agent layer's kind and words) */
   ask(op: string, args: Record<string, unknown>): Promise<unknown>;
+  /** (step 26) a session row with what relationships/ keeps of its agent that app access turns on: `LEAD` for a lead
+   * (relationships/' `marked`) -- every row the tools decide by goes through it first */
+  marked(row: Row): Row;
 }
 
 /** What agents/' tools offer connections/mcp/, which carries an agent's calls to them (its MCP server, `galaxia apps`'s

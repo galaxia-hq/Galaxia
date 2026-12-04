@@ -24,6 +24,10 @@ export type StartSpec = {
 
 export class Agents {
   readonly calls: AgentCalls;
+  /** (step 26) a session row as relationships/ marks it (relationships.ts's `marked`: a lead's `lead`), so whatever
+   * here decides by its role takes a lead for the actor it was; none set, as it is */
+  marked: (row: Row) => Row = (row) => row;
+
   constructor(calls: AgentCalls) {
     this.calls = calls;
   }
@@ -32,12 +36,15 @@ export class Agents {
     return this.calls.call(op, args) as Promise<T>;
   }
 
-  sessions(): Promise<Row[]> {
-    return this.call("sessions");
+  /** Every session started from the platform (AgentAPI's `sessions`), each `marked`. */
+  async sessions(): Promise<Row[]> {
+    return ((await this.call<Row[]>("sessions")) ?? []).map((r) => this.marked(r));
   }
 
-  session(agent: string): Promise<Row> {
-    return this.call("session", { agent });
+  /** The agent's session (AgentAPI's `session`), `marked`. */
+  async session(agent: string): Promise<Row> {
+    const row = await this.call<Row>("session", { agent });
+    return row && typeof row === "object" ? this.marked(row) : row;
   }
 
   groupNames(): Promise<string[]> {

@@ -20,7 +20,14 @@
 // {error, ...its details}; an actor the platform does not run, on its MCP server, a JSON-RPC error -32001 (404).
 // (Kept in memory: when each endpoint listed its tools. An agent's asking to install is the installer's.)
 import type { Callbacks } from "../../interfaces/services.ts";
-import { actorOf, APPS_SERVER, channelsOf, lead, type AgentToolsOffered, type Row } from "../../interfaces/agents.ts";
+import {
+  actorOf,
+  APPS_SERVER,
+  channelsOf,
+  coordinatesGroup,
+  type AgentToolsOffered,
+  type Row,
+} from "../../interfaces/agents.ts";
 import type { Req, Res, Routes } from "../../interfaces/http.ts";
 import { AppError } from "../../interfaces/dispatch.ts";
 import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
@@ -114,7 +121,7 @@ export class AgentRoutes {
       }
       const g = String(row.gatherer);
       const channels = channelsOf(row);
-      const head = lead(row); // a gatherer agent: every app's
+      const head = coordinatesGroup(row); // a coordinator agent the user started: every app's (its row marked)
       const tools = await this.tools.tools(g, channels, head);
       const instructions = this.tools.instructions(false, head);
       const [status, got] = await handle(

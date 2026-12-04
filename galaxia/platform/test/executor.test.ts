@@ -160,6 +160,7 @@ function gateway(h: ReturnType<typeof home>) {
     treeText: async () => "",
     agentCalls: () => ({ calls: [], types: {} }),
     ask: async () => null,
+    marked: (row) => row,
   };
   const g = new AgentTools(p);
   g.origin = "http://127.0.0.1:4999";
