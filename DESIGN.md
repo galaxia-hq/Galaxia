@@ -9303,6 +9303,33 @@ Rest to `agents/put_away.ts` (the Agents part's `putAway`). The import rules (te
 parts (tests/selection/parts.toml: platform.http, .dispatch, .services, .relationships, .overview, .live_docs,
 .tool_gateway; platform.reader gone) and the tests' names follow.
 
+**Live documents to the editor apps** (the user's decision, 2026-12-03). The platform kept one live document per
+open file -- a Yjs room every page and app shared, the disk watched and merged in, the conflict zone, conflicts, an
+actor's change put in live or proposed (`live_docs/rooms.ts`, `merges.ts`, around `@galaxia/livedocs`). Only the LaTeX
+Editor used it (through galaxia-fileedit); Files edits plain (a save refused when the file changed on disk, reload or
+keep), DocWriter kept its own rooms (pycrdt), Notes edits no files. The user's reasoning: several editors with one
+file open is how a computer works (two `vi`s): each keeps its own copy, and sees the other's save as a change on disk.
+So:
+- **The rooms are the editor app's own**: galaxia-fileedit 0.2 keeps them in the app's backend (pycrdt, ported from
+  the Python server's `livedocs.py`/`app_docs.py`), its panel's live stream a route of its backend. LaTeX keeps Live,
+  Review and Hands off, conflicts, proposals and two panels of one file editing together; two different apps with the
+  file open each have their own copy.
+- **The platform's part is `files/`** (was `live_docs/`): a folder's listing (its writers from the agent layer; the
+  room fields -- pages, dirty, conflicts, proposed, waiting -- none, the editor app filling them from its own rooms),
+  what a file is, Go to file's list, a new file or folder, what an actor changed of a file (Chat's backend's), who
+  changed what (`docs.writers`), `edits.check` and the guard's routes. `rooms.ts`, `merges.ts` (and its worker
+  thread) and `frontend/packages/livedocs` are gone; the platform no longer depends on Yjs.
+- **The ten room calls** (`docs.open`, `edit`, `aware`, `hold`, `state`, `save`, `clear_zone`, `settle`, `view`,
+  `put`) stay in the contract, as protocol 1.x keeps every call, and are refused: 410 `gone`, "its editor app's own".
+  Removed at 2.0. (Their descriptions in definition.json are unchanged: the 1.6 record is frozen, and wording alone is
+  no new minor.)
+- **The guard stays as it was**: the platform passing the question to an attached app's own guard (`edit_guard`),
+  for the harness's hook and the executor's `edits.check`. It is to move to the executor app later (a note at
+  `apps/apps.ts`'s `guard`): the one place agents' file writes go through. No guard is added for Files: agents may
+  write files open in apps, and each app takes the change on disk as it does any outside change.
+- **Not built:** step 23's "live documents of a file on another machine" (`files.ts` reaching an executor) -- an
+  editor app placed on that machine reads its files there.
+
 #### Step 23: agents' tools run by apps, on any machine, the plan
 
 **Approved by the user on 2026-12-03.** Order (the coordinator agent's, the user's word): the platform's

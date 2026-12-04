@@ -1,20 +1,18 @@
-// The shared files' calls (apps/calls.py's docs.*, app_docs.py's HostDocs): each connection an editor of a file of its
-// own (its `seat`), as each page is -- a panel's socket one, an app's backend's connection one per instance -- so a
-// panel and its backend, or two panels, edit a live file side by side. Only an app whose manifest asks `docs` is given
-// them (the gate's check; here again, as Python's `_docs` did). Every refusal an AppError: the file's (a DocError), an
-// OS error's and the agent service's 400 in their own words; an actor's changes, Chat's backend's (chat_turns.py:
-// what makes an agent's turns), 502 where it could not be asked.
+// The files' calls (apps/calls.py's docs.*, app_docs.py's HostDocs): what an app reads of a folder's files for its
+// panel, what the actors changed of them, and the edit guard's answer. Only an app whose manifest asks `docs` is given
+// the docs.* (the gate's check; here again, as Python's `_docs` did). Every refusal an AppError: a file's (a
+// FileRefused), an OS error's and the agent service's 400 in their own words; an actor's changes, Chat's backend's
+// (what makes an agent's turns), 502 where it could not be asked.
 //
-//   docs.listing {dir, root, since?}    the folder's entries (Rooms.listing)
-//   docs.about {path, root}             what the file is (files.ts's `about`)
+// A file's live document -- each panel an editor of it, the file on disk one more, an actor's change merged in or
+// proposed -- is the editor app's own (galaxia-fileedit's, in its backend), no longer the platform's: docs.open, edit,
+// aware, hold, state, save, clear_zone, settle, view and put stay in the contract (protocol 1.x keeps every call) and
+// are refused here, 410, saying so. Removed at 2.0.
+//
+//   docs.listing {dir, root, since?}    the folder's entries (listing.ts)
+//   docs.about {path, root}             what the file is (file_kinds.ts's `about`)
 //   docs.create {path, root, folder?}   a new empty file, or folder
 //   docs.files {dir, root}              Go to file's list
-//   docs.open {path, root, client, hold?}   a stream of the file's events (Room.join's: init, update, aware, left,
-//                                       state), each {name, value} -- a Yjs update, state vector or awareness update
-//                                       as bytes -- until another stream of the same seat takes its place
-//   docs.edit, docs.aware {path, root, update}, docs.hold {path, root, how}, docs.state, docs.save, docs.clear_zone
-//   {path, root}, docs.settle {path, root, conflict, take, text?, theirs?, mine?}, docs.view {path, root, channel?},
-//   docs.put {path, root, seen, wanted, by, how}
 //   docs.changes {channel, path, since, cwd?}   what the actor changed of the file since then: Chat's backend's
 //   docs.writers {dirs, since}          who changed each entry of the folders (AgentAPI's `writers`)
 //   docs.branches, docs.approve, docs.decide   agent branches were removed (they stay in protocol 1.x): none, refused
@@ -22,12 +20,13 @@
 //                                       why not, or null -- the edit guard its own edit tools are held to
 //                                       (/api/apps/guard's rule: an app it is attached to that asks `edit_guard`),
 //                                       asked by an app before it writes for an agent (an executor: step 23)
-import { DocError } from "@galaxia/livedocs/room";
-import { AppError, Streamed, type Answer, type CallContext } from "../protocols/dispatch.ts";
+import { AppError, type Answer, type CallContext } from "../protocols/dispatch.ts";
 import type { AgentCalls } from "../protocols/services.ts";
-import type { DocsNeeds } from "../protocols/live_docs.ts";
-import type { Rooms } from "./rooms.ts";
-import { about, create, fileList, FileError } from "./files.ts";
+import type { DocsNeeds } from "../protocols/files.ts";
+import { about } from "./file_kinds.ts";
+import { listing } from "./listing.ts";
+import { FileError, FileRefused } from "./paths.ts";
+import { create, fileList, MAX_BYTES } from "./reads.ts";
 
 type Row = Record<string, unknown>;
 
@@ -42,12 +41,12 @@ function quote(text: string): string {
   return encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
-/** An answer's errors as HostDocs's `_call` says them: a DocError, an OS error, the agent service's -- 400 in their own
+/** An answer's errors as HostDocs's `_call` says them: a file refused, an OS error, the agent service's -- 400 in their own
  * words. */
 function refused(err: unknown): unknown {
   if (err instanceof AppError) return err;
   const e = err as Error & { kind?: unknown };
-  if (err instanceof DocError || err instanceof FileError) return new AppError(e.message, 400);
+  if (err instanceof FileRefused || err instanceof FileError) return new AppError(e.message, 400);
   if (e && (e.name === "RpcError" || e.name === "Refused") && typeof e.kind === "string")
     return new AppError(e.message, 400);
   return err;
@@ -97,16 +96,36 @@ const noBranch: Answer = () => {
   throw new AppError("no actor works on a branch of its own: agent branches were removed", 404);
 };
 
+/** A file's live document's calls: the editor app's own now (module doc), in protocol 1.x until 2.0. */
+export const LIVE_CALLS = [
+  "docs.open",
+  "docs.edit",
+  "docs.aware",
+  "docs.hold",
+  "docs.state",
+  "docs.save",
+  "docs.clear_zone",
+  "docs.settle",
+  "docs.view",
+  "docs.put",
+] as const;
+
+const notHere: Answer = () => {
+  throw new AppError(
+    "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app",
+    410,
+  );
+};
+
 const onlyError = (got: unknown): got is { error: unknown } =>
   !!got && typeof got === "object" && !Array.isArray(got) && Object.keys(got).length === 1 && "error" in got;
 
 /** The gate's answers of docs.* (module doc). */
-export function answers(docs: Rooms, needs: DocsNeeds, agents: AgentCalls | null): Record<string, Answer> {
-  /** The app may use the shared files: its manifest asks them (checked already: a host's own check too). */
-  const use = (c: CallContext): Rooms => {
+export function answers(needs: DocsNeeds, agents: AgentCalls | null, now: () => number): Record<string, Answer> {
+  /** The app may use the files' calls: its manifest asks them (checked already: a host's own check too). */
+  const use = (c: CallContext): void => {
     if (!c.who.manifest.capabilities?.docs)
       throw new AppError(`${c.who.name} does not ask for the host's shared files (capabilities.docs)`, 403);
-    return docs;
   };
   const wrap =
     (f: (c: CallContext, a: Record<string, unknown>) => unknown): Answer =>
@@ -118,55 +137,14 @@ export function answers(docs: Rooms, needs: DocsNeeds, agents: AgentCalls | null
       }
     };
   const s = (v: unknown): string => v as string;
-  const opt = (v: unknown): string | null => (v === undefined || v === null ? null : (v as string));
   return {
-    "docs.listing": wrap((c, a) => use(c).listing(s(a.dir), s(a.root), (a.since as number | undefined) ?? null)),
-    "docs.about": wrap((c, a) => (use(c), about(s(a.path), s(a.root), docs.maxBytes))),
+    "docs.listing": wrap(
+      (c, a) => (use(c), listing(s(a.dir), s(a.root), (a.since as number | undefined) ?? null, agents, now)),
+    ),
+    "docs.about": wrap((c, a) => (use(c), about(s(a.path), s(a.root), MAX_BYTES))),
     "docs.create": wrap((c, a) => (use(c), create(s(a.path), s(a.root), !!a.folder))),
     "docs.files": wrap((c, a) => (use(c), fileList(s(a.dir), s(a.root)))),
-    "docs.open": wrap(async (c, a) => {
-      const { room, conn } = await use(c).join(
-        s(a.path),
-        s(a.root),
-        c.seat,
-        Math.trunc(Number(a.client)),
-        s(a.hold) || "zone",
-      );
-      const leave = () => {
-        try {
-          void docs.leave(room, conn).catch(() => undefined); // (in its turn: after a merge of its room's, say)
-        } finally {
-          conn.queue.put(null);
-        }
-      };
-      return new Streamed(
-        (async function* () {
-          try {
-            while (!c.signal.aborted) {
-              const item = await conn.queue.take();
-              if (item === null) return;
-              yield { name: item[0], value: item[1] };
-            }
-          } finally {
-            leave();
-          }
-        })(),
-        () => conn.queue.put(null),
-      );
-    }),
-    "docs.edit": wrap((c, a) => use(c).edit(s(a.path), s(a.root), c.seat, a.update as Uint8Array)),
-    "docs.aware": wrap(
-      async (c, a) => (await use(c).aware(s(a.path), s(a.root), c.seat, a.update as Uint8Array), null),
-    ),
-    "docs.hold": wrap((c, a) => use(c).hold(s(a.path), s(a.root), c.seat, s(a.how))),
-    "docs.state": wrap((c, a) => use(c).state(s(a.path), s(a.root))),
-    "docs.view": wrap((c, a) => use(c).view(s(a.path), s(a.root), a.channel ?? null)),
-    "docs.put": wrap((c, a) => use(c).put(s(a.path), s(a.root), s(a.seen), s(a.wanted), a.by, s(a.how))),
-    "docs.save": wrap((c, a) => use(c).save(s(a.path), s(a.root))),
-    "docs.settle": wrap((c, a) =>
-      use(c).settle(s(a.path), s(a.root), s(a.conflict), s(a.take), opt(a.text), opt(a.theirs), opt(a.mine)),
-    ),
-    "docs.clear_zone": wrap((c, a) => use(c).clearZone(s(a.path), s(a.root))),
+    ...Object.fromEntries(LIVE_CALLS.map((name) => [name, notHere])),
     "docs.branches": () => [], // agent branches were removed: none (definition.py)
     "docs.approve": noBranch,
     "docs.decide": noBranch,

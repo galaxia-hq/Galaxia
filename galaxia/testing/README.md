@@ -120,7 +120,7 @@ Three levels, from the fastest:
   `GALAXIA_CLOCK_BEHIND`) reaches the app's process; what it said on its output is shown once it stops (`d.log`).
 
   `galaxia.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
-  panel makes, as the panel -- `p.call("docs.open", {...})`, then `p.item(stream, "init")`; `p.call("ui.on_message")`
+  panel makes, as the panel -- `p.call("requests.stream", {"path": ...})`, then `p.item(stream)`; `p.call("ui.on_message")`
   a stream of what its backend tells its panels; `p.handle(name, fn)` answers the platform's calls of a handler,
   `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers` are what its requests carry; and
   `Panel.page(d)`, the page's own connection, the compositor's, as the page's `galaxia` calls the system tier),
@@ -132,7 +132,7 @@ Three levels, from the fastest:
   `host.guard` -> `d.guard`; `host.data_folder` -> `d.data_folder`; `host.backend(app).process.pid` ->
   `d.backend_pid`; `host.adopt` -> `d.adopt_actors`; `host.subscribe` (a panel open) -> a `Panel`, and what its
   backend tells it a `ui.on_message` stream; `host.apps[app].manifest` -> galaxia_app's `manifest.load(folder)`; a live
-  document's state -> the app's own routes, or a `Panel`'s `docs.open`.
+  document's state -> the app's own routes (a live document is its editor app's own: galaxia-fileedit's).
 
 ### The server, and its control routes
 

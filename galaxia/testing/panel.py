@@ -1,12 +1,12 @@
 """A panel's own connection to the platform, by hand, for an app's tests: what its panel's `Galaxia.connect()` opens --
 a WebSocket on the app's own origin (/_galaxia/ws), speaking galaxia_interface's protocol -- so a test makes the calls
-its panel makes, as its panel: checked as a panel's are, each connection an editor of the shared files of its own
-(docs.open, docs.edit, docs.aware, docs.hold).
+its panel makes, as its panel: checked as a panel's are, each connection a panel of its own (its `id`, which its
+requests name: `headers`).
 
     with Panel(d, "my_app", inst) as p:                 # d: a Platform (platform.py); inst: an instance it opened
-        got = p.call("docs.open", {"path": f, "root": d, "client": 1})     # {"stream": its id}
-        init = p.item(got["stream"], "init")            # a stream's next item of that name (`name` of {name, value})
-        p.call("docs.edit", {"path": f, "root": d, "update": b"..."})      # {"value": ...}, or {"error", "message"}
+        got = p.call("requests.stream", {"path": "edit/open", "query": {"path": f}})   # {"stream": its id}
+        frame = p.item(got["stream"])                   # a stream's next item (a backend's frame: {head, data})
+        p.call("docs.listing", {"dir": d, "root": d})   # {"value": ...}, or {"error", "message"}
 
 Its handlers, as a panel registers them: `p.handle("panel_tool", fn)` -- fn(args) -> its answer (a tool's: text,
 JSON, or {content, isError}), or raises to refuse it (a tool's error result) -- answered whenever the panel reads the platform's call of it; `with
@@ -246,7 +246,7 @@ class Panel:
         raise TimeoutError(f"{name}: no answer in {self.timeout} s")
 
     def item(self, stream: int, name: Optional[str] = None) -> Any:
-        """The stream's next item -- of `name`, for a stream of {name, value} items (docs.open's): its value --
+        """The stream's next item -- of `name`, for a stream of {name, value} items: its value --
         what else came meanwhile kept."""
         def mine(m: Any) -> bool:
             return isinstance(m, dict) and m.get("stream") == stream and "item" in m and \

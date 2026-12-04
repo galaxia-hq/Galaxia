@@ -20,6 +20,11 @@ const WORDS: Record<string, string> = {
 };
 
 /** An error of the disk's: Node's code (ENOENT, EACCES, ...) and plain words naming the file. */
+/** A file refused, in its own words (not a directory, not under its root, ...): the caller's, 400. */
+export class FileRefused extends Error {
+  name = "FileRefused";
+}
+
 export class FileError extends Error {
   readonly code: string;
 

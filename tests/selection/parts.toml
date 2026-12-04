@@ -58,7 +58,7 @@ paths = ["*.md", "**/*.md", "LICENSE"]
 # the TypeScript platform's frame: every request and socket goes through it, the agent service's client, the home
 platform-core = ["platform.http", "platform.dispatch", "platform.services", "platform.overview", "platform.shared", "platform.main"]
 platform-all = [
-  "@platform-core", "platform.apps", "platform.relationships", "platform.agents", "platform.live_docs",
+  "@platform-core", "platform.apps", "platform.relationships", "platform.agents", "platform.files",
   "platform.tool_gateway", "platform.installer", "platform.machines",
 ]
 # the page as every browser test loads it: the compositor, the Sidebar (the list), the platform's frame
@@ -317,8 +317,8 @@ paths = ["galaxia/platform/src/overview/"]
 [parts."platform.agents"]
 paths = ["galaxia/platform/src/agents/"]
 
-[parts."platform.live_docs"]
-paths = ["galaxia/platform/src/live_docs/"]
+[parts."platform.files"]
+paths = ["galaxia/platform/src/files/"]
 
 [parts."platform.tool_gateway"]
 paths = ["galaxia/platform/src/tool_gateway/"]
@@ -358,9 +358,6 @@ deps = ["contract.interface"]
 [parts."fe.kit"]
 paths = ["frontend/packages/kit/"]
 deps = ["contract.interface"]
-
-[parts."fe.livedocs"]
-paths = ["frontend/packages/livedocs/"]
 
 [parts."fe.protocol"]
 paths = ["frontend/packages/protocol/"]
@@ -501,7 +498,7 @@ why = "the Node SDK's calls are the definition's"
 [checks.lint]
 run = "pnpm lint"
 files = ["frontend/lint/imports.test.mjs"]
-parts = ["@platform-all", "compositor", "desktop", "fe.app", "fe.kit", "fe.livedocs", "fe.protocol", "fe.tokens", "fe.turns", "fe.ui", "app.chat.panel", "app.chat.backend", "app.groups.panel", "app.launcher.panel", "app.monitor.panel", "app.monitor.backend", "app.notifications.panel", "app.sandboxes.panel", "app.settings.panel", "app.sidebar.panel"]
+parts = ["@platform-all", "compositor", "desktop", "fe.app", "fe.kit", "fe.protocol", "fe.tokens", "fe.turns", "fe.ui", "app.chat.panel", "app.chat.backend", "app.groups.panel", "app.launcher.panel", "app.monitor.panel", "app.monitor.backend", "app.notifications.panel", "app.sandboxes.panel", "app.settings.panel", "app.sidebar.panel"]
 why = "every package's lint, and the imports between them"
 
 [checks.build]
@@ -622,7 +619,7 @@ why = "a Node backend (Memo), an app's own agents and tools"
 
 [[tag]]
 tests = ["pw:frontend/compositor/e2e/latex.spec.ts", "pw:frontend/compositor/e2e/coordinator-folders.spec.ts", "pw:frontend/compositor/e2e/apps.spec.ts"]
-parts = ["platform.live_docs", "fe.livedocs"]
+parts = ["platform.files"]
 why = "files shared live"
 
 [[tag]]
@@ -696,7 +693,7 @@ why = "the conformance suite's agents part: panes, sends, terminals, starts"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_docs"]
-parts = ["platform.live_docs", "fe.livedocs"]
+parts = ["platform.files"]
 why = "the conformance suite's docs part"
 
 [[tag]]
@@ -751,7 +748,7 @@ why = "settings through the platform"
 
 [[tag]]
 tests = ["py:test_platform_editor"]
-parts = ["platform.live_docs", "fe.livedocs"]
+parts = ["platform.files"]
 why = "files shared live"
 
 [[tag]]

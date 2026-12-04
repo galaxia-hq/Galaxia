@@ -1,0 +1,35 @@
+// FILES/ (DESIGN.md, step 15, section 2; Step 15b's live documents out): what an app reads of a folder's files for its
+// panel -- a listing, what a file is, Go to file's list, a new file -- what the actors changed of a file (Chat's
+// backend's), and the edit guard's answer. A file's live document is its editor app's own (galaxia-fileedit's). A
+// service no part imports: its answers registered with the gate, its routes with connections/http/; what it needs of
+// apps/ (the guard, a backend asked) handed in by main.ts (protocols/files.ts), so it could be a process of its own.
+import type { Calls } from "../protocols/dispatch.ts";
+import type { AppsAsked, DocsNeeds } from "../protocols/files.ts";
+import type { Routes } from "../protocols/http.ts";
+import type { AgentCalls } from "../protocols/services.ts";
+import { answers } from "./calls.ts";
+import { addRoutes } from "./routes.ts";
+
+export const PART = "files";
+
+export class Files {
+  readonly needs: DocsNeeds;
+  readonly agents: AgentCalls | null;
+  readonly now: () => number;
+
+  constructor(o: { apps: AppsAsked; agents: AgentCalls | null; now: () => number }) {
+    const apps = o.apps;
+    this.needs = {
+      guard: (gatherer, channel, file) => apps.guard(gatherer, channel, file),
+      request: (app, method, rest, query) => apps.request(app, null, method, rest, query, Buffer.alloc(0)),
+    };
+    this.agents = o.agents;
+    this.now = o.now;
+  }
+
+  /** Its answers registered with the gate, its routes with connections/http/. */
+  register(gate: Calls, routes: Routes): void {
+    gate.answer(PART, answers(this.needs, this.agents, this.now));
+    addRoutes(routes, this.needs);
+  }
+}

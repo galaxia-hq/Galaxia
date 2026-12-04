@@ -41,7 +41,7 @@ export const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost", "::ffff:127.0.
 /** the panel a request comes from: its connection's id (the kit's) */
 export const PANEL_HEADER = "x-galaxia-panel";
 export const KEEPALIVE = Buffer.from(": keepalive\n\n", "utf8");
-/** the most a stream waits before it looks whether its page went (livedocs.py's GONE_CHECK) */
+/** the most a stream waits before it looks whether its page went (the old livedocs.py's GONE_CHECK) */
 export const GONE_CHECK = 5;
 
 const failed = (err: AppError): Res => failure(err.status >= 400 && err.status < 600 ? err.status : 400, err.message);

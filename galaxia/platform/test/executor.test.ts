@@ -1,7 +1,7 @@
 // The executor rule (DESIGN.md, step 23, 6) on fake parts: which window runs an agent's machine tools -- its task's
 // executor window, else its own Local executor at its folder (relationships/' serving.ts, and access.ts's "your
 // executor") -- an executor's tools offered to no agent by name, called through the agent's MCP server all the same
-// (tool_gateway/), the executor an agent is given at launch, and edits.check (live_docs/).
+// (tool_gateway/), the executor an agent is given at launch, and edits.check (files/).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
@@ -21,8 +21,7 @@ import type { CallContext } from "../src/protocols/dispatch.ts";
 import type { Row, ToolGatewayParts } from "../src/protocols/tool_gateway.ts";
 import { handle, Listings } from "../src/tool_gateway/mcp.ts";
 import { AgentTools, NAME } from "../src/tool_gateway/tools.ts";
-import { answers } from "../src/live_docs/calls.ts";
-import type { Rooms } from "../src/live_docs/rooms.ts";
+import { answers } from "../src/files/calls.ts";
 import { checkedInsert } from "../src/apps/events.ts";
 
 const tool = (name: string) => ({
@@ -234,11 +233,10 @@ describe("an executor's tools (tool_gateway/)", () => {
   });
 });
 
-describe("edits.check (live_docs/)", () => {
+describe("edits.check (files/)", () => {
   it("answers as the edit guard does, for an agent of the instance's group", async () => {
     const asked: string[] = [];
     const table = answers(
-      {} as Rooms,
       {
         guard: async (group, channel, path) => {
           asked.push(`${group} ${channel} ${path}`);
@@ -247,6 +245,7 @@ describe("edits.check (live_docs/)", () => {
         request: async () => ({ status: 200, body: Buffer.alloc(0) }),
       },
       null,
+      () => 0,
     );
     const c = { instance: { id: "e1", app: "executor", gatherer: "g" } } as unknown as CallContext;
     const check = (args: Record<string, unknown>) => table["edits.check"](c, args);

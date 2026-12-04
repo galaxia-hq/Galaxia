@@ -2,9 +2,9 @@
 //   1. a part imports protocols/, the shared modules and libraries -- never another part; main.ts alone imports parts
 //   2. only connections/services/ imports the generated clients of agent_api.json and log.json (and utils/rpc's client.ts under them)
 //   3. only connections/http/ imports node:http and ws; only apps/ and installer/ start processes (main.ts, the process's own
-//      start, may run the page's build; live_docs/, git's list of a folder's files for Go to file, as livedocs.py's
+//      start, may run the page's build; files/, git's list of a folder's files for Go to file, as livedocs.py's
 //      `file_list` asked it)
-//   6. no part imports live_docs/ or tool_gateway/ (rule 1 holds it: no part imports any other)
+//   6. no part imports files/ or tool_gateway/ (rule 1 holds it: no part imports any other)
 // protocols/ and shared/ import no part either. A module's imports are read from its text: `import ... from "x"`,
 // `export ... from "x"`, `import("x")`.
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ export const PARTS = [
   "relationships",
   "overview",
   "agents",
-  "live_docs",
+  "files",
   "tool_gateway",
   "installer",
   "machines",
@@ -83,7 +83,7 @@ export function broken(src = SRC): string[] {
         out.push(`${rel}: imports ${spec} (connections/http/ alone speaks HTTP and WebSockets)`);
       if (
         ["node:child_process", "child_process"].includes(spec) &&
-        !["apps", "installer", "main", "live_docs"].includes(at)
+        !["apps", "installer", "main", "files"].includes(at)
       )
         out.push(`${rel}: imports ${spec} (apps/ and installer/ alone start processes)`);
     }

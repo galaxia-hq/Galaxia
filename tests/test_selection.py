@@ -96,7 +96,7 @@ class MapTest(unittest.TestCase):
         tokens = s.plan(["frontend/packages/tokens/src/index.ts"], base="b")
         self.assertIn("node:@galaxia/tokens", tokens.selected)
         self.assertIn("node:@galaxia/compositor", tokens.selected)        # a workspace dependency of it
-        self.assertNotIn("node:@galaxia/livedocs", tokens.selected)
+        self.assertNotIn("node:@galaxia/protocol", tokens.selected)
         base = s.plan(["pnpm-lock.yaml"], base="b")
         self.assertEqual(set(base.selected), set(base.tests))
 

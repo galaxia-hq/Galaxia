@@ -44,7 +44,6 @@ const LINTED = [
 const NEUTRAL = [
   "frontend/packages/protocol/src/**/*.ts",
   "frontend/packages/tokens/src/**/*.ts",
-  "frontend/packages/livedocs/src/**/*.ts",
 ];
 const ES = new Set(Object.keys(globals.es2025));
 const BROWSER_ONLY = Object.keys(globals.browser).filter(

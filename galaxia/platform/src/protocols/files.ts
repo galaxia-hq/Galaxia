@@ -1,9 +1,9 @@
-// What live_docs/ asks of the other parts (DESIGN.md, step 15, section 2: live_docs/ keeps files shared live -- one
-// document per file whatever app opened it, the rooms, the edit guard's answer -- around the merge library,
-// @galaxia/livedocs). A service no part imports: it registers its answers with the gate and its routes with
+// What files/ asks of the other parts (DESIGN.md, step 15, section 2: files/ reads a folder's files for an app's panel,
+// says what the actors changed of them, and answers the edit guard -- a file's live document is its editor app's own).
+// A service no part imports: it registers its answers with the gate and its routes with
 // connections/http/, and main.ts hands it these, so it could be a process of its own.
 
-/** An app's backend's answer to a request (apps/': a backend's `request`), as live_docs/ reads one. */
+/** An app's backend's answer to a request (apps/': a backend's `request`), as files/ reads one. */
 export interface AppAnswer {
   status: number;
   body: Buffer;
@@ -18,7 +18,7 @@ export interface DocsNeeds {
   request(app: string, method: string, path: string, query: Record<string, string>): Promise<AppAnswer>;
 }
 
-/** What live_docs/ asks of apps/' Host, in its shape (main.ts hands apps/' own): its guard, and a backend asked a
+/** What files/ asks of apps/' Host, in its shape (main.ts hands apps/' own): its guard, and a backend asked a
  * request
  * bound to no instance. */
 export interface AppsAsked {

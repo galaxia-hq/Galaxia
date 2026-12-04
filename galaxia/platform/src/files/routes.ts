@@ -1,4 +1,4 @@
-// live_docs/' routes (application_layer/server/api/apps.py's /api/apps/guard, api/files.py's /api/files/changes):
+// files/' routes (application_layer/server/api/apps.py's /api/apps/guard, api/files.py's /api/files/changes):
 //
 //   POST /api/apps/guard?gatherer=G&channel=C {path}    an agent of G (C) about to change `path` with its harness's own
 //                                                       edit tools, asked by its guard (the agent layer's
@@ -10,12 +10,12 @@
 //
 // A query's name it needs and does not have, or a number that is none, is no route of its own (app.py's `_not_valid`:
 // 404 "not found", as http.server's handler found none) -- once a POST's body is read (a JSON object, else 400).
-import type { DocsNeeds } from "../protocols/live_docs.ts";
+import type { DocsNeeds } from "../protocols/files.ts";
 import type { Req, Routes } from "../protocols/http.ts";
 import { answer, jsonBody, notFound } from "../shared/http_answers.ts";
 import { changesOf } from "./calls.ts";
 
-const PART = "live_docs";
+const PART = "files";
 
 /** Digits, with one point at most (common.py's Decimal). */
 const decimal = (v: string): boolean => /^[0-9]*\.?[0-9]*$/.test(v) && /[0-9]/.test(v);

@@ -2,12 +2,11 @@
 // a PDF, a sound, a video -- by its name's ending, else by its first bytes -- text, or none of them; and the media type
 // its bytes are served as.
 import fs from "node:fs";
-import { DocError } from "@galaxia/livedocs/room";
 
-import { MAX_BYTES, resolve } from "./files.ts";
+import { MAX_BYTES, resolve } from "./reads.ts";
 import path from "node:path";
 import { mediaTypeOf } from "../shared/media_types.ts";
-import { code, fileError, mtimeOf } from "./paths.ts";
+import { code, fileError, mtimeOf, FileRefused } from "./paths.ts";
 
 const SNIFF = 8192; // the bytes of a file looked at to tell what it is
 
@@ -87,10 +86,10 @@ export function about(file: string, root: string, max = MAX_BYTES): Record<strin
   try {
     st = fs.statSync(real, { bigint: true });
   } catch (err) {
-    if (code(err) === "ENOENT") throw new DocError(`${file} does not exist`);
+    if (code(err) === "ENOENT") throw new FileRefused(`${file} does not exist`);
     throw fileError(err, real);
   }
-  if (!st.isFile()) throw new DocError(`${file} is not a file`);
+  if (!st.isFile()) throw new FileRefused(`${file} is not a file`);
   let head: Buffer;
   try {
     const fd = fs.openSync(real, "r");
@@ -108,7 +107,7 @@ export function about(file: string, root: string, max = MAX_BYTES): Record<strin
       fs.closeSync(fd);
     }
   } catch (err) {
-    if (code(err) === "EACCES" || code(err) === "EPERM") throw new DocError(`no permission to read ${file}`);
+    if (code(err) === "EACCES" || code(err) === "EPERM") throw new FileRefused(`no permission to read ${file}`);
     throw fileError(err, real);
   }
   const name = path.basename(file.replace(/\/+$/, "")) || path.basename(real);

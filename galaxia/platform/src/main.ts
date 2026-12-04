@@ -9,8 +9,8 @@
 // service), relationships/ (titles, the list's tree and its tasks, coordinators' scopes, marks, access, which window
 // serves a call), apps/ (the apps' backends and windows, their events, notices, schedules, settings, contributions,
 // own agents, native views, the control routes), overview/ (the home assembled, its shared read, patches by topic),
-// agents/ (an agent's pane, the public agents.* calls, starts, `config`, avatars, idle agents put away), live_docs/
-// (files shared live, the edit guard), tool_gateway/ (agents' way to the apps' tools), installer/ (which apps are
+// agents/ (an agent's pane, the public agents.* calls, starts, `config`, avatars, idle agents put away), files/
+// (a folder's files read for an app's panel, what the actors changed of them, the edit guard), tool_gateway/ (agents' way to the apps' tools), installer/ (which apps are
 // installed, the catalog, the first run, the agents' requests to install).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
@@ -34,7 +34,6 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { isMainThread } from "node:worker_threads";
 import { checkedOf } from "@galaxia/protocol";
 import { Agents } from "./agents/agents.ts";
 import { Avatars } from "./agents/avatars.ts";
@@ -47,7 +46,7 @@ import { Kept, logsRead } from "./apps/notices.ts";
 import { addRoutes as addAppRoutes, appApi, listedApps } from "./apps/routes.ts";
 import { scheduleHostOf, Schedules } from "./apps/schedules.ts";
 import { listedWithOnTask } from "./apps/settings.ts";
-import { LiveDocs } from "./live_docs/live_docs.ts";
+import { Files } from "./files/files.ts";
 import { writeOut } from "./connections/http/page_files.ts";
 import { Http } from "./connections/http/http.ts";
 import { backendCalls, Dispatch, systemOf } from "./connections/dispatch/dispatch.ts";
@@ -296,8 +295,9 @@ export async function build(o: {
     changes,
   );
 
-  // live_docs/: files shared live -- a service no part imports, what it needs of apps/ handed in
-  const docs = new LiveDocs({ apps, agents, now: () => clock.now() });
+  // files/: a folder's files read for an app's panel, the edit guard -- a service no part imports, what it needs of
+  // apps/ handed in
+  const docs = new Files({ apps, agents, now: () => clock.now() });
   // agents/: what apps ask of agents -- an agent's pane, the public agents.* calls, starts, ag's settings
   const agentsPart = new Agents({
     agents,
@@ -507,7 +507,6 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     await Promise.race([parts.front.close(), new Promise((ok) => setTimeout(ok, 2000))]);
     parts.homeView.close();
     parts.agentsPart.putAway.close();
-    parts.docs.close();
     await Promise.race([parts.apps.close(), new Promise((ok) => setTimeout(ok, 20_000))]); // its backends stopped, its writes written
     parts.agents.close();
     parts.log.close();
@@ -546,8 +545,8 @@ function ensureBuilt(root: string): void {
   for (const line of (got.stdout || "").split("\n")) if (line.trim()) say(`galaxia: ${line.trim()}`);
 }
 
-// (run as the program -- not where this bundle is a worker thread's: live_docs/merges.ts's)
-if (isMainThread && process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(import.meta.filename)) {
+// (run as the program)
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(import.meta.filename)) {
   main().then(
     (code) => {
       if (code >= 0) process.exit(code);

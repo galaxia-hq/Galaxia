@@ -1,5 +1,5 @@
 {
- "a_file_shared_live": [
+ "a_file_s_live_document_is_its_app_s": [
   [
    "panel docs.listing",
    {
@@ -28,74 +28,80 @@
    }
   ],
   [
-   "opened",
+   "docs.open",
    {
-    "stream": 3
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
    }
   ],
   [
-   "its init",
-   [
-    "aware",
-    "epoch",
-    "state",
-    "sv",
-    "update"
-   ]
-  ],
-  [
-   "opened again",
+   "docs.edit",
    {
-    "stream": 1
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
    }
   ],
   [
-   "panel docs.state",
+   "docs.aware",
    {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": null,
-     "saved": null,
-     "pages": 2,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [],
-     "marks": []
-    }
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
    }
   ],
   [
-   "panel docs.save",
+   "docs.hold",
    {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": null,
-     "saved": "<time>",
-     "pages": 2,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [],
-     "marks": []
-    }
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
    }
   ],
   [
-   "the file",
-   "hello\n"
+   "docs.state",
+   {
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
+   }
+  ],
+  [
+   "docs.save",
+   {
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
+   }
+  ],
+  [
+   "docs.clear_zone",
+   {
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
+   }
+  ],
+  [
+   "docs.settle",
+   {
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
+   }
+  ],
+  [
+   "docs.view",
+   {
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
+   }
+  ],
+  [
+   "docs.put",
+   {
+    "error": "gone",
+    "message": "a file's live document is its editor app's own (galaxia-fileedit 0.2): the platform keeps none -- update the app"
+   }
   ],
   [
    "outside its folders",
    {
     "error": "invalid",
-    "message": "/etc/hosts is not under <work>"
+    "message": "/etc is not under <work>"
    }
   ]
  ],
@@ -115,404 +121,6 @@
     "type": "application/json",
     "body": {}
    }
-  ]
- ],
- "a_change_on_disk_and_a_conflict": [
-  [
-   "typed",
-   {
-    "value": {
-     "dirty": true,
-     "missing": false,
-     "error": "",
-     "changed": null,
-     "saved": null,
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [
-      [
-       7,
-       15
-      ]
-     ],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "the disk's",
-   [
-    true,
-    "ONE\ntwo (typed)\nthree\n"
-   ]
-  ],
-  [
-   "a conflict",
-   {
-    "value": {
-     "dirty": true,
-     "missing": false,
-     "error": "",
-     "changed": "<time>",
-     "saved": null,
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [
-      {
-       "id": "<conflict>",
-       "from": 4,
-       "to": 16,
-       "base": "two\n",
-       "theirs": "TWO\n",
-       "at": "<time>",
-       "since": "<time>",
-       "zone": true,
-       "agent": null,
-       "asked": false
-      }
-     ],
-     "hold": "zone",
-     "asking": false,
-     "zone": [
-      [
-       7,
-       15
-      ]
-     ],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "settled again",
-   {
-    "error": "invalid",
-    "message": "that conflict is settled already"
-   }
-  ],
-  [
-   "a take not one",
-   {
-    "error": "invalid",
-    "message": "take 'half': mine, theirs, both, edited"
-   }
-  ],
-  [
-   "taken as the file's",
-   {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": "<time>",
-     "saved": null,
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [
-      [
-       8,
-       8
-      ]
-     ],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "saved",
-   {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": "<time>",
-     "saved": "<time>",
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [
-      [
-       8,
-       8
-      ]
-     ],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "the file",
-   "ONE\nTWO\nthree\n"
-  ],
-  [
-   "the zone cleared",
-   {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": "<time>",
-     "saved": "<time>",
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [],
-     "marks": []
-    }
-   }
-  ]
- ],
- "an_actor_s_change_put_in": [
-  [
-   "viewed, no page",
-   "def f():\n    return 1\n\nx = f()\n"
-  ],
-  [
-   "live",
-   {
-    "value": {
-     "landed": 1,
-     "held": [],
-     "proposed": [],
-     "state": {
-      "dirty": false,
-      "missing": false,
-      "error": "",
-      "changed": null,
-      "saved": null,
-      "pages": 0,
-      "now": "<time>",
-      "conflicts": [],
-      "hold": "zone",
-      "asking": false,
-      "zone": [],
-      "marks": [
-       {
-        "from": 23,
-        "to": 35,
-        "gatherer": "g",
-        "channel": "c1"
-       }
-      ]
-     },
-     "conflicts": []
-    }
-   }
-  ],
-  [
-   "written",
-   "def f():\n    return 1\n\nx = f() + 1\n"
-  ],
-  [
-   "proposed",
-   {
-    "value": {
-     "landed": 0,
-     "held": [],
-     "proposed": 1,
-     "state": {
-      "dirty": false,
-      "missing": false,
-      "error": "",
-      "changed": null,
-      "saved": null,
-      "pages": 0,
-      "now": "<time>",
-      "conflicts": [
-       {
-        "id": "<conflict>",
-        "from": 9,
-        "to": 22,
-        "base": "    return 1\n",
-        "theirs": "    return 2\n",
-        "at": "<time>",
-        "since": "<time>",
-        "zone": false,
-        "agent": {
-         "gatherer": "g",
-         "channel": "c1",
-         "via": "conformance",
-         "put": true,
-         "why": "approve"
-        },
-        "asked": false
-       }
-      ],
-      "hold": "zone",
-      "asking": false,
-      "zone": [],
-      "marks": [
-       {
-        "from": 23,
-        "to": 35,
-        "gatherer": "g",
-        "channel": "c1"
-       }
-      ]
-     },
-     "conflicts": []
-    }
-   }
-  ],
-  [
-   "its own view",
-   {
-    "value": "def f():\n    return 2\n\nx = f() + 1\n"
-   }
-  ],
-  [
-   "another's",
-   {
-    "value": "def f():\n    return 1\n\nx = f() + 1\n"
-   }
-  ],
-  [
-   "not yet written",
-   "def f():\n    return 1\n\nx = f() + 1\n"
-  ],
-  [
-   "accepted",
-   {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": null,
-     "saved": null,
-     "pages": 0,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [],
-     "marks": [
-      {
-       "from": 23,
-       "to": 35,
-       "gatherer": "g",
-       "channel": "c1"
-      }
-     ]
-    }
-   }
-  ],
-  [
-   "written again",
-   "def f():\n    return 2\n\nx = f() + 1\n"
-  ],
-  [
-   "how not one",
-   {
-    "error": "invalid",
-    "message": "how 'sometimes': live, propose"
-   }
-  ],
-  [
-   "by nobody",
-   {
-    "error": "invalid",
-    "message": "who is changing it? (by: {channel, ...})"
-   }
-  ],
-  [
-   "from what changed since",
-   {
-    "error": "invalid",
-    "message": "the file changed where you are changing it, since you read it: read it again"
-   }
-  ]
- ],
- "a_page_that_asks": [
-  [
-   "held so",
-   {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": null,
-     "saved": null,
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "ask",
-     "asking": true,
-     "zone": [],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "a hold not one",
-   {
-    "error": "invalid",
-    "message": "hold 'sometimes': never, zone, ask"
-   }
-  ],
-  [
-   "asked",
-   {
-    "value": {
-     "dirty": true,
-     "missing": false,
-     "error": "",
-     "changed": "<time>",
-     "saved": null,
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [
-      {
-       "id": "<conflict>",
-       "from": 6,
-       "to": 11,
-       "base": "beta\n",
-       "theirs": "BETA\n",
-       "at": "<time>",
-       "since": "<time>",
-       "zone": false,
-       "agent": null,
-       "asked": true
-      }
-     ],
-     "hold": "ask",
-     "asking": true,
-     "zone": [],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "rejected",
-   {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": "<time>",
-     "saved": null,
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "ask",
-     "asking": true,
-     "zone": [],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "written back",
-   "alpha\nbeta\n"
   ]
  ],
  "the_folders": [
@@ -594,9 +202,6 @@
      "dir": "<work>",
      "files": [
       "a.txt",
-      "b.txt",
-      "c.py",
-      "d.txt",
       "e.md",
       "new/n.txt",
       "pics/p.png"
@@ -663,46 +268,7 @@
        "dir": false,
        "size": 6,
        "mtime": "<time>",
-       "pages": 2,
-       "dirty": false,
-       "conflicts": 0,
-       "proposed": 0,
-       "pending": 0,
-       "writers": [],
-       "waiting": []
-      },
-      {
-       "name": "b.txt",
-       "dir": false,
-       "size": 14,
-       "mtime": "<time>",
-       "pages": 1,
-       "dirty": false,
-       "conflicts": 0,
-       "proposed": 0,
-       "pending": 0,
-       "writers": [],
-       "waiting": []
-      },
-      {
-       "name": "c.py",
-       "dir": false,
-       "size": 35,
-       "mtime": "<time>",
        "pages": 0,
-       "dirty": false,
-       "conflicts": 0,
-       "proposed": 0,
-       "pending": 0,
-       "writers": [],
-       "waiting": []
-      },
-      {
-       "name": "d.txt",
-       "dir": false,
-       "size": 11,
-       "mtime": "<time>",
-       "pages": 1,
        "dirty": false,
        "conflicts": 0,
        "proposed": 0,
@@ -749,20 +315,6 @@
    {
     "error": "not_found",
     "message": "no actor works on a branch of its own: agent branches were removed"
-   }
-  ],
-  [
-   "not open",
-   {
-    "error": "invalid",
-    "message": "<work>/e.md is not open. Open it again."
-   }
-  ],
-  [
-   "not open, an edit",
-   {
-    "error": "invalid",
-    "message": "<work>/e.md is not open. Open it again."
    }
   ],
   [
@@ -859,148 +411,6 @@
      "changes": [],
      "home": "<user's home>"
     }
-   }
-  ]
- ],
- "a_large_file": [
-  [
-   "typed",
-   {
-    "value": {
-     "dirty": true,
-     "missing": false,
-     "error": "",
-     "changed": null,
-     "saved": null,
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [
-      [
-       7,
-       15
-      ]
-     ],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "the disk's",
-   [
-    true,
-    {
-     "length": 132838,
-     "sha256": "c9f9a608374ff8a9dcef9e9308b9fcd9196f80a74a5fa1e3edf67e3d3827cada"
-    }
-   ]
-  ],
-  [
-   "its state",
-   {
-    "value": {
-     "dirty": true,
-     "missing": false,
-     "error": "",
-     "changed": "<time>",
-     "saved": null,
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [
-      [
-       7,
-       15
-      ]
-     ],
-     "marks": []
-    }
-   }
-  ],
-  [
-   "put in live",
-   {
-    "value": {
-     "landed": 1,
-     "held": [],
-     "proposed": [],
-     "state": {
-      "dirty": true,
-      "missing": false,
-      "error": "",
-      "changed": "<time>",
-      "saved": null,
-      "pages": 1,
-      "now": "<time>",
-      "conflicts": [],
-      "hold": "zone",
-      "asking": false,
-      "zone": [
-       [
-        7,
-        15
-       ]
-      ],
-      "marks": [
-       {
-        "from": 43566,
-        "to": 43643,
-        "gatherer": "g",
-        "channel": "c1"
-       }
-      ]
-     },
-     "conflicts": []
-    }
-   }
-  ],
-  [
-   "written",
-   {
-    "length": 132841,
-    "sha256": "04654f0af9bdf4e47f3fb1034e64e0d365a5f453aefc083c34decff8da8cbf7b"
-   }
-  ],
-  [
-   "saved",
-   {
-    "value": {
-     "dirty": false,
-     "missing": false,
-     "error": "",
-     "changed": "<time>",
-     "saved": "<time>",
-     "pages": 1,
-     "now": "<time>",
-     "conflicts": [],
-     "hold": "zone",
-     "asking": false,
-     "zone": [
-      [
-       7,
-       15
-      ]
-     ],
-     "marks": [
-      {
-       "from": 43566,
-       "to": 43643,
-       "gatherer": "g",
-       "channel": "c1"
-      }
-     ]
-    }
-   }
-  ],
-  [
-   "the file",
-   {
-    "length": 132849,
-    "sha256": "931365319069f2e431f408d803ceda5b3f74435e8fb8fcbf70a1e23fa762e427"
    }
   ]
  ]

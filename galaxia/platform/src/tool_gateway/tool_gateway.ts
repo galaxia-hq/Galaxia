@@ -1,5 +1,5 @@
 // GATEWAY (DESIGN.md, step 15, section 2): serves agents the apps' tools -- the only part that does; a service, like
-// live_docs/, which no other part imports (it registers its routes with connections/http/ and its calls back with
+// files/, which no other part imports (it registers its routes with connections/http/ and its calls back with
 // connections/services/), so it could become a process of its own. Its routes, on the platform's own origin
 // (application_layer/server/api/apps.py's):
 //
