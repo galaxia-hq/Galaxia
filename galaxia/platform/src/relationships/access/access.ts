@@ -7,6 +7,9 @@
 //     group    the instance is of the agent's group (an app all of whose agents share, as Notes' one notebook)
 //     lead     the agent is its group's coordinator agent: every instance of its group
 //
+// And one for an executor's window (the [executor] role, step 23): the window that runs the agent's machine tools, as
+// serving.ts's executor rule picks it (`executorOf`, handed in) -- its own Local executor, in no task of its.
+//
 // Nothing else gives access: an agent attached to an instance outside its task (what `task_links.link` once made when
 // an agent used an app another task held) is detached when its group is read (task_links.ts's `onLoad`).
 //
@@ -31,6 +34,9 @@ export const GROUP = "group";
 export const TASK = "task";
 export const LEAD_WHY = "you coordinate this group";
 export const GROUP_WHY = "your group";
+/** Why an agent may use the window that runs its machine tools (serving.ts's executor rule), where nothing else lets
+ * it: its own Local executor, in no task of its. */
+export const EXECUTOR_WHY = "your executor";
 export const STREAM = "Apps"; // the stream an access change is told in, as the agent reads it
 export const AUTHOR = "ag";
 const COORDINATOR = "coordinator";
@@ -54,11 +60,19 @@ export class Access {
   private host: () => Host | null;
   private tasks: Tasks;
   private agents: Agents;
+  private executorOf: (row: Row, known: GroupTasks) => Instance | null;
 
-  constructor(host: () => Host | null, tasks: Tasks, agents: Agents) {
+  /** `executorOf`: the window that runs the machine tools of the agent of a row, as held (serving.ts's rule). */
+  constructor(
+    host: () => Host | null,
+    tasks: Tasks,
+    agents: Agents,
+    executorOf: (row: Row, known: GroupTasks) => Instance | null = () => null,
+  ) {
     this.host = host;
     this.tasks = tasks;
     this.agents = agents;
+    this.executorOf = executorOf;
   }
 
   private manifest(app: string) {
@@ -92,6 +106,7 @@ export class Access {
       .find((t) => t !== undefined);
     if (mine !== undefined && got.tasked[appItem(instance.id)] === mine) return this.yourTask(g, mine, got);
     if (m.access === GROUP) return GROUP_WHY;
+    if (m.executor && this.executorOf(row, got)?.id === instance.id) return EXECUTOR_WHY;
     return null;
   }
 
@@ -160,7 +175,7 @@ export class Access {
     for (const i of await host.instancesOf(gatherer)) {
       const m = this.manifest(i.app);
       const tid = known.tasked[appItem(i.id)];
-      if (m === null || m.access === GROUP || tid === undefined) continue;
+      if (m === null || m.access === GROUP || m.executor || tid === undefined) continue; // (an executor: never told)
       for (const c of byTask.get(tid) ?? []) (out.get(c) as Told).set(i.id, [i.app, i.name, this.shown(i)]);
     }
     return out;

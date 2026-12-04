@@ -3,7 +3,8 @@
 // organize.py's `start` and `coordinator`, api/sessions.py's routes, rule by rule):
 //
 //     agents.create, POST /api/sessions   {group | gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new
-//                                         actor (AgentAPI's start) -> its session
+//                                         actor (AgentAPI's start) -> its session; where the platform setting gives
+//                                         every agent a Local executor (step 23), its own opened at its folder, behind
 //     agents.coordinator                  {over | gatherer, cwd?, harness?}: the coordinator agent over a node of the
 //                                         list, started (with no message yet) if it has none (relationships/' coordinators)
 //                                         -> its session
@@ -39,7 +40,14 @@ export async function start(parts: AgentsParts, body: Row): Promise<unknown> {
     contributions: null,
   };
   const agent = ((await parts.agents.call("start", { spec })) as Row).agent;
-  return parts.agents.call("session", { agent });
+  const session = await parts.agents.call("session", { agent });
+  if (parts.localExecutor && session && typeof session === "object")
+    void parts
+      .localExecutor(session as Row)
+      .catch((err: unknown) =>
+        parts.say(`${String(agent)}: its Local executor did not open: ${(err as Error)?.message ?? String(err)}`),
+      );
+  return session;
 }
 
 /** {over | gatherer, cwd?, harness?}: the coordinator agent over the node `over` ("all", "groups:<id>",

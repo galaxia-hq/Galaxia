@@ -124,6 +124,7 @@ export class ToolGateway {
           at: endpoint(actor),
           instructions,
           unknown: (name) => this.tools.gone(name),
+          unlisted: (name) => this.tools.isMachine(name),
         },
         this.listings,
       );

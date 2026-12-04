@@ -48,6 +48,9 @@ export interface AgentsParts {
   say(line: string): void;
   /** every actor saved for later (relationships/' marks): put_away.ts leaves the others alone */
   saved(): SavedMarks;
+  /** relationships/: a new agent's Local executor, where the platform setting gives every agent one -- opened at its
+   * folder (serving.ts's `openLocal`) */
+  localExecutor?(session: Row): Promise<unknown>;
 }
 
 /** Each actor's avatar (agents/avatars.ts), as the overview gives every actor of the home one. */

@@ -44,6 +44,20 @@ export class AppPolicy {
     return out;
   }
 
+  /** App `app`'s choice `key`, as kept (undefined: none): the Local executor's `every_agent` (serving.ts). */
+  choice(app: string, key: string): unknown {
+    let got: unknown;
+    try {
+      got = JSON.parse(fs.readFileSync(this.settingsFile, "utf8"));
+    } catch {
+      return undefined;
+    }
+    const mine = got && typeof got === "object" && !Array.isArray(got) ? (got as Record<string, unknown>)[app] : null;
+    return mine && typeof mine === "object" && !Array.isArray(mine)
+      ? (mine as Record<string, unknown>)[key]
+      : undefined;
+  }
+
   /** Whether app `m` may be given `value`: one of ON_TASK, and not "join" for an app in no task (a group app). */
   allowed(m: Pick<AppSeen, "access">, value: unknown): boolean {
     return allowed(m.access, value);

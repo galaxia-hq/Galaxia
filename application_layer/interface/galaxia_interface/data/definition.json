@@ -1736,11 +1736,11 @@
     },
     "apps.choose": {
       "where": "both",
-      "params": {"app": "string", "agent?": "boolean", "on_task?": "string", "settings?": "object"},
+      "params": {"app": "string", "agent?": "boolean", "on_task?": "string", "every_agent?": "boolean", "settings?": "object"},
       "returns": "object",
       "capability": "manage_apps",
       "stream": false,
-      "doc": "the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an app that can have one); `on_task`, what adding it to an actor or a task does (\"join\", \"folder\", \"no\": one it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is kept, the app told (settings_changed) -> {agent?, on_task?, settings?}"
+      "doc": "the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an app that can have one); `on_task`, what adding it to an actor or a task does (\"join\", \"folder\", \"no\": one it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is kept, the app told (settings_changed); `every_agent` (an app with the [executor] role's: the Local executor's), a Local executor for every agent -- the platform setting, off unless chosen -> {agent?, on_task?, settings?, every_agent?}"
     },
     "apps.decide": {
       "where": "both",

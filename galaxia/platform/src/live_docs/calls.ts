@@ -18,12 +18,18 @@
 //   docs.changes {channel, path, since, cwd?}   what the actor changed of the file since then: Chat's backend's
 //   docs.writers {dirs, since}          who changed each entry of the folders (AgentAPI's `writers`)
 //   docs.branches, docs.approve, docs.decide   agent branches were removed (they stay in protocol 1.x): none, refused
+//   edits.check {path, caller}          (1.6) whether `caller`, an agent of the instance's group, may change `path` now:
+//                                       why not, or null -- the edit guard its own edit tools are held to
+//                                       (/api/apps/guard's rule: an app it is attached to that asks `edit_guard`),
+//                                       asked by an app before it writes for an agent (an executor: step 23)
 import { DocError } from "@galaxia/livedocs/room";
 import { AppError, Streamed, type Answer, type CallContext } from "../protocols/dispatch.ts";
 import type { AgentCalls } from "../protocols/services.ts";
 import type { DocsNeeds } from "../protocols/live_docs.ts";
 import type { Rooms } from "./rooms.ts";
 import { about, create, fileList, PyOSError } from "./files.ts";
+
+type Row = Record<string, unknown>;
 
 /** The app whose backend makes an agent's turns (chat_turns.py's CHAT). */
 export const CHAT = "chat";
@@ -181,6 +187,19 @@ export function answers(docs: Rooms, needs: DocsNeeds, agents: AgentCalls | null
       use(c);
       if (!agents) throw new AppError("this platform reaches no agents", 404);
       return agents.call("writers", { directories: a.dirs, since: a.since });
+    }),
+    "edits.check": wrap(async (c, a) => {
+      const caller = a.caller && typeof a.caller === "object" && !Array.isArray(a.caller) ? (a.caller as Row) : {};
+      const group = c.instance ? c.instance.gatherer : "";
+      const channel = typeof caller.channel === "string" ? caller.channel : "";
+      if (!channel || !group) return null; // (the user's own change, from a panel: no agent's guard holds it)
+      if (typeof caller.gatherer === "string" && caller.gatherer && caller.gatherer !== group)
+        throw new AppError(`${channel}: an agent of ${caller.gatherer}, not of this instance's group`, 403);
+      try {
+        return (await needs.guard(group, channel, s(a.path))) ?? null;
+      } catch {
+        return null; // (as /api/apps/guard: a guard that fails to say lets the change be)
+      }
     }),
   };
 }

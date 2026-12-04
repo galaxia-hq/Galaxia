@@ -47,7 +47,7 @@ import type { InstanceHooks } from "../protocols/relationships.ts";
 import { Lock } from "./lock.ts";
 import { Tree } from "./tree/walk.ts";
 import { Marks } from "./marks/marks.ts";
-import { Serving } from "./access/serving.ts";
+import { EVERY_AGENT, heldExecutor, LOCAL_EXECUTOR, Serving } from "./access/serving.ts";
 import { Answers as InstanceAnswers } from "./access/windows.ts";
 import { TaskLinks } from "./access/task_links.ts";
 import { Tasks } from "./tasks.ts";
@@ -135,7 +135,7 @@ export class Relationships implements Offered {
       forget: (a) => own().forget(a),
     };
     const hostNow = () => this.instances;
-    this.access = new Access(hostNow, this.tasksKept, this.agents);
+    this.access = new Access(hostNow, this.tasksKept, this.agents, (row, known) => heldExecutor(hostNow(), row, known));
     this.links = new TaskLinks(hostNow, this.tasksKept, this.access, this.policy, this.agents, ring);
     this.folderCalls = new FolderCalls({
       agents: this.agents,
@@ -201,6 +201,9 @@ export class Relationships implements Offered {
       open: (app, gatherer, folder, args, by) => this.instanceAnswers.appPlaces().open(app, gatherer, folder, args, by),
       reusable: (gatherer, app, folder) => this.instanceAnswers.reusable(gatherer, app, folder),
       onTask: (m) => this.policy.of(m),
+      host: () => this.instances,
+      tasksOf: (g) => this.tasksKept.of(g),
+      everyAgent: () => this.policy.choice(LOCAL_EXECUTOR, EVERY_AGENT) === true,
     });
   }
 

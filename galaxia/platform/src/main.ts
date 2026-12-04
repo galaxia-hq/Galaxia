@@ -284,6 +284,7 @@ export async function build(o: {
     now: () => clock.now(),
     say: o.say ?? say,
     saved: () => places.marks.saved(),
+    localExecutor: (session) => places.serving.openLocal(session),
   });
   agentsPart.putAway.shown = () => theHome.shown(); // (an actor a page shows is never put away)
 
@@ -304,6 +305,8 @@ export async function build(o: {
       treeText: (actor, where) => places.treeText(actor, where),
       offered: (on, gatherer, channels, head) => places.serving.offered(on, gatherer, channels, head),
       resolve: (on, row, name, given) => places.serving.resolve(on, row, name, given),
+      executorApp: (executors, row) => places.serving.executorApp(executors, row),
+      machine: (executors, row, name, given) => places.serving.machine(executors, row, name, given),
     },
   });
   gateway.register(front, agents, (url, at) => agents.tell("listed", { url, at }, { key: url }));

@@ -24,10 +24,25 @@
 //                                  (Antigravity), instructions naming `galaxia apps` instead; the "task" apps'
 //                                  instructions; and, for one asking `edit_guard`, the guard on its own edit tools (an
 //                                  EDIT hook asking /api/apps/guard, which the agent layer runs); nothing if no app is
-//                                  installed
+//                                  installed; and, for an agent that has an executor (step 23), where its machine
+//                                  tools go: `executor`, this server and its executor's tools' prefix
+//
+// An EXECUTOR's tools (an app with the [executor] role: DESIGN.md, step 23) are offered to no agent by name -- left
+// out of every list (`on`) -- and called only by the agent layer's translations of a harness's own machine tools, as
+// tools of the agent's (`machine`): each to the window that runs the agent's machine tools, relationships/'
+// serving.ts's executor rule.
 //
 // `origin` (where the platform serves) is set by main.ts once it listens.
-import { INSTANCE_ARG, SYSTEM_SLOTS, toolMcp, toolName, told, type Manifest } from "@galaxia/protocol";
+import {
+  INSTANCE_ARG,
+  splitToolName,
+  SYSTEM_SLOTS,
+  toolMcp,
+  toolName,
+  toolOf,
+  told,
+  type Manifest,
+} from "@galaxia/protocol";
 import type { Instance, ToolResult } from "../protocols/apps.ts";
 import { AppError } from "../protocols/dispatch.ts";
 import type { ToolGatewayParts, Row } from "../protocols/tool_gateway.ts";
@@ -137,6 +152,8 @@ export interface Contributions {
   hooks: { when: string; url: string; command: string }[];
   instructions: string;
   pollers: unknown[];
+  /** (AgentAPI 10.1) where its machine tools go: this server, and its executor's tools' prefix; none, its harness's */
+  executor?: { server: string; prefix: string };
 }
 
 const NONE = (): Contributions => ({ tools: [], hooks: [], instructions: "", pollers: [] });
@@ -201,9 +218,37 @@ export class AgentTools {
       const firstParty = this.p.firstParty(m);
       if ((SYSTEM_SLOTS as readonly string[]).includes(m.slot) && firstParty) continue; // (the page's own)
       if (firstParty && !m.tools.length && !strip(m.instructions)) continue;
+      if (m.executor) continue; // (an executor's tools: its translations', no agent's by name)
       out.push(m);
     }
     return out;
+  }
+
+  /** The apps found with the [executor] role, by name: whose tools run agents' machine tools (`machine`). */
+  executors(): Manifest[] {
+    const apps = this.p.apps();
+    return [...apps.keys()]
+      .sort()
+      .map((n) => apps.get(n) as Manifest)
+      .filter((m) => m.executor);
+  }
+
+  /** Whether `name` is an executor's tool (`<app>_<tool>`): called by an agent's translations, listed to none. */
+  isMachine(name: string): boolean {
+    const executors = this.executors();
+    const split = splitToolName(
+      name,
+      executors.map((m) => m.name),
+    );
+    return split !== null && toolOf(executors.find((m) => m.name === split[0]) as Manifest, split[1]) !== null;
+  }
+
+  /** Where the machine tools of the session `s` go (its Contributions' `executor`): this server, and the tools' prefix
+   * of its executor's app -- its task's executor window's, else the Local executor's where every agent has one; null:
+   * it has none (relationships/' serving.ts). */
+  async executor(s: Row): Promise<{ server: string; prefix: string } | null> {
+    const app = await this.p.executorApp(this.executors(), s);
+    return app === null ? null : { server: NAME, prefix: toolName(app, "") };
   }
 
   /** What an agent is told of a call of a tool it isn't given now: one it was given when its session started, its app
@@ -265,7 +310,9 @@ export class AgentTools {
    * layer has no rules for -- is the agent layer's to say.) */
   async contributions(s: Row): Promise<Contributions> {
     const gatherer = str(s.gatherer);
-    if (!this.origin || !gatherer || !this.on().length) return NONE();
+    if (!this.origin || !gatherer) return NONE();
+    const executor = await this.executor(s);
+    if (!this.on().length && executor === null) return NONE();
     const channels = channelsOf(s);
     const head = lead(s);
     const mine = head ? [] : await this.taskApps(gatherer, channels);
@@ -287,6 +334,7 @@ export class AgentTools {
         .filter((t) => t)
         .join("\n\n"),
       pollers: [],
+      ...(executor !== null ? { executor } : {}),
     };
   }
 
@@ -322,7 +370,9 @@ export class AgentTools {
     try {
       row = this.rowOf(rows, actor);
       if (AG_TOOL_NAMES.includes(name)) return await this.agTool(row, name, { ...args });
-      resolved = await this.resolve(row, name, args);
+      resolved = this.isMachine(name)
+        ? await this.p.machine(this.executors(), row, name, args) // (an executor's: its translation's call)
+        : await this.resolve(row, name, args);
     } catch (err) {
       if (err instanceof AppError) return failed(err.message);
       throw err;
@@ -415,7 +465,8 @@ export class AgentTools {
   }
 
   async appsMine(row: Row): Promise<string> {
-    const mine = await this.p.usable(row);
+    const listed = new Set(this.on().map((m) => m.name)); // (an executor's window: no agent's to call by name)
+    const mine = (await this.p.usable(row)).filter(([i]) => listed.has(i.app));
     const head = lead(row)
       ? "You coordinate this group: you may use every instance of its apps."
       : "The instances you may use now. Every agent of your group may also use the group's apps (" +

@@ -1,11 +1,10 @@
-// tool_gateway/ (step 15.8), what the conformance suite does not reach: MCP's answers no harness asks (mcp.ts), and the
-// gateway on fake parts (tools.ts, with relationships/' serving.ts): a coordinator's every app, an edit guard given at
-// launch, `instance` refused or taken, a group's app opened, `galaxia apps`' lists, listings told, the calls back.
+// tool_gateway/ (step 15.8), what the conformance suite does not reach: the gateway on fake parts (tools.ts, with
+// relationships/' serving.ts): a coordinator's every app, an edit guard given at launch, `instance` refused or taken, a
+// group's app opened, `galaxia apps`' lists, listings told, the calls back. (MCP's answers: tool_gateway_mcp.test.ts.)
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
 import { endpoint, ToolGateway } from "../src/tool_gateway/tool_gateway.ts";
-import { handle, Listings, result } from "../src/tool_gateway/mcp.ts";
 import { AG_TOOL_NAMES, LEAD, NAME, AgentTools, urlencode } from "../src/tool_gateway/tools.ts";
 import { Serving, type ServingParts } from "../src/relationships/access/serving.ts";
 import type { Caller, Instance, ToolResult } from "../src/protocols/apps.ts";
@@ -14,145 +13,6 @@ import type { ToolGatewayParts, Row } from "../src/protocols/tool_gateway.ts";
 import type { Req } from "../src/protocols/http.ts";
 
 const json = (v: unknown) => Buffer.from(JSON.stringify(v));
-
-describe("mcp.ts: the protocol's answers", () => {
-  const listings = new Listings(() => 1000);
-  const served = {
-    tools: [{ name: "t", description: "a tool", inputSchema: { type: "object" as const, properties: {} } }],
-    call: (name: string, args: Record<string, unknown>) => {
-      if (args.fail) throw new TypeError("it broke");
-      return result(`${name} ${JSON.stringify(args)}`);
-    },
-    at: "apps/x",
-    instructions: "use t",
-  };
-
-  it("answers initialize with the version asked, or its own; ping; a notification nothing", async () => {
-    const [status, first] = await handle(
-      json({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
-      served,
-      listings,
-    );
-    assert.equal(status, 200);
-    let got = first;
-    assert.deepEqual(got, {
-      jsonrpc: "2.0",
-      id: 1,
-      result: {
-        protocolVersion: "2025-06-18",
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "ag-platform", version: "1" },
-        instructions: "use t",
-      },
-    });
-    [, got] = await handle(
-      json({ jsonrpc: "2.0", id: "a", method: "initialize", params: { protocolVersion: "2025-03-26" } }),
-      { ...served, instructions: "" },
-      listings,
-    );
-    assert.equal((got as unknown as { result: { protocolVersion: string } }).result.protocolVersion, "2025-03-26");
-    assert.ok(!("instructions" in (got as { result: object }).result));
-    assert.deepEqual(await handle(json({ jsonrpc: "2.0", method: "notifications/initialized" }), served, listings), [
-      202,
-      null,
-    ]);
-    assert.deepEqual(await handle(json({ jsonrpc: "2.0", id: null, method: "ping" }), served, listings), [
-      200,
-      { jsonrpc: "2.0", id: null, result: {} },
-    ]);
-  });
-
-  it("refuses what is not JSON-RPC 2.0, a method no one answers, a body not JSON", async () => {
-    assert.deepEqual(await handle(Buffer.from("{nope"), served, listings), [
-      400,
-      { jsonrpc: "2.0", id: null, error: { code: -32700, message: "not JSON" } },
-    ]);
-    assert.deepEqual(await handle(Buffer.alloc(0), served, listings), [
-      200,
-      { jsonrpc: "2.0", id: null, error: { code: -32600, message: "not a JSON-RPC 2.0 message" } },
-    ]);
-    const [, got] = await handle(json({ jsonrpc: "2.0", id: 2, method: "resources/list" }), served, listings);
-    assert.deepEqual(got, { jsonrpc: "2.0", id: 2, error: { code: -32601, message: "no method 'resources/list'" } });
-    const [, none] = await handle(json({ jsonrpc: "2.0", id: 3 }), served, listings);
-    assert.equal((none as { error: { message: string } }).error.message, "no method None");
-  });
-
-  it("answers a batch with its answers, notifications alone with nothing", async () => {
-    const [status, got] = await handle(
-      json([1, { jsonrpc: "2.0", method: "notifications/x" }, { jsonrpc: "2.0", id: 9, method: "ping" }]),
-      served,
-      listings,
-    );
-    assert.equal(status, 200);
-    assert.deepEqual(got, [
-      { jsonrpc: "2.0", id: null, error: { code: -32600, message: "not a JSON-RPC 2.0 message" } },
-      { jsonrpc: "2.0", id: 9, result: {} },
-    ]);
-    assert.deepEqual(await handle(json([]), served, listings), [202, null]);
-  });
-
-  it("keeps when an endpoint listed its tools, and tells it", async () => {
-    const told: [string, number][] = [];
-    const kept = new Listings(() => 1234.5);
-    kept.onListed = (at, when) => told.push([at, when]);
-    assert.equal(kept.listed("apps/x"), null);
-    await handle(json({ jsonrpc: "2.0", id: 1, method: "ping" }), served, kept);
-    assert.equal(kept.listed("apps/x"), null); // only a list of its tools counts
-    await handle(json([{ jsonrpc: "2.0", id: 1, method: "tools/list" }]), served, kept); // in a batch too
-    assert.equal(kept.listed("apps/x"), 1234.5);
-    assert.deepEqual(told, [["apps/x", 1234.5]]);
-    await handle(json({ jsonrpc: "2.0", id: 1, method: "tools/list" }), { ...served, at: null }, kept);
-    assert.equal(told.length, 1); // no endpoint: kept nowhere
-  });
-
-  it("calls a tool listed; refuses another, as a result where it says how, else the protocol's error", async () => {
-    let [, got] = await handle(
-      json({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "t", arguments: { a: 1 } } }),
-      served,
-      listings,
-    );
-    assert.deepEqual(got, { jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text: 't {"a":1}' }] } });
-    [, got] = await handle(
-      json({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "t", arguments: { fail: true } } }),
-      served,
-      listings,
-    );
-    assert.deepEqual((got as { result: unknown }).result, {
-      content: [{ type: "text", text: "TypeError: it broke" }],
-      isError: true,
-    });
-    [, got] = await handle(
-      json({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "u" } }),
-      served,
-      listings,
-    );
-    assert.deepEqual((got as { error: unknown }).error, { code: -32602, message: "no tool 'u'" });
-    [, got] = await handle(
-      json({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: null } }),
-      { ...served, unknown: (n) => `${n}: gone` },
-      listings,
-    );
-    assert.deepEqual((got as { result: unknown }).result, {
-      content: [{ type: "text", text: "None: gone" }],
-      isError: true,
-    });
-    [, got] = await handle(
-      json({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "t", arguments: [1] } }),
-      served,
-      listings,
-    );
-    assert.deepEqual((got as { error: unknown }).error, { code: -32602, message: "arguments: an object, please" });
-  });
-
-  it("throws, as Python's AttributeError, for params not an object where they are read", async () => {
-    await assert.rejects(
-      handle(json({ jsonrpc: "2.0", id: 1, method: "initialize", params: [1] }), served, listings),
-      (err: Error) => err.name === "AttributeError" && err.message === "'list' object has no attribute 'get'",
-    );
-    const [, got] = await handle(json({ jsonrpc: "2.0", id: 1, method: "ping", params: "x" }), served, listings);
-    assert.deepEqual(got, { jsonrpc: "2.0", id: 1, result: {} });
-  });
-});
 
 // ---- the tool gateway, on fake parts
 
@@ -209,6 +69,9 @@ function parts(
       return inst("n9", a, { folder });
     },
     onTask: (m) => (m.name === "book" ? "join" : "no"),
+    host: () => null,
+    tasksOf: () => ({ tasks: [], tasked: {} }),
+    everyAgent: () => false,
   };
   const serving = new Serving(sp);
   const p: ToolGatewayParts = {
@@ -227,6 +90,8 @@ function parts(
     },
     offered: (on, gatherer, channels, head) => serving.offered(on, gatherer, channels, head),
     resolve: (on, row, name, given) => serving.resolve(on, row, name, given),
+    executorApp: (executors, row) => serving.executorApp(executors, row),
+    machine: (executors, row, name, given) => serving.machine(executors, row, name, given),
   };
   return { p, calls, opened };
 }

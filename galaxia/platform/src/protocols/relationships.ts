@@ -85,8 +85,9 @@ export interface AppsHost {
 // What relationships/ reads and does of the apps' instances (apps/instances.ts keeps them): task_links.ts and
 // access.ts read them as `Host`; its hooks are what it tells relationships/ of them.
 
-/** An app as access reads it: its manifest's `access` ("task" | "group"), `on_task`, label, name, `instances`. */
-export type AppSeen = Pick<Manifest, "name" | "label" | "access" | "on_task" | "instances">;
+/** An app as access reads it: its manifest's `access` ("task" | "group"), `on_task`, label, name, `instances`, and
+ * whether it has the [executor] role. */
+export type AppSeen = Pick<Manifest, "name" | "label" | "access" | "on_task" | "instances" | "executor">;
 
 export interface Host {
   /** the group's open instances (of `app`), as they were opened: its records read first */

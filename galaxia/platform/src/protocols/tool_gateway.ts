@@ -41,6 +41,17 @@ export interface ToolGatewayParts {
     caller: Caller,
     reachesAll: boolean,
   ): Promise<ToolResult>;
+  /** the app of the executor that runs the machine tools of the agent of `row` -- its task's executor window's, else
+   * the Local executor's where every agent is given one; null: none (relationships/' serving.ts) */
+  executorApp(executors: readonly Manifest[], row: Row): Promise<string | null>;
+  /** [app, tool, instance, its own arguments]: the window that runs a machine tool's call (an executor's tool, as its
+   * translation calls it) by the agent of `row` (serving.ts's executor rule; a refusal an AppError) */
+  machine(
+    executors: readonly Manifest[],
+    row: Row,
+    name: string,
+    given: Record<string, unknown>,
+  ): Promise<[string, string, Instance, Record<string, unknown>]>;
   /** the group's tasks: {tasks: [{id, name}], tasked: {item: task id}} (tasks.py's `of`) */
   tasks(gatherer: string): { tasks: { id: number; name: string }[]; tasked: Record<string, number> };
   /** platform_ls for `actor` (its id): what is in one place of the list, as text an agent reads -- a refusal an Error

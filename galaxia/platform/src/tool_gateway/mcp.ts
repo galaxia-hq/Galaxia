@@ -60,6 +60,8 @@ export interface Served {
   /** what a call of a tool not listed (now) is answered, as its result, for the model to read -- none: an error of
    * the protocol's */
   unknown?: ((name: string) => string) | null;
+  /** whether a tool not listed is called all the same: an executor's, which its translations call and no list shows */
+  unlisted?: ((name: string) => boolean) | null;
 }
 
 /** Python's AttributeError, as an object not a dict answers `.get` -- a route answers it 500, in Python's words. */
@@ -174,7 +176,7 @@ async function one(message: unknown, served: Served, listings: Listings): Promis
     const name = get(params, "name");
     const given = get(params, "arguments");
     const args = truthy(given) ? given : {};
-    if (!served.tools.some((t) => t.name === name)) {
+    if (!served.tools.some((t) => t.name === name) && !(typeof name === "string" && served.unlisted?.(name))) {
       if (served.unknown) return ok(mid, result(served.unknown(pyStr(name)), true));
       return error(mid, -32602, `no tool ${repr(name)}`);
     }

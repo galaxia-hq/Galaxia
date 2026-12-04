@@ -490,13 +490,22 @@ class SystemApps(parts.Part):
         app: str,
         agent: Optional[bool] = None,
         on_task: Optional[str] = None,
+        every_agent: Optional[bool] = None,
         settings: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an
         app that can have one); `on_task`, what adding it to an actor or a task does ("join", "folder", "no": one
         it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is
-        kept, the app told (settings_changed) -> {agent?, on_task?, settings?} (capability `manage_apps`)"""
-        return self._call("apps.choose", {"app": app, "agent": agent, "on_task": on_task, "settings": settings})
+        kept, the app told (settings_changed); `every_agent` (an app with the [executor] role's: the Local
+        executor's), a Local executor for every agent -- the platform setting, off unless chosen -> {agent?,
+        on_task?, settings?, every_agent?} (capability `manage_apps`)"""
+        return self._call("apps.choose", {
+            "app": app,
+            "agent": agent,
+            "on_task": on_task,
+            "every_agent": every_agent,
+            "settings": settings,
+        })
 
     def decide(self, id: str, approve: bool) -> Dict[str, Any]:
         """the user's answer to an agent's request to install, update or uninstall an app (the home's app_requests):

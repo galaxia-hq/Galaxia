@@ -8,6 +8,8 @@
 //   "settings"  the app's own settings, as its manifest declares them ([[settings]]: protocol 1.2): {name: value},
 //               each set by the reader on the Apps page, the app reading them (settings.get) and told of a change (its
 //               settings_changed handler)
+//   "every_agent"  (step 23) an executor's ([executor]): a Local executor for every agent -- the platform setting,
+//               on the Local executor's line ("executor"), which relationships/' serving.ts reads; off unless kept
 //
 //   opensWithAgent(m)   True when it opens with an agent of its own -- the reader's choice, else yes (an app that offers
 //                       one is mostly used with it); False for an app that offers none
@@ -31,6 +33,9 @@ import { parse as parseToml } from "smol-toml";
 import { pyJson } from "../shared/home_folder.ts";
 
 export const SETTINGS = "settings";
+/** (step 23) The Local executor's choice that gives every agent one of its own: relationships/' serving.ts reads it
+ * from this file (its EVERY_AGENT, the same key). Off unless kept. */
+export const EVERY_AGENT = "every_agent";
 
 /** The home's config.toml as the agent layer has it (AgentAPI's `config`): {text}. */
 export type Config = () => Promise<Record<string, unknown>>;
