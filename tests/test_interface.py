@@ -1,4 +1,4 @@
-"""The `galaxia` interface as data (application_layer/interface/, its README.md): its data files well formed and
+"""The `galaxia` interface as data (galaxia/platform/protocols/, its README.md): its data files well formed and
 agreeing with one another and with the Python that reads them; each call's version pinned by the recorded schemas; and
 the test vectors -- the bar any implementation passes -- passed by this Python: the capability check, the manifest's
 reader (and, case by case, whether its JSON Schema alone refuses it), when a schedule is due, the wire's codecs and
