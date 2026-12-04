@@ -437,7 +437,7 @@ export function filesOf(ask: FilesAsk): { files: Obj[]; commands: Obj[] } {
                     error: q.result!.error,
                     printed: q.result!.printed,
                   };
-                  for (const k of ["shown", "exit", "took", "files", "spawned"]) delete out[k];
+                  for (const k of ["shown", "exit", "took", "files", "spawned", "waited"]) delete out[k];
                   return out;
                 })();
           apply(r, call, q.files || {}, res, (q as { found?: ResultFiles }).found || {});

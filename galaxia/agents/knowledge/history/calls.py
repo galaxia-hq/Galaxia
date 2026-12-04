@@ -152,7 +152,7 @@ def opened(rules: Optional[Harness], part: Dict[str, Any], result: Optional[Dict
         q.update(id=iid, name=name, input=inp, view=own.get("view") or {}, action=own.get("action"))
         r = None if got is None else {k: v for k, v in dict(result or {}, text=got[0], error=got[1],
                                                                printed=printed if n == len(inner) else got[0]).items()
-                                      if k not in ("shown", "exit", "took", "files", "spawned")}   # the script's
+                                      if k not in ("shown", "exit", "took", "files", "spawned", "waited")}   # the script's
         out.append((q, r))
     return out
 

@@ -19,16 +19,17 @@ again in the harness's own format, sent only where asked (`stored`); a record's 
 but an answer's piece recorded as it came (`reply_part`), whose parts are that piece's. With them what the harness's
 rules and the agent layer say of them besides (`_read`), so that a reader of the events reads neither a harness's
 format nor its rules: a call's line (`label`) and, a shell command's, the files it says it changes (`writes`: what
-tells Chat's backend a script that writes files), the subagent a result says its call started (`spawned`), a user's
-message stored before ag kept its kind and words, those (its `kind` and `words` properties) as its harness's rules
-read its text, and a message another agent sent or a watch's news, who it is
-from (its first part of the user's words' `sender`: senders.py's -- the runtime's record of its delivery, or, delivered
-before step 22.4b, its envelope read).
+tells Chat's backend a script that writes files), the subagent a result says its call started (`spawned`: the
+harness's own, or an actor its `actors_new` started -- subagents.py), the actors' final replies an `actors_wait` result
+says (`waited`), a user's message stored before ag kept its kind and words, those (its `kind` and `words` properties)
+as its harness's rules read its text, and a message another agent sent or a watch's news, who it is from (its first
+part of the user's words' `sender`: senders.py's -- the runtime's record of its delivery, or, delivered before step
+22.4b, its envelope read).
 A body is any string longer than the preview, or a list whose strings come to more (a file's lines, a long detail):
 cut to it -- but the user's and the model's words and the model's thinking (a part of kind "text" in the role "user"
-or "assistant", or "thinking"; the text of a user's or the model's message), which are never cut. Each cut is told
-as {path (from the event: ["parts", 3, "text"], ["payload", "detail", "lines"]), size (the whole's: its characters,
-or its items), kept (of them)}.
+or "assistant", or "thinking"; the text of a user's or the model's message; an actor's final reply a result says,
+`waited`'s), which are never cut. Each cut is told as {path (from the event: ["parts", 3, "text"], ["payload",
+"detail", "lines"]), size (the whole's: its characters, or its items), kept (of them)}.
 
 How a page reads: the rows after its cursor by their own order where few rows of every channel came since (NEAR);
 else by the channel's index -- or, of a few types in a long channel, by the types' (agent_records.py's `by_type`). Each page is
@@ -53,7 +54,7 @@ from galaxia.agents.model import agent as kept_agents
 from galaxia.agents.knowledge.agents import agent_records
 from galaxia.agents import db as store
 from galaxia.agents import log as agent_log
-from galaxia.agents.knowledge.history import parts as view_parts, reads as view_reads, senders
+from galaxia.agents.knowledge.history import parts as view_parts, reads as view_reads, senders, subagents
 from galaxia.core.log import query  # the log's read schema: direct reads (step 19)
 
 from galaxia.agents.knowledge.history import calls as readings
@@ -125,6 +126,15 @@ def cut(value: Any, limit: int, path: List[Any], cuts: List[Dict[str, Any]]) -> 
 def _words(part: Dict[str, Any]) -> bool:
     """Whether a part is the user's or the model's words, or its thinking: never cut."""
     return part.get("kind") == "thinking" or (part.get("kind") == "text" and part.get("role") in ("user", "assistant"))
+
+
+def _cut_part(part: Dict[str, Any], limit: int, i: int, cuts: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """A part cut (`cut`), but the actors' final replies a result says (`waited`), a model's words: never cut."""
+    if not part.get("waited"):
+        return cut(part, limit, ["parts", i], cuts)
+    out = cut({k: v for k, v in part.items() if k != "waited"}, limit, ["parts", i], cuts)
+    out["waited"] = part["waited"]
+    return out
 
 
 # ---------------------------------------------------------------- reading
@@ -236,12 +246,14 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
     so that a reader of the events (Chat's backend) reads neither a harness's format nor its rules: each call's line
     (`label`, readings.py's, from no directory) and a shell command's files it says it changes (`writes`, calls.py's,
     from no directory; none said, none put in); a result, the
-    subagent its call started (`spawned` {id, name, later}: the harness's `spawned`); a user's message stored before ag
-    kept its kind and words, those as its harness's rules read its text (its `kind` and `words` properties, as if
-    stored); a message another agent sent, or a watch's news, who it is from (its first part of the user's words'
-    `sender`: senders.py's `sender` -- its delivery's record, or a message of before, its envelope). Read in the
-    session's directory `cwd` (None: not), what a call says it does to files and what its result says of them
-    (readings.py's `call_reading`, `result_reading`): each part's `files`."""
+    subagent its call started (`spawned` {id, name, later}: the harness's `spawned`; or {id, name, later, actor}, an
+    actor its call of `actors_new` with `subagent` started -- subagents.py's `started`, whatever the harness), and the
+    actors an `actors_wait` result says are done, each with its whole final reply (`waited` [{id, text}]: subagents.py's
+    `waited`); a user's message stored before ag kept its kind and words, those as its harness's rules read its text
+    (its `kind` and `words` properties, as if stored); a message another agent sent, or a watch's news, who it is
+    from (its first part of the user's words' `sender`: senders.py's `sender` -- its delivery's record, or a message of
+    before, its envelope). Read in the session's directory `cwd` (None: not), what a call says it does to files and
+    what its result says of them (readings.py's `call_reading`, `result_reading`): each part's `files`."""
     rules = harnesses.get(kept_agents.harness_of(harness))
     for p in parts:
         if p.get("kind") == "call":
@@ -257,8 +269,15 @@ def _read(typ: str, parts: List[Dict[str, Any]], properties: Dict[str, Any], tex
             started = calls.find(p["id"], row)
             made = rules.spawned(harnesses.ToolCall(p["id"], started["name"], started["input"]), p.get("text") or "") \
                 if started is not None else None
+            if not (made and made.get("id")):
+                made = subagents.started(started, p.get("text") or "")
             if made and made.get("id"):
                 p["spawned"] = {"id": made["id"], "name": made.get("name") or "", "later": bool(made.get("later"))}
+                if made.get("actor"):
+                    p["spawned"]["actor"] = True
+            done = subagents.waited(started, p.get("text") or "")
+            if done:
+                p["waited"] = done
             if cwd is not None:
                 p["files"] = readings.result_reading(p, started, cwd, rules)
     if typ == "user_message" and not (properties.get("kind") and properties.get("words") is not None):
@@ -307,7 +326,7 @@ def _event(r: Sequence[Any], cols: _Columns, channel: str, harness: Optional[str
         if text is not None and typ not in WORDS:
             text = cut(text, preview, ["text"], cuts)
         payload = cut(payload, preview, ["payload"], cuts)
-        parts = [p if _words(p) else cut(p, preview, ["parts", i], cuts) for i, p in enumerate(parts)]
+        parts = [p if _words(p) else _cut_part(p, preview, i, cuts) for i, p in enumerate(parts)]
     return {"row": r[0], "type": typ, "at": agent_log.seconds(r[2]), "agent": channel, "text": text, "payload": payload,
             "properties": properties, "parts": parts, "cut": cuts, "reading": reading}
 

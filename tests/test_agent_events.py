@@ -363,5 +363,92 @@ class AgentNowTest(HomeBase):
         self.assertEqual((rest.events, rest.next), ([], page.next))
 
 
+class _Kept:
+    """events.py's _Calls as `_read` asks it: the calls it was given (`take`), found by their ids."""
+
+    def __init__(self):
+        self.kept = {}
+
+    def take(self, part):
+        self.kept[part["id"]] = {"id": part["id"], "name": part.get("name") or "", "input": part.get("input"),
+                                 "view": dict(part.get("view") or {})}
+
+    def find(self, cid, row):
+        return self.kept.get(cid)
+
+
+class SubagentsReadTest(unittest.TestCase):
+    """The subagents an agent starts as actors (knowledge/history/subagents.py), as `_read` marks their results whatever
+    the harness: `actors_new` with `subagent` -- the tool after any MCP prefix, or `galaxia actors new --subagent` in a
+    shell -- marked `spawned` {id, name, later, actor}; `actors_wait`'s answer marked `waited`, each done actor's whole
+    reply, never cut to a preview."""
+
+    STARTED = json.dumps({"started": True, "actor": {"id": "a1b2c3d4-0000", "name": None, "harness": "claude"}})
+
+    def read(self, calls, harness="claude"):
+        """[(call, its result's text)] read as one event's parts -> the results' parts, as `_read` leaves them."""
+        parts = []
+        for k, (call, text) in enumerate(calls):
+            parts.append({"kind": "call", "id": f"t{k}", **call})
+            parts.append({"kind": "result", "id": f"t{k}", "text": text})
+        events._read("agent_message", parts, {}, None, harness, _Kept(), 10)
+        return [p for p in parts if p["kind"] == "result"]
+
+    def test_the_tool_s_subagent_after_any_prefix_with_its_name_or_its_task_s_first_line(self):
+        tool = {"name": "mcp__ag-apps__actors_new", "input": {"text": "Count the words\nin a.txt", "subagent": True}}
+        named = {"name": "actors_new", "input": {"text": "x", "name": "Counter", "subagent": True}}
+        plain = {"name": "mcp__ag-apps__actors_new", "input": {"text": "For the user"}}      # (not a subagent)
+        codex = {"name": "ag-apps.actors_new", "input": json.dumps({"text": "Check", "subagent": True})}
+        wrapped = json.dumps({"content": [{"type": "text", "text": self.STARTED}]})
+        got = self.read([(tool, self.STARTED), (named, self.STARTED), (plain, self.STARTED), (codex, wrapped),
+                         (tool, "actors_new: refused")])
+        self.assertEqual([r.get("spawned") for r in got], [
+            {"id": "a1b2c3d4-0000", "name": "Count the words", "later": True, "actor": True},
+            {"id": "a1b2c3d4-0000", "name": "Counter", "later": True, "actor": True},
+            None,
+            {"id": "a1b2c3d4-0000", "name": "Check", "later": True, "actor": True},
+            None])
+
+    def test_the_command_s_subagent_in_a_shell(self):
+        said = "Started actor e5f6a7b8-1111 (claude, in ~/repo) with your message.\n\nYou lead..."
+        bash = lambda line: {"name": "Bash", "input": {"command": line}, "view": {"shape": "shell", "command": line}}
+        got = self.read([
+            (bash("cd /r && galaxia actors new --subagent --name 'Lint it' 'Run the linter'"), said),
+            (bash('galaxia actors new --subagent "Fix the tests" && echo ok'), said),
+            (bash("galaxia actors new 'Not one'"), said),
+            (bash("galaxia actors list"), said)])
+        self.assertEqual([r.get("spawned") for r in got], [
+            {"id": "e5f6a7b8-1111", "name": "Lint it", "later": True, "actor": True},
+            {"id": "e5f6a7b8-1111", "name": "Fix the tests", "later": True, "actor": True},
+            None, None])
+
+    def test_a_harness_s_own_subagent_as_before(self):
+        agent = {"name": "Agent", "input": {"description": "Explore"}}
+        got = self.read([(agent, "agentId: abc123def (its report)")])
+        self.assertEqual(got[0].get("spawned"), {"id": "abc123def", "name": "Explore", "later": False})
+
+    def test_a_wait_s_replies_each_done_actor_s_whole_and_never_cut(self):
+        answer = {"actors": [{"id": "a1", "name": "Counter", "status": "idle", "done": True, "reply": "It's 42." * 900},
+                             {"id": "a2", "status": "running", "done": False},
+                             {"id": "a3", "status": "idle", "done": True}]}
+        tool = {"name": "mcp__ag-apps__actors_wait", "input": {"refs": ["a1", "a2", "a3"]}}
+        text = "\n\n".join([
+            'Actor a1 ("Counter") is done (idle). Its final reply:\nIt\'s 42.\n\nThat is all.',
+            "Actor a2 is not done yet (running): wait again, or be told with `galaxia actors when a2`.",
+            "Actor a3 is done (idle), saying nothing.",
+            "Actor a4 is done (error). Its final reply:\nFailed."])
+        shell = {"name": "Bash", "input": {}, "view": {"shape": "shell", "command": "galaxia actors wait a1 a2 a3 a4"}}
+        got = self.read([(tool, json.dumps(answer) + "\n(One call of actors_wait waits 600 s at most.)"),
+                         (shell, text), ({"name": "actors_new", "input": {"text": "x"}}, json.dumps(answer))])
+        self.assertEqual(got[0]["waited"], [{"id": "a1", "text": "It's 42." * 900}])
+        self.assertEqual(got[1]["waited"], [{"id": "a1", "text": "It's 42.\n\nThat is all."},
+                                            {"id": "a4", "text": "Failed."}])
+        self.assertNotIn("waited", got[2])
+        cuts = []
+        kept = events._cut_part(got[0], 100, 3, cuts)
+        self.assertEqual((kept["waited"], len(kept["text"]), [c["path"] for c in cuts]),
+                         (got[0]["waited"], 100, [["parts", 3, "text"]]))
+
+
 if __name__ == "__main__":
     unittest.main()

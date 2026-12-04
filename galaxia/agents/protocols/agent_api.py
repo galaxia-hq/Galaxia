@@ -1,4 +1,4 @@
-"""agent_api 10.5's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.6's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.5"
+VERSION = "10.6"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -470,6 +470,15 @@ class Spawned(TypedDict):
     id: str
     name: str
     later: bool
+    actor: NotRequired[bool]
+    """an actor of the platform's, its id an agent's (a subagent `actors_new` started: knowledge/history/subagents.py),
+    not an agent inside its harness"""
+
+
+class Waited(TypedDict):
+    """An actor an `actors_wait` result says is done, with its whole final reply: its id, and the reply."""
+    id: AgentId
+    text: str
 
 
 class Part(TypedDict):
@@ -478,9 +487,9 @@ class Part(TypedDict):
     what it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result"
     (its call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
     `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
-    of it says beside, where asked (`events`): a call's `label`, a shell command's `writes`, a result's `spawned`, a
-    skill's call that loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first
-    part of the user's words)."""
+    of it says beside, where asked (`events`): a call's `label`, a shell command's `writes`, a result's `spawned` and,
+    an `actors_wait` result's, the actors done with their replies (`waited`), a skill's call that loaded it, a message
+    another agent sent or a watch's news who it is from (`sender`, on its first part of the user's words)."""
     kind: str
     role: NotRequired[str]
     text: NotRequired[str]
@@ -500,6 +509,9 @@ class Part(TypedDict):
     """a shell command's: the files it says it changes (galaxia/utils/files' `says_writes`), read from no directory --
     each as the command names it, a relative one from where it runs; none where it says none"""
     spawned: NotRequired[Spawned]
+    waited: NotRequired[List[Waited]]
+    """an `actors_wait` result's: each actor it says is done with a final reply, the reply whole (never cut to a
+    preview)"""
     loaded_by: NotRequired[str]
     files: NotRequired[CallFiles]
     sender: NotRequired[Sender]

@@ -1,4 +1,4 @@
-// agent_api 10.5's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
+// agent_api 10.6's types, as its answers carry them in JSON: GENERATED from galaxia/agents/protocols/agent_api.json
 // by `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 // Each record an interface of its fields: one that may be left out optional (`?`), one that may be null
 // `| null`; an enum its values; a union of records its members, each naming itself by its `tag`.
@@ -1104,6 +1104,16 @@ export interface Spawned {
   id: string;
   name: string;
   later: boolean;
+  /** an actor of the platform's, its id an agent's (a subagent `actors_new` started: knowledge/history/subagents.py),
+   * not an agent inside its harness
+   */
+  actor?: boolean;
+}
+
+/** An actor an `actors_wait` result says is done, with its whole final reply: its id, and the reply. */
+export interface Waited {
+  id: AgentId;
+  text: string;
 }
 
 /** A part of an event, as its harness's rules read it, whatever harness wrote it (knowledge's parts.py `parts`), by
@@ -1111,9 +1121,9 @@ export interface Spawned {
  * it does and how it is shown, as its harness's rules read it: `action`, `view`; a script's `calls`), "result" (its
  * call's `id`, `error`, `text`; its harness's lines about the run taken off, `shown`, and what they said: `exit`,
  * `took`), "note" (`name`, `text`; what its harness's rules read of it: `said`) -- and what the agent layer's reading
- * of it says beside, where asked (`events`): a call's `label`, a shell command's `writes`, a result's `spawned`, a
- * skill's call that loaded it, a message another agent sent or a watch's news who it is from (`sender`, on its first
- * part of the user's words).
+ * of it says beside, where asked (`events`): a call's `label`, a shell command's `writes`, a result's `spawned` and, an
+ * `actors_wait` result's, the actors done with their replies (`waited`), a skill's call that loaded it, a message
+ * another agent sent or a watch's news who it is from (`sender`, on its first part of the user's words).
  */
 export interface Part {
   kind: string;
@@ -1136,6 +1146,9 @@ export interface Part {
    */
   writes?: string[];
   spawned?: Spawned;
+  /** an `actors_wait` result's: each actor it says is done with a final reply, the reply whole (never cut to a preview)
+   */
+  waited?: Waited[];
   loaded_by?: string;
   files?: CallFiles;
   sender?: Sender;
