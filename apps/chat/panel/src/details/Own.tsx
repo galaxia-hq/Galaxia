@@ -1,0 +1,150 @@
+// THE AGENT'S OWN SECTION (DESIGN.md, step 25.4), at the top of Details: what the agent is made of and given -- the
+// harness it runs on; its executor, where its commands and edits run: the machine, the folder there (This Mac's as
+// ~/..., a long one cut at its start, whole in its title), what is wrong with reaching that machine -- with Change...,
+// the executor picker the Sidebar's card opens too (@galaxia/ui's ExecutorPicker), drawn under the row: a machine and
+// folder picked, agents.executor (the host's moveExecutor), a refusal said in the picker, which stays; moved, the picker
+// closed, and the row as the page tells it next (ui.pane's `own`: the home's); and the other apps given to it, each its
+// mark and name -- one with a panel shown by a click (the host's openApp), one with none only listed. An agent with no
+// executor of its own (its harness's own tools, or one started before step 25) has no executor row. The beginning of
+// an agent's settings.
+import { useEffect, useRef, useState } from "react";
+import { ExecutorPicker, type ExecutorPicked, type PickerTold } from "@galaxia/ui/ExecutorPicker";
+import { ago } from "@galaxia/ui/format";
+import { tildePath } from "@galaxia/ui/highlight";
+import { executorChoices, LOCAL, machineLabel, machineTrouble } from "@galaxia/ui/home/executors";
+import { StrokeIcon } from "@galaxia/ui/Icon";
+import { failed } from "../core/api/types";
+import { harnessLabel } from "../core/model/harness";
+import { ICONS } from "../core/page/icons";
+import type { AgentOwn, DetailsFeed, DetailsHost, GivenApp } from "./types";
+
+/** A path's end, where it tells one folder from another (the card's cut). */
+const tail = (t: string, n: number) => (t.length > n ? "…" + t.slice(-(n - 1)) : t);
+const NOT_YET: PickerTold = { busy: false, error: "" };
+
+/** Its executor's row, and the picker under it once Change... is pressed. */
+function ExecutorRow({ feed, host, own }: { feed: DetailsFeed; host: DetailsHost; own: AgentOwn }) {
+  const x = own.executor,
+    homeDir = feed.home?.home_dir;
+  const [opened, setOpened] = useState(0); // (0: closed; each opening a picker anew)
+  const [told, setTold] = useState<PickerTold>(NOT_YET);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (opened) box.current?.querySelector<HTMLInputElement>("input")?.focus();
+  }, [opened]);
+  const trouble = machineTrouble({ machines: own.machines }, x.machine, ago);
+  const folder = x.folder ? (x.machine === LOCAL ? tildePath(x.folder, homeDir) : x.folder) : "";
+  const where = ["Executor", machineLabel(x.machine), folder ? tail(folder, 40) : ""].filter(Boolean).join(" · ");
+  const close = () => {
+    setOpened(0);
+    setTold(NOT_YET);
+  };
+  const go = ({ move }: ExecutorPicked) => {
+    if (told.busy || !host.moveExecutor) return;
+    setTold({ busy: true, error: "" });
+    host
+      .moveExecutor(move.machine, move.folder)
+      .then(close, (e: unknown) => setTold({ busy: false, error: String((e as Error)?.message || e) }));
+  };
+  return (
+    <>
+      <div
+        className="own-row exec"
+        data-machine={x.machine}
+        title={`Where its commands and edits run: ${x.folder || ""}`}
+      >
+        <StrokeIcon d={ICONS.terminal} size={14} />
+        <span className="nm">{where}</span>
+        {trouble ? <span className="trouble">{trouble}</span> : null}
+        {host.moveExecutor ? (
+          <button
+            type="button"
+            className="change"
+            aria-expanded={!!opened}
+            onClick={() => (opened ? close() : setOpened((n) => n + 1))}
+          >
+            Change…
+          </button>
+        ) : null}
+      </div>
+      {opened ? (
+        <div
+          ref={box}
+          className="executor-box"
+          role="group"
+          aria-label="Where it runs its commands"
+          onKeyDown={(ev) => {
+            if (ev.key !== "Escape") return;
+            ev.preventDefault(); // (the picker closed, not Details)
+            close();
+          }}
+        >
+          <ExecutorPicker
+            key={opened}
+            w={executorChoices({ machines: own.machines, home_dir: homeDir }, feed.info, x, ago)}
+            told={told}
+            go={go}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** An app given to it: its mark (else an app's icon) and name; a click shows one with a panel. */
+function Given({ o, host }: { o: GivenApp; host: DetailsHost }) {
+  const face = o.mark ? <img src={o.mark} alt="" draggable={false} /> : <StrokeIcon d={ICONS.app} size={14} />;
+  if (!o.panel || !host.openApp)
+    return (
+      <div className="own-app none" data-app={o.app} title={`${o.label}: it has no panel to show`}>
+        {face}
+        <span className="nm">{o.title}</span>
+        <span className="what">no panel</span>
+      </div>
+    );
+  return (
+    <button
+      type="button"
+      className="own-app"
+      data-app={o.app}
+      title={`Show ${o.title}`}
+      onClick={() => host.openApp!(o.app, o.id)}
+    >
+      {face}
+      <span className="nm">{o.title}</span>
+    </button>
+  );
+}
+
+/** The section (module doc). */
+export function AgentSection({ feed, host }: { feed: DetailsFeed; host: DetailsHost }) {
+  const { info, home } = feed,
+    own = feed.own || null;
+  const got = feed.agent && !failed(feed.agent) ? feed.agent : null;
+  const harness = harnessLabel(home, info.harness || got?.harness || null);
+  const exec = own && own.executor.via === "own" ? own : null;
+  const apps = own ? own.apps : [];
+  return (
+    <section className="agent-own" aria-label="Agent">
+      <h4>
+        Agent
+        <span>what it runs on and is given</span>
+      </h4>
+      {harness ? (
+        <div className="own-row harness">
+          <span className="lbl">Harness</span>
+          <span className="nm">{harness}</span>
+        </div>
+      ) : null}
+      {exec ? <ExecutorRow feed={feed} host={host} own={exec} /> : null}
+      {apps.length ? (
+        <div className="own-apps" role="group" aria-label="Apps given to it">
+          <div className="lbl">Apps given to it</div>
+          {apps.map((o) => (
+            <Given key={o.id} o={o} host={host} />
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}

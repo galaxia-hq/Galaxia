@@ -18,7 +18,7 @@ import { useShown } from "../core/model/items";
 import { key } from "../core/model/keys";
 import { contextItemNode, detailsShown, drawDetails, typeChipsNode } from "./mount";
 import { contextKey, usePicked } from "./store";
-import type { Agent, Context, DetailsFeed, Read } from "./types";
+import type { Agent, AgentOwn, Context, DetailsFeed, DetailsHost, Read } from "./types";
 
 const ACTOR = key("demo", "c1");
 
@@ -94,13 +94,15 @@ describe("the Details panel", () => {
       "Gatherer",
     ]);
     expect([...node.querySelectorAll(".facts dt")].map((d) => d.textContent)).toEqual([
-      "Harness",
       "Gatherer",
       "Channel",
       "Directory",
       "Chat",
     ]);
-    expect(node.querySelector(".facts")!.textContent).toContain("Claude Code");
+    // its harness in the agent's own section, at the top -- not again among the facts
+    expect(node.querySelector(".drawer-body")!.firstElementChild!.matches("section.agent-own")).toBe(true);
+    expect(node.querySelector(".agent-own .own-row.harness")!.textContent).toBe("HarnessClaude Code");
+    expect(node.querySelector(".facts")!.textContent).not.toContain("Claude Code");
     fireEvent.click(node.querySelector(".more-views button")!);
     expect(showView).toHaveBeenCalledWith("messages");
     expect(node.querySelector("#details-gatherer .desc-cell")!.textContent).toBe("no model");
@@ -155,6 +157,148 @@ describe("the Details panel", () => {
     usePicked.getState().pick(ACTOR, 1);
     detailsShown([key("demo", "c2")]);
     expect(usePicked.getState().picks).toEqual({});
+  });
+});
+
+describe("the agent's own section (step 25.4)", () => {
+  const LOCAL_MACHINE = {
+    name: "local",
+    reach: [],
+    home: "/h",
+    state: "reachable",
+    since: null,
+    why: null,
+    there: "/h",
+  };
+  const machines = [
+    LOCAL_MACHINE,
+    { name: "box", reach: ["sh"], home: "~/.g", state: "reachable", since: null, why: null, there: "/r/.g" },
+    { name: "vm", reach: ["ssh"], home: "~/.g", state: "unreachable", since: 900, why: "its link ended", there: null },
+  ];
+  const own = (over: Partial<AgentOwn> = {}): AgentOwn => ({
+    executor: { id: "x1", machine: "local", folder: "/Users/me/work/parser", via: "own" },
+    machines,
+    apps: [],
+    ...over,
+  });
+  const ownFeed = (o: AgentOwn | null) =>
+    feed({
+      own: o,
+      info: actorOf("c1", { harness: "claude", cwd: "/Users/me/work/parser" }),
+      home: homeOf({
+        home_dir: "/Users/me",
+        harness_info: { claude: harnessInfoOf({ label: "Claude Code", runs: true }) },
+      }),
+    });
+  const drawnOwn = (o: AgentOwn | null, host: Partial<DetailsHost> = {}) => {
+    const f = ownFeed(o);
+    detailsShown([f.key]);
+    const node = drawDetails(f, { showView: vi.fn(), ...host });
+    document.body.append(node);
+    return node;
+  };
+  const section = (node: HTMLElement) => node.querySelector<HTMLElement>(".agent-own")!;
+
+  it("shows its harness and its executor: the machine, the folder there (This Mac's as ~/...), Change...", () => {
+    const node = drawnOwn(own(), { moveExecutor: vi.fn() });
+    const rows = [...section(node).querySelectorAll(".own-row")];
+    expect(rows.map((r) => r.querySelector(".nm")!.textContent)).toEqual([
+      "Claude Code",
+      "Executor · This Mac · ~/work/parser",
+    ]);
+    expect(rows[1].getAttribute("title")).toContain("/Users/me/work/parser");
+    expect(rows[1].querySelector("button.change")!.textContent).toBe("Change…");
+    expect(section(node).querySelector(".executor-box")).toBeNull(); // (the picker shut till asked)
+  });
+
+  it("says another machine's folder as it is there, cut at its start when long, and what is wrong with reaching it", () => {
+    const long = "~/projects/clients/acme/2026/parser-rewrite";
+    const node = drawnOwn(own({ executor: { id: "x2", machine: "vm", folder: long, via: "own" } }), {
+      moveExecutor: vi.fn(),
+    });
+    const row = section(node).querySelector(".own-row.exec")!;
+    expect(row.querySelector(".nm")!.textContent).toBe(`Executor · vm · …${long.slice(-39)}`);
+    expect(row.querySelector(".trouble")!.textContent).toMatch(/^unreachable since /);
+    expect(row.getAttribute("title")).toContain(long);
+  });
+
+  it("has no executor row for an agent with no executor of its own", () => {
+    for (const via of ["local", "task"] as const) {
+      const node = drawnOwn(own({ executor: { id: null, machine: "local", folder: "/w", via } }));
+      expect(section(node).querySelector(".own-row.exec")).toBeNull();
+      expect(section(node).querySelector(".own-row.harness")).not.toBeNull();
+      node.remove();
+    }
+    expect(section(drawnOwn(null)).querySelectorAll(".own-row")).toHaveLength(1); // (the page said none: the harness)
+  });
+
+  it("Change... opens the picker: a move asked of the host, the picker shut once it is made", async () => {
+    let moved: (v?: unknown) => void = () => {};
+    const moveExecutor = vi.fn(() => new Promise((ok) => (moved = ok)));
+    const node = drawnOwn(own(), { moveExecutor });
+    fireEvent.click(section(node).querySelector("button.change")!);
+    const box = section(node).querySelector<HTMLElement>(".executor-box")!;
+    expect(box.querySelector(".head")!.textContent).toBe(
+      "Where this agent runs its commands · now This Mac · ~/work/parser",
+    );
+    const radios = [...box.querySelectorAll<HTMLButtonElement>("[role=radio]")];
+    expect(radios.map((r) => r.textContent)).toEqual([
+      "This Macnow",
+      "box",
+      expect.stringMatching(/^vmunreachable since/),
+    ]);
+    const folder = box.querySelector<HTMLInputElement>("input")!;
+    expect(folder.value).toBe("/Users/me/work/parser");
+    expect(document.activeElement).toBe(folder); // (its keys as it opens)
+    fireEvent.click(radios[1]);
+    expect(folder.value).toBe("~/parser"); // its folder's name under that machine's home
+    fireEvent.change(folder, { target: { value: "~/src/parser" } });
+    fireEvent.keyDown(folder, { key: "Enter" });
+    expect(moveExecutor).toHaveBeenCalledWith("box", "~/src/parser");
+    expect(box.querySelector<HTMLButtonElement>("button.move")!.textContent).toBe("Moving…");
+    await act(async () => moved());
+    expect(section(node).querySelector(".executor-box")).toBeNull();
+  });
+
+  it("a refusal is said in the picker, which stays; Esc shuts it", async () => {
+    const moveExecutor = vi.fn(() => Promise.reject(new Error("Executor: machine vm is unreachable")));
+    const node = drawnOwn(own(), { moveExecutor });
+    fireEvent.click(section(node).querySelector("button.change")!);
+    const box = () => section(node).querySelector<HTMLElement>(".executor-box");
+    fireEvent.click(box()!.querySelectorAll<HTMLButtonElement>("[role=radio]")[2]);
+    await act(async () => {
+      fireEvent.click(box()!.querySelector("button.move")!);
+    });
+    expect(moveExecutor).toHaveBeenCalledWith("vm", "~/parser");
+    expect(box()!.querySelector(".err")!.textContent).toBe("Executor: machine vm is unreachable");
+    expect(box()!.querySelector<HTMLButtonElement>("button.move")!.disabled).toBe(false);
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => void box()!.querySelector("input")!.dispatchEvent(esc));
+    expect(esc.defaultPrevented).toBe(true); // (the picker shut, not Details)
+    expect(box()).toBeNull();
+  });
+
+  it("lists the other apps given to it: one with a panel shown by a click, one with none only listed", () => {
+    const openApp = vi.fn();
+    const apps = [
+      { id: "n1", app: "notes", title: "Notes", label: "Notes", mark: "https://h/apps/mark/notes.svg", panel: true },
+      { id: "b1", app: "browser", title: "Browser · github.com", label: "Browser", mark: null, panel: true },
+      { id: "f1", app: "file_activity", title: "File activity", label: "File activity", mark: null, panel: false },
+    ];
+    const node = drawnOwn(own({ apps }), { openApp });
+    const given = section(node).querySelector(".own-apps")!;
+    expect(given.querySelector(".lbl")!.textContent).toBe("Apps given to it");
+    const items = [...given.querySelectorAll<HTMLElement>(".own-app")];
+    expect(items.map((i) => i.querySelector(".nm")!.textContent)).toEqual([
+      "Notes",
+      "Browser · github.com",
+      "File activity",
+    ]);
+    expect(items.map((i) => i.tagName)).toEqual(["BUTTON", "BUTTON", "DIV"]);
+    expect(items[0].querySelector("img")!.getAttribute("src")).toBe("https://h/apps/mark/notes.svg");
+    expect(items[2].querySelector(".what")!.textContent).toBe("no panel");
+    fireEvent.click(items[1]);
+    expect(openApp).toHaveBeenCalledWith("browser", "b1");
   });
 });
 

@@ -2,7 +2,8 @@
 // conversation (Chat's card) -- all of it, the message box under it where the actor can be messaged here -- or another
 // of its views; what it is, what ag saw and did for it, the details panel beside it (opened from the head's ⓘ).
 // Minimized (the page's word: ui.mode), its own small form (mini.ts): the message box, the last lines, the avatar.
-import { parse as parseKey } from "../core/model/keys";
+import { galaxia } from "../core/features";
+import { key, parse as parseKey } from "../core/model/keys";
 import { el } from "../core/page/dom";
 import { useShown } from "../core/model/items";
 import type { PageActor, Pane } from "../core/page/types";
@@ -16,6 +17,7 @@ import { mainSignature } from "./data";
 import { patch } from "./patch";
 import { keepingPlace } from "./place";
 import { allPanes, drawingIn, paneAt, paneInfo, paneKey, forChat } from "./pane";
+import { say } from "./shim";
 import { frameState } from "./ui";
 import { tellOpened } from "./opened";
 
@@ -93,14 +95,29 @@ export function escapeShown(p: Pane | null): boolean {
   );
 }
 export const DETAILS_TIP = "Details";
-// All of it in one panel (features/details/: React's, the same node from draw to draw): the history's other views and
-// the actor's facts, then its calls (Actor), what the model was sent (Context), and what ag did for it (Gatherer).
+// All of it in one panel (features/details/: React's, the same node from draw to draw): the agent's own section (its
+// harness, its executor, the apps given to it), the history's other views and the actor's facts, then its calls
+// (Actor), what the model was sent (Context), and what ag did for it (Gatherer).
 const detailsHost = (p: Pane) => ({
   showView: (id: string) => {
     setDetails(p, false);
     void setChatView(forChat(p), id);
   },
+  // (step 25.4) its executor moved (agents.executor: the system tier's, capability `chat`), and an app given to it shown
+  // (ui.link: a link naming its instance, no path -- the page shows that instance)
+  moveExecutor: (machine: string, folder: string) => {
+    const { group, id } = parseKey(paneKey(p));
+    return galaxia.system.agents.executor(group, id, machine, folder);
+  },
+  openApp: (app: string, id: string) => {
+    galaxia.ui.link(`ag://${app}?instance=${encodeURIComponent(id)}`).catch((e: Error) => say(e.message));
+  },
 });
+/** What the page says of pane `p`'s agent's own (ui.pane's `own`), where what it said is of that agent. */
+function ownOf(p: Pane) {
+  const said = frameState.pane;
+  return said && said.group && said.channel && key(said.group, said.channel) === paneKey(p) ? said.own || null : null;
+}
 function detailsPanel(p: Pane, info: PageActor | Record<string, never>): HTMLElement {
   const views = [...CHAT_VIEWS.values()]
     .filter((v) => v.more)
@@ -114,6 +131,7 @@ function detailsPanel(p: Pane, info: PageActor | Record<string, never>): HTMLEle
     {
       key: paneKey(p),
       info,
+      own: ownOf(p),
       agent: p.agent,
       home: frameState.home(),
       snapshot: false,

@@ -7,6 +7,7 @@
 import { actorsChanged, setActors, type KnownActor } from "@galaxia/ui/actor-links";
 import { galaxia } from "../core/features";
 import type { PageGatherer, PageHome } from "../core/page/types";
+import type { AgentOwn } from "../details/types";
 import { harnessesOf } from "../chat/data";
 
 /** The agent pane as the page has it (ui.pane's item). */
@@ -25,6 +26,9 @@ export interface PaneSaid {
   apps?: string[];
   /** the page at a phone's width: its narrow layout (the pane's too) */
   narrow?: boolean;
+  /** (step 25.4) what its agent is made of and given, read off the home: its executor, the machines it can be moved to,
+   * the other apps given to it (Details' agent section); null: none to tell */
+  own?: AgentOwn | null;
 }
 /** Every group's actors (ui.all_actors' item). */
 interface AllActors {

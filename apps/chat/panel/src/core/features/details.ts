@@ -6,6 +6,8 @@ import type { ChatViewDef } from "./chat";
 export interface DetailsFeed {
   key: string | null;
   info: PageActor | Record<string, never>;
+  /** (step 25.4) what the agent is made of and given (ui.pane's `own`) */
+  own?: unknown;
   agent: unknown;
   home: PageHome | null;
   snapshot: boolean;
@@ -24,7 +26,14 @@ export interface Details {
   /** that read's context, fetched */
   loadContext(gatherer: string, readId: number | null): Promise<void>;
   /** the panel, for a pane's actor: the same node from draw to draw */
-  drawDetails(feed: DetailsFeed, host: { showView(id: string): void }): HTMLElement;
+  drawDetails(
+    feed: DetailsFeed,
+    host: {
+      showView(id: string): void;
+      moveExecutor?(machine: string, folder: string): Promise<unknown>;
+      openApp?(app: string, id: string): void;
+    },
+  ): HTMLElement;
   /** the history's feed (the Messages view's) as it is now */
   events(): { key?: unknown; last_row?: unknown; pending?: unknown } | null;
   /** the actors the panes show (their keys): each one's detail -- what ag recorded of its calls -- followed through the

@@ -159,6 +159,43 @@
 .drawer .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: var(--fs-meta); margin: 0 0 16px; }
 .drawer .facts dt { color: var(--muted); } .drawer .facts dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 :root.page-narrow { .drawer { position: fixed; inset: 0; width: auto; } }
+/* (step 25.4) the agent's own section, at the top of the panel (details/Own.tsx): its harness; its executor, Change...
+   the picker under it (@galaxia/ui's ExecutorPicker, as the Sidebar's card opens it); the apps given to it */
+.agent-own { display: grid; gap: 1px; margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--grid); font-size: var(--fs-meta); }
+.agent-own > h4 { margin: 0 0 6px; font-size: var(--fs-label); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+.agent-own > h4 span { margin-left: 8px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.agent-own :is(.own-row, .own-app) { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 6px; margin: 0 -6px; color: var(--ink); }
+.agent-own :is(.own-row, .own-app) > svg { flex: none; color: var(--muted); }
+.agent-own :is(.own-row, .own-app) .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-own .lbl { color: var(--muted); }
+.agent-own .own-apps > .lbl { margin: 6px 0 1px; }
+.agent-own .own-row.harness .lbl { flex: none; }
+.agent-own .own-row .trouble { flex: none; color: var(--warning); font-size: var(--fs-label); }
+.agent-own .own-row .change { flex: none; border: 1px solid var(--grid); background: none; padding: 1px 8px; border-radius: 6px; color: var(--ink-2); font: inherit; cursor: pointer; }
+.agent-own .own-row .change:is(:hover, [aria-expanded="true"]) { background: var(--wash); color: var(--ink); }
+.agent-own .executor-box { display: grid; gap: 8px; margin: 4px 0 6px; padding: 10px 12px; border: 1px solid var(--ring); border-radius: 8px; background: var(--surface); }
+.agent-own .executor-box .head { color: var(--ink-2); overflow-wrap: anywhere; }
+.agent-own .executor-box .folders { display: grid; gap: 1px; }
+.agent-own .executor-box .folders .lbl { font-size: var(--fs-label); margin-bottom: 2px; }
+.agent-own .executor-box .folders button { display: flex; align-items: baseline; gap: 8px; text-align: left; border: 0; background: none; padding: 4px 8px; border-radius: 6px; color: var(--ink); font: inherit; cursor: pointer; }
+.agent-own .executor-box .folders button .at { color: var(--muted); font-size: var(--fs-label); }
+.agent-own .executor-box .folders button:is(:hover, :focus-visible) { background: var(--wash); outline: none; }
+.agent-own .executor-box .machines button[aria-checked="true"] { background: var(--wash); box-shadow: inset 2px 0 0 var(--s1); }
+.agent-own .executor-box label { display: grid; gap: 4px; color: var(--muted); font-size: var(--fs-label); }
+.agent-own .executor-box input { font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-meta); padding: 5px 8px;
+  border: 1px solid var(--grid); border-radius: 6px; background: var(--page); color: var(--ink); min-width: 0; }
+.agent-own .executor-box .on { display: flex; gap: 6px; }
+.agent-own .executor-box .move { border: 1px solid var(--grid); background: none; padding: 3px 12px; border-radius: 6px; color: var(--ink); font: inherit; cursor: pointer; }
+.agent-own .executor-box .move:hover { background: var(--wash); }
+.agent-own .executor-box .move:disabled { opacity: .6; cursor: default; }
+.agent-own .executor-box .err { color: var(--critical); overflow-wrap: anywhere; }
+.agent-own .executor-box .err:empty { display: none; }
+.agent-own .own-app { text-align: left; border: 0; background: none; border-radius: 6px; font: inherit; }
+.agent-own button.own-app { cursor: pointer; }
+.agent-own button.own-app:hover { background: var(--wash); }
+.agent-own .own-app img { width: 14px; height: 14px; flex: none; }
+.agent-own .own-app.none { color: var(--ink-2); }
+.agent-own .own-app .what { flex: none; color: var(--muted); font-size: var(--fs-label); }
 /* the history's other views, at the top of the panel: each its icon, its name and what it shows */
 .more-views { display: grid; gap: 2px; margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--grid); }
 .more-views h4 { margin: 0 0 4px; font-size: var(--fs-label); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
