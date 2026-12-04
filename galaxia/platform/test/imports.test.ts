@@ -1,9 +1,10 @@
 // The platform's import rules (DESIGN.md, step 15, section 2, "The rules"), held over its sources (src/):
 //   1. a part imports interfaces/, the shared modules and libraries -- never another part; main.ts alone imports parts
 //   2. only connections/services/ imports the generated clients of agent_api.json and log.json (and utils/rpc's client.ts under them)
-//   3. only connections/http/ imports node:http and ws; only apps/ and installer/ start processes (main.ts, the process's own
-//      start, may run the page's build; files/, git's list of a folder's files for Go to file, as livedocs.py's
-//      `file_list` asked it)
+//   3. only connections/http/ imports node:http and ws, and only connections/ the rest of the network (node:net,
+//      node:https, node:http2, node:tls, node:dgram); nothing imports node:child_process -- a program runs as a job of
+//      the supervisor (connections/services/jobs.ts), an app's backend as its process (DESIGN.md, "Step 15b", step 5;
+//      tests/test_layers.py's PlatformOutsideTest holds the same)
 //   6. no part imports files/ or connections/mcp/ (rule 1 holds it: no part imports any other)
 // interfaces/ and shared/ import no part either. A module's imports are read from its text: `import ... from "x"`,
 // `export ... from "x"`, `import("x")`.
@@ -28,6 +29,9 @@ export const PARTS = [
   "machines",
 ];
 const SHARED = ["interfaces", "shared", "testing"];
+/** Node's modules that reach the network (connections/' alone), and those that start a process (none's) */
+const NETWORK = ["net", "https", "http2", "tls", "dgram"];
+const PROCESSES = ["child_process", "cluster"];
 
 function modules(dir: string): string[] {
   const out: string[] = [];
@@ -80,13 +84,15 @@ export function broken(src = SRC): string[] {
         if (/utils\/rpc\/client\.ts$/.test(spec) && at !== "connections/services")
           out.push(`${rel}: imports ${spec} (connections/services/ alone talks to the layers below)`);
       }
-      if (["node:http", "http", "node:https", "ws"].includes(spec) && at !== "connections/http")
+      const node = spec.replace(/^node:/, "");
+      if (["http", "ws"].includes(node) && at !== "connections/http")
         out.push(`${rel}: imports ${spec} (connections/http/ alone speaks HTTP and WebSockets)`);
-      if (
-        ["node:child_process", "child_process"].includes(spec) &&
-        !["apps", "installer", "main", "files"].includes(at)
-      )
-        out.push(`${rel}: imports ${spec} (apps/ and installer/ alone start processes)`);
+      else if (NETWORK.includes(node) && !at.startsWith("connections/"))
+        out.push(`${rel}: imports ${spec} (connections/ alone reaches the network)`);
+      if (PROCESSES.includes(node))
+        out.push(
+          `${rel}: imports ${spec} (none starts a process: a job of the supervisor, connections/services/jobs.ts)`,
+        );
     }
     if (at === "?") out.push(`${rel}: a module outside the parts, interfaces/, shared/ and main.ts`);
     if (!PARTS.includes(at) && !SHARED.includes(at) && at !== "main" && at !== "?")
@@ -116,6 +122,8 @@ describe("the platform's import rules", () => {
         'import { RpcClient } from "../../../../utils/rpc/client.ts";\nexport { x } from "../../shared/y.ts";\n',
       );
       write("shared/d.ts", 'const m = await import("../relationships/e.ts");\n');
+      write("machines/f.ts", 'import net from "node:net";\nimport { spawn } from "node:child_process";\n');
+      write("connections/forwards/g.ts", 'import net from "node:net";\n');
       write("main.ts", 'import "./connections/http/b.ts";\nimport "./connections/dispatch/a.ts";\n');
       write("stray.ts", "");
       assert.deepEqual(broken(tmp).sort(), [
@@ -123,7 +131,9 @@ describe("the platform's import rules", () => {
         "connections/dispatch/a.ts: imports node:http (connections/http/ alone speaks HTTP and WebSockets)",
         "connections/http/b.ts: imports ../services/agent_service_client.gen.ts (connections/services/ alone imports the generated clients)",
         "connections/http/b.ts: imports ../services/agent_service_client.gen.ts (connections/services/ is another part's)",
-        "connections/http/b.ts: imports node:child_process (apps/ and installer/ alone start processes)",
+        "connections/http/b.ts: imports node:child_process (none starts a process: a job of the supervisor, connections/services/jobs.ts)",
+        "machines/f.ts: imports node:child_process (none starts a process: a job of the supervisor, connections/services/jobs.ts)",
+        "machines/f.ts: imports node:net (connections/ alone reaches the network)",
         "shared/d.ts: imports ../relationships/e.ts (relationships/ is another part's)",
         "stray.ts: a module outside the parts, interfaces/, shared/ and main.ts",
       ]);

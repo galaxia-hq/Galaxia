@@ -42,6 +42,10 @@ import inside a function counts as much as one at the top.
     rpc, services         galaxia/utils/rpc (step 22.1), the one request protocol: the standard library alone, nothing of
                           Galaxia but itself; galaxia/core/services, the declared services, pools and jobs: of Galaxia
                           only core and the utilities
+    the platform          galaxia/platform/src, in TypeScript (DESIGN.md, "Step 15b", step 5): only connections/ imports
+                          Node's network modules (node:net, node:http, node:https, node:http2, node:tls, node:dgram),
+                          and nothing imports node:child_process -- a program it runs is a job of the supervisor
+                          (connections/services/jobs.ts), an app's backend a process the supervisor starts
     the top level         holds no Python package of Galaxia's but ag, galaxia, application_layer, tests and tests/context
                           (ag's), and agent_layer's one script, and Python scripts of apps/ and frontend/ (@galaxia/ui's
                           drawing scripts, run by hand): what is added goes into one of them (Galaxia comes
@@ -916,6 +920,59 @@ class UtilsTest(unittest.TestCase):
         for old, new in FORWARDERS.items():
             self.assertTrue(os.path.isfile(os.path.join(ROOT, old)), f"{old}: gone, so off the list")
             self.assertIn(new, set(_imported(os.path.join(ROOT, old))), old)
+
+
+#: The platform in TypeScript (DESIGN.md, "Step 15b", step 5: the platform and the outside world): its sources, the
+#: folder of them that alone reaches the network, Node's modules that do, and those that start a process -- which none
+#: imports: a program the platform runs is a job of its supervisor (connections/services/jobs.ts), and an app's
+#: backend a process the supervisor starts (its `start`).
+PLATFORM_SRC = os.path.join("galaxia", "platform", "src")
+PLATFORM_CONNECTIONS = "connections"
+NETWORK_MODULES = {"net", "http", "https", "http2", "tls", "dgram"}
+PROCESS_MODULES = {"child_process", "cluster"}
+OUTSIDE_RULES = ("DESIGN.md, \"Step 15b\", step 5: only galaxia/platform/src/connections/ imports node:net, node:http, "
+                 "node:https, node:http2, node:tls or node:dgram, and nothing there imports node:child_process -- run a "
+                 "program as a job of the supervisor (connections/services/jobs.ts, handed to a part as "
+                 "interfaces/services.ts's Jobs), or start a process with the supervisor's `start`")
+
+
+def _ts_imports(text):
+    """The specifiers a TypeScript or JavaScript module imports: `import ... from "x"`, `export ... from "x"`,
+    `import "x"`, `import("x")`, `require("x")`."""
+    import re
+    static = re.findall(r"""(?:^|[\s;])(?:import|export)\s+(?:type\s+)?(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']""", text,
+                        re.M)
+    return static + re.findall(r"""\b(?:import|require)\(\s*["']([^"']+)["']\s*\)""", text)
+
+
+class PlatformOutsideTest(unittest.TestCase):
+    """How the platform reaches the outside world (OUTSIDE_RULES): the network through connections/ alone, a process
+    through the supervisor alone."""
+
+    def test_only_connections_reach_the_network_and_nothing_starts_a_process(self):
+        top = os.path.join(ROOT, PLATFORM_SRC)
+        found = set()
+        for folder, dirs, names in os.walk(top):
+            dirs[:] = [d for d in dirs if not _made(d)]
+            for name in names:
+                if not name.endswith((".ts", ".mts", ".js", ".mjs")):
+                    continue
+                path = os.path.join(folder, name)
+                rel = os.path.relpath(path, top)
+                with open(path, encoding="utf-8") as fh:
+                    specs = _ts_imports(fh.read())
+                for spec in specs:
+                    module = spec[len("node:"):] if spec.startswith("node:") else spec
+                    if module in PROCESS_MODULES or (module in NETWORK_MODULES and
+                                                     rel.split(os.sep)[0] != PLATFORM_CONNECTIONS):
+                        found.add((rel, spec))
+        self.assertEqual(sorted(found), [], OUTSIDE_RULES)
+
+    def test_the_rule_reads_every_way_a_module_imports(self):
+        self.assertEqual(sorted(_ts_imports('import net from "node:net";\nimport type { X } from "node:http";\n'
+                                            'export { y } from "./y.ts";\nconst c = await import("child_process");\n'
+                                            'const d = require("node:dgram");\nimport "node:tls";\n')),
+                         sorted(["node:net", "node:http", "./y.ts", "child_process", "node:dgram", "node:tls"]))
 
 
 if __name__ == "__main__":

@@ -7826,7 +7826,8 @@ platform's own, run by CI):
 1. A part imports `protocols/`, the shared modules and libraries -- never another part; `main.ts` alone imports the
    parts. No module state set from outside: what a part needs is handed to it.
 2. Only `link/` imports the generated clients of `agent_api.json` and `log.json`.
-3. Only `front/` imports `node:http` and `ws`; only `apps/` and `installer/` start processes.
+3. Only `front/` imports `node:http` and `ws`; only `apps/` and `installer/` start processes. (Since Step 15b's
+   step 5: the network is `connections/`' alone, and a process the supervisor's alone.)
 4. A galaxia.db table is declared by its owner, and only its owner writes it (the declaration names the owner).
 5. Every call of the apps' contract is answered by exactly one part, or by the page (each part's `Answers`, held to
    the definition by a test).
@@ -9368,6 +9369,48 @@ relationships/access/serving.ts (which window serves a call, which apps an agent
 as step 1 placed it. The test selection's `platform.tool_gateway` is `platform.mcp`; the tests tagged with it take
 `platform.agents` too. Tests: tool_gateway.test.ts is agent_tools.test.ts, tool_gateway_mcp.test.ts mcp.test.ts.
 
+**Step 5: the platform and the outside world** (the user's decision, 2026-12-03; as built). Two rules, which bind
+every change to `galaxia/platform/src/` from now on, held by `tests/test_layers.py`'s `PlatformOutsideTest` (and the
+platform's own `test/imports.test.ts`):
+
+1. **The network is `connections/`' alone.** Only a module under `connections/` imports `node:net`, `node:http`,
+   `node:https`, `node:http2`, `node:tls` or `node:dgram` (`node:http` and `ws`: `connections/http/` alone, as
+   before). A part that needs a listener or a socket is handed one through `interfaces/`.
+2. **A process is the supervisor's alone.** Nothing in `galaxia/platform/src/` imports `node:child_process`. A
+   program the platform runs is a job of the home's supervisor: `connections/services/jobs.ts`, handed to a part as
+   `interfaces/services.ts`' `Jobs` -- `run(argv, {wait, env?, cwd?})` to its end, `{code, stdout, stderr,
+   timedOut}`; `stream(argv, ...)`, its stdout as it prints. An app's backend is a process the supervisor starts
+   (`apps/backends/supervised.ts`, the supervisor's `start`).
+
+What moved: `machines/machines.ts`' port forwards (`net.createServer` in `port()`, their map, closed in
+`machines.remove` and `close()`) to `connections/forwards/forwards.ts` (`PortForwards`: a forward to a port on a
+machine through a supervisor's `connect`, one per machine and port; a machine's closed; all closed), handed to
+machines/ by main.ts (`interfaces/services.ts`' `PortForwarding`); machines/ keeps the decisions (which machines,
+reachability, an instance's machine, which supervisor). Five places stopped starting processes themselves:
+`AppProcess` (an app's backend spawned where the platform ran under no supervisor) is gone, `SupervisedProcess` the
+only backend; the installer's git (`installing.ts`) and the Python SDK's command (`environment.ts`), `tar -c` for an
+app placed on another machine (`installer/on_machine.ts`, its stdout streamed), Go to file's `git ls-files`
+(`files/reads.ts`, handed the jobs in `DocsNeeds`) and the page's build check as the platform starts
+(`build.mjs --ensure`, `shared/build_paths.ts`' `ensureBuilt`) are jobs.
+
+A job (`jobs.ts`): a supervisor process with output "stream", read over `stream` (nothing kept in the supervisor's
+memory), its stderr into a file of its own read once it has ended, `restart: "never"`, `stop_signal: "KILL"` (past its
+time it is killed at once, its process group with it), forgotten by `collect`; started behind the same gate as an
+app's backend (`sh -c 'IFS= read -r _ || exit 125; exec "$@" </dev/null'`: output before a stream is attached would
+be dropped), stdin /dev/null after it; a program not on its PATH refused before anything starts, as `spawn` refuses
+it (`code` ENOENT).
+
+**No supervisor.** A platform started on its own (no `GALAXIA_SUPERVISOR`) runs no process: `jobsOf(null)` is
+`NO_JOBS`, which refuses every job with `NO_SUPERVISOR` ("no supervisor: this platform runs no processes"), and an
+app's backend is refused (503, saying so). So: an install from git is refused in those words (from a folder, and
+an app needing no environment, still installs), an app with dependencies is not installed, saying why, `apps.place`
+fails, Go to file falls back to the walk, and the page's build is not checked at start (said once; every caller that
+starts a platform alone -- the tests', `galaxia start --out` -- passes `--no-build` or builds first). Real runs always
+have one: `galaxia start`, and `galaxia/testing`'s Platform runs the platform under a test home's supervisor. The
+platform's unit tests that start backends or programs get a real supervisor from `galaxia/platform/test/supervisor.ts`
+(`python -I -S galaxia/core/supervisor/supervisor.py --home <tmp> --watch-stdin`); `jobs.test.ts` holds the helper.
+Test selection: `platform.forwards` (connections/forwards/), and the platform's tests tagged with `core.supervisor`.
+
 #### Step 23: agents' tools run by apps, on any machine, the plan
 
 **Approved by the user on 2026-12-03.** Order (the coordinator agent's, the user's word): the platform's
@@ -9736,7 +9779,8 @@ The platform's side (section 6), in six commits:
   apps/<name>/log. A process's output reaches a stream only while one is attached, so each starts behind a gate (`sh -c
   'read -r _; exec "$@"'`) that the platform's first message, `{}`, opens: its hello always finds the stream. What the
   platform knows of a process is in its labels (the pid that said hello, whether it takes a reattach, a hash of its
-  command and folder). Spawning here (AppProcess) is kept for a platform under no supervisor (the platform's own tests).
+  command and folder). Spawning here (AppProcess) was kept for a platform under no supervisor (the platform's own
+  tests), until Step 15b's step 5 removed it: a platform under none starts no backend.
   A backend's parent is the supervisor now, so the platform says its own process (5adbb9dd): GALAXIA_PLATFORM_PID in a
   backend's environment and `pid` in Galaxia's hello -- a reattach's the new platform's -- read by @galaxia/app's
   `platformPid()` (Chat's running records).

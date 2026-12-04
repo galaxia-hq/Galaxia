@@ -820,3 +820,8 @@ why = "File activity's context source"
 tests = ["ctx:ts"]
 parts = ["agents.harness.pi", "agents.harness.opencode", "agents.model_calls", "contract.context"]
 why = "the TypeScript plugins in Node"
+
+[[tag]]
+tests = ["node:@galaxia/platform"]
+parts = ["core.supervisor"]
+why = "the platform's unit tests run its backends and programs under a real supervisor (galaxia/platform/test/supervisor.ts)"
