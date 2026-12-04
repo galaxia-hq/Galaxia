@@ -9837,6 +9837,58 @@ context stream, seen at the next turn; waking it takes a message -- `message_age
 agent its executor's note is for); apps.open with a `machine` for an app not placed there fails as its backend cannot
 start ("it ended before saying hello"), where Sandboxes places it first.
 
+##### As built (23, the live check's follow-ups, 2026-12-03)
+
+- **A background command's end wakes an agent whose turn is over** (the user's choice; 7e1ee48b). The executor's note
+  of a command it left running (records.py's `told`) goes, as before, into the agent's channel as a `context_stream`;
+  the platform (apps/apps.ts's `insert`, an `[executor]` app's note) asks the agent's state first: started here and its
+  turn over -- `idle`, `background` (its own background work running), `stopped` (Messenger's TURN_OVER, AgentAPI's
+  `agent_now`) -- the note is the message that starts its next turn instead (Messenger's `wake`: AgentAPI's `send`, the
+  executor its sender, typed as an app's message to its agent), and is not kept as a note too; at work, asking, closed,
+  not started here, or its terminal unable to take a message: a note its next call carries, as before. The executor
+  has no `message_agents`: the platform decides. The note opens with who it is from, "(From the executor: background
+  command) ", which the executor's `[asked]` reads: Chat shows the message as "From Executor · background command",
+  its words after, and the list as what the agent was asked. Codex's exec-server starts every command as a background
+  `run` and reads it to its end itself, so each of its commands was told as a background command's end too (since
+  23.4) and could now wake it: `run` takes `followed` (the caller reads it to its end: its agent told nothing), which
+  Codex's translation gives. So the wake is Claude Code's: Codex has no background command of the model's to be told
+  of. **Live**: Claude Code (sonnet) on a scratch home, its Local executor (`every_agent`): asked to start `sleep 25;
+  echo wake-check-done` in the background and end its turn -- `background`, then `running` 25 s later with no message
+  of anyone's, its output file read, "The command printed: wake-check-done"; Chat drew the message as the executor's.
+- **The stand-ins' folder after the task's executor changes** (b98293b3, 971a6110). The translations learn
+  their executor's folder at their first call (executor.py's `Where`), while the platform routes each call to the
+  task's executor as it is then. Each call now says the folder learned (`at`); an executor at another folder refuses
+  it, saying so (places.py's `as_asked`: a path of the old folder may yet be one the new executor may use -- the
+  temporary folder, an agents' folder -- so it is refused, not run where it was not meant); an executor from before
+  `at` refuses a path of the folder learned as outside its folders, which the one learned of never does. Either way
+  the translation learns the folder again (`Where.again`, a `stat` of "."; `Moved`) and makes its call again, its
+  paths made anew: a path in the harness's own folder or in a former executor's (what its commands printed, or Codex
+  was told as its environment's) is the same path in the new one's; the stand-ins' shell starts again there, saying
+  "Shell cwd was reset to" as Claude Code does. So an agent that has an executor switches machines with no restart.
+  **Live**: a Claude Code agent (sonnet) in a task whose executor window at one folder was replaced, between two of
+  its turns, by one at another (both under /tmp, which every executor may use: only `at` tells them apart) -- its
+  first `pwd` the first folder's, its next the second's, and the file it made there, none in the first.
+- **An app not placed on a machine** (the user's choice: refused; 57a9b96f). Before an app's backend is started on
+  another machine, a job of that machine's supervisor looks for its manifest there (apps/backends/on_machine.ts's
+  `placedThere`); not there, apps.open (or any call) is refused (409): "<App> is not on machine <m> yet: place it
+  there first (apps.place -- the Sandboxes app places the executor when it sends a task's commands to a machine)".
+- **Sandboxes asks before copying into a folder there already** (the user's choice; cf8e9790). The add job asks the
+  machine whether something is at the copy's place (`sh -c 'test -e'` through its transport); where it is, the job
+  waits on the user (Job's `asking`, in `state`; POST `answer`): copy into it, another folder (asked again if that is
+  there too), or no copy. The panel shows the question in the job's progress (Jobs.tsx).
+- **Three bugs of the live check**: a discarded agent that never started stayed attached to its task's executor
+  window -- detached from each instance of its group as it is discarded (relationships/callbacks.ts, ed947230);
+  Codex's apply_patch recorded twice, by the executor (its path) and by file activity (on this machine's disk, nothing)
+  -- file activity leaves an edit, a write or a patch of an agent's to the executor where the executor recorded for it
+  during that answer (d374c030); placing an app again deleted its backend's log there -- the log is moved into the new
+  copy (installer/on_machine.ts, 48cceb0e).
+
+**Found, for the user's word**: an agent whose stand-in started a background command shows `background` for as long as
+its process runs (the list's "1 in background"): Claude Code's transcript has the task's start (the stand-in's
+"Command running in background with ID: b..."), and its end only ever comes as Claude Code's own `<task-notification>`,
+which no stand-in command produces. The executor's `executor.ran` (its `call`, the stand-in's tool call) says when it
+ended: the state's reducer could take that as the task's end -- the agent layer's state, not done here.
+
 ##### 9. Open choices
 
 1. **An executor per task** (recommended): an agent's executor is its task's executor window, else its own Local one.
