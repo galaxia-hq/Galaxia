@@ -790,19 +790,19 @@
     "instances.close": "answers",
     "machines.add": [
      "not_found",
-     "machines.add: no such call here"
+     "machines.add: machines answers none here"
     ],
     "machines.list": [
      "not_found",
-     "machines.list: no such call here"
+     "machines.list: machines answers none here"
     ],
     "machines.port": [
      "not_found",
-     "machines.port: no such call here"
+     "machines.port: machines answers none here"
     ],
     "machines.remove": [
      "not_found",
-     "machines.remove: no such call here"
+     "machines.remove: machines answers none here"
     ],
     "notices.clear": [
      "not_found",
