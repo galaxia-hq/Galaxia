@@ -691,8 +691,9 @@ def said(p: Dict[str, Any]) -> str:
         return f"Galaxia is up to date ({p['live']['short']})."
     if p.get("why_not") and not p.get("target"):
         return f"Can't update: {p['why_not']}"
-    out = [f"Galaxia {p['live']['short']} -> {p['target']['short']}: {len(p['changes']) + p['more']} changes, "
-           f"{p['files']} files"]
+    n = len(p["changes"]) + p["more"]
+    out = [f"Galaxia {p['live']['short']} -> {p['target']['short']}: {n} change{'s' if n != 1 else ''}, "
+           f"{p['files']} file{'s' if p['files'] != 1 else ''}"]
     out += [f"  {c['short']} {c['subject'][:100]}" for c in p["changes"][:12]]
     if len(p["changes"]) + p["more"] > 12:
         out.append(f"  ... and {len(p['changes']) + p['more'] - 12} more")

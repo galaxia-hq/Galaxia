@@ -7,8 +7,9 @@
 //     update.plan {tests?}            the command's plan (`--plan --json`: its repository fetched first; `tests`, the
 //                                     go-live check's plan too -- slower, it readies the check's worktree) with the
 //                                     home's open `agents` [{agent, name, group, status}] and the `apps` from git with
-//                                     a newer commit [{name, label, commit, open}]. Kept for PLAN_KEPT seconds
-//                                     (Settings asks each time its menu opens), not while an update runs.
+//                                     a newer commit [{name, label, commit, open}]. Asked anew each time (Settings
+//                                     asks as its Update is pressed): never an answer of before, which a push since
+//                                     would make wrong.
 //     update.start {to, force?, apps?}   the update to commit `to` started (`--start`: in a session of its own, so it
 //                                     outlives the platform's restart, which it makes) -> {started, log} or
 //                                     {started: false, why}
@@ -24,8 +25,6 @@ import type { Jobs } from "../interfaces/services.ts";
 import { galaxiaPython } from "../shared/app_python.ts";
 
 export const PART = "updates";
-/** seconds a plan (without the tests') is kept and answered again */
-export const PLAN_KEPT = 60;
 /** seconds the command has: to fetch and plan; to plan the go-live check too; to start the update */
 export const WAIT = { plan: 120, tests: 600, start: 60 };
 /** an agent's statuses in which it is in a turn, or holds one open (a reply streaming may be cut) */
@@ -43,8 +42,6 @@ export interface UpdatesParts {
   catalog: { updates(): Promise<Record<string, string>>; catalog(): Promise<Record<string, unknown>> };
   /** the agent service: its `agents`, the home's agents */
   agents: { call(op: string, args?: Record<string, unknown>): Promise<unknown> };
-  /** the clock a plan is kept by, in seconds (default: the computer's) */
-  now?: () => number;
   /** Galaxia's Python, the one `galaxia start` runs on (default: shared/app_python.ts's galaxiaPython) */
   python?: string;
   /** the environment the command runs in (default: the platform's) */
@@ -53,7 +50,6 @@ export interface UpdatesParts {
 
 export class Updates {
   private p: UpdatesParts;
-  private kept: { at: number; plan: Row } | null = null;
 
   constructor(parts: UpdatesParts) {
     this.p = parts;
@@ -81,17 +77,12 @@ export class Updates {
 
   /** The plan (module doc): the command's, then the home's agents and the apps with a newer commit. */
   async plan(tests: boolean): Promise<Row> {
-    const now = this.p.now ? this.p.now() : Date.now() / 1000;
-    const running = this.progressNow()?.state === "running";
-    if (!tests && !running && this.kept && now - this.kept.at < PLAN_KEPT) return this.kept.plan;
     const [plan, agents, apps] = await Promise.all([
       this.command(["--plan", ...(tests ? ["--tests"] : [])], tests ? WAIT.tests : WAIT.plan),
       this.agentsNow(),
       this.appsNewer(),
     ]);
-    const out = { ...plan, agents, apps };
-    if (!tests) this.kept = { at: now, plan: out };
-    return out;
+    return { ...plan, agents, apps };
   }
 
   private async agentsNow(): Promise<Row[]> {
@@ -130,7 +121,6 @@ export class Updates {
     if (!/^[0-9a-f]{7,40}$/.test(to)) throw new AppError(`no commit: ${to}`, 400, "invalid");
     const bad = apps.find((a) => !/^[A-Za-z0-9_.-]+$/.test(a));
     if (bad !== undefined) throw new AppError(`no app: ${bad}`, 400, "invalid");
-    this.kept = null;
     return this.command(
       ["--start", "--to", to, ...(force ? ["--force"] : []), ...(apps.length ? ["--apps", apps.join(",")] : [])],
       WAIT.start,

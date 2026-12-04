@@ -1,7 +1,6 @@
 // updates/ on fake jobs: update.plan runs `galaxia update --plan --json` and adds the home's open agents and the apps
-// with a newer commit (labels and windows open from the catalog), kept a while unless the tests' plan is asked or an
-// update runs; update.start runs `--start` with what was asked, refusing what is no commit or no app's name;
-// update.progress reads <home>/run/update.json.
+// with a newer commit (labels and windows open from the catalog), asked anew each time; update.start runs `--start`
+// with what was asked, refusing what is no commit or no app's name; update.progress reads <home>/run/update.json.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,7 +8,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import type { CallContext } from "../src/interfaces/dispatch.ts";
 import type { JobOptions, Jobs, Ran } from "../src/interfaces/services.ts";
-import { PLAN_KEPT, Updates } from "../src/updates/updates.ts";
+import { Updates } from "../src/updates/updates.ts";
 
 const PLAN = { can: true, why_not: null, up_to_date: false, target: { commit: "abcdef0123456789" }, restarts: [] };
 
@@ -23,7 +22,6 @@ function made(answer: (argv: readonly string[]) => Partial<Ran> = () => ({ stdou
     },
     stream: () => Promise.reject(new Error("not here")),
   };
-  let now = 1000;
   const u = new Updates({
     home,
     jobs,
@@ -48,9 +46,8 @@ function made(answer: (argv: readonly string[]) => Partial<Ran> = () => ({ stdou
         ];
       },
     },
-    now: () => now,
   });
-  return { u, home, ran, tick: (s: number) => (now += s), answers: u.answers() };
+  return { u, home, ran, answers: u.answers() };
 }
 
 const C = {} as CallContext;
@@ -72,21 +69,19 @@ describe("updates", () => {
     ]);
   });
 
-  it("keeps a plan a while, not the tests' plan, and not while an update runs", async () => {
+  it("asks the command anew each time: the tests' plan only where asked", async () => {
     const t = made();
     await t.answers["update.plan"](C, {});
     await t.answers["update.plan"](C, {});
-    assert.equal(t.ran.length, 1);
     await t.answers["update.plan"](C, { tests: true });
-    assert.deepEqual(t.ran[1].argv.slice(-3), ["--plan", "--tests", "--json"]);
-    fs.mkdirSync(path.join(t.home, "run"));
-    fs.writeFileSync(path.join(t.home, "run", "update.json"), JSON.stringify({ state: "running" }));
-    await t.answers["update.plan"](C, {});
-    assert.equal(t.ran.length, 3);
-    fs.writeFileSync(path.join(t.home, "run", "update.json"), JSON.stringify({ state: "done" }));
-    t.tick(PLAN_KEPT + 1);
-    await t.answers["update.plan"](C, {});
-    assert.equal(t.ran.length, 4);
+    assert.deepEqual(
+      t.ran.map((r) => r.argv.slice(6)),
+      [
+        ["--plan", "--json"],
+        ["--plan", "--json"],
+        ["--plan", "--tests", "--json"],
+      ],
+    );
   });
 
   it("says what the command said where it answers no plan", async () => {
