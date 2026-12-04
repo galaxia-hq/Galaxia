@@ -38,7 +38,10 @@ the command it started) or a read of its output -- is asked again once the machi
 the command ran on there meanwhile.
 
 A path Codex gives in its own folder (where it was started, on the home) is the same path in the executor's folder,
-as the executor says it (executor.py's Where): not the same folder where the executor is another machine's.
+as the executor says it (executor.py's Where): not the same folder where the executor is another machine's. Its task
+sent to another machine or folder since, the executor serving it is another: a path in the folder learned refused as
+outside it says so; the folder is learned again and the request answered there (executor.py's Moved) -- a path in the
+former executor's folder, which Codex was told as its environment's, the same path in the new one's.
 
 An error is the protocol's: -32004 for nothing there -- the executor's "no such file", or a path outside its folders,
 which Codex's look up the tree for `.git` and AGENTS.md meets -- -32600 for another refusal, -32601 for a method not
@@ -59,7 +62,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote, urlsplit
 
 from ..base import MachineBase
-from ..executor import ExecutorError, Machine, Where, again, route
+from ..executor import ExecutorError, Machine, Moved, Where, again, route
 
 #: The Codex versions whose exec-server protocol this was checked against (its version is told the executor's).
 CHECKED_WITH = ("0.169.1",)
@@ -253,10 +256,14 @@ class Connection:
         try:
             if self.where is None:
                 self.where = await Where.learn(self.executor, self.machine.cwd)
-            result = await self.answer(method, params)
+            try:
+                result = await self.answer(method, params)
+            except Moved as moved:                   # another executor serves it now: the request answered there
+                self.where = moved.where
+                result = await self.answer(method, params)
         except Failed as exc:
             await self.send({"id": mid, "error": {"code": exc.code, "message": str(exc)}})
-        except ExecutorError as exc:
+        except (ExecutorError, Moved) as exc:
             await self.send({"id": mid, "error": {"code": INTERNAL, "message": str(exc)}})
         except asyncio.CancelledError:
             raise
@@ -266,7 +273,15 @@ class Connection:
             await self.send({"id": mid, "result": result})
 
     async def call(self, tool: str, **args: Any) -> Any:
-        return await self.executor.call(tool, args)
+        """The executor's `tool`; Moved where its refusal says another executor serves the agent now (Where's
+        `again`)."""
+        try:
+            return await self.executor.call(tool, args)
+        except ExecutorError as exc:
+            moved = await self.where.again(self.executor, exc, args) if self.where is not None else None
+            if moved is not None:
+                raise Moved(moved) from exc
+            raise
 
     def info(self) -> Dict[str, Any]:
         return {"shell": {"name": "bash", "path": "/bin/bash"}, "executorVersion": self.machine.version or "0.0.0",

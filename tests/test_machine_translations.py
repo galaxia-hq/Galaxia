@@ -112,14 +112,26 @@ class Supervised(unittest.IsolatedAsyncioTestCase):
         self.machine = Machine(agent=AGENT, url="", prefix="executor_", cwd=self.folder, harness="claude")
 
     def local(self):
-        """The executor's tools called in this process, as the gateway would call them (its MCP result read)."""
-        fake, inst = self.fake, self.inst
+        """The executor's tools called in this process, as the gateway would call them (its MCP result read), on the
+        window serving the agent (`serving`: another put in its place, as the platform routes the calls of an agent
+        whose task was sent to another machine); each tool asked kept (`asked`)."""
+        test = self
+        test.serving, test.asked = self.inst, []
 
         class Local:
             async def call(self, tool, args):
+                test.asked.append(tool)
                 args = {k: v for k, v in args.items() if v is not None}
-                return result_of(await asyncio.to_thread(served, fake, inst, tool, args))
+                return result_of(await asyncio.to_thread(served, test.fake, test.serving, tool, args))
         return Local()
+
+    def another_window(self):
+        """An executor window at another folder, the agent attached -> (it, its folder)."""
+        folder = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-other-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        inst = self.fake.open(folder=folder)
+        self.fake.attach(inst, "c1")
+        return inst, folder
 
     def path(self, *parts):
         return os.path.join(self.folder, *parts)
@@ -258,6 +270,27 @@ class StandInsTest(Supervised):
                         notes[1])
         ran = [r["payload"]["command"] for r in self.fake.rows if r["type"] == "executor.ran"]
         self.assertEqual(sorted(ran), ["echo hi", "sleep 0.2", "sleep 0.6; echo late"])
+
+    async def test_its_executor_replaced_mid_session_by_one_at_another_folder(self):
+        # (its task sent to another machine: the platform routes its next call to the new executor window)
+        os.makedirs(self.path("sub"))
+        self.assertEqual(await self.tool("Bash", command="cd sub && pwd"), (self.path("sub"), False))
+        text, err = await self.tool("Write", file_path="/etc/outside-galaxia-test", content="no")
+        self.assertTrue(err)
+        self.assertEqual(self.asked.count("stat"), 1, "a refusal of its own: its folder not learned again")
+        inst, other = self.another_window()
+        self.serving = inst
+        self.assertEqual(await self.tool("Bash", command="pwd"), (f"{other}\nShell cwd was reset to {other}", False))
+        self.assertEqual(self.asked.count("stat"), 2)                # learned again, once
+        self.assertEqual(await self.tool("Bash", command="pwd"), (other, False))
+        text, err = await self.tool("Write", file_path=self.path("new.txt"), content="there\n")   # in its own folder
+        self.assertFalse(err, text)
+        self.assertEqual(content(os.path.join(other, "new.txt")), "there\n")
+        self.assertFalse(os.path.exists(self.path("new.txt")))
+        self.serving = self.inst                                     # and back: its own folder again
+        self.assertEqual(await self.tool("Bash", command="pwd"), (self.folder, False))
+        self.assertEqual(await self.tool("Read", file_path=os.path.join(other, "hello.txt")),
+                         (f"File does not exist. Note: your current working directory is {self.folder}.", True))
 
     async def test_read_numbered_its_slices_and_what_it_says_of_no_file(self):
         with open(self.path("a.txt"), "w") as fh:
@@ -407,6 +440,27 @@ class ExecServerTest(Supervised):
         self.assertEqual([r["payload"]["code"] for r in self.fake.rows if r["type"] == "executor.ran"], [4])
         self.assertEqual([r for r in self.fake.rows if r["type"] == "context_stream"], [],
                          "Codex follows its processes to their end: its agent told nothing of one's end")
+
+    async def test_its_executor_replaced_by_one_at_another_folder(self):
+        # (its task sent to another machine: the platform routes its next request to the new executor window)
+        await self.ask("initialize", clientName="codex-environment", resumeSessionId=None)
+        await self.ask("process/start", processId="p1", argv=["/bin/bash", "-lc", "pwd"], cwd=self.uri(), env={},
+                       tty=False, pipeStdin=False, arg0=None)
+        await self.until("process/closed", "p1")
+        inst, other = self.another_window()
+        self.serving = inst
+        started = await self.ask("process/start", processId="p2", argv=["/bin/bash", "-lc", "pwd"], cwd=self.uri(),
+                                 env={}, tty=False, pipeStdin=False, arg0=None)
+        self.assertIn("result", started, started)
+        await self.until("process/closed", "p2")
+        out = {n["params"]["processId"]: base64.b64decode(n["params"]["chunk"]) for n in self.notes
+               if n.get("method") == "process/output"}
+        self.assertEqual(out, {"p1": (self.folder + "\n").encode(), "p2": (other + "\n").encode()})
+        data = base64.b64encode(b"there\n").decode()
+        await self.ask("fs/writeFile", path=self.uri("w.txt"), dataBase64=data, sandbox=None)
+        self.assertEqual(content(os.path.join(other, "w.txt"), True), b"there\n")
+        self.assertFalse(os.path.exists(self.path("w.txt")))
+        self.assertEqual(self.asked.count("stat"), 2)                # learned at its first request, and again once
 
     async def test_where_its_executor_s_folder_is_not_codex_s_own(self):
         # (an executor on another machine: Codex started in a folder of the home that is not there)

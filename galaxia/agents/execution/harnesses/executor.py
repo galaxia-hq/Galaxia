@@ -14,7 +14,10 @@ contributions name (the platform's gateway endpoint for that agent), which route
                                 the executor's refusal, in its words; an MCP tool result as its answer
     Where                       where a translation's paths are: the harness's own folder, on the home, and its
                                 executor's, on that executor's machine (`await Where.learn(executor, mine)`): a path
-                                the harness gives in its own folder is the same path in the executor's (`there`)
+                                the harness gives in its own folder is the same path in the executor's (`there`);
+                                learned again where another executor serves the agent now (`again`)
+    Moved                       raised by a translation's call of the executor's tools that found another executor
+                                serving it: the folder learned again, for the translation to make its call again
     again(ask)                  `await ask()`, asked again while the executor's machine is lost (LOST): for a call
                                 safe to ask twice -- a `run` given its `call`, which the executor answers with the
                                 command that call started; an `output`
@@ -29,7 +32,7 @@ import re
 import tempfile
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 #: The folder of the home's run/ the relay reads agents' machines from.
 FOLDER = "executors"
@@ -158,41 +161,84 @@ def result_of(result: Any) -> Any:
         return text
 
 
+class Moved(Exception):
+    """Another executor serves the agent now than the one its translation learned its folder of -- its task sent to
+    another machine, or to another folder (the platform routes each call to the task's executor as it is then): where
+    its machine tools act now (`where`, learned again: Where's `again`). Not an ExecutorError: the translation makes
+    its whole call again, its paths made anew, rather than say it refused."""
+
+    def __init__(self, where: "Where"):
+        super().__init__(f"its executor's folder is {where.folder} now")
+        self.where = where
+
+
+#: The executor's words refusing a path outside its folders (apps/executor's places.py), and the arguments of its tools
+#: that are paths.
+OUTSIDE = "outside the folders this executor may use"
+PATH_ARGS = ("path", "cwd", "to")
+
+
+def _inside(path: str, folder: str) -> bool:
+    return bool(folder) and (path == folder or path.startswith(folder.rstrip(os.sep) + os.sep))
+
+
 class Where:
     """Where an agent's machine tools act: the folder its harness was started in, on the home (`mine`: the paths its
     model is told of and gives), and its executor's folder on the executor's machine (`folder`, as the executor says it:
     `learn`) -- not the same folder where the executor is another machine's, or a window opened at another folder. A
-    path the harness gives in its own folder is the same path in the executor's (`there`); any other is as it is. Its
-    commands start in the executor's folder."""
+    path the harness gives in its own folder is the same path in the executor's (`there`); so is one in a folder an
+    executor that served it before had (`former`: what its commands printed there, the model may give back); any other
+    is as it is. Its commands start in the executor's folder.
 
-    def __init__(self, mine: str, folder: Optional[str]):
+    The executor serving an agent is its task's as it is at each call, so it may be another than the one learned of
+    (the task sent to another machine): a path in the folder learned, refused as outside the executor's folders --
+    which that executor never refuses -- says so; its folder is learned again (`again`) and the call made again."""
+
+    def __init__(self, mine: str, folder: Optional[str], former: Iterable[str] = ()):
         self.mine = os.path.normpath(mine) if mine else ""
         self.folder = os.path.normpath(folder) if folder else self.mine
+        self.former = [os.path.normpath(f) for f in former if f and os.path.normpath(f) != self.folder]
 
     @property
     def moved(self) -> bool:
         """Whether the executor's folder is another than the harness's own."""
         return bool(self.mine) and self.folder != self.mine
 
+    def holds(self, path: Any) -> bool:
+        """Whether `path` (absolute) is in the executor's folder, as learned."""
+        return isinstance(path, str) and os.path.isabs(path) and _inside(os.path.normpath(path), self.folder)
+
     def there(self, path: str) -> str:
-        """`path` (absolute) as the executor's: in the harness's own folder, the same path in the executor's."""
-        if not self.moved or not os.path.isabs(path):
+        """`path` (absolute) as the executor's: in the harness's own folder, or a former executor's, the same path in
+        the executor's."""
+        if not os.path.isabs(path):
             return path
         path = os.path.normpath(path)
-        if path == self.mine:
-            return self.folder
-        if path.startswith(self.mine.rstrip(os.sep) + os.sep):
-            return os.path.join(self.folder, path[len(self.mine.rstrip(os.sep)) + 1:])
+        if _inside(path, self.folder):
+            return path
+        for f in (self.mine, *reversed(self.former)):
+            if f and f != self.folder and _inside(path, f):
+                return self.folder if path == f else os.path.join(self.folder, path[len(f.rstrip(os.sep)) + 1:])
         return path
 
+    async def again(self, executor: Any, refused: ExecutorError, args: Dict[str, Any]) -> Optional["Where"]:
+        """After the executor refused a call given `args`: where its machine tools act now, learned again, if the
+        refusal says another executor serves them -- a path of `args` in the folder learned, refused as outside its
+        folders -- and that one's folder is another; else None (a refusal of its own)."""
+        if OUTSIDE not in str(refused) or not any(self.holds(args.get(k)) for k in PATH_ARGS):
+            return None
+        now = await Where.learn(executor, self.mine, [*self.former, self.folder])
+        return now if now.folder != self.folder else None
+
     @classmethod
-    async def learn(cls, executor: Any, mine: str) -> "Where":
+    async def learn(cls, executor: Any, mine: str, former: Iterable[str] = ()) -> "Where":
         """Its executor's folder, as the executor says it (`stat` of ".": a relative path is from its folder); the
-        harness's own where it says none (no folder, or not there)."""
+        harness's own where it says none (no folder, or not there). `former`: the folders of the executors that served
+        it before."""
         try:
             got = await executor.call("stat", {"path": "."})
         except ExecutorError:
-            return cls(mine, None)
+            return cls(mine, None, former)
         path = got.get("path") if isinstance(got, dict) else None
         ok = isinstance(path, str) and os.path.isabs(path) and got.get("exists") is not False
-        return cls(mine, path if ok else None)
+        return cls(mine, path if ok else None, former)

@@ -37,7 +37,9 @@ version's (`--version`, asked once a command), else the newest captured, and say
     call, once the machine is back: its output, as the executor kept it (executor.py's `again`).
     -- "its folder" is its executor's, as the executor says it at the first call (executor.py's Where): where that is
     not the folder Claude Code was started in (an executor on another machine), a path in Claude Code's folder is the
-    same path in the executor's.
+    same path in the executor's. Its task sent to another machine or folder since, the executor serving it is another
+    (the platform routes each call to the task's executor): a path in the folder learned refused as outside it says
+    so; the folder is learned again, the shell starts again there, and the call is made again (executor.py's Moved).
 
 Not served: Monitor (its events come to the model as notices only Claude Code can send it; it is taken away with the
 other machine tools, and Bash in the background with Read does its work).
@@ -63,7 +65,7 @@ import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..base import MachineBase
-from ..executor import ExecutorError, Machine, Where, again, route
+from ..executor import ExecutorError, Machine, Moved, Where, again, route
 from .files import STAND_IN_SERVER, STAND_INS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -296,15 +298,22 @@ class StandIns:
         self.where: Optional[Where] = None          # its executor's folder, learned at its first call (`_placed`)
 
     async def _placed(self) -> None:
-        """Where it acts, learned once: its executor's folder (executor.py's Where). Where that is not the folder
-        Claude Code was started in -- an executor on another machine, or a window at another folder -- its shell starts
-        there and stays inside it, and a path in Claude Code's own folder is the same path there."""
-        if self.where is not None:
-            return
-        self.where = await Where.learn(self.executor, self.machine.cwd)
-        if self.where.moved:
-            self.start = self.cwd = self.where.folder
-            self.folders = [self.where.folder]
+        """Where it acts, learned at its first call: its executor's folder (executor.py's Where)."""
+        if self.where is None:
+            self._place(await Where.learn(self.executor, self.machine.cwd))
+
+    def _place(self, where: Where) -> None:
+        """Where it acts from now on (executor.py's Where). Where that is not the folder Claude Code was started in --
+        an executor on another machine, or a window at another folder -- its shell starts there and stays inside it,
+        and a path in Claude Code's own folder is the same path there. Learned again (another executor serves the agent
+        now: its task sent to another machine), its shell starts again at the new folder."""
+        self.where = where
+        if where.moved:
+            self.start = self.cwd = where.folder
+            self.folders = [where.folder]
+        else:
+            self.start = self.cwd = self.machine.cwd
+            self.folders = [os.path.normpath(f) for f in [self.machine.cwd, *self.machine.other_folders] if f]
 
     # -- MCP
 
@@ -338,19 +347,37 @@ class StandIns:
               "NotebookEdit": self.notebook_edit, "TaskStop": self.task_stop}.get(name)
         if fn is None:
             return {"content": [{"type": "text", "text": f"No such tool available: {name}"}], "isError": True}
+        given, call = (args if isinstance(args, dict) else {}), (call if isinstance(call, str) else None)
+        note = ""
         try:
             await self._placed()
-            got = await fn(args if isinstance(args, dict) else {}, call if isinstance(call, str) else None)
+            try:
+                got = await fn(given, call)
+            except Moved as moved:                   # another executor serves it now: the call made again, there
+                was = self.cwd if self.cwd != self.start else None
+                self._place(moved.where)
+                got = await fn(given, call)
+                note = f"\nShell cwd was reset to {self.start}" if name == "Bash" and was else ""
         except Refusal as exc:
             return {"content": [{"type": "text", "text": str(exc)}], "isError": True}
-        except ExecutorError as exc:
+        except (ExecutorError, Moved) as exc:
             return {"content": [{"type": "text", "text": f"<tool_use_error>{exc}</tool_use_error>"}], "isError": True}
         if isinstance(got, dict):
+            if note and got.get("content") and got["content"][-1].get("type") == "text":
+                got["content"][-1]["text"] += note
             return got
-        return {"content": [{"type": "text", "text": got}], "isError": False}
+        return {"content": [{"type": "text", "text": got + note}], "isError": False}
 
     async def _call(self, tool: str, call: Optional[str], **args: Any) -> Any:
-        return await self.executor.call(tool, {**args, "call": call})
+        """The executor's `tool`; Moved where its refusal says another executor serves the agent now (Where's
+        `again`)."""
+        try:
+            return await self.executor.call(tool, {**args, "call": call})
+        except ExecutorError as exc:
+            moved = await self.where.again(self.executor, exc, args) if self.where is not None else None
+            if moved is not None:
+                raise Moved(moved) from exc
+            raise
 
     def _path(self, given: Any, key: str = "file_path") -> str:
         if not isinstance(given, str) or not given:
