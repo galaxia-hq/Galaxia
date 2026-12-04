@@ -231,7 +231,8 @@ def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optio
         command = platform_command(platform)
     ends = (env if env is not None else os.environ).get(STOPS_WITH_PLATFORM, "") not in ("", "0")
     # (`client`: a platform not in Python -- the TypeScript one -- runs its apps' backends as processes of its own
-    # under the supervisor, given its token: DESIGN.md, "Step 23", 6. The Python server, frozen, runs them itself.)
+    # under the supervisor, given its token: DESIGN.md, "Step 23", 6; `connect`, it may reach a port of another
+    # machine through that machine's supervisor -- machines.port's forwards. The Python server runs its apps itself.)
     return Service(WEB, "application_layer.server", "", needs=("agents",), restart="never" if ends else "always",
                    client=command is not None,
                    stop_wait=30.0, log="platform.log",
@@ -240,7 +241,8 @@ def web(home: str, host: str, port: int, passed: List[str], cwd: str, env: Optio
                            "platform_by": platform_by},
                    argv=("--home", home, "--host", host, "--port", str(port), "--no-open", "--agents", "supervised",
                          *passed),
-                   cwd=cwd, answers="none", more={"ends_all": ends}, command=tuple(command) if command else None,
+                   cwd=cwd, answers="none", more={"ends_all": ends, **({"connect": True} if command else {})},
+                   command=tuple(command) if command else None,
                    env={PYTHON_ENV: sys.executable} if command else {})
 
 
