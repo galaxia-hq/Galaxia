@@ -3,10 +3,12 @@
 An app is a folder with three parts: a manifest (`app.toml`), a backend that runs as a program of its own, and a panel
 (a web page the platform shows beside an agent's conversation). The backend talks to Galaxia through `galaxia_app`
 over its stdin and stdout. The panel talks to it through the panel kit over a WebSocket on the app's own port. Both
-use the same `galaxia` object (protocol 1.4), defined once, as data, by the interface: `galaxia_interface`
-(`application_layer/interface/`, its README the specification -- the definition, the wire, the manifest's format, the
-capability rules -- and its test vectors). `galaxia_app` is built on it, and an app imports only `galaxia_app`: what
-moved to the interface (`galaxia_app.manifest`, `.protocol`, `.links`, `.errors`, ...) is importable here too.
+use the same `galaxia` object (protocol 1.4), defined once, as data, by the interface: the contract as data
+(`galaxia/platform/protocols/`, its README the specification -- the definition, the wire, the manifest's format, the
+capability rules -- and its test vectors), read in Python by `galaxia_interface` (beside `galaxia_app`, here in
+`galaxia/sdk/`). `galaxia_app` is built on it, and an app imports only `galaxia_app`: what moved to the interface
+(`galaxia_app.manifest`, `.protocol`, `.links`, `.errors`, ...) is importable here too. The two are the Python SDK,
+installable alone: `pip install galaxia/sdk` (from a checkout of Galaxia), or with Galaxia itself.
 
 The example throughout is Notepad, Galaxia's test app (`tests/apps/notepad/`): a notepad the user and their agents
 share. Copy its layout to start an app.

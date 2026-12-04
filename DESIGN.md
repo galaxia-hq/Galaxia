@@ -532,7 +532,7 @@ generated files, the builds), 81 browser test files of the page, 6 of the deskto
   platform's agents part, the runtime, the stub harness, the service); groups' and folders' tests `platform.places` and
   `agents.organization`; a conformance scenario its part of the platform and `@stack` (the command, the supervisor,
   the services, the agent service, the platform's frame). A test crossing parts is tagged with each. A Python test importing the
-  harness (application_layer.testing) starts a platform: `@stack` besides its imports.
+  harness (galaxia.testing) starts a platform: `@stack` besides its imports.
 - **Always**: the whole repository's rules (tests/test_layers.py, tests/context/test_layout.py, test_agent_parts, the
   map's own test) run on any change but docs.
 
@@ -541,7 +541,7 @@ generated files, the builds), 81 browser test files of the page, 6 of the deskto
 | A change to | selects |
 |---|---|
 | docs (`*.md`) alone | nothing -- but a test that reads one (`[docs] checked_by`: DESIGN.md's AgentAPI section, test_agent_api) |
-| the shared base: the CI workflow, the lockfile, pyproject.toml, build.mjs, the harness (application_layer/testing), lint and format configuration, the selection and the quarantine | every test |
+| the shared base: the CI workflow, the lockfile, pyproject.toml, build.mjs, the harness (galaxia/testing), lint and format configuration, the selection and the quarantine | every test |
 | a suite's runner (playwright.config.ts, scripts/e2e.mjs, e2e/test.ts) | that suite's every test |
 | a test's own file (a test module, a spec, a package's `*.test.ts`, a spec's screenshots) | that test |
 | a test helper (a module of tests/, an e2e helper) | the tests importing it, those `[[support]]` names, else those whose files name its folder; a removed helper no test names: nothing |
@@ -763,7 +763,7 @@ C. **The seven apps onto the library** (Browser, DocWriter, Files, LaTeX, Notes,
    an editor seat of the shared files per connection; `ui.request_focus`: protocol 1.1); the host naming no app, and
    running with none (`tests/test_platform_apps.py`; a platform with no app in the browser tests, `no-apps.spec.ts`);
    the host's tests on the test apps (`tests/apps/`: Notepad, Scribe, an app that starts an agent, Shelf, an app of the
-   group's); the harness (`application_layer/testing/`, its README) and the app author's guide
+   group's); the harness (`galaxia/testing/`, its README) and the app author's guide
    (`application_layer/galaxia_app/README.md`). The browser tests run on two platforms: the host's, with the test apps
    alone, and the apps' own specs', with the seven too, until each leaves with its specs.
 D. **Each app its own repository** (`galaxia-<app>`, from its folder with its history), its tests passing against an
@@ -777,7 +777,7 @@ E. **Galaxia's index lists them; a new home installs them on its first run.** `a
    platform on a shared home finds its own apps there and lets one there take over its own of the same name -- and
    Galaxia's data/ and agent/ were its paths too. An app's data folder, the first time it is asked for, takes over a copy
    of what it kept in `<home>/apps/<name>/data` (copied, never moved: actor-gatherer's goes on using its own). The index,
-   `application_layer/installer/index.toml`, lists the seven from their repositories, each `default`; `galaxia` on a
+   `galaxia/platform/index.toml`, lists the seven from their repositories, each `default`; `galaxia` on a
    home without its mark (`<home>/galaxia/first_run.json`) installs the defaults from git in the background, the
    platform usable at once, the Apps page showing each waiting, installing, or failed with why (no network, no access to
    a private repository) with a Retry; the mark is written once every default was tried, so an app uninstalled after is
@@ -786,7 +786,7 @@ E. **Galaxia's index lists them; a new home installs them on its first run.** `a
    `ag_apps/`: the built-in apps and their mechanism (`BUILTIN`, `restore`, config.toml's `[apps] removed`, the "comes
    with ag" refusal), `slack_sdk` in the platform extra, CI's `apps` job (each repository runs its own). The harness
    gives an app's own tests what they reached into the platform for (`d.data_folder`, `d.in_task`, `d.schedules`,
-   `d.adopt_actors`), and the panel lint (`python -m application_layer.testing.lint_panels`).
+   `d.adopt_actors`), and the panel lint (`python -m galaxia.testing.lint_panels`).
 F. **A database for each layer.** `dashboard.db` split: the agent layer's tables in its own file, the application's in
    its own; `home_kit/` gone. (Built with step 13 but for `home_kit/`: "Step 13a as built", "Step F as built".)
 G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, its message box, questions and
@@ -1058,7 +1058,7 @@ numbering apart), the installer's `took_over` of `<home>/apps/<name>/data`, the 
 byte checks of actor-gatherer's files with them: separate homes keep them apart. Kept: each store's own schema steps (a
 column added since, MIGRATIONS), which are a database's own, not an import. The suite runs on scratch homes for both
 GALAXIA_HOME and AG_HOME (tests/_suite_home; ag's then that home's `ag/`), as does the test harness
-(`application_layer/testing`: HomeBase's `self.home` Galaxia's, `self.ag_home` ag's in it; Platform serves
+(`galaxia/testing`: HomeBase's `self.home` Galaxia's, `self.ag_home` ag's in it; Platform serves
 GALAXIA_HOME's).
 
 **`galaxia`, one command** (`application_layer/cli`, the console script; its help says "platform"): `galaxia [start]`
@@ -1915,7 +1915,7 @@ page's, opened at a point of the asking frame: the system tier's new `layout.pan
 Sidebar's app rows and its task card's, the card's point moved into the panel's by where the page placed it); a task's
 "+" app items are shown by layout.show. **The Sidebar's frame is the list everywhere** (slots.ts's sideFramed(); the
 "platform" projects' server too: its test Dock is a panel app now), the browser tests driving it through Galaxia's shipped
-helpers (application_layer/testing/e2e/sidebar.ts; a popup counted once placed and grown in -- popups.ts takes `grow`
+helpers (galaxia/testing/e2e/sidebar.ts; a popup counted once placed and grown in -- popups.ts takes `grow`
 off once grown) and the platform's own (e2e/panel-as.ts's panelRouted: one route of a panel's connection a page, which
 homeAs, homeRouted, listCalls, listAppsAs and appsFoundAs add to). The drop of a Chat pane by its head, or of a screen
 tab, onto a folder or a group in the Sidebar files that actor there: **the Sidebar's own addition** (the page's list
@@ -1946,7 +1946,7 @@ no drag), for every drag of the Sidebar's -- Playwright's dragTo is too quick fo
 up; groupsHome changes the Sidebar's home too and sends it again once one of Groups' calls is answered; panelRouted's
 `still` and `anew()` (the Sidebar's home held, as a test holds the page's stream, then followed anew); a test that
 fakes the apps found, a group's apps or a link's app fakes them for the Sidebar too. `oneProcess()` is shipped with
-Galaxia's helpers (application_layer/testing/e2e/test.ts) for apps' own tests, and called by 22 spec files, each of
+Galaxia's helpers (galaxia/testing/e2e/test.ts) for apps' own tests, and called by 22 spec files, each of
 which fails with every app's origin a process of its own: the pointer going from the page into the Sidebar's frame or
 its popups, a drag's moves passing over the page's covers while the Sidebar's drag lasts, or main's nine; nine files
 that had it pass without it and run as shipped. One check stays engine-bound: in WebKit, chat-frame-page's press is
@@ -2399,7 +2399,7 @@ The apps found and a group's open instances, the agents attached to each and its
 (features/apps/found.ts, the host's refresh: in place of GET /api/apps and /api/apps?gatherer=), and an instance opened
 by `apps.open` (in place of POST /api/apps/open; a folder, a channel, `reuse` sent only where given). The routes stay
 (the harness's, the tests' own requests, other clients). **One route of the page's connection for a test**, shipped:
-application_layer/testing/e2e/connection.ts's `pageRouted` -- calls taken (answered, refused, held, passed on later or
+galaxia/testing/e2e/connection.ts's `pageRouted` -- calls taken (answered, refused, held, passed on later or
 with arguments of their own), streams' items changed on their way, answers changed on their way back -- which Galaxia's
 `test` sets before each test runs (a helper called once the page is open takes the connection it has), and which
 `fakePanelSocket`, `opensAs` (the page's opens) and `appsListedAs` (its lists of the apps) add to; the compositor's
@@ -3295,7 +3295,7 @@ per harness -- `claude/`, `codex/`, `agy/` (the harness keeps its name, "antigra
   harness's place, in the runtime and in `ag <harness>` alike -- the harness's class for everything but its launch,
   which runs the stand-in (`stub/stand_in.py`: says what it was given on $GALAXIA_STUB_LOG, draws its harness's box,
   echoes what is typed, answers a headless message) as `<stand-in> --gatherer G [--channel C] <harness> <args>`:
-  no harness, no hook server, no probe, no contract, no claim. The tests' homes (application_layer/testing's
+  no harness, no hook server, no probe, no contract, no claim. The tests' homes (galaxia/testing's
   Platform and serve, tests/web_home.py, the desktop app's tests) set it; a dry run on a copied home sets it in place
   of the stand-in AG_COMMAND it set before; as AG_COMMAND did, it leaves an agent's environment the platform's (no ag
   of this Python's own put first on its PATH: launch.py's `agent_env`). AG_COMMAND is read only to refuse: where it is set and the stub is not on,
@@ -4256,7 +4256,7 @@ As built (step 20c, phase 5: part B, attachments the platform's):
   their roles in the home, and no record taken twice; `galaxia actors` naming one by its app. A merge with a folded
   instance re-points its own agent (tests/test_coordination_application.py's RealSideTest, test_platform_groups's
   GroupAppsTest).
-- *Found as it was built*: the test harness's `adopt_actors` (application_layer/testing: POST /_test/adopt), which the
+- *Found as it was built*: the test harness's `adopt_actors` (galaxia/testing: POST /_test/adopt), which the
   app repositories' tests call with an older actor's row and its role JSON (DocWriter's, the Browser's): it takes each
   row's role in as the platform's start does, so their tests pass unchanged (run here against this tree: DocWriter's
   adopt test and the Browser's hosted tests, 17 OK).
@@ -4535,7 +4535,7 @@ As built (step 20c, phase 6: settings read in one place):
     (`load`, `ensure`'s `[cli]`), the launch path (`entries`: also the registry's, the service's config problems, the
     models' environment), AgentAPI's settings (runtime/config.py's `read`, `set_defaults`, `save_text`), the runtime's
     trust (launch.py's `trusts_folders`), chat mode and the harnesses a start offers (sessions.py's `chat_mode`,
-    `available`), the test harness (application_layer/testing/home.py, through ag's home).
+    `available`), the test harness (galaxia/testing/home.py, through ag's home).
   - `gatherer.toml`, 6 readers or writers (one a scan of its lines) -> by `files.py` alone: ag's home (`group`,
     `write_group`, `new_group`) and its `gatherers` listing, the context sources (found.py's `group_config`; `on_in`
     takes GroupSettings, or the file's table), coordination's copy on a split (`make_group_from`), the view's policy
@@ -5392,13 +5392,13 @@ wait on the user's two choices):
 
 As built (step 20, its second part, phase 1: the `context_source` protocol, dormant -- no app has a source yet):
 
-- *The app protocol 1.5* (application_layer/interface: definition.json's `protocol` and `added`, its record
+- *The app protocol 1.5* (galaxia/platform/protocols since 15.12b: definition.json's `protocol` and `added`, its record
   tests/galaxia_schema/1.5.json, the kit's and the Node SDK's generated constant): the manifest's `[context_source]`
   -- `entry` ("module:Class" in the app's folder), `outputs`, `before_call` (true), `texts`, `watches`, `default`
   ("off"; "on" counts for a first party app alone) -- checked against the app's capabilities (`context` for any
   output, `transcript` for `texts`, `reads` naming each watched type; vectors/manifest.json's cases); the interface
   README's "Context sources". A panel or backend of 1.4 runs on as it was: nothing of theirs changed.
-- *The SDK* (application_layer/sdk/galaxia_app/context_source.py): `ContextSource` (`started`, `before_call(call)`,
+- *The SDK* (galaxia/sdk/galaxia_app/context_source.py): `ContextSource` (`started`, `before_call(call)`,
   `watched(events)`, `stopping`; `self.galaxia.events.insert(events, group)`, `.query`, `.log`, `.data`), `Call`
   (group, agent, conversation, folder, since, texts, reset, asked, mark), `NeedReset`, `run`; `python -m
   galaxia_app.context_source --folder F --entry M:C --socket S --name N`, its token in GALAXIA_SOURCE_TOKEN. It serves
@@ -8021,7 +8021,7 @@ their comments, as this repository writes them. Each phase lands on main by step
 | 15.10 | Side by side on the user's home: the whole comparison on the copy's clones; memory and the event loop under its load (40 app instances, a dozen groups); the switch rehearsed on a scratch home, Python to TypeScript and back, a stub agent at work, a relay in use, app backends running | 500 of tools | every read the same; no slower; agents and their terminals go on, every panel reconnects on its port, nothing lost but what any platform restart loses (a live document's unsaved typing) | a trial, if wanted: `galaxia restart --web --platform ts`, back with `--platform python` |
 | 15.11 | The switch: `galaxia start` runs the TypeScript platform; its CI leg required, the Python one kept; the update scripts | 200 | every suite on both | `galaxia restart --web`; reload the page and the desktop window |
 | 15.12a | **Done** (as built below): the Python server (`application_layer/server/`) and installer (`application_layer/installer/`) deleted, with what existed only for them -- the platform choice (`--platform`, `[platform] server`), the agent layer held in the platform (`GALAXIA_AGENT_API`, `--agents in-process|loopback`), their tests, the `platform` extra, the Python CI legs | -20,000 lines of Python | the Python suite and the browser tests on the TypeScript platform; a fresh clone's `pip install -e .` and `galaxia start`; the live update rehearsed | `pip install -e .`; `galaxia restart --web` (update-platform.sh, its `--platform` gone) |
-| 15.12b | Waiting: `application_layer/` gone -- the contract's data to `galaxia/platform/protocols/`, the SDK to `galaxia/sdk/`, the harness to `galaxia/testing/` (section 4); `application_layer.testing` a forwarder for a release; and what 15.12a left in the old folders' places, moved to `galaxia/platform/{static,panel_kit,index.toml,apps}`: the page's and the panel kit's builds (`application_layer/server/static`, `panel_kit`: build.mjs, the compositor's vite.config.ts, frontend/packages/kit/build.mjs), Galaxia's index of apps (`application_layer/installer/index.toml`) and a wheel's copy of apps/ (setup.py) -- with build_paths.ts (`rootFrom`'s marker and `built()`'s four paths), the context sources' found.py (`_BUILT`), pyproject.toml's package-data, .gitignore and MANIFEST.in; tests/test_layers.py's rules for the new layout; this document's paths and the ~250 comments naming the deleted modules | ~330 files' paths | the Python and TypeScript suites; a fresh checkout's `pip install -e .` and `galaxia start`; the app repositories' suites | `pip install -e .` and `node build.mjs`, then `galaxia restart --web --agents` (or the next full restart) |
+| 15.12b | **Done** (as built below): `application_layer/` moved into `galaxia/` -- the contract's data to `galaxia/platform/protocols/` (its file names kept: definition.json, not apps.json), the SDK, galaxia_app and galaxia_interface's Python, to `galaxia/sdk/` (its pyproject.toml the SDK alone, both packages), the harness to `galaxia/testing/`; the builds, the index and a wheel's apps to `galaxia/platform/{static,panel_kit,index.toml,apps}`; `application_layer.testing` and `import application_layer` forwarders to 15.13; tests/test_layers.py's rules for the application's Python in galaxia/ | ~330 files' paths | the Python and TypeScript suites; a fresh clone's `pip install -e .` and `galaxia start`; `pip install galaxia/sdk` alone; an app repository's tests through the old names | `pip install -e .` and `node build.mjs`, then `galaxia restart --agents --web` (update-platform.sh --agents; or the next full restart) |
 
 **Order.** 15.0 and 15.1 first, side by side. 15.2 next. Then 15.3, 15.5 and 15.9 side by side (each its own part:
 each registers its own answers and routes, and touches no other part's files); 15.4 after 15.3 (the home folds in
@@ -8115,7 +8115,7 @@ for the routes dropped -- or nothing, as no page, panel, app, agent or command u
 with the services' next restart (`update-platform.sh --all-services`, or the next full restart), nothing urgent (it
 bites only a folder made for the first time as a socket is bound).
 
-- **The harness on a supervisor.** `application_layer/testing`'s Platform and `serve` start the test home's
+- **The harness on a supervisor.** `galaxia/testing`'s Platform and `serve` start the test home's
   supervisor, which runs its log service, its agent service and the server under test as the home's web service --
   `galaxia start`'s declarations (`platform.py`'s `supervised`); the server stopped through the supervisor first, then
   everything with its standard input. `GALAXIA_TEST_SERVER` names another server: core/services' `Service` gains
@@ -8131,9 +8131,9 @@ bites only a folder made for the first time as a socket is bound).
   `install`, `discard` and `uninstall` stay -- `galaxia apps install|uninstall|update` posts them (galaxia/cli/apps.py
   builds the path, which the plan's search missed). The schema still describes the answers the front end's types are
   made of (app.py's `ANSWERED_BY_CALLS`: its components as before; `pnpm gen:types` changed only the paths). Their
-  tests ask the system tier on the page's own connection (`application_layer/testing/system.py`'s `System`;
+  tests ask the system tier on the page's own connection (`galaxia/testing/system.py`'s `System`;
   `tests/page_calls.py` for the in-process tests that drove an agent through the pane's routes; `python -m
-  application_layer.testing.system` for the desktop app's tests' apps.start); `test_platform_ws.py` and
+  galaxia.testing.system` for the desktop app's tests' apps.start); `test_platform_ws.py` and
   `tests/compare_servers.py` went with what they tested; the probes read and type through the system tier.
 - **The platform conformance suite**, `tests/platform_conformance/` (its `__init__` says how it runs): 52 scenarios
   by part -- front 8, gate 5, link 4, apps 5, places 7, reader 4, home 4, agents 5, docs 2, gateway 4, installer 4 --
@@ -9018,6 +9018,55 @@ installs the workspace's packages again where pnpm-lock.yaml changed (step 15 ad
 - **Live**: `pip install -e .` and `galaxia restart --web` (update-platform.sh, its `--platform` gone; the diffs for
   it, full-restart-22.sh and restart.sh written beside the change).
 
+**As built (15.12b)** (the moves, 2026-12-03, after 15.12a): `application_layer/` holds only the old names' forwarders.
+
+- **The moves** (one commit of renames alone, `git mv`, then the references): the contract as data,
+  `application_layer/interface/galaxia_interface/{data,vectors}/` and the interface's README, to
+  `galaxia/platform/protocols/` (data/'s files at its top, vectors/ beneath: definition.json kept its name); the
+  interface's Python, `galaxia_interface`, and the SDK, `galaxia_app`, side by side in `galaxia/sdk/`, with the SDK's
+  README and one pyproject.toml for both (galaxia-app; `pip install galaxia/sdk`, from a checkout); the harness to
+  `galaxia/testing/` (`galaxia.testing`); Galaxia's index of apps to `galaxia/platform/index.toml`; and what the
+  builds and a wheel put in the old folders -- the page to `galaxia/platform/static/`, the panel kit to
+  `galaxia/platform/panel_kit/` (both gitignored, eslint's and prettier's ignores too), a wheel's copy of apps/ to
+  `galaxia/platform/apps/`.
+- **The contract's data, in a checkout and installed**: `galaxia_interface` reads it from
+  galaxia/platform/protocols/ in a checkout and from its own copy, `galaxia_interface/data/`, where installed
+  (`PROTOCOLS`, whichever; `DATA` and `VECTORS` beside it as before). The copy is made by each build: the root
+  setup.py's build_py and the SDK's own (galaxia/sdk/setup.py, which stops with why if it finds neither) copy
+  protocols/ in; the app environment's wheels (`galaxia_app.environment.library_wheels`) carry it; and an app placed on
+  another machine (`apps.place`) gets it beside the SDK's folders (installer/on_machine.ts's `sdkProtocols`). A wheel
+  carries the data once, as galaxia_interface's copy (the platform's bundle has it built in).
+- **Which copy is imported**: `import galaxia` puts this checkout's galaxia/sdk first on sys.path (galaxia/__init__.py,
+  `SDK_ROOT`: what application_layer/__init__.py did, which tests and the harness imported first), unless
+  galaxia_app or galaxia_interface was imported already; galaxia_app puts the interface beside it first (the same
+  folder now). The platform's `sdk` (build_paths.ts), the context sources' PYTHONPATH (hosting.py) and the probes name
+  galaxia/sdk alone.
+- **The platform's paths**: build_paths.ts's `rootFrom` finds the folder holding galaxia/platform (a checkout's root,
+  or site-packages in a wheel), `built()` the four places above; build.mjs's `places`, the compositor's outDir and the
+  kit's OUT build there; found.py's `_BUILT` is galaxia/platform/apps.
+- **The forwarders, to 15.13**: `application_layer.testing` -- a finder that gives `application_layer.testing.<x>` as
+  galaxia.testing's own module (the same object, its spec its own) and runs `python -m application_layer.testing.<x>`
+  as `python -m galaxia.testing.<x>` (runpy asks the forwarder for galaxia.testing's code); `import application_layer`,
+  with LIBRARY_ROOT and INTERFACE_ROOT (both galaxia/sdk now), refusing to come after another copy of the SDK as
+  before. `import galaxia_app` and `galaxia_interface` are the same names. tests/test_application_layer_forwarders.py
+  imports each old name and runs the commands; an app repository's tests (Notes', 92, its platform tests among them)
+  pass through `application_layer.testing` on this tree.
+- **The rules** (tests/test_layers.py): the application's Python is galaxia/sdk, galaxia/testing and the forwarders
+  (APPLICATION, walked apart from galaxia/'s), its modules galaxia_app, galaxia_interface, galaxia.testing and
+  application_layer; galaxia/sdk imports nothing of Galaxia (installable alone); a shipped app reaches the SDK and the
+  utilities alone. tests/selection/parts.toml: `py.interface` galaxia/sdk/galaxia_interface/, `py.sdk` galaxia/sdk/,
+  `contract.interface` galaxia/platform/protocols/, the index the installer's part, the forwarders the shared base.
+- **The update scripts**: full-restart-22.sh's SDK-changed paths name galaxia/sdk and galaxia/platform/protocols too
+  (a diff beside the change); update-platform.sh and restart.sh name none of the moved paths.
+- **Left**: the comments naming the deleted Python server's and installer's modules (below, the last commit's count);
+  the agent layer's `platform_server` (settings/agents.py) and its client's in-process and loopback modes; the app
+  repositories move to `galaxia.testing` in their own time (their CI also still runs `application_layer.server.page_build`
+  and the `platform` extra, gone in 15.12a).
+- **Live**: `pip install -e .` (the editable install's map of galaxia_app and galaxia_interface moves to galaxia/sdk)
+  and `node build.mjs` (the page and the kit built into galaxia/platform/), then `galaxia restart --agents --web` --
+  update-platform.sh --agents does all three (pyproject.toml changed) -- or the next full restart. Until then the
+  running platform serves its build from the old folders, which nothing removes.
+
 #### Step 15b: the platform's parts regrouped and renamed
 
 Decided with the user on 2026-12-03, after 15.11: the eleven parts of step 15 were the right cut, but their names said
@@ -9688,17 +9737,17 @@ first shown (its page, its connection, the home read): loaded as it is placed, t
 
 ### Apps: the contract (protocol 1.4)
 
-The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the
-specification): `data/definition.json` -- every call and handler of both tiers, each with its sides, its parameters in
+The contract is **data**, in the interface (`galaxia/platform/protocols/` since step 15.12b, read in Python by
+`galaxia_interface`, galaxia/sdk/; its README is the specification): `definition.json` -- every call and handler of both tiers, each with its sides, its parameters in
 order and their types, what it answers, the capability it needs, whether a stream answers it, the version it came in,
-its doc; the protocol's version and the error kinds -- `data/manifest.schema.json` (app.toml's format as JSON Schema)
-and `data/capabilities.json` (what each capability is, its tier, the words the user is shown). Python loads them
+its doc; the protocol's version and the error kinds -- `manifest.schema.json` (app.toml's format as JSON Schema)
+and `capabilities.json` (what each capability is, its tier, the words the user is shown). Python loads them
 (`definition.py`, `manifest.py`), the panel kit's generator reads definition.json as it is (`gen-kit.mjs`, no Python
 run), and a TypeScript server will read them the same. What no data says -- the wire, the frames, the links, the
 schedules, the manifest's rules beyond its schema, the capability check's rules -- the README says, a short spec each,
 and **the test vectors** pin it (`vectors/`: capabilities, manifest, wire): the bar any implementation must pass, this
 Python's (`tests/test_interface.py`) and the protocol's core's (`frontend/packages/protocol`, the wire's) now, a
-server in another language before it takes the Python one's place (step 15). The SDK (`application_layer/sdk/`,
+server in another language before it takes the Python one's place (step 15). The SDK (`galaxia/sdk/`,
 `galaxia_app`) is built on the interface, and so is the server; an app imports `galaxia_app` alone (the interface's
 modules are importable there too, under their old names).
 
@@ -9708,7 +9757,7 @@ Two tiers, both in the definition:
   is free to change. Within a major only additions; each minor recorded (`tests/galaxia_schema/<v>.json`, held to the
   definition by `test_galaxia_versions`; each call's `since` held to the records by `test_interface`) and said in its
   `added`; generated into `galaxia_app/calls.py` and the panel kit's `galaxia.d.ts`; the author's guide is
-  `application_layer/sdk/README.md`. Below.
+  `galaxia/sdk/README.md`. Below.
 - **The system tier** (`system`, its capabilities `system_capabilities`): what only Galaxia's own apps may call --
   first party, shipped in `apps/` (the repository's; a wheel's copy of it: the installer's `finding.SHIPPED`), decided
   by one function (the interface's `capabilities.first_party`; a test's app: its folder in one
@@ -9764,7 +9813,7 @@ The public contract:
   (`badges.set`), `[[status]]` (`status.set`); `ui.drag` and the `drop` handler; a first party app's `[panel] slot`. The
   interface's README, "Contributions" and "Slots and dragging".
 - **Testing**: galaxia_app.testing's FakeGalaxia (an app's `setup(galaxia)` given an in-memory platform's object),
-  the conformance check, and application_layer.testing (a platform on a test home -- the server a process of its own,
+  the conformance check, and galaxia.testing (a platform on a test home -- the server a process of its own,
   reached over HTTP alone and, for what no route gives, its control routes `/_test/...`, answered only when the harness
   starts it with `--test-control`: a black box any server passes or fails alike -- `Panel`, `Platform.panel_tool`,
   and the Playwright helpers, `holdCalls` among them).

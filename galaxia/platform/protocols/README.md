@@ -2,19 +2,19 @@
 
 The contract between Galaxia and its apps, and nothing that runs an app: what an app may ask of Galaxia and what Galaxia
 asks of it, how the two talk, what an app's manifest says, what each capability allows. It is written as **data** that
-any language reads -- `galaxia_interface/data/` -- with **test vectors** any implementation must pass --
-`galaxia_interface/vectors/` -- and, in Python, the codecs and checks Galaxia's server (`application_layer/server/`) and
-the library apps are written with (`galaxia_app`, `galaxia/sdk/`) share. A server written in another language
-(DESIGN.md, "The end", step 15) reads the same data, implements the rules below, and passes the same vectors.
+any language reads -- this folder, galaxia/platform/protocols/ -- with **test vectors** any implementation must pass --
+`vectors/` -- and, in Python, the codecs and checks of `galaxia_interface` (galaxia/sdk/galaxia_interface/), which the
+library apps are written with (`galaxia_app`, beside it) is built on. The platform, in TypeScript (galaxia/platform/src,
+on @galaxia/protocol, frontend/packages/protocol), reads the same data, implements the rules below, and passes the
+same vectors.
 
 ```
-galaxia_interface/
-  data/
-    definition.json           every call and handler of both tiers, the protocol's version, the error kinds
-    definition.schema.json    definition.json's format
-    capabilities.json         what an app may ask in [capabilities], in the words the user is shown, and its tier
-    manifest.schema.json      app.toml's format as JSON Schema
-    contributions.json        (1.4) Galaxia's contribution points: what a command picked at each is given, and the
+galaxia/platform/protocols/       the contract as data
+  definition.json             every call and handler of both tiers, the protocol's version, the error kinds
+  definition.schema.json      definition.json's format
+  capabilities.json           what an app may ask in [capabilities], in the words the user is shown, and its tier
+  manifest.schema.json        app.toml's format as JSON Schema
+  contributions.json          (1.4) Galaxia's contribution points: what a command picked at each is given, and the
                               facts a menu's `when` there may test
   vectors/
     capabilities.json         a manifest, a call and its context -> allowed, or refused by which kind of error
@@ -22,6 +22,8 @@ galaxia_interface/
     manifest.json             an app.toml -> what it says (its defaults applied), or refused at which key
     wire.json                 messages and frames as they go on the wire and back; links; versions
     schedules.json            a [[schedules]] table and a time -> when it was last due, when next
+galaxia/sdk/galaxia_interface/    its Python
+  __init__.py                 PROTOCOLS: this folder in a checkout, its own copy (data/) where installed; read_data
   definition.py               the definition, loaded (CALLS, HANDLERS, SYSTEM, PROTOCOL, ERRORS, schema())
   protocol.py  frames.py  errors.py  links.py  schedules.py  events.py
   manifest.py                 app.toml read and checked: the schema's checks and the rules below
@@ -30,13 +32,14 @@ galaxia_interface/
   schema.py                   `python -m galaxia_interface.schema`: the public contract as JSON Schema
 ```
 
-Standard library only. Installed on its own (`pip install application_layer/interface`), or with Galaxia (a wheel
-carries it as `galaxia_interface`, its data with it). Its tests: `tests/test_interface.py` (the vectors, the schemas),
+Standard library only. Installed with the SDK on its own (`pip install galaxia/sdk`, from a checkout: its build copies
+this folder into the wheel's `galaxia_interface/data/`), or with Galaxia (a wheel carries it as `galaxia_interface`,
+its copy of the data with it). Its tests: `tests/test_interface.py` (the vectors, the schemas),
 `tests/test_galaxia_definition.py`, `tests/test_galaxia_versions.py`, and the codecs' own.
 
 ## The definition
 
-`data/definition.json`, its format `data/definition.schema.json`:
+`definition.json`, its format `definition.schema.json`:
 
 | Key | What |
 |---|---|
@@ -218,7 +221,7 @@ have (`{type, id: "file_touched:<call>:<how>:<path>", payload: {call, path, how,
 
 ## The manifest
 
-`app.toml`, its format `data/manifest.schema.json`: its tables and keys, their types, enums and defaults; a key not
+`app.toml`, its format `manifest.schema.json`: its tables and keys, their types, enums and defaults; a key not
 there is refused, not read past. An implementation reads it as the schema says, applies its defaults, and refuses it
 saying where (`<file>: <key>: <why>`, the key as `tools[0].name`), by the schema's checks and these rules besides, which
 no schema says:
@@ -288,7 +291,7 @@ A contribution only adds: it never changes, hides or restyles another's; no app 
 apps define no contribution points of their own. Each is shown to the user before the app is installed (the manifest's
 `added()`, in their words).
 
-**The points** are Galaxia's, fixed (`data/contributions.json`): each with who draws it, what a command picked there is
+**The points** are Galaxia's, fixed (`contributions.json`): each with who draws it, what a command picked there is
 given -- `{point, ...}`, of that point's shape, nothing else -- and the facts a `when` there may test.
 
 | Point | Drawn by | Target | Facts |
@@ -353,7 +356,7 @@ press is followed so.
 
 ## Capabilities
 
-What an app may ask beyond its own events, tools and panel (`data/capabilities.json`: each in the words the user is shown
+What an app may ask beyond its own events, tools and panel (`capabilities.json`: each in the words the user is shown
 before granting it). Every call of the `galaxia` object is checked by one function, whichever way it came -- a backend's
 over its connection, a panel's over its WebSocket or the page -- with what the caller knows: the app's manifest, whether
 it is first party, the side the call came from, and the agents attached to the instance it is bound to. In order:

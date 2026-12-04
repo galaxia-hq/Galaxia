@@ -23,6 +23,10 @@ python -m venv .venv
 That installs `galaxia_app` (what the app is written with, and `galaxia_interface`, the contract it is built on) and
 `galaxia.testing` (this harness).
 
+Its old name, `application_layer.testing` (before Galaxia's step 15.12b moved it to `galaxia/testing/`), works for a
+release more, as a forwarder: the same names and modules (`from application_layer.testing.panel import Panel`), and
+its commands (`python -m application_layer.testing.serve ...`). It goes in step 15.13: use `galaxia.testing`.
+
 ## 2. Python tests
 
 Three levels, from the fastest:

@@ -9,8 +9,8 @@ It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 - **The agent layer** (`agent_layer/`) runs agents, keeps what each one is doing, coordinates them, and reads ag's
   event log. Everything else reaches it through one interface, AgentAPI
   (`galaxia/agents/protocols/agent_api.json`, and the agent service's client).
-- **The application layer** (`application_layer/`, `frontend/`) is the platform, its apps' host and the tools agents
-  call. Galaxia comes with no app but its own, first party (apps/: parts of its screen, such as the Launcher, a new
+- **The application layer** (`galaxia/platform/`, `galaxia/sdk/`, `galaxia/testing/`, `frontend/`) is the platform,
+  its apps' host and the tools agents call. Galaxia comes with no app but its own, first party (apps/: parts of its screen, such as the Launcher, a new
   tab's page): its apps -- Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack
   -- are repositories of their own (github.com/szeighami/galaxia-<app>), installed from git by a new home's first run;
   the file editor Files and the LaTeX editor build on is a library of its own too (github.com/szeighami/galaxia-fileedit).
@@ -30,13 +30,17 @@ galaxia/agents/execution/harnesses/  a folder and a class per harness: its facts
                      adaptor and hook, its launch -- the one launch path (launching.py) -- and the stub for tests
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; AgentAPI is the one
                      way in
-application_layer/   the application layer (the platform itself is galaxia/platform/, in TypeScript):
-  installer/           Galaxia's index of apps (index.toml), which the platform installs from
-  interface/           galaxia_interface: the contract between Galaxia and its apps, as data (the definition, the
-                       manifest's JSON Schema, the capabilities) and its test vectors; the wire's codecs, the checks
-                       (interface/README.md: its specification)
-  sdk/                 galaxia_app: the library a Python app is written with (sdk/README.md: writing an app)
-  testing/             what an app's own repository tests itself with
+galaxia/platform/     the platform, in TypeScript (src/), and beside it its build's outputs (dist/, static/: the page,
+                     panel_kit/), Galaxia's index of apps (index.toml), which the platform installs from, and:
+  protocols/           the contract between Galaxia and its apps, as data (the definition, the manifest's JSON Schema,
+                       the capabilities, the contribution points) and its test vectors (protocols/README.md: its
+                       specification)
+galaxia/sdk/          the Python SDK, installable alone (`pip install galaxia/sdk`): galaxia_app, the library a Python
+                     app is written with (sdk/README.md: writing an app), and galaxia_interface, the contract's Python
+                     (the wire's codecs, the checks)
+galaxia/testing/      what an app's own repository tests itself with (`galaxia.testing`)
+application_layer/   the old names, forwarders for a release (to step 15.13): application_layer.testing ->
+                     galaxia.testing
 apps/                Galaxia's first party apps, shipped with it (apps/README.md): none yet
 home_kit/            the agent layer's kit for the home: where Galaxia's home is, ag's in it, the agent layer's database
 frontend/            the front end: one pnpm workspace, at the root (pnpm-workspace.yaml; its imports between packages
