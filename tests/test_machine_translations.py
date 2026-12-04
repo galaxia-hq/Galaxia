@@ -535,6 +535,81 @@ class ExecServerTest(Supervised):
         self.assertEqual((await self.ask("process/write", processId="nope", chunk="", writeId="w"))["result"],
                          {"status": "unknownProcess"})
 
+    async def codex_s_requests(self):
+        """The fs requests Codex 0.169.1 sent at the start of a short session that read and wrote a file, as its own
+        exec-server saw them (step 23.0's trace), in this folder: its walk up the tree for `.git` four times, its
+        skills and AGENTS.md, b.txt before and after its write -> each answer, as Codex gets it, in order."""
+        ups, folder = [], self.folder
+        while os.path.dirname(folder) != folder:
+            folder = os.path.dirname(folder)
+            ups.append(folder)
+        walk = lambda: [("fs/getMetadata", {"path": self.uri(".git")})] + [
+            ("fs/getMetadata", {"path": "file://" + os.path.join(up, ".git")}) for up in ups]
+        skills = ("fs/getMetadata", {"path": self.uri(".agents", "skills")})
+        b = ("fs/getMetadata", {"path": self.uri("b.txt")})
+        write = ("fs/writeFile", {"path": self.uri("b.txt"), "dataBase64": base64.b64encode(b"one\n").decode()})
+        asked = [*walk(), skills, ("fs/getMetadata", {"path": self.uri("AGENTS.override.md")}),
+                 ("fs/getMetadata", {"path": self.uri("AGENTS.md")}), *walk(), skills, *walk(), skills, *walk(), b,
+                 write, b]
+        out = []
+        for method, params in asked:
+            got = await self.ask(method, **params, sandbox=None)
+            out.append(got.get("result", {"error": got.get("error", {}).get("code")}))
+        return out
+
+    async def test_codex_s_walk_up_the_tree_is_asked_of_the_executor_once(self):
+        """Codex looks up every folder above for `.git` around each command: each one an app call, recorded. Asked of
+        the executor in one `stat` of every folder above, and answered from that for the rest of the walk, Codex gets
+        the same answers."""
+        os.makedirs(self.path(".git"))
+        with mock.patch.object(codex_machine, "BURST", -1.0), mock.patch.object(codex_machine, "MOST_UP", 0):
+            before_answers = await self.codex_s_requests()            # each asked alone: as before
+        before = self.asked.count("stat")
+        os.remove(self.path("b.txt"))
+        await self.ws.close()
+        self.ws = await self.client.ws_connect(f"/x/{AGENT}/exec")   # a connection of its own: nothing known
+        self.asked.clear()
+        after_answers = await self.codex_s_requests()
+        after = self.asked.count("stat")
+        self.assertEqual([{k: v for k, v in a.items() if k not in ("createdAtMs", "modifiedAtMs")}
+                          for a in after_answers],
+                         [{k: v for k, v in a.items() if k not in ("createdAtMs", "modifiedAtMs")}
+                          for a in before_answers])
+        self.assertEqual(before, len(before_answers))     # a stat a request but the write, and the folder learned
+        self.assertLessEqual(after, 8)
+        print(f"\nCodex 0.169.1's start-up fs requests: stat calls {before} -> {after}", file=sys.stderr)
+
+    async def test_what_it_knows_is_forgotten_as_it_writes_or_runs_a_command_and_after_a_moment(self):
+        missing = (await self.ask("fs/getMetadata", path=self.uri("n.txt"), sandbox=None))["error"]["code"]
+        with open(self.path("n.txt"), "w") as fh:                         # made behind its back: known missing
+            fh.write("x")
+        self.assertEqual((missing, (await self.ask("fs/getMetadata", path=self.uri("n.txt"), sandbox=None))
+                          .get("error", {}).get("code")), (-32004, -32004))
+        await self.ask("process/start", processId="p1", argv=["true"], cwd=self.uri(), env={}, tty=False,
+                       pipeStdin=False, arg0=None)                        # a command: forgotten
+        self.assertTrue((await self.ask("fs/getMetadata", path=self.uri("n.txt"), sandbox=None))["result"]["isFile"])
+        os.remove(self.path("n.txt"))
+        with mock.patch.object(codex_machine, "BURST", 0.0):              # a moment later: asked again
+            await asyncio.sleep(0.01)
+            self.assertEqual((await self.ask("fs/getMetadata", path=self.uri("n.txt"), sandbox=None))["error"]["code"],
+                             -32004)
+
+    async def test_an_executor_of_before_paths_is_asked_one_path(self):
+        old = self.server.executor
+
+        class Before:
+            async def call(self, tool, args):
+                if tool == "stat" and "paths" in args:
+                    raise ExecutorError("path: a path, please")
+                return await old.call(tool, args)
+        self.server.executor = Before()
+        await self.ws.close()
+        self.ws = await self.client.ws_connect(f"/x/{AGENT}/exec")
+        meta = (await self.ask("fs/getMetadata", path=self.uri(), sandbox=None))["result"]
+        self.assertTrue(meta["isDirectory"])
+        self.assertEqual((await self.ask("fs/getMetadata", path=self.uri(".git"), sandbox=None))["error"]["code"],
+                         -32004)
+
     async def test_files_through_the_executor(self):
         data = base64.b64encode(b"one\n").decode()
         self.assertEqual((await self.ask("fs/writeFile", path=self.uri("b.txt"), dataBase64=data, sandbox=None))

@@ -177,6 +177,22 @@ class FilesTest(Case):
         with self.assertRaises(Invalid):
             self.call("read", {"path": self.folder})
 
+    def test_stat_of_many_paths_at_once(self):
+        """`paths`: each answered in their order, as one `stat` of it would be; one outside its folders said refused
+        in its place, the rest answered all the same."""
+        self.call("write", {"path": "f.txt", "content": "f"})
+        got = self.call("stat", {"paths": ["f.txt", "nothing", "/no-such-root/.git"]})["stats"]
+        self.assertEqual(got[0], self.call("stat", {"path": "f.txt"}))
+        self.assertEqual(got[1], {"path": os.path.join(self.folder, "nothing"), "exists": False})
+        self.assertEqual(got[2]["path"], "/no-such-root/.git")
+        self.assertIn("outside the folders this executor may use", got[2]["refused"])
+        with self.assertRaises(Invalid):
+            self.call("stat", {"paths": ["a"] * 65})                     # 64 at most
+        with self.assertRaises(Invalid):
+            self.call("stat", {"paths": "f.txt"})
+        with self.assertRaises(Invalid):
+            self.call("stat", {})                                        # a path, or paths
+
     def test_list_stat_mkdir_move_remove(self):
         self.assertEqual(self.call("mkdir", {"path": "sub/inner"}), {"path": os.path.join(self.folder, "sub", "inner"),
                                                                      "created": True})    # relative: from its folder

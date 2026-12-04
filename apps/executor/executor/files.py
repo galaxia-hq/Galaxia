@@ -254,8 +254,32 @@ def listing(here, args: dict, caller) -> dict:
     return {"path": p.path, "entries": entries}
 
 
+#: The most paths one `stat` answers (`paths`).
+MOST_STATS = 64
+
+
 def stat(here, args: dict, caller) -> dict:
-    p = places.place(here, args.get("path"))
+    """What is at `path` -- or at each of `paths`, in one answer ({stats: [...]}, in their order; a path refused, as
+    outside this executor's folders, {path, refused: why}): a caller that asks of many at once, as Codex's search of
+    each folder above for its `.git`, asks once."""
+    paths = args.get("paths")
+    if paths is None:
+        return _stat(here, args.get("path"))
+    if not isinstance(paths, list) or not all(isinstance(x, str) for x in paths):
+        raise Invalid("paths: a list of paths")
+    if len(paths) > MOST_STATS:
+        raise Invalid(f"paths: {MOST_STATS} at most")
+    out = []
+    for given in paths:
+        try:
+            out.append(_stat(here, given))
+        except Refused as exc:
+            out.append({"path": given, "refused": str(exc)})
+    return {"stats": out}
+
+
+def _stat(here, path: object) -> dict:
+    p = places.place(here, path)
     try:
         st = os.lstat(p.path)
     except FileNotFoundError:

@@ -1500,15 +1500,19 @@
         },
         {
          "name": "stat",
-         "description": "What is at a path: {path, exists, type, size, mtime, mode, target?}.",
+         "description": "What is at a path: {path, exists, type, size, mtime, mode, target?}. Or at each of `paths`, at once: {stats: [each, in their order; one refused {path, refused}]}.",
          "input_schema": {
           "type": "object",
-          "required": [
-           "path"
-          ],
           "properties": {
            "path": {
             "type": "string"
+           },
+           "paths": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "instead of path: many paths, 64 at most"
            },
            "at": {
             "type": "string",
@@ -3298,15 +3302,19 @@
         },
         {
          "name": "stat",
-         "description": "What is at a path: {path, exists, type, size, mtime, mode, target?}.",
+         "description": "What is at a path: {path, exists, type, size, mtime, mode, target?}. Or at each of `paths`, at once: {stats: [each, in their order; one refused {path, refused}]}.",
          "input_schema": {
           "type": "object",
-          "required": [
-           "path"
-          ],
           "properties": {
            "path": {
             "type": "string"
+           },
+           "paths": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            },
+            "description": "instead of path: many paths, 64 at most"
            },
            "at": {
             "type": "string",

@@ -87,8 +87,8 @@ input_schema = { type = "object", properties = { path = { type = "string" }, at 
 
 [[tools]]
 name = "stat"
-description = "What is at a path: {path, exists, type, size, mtime, mode, target?}."
-input_schema = { type = "object", required = ["path"], properties = { path = { type = "string" }, at = { type = "string", description = "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)" }, call = { type = "string" } } }
+description = "What is at a path: {path, exists, type, size, mtime, mode, target?}. Or at each of `paths`, at once: {stats: [each, in their order; one refused {path, refused}]}."
+input_schema = { type = "object", properties = { path = { type = "string" }, paths = { type = "array", items = { type = "string" }, description = "instead of path: many paths, 64 at most" }, at = { type = "string", description = "the folder its caller learned this executor's to be: refused where this one's is another (another executor serves the caller now)" }, call = { type = "string" } } }
 
 [[tools]]
 name = "remove"

@@ -25,7 +25,8 @@ no "jsonrpc" member) and makes each call the executor's:
     process/terminate, process/signal   `stop` (its process group; an interrupt is a stop)
     fs/readFile, fs/writeFile      `read` / `write` (base64 both ways)
     fs/getMetadata                 `stat` ({isDirectory, isFile, isSymlink, size, createdAtMs, modifiedAtMs}: created as
-                                   modified, the executor knows no other)
+                                   modified, the executor knows no other) -- of the same name in each folder above too,
+                                   in one call, and answered from that for a moment (Known)
     fs/createDirectory, fs/readDirectory, fs/remove   `mkdir`, `list`, `remove` (`force`: nothing there is no error)
     fs/copy                        `read` + `write` for a file, `run` of cp -R for a folder
     fs/canonicalize                `run` of realpath
@@ -43,6 +44,12 @@ sent to another machine or folder since, the executor serving it is another: a p
 outside it says so; the folder is learned again and the request answered there (executor.py's Moved) -- a path in the
 former executor's folder, which Codex was told as its environment's, the same path in the new one's.
 
+Codex looks up the tree, folder by folder to /, for `.git` (and for `.agents/skills`, AGENTS.md) around each command
+it runs: some 20-40 fs/getMetadata a time, each an app call through the platform, and each recorded. So a metadata
+request asks the executor of the same name in every folder above at once (`stat`'s `paths`), and the rest of that walk
+is answered from what it said (Known): for BURST seconds, and until this connection writes, removes, copies or starts a
+command, or another executor serves it. An executor of before `paths` answers one path, as asked.
+
 An error is the protocol's: -32004 for nothing there -- the executor's "no such file", or a path outside its folders,
 which Codex's look up the tree for `.git` and AGENTS.md meets -- -32600 for another refusal, -32601 for a method not
 served (fs/walk, fs/watchMissing, capability discovery, http/request). Codex's sandbox (`sandbox` of a command or a
@@ -57,6 +64,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote, urlsplit
@@ -161,6 +169,51 @@ def command_of(argv: List[str]) -> str:
     return shlex.join(argv)
 
 
+#: How long what the executor said of a walk's paths answers the rest of it (Known), in seconds.
+BURST = 2.0
+#: The most folders above one asked of at once (the executor's `stat` answers 64 at most).
+MOST_UP = 48
+
+
+class Known:
+    """What the executor said lately of paths (its `stat`'s), each with when: what a metadata request is answered from,
+    for BURST seconds -- a walk up the tree asked of in one call -- until forgotten (a write, a command, another
+    executor)."""
+
+    def __init__(self) -> None:
+        self.said: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+
+    def get(self, path: str) -> Optional[Dict[str, Any]]:
+        got = self.said.get(path)
+        if got is None or time.monotonic() - got[0] > BURST:
+            return None
+        return got[1]
+
+    def put(self, paths: List[str], stats: List[Any]) -> None:
+        now = time.monotonic()
+        for path, st in zip(paths, stats):
+            if isinstance(st, dict):
+                self.said[path] = (now, st)
+
+    def forget(self) -> None:
+        self.said.clear()
+
+
+def walk_of(path: str) -> List[str]:
+    """`path`, then the same name in each folder above it, to / (MOST_UP at most): Codex's walk up the tree."""
+    name, folder = os.path.basename(path), os.path.dirname(path)
+    out = [path]
+    if not name:
+        return out
+    while len(out) < MOST_UP + 1:
+        up = os.path.dirname(folder)
+        if up == folder:
+            break
+        folder = up
+        out.append(os.path.join(folder, name))
+    return out
+
+
 class Process:
     """A command of the connection's: Codex's id, the executor's, its chunks so far ([(seq, stream, bytes)]), its
     end."""
@@ -217,6 +270,8 @@ class Connection:
         self.handles: Dict[str, str] = {}
         self._send = asyncio.Lock()
         self.where: Optional[Where] = None          # the executor's folder, learned at its first request
+        self.known = Known()                         # what its `stat` said lately (metadata)
+        self.batches = True                          # its executor answers `stat`'s `paths` (one before it does not)
 
     def path(self, uri: Any) -> str:
         """A path Codex gives (a file: URI) as the executor's: one in Codex's own folder, the same in the executor's."""
@@ -260,6 +315,7 @@ class Connection:
                 result = await self.answer(method, params)
             except Moved as moved:                   # another executor serves it now: the request answered there
                 self.where = moved.where
+                self.known.forget()
                 result = await self.answer(method, params)
         except Failed as exc:
             await self.send({"id": mid, "error": {"code": exc.code, "message": str(exc)}})
@@ -310,6 +366,7 @@ class Connection:
 
     async def process(self, method: str, p: Dict[str, Any]) -> Any:
         if method == "process/start":
+            self.known.forget()                      # (what a command changes)
             return await self.start(p)
         proc = self._process(p)
         if method == "process/read":
@@ -418,9 +475,34 @@ class Connection:
                 "fs/readFile", "fs/getMetadata", "fs/readDirectory", "fs/remove", "fs/open", "fs/canonicalize",
                 "fs/copy")) from None
 
+    async def metadata(self, path: str) -> Dict[str, Any]:
+        """The executor's `stat` of `path`: from what it said lately (Known), else asked of it and of the same name in
+        each folder above at once (walk_of) -- ExecutorError as its refusal of `path` alone."""
+        st = self.known.get(path)
+        if st is None and self.batches:
+            asked = walk_of(path)
+            try:
+                got = await self.call("stat", paths=asked)
+            except ExecutorError as exc:             # an executor of before `paths` asks for a path
+                if "a path, please" in str(exc):
+                    self.batches = False
+                got = None
+            if isinstance(got, dict) and isinstance(got.get("stats"), list):
+                self.known.put(asked, got["stats"])
+                st = got["stats"][0] if got["stats"] and isinstance(got["stats"][0], dict) else None
+        if isinstance(st, dict) and st.get("refused") and self.where is not None and self.where.holds(path):
+            st = None                                # its own folder's refused: asked alone, as a move would say (call)
+        if st is None:
+            st = await self.call("stat", path=path)
+        if isinstance(st, dict) and st.get("refused"):
+            raise ExecutorError(str(st["refused"]))
+        return st
+
     async def _fs(self, method: str, p: Dict[str, Any]) -> Any:
+        if method in ("fs/writeFile", "fs/createDirectory", "fs/remove", "fs/copy"):
+            self.known.forget()
         if method == "fs/getMetadata":
-            st = await self.call("stat", path=self.path(p.get("path")))
+            st = await self.metadata(self.path(p.get("path")))
             if not st.get("exists"):
                 raise Failed(NOT_FOUND, "No such file or directory (os error 2)")
             kind = st.get("points_to") if st.get("type") == "link" and p.get("followSymlinks") is not False \
@@ -471,7 +553,7 @@ class Connection:
             handle, path = str(p.get("handleId") or ""), self.path(p.get("path"))
             if (p.get("mode") or "read") != "read":
                 raise Failed(INVALID, "writing handles are not offered (fileWriteStreaming)")
-            st = await self.call("stat", path=path)
+            st = await self.metadata(path)
             if not st.get("exists"):
                 raise Failed(NOT_FOUND, "No such file or directory (os error 2)")
             self.handles[handle] = path
