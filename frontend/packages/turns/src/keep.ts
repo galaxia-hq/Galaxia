@@ -51,12 +51,25 @@ export const FOLDER = "chats";
  * comes as the same change woke both streams, within a coalesce or two, unless that stream is stuck. */
 export const AHEAD_MS = 1500;
 export const IDLE_MS = 120_000;
+/** How soon a stream of a view still open that ended -- the platform attached the backend again (its web service
+ * started again: each stream it had ended, "gone"), or ended it -- is followed again (ms): the first wait, twice that
+ * each time it ends again before an item came, at most the second. @galaxia/app's RESUBSCRIBE, as its events.on. */
+export const FOLLOW_AGAIN = [500, 15_000] as const;
+/** What a stream ended with that following it again will not mend: given up on (@galaxia/app's Follower's). */
+const FOLLOWED_IN_VAIN = new Set(["refused", "invalid"]);
 export const SAVE_MS = 1000;
 export const KEPT = 32;
 export const ON_DISK = 64;
 /** How many of the views kept on disk, the latest written first, are read back and followed as the backend starts
  * (`warm`): the panes a restart shows again find theirs read. */
 export const WARM = 8;
+
+/** Its events' stream let go of by the view, then ended: not followed again as it ends (`#again`). */
+function letGo(e: Entry): void {
+  const events = e.events;
+  e.events = null;
+  events?.close();
+}
 
 export interface ChatsOptions {
   /** Seconds since the epoch, now. */
@@ -76,6 +89,10 @@ class Entry {
    * says began, before its message is read) -- or AHEAD_MS have gone by. */
   ahead: AgentNow | null = null;
   aheadTimer: ReturnType<typeof setTimeout> | null = null;
+  /** How long its events' and its status's streams wait before they are followed again, once ended (FOLLOW_AGAIN). */
+  waits = { events: FOLLOW_AGAIN[0] as number, now: FOLLOW_AGAIN[0] as number };
+  /** The timers of a stream to be followed again: cleared as it is closed. */
+  readonly again = new Set<ReturnType<typeof setTimeout>>();
   /** The first of agents.now's items come (or the stream ended). */
   nowSeen: Promise<void>;
   sawNow!: () => void;
@@ -187,13 +204,7 @@ export class Chats {
   /** The agent's kept view read in and followed (once). */
   #open(e: Entry): Promise<void> {
     return (e.opened ||= (async () => {
-      e.nowStream = this.#agents.now(e.agent, { group: e.group }, (item) => {
-        const got = (item as { now?: AgentNow | null }).now ?? null;
-        const taken = e.tookNow(got);
-        e.sawNow();
-        if (taken) e.changed();
-      });
-      void e.nowStream!.done.then(() => e.sawNow());
+      this.#followNow(e);
       const source = this.source(e.agent, e.group);
       await e.locked(async () => {
         if (!e.view) e.view = await this.#load(e);
@@ -208,9 +219,31 @@ export class Chats {
     }));
   }
 
-  /** The agent's pages as they are stored, from the kept cursor, taken in in turn. */
+  /** The agent's own now (agents.now) followed: each item the view's now (`tookNow`) -- and, its stream ended while the
+   * view is open (`#again`), followed again: its first item the status as it is then. */
+  #followNow(e: Entry): void {
+    const stream = (e.nowStream = this.#agents.now(e.agent, { group: e.group }, (item) => {
+      e.waits.now = FOLLOW_AGAIN[0];
+      const got = (item as { now?: AgentNow | null }).now ?? null;
+      const taken = e.tookNow(got);
+      e.sawNow();
+      if (taken) e.changed();
+    }));
+    void stream.done.then((why) => {
+      e.sawNow();
+      this.#again(
+        e,
+        "now",
+        why,
+        () => e.nowStream === stream,
+        () => this.#followNow(e),
+      );
+    });
+  }
+
   /** The agent's pages as they are stored, from the kept cursor, taken in in turn -- one not taken in (a body not
-   * read), followed again from the cursor kept (what was taken in of it is taken in once). */
+   * read), followed again from the cursor kept (what was taken in of it is taken in once); its stream ended while the
+   * view is open (`#again`: the platform attached the backend again, say), followed again from that cursor. */
   #follow(e: Entry, source: Source): void {
     const v = e.view!;
     const events = (e.events = this.#agents.watchEvents(
@@ -219,17 +252,18 @@ export class Chats {
       (item) => {
         const page = (item as { page?: Page }).page;
         if (!page) return;
+        e.waits.events = FOLLOW_AGAIN[0];
         void e.locked(async () => {
           if (e.events !== events) return; // (a stream let go of: its pages are another's to read)
           try {
             if (page.remade) {
-              events.close();
+              letGo(e);
               await v.first(source); // (its database made again: read from its start, and followed from there)
               this.#follow(e, source);
             } else await v.follow(page, source);
             e.caughtUp();
           } catch {
-            events.close();
+            letGo(e);
             if (e.opened) this.#follow(e, source);
           }
           this.#saveSoon(e);
@@ -237,6 +271,30 @@ export class Chats {
         });
       },
     ));
+    void events.done.then((why) =>
+      this.#again(
+        e,
+        "events",
+        why,
+        () => e.events === events,
+        () => void e.locked(async () => (e.events === events && e.opened ? this.#follow(e, source) : undefined)),
+      ),
+    );
+  }
+
+  /** A stream of the view of `e` ended (`why`: its failure, or null), its `which` (`waits`): followed again (`follow`)
+   * once its wait has gone by -- while the view is open and it is still the view's (`current`), and unless it ended so
+   * that following it again would not mend it (FOLLOWED_IN_VAIN); the wait then twice as long, until an item comes. */
+  #again(e: Entry, which: "events" | "now", why: unknown, current: () => boolean, follow: () => void): void {
+    if (!e.opened || !current() || FOLLOWED_IN_VAIN.has(String((why as { kind?: unknown } | null)?.kind))) return;
+    const wait = e.waits[which];
+    e.waits[which] = Math.min(wait * 2, FOLLOW_AGAIN[1]);
+    const t = setTimeout(() => {
+      e.again.delete(t);
+      if (e.opened && current()) follow();
+    }, wait);
+    t.unref?.();
+    e.again.add(t);
   }
 
   async #load(e: Entry): Promise<AgentView> {
@@ -453,9 +511,12 @@ export class Chats {
   }
 
   #close(e: Entry): void {
-    e.events?.close();
-    e.nowStream?.close();
-    e.events = e.nowStream = null;
+    for (const t of e.again) clearTimeout(t);
+    e.again.clear();
+    const [events, now] = [e.events, e.nowStream];
+    e.events = e.nowStream = null; // (let go of first: none followed again as it ends)
+    events?.close();
+    now?.close();
     e.takeAhead();
     e.opened = null;
     e.nowSeen = new Promise((ok) => (e.sawNow = ok));

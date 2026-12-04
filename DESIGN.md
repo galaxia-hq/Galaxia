@@ -9634,7 +9634,10 @@ it needs on a machine), the capabilities.
 platform attaching a stream again sends `{"hello": {..., "reattach": true}}`; the app's library fails what it was
 waiting for ("gone"), ends its streams, keeps its registrations and state, and says hello again. A backend whose
 library predates 1.6 is restarted instead. Both libraries: `galaxia_app` (Python) and `@galaxia/app`
-(`frontend/packages/app`).
+(`frontend/packages/app`). What the app streams from the platform is its own to open again: `events.on` does (its
+Follower, from its last row); a stream an app holds itself must, or it freezes at the reattach -- `@galaxia/turns`'
+Chats (Chat's and the Monitor's backends) follow an open view's events and status again once their streams end
+(`keep.ts`'s FOLLOW_AGAIN), after the first live reattach (a web service started again) left both frozen.
 
 ##### 7. Apps on another machine
 

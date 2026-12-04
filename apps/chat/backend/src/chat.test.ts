@@ -242,6 +242,40 @@ describe("Chat's backend's views of agents", () => {
     await items.return?.(undefined);
   });
 
+  it("follows an agent's events and status again once the platform attached it again (a reattach)", async () => {
+    // the platform's web service started again, the backend kept and attached again: each stream it had ended
+    // ("gone") -- the view's events and status followed again from its cursor, not frozen where they were
+    const fake = await start();
+    const opened = (call: string) => fake.platform.calls.filter((c) => c.call === call).length;
+    const until = async (ok: () => boolean) => {
+      for (const end = Date.now() + 5000; !ok();) {
+        assert.ok(Date.now() < end, "timed out");
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    };
+    type View = { turns_count: number; current: { state: string; turn: number } };
+    const watch = async () => {
+      const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });
+      const items = (s.items as AsyncIterable<unknown>)[Symbol.asyncIterator]();
+      return async () => ((await items.next()).value as [{ view: View }])[0].view;
+    };
+    let next = await watch();
+    assert.deepEqual([(await next()).turns_count], [2]);
+    const before = [opened("agents.watch_events"), opened("agents.now")];
+    await fake.platform.reattach();
+    await until(() => opened("agents.watch_events") > before[0] && opened("agents.now") > before[1]);
+    // after it: a message stored and its turn at work -- both reach the view
+    const running = { now: { ...NOW, status: "running", code: "running", turn_over: false } };
+    log.user("After the restart?");
+    fake.platform.answers["agents.now"] = () => running;
+    fake.platform.shell.push("agents.watch_events", { page: log.page({ after: 7, skip: ["file_touched"] }) });
+    fake.platform.shell.push("agents.now", running);
+    next = await watch(); // (the panel's stream was of the attachment before: asked again, as the new platform does)
+    let got = await next();
+    while (got.turns_count < 3 || got.current.state !== "working") got = await next();
+    assert.deepEqual([got.turns_count, got.current.state, got.current.turn], [3, "working", 2]);
+  });
+
   it("knows a stored message by the send it came of, where its words and times cannot tell", async () => {
     // Esc took "List the files." back and it was sent again: the harness stored it again, the same row (4) with the
     // time it was first stored -- long before the send. The call that stored it said which send it came of.
