@@ -16,6 +16,7 @@ from galaxia.agents.protocols.agent_api import Contributions, Hook, ToolServer  
 from galaxia.agents.service import handlers as agent_side  # noqa: E402
 from galaxia.agents.model.ports import EDIT, NO_CONTRIBUTIONS  # noqa: E402
 from galaxia.agents.execution.runtime import launch, sessions  # noqa: E402
+from galaxia.agents.protocols.declared import AGENT_CALLS  # noqa: E402
 from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from test_platform_sessions import FakeContributions, SessionsBase  # noqa: E402
@@ -35,8 +36,8 @@ class ArgsTest(unittest.TestCase):
         claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
         self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
-                         [*claude.mcp_args("tools", URL), *claude.instruction_args("Use the tools."),
-                          *claude.edit_guard_args(GUARD)])
+                         [*claude.mcp_args("tools", URL), *claude.unasked_args("tools", AGENT_CALLS),
+                          *claude.instruction_args("Use the tools."), *claude.edit_guard_args(GUARD)])
         self.assertEqual(sessions.taken_tools(GIVEN, Agent.from_session(s)), GIVEN.tools)
 
     def test_a_call_of_one_of_its_tools_may_last_as_long_as_the_platform_holds_a_wait(self):
@@ -55,6 +56,32 @@ class ArgsTest(unittest.TestCase):
             most = int(re.search(r"export const WAIT_MOST = (\d+);", fh.read()).group(1))
         self.assertGreaterEqual(MCP_TOOL_SECONDS - most, 60)          # its answer has time to come back
 
+    def test_the_calls_an_agent_makes_are_called_unasked_in_any_permission_mode(self):
+        """Each tool server a harness takes comes with the agent layer's calls an agent makes -- the platform's tools of
+        those names (actors_new, actors_wait, ...) -- let through without a permission prompt: Claude Code's allow
+        rule (`--allowedTools`, in the `=` form, so that it takes none of what follows it), Codex's approval mode."""
+        self.assertIn("actors_new", AGENT_CALLS)
+        self.assertIn("actors_wait", AGENT_CALLS)
+        self.assertIn("actors_close", AGENT_CALLS)
+        self.assertNotIn("sessions", AGENT_CALLS)                     # the platform's alone
+        self.assertNotIn("set_role", AGENT_CALLS)
+        claude, codex = harnesses.get("claude"), harnesses.get("codex")
+        self.assertEqual(claude.unasked_args("ag-apps", ["actors_new", "actors_wait"]),
+                         ["--allowedTools=mcp__ag-apps__actors_new,mcp__ag-apps__actors_wait"])
+        self.assertEqual(codex.unasked_args("ag-apps", ["actors_new", "actors_wait"]),
+                         ["-c", 'mcp_servers.ag-apps.tools.actors_new.approval_mode="approve"',
+                          "-c", 'mcp_servers.ag-apps.tools.actors_wait.approval_mode="approve"'])
+        self.assertEqual(claude.unasked_args("ag-apps", []), [])
+        for name, h in (("claude", claude), ("codex", codex)):
+            with self.subTest(name):
+                got = sessions.contributed_args(GIVEN, Agent.from_session({"session_id": "c1", "gatherer": "g",
+                                                                           "harness": name}))
+                mcp = h.mcp_args("tools", URL)
+                self.assertEqual(got[:len(mcp)], mcp)
+                self.assertEqual(got[len(mcp):len(mcp) + len(h.unasked_args("tools", AGENT_CALLS))],
+                                 h.unasked_args("tools", AGENT_CALLS))
+        self.assertEqual(harnesses.get("antigravity").unasked_args("tools", AGENT_CALLS), [])   # takes no server
+
     def test_one_that_takes_none_is_told_what_to_do_instead(self):
         agy = harnesses.get("antigravity")
         s = {"session_id": "c3", "gatherer": "g", "harness": "antigravity"}
@@ -68,7 +95,8 @@ class ArgsTest(unittest.TestCase):
         claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "role": "coordinator"}
         self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
-                         [*claude.mcp_args("tools", URL), *claude.edit_guard_args(GUARD)])
+                         [*claude.mcp_args("tools", URL), *claude.unasked_args("tools", AGENT_CALLS),
+                          *claude.edit_guard_args(GUARD)])
         app_agent = {**s, "role": json.dumps({"app": "notes", "key": "k"})}  # an app's agent: these are its own
         self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, Agent.from_session(app_agent))))
         lead = Agent.from_session(s)            # a coordinator agent made so while it ran, told nothing of its role
@@ -167,6 +195,7 @@ class LaunchTest(SessionsBase):
         self.until(lambda: os.path.exists(self.log) and self.argvs())
         [argv] = self.argvs()
         self.assertIn("--disallowedTools=Agent", argv)
+        self.assertIn("--allowedTools=" + ",".join(f"mcp__tools__{t}" for t in AGENT_CALLS), argv)
         self.s.stop(sid)
         with open(path, "w") as fh:
             fh.write('[agents]\nchat = "headless"\nsubagents = "harness"\n')

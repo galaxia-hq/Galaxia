@@ -47,6 +47,7 @@ from galaxia.agents.model.plain import as_object
 from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR
 from galaxia.agents.model.ports import Contributions, ToolServer
 from galaxia.agents.model.settings import SUBAGENTS_ACTORS
+from galaxia.agents.protocols import declared
 from galaxia.agents.execution.runtime import edit_guard
 from galaxia.agents.execution.runtime.errors import SessionError
 from galaxia.agents.organization import members as store_groups
@@ -287,7 +288,9 @@ def taken_tools(given: Contributions, s: Agent) -> List[ToolServer]:
 def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None) -> List[str]:
     """What the agent `s` is started with for what the application gives it (`given`), besides
     its harness's own options: each tool server as an MCP server, where its harness takes one (`mcp_args`) -- where it
-    takes none, what the server says to do instead is told; as its own instructions (`instruction_args`), what it is
+    takes none, what the server says to do instead is told -- each with the agent layer's calls an agent makes
+    (declared.py's AGENT_CALLS: the platform's tools of those names, DESIGN.md "Step 26") called unasked
+    (`unasked_args`), whatever its permission mode; as its own instructions (`instruction_args`), what it is
     told of them, unless it has instructions of its own (`own`; None: a role of the agent layer's, a coordinator's); and
     the hook it is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or,
     given a url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no
@@ -304,7 +307,7 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None)
         if served is None:
             told.append(server.instead)
         else:
-            out += served
+            out += [*served, *(h.unasked_args(server.name, declared.AGENT_CALLS) or [])]
     told = [t for t in (*told, given.instructions) if t]
     own = bool(s.role) if own is None else own   # a role of its own (an app's attachment is none): instructions of its own
     if told and not own:

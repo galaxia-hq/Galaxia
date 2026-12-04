@@ -13,6 +13,9 @@ again by them (model/plain.py's `typed`): the agent service its arguments, the p
                             registers (callbacks.py), each `<service>.<name>` on the wire
     AWAY                    {service: {name: rule}}: each call back's rule while no application is connected (the
                             data's `away`)
+    AGENT_CALLS             the calls an agent may make itself (the ops whose `callers` name "agent"), by name: the
+                            platform serves each as a tool of its MCP server by that name (DESIGN.md, "Step 26", 3),
+                            which a launch lets the agent call unasked (runtime/launch.py's `contributed_args`)
 
 Standard library only, but for the generated module and utils/rpc.
 """
@@ -106,6 +109,7 @@ def _call(protocol: type, op: rpc.Op) -> Call:
 
 CALLS: Dict[str, Call] = {name: _call(agent_api.Handlers, op) for name, op in _interface.ops.items()
                           if op.served and name not in SERVICE}
+AGENT_CALLS: Tuple[str, ...] = tuple(name for name, op in _interface.ops.items() if "agent" in (op.callers or ()))
 OWN: Dict[str, Call] = {name: _call(agent_api.Handlers, _interface.ops[name]) for name in SERVICE}
 
 

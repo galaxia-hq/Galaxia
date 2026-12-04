@@ -83,7 +83,7 @@ import subprocess
 import tempfile
 import tomllib
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
 from galaxia.agents.execution.model_calls.relays import HookServers, config_part
 from ..launching import Launch, LaunchError, Run
@@ -500,6 +500,11 @@ class CodexLauncher(LauncherBase):
         to 600 s."""
         return ["-c", f'mcp_servers.{name}.url="{url}"',
                 "-c", f"mcp_servers.{name}.tool_timeout_sec={MCP_TOOL_SECONDS}"]
+
+    def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]:
+        """Each tool's `approval_mode = "approve"` in its config's `mcp_servers.<server>.tools`, set for the run (`-c`):
+        called without asking for approval (its values, 0.169: auto, prompt, writes, approve)."""
+        return [x for t in tools for x in ("-c", f'mcp_servers.{server}.tools.{t}.approval_mode="approve"')]
 
     def own_subagents_off(self) -> List[str]:
         """Its feature `multi_agent` off for the run (`-c`, SUBAGENTS_OFF): its spawn_agent family -- in 0.169 a

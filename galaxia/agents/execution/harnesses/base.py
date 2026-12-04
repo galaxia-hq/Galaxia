@@ -31,7 +31,7 @@ import zlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
 from galaxia.agents.model import event_types
 
@@ -734,6 +734,11 @@ class LauncherBase:
         """Its own options that give it, for one run, the tools of an MCP server (`name`, over HTTP at `url`); None: it
         takes none here."""
         return None
+    def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]:
+        """Its own options that let it call the tools `tools` of the MCP server `server` (given it by `mcp_args`)
+        without asking first, whatever its permission mode -- the platform's own calls, as the agents' tools (DESIGN.md,
+        "Step 26"); [] where it asks of none, or cannot be told."""
+        return []
     def own_subagents_off(self) -> List[str]:
         """Its own options that leave its own subagent tool out of one run, so that its agent starts a subagent as an
         actor, with the platform's tools (DESIGN.md, "Step 26", 4: `[agents] subagents = "actors"`); [] where it has

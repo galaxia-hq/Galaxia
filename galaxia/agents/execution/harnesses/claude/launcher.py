@@ -69,7 +69,7 @@ import os
 import re
 import subprocess
 import threading
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
 from ..base import HOOK_PATH
 from galaxia.agents.execution.model_calls.relays import HookServers, config_part
@@ -575,10 +575,16 @@ class ClaudeLauncher(LauncherBase):
         server = {"type": "http", "url": url, "alwaysLoad": True, "timeout": MCP_TOOL_SECONDS * 1000}
         return ["--mcp-config", json.dumps({"mcpServers": {name: server}})]
 
+    def unasked_args(self, server: str, tools: Sequence[str]) -> List[str]:
+        """`--allowedTools` naming each tool as it calls it (mcp__<server>__<tool>): an allow rule, which settles the
+        call before any mode asks -- its default and acceptEdits modes' prompt, dontAsk's refusal, auto mode's
+        classifier. In the `=` form, so that the option, which takes any number of values, takes none of what follows
+        it."""
+        return [f"--allowedTools={','.join(f'mcp__{server}__{t}' for t in tools)}"] if tools else []
+
     def own_subagents_off(self) -> List[str]:
         """`--disallowedTools` naming its own subagent tool (SUBAGENT_TOOL): left out of the tools its model is given
-        (checked in 2.1.337's requests). In the `=` form, so that the option, which takes any number of values, takes
-        none of what follows it."""
+        (checked in 2.1.337's requests). The `=` form, as `unasked_args`'."""
         return [f"--disallowedTools={SUBAGENT_TOOL}"]
 
     def edit_guard_args(self, command: str) -> List[str]:
