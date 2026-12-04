@@ -3,6 +3,8 @@ edit guard's paths. Moved from its facts.py."""
 
 import json
 import os
+import re
+import subprocess
 from typing import Dict, List, Optional
 from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follower, Harness, Kind, Part, RenameError,
                    SaveError, Shape, ToolCall, ToolResult, TrustError, ask_arg, one_line, other_view, output_of, picked,
@@ -46,6 +48,50 @@ def config_dir(env: Optional[Dict[str, str]] = None) -> str:
     """Its own folder: CLAUDE_CONFIG_DIR, else ~/.claude (of `env`, else this process's environment)."""
     env = os.environ if env is None else env
     return os.path.abspath(os.path.expanduser(env.get("CLAUDE_CONFIG_DIR") or "~/.claude"))
+
+
+def _key(directory: str) -> str:
+    """A directory's key among its projects/ (record.py's `project_key`)."""
+    return re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(directory))
+
+
+def _main_checkout(cwd: str) -> Optional[str]:
+    """The git checkout `cwd` is in, its main one where `cwd` is in a worktree of it; None outside git (or no git)."""
+    try:
+        got = subprocess.run(["git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    common = got.stdout.strip()
+    if got.returncode != 0 or not common or os.path.basename(os.path.normpath(common)) != ".git":
+        return None                                  # (not in git, or a bare repository's: no checkout)
+    return os.path.dirname(os.path.normpath(common))
+
+
+def memory_folders(cwd: str, env: Optional[Dict[str, str]] = None) -> List[str]:
+    """Its automatic memory's folders for a session started in `cwd`, as Claude Code (2.1.337) picks them -- the folder
+    its user settings name (`autoMemoryDirectory`), else <its folder>/projects/<key>/memory, the key its git
+    checkout's (a worktree's main one's), else `cwd`'s -- and the one keyed by `cwd` itself, which it lets its tools
+    write too. Each real, each once."""
+    own = config_dir(env)
+    out: List[str] = []
+    try:
+        with open(os.path.join(own, "settings.json"), encoding="utf-8") as fh:
+            named = json.load(fh).get("autoMemoryDirectory")
+    except (OSError, ValueError, AttributeError):
+        named = None
+    if isinstance(named, str) and named.strip():
+        named = os.path.expanduser(named.strip())
+        if os.path.isabs(named):
+            out.append(named)
+    if cwd:
+        out += [os.path.join(own, "projects", _key(base), "memory") for base in (_main_checkout(cwd) or cwd, cwd)]
+    real: List[str] = []
+    for f in out:
+        f = os.path.realpath(f)
+        if f not in real:
+            real.append(f)
+    return real
 
 
 class ClaudeFiles(FilesBase):

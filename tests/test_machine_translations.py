@@ -11,6 +11,7 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -29,7 +30,7 @@ from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
 from executor import backend, records  # noqa: E402
 from galaxia.agents.execution.harnesses import executor as executors, launching, registry  # noqa: E402
-from galaxia.agents.execution.harnesses.claude import machine as claude_machine  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import files as claude_files, machine as claude_machine  # noqa: E402
 from galaxia.agents.execution.harnesses.claude.transcript import tool_call  # noqa: E402
 from galaxia.agents.execution.harnesses.codex import machine as codex_machine  # noqa: E402
 from galaxia.agents.execution.harnesses.executor import ExecutorError, Machine, result_of  # noqa: E402
@@ -97,9 +98,13 @@ class Supervised(unittest.IsolatedAsyncioTestCase):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-tmp-"))
         self.addCleanup(shutil.rmtree, self.folder, True)
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        # Claude Code's own folder: outside the executor's folders, as ~/.claude is (its memory's, OwnFiles)
+        self.config = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-config-"))
+        self.addCleanup(shutil.rmtree, self.config, True)
         from executor import places
         for patch in (mock.patch.object(places, "TEMPORARY", (self.tmp,)),  # (file_touched: the executor's, 1.6)
-                      mock.patch.object(claude_machine, "TASKS", os.path.join(self.tmp, "tasks"))):
+                      mock.patch.object(claude_machine, "TASKS", os.path.join(self.tmp, "tasks")),
+                      mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.config})):
             patch.start()
             self.addCleanup(patch.stop)
         environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home, "LANG": "C"}
@@ -384,6 +389,59 @@ class StandInsTest(Supervised):
                                                                           "new_string": "y"}})
         self.assertEqual((e.action, e.paths, e.view["title"]), ("edit", ["/a"], "Update"))
         self.assertEqual(tool_call({"id": "t", "name": "mcp__other__Bash", "input": {}}).action, "other")
+
+    async def test_its_own_memory_is_read_and_written_on_the_home_not_by_the_executor(self):
+        memory = os.path.join(self.config, "projects", claude_files._key(self.folder), "memory")
+        note = os.path.join(memory, "a-note.md")
+        self.assertEqual(await self.tool("Write", file_path=note, content="---\nname: a-note\n---\n\nfirst\n"),
+                         (f"File created successfully at: {note}", False))
+        self.assertEqual(content(note), "---\nname: a-note\n---\n\nfirst\n")
+        index = os.path.join(memory, "MEMORY.md")
+        self.assertFalse((await self.tool("Write", file_path=index, content="- [A note](a-note.md) — first\n"))[1])
+        self.assertEqual(await self.tool("Read", file_path=index), ("1\t- [A note](a-note.md) — first\n2\t", False))
+        self.assertEqual(await self.tool("Edit", file_path=note, old_string="first", new_string="second"),
+                         (f"The file {note} has been updated successfully.", False))
+        self.assertEqual(content(note), "---\nname: a-note\n---\n\nsecond\n")
+        with open(note, "a") as fh:                                   # changed since it was read: refused as ever
+            fh.write("more\n")
+        self.assertEqual(await self.tool("Edit", file_path=note, old_string="second", new_string="third"),
+                         (claude_machine.MODIFIED, True))
+        self.assertEqual(await self.tool("Edit", file_path=os.path.join(memory, "unread.md"), old_string="a",
+                                         new_string="b"), (claude_machine.missing(self.folder), True))
+        text, err = await self.tool("Read", file_path=memory)
+        self.assertEqual((text, err), (f"EISDIR: illegal operation on a directory, read '{memory}'", True))
+        self.assertFalse({"read", "write", "replace"} & set(self.asked))  # none of it the executor's
+        # another project's memory is not its own: the executor's, which refuses it
+        other = os.path.join(self.config, "projects", "-somewhere-else", "memory", "x.md")
+        text, err = await self.tool("Write", file_path=other, content="no\n")
+        self.assertTrue(err)
+        self.assertIn("outside the folders this executor may use", text)
+        self.assertFalse(os.path.exists(other))
+        # a link out of its memory folder leads outside it
+        away = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-away-"))
+        self.addCleanup(shutil.rmtree, away, True)
+        os.symlink(away, os.path.join(memory, "away"))
+        text, err = await self.tool("Write", file_path=os.path.join(memory, "away", "x.md"), content="no\n")
+        self.assertTrue(err)
+        self.assertFalse(os.path.exists(os.path.join(away, "x.md")))
+
+    async def test_its_own_memory_stays_on_the_home_where_its_executor_s_folder_is_another(self):
+        # (Claude Code started in a folder of the home -- its own folder inside it, as ~/.claude is in ~ -- and its
+        # executor elsewhere: a path of its memory is not the executor's, though it is in Claude Code's folder)
+        mine = os.path.join(self.tmp, "on-the-home")
+        config = os.path.join(mine, ".claude")
+        os.makedirs(config)
+        _, data, _ = claude_machine.tools_for("2.1.336")
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": config}):
+            s = claude_machine.StandIns(self.local(), Machine(agent=AGENT, url="", prefix="executor_", cwd=mine,
+                                                              harness="claude"), data["tools"])
+            note = os.path.join(config, "projects", claude_files._key(mine), "memory", "n.md")
+            got = await s.call("Write", {"file_path": note, "content": "kept\n"}, "toolu_1")
+            self.assertEqual(got["content"][0]["text"], f"File created successfully at: {note}")
+            got = await s.call("Write", {"file_path": os.path.join(mine, "a.py"), "content": "x\n"}, "toolu_2")
+        self.assertEqual(content(note), "kept\n")
+        self.assertFalse(os.path.exists(os.path.join(self.folder, ".claude")))
+        self.assertEqual(content(self.path("a.py")), "x\n")         # (its other files: the executor's, as ever)
 
 
 class ExecServerTest(Supervised):
@@ -885,6 +943,46 @@ class LaunchTest(unittest.TestCase):
             self.assertIsNone(registry.get(name).machine, name)
         self.assertIsNotNone(registry.get("claude").machine)
         self.assertIsNotNone(registry.get("codex").machine)
+
+
+class MemoryFoldersTest(unittest.TestCase):
+    """Claude Code's automatic memory's folders, as it picks them (files.py's `memory_folders`): what its stand-ins
+    serve on the home."""
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-mem-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.env = {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "config")}
+
+    def memory(self, folder):
+        return os.path.join(self.tmp, "config", "projects", claude_files._key(folder), "memory")
+
+    def git(self, *args):
+        quiet = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], check=True,
+                       capture_output=True, env=quiet)
+
+    def test_keyed_by_its_main_checkout_and_by_its_own_folder(self):
+        plain = os.path.join(self.tmp, "plain")
+        os.makedirs(plain)
+        self.assertEqual(claude_files.memory_folders(plain, self.env), [self.memory(plain)])
+        repo, tree = os.path.join(self.tmp, "repo"), os.path.join(self.tmp, "tree")
+        os.makedirs(os.path.join(repo, "sub"))
+        self.git("init", "-q", repo)
+        self.git("-C", repo, "commit", "-q", "--allow-empty", "-m", "first")
+        self.git("-C", repo, "worktree", "add", "-q", tree)
+        self.assertEqual(claude_files.memory_folders(repo, self.env), [self.memory(repo)])
+        self.assertEqual(claude_files.memory_folders(os.path.join(repo, "sub"), self.env),
+                         [self.memory(repo), self.memory(os.path.join(repo, "sub"))])
+        self.assertEqual(claude_files.memory_folders(tree, self.env), [self.memory(repo), self.memory(tree)])
+
+    def test_the_folder_its_settings_name_first(self):
+        named = os.path.join(self.tmp, "notes")
+        os.makedirs(self.env["CLAUDE_CONFIG_DIR"])
+        with open(os.path.join(self.env["CLAUDE_CONFIG_DIR"], "settings.json"), "w") as fh:
+            json.dump({"autoMemoryDirectory": named}, fh)
+        plain = os.path.join(self.tmp, "plain")
+        self.assertEqual(claude_files.memory_folders(plain, self.env), [named, self.memory(plain)])
 
 
 if __name__ == "__main__":

@@ -9500,6 +9500,8 @@ capabilities. The edit guard is asked by the executor before a write (section 4)
 - **What stays the harness's**: the loop, subagents, plans, questions, web search; its configuration and instruction
   files (CLAUDE.md, skills), read on the home (for a Claude Code agent whose executor is elsewhere, its repository's
   instruction files are mirrored to a local folder: 23.7; Codex reads AGENTS.md through its exec-server, 23.0); its
+  automatic memory too, read and written on the home (Claude Code's stand-ins serve a Read, Edit or Write in its
+  memory folders themselves, not through the executor, whose folders never hold them: claude/machine.py's OwnFiles); its
   own stdio MCP servers and hooks, run on the home unless a server is marked to run through the executor (a stand-in
   passing its stdio on).
 

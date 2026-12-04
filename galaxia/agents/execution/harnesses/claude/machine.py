@@ -44,6 +44,12 @@ version's (`--version`, asked once a command), else the newest captured, and say
 Not served: Monitor (its events come to the model as notices only Claude Code can send it; it is taken away with the
 other machine tools, and Bash in the background with Read does its work).
 
+**Its own memory** (its automatic memory's folders: <its folder>/projects/<key>/memory, files.py's `memory_folders`)
+is Claude Code's, as its settings and instruction files are, read and written on the home -- where Claude Code reads
+it, whichever machine its executor is on, and outside every executor's folders. So a Read, Edit, Write or NotebookEdit
+there is served by the stand-ins themselves (OwnFiles), not the executor: the same answers and refusals, the same
+sha256 checks; nothing recorded as the executor's file_touched.
+
 **A background command's end**, which Claude Code itself tells its model (a <task-notification>), is told by the
 executor (NOTIFIES): it watches each command left running and, as it ends, puts a note in the agent's conversation
 (apps/executor's commands.py `_watch`, records.py's `told`: a context_stream from "Executor"). `StandIns.ended` and
@@ -61,6 +67,8 @@ where Claude Code reads it. Its end tells the agent nothing (`followed`): the us
 """
 
 import asyncio
+import base64
+import hashlib
 import http.server
 import json
 import os
@@ -77,7 +85,7 @@ from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Tuple
 
 from ..base import MachineBase
 from ..executor import ExecutorError, Machine, Moved, Where, again, route
-from .files import STAND_IN_SERVER, STAND_INS
+from .files import STAND_IN_SERVER, STAND_INS, memory_folders
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 #: Claude Code's own tools' names, schemas and descriptions, a version each (module doc).
@@ -389,6 +397,130 @@ class Task:
         self.ended: Optional[int] = None
 
 
+class OwnFiles:
+    """Claude Code's own files a stand-in reaches on the home, not through the executor (module doc, "Its own
+    memory"): its automatic memory's folders (files.py's `memory_folders`). Answers as the executor's file tools do
+    (`call`: `read`, `write`, `replace`, `stat`, each its answer's shape), refusing in its words (ExecutorError) -- so
+    a stand-in reads either the same way. A path is in them where it leads: a link out of them is outside."""
+
+    _lock = threading.Lock()
+
+    def __init__(self, folders: List[str]):
+        self.folders = [os.path.realpath(f) for f in folders if f]
+
+    def holds(self, path: Any) -> bool:
+        """Whether `path` (absolute) is in one of its folders, where it leads."""
+        return (isinstance(path, str) and os.path.isabs(path) and bool(self.folders)
+                and _inside(os.path.realpath(path), self.folders))
+
+    def call(self, tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        path = args.get("path")
+        if not self.holds(path):
+            raise ExecutorError(f"{path}: outside Claude Code's own memory folders ({', '.join(self.folders)})")
+        path, real = os.path.normpath(path), os.path.realpath(path)
+        if tool == "stat":
+            try:
+                st = os.stat(real)
+            except FileNotFoundError:
+                return {"path": path, "exists": False}
+            return {"path": path, "exists": True, "type": "folder" if os.path.isdir(real) else "file",
+                    "size": st.st_size, "mtime": st.st_mtime}
+        if tool == "read":
+            data = self._now(path, real)
+            if data is None:
+                raise ExecutorError(f"{path}: no such file")
+            got = {"path": path, **self._facts(real, data)}
+            try:
+                got.update(encoding="utf-8", content=data.decode("utf-8"))
+            except UnicodeDecodeError:
+                got.update(encoding="base64", content=base64.b64encode(data).decode("ascii"))
+            return got
+        if tool == "write":
+            content = args.get("content")
+            if not isinstance(content, str):
+                raise ExecutorError("content: the file's text")
+            with self._lock:
+                was = self._now(path, real)
+                self._precondition(path, was, args.get("if_sha256"))
+                self._write(real, content.encode("utf-8"))
+            return {"path": path, **self._facts(real, content.encode("utf-8")), "created": was is None}
+        if tool == "replace":
+            old_text, new_text = args.get("old"), args.get("new")
+            if not isinstance(old_text, str) or not old_text or not isinstance(new_text, str):
+                raise ExecutorError("old, new: the text to replace and the text to put in its place")
+            with self._lock:
+                was = self._now(path, real)
+                self._precondition(path, was, args.get("if_sha256"))
+                if was is None:
+                    raise ExecutorError(f"{path}: no such file")
+                try:
+                    text = was.decode("utf-8")
+                except UnicodeDecodeError:
+                    raise ExecutorError(f"{path}: not UTF-8 text: write it whole") from None
+                n = text.count(old_text)
+                if n == 0:
+                    raise ExecutorError(f"{path}: `old` is not in it")
+                if n > 1 and not args.get("all"):
+                    raise ExecutorError(f"{path}: `old` is in it {n} times: give more of the text around it, or all: true")
+                data = text.replace(old_text, new_text).encode("utf-8")
+                self._write(real, data)
+            return {"path": path, "replaced": n, **self._facts(real, data)}
+        raise ExecutorError(f"{tool}: not served in Claude Code's own memory folders")
+
+    @staticmethod
+    def _now(path: str, real: str) -> Optional[bytes]:
+        """The file's bytes now (at `real`, where `path` leads); None: no file there."""
+        if os.path.isdir(real):
+            raise ExecutorError(f"{path}: a folder (list it)")
+        if os.path.exists(real) and not os.path.isfile(real):
+            raise ExecutorError(f"{path}: not a file")
+        try:
+            with open(real, "rb") as fh:
+                return fh.read()
+        except FileNotFoundError:
+            return None
+
+    @staticmethod
+    def _facts(path: str, data: bytes) -> Dict[str, Any]:
+        st = os.stat(path)
+        return {"size": st.st_size, "mtime": st.st_mtime, "sha256": hashlib.sha256(data).hexdigest()}
+
+    @staticmethod
+    def _precondition(path: str, was: Optional[bytes], if_sha256: Any) -> None:
+        """As the executor's: "" for no file there, else the sha256 the file had as it was read."""
+        if not isinstance(if_sha256, str):
+            return
+        sha = hashlib.sha256(was).hexdigest() if was is not None else None
+        if if_sha256 == "":
+            if sha is not None:
+                raise ExecutorError(f"{path}: there is a file there already (if_sha256 \"\": none)")
+        elif sha is None:
+            raise ExecutorError(f"{path}: no file there any more")
+        elif sha != if_sha256.lower():
+            raise ExecutorError(f"{path}: changed since it was read (its sha256 is now {sha})")
+
+    @staticmethod
+    def _write(path: str, data: bytes) -> None:
+        """Written as one change: a temporary file beside it, renamed over it (its folders made)."""
+        folder = os.path.dirname(path)
+        os.makedirs(folder, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=f".{os.path.basename(path)}.", dir=folder)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            if os.path.exists(path):
+                shutil.copymode(path, tmp)
+            else:
+                os.chmod(tmp, 0o644)
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+
 class StandIns:
     """Claude Code's machine tools for one agent, through its executor (module doc): an MCP server, one JSON-RPC
     message at a time (`handle`). What it keeps is the agent's, as Claude Code's own process keeps it: its shell's
@@ -403,9 +535,12 @@ class StandIns:
         self.tasks: Dict[str, Task] = {}
         self.env = dict(machine.env)
         self.where: Optional[Where] = None          # its executor's folder, learned at its first call (`_placed`)
+        self.own: Optional[OwnFiles] = None         # its own memory's folders, on the home (`_placed`)
 
     async def _placed(self) -> None:
         """Where it acts, learned at its first call: its executor's folder (executor.py's Where)."""
+        if self.own is None:
+            self.own = OwnFiles(await asyncio.to_thread(memory_folders, self.machine.cwd))
         if self.where is None:
             self._place(await Where.learn(self.executor, self.machine.cwd))
 
@@ -476,8 +611,10 @@ class StandIns:
         return {"content": [{"type": "text", "text": got + note}], "isError": False}
 
     async def _call(self, tool: str, call: Optional[str], **args: Any) -> Any:
-        """The executor's `tool`; Moved where its refusal says another executor serves the agent now (Where's
-        `again`)."""
+        """The executor's `tool` -- its own memory's files' served on the home (OwnFiles) --; Moved where its refusal
+        says another executor serves the agent now (Where's `again`)."""
+        if self.own is not None and self.own.holds(args.get("path")):
+            return await asyncio.to_thread(self.own.call, tool, args)
         try:
             return await self.executor.call(tool, {**args, "call": call,
                                                    "at": self.where.at if self.where is not None else None})
@@ -491,6 +628,8 @@ class StandIns:
         if not isinstance(given, str) or not given:
             raise Refusal(f"<tool_use_error>InputValidationError: {key} is required</tool_use_error>")
         path = os.path.normpath(given if os.path.isabs(given) else os.path.join(self.cwd, given))
+        if self.own is not None and self.own.holds(path):
+            return path                              # (its own memory's: on the home, whatever the executor's folder)
         return self.where.there(path) if self.where is not None else path
 
     # -- Bash, TaskStop
