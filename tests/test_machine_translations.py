@@ -164,6 +164,26 @@ class StandInsTest(Supervised):
         self.assertIn("lines truncated] ...", text)
         self.assertLessEqual(len(text), claude_machine.MAX_OUTPUT + 60)
 
+    async def test_where_its_executor_s_folder_is_not_claude_code_s_own(self):
+        # (an executor on another machine: Claude Code started in a folder of the home that is not there)
+        mine = os.path.join(self.tmp, "on-the-home", "w")
+        _, data, _ = claude_machine.tools_for("2.1.336")
+        s = claude_machine.StandIns(self.local(), Machine(agent=AGENT, url="", prefix="executor_", cwd=mine,
+                                                          harness="claude"), data["tools"])
+
+        async def tool(name, **args):
+            got = await s.call(name, args, "toolu_1")
+            return "\n".join(c.get("text", "") for c in got["content"] if c.get("type") == "text"), got["isError"]
+        self.assertEqual(await tool("Bash", command="pwd"), (self.folder, False))      # its commands start there
+        self.assertEqual(await tool("Write", file_path=os.path.join(mine, "a.py"), content="print(1)\n"),
+                         (f"File created successfully at: {self.path('a.py')}", False))
+        self.assertEqual(content(self.path("a.py")), "print(1)\n")                     # in the executor's folder
+        self.assertFalse(os.path.exists(mine))
+        self.assertFalse((await tool("Edit", file_path="a.py", old_string="1", new_string="2"))[1])
+        self.assertEqual(await tool("Bash", command="python3 a.py"), ("2", False))
+        text, _ = await tool("Bash", command="cd / && pwd")
+        self.assertEqual(text, f"/\nShell cwd was reset to {self.folder}")
+
     async def test_bash_in_the_background_read_and_stopped(self):
         text, err = await self.tool("Bash", command="echo started; sleep 30", run_in_background=True)
         self.assertFalse(err)
@@ -338,6 +358,23 @@ class ExecServerTest(Supervised):
         self.assertEqual(base64.b64decode(read["chunks"][0]["chunk"]), b"hello\n")
         self.assertIn("error", await self.ask("process/start", processId="p1", argv=["true"], cwd=self.uri(), env={},
                                               tty=False, pipeStdin=False, arg0=None))
+
+    async def test_where_its_executor_s_folder_is_not_codex_s_own(self):
+        # (an executor on another machine: Codex started in a folder of the home that is not there)
+        mine = os.path.join(self.tmp, "on-the-home", "w")
+        self.machine.cwd = mine
+        init = (await self.ask("initialize", clientName="codex-environment", resumeSessionId=None))["result"]
+        self.assertEqual(init["environmentInfo"]["cwd"], "file://" + self.folder)
+        data = base64.b64encode(b"two\n").decode()
+        await self.ask("fs/writeFile", path="file://" + os.path.join(mine, "b.txt"), dataBase64=data, sandbox=None)
+        self.assertEqual(content(self.path("b.txt"), True), b"two\n")
+        self.assertFalse(os.path.exists(mine))
+        await self.ask("process/start", processId="p2", argv=["/bin/bash", "-lc", "pwd; cat b.txt"],
+                       cwd="file://" + mine, env={}, tty=False, pipeStdin=False, arg0=None)
+        await self.until("process/closed", "p2")
+        out = b"".join(base64.b64decode(n["params"]["chunk"]) for n in self.notes
+                       if n.get("method") == "process/output" and n["params"]["processId"] == "p2")
+        self.assertEqual(out, (self.folder + "\ntwo\n").encode())
 
     async def test_input_written_and_a_process_terminated(self):
         await self.ask("process/start", processId="cat", argv=["cat"], cwd=self.uri(), env={}, tty=False,

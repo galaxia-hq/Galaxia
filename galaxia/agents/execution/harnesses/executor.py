@@ -12,6 +12,9 @@ contributions name (the platform's gateway endpoint for that agent), which route
                                 "exec")
     ExecutorError, result_of(result)
                                 the executor's refusal, in its words; an MCP tool result as its answer
+    Where                       where a translation's paths are: the harness's own folder, on the home, and its
+                                executor's, on that executor's machine (`await Where.learn(executor, mine)`): a path
+                                the harness gives in its own folder is the same path in the executor's (`there`)
 
 The executor's tools are called by the relay's client of them (model_calls/machines.py's Executor: `await
 call(tool, args)` -> its answer), which the translations are given. Standard library only."""
@@ -124,3 +127,43 @@ def result_of(result: Any) -> Any:
         return json.loads(text)
     except ValueError:
         return text
+
+
+class Where:
+    """Where an agent's machine tools act: the folder its harness was started in, on the home (`mine`: the paths its
+    model is told of and gives), and its executor's folder on the executor's machine (`folder`, as the executor says it:
+    `learn`) -- not the same folder where the executor is another machine's, or a window opened at another folder. A
+    path the harness gives in its own folder is the same path in the executor's (`there`); any other is as it is. Its
+    commands start in the executor's folder."""
+
+    def __init__(self, mine: str, folder: Optional[str]):
+        self.mine = os.path.normpath(mine) if mine else ""
+        self.folder = os.path.normpath(folder) if folder else self.mine
+
+    @property
+    def moved(self) -> bool:
+        """Whether the executor's folder is another than the harness's own."""
+        return bool(self.mine) and self.folder != self.mine
+
+    def there(self, path: str) -> str:
+        """`path` (absolute) as the executor's: in the harness's own folder, the same path in the executor's."""
+        if not self.moved or not os.path.isabs(path):
+            return path
+        path = os.path.normpath(path)
+        if path == self.mine:
+            return self.folder
+        if path.startswith(self.mine.rstrip(os.sep) + os.sep):
+            return os.path.join(self.folder, path[len(self.mine.rstrip(os.sep)) + 1:])
+        return path
+
+    @classmethod
+    async def learn(cls, executor: Any, mine: str) -> "Where":
+        """Its executor's folder, as the executor says it (`stat` of ".": a relative path is from its folder); the
+        harness's own where it says none (no folder, or not there)."""
+        try:
+            got = await executor.call("stat", {"path": "."})
+        except ExecutorError:
+            return cls(mine, None)
+        path = got.get("path") if isinstance(got, dict) else None
+        ok = isinstance(path, str) and os.path.isabs(path) and got.get("exists") is not False
+        return cls(mine, path if ok else None)

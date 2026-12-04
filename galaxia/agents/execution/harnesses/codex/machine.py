@@ -11,7 +11,7 @@ configuration go through that protocol (23.0) -- `codex exec`, its interactive t
 no "jsonrpc" member) and makes each call the executor's:
 
     initialize, environment/info   {sessionId, environmentInfo: {shell (bash: the executor runs `bash -lc`),
-                                   executorVersion (its Codex's), cwd (the agent's folder)}}; `initialized` taken
+                                   executorVersion (its Codex's), cwd (the executor's folder)}}; `initialized` taken
     process/start                  `run` in the background ({processId, sandboxType: "none"}): its argv a command line
                                    (`bash -lc X` -> X), `cwd`, `env` (and an `envPolicy`'s `set`) over the executor's,
                                    its input kept open where it is a terminal or `pipeStdin`; then its output pumped
@@ -32,6 +32,9 @@ no "jsonrpc" member) and makes each call the executor's:
                                    offered)
     environmentConfig/read         no layers: the executor's machine adds no configuration (its MCP servers) of its own
 
+A path Codex gives in its own folder (where it was started, on the home) is the same path in the executor's folder,
+as the executor says it (executor.py's Where): not the same folder where the executor is another machine's.
+
 An error is the protocol's: -32004 for nothing there -- the executor's "no such file", or a path outside its folders,
 which Codex's look up the tree for `.git` and AGENTS.md meets -- -32600 for another refusal, -32601 for a method not
 served (fs/walk, fs/watchMissing, capability discovery, http/request). Codex's sandbox (`sandbox` of a command or a
@@ -51,7 +54,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote, urlsplit
 
 from ..base import MachineBase
-from ..executor import ExecutorError, Machine, route
+from ..executor import ExecutorError, Machine, Where, route
 
 #: The Codex versions whose exec-server protocol this was checked against (its version is told the executor's).
 CHECKED_WITH = ("0.169.1",)
@@ -205,6 +208,16 @@ class Connection:
         self.processes: Dict[str, Process] = {}
         self.handles: Dict[str, str] = {}
         self._send = asyncio.Lock()
+        self.where: Optional[Where] = None          # the executor's folder, learned at its first request
+
+    def path(self, uri: Any) -> str:
+        """A path Codex gives (a file: URI) as the executor's: one in Codex's own folder, the same in the executor's."""
+        path = path_of(uri)
+        return self.where.there(path) if self.where is not None else path
+
+    @property
+    def cwd(self) -> str:
+        return self.where.folder if self.where is not None and self.where.folder else self.machine.cwd
 
     async def send(self, message: Dict[str, Any]) -> None:
         import json
@@ -233,6 +246,8 @@ class Connection:
                 await self.send({"id": -1, "error": {"code": INVALID, "message": f"unexpected notification {method}"}})
             return
         try:
+            if self.where is None:
+                self.where = await Where.learn(self.executor, self.machine.cwd)
             result = await self.answer(method, params)
         except Failed as exc:
             await self.send({"id": mid, "error": {"code": exc.code, "message": str(exc)}})
@@ -250,7 +265,7 @@ class Connection:
 
     def info(self) -> Dict[str, Any]:
         return {"shell": {"name": "bash", "path": "/bin/bash"}, "executorVersion": self.machine.version or "0.0.0",
-                "cwd": uri_of(self.machine.cwd)}
+                "cwd": uri_of(self.cwd)}
 
     async def answer(self, method: str, p: Dict[str, Any]) -> Any:
         if method == "initialize":
@@ -304,7 +319,7 @@ class Connection:
             raise Failed(BAD_PARAMS, "processId and a non-empty argv, please")
         if pid in self.processes:
             raise Failed(INVALID, f"process {pid} already exists")
-        cwd = path_of(p.get("cwd")) if p.get("cwd") else self.machine.cwd
+        cwd = self.path(p.get("cwd")) if p.get("cwd") else self.cwd
         env = dict(self.machine.env)
         env.update({str(k): str(v) for k, v in dict_of(dict_of(p.get("envPolicy")).get("set")).items()})
         env.update({str(k): str(v) for k, v in dict_of(p.get("env")).items()})
@@ -384,7 +399,7 @@ class Connection:
 
     async def _fs(self, method: str, p: Dict[str, Any]) -> Any:
         if method == "fs/getMetadata":
-            st = await self.call("stat", path=path_of(p.get("path")))
+            st = await self.call("stat", path=self.path(p.get("path")))
             if not st.get("exists"):
                 raise Failed(NOT_FOUND, "No such file or directory (os error 2)")
             kind = st.get("points_to") if st.get("type") == "link" and p.get("followSymlinks") is not False \
@@ -393,46 +408,46 @@ class Connection:
             return {"isDirectory": kind == DIRECTORY, "isFile": kind == "file", "isSymlink": st.get("type") == "link",
                     "size": int(st.get("size") or 0), "createdAtMs": ms, "modifiedAtMs": ms}
         if method == "fs/readFile":
-            return {"dataBase64": await self._bytes(path_of(p.get("path")))}
+            return {"dataBase64": await self._bytes(self.path(p.get("path")))}
         if method == "fs/writeFile":
-            await self.call("write", path=path_of(p.get("path")), content=p.get("dataBase64") or "", encoding="base64")
+            await self.call("write", path=self.path(p.get("path")), content=p.get("dataBase64") or "", encoding="base64")
             return {}
         if method == "fs/createDirectory":
-            await self.call("mkdir", path=path_of(p.get("path")))
+            await self.call("mkdir", path=self.path(p.get("path")))
             return {}
         if method == "fs/readDirectory":
-            got = await self.call("list", path=path_of(p.get("path")))
+            got = await self.call("list", path=self.path(p.get("path")))
             return {"entries": [{"fileName": e.get("name"), "isDirectory": e.get("type") == DIRECTORY,
                                  "isFile": e.get("type") == "file"} for e in got.get("entries") or []]}
         if method == "fs/remove":
             try:
-                await self.call("remove", path=path_of(p.get("path")), recursive=bool(p.get("recursive")))
+                await self.call("remove", path=self.path(p.get("path")), recursive=bool(p.get("recursive")))
             except ExecutorError as exc:
                 if p.get("force") and refused(exc).code == NOT_FOUND:
                     return {}
                 raise
             return {}
         if method == "fs/copy":
-            src, dst = path_of(p.get("sourcePath")), path_of(p.get("destinationPath"))
+            src, dst = self.path(p.get("sourcePath")), self.path(p.get("destinationPath"))
             if p.get("recursive"):
                 got = await self.call("run", command=f"cp -R -- {shlex.quote(src)} {shlex.quote(dst)}",
-                                      cwd=self.machine.cwd, timeout=600)
+                                      cwd=self.cwd, timeout=600)
                 if got.get("code"):
                     raise Failed(INVALID, str(got.get("output") or "cp failed").strip())
             else:
                 await self.call("write", path=dst, content=await self._bytes(src), encoding="base64")
             return {}
         if method == "fs/canonicalize":
-            path = path_of(p.get("path"))
+            path = self.path(p.get("path"))
             q = shlex.quote(path)
-            got = await self.call("run", cwd=self.machine.cwd, timeout=30, command=(
+            got = await self.call("run", cwd=self.cwd, timeout=30, command=(
                 f"realpath -- {q} 2>/dev/null || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' {q}"))
             out = str(got.get("output") or "").strip()
             if got.get("code") or not out:
                 raise Failed(NOT_FOUND, "No such file or directory (os error 2)")
             return {"path": uri_of(out.splitlines()[-1])}
         if method == "fs/open":
-            handle, path = str(p.get("handleId") or ""), path_of(p.get("path"))
+            handle, path = str(p.get("handleId") or ""), self.path(p.get("path"))
             if (p.get("mode") or "read") != "read":
                 raise Failed(INVALID, "writing handles are not offered (fileWriteStreaming)")
             st = await self.call("stat", path=path)

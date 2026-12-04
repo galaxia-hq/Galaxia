@@ -33,6 +33,9 @@ version's (`--version`, asked once a command), else the newest captured, and say
     NotebookEdit  the notebook read and written whole, on what was read
     -- the read-before-write check ("File has not been read yet") and "modified since read" are the executor's sha256:
     each Read, Edit and Write keeps the file's sha256 as the agent last saw it.
+    -- "its folder" is its executor's, as the executor says it at the first call (executor.py's Where): where that is
+    not the folder Claude Code was started in (an executor on another machine), a path in Claude Code's folder is the
+    same path in the executor's.
 
 Not served: Monitor (its events come to the model as notices only Claude Code can send it; it is taken away with the
 other machine tools, and Bash in the background with Read does its work).
@@ -58,7 +61,7 @@ import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..base import MachineBase
-from ..executor import ExecutorError, Machine, route
+from ..executor import ExecutorError, Machine, Where, route
 from .files import STAND_IN_SERVER, STAND_INS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -288,6 +291,18 @@ class StandIns:
         self.seen: Dict[str, str] = {}               # a file's path -> its sha256 as the agent last read or wrote it
         self.tasks: Dict[str, Task] = {}
         self.env = dict(machine.env)
+        self.where: Optional[Where] = None          # its executor's folder, learned at its first call (`_placed`)
+
+    async def _placed(self) -> None:
+        """Where it acts, learned once: its executor's folder (executor.py's Where). Where that is not the folder
+        Claude Code was started in -- an executor on another machine, or a window at another folder -- its shell starts
+        there and stays inside it, and a path in Claude Code's own folder is the same path there."""
+        if self.where is not None:
+            return
+        self.where = await Where.learn(self.executor, self.machine.cwd)
+        if self.where.moved:
+            self.start = self.cwd = self.where.folder
+            self.folders = [self.where.folder]
 
     # -- MCP
 
@@ -322,6 +337,7 @@ class StandIns:
         if fn is None:
             return {"content": [{"type": "text", "text": f"No such tool available: {name}"}], "isError": True}
         try:
+            await self._placed()
             got = await fn(args if isinstance(args, dict) else {}, call if isinstance(call, str) else None)
         except Refusal as exc:
             return {"content": [{"type": "text", "text": str(exc)}], "isError": True}
@@ -337,7 +353,8 @@ class StandIns:
     def _path(self, given: Any, key: str = "file_path") -> str:
         if not isinstance(given, str) or not given:
             raise Refusal(f"<tool_use_error>InputValidationError: {key} is required</tool_use_error>")
-        return os.path.normpath(given if os.path.isabs(given) else os.path.join(self.cwd, given))
+        path = os.path.normpath(given if os.path.isabs(given) else os.path.join(self.cwd, given))
+        return self.where.there(path) if self.where is not None else path
 
     # -- Bash, TaskStop
 
