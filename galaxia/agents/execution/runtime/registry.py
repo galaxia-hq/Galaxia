@@ -113,11 +113,12 @@ class Sessions:
         """What the agent `s` is started with besides its harness's own options: what the application gives it
         (`contributions`, asked with the agent as AgentAPI's `session` gives it), as its harness takes it (launch.py's
         `contributed_args`: instructions of its own where its role tells it some -- a coordinator agent made so while it
-        ran is told none, and takes the application's as an actor does); where its machine tools go kept for its launch
-        (`machine`)."""
+        ran is told none, and takes the application's as an actor does); its harness's own subagent tool left out
+        where the settings say so (`own_subagents`); where its machine tools go kept for its launch (`machine`)."""
         given = self.contributions.launch(s.session())
         self.machines[s.id] = launch.machine_of(given, s)
-        return launch.contributed_args(given, s, own=bool(self.told(s)) if s.role else False)
+        return [*launch.contributed_args(given, s, own=bool(self.told(s)) if s.role else False),
+                *launch.own_subagents(s)]
 
     def machine(self, s: Agent) -> Optional[Machine]:
         """Where the agent `s`'s machine tools go, as what it was last given said (`extra_args`, asked as it is

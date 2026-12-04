@@ -15,7 +15,8 @@ from galaxia.agents.execution import harnesses  # noqa: E402
 from galaxia.agents.protocols.agent_api import Contributions, Hook, ToolServer  # noqa: E402
 from galaxia.agents.service import handlers as agent_side  # noqa: E402
 from galaxia.agents.model.ports import EDIT, NO_CONTRIBUTIONS  # noqa: E402
-from galaxia.agents.execution.runtime import sessions  # noqa: E402
+from galaxia.agents.execution.runtime import launch, sessions  # noqa: E402
+from galaxia.core import home as platform_home  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from test_platform_sessions import FakeContributions, SessionsBase  # noqa: E402
 
@@ -66,8 +67,8 @@ class ArgsTest(unittest.TestCase):
     def test_an_agent_with_instructions_of_its_own_is_not_given_these_as_its_own(self):
         claude = harnesses.get("claude")
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "role": "coordinator"}
-        self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)), [*claude.mcp_args("tools", URL),
-                                                               *claude.edit_guard_args(GUARD)])
+        self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session(s)),
+                         [*claude.mcp_args("tools", URL), *claude.edit_guard_args(GUARD)])
         app_agent = {**s, "role": json.dumps({"app": "notes", "key": "k"})}  # an app's agent: these are its own
         self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, Agent.from_session(app_agent))))
         lead = Agent.from_session(s)            # a coordinator agent made so while it ran, told nothing of its role
@@ -95,6 +96,44 @@ class ArgsTest(unittest.TestCase):
         self.assertEqual(sessions.contributed_args(GIVEN, Agent.from_session({**s, "harness": "unknown"})), [])   # no rules for it
 
 
+class OwnSubagentsTest(unittest.TestCase):
+    """`[agents] subagents` (DESIGN.md, "Step 26", 4), read at each launch: "actors" leaves each harness's own subagent
+    tool out -- Claude Code's Agent, Codex's spawn_agent family (its feature multi_agent) -- Antigravity keeping its
+    own; "harness" (and no setting, or another value) leaves them be."""
+
+    def setUp(self):
+        self.tmp = __import__("tempfile").TemporaryDirectory()
+        self.saved = platform_home.point_at(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(platform_home.point_at, self.saved)
+
+    def setting(self, text):
+        with open(os.path.join(self.tmp.name, "config.toml"), "w") as fh:
+            fh.write(text)
+
+    def own(self, harness):
+        return launch.own_subagents(Agent.from_session({"session_id": "c1", "gatherer": "g", "harness": harness}))
+
+    def test_each_harness_s_launch_args_for_each_value(self):
+        from galaxia.agents.settings import agents as settings_of
+        expected = {"claude": ["--disallowedTools=Agent"], "codex": ["-c", "features.multi_agent=false"],
+                    "antigravity": []}
+        self.assertEqual(settings_of.agents(self.tmp.name).subagents, "harness")      # no config.toml
+        for name in expected:
+            self.assertEqual(self.own(name), [], name)
+        self.setting('[agents]\nsubagents = "actors"\n')
+        self.assertEqual(settings_of.agents(self.tmp.name).subagents, "actors")
+        for name, args in expected.items():
+            self.assertEqual(self.own(name), args, name)
+        self.assertEqual(self.own("unknown"), [])                                      # no rules for it
+        for other in ('subagents = "harness"', 'subagents = "both"', "subagents = 1", 'chat = "headless"'):
+            self.setting(f"[agents]\n{other}\n")
+            with self.subTest(other):
+                self.assertEqual(settings_of.agents(self.tmp.name).subagents, "harness")
+                self.assertEqual(self.own("claude"), [])
+                self.assertEqual(self.own("codex"), [])
+
+
 class LaunchTest(SessionsBase):
     """Sessions ask their provider as each agent starts, with its row, and start it with what it gives."""
 
@@ -114,6 +153,26 @@ class LaunchTest(SessionsBase):
         self.assertIn(GUARD, argv[argv.index("--settings") + 1])
         [row] = [r for r in given.asked if r["session_id"] == sid]
         self.assertEqual((row["gatherer"], row["harness"], row["cwd"]), ("g", "claude", self.work))
+
+    def test_its_own_subagent_tool_left_out_as_the_settings_say_at_each_launch(self):
+        """The setting read at each launch: a headless Claude Code started with `--disallowedTools=Agent` once it says
+        "actors", and without it again once it says "harness"."""
+        self.s.close()
+        self.s = sessions.Sessions(contributions=FakeContributions(GIVEN))
+        path = os.path.join(platform_home.HOME, "config.toml")
+        with open(path, "w") as fh:
+            fh.write('[agents]\nchat = "headless"\nsubagents = "actors"\n')
+        sid = self.s.create("g", self.work, harness="claude").id
+        self.s.send(sid, "hi")
+        self.until(lambda: os.path.exists(self.log) and self.argvs())
+        [argv] = self.argvs()
+        self.assertIn("--disallowedTools=Agent", argv)
+        self.s.stop(sid)
+        with open(path, "w") as fh:
+            fh.write('[agents]\nchat = "headless"\nsubagents = "harness"\n')
+        self.s.send(sid, "again")
+        self.until(lambda: len(self.argvs()) == 2)
+        self.assertNotIn("--disallowedTools=Agent", self.argvs()[1])
 
     def test_with_no_provider_nothing_is_added(self):
         self.assertIs(self.s.contributions, NO_CONTRIBUTIONS)

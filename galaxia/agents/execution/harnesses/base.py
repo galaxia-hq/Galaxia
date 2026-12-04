@@ -734,6 +734,11 @@ class LauncherBase:
         """Its own options that give it, for one run, the tools of an MCP server (`name`, over HTTP at `url`); None: it
         takes none here."""
         return None
+    def own_subagents_off(self) -> List[str]:
+        """Its own options that leave its own subagent tool out of one run, so that its agent starts a subagent as an
+        actor, with the platform's tools (DESIGN.md, "Step 26", 4: `[agents] subagents = "actors"`); [] where it has
+        none, or it cannot be turned off (Antigravity's)."""
+        return []
     def edit_guard_args(self, command: str) -> List[str]:
         """Its own options that run `command` before each call of its own file-editing tools, which may refuse the edit
         (its hook: `guard_path`, `guard_refusal`); [] where it runs none."""

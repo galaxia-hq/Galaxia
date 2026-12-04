@@ -18,9 +18,9 @@ already, each mapped from today's key in one place (context.py's and agents.py's
 
 When each is read -- unchanged by this package, each reader as before:
     read anew at each call, a change applying at once: an agent's start (its folder trusted, `[platform]
-        trust_folders`), what a message opens (`[agents] chat`), the harnesses a start offers and a launch's
-        harness ([harnesses]), `ag`'s own run, AgentAPI's `config`, the context sources' group settings (every
-        CONFIG_CHECK seconds: asking.py)
+        trust_folders`), what a message opens (`[agents] chat`), whether a launch turns its harness's own subagent
+        tool off (`[agents] subagents`), the harnesses a start offers and a launch's harness ([harnesses]), `ag`'s
+        own run, AgentAPI's `config`, the context sources' group settings (every CONFIG_CHECK seconds: asking.py)
     read again when its mtime changed (a stat at each call): config.toml's context sections ([policies], [pollers],
         [context.model]: ag's home, per process); the view's group policy is read at each home read, parsed again
         when its bytes changed

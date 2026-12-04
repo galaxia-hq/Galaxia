@@ -11,6 +11,8 @@ runtime's table (sessions.py).
     instructions(s), taken_tools(given, s), contributed_args(given, s), machine_of(given, s)
                                          what it is told besides its harness's own, what it is given at launch, and
                                          where its machine tools go (its executor's, where it is given one)
+    own_subagents(s)                     its harness's own subagent tool left out, where agents start subagents as
+                                         actors (`[agents] subagents`)
     trusts_folders()                     whether a terminal starts with its folder trusted
     headless_command(s, resume, own, extra), terminal_command(s, resume, fullscreen, prompt, typed_later, own, extra)
                                          its harness's arguments headless, or in a terminal (with its environment)
@@ -44,6 +46,7 @@ from galaxia.agents.model.agent import Agent, HarnessName
 from galaxia.agents.model.plain import as_object
 from galaxia.agents.model.agent import ACTOR_VAR, COORDINATOR, PLATFORM_VAR
 from galaxia.agents.model.ports import Contributions, ToolServer
+from galaxia.agents.model.settings import SUBAGENTS_ACTORS
 from galaxia.agents.execution.runtime import edit_guard
 from galaxia.agents.execution.runtime.errors import SessionError
 from galaxia.agents.organization import members as store_groups
@@ -313,6 +316,17 @@ def contributed_args(given: Contributions, s: Agent, own: Optional[bool] = None)
         if command:
             out += list(h.edit_guard_args(command) or [])
     return out
+
+
+def own_subagents(s: Agent) -> List[str]:
+    """Its harness's options that leave its own subagent tool out (`own_subagents_off`: Claude Code's Agent, Codex's
+    spawn_agent family), where the home's config.toml says agents start subagents as actors (`[agents] subagents =
+    "actors"`, read anew at each launch: DESIGN.md, "Step 26", 4); [] otherwise, and for a harness with none to leave
+    out or no rules here."""
+    h = harnesses.get(s.harness)
+    if h is None or home_settings.agents(home.HOME).subagents != SUBAGENTS_ACTORS:
+        return []
+    return list(h.own_subagents_off() or [])
 
 
 def machine_of(given: Contributions, s: Agent) -> Optional[Machine]:

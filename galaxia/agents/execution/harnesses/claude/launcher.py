@@ -81,6 +81,11 @@ from .record import permission_hook_settings
 DRIVER_ARGS = ["--replay-user-messages", "--permission-prompt-tool", "stdio"]
 
 
+#: Its own subagent tool (2.1.337; "Task" in older versions): left out of a run whose agent starts subagents as actors
+#: (`own_subagents_off`, DESIGN.md "Step 26", 4).
+SUBAGENT_TOOL = "Agent"
+
+
 #: Its own tools that edit a file: what a guard run before its edits (`edit_guard_args`) is run for.
 EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
 
@@ -569,6 +574,12 @@ class ClaudeLauncher(LauncherBase):
         least 60 s), and the platform's actors_wait answers in up to 600 s."""
         server = {"type": "http", "url": url, "alwaysLoad": True, "timeout": MCP_TOOL_SECONDS * 1000}
         return ["--mcp-config", json.dumps({"mcpServers": {name: server}})]
+
+    def own_subagents_off(self) -> List[str]:
+        """`--disallowedTools` naming its own subagent tool (SUBAGENT_TOOL): left out of the tools its model is given
+        (checked in 2.1.337's requests). In the `=` form, so that the option, which takes any number of values, takes
+        none of what follows it."""
+        return [f"--disallowedTools={SUBAGENT_TOOL}"]
 
     def edit_guard_args(self, command: str) -> List[str]:
         """`--settings` with a PreToolUse hook on its edit tools (EDIT_TOOLS) running `command`."""

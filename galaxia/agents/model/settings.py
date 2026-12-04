@@ -7,8 +7,11 @@ Named as step 21's home move will name the sections; until then each is read fro
 KEYS, the one place that maps them):
 
     AgentSettings     [platform] (step 21: [agents]): `trust_folders` -- an agent's terminal starts with its folder
-                      trusted, unless false -- and `chat`, what a message opens for an agent with no terminal open
-                      (the runtime's CHAT_MODES; anything else: the runtime's default)
+                      trusted, unless false -- `chat`, what a message opens for an agent with no terminal open
+                      (the runtime's CHAT_MODES; anything else: the runtime's default) -- and `subagents` (step 26),
+                      how an agent starts a subagent: "actors" (SUBAGENTS' first), as an actor, through the platform's
+                      tools, its harness's own subagent tool off; "harness", with its harness's own tool (anything
+                      else: DEFAULT_SUBAGENTS); read at each launch
     StartSettings     [cli] (step 21: [start]): `group`, the group `galaxia <harness>` files a run into when none is
                       named (today's key `gatherer`; "." one per session); `detach_key`, the key that detaches a
                       terminal attached to an agent (`galaxia <harness>`, `galaxia attach`): "ctrl-\\" (DETACH_KEYS'
@@ -28,6 +31,12 @@ DEFAULT_GROUP = "default"
 #: [start] detach_key's values: Ctrl-\ detaches (the default: the user's choice 4, 2026-12-01), or no key does.
 DETACH_KEYS = ("ctrl-\\", "none")
 DEFAULT_DETACH_KEY, NO_DETACH_KEY = DETACH_KEYS
+#: [agents] subagents' values (DESIGN.md, "Step 26", 4): a subagent an actor, its harness's own subagent tool off at
+#: launch; or the harness's own subagents, as before.
+SUBAGENTS = ("actors", "harness")
+SUBAGENTS_ACTORS, SUBAGENTS_HARNESS = SUBAGENTS
+#: How agents start subagents where the settings say nothing (or what no value of SUBAGENTS is).
+DEFAULT_SUBAGENTS = SUBAGENTS_HARNESS
 #: The keys of a harness's section that name a class of the user's own: `class = "module:Class"` or "file.py:Class"
 #: (relative to the home), or `file = "file.py"` with `class = "Class"`.
 OWN_CLASS = ("class", "file")
@@ -36,9 +45,10 @@ OWN_CLASS = ("class", "file")
 @dataclass(frozen=True)
 class AgentSettings:
     """[platform]'s settings the runtime reads (module doc). `chat` is the value as written where it is text, else
-    None: the runtime takes it where it is one of its modes."""
+    None: the runtime takes it where it is one of its modes. `subagents` one of SUBAGENTS."""
     trust_folders: bool = True
     chat: Optional[str] = None
+    subagents: str = DEFAULT_SUBAGENTS
 
     @classmethod
     def of(cls, table: object) -> "AgentSettings":
@@ -47,7 +57,10 @@ class AgentSettings:
             return cls()
         section = cast(Dict[str, Any], table)
         chat = section.get("chat")
-        return cls(trust_folders=section.get("trust_folders") is not False, chat=chat if isinstance(chat, str) else None)
+        subagents = section.get("subagents")
+        return cls(trust_folders=section.get("trust_folders") is not False,
+                   chat=chat if isinstance(chat, str) else None,
+                   subagents=subagents if subagents in SUBAGENTS else DEFAULT_SUBAGENTS)
 
 
 @dataclass(frozen=True)

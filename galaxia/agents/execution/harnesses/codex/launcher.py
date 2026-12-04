@@ -104,6 +104,9 @@ NO_DAEMON = "--no-daemon"                               # codex without its shar
 #: driver passes over); without it a headless codex asks no clarifying question. Its terminal is left as it is.
 HEADLESS_FEATURES = ("--enable", "default_mode_request_user_input")
 WINDOW_SHARE = 0.9                                      # codex compacts past this share of the window, whatever the limit
+#: Its spawn_agent family off (`own_subagents_off`, DESIGN.md "Step 26", 4): its feature `multi_agent` (0.169:
+#: deprecated, on by default; multi_agent_v2, off by default, is not turned on).
+SUBAGENTS_OFF = "features.multi_agent=false"
 
 
 def _chatgpt_login(codex_home: str) -> bool:
@@ -497,6 +500,12 @@ class CodexLauncher(LauncherBase):
         to 600 s."""
         return ["-c", f'mcp_servers.{name}.url="{url}"',
                 "-c", f"mcp_servers.{name}.tool_timeout_sec={MCP_TOOL_SECONDS}"]
+
+    def own_subagents_off(self) -> List[str]:
+        """Its feature `multi_agent` off for the run (`-c`, SUBAGENTS_OFF): its spawn_agent family -- in 0.169 a
+        deferred namespace, multi_agent_v1, found through tool_search -- is then not among its model's tools (checked
+        in its requests)."""
+        return ["-c", SUBAGENTS_OFF]
 
     hooked_env = ("CODEX_OSS_BASE_URL",)      # (an OSS provider's: the others' base_url is a `-c` of its command line)
     defaults = {"command": ["codex"], "provider": "", "port": 4013, "log_dir": "", "env": {}}

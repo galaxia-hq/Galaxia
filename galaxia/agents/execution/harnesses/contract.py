@@ -2,7 +2,8 @@
 Code, Codex, Antigravity, pi, opencode, or the user's own -- is: one plugin, its `info` (the model's HarnessInfo, data
 alone) and seven parts, each a Protocol below. VERSION says the contract's; a change to it is a versioned change, said
 here, as the policy interface's are (2: the `machine` part, step 23.3; 3: the terminal part's `headless_driver` and
-`answer_message`, a harness driven headless through its own protocol -- driver.py).
+`answer_message`, a harness driven headless through its own protocol -- driver.py; 4: the launcher's
+`own_subagents_off`, its own subagent tool left out -- step 26).
 
     launcher    how it is started: its arguments, its environment, its models, its settings      (the runtime)
     terminal    its screen and keys: its box, menus, permission prompts, answers, its rename command, headless
@@ -37,7 +38,7 @@ if TYPE_CHECKING:
     from .driver import Driver
     from .launching import Launch, Run
 
-VERSION = "3"
+VERSION = "4"
 
 
 class Launcher(Protocol):
@@ -53,6 +54,7 @@ class Launcher(Protocol):
     def instruction_args(self, text: str) -> List[str]: ...
     def edit_guard_args(self, command: str) -> List[str]: ...
     def mcp_args(self, name: str, url: str) -> Optional[List[str]]: ...
+    def own_subagents_off(self) -> List[str]: ...
     def screen_env(self, fullscreen: bool) -> Dict[str, Optional[str]]: ...
     def headless_args(self, session: str, resume: bool = False, model: Optional[str] = None, **kw) -> List[str]: ...
     def models(self, env: Optional[Dict[str, str]] = None) -> Dict[str, Any]: ...
