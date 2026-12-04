@@ -8,12 +8,6 @@
 #   reason, added
 
 [[test]]
-id = "pw:frontend/compositor/e2e/groups-app.spec.ts"
-title = "Manage groups, drawn out of sight, takes no keys as the home changes: the frame that has them keeps them"
-reason = "fails in combined runs (after other specs), passes alone: which frame has the keys depends on what ran before"
-added = 2026-12-03
-
-[[test]]
 id = "pw:frontend/desktop/e2e/browser.spec.ts"
 title = "a tab the agent opens while its pane shows something else: at the pane's size, drawn whole, pictured"
 reason = "the rail's hover card left over the pane covers the page's picture now and then"

@@ -489,7 +489,7 @@ it with nothing installed).
 
 ### The map of parts
 
-`tests/selection/parts.toml`: 83 parts, each its source paths and the parts it depends on --
+`tests/selection/parts.toml`: 84 parts, each its source paths and the parts it depends on --
 
 | Kind | Parts |
 |---|---|
@@ -519,10 +519,10 @@ How a part's dependencies are known:
 
 ### Each test's parts
 
-290 tests (since 15.12a; 314 before it): 129 of the Python suite (each module of tests/, the conformance suite one per
+292 tests (since 15.12a; 314 before it, less the Python server's): 130 of the Python suite (each module of tests/, the conformance suite one per
 part of the platform), 48 of the context side's (tests/context/, its TypeScript plugins' one), 20 packages' own checks
 (each package's typecheck, unit tests and formatting: `node:<package>`), 6 checks of the repository (lint, the
-generated files, the builds), 80 browser test files of the page, 6 of the desktop app, 1 of a test app.
+generated files, the builds), 81 browser test files of the page, 6 of the desktop app, 1 of a test app.
 
 - **A unit test: by what it imports** -- its own imports and those of the test modules and helpers it imports, resolved
   to files and so to parts. A package's tests: its own parts.
@@ -606,7 +606,8 @@ its failure fails no job; the job's summary lists how each quarantined test did.
 names a test there is. Seeded (2026-12-03): test_galaxia_supervised's platform switch (about 1 run in 20), the agents
 part of the conformance suite on the Python job, test_platform's `--out` command test (CI only), Manage groups' keys
 test (groups-app.spec, in combined runs), the desktop app's tab opened while its pane shows something else -- the
-first three gone with the Python server (15.12a), and with them an entry's `platform` (one platform runs every test).
+first three gone with the Python server (15.12a), and with them an entry's `platform` (one platform runs every test);
+Manage groups' taken off once the page kept the keyboard as panels load (8d2232be: 20 of 20 at 4 workers, Chromium).
 
 ### The minutes
 
@@ -9851,9 +9852,11 @@ platform of its own, and the tests run side by side:
   slots.ts's placeLater) loads its first page, Chromium gives the keyboard back to the page itself -- a row just
   pressed in the list loses focus, a box or a menu just opened there closes. With workers side by side those panels
   load while a test clicks: five tests failed now and then (a row pressed right after the page opened, under six
-  workers: 12 of 100 lost the keyboard; with the frames in one process, as the other engines have them, 0 of 100). They wait for those panels first (e2e/home.ts's `settled`, `openSettled`). A person
-  clicking in the list in the page's first second meets it too: the page itself could keep the keyboard where it was
-  as those panels load -- not done here.
+  workers: 12 of 100 lost the keyboard; with the frames in one process, as the other engines have them, 0 of 100).
+  They waited for those panels first (e2e/home.ts's `settled`, `openSettled`) until the page kept the keyboard itself
+  (8d2232be: the platform's blank page loaded early on each such app's origin, the "places out of sight later" note
+  under the front end's layout): `openSettled` is gone, and `settled` stays in apps.spec's openNotepad alone, for a
+  row's hover card. A person clicking in the list in the page's first second no longer meets it either.
 - **`pnpm e2e`** (scripts/e2e.mjs): one Playwright run for every engine chosen (`--engine E`, else all three) --
   the engines share its workers -- built first once (scripts/e2e-build.mjs; the config's globalSetup builds when
   `playwright test` runs alone), spec files passed through (`pnpm e2e e2e/list.spec.ts ...`), each engine's counts
