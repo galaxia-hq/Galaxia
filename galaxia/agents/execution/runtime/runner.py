@@ -524,8 +524,11 @@ class Runner:
             except (OSError, ValueError) as exc:
                 raise SessionError(f"the agent is gone: {exc}") from exc
             a.asks.pop(mine.id, None)
-            if not mine.recorded:                    # what the platform recorded of it, settled
-                actions.ask_settled(group, self.session_id, _ask_key(mine), answers.summary(ask, choice))
+            # settled once its answer is written, as a terminal's dialog seen closed settles it (`watch_closing`): by
+            # the view's key where a hook or its record recorded the ask, else by the platform's -- not left to the
+            # tool it allowed, which may run long before its harness says more
+            actions.ask_settled(group, self.session_id, ask.names if mine.recorded else _ask_key(mine),
+                                answers.summary(ask, choice))
         sent = Answered(call=ask.names, summary=answers.summary(ask, choice), expect=[], at=time.time())
         self.answered = sent
         actions.answer_given(group, self.session_id, sent)
@@ -901,7 +904,10 @@ class Runner:
                 facts = a.driver.read(event)
                 if facts:
                     with self.lock:
-                        self._read(a, facts)
+                        try:
+                            self._read(a, facts)
+                        except Exception as exc:     # a fact it could not record: said, the reading goes on
+                            a.log.write(f"--- {sessions.timestamp()} not read: {type(exc).__name__}: {exc}\n")
         except held.Detached:                        # let go of: it goes on in the supervisor (`_follow_terminal`)
             return
         code = a.finish()

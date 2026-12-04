@@ -68,7 +68,8 @@ def keep(on: bool) -> bool:
     return was
 
 
-def new_event(kind: str, **payload: Any) -> Dict[str, Any]:
+def new_event(kind: str, /, **payload: Any) -> Dict[str, Any]:
+    """An event of type `kind` holding `payload` (with when: `at`) -- a payload's own "kind" (an ask's) its own."""
     return {"type": kind, "id": f"{kind}:{uuid.uuid4().hex}", "payload": {"at": time.time(), **payload}}
 
 

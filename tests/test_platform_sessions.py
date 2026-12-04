@@ -386,17 +386,21 @@ class AgentTest(SessionsBase):
 
     def test_what_it_asks_is_answered_through_its_driver(self):
         """A permission a headless agent asks, as Chat answers it (the view's ask: its tool call's id): its driver
-        answers it, its turn goes on and ends; asked again, a choice that does not fit is refused."""
+        answers it -- settled at once, by the view's key (its hook's), not when the tool it allowed ends -- its turn
+        goes on and ends; asked again, a choice that does not fit is refused."""
         from galaxia.agents.model.ask import Asked, Choice
         os.environ["FAKE_AG_DELAY"] = "0"
         sid = self.s.create("g", self.work, harness="claude").id
         self.s.send(sid, "do it [ask]")
         self.until(lambda: self.agent(sid) is not None and self.agent(sid).asks)
         [ask] = self.agent(sid).asks.values()
+        self.assertTrue(ask.recorded)                                     # Claude Code's: its hook records it
         view = Asked(id="hook-key", kind="permission", harness="claude", call=ask.call)
         with self.assertRaises(ValueError):                               # AnswerError: neither allowed nor not
             self.s.answer(sid, view, Choice({"pick": 1}))
-        sent = self.s.answer(sid, view, Choice({"allow": True}))
+        with unittest.mock.patch.object(actions, "ask_settled") as settled:
+            sent = self.s.answer(sid, view, Choice({"allow": True}))
+        self.assertEqual(settled.call_args.args[1:3], (sid, "hook-key"))
         self.assertEqual(sent.call, "hook-key")
         self.until(lambda: self.session(sid)["turns"] == 1 and self.session(sid)["status"] == "idle")
         self.assertEqual(self.agent(sid).asks, {})

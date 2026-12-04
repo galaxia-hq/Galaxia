@@ -210,6 +210,24 @@ class ExecTest(CodexBase):
         [started] = [x for x in self.logged() if x.get("thread")]
         self.assertNotIn("model", started["params"])                # no model chosen: codex's own
 
+    def test_an_approval_it_asks_is_recorded_and_answered_through_its_driver(self):
+        """A command approval its app server asks (no record or hook of codex's says so): the platform records it asked
+        (`asked`, under its own key), Chat's answer goes to its driver and settles it, and the turn goes on."""
+        from galaxia.agents.model.ask import Asked, Choice
+        recorded = []
+        with unittest.mock.patch.object(actions, "record", lambda group, channel, events: recorded.extend(events)):
+            sid = self.s.create("g", self.work, harness="codex").id
+            self.s.send(sid, "do it [ask]")
+            asked = self.until(lambda: [e for e in recorded if e["type"] == "asked"])
+            self.assertEqual((asked[0]["payload"]["kind"], asked[0]["payload"]["tool"]), ("permission", "shell"))
+            key = asked[0]["payload"]["call"]
+            view = Asked(id=key, kind="permission", harness="codex")
+            self.s.answer(sid, view, Choice({"allow": True}))
+            self.until(lambda: self.session(sid)["turns"] == 1)
+            settled = [e for e in recorded if e["type"] == "ask_settled"]
+            self.assertEqual([e["payload"]["call"] for e in settled], [key])
+            self.assertIsNone(self.session(sid)["last_error"])
+
     def test_a_failed_turn_says_why(self):
         os.environ["FAKE_AG_FAIL"] = "1"
         try:
