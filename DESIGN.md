@@ -9838,6 +9838,54 @@ start ("it ended before saying hello"), where Sandboxes places it first.
    machine).
 4. **The list of machines in `machines.json`** (recommended: the home's own small file), or a table of `agents.db`.
 
+#### Headless drivers: Claude Code and Codex driven through their own protocols, the plan
+
+Chat sends a message by typing it into the harness's terminal, and reads its screen for what it asks: most of Chat's
+bugs came from that path (a dialog that swallows a message, Esc as it starts up, the box not found). Galaxia's
+headless mode (the runtime's `headless`: Claude Code `-p` with stream-json, a `codex exec` a turn) is off by default
+(`[agents] chat = "terminal"`) and can answer nothing: no Esc, no question, no permission. ag's branch
+`headless-driver` (2026-11-06/07, never merged) drove both through their own protocols -- Claude Code's stream-json
+control, codex's app server -- and is the reference for this plan.
+
+- **Part 1, the drivers** (harnesses/driver.py, claude/driver.py, codex/driver.py; the terminal part's
+  `headless_driver` and `answer_message`: the harness contract's VERSION 3). Nothing runs them yet.
+- **Part 2, the runtime drives them**, after step 23's follow-up that wakes an idle agent when its background command
+  ends (the same turn-start path): messages, Esc, answers and that wake through the driver; Chat answers a headless
+  agent's asks through the runtime, not the terminal's keys; the launchers' `headless_args` take the drivers' options
+  (claude/driver.py's `driven_args`, codex/driver.py's `app_server_args`); a harness's terminal opened on demand by
+  handing the session over between turns ("opens when this turn ends", or "stop the turn and open").
+- **Part 3**: headless the default for every harness with a driver; Antigravity, OpenCode and Pi stay in a terminal.
+
+The executor (step 23): a headless run is launched as a terminal one is (runtime/launch.py's `launched`, then the
+harness's launcher), so its machine tools are the relay's stand-ins too. With them, a switch to the terminal mid-turn
+cuts the turn but not a command, which runs on in its executor and is kept. Codex pointed at its executor through
+`CODEX_EXEC_SERVER_URL` was checked in its terminal; in its app server, part 2's live test checks it.
+
+##### As built (part 1)
+
+The drivers are ag's branch's, on Galaxia's harness parts (their helpers: claude/transcript.py's `ask_of`,
+`tool_call`; codex/transcript.py's `questions_of`, `view_of`). Each was then run against the installed harness
+directly -- a scratch folder, no Galaxia home, GALAXIA_*/AG_* unset; Claude Code haiku with nothing saved
+(`--no-session-persistence`, `--strict-mcp-config`), codex in a scratch CODEX_HOME -- through a permission refused, a
+question answered, an interrupt mid-command and a message after it (codex: a message steered into a running turn
+too). Every step went as the driver says; the lines each wrote are tests/headless_runs/ (paths, ids and the account
+made plain), played back by tests/test_headless_drivers.py: given the same messages, answers and interrupts, each
+driver writes what it wrote then, line for line, and reads the same facts.
+
+Found, for part 2:
+- **Claude Code 2.1.336** writes `system` `thinking_tokens` lines and echoes our control responses back (both read as
+  nothing); refuses a standalone `sleep` itself; after a refusal the model may ask again (each its own request).
+- **codex 0.169.1** has no request a client sets Plan mode with (a thread's collaboration mode only comes back in its
+  settings), so its `request_user_input` reaches a headless agent only with the feature `default_mode_request_user_input`
+  on (`--enable`, "under development": a warning each run) -- part 2's to decide. On "on-request" in a read-only
+  sandbox a refused write is not asked again (its model does not escalate); "untrusted" asks before each command.
+  `turn/start` takes a `clientUserMessageId`: a send's id given to codex itself, for the links of a send to the
+  message it became. It asks of its client requests the driver refuses (`item/tool/call`, `openai/form`,
+  `attestation/generate`, an auth token refresh for a client that holds the tokens): none it makes of us here.
+- **Claude Code run with no terminal keeps a message Esc stopped before its answer**, marked interrupted, and sends it
+  again with its next call (its terminal takes it back): what the call path withdraws on a hang-up must tell the two
+  apart (the branch's `takes_back`, by its User-Agent's `sdk-`).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

@@ -38,6 +38,7 @@ from galaxia.agents.model import event_types
 if TYPE_CHECKING:
     from galaxia.utils.terminal.screen import Screen
 
+    from .driver import Driver
     from .launching import Launch, Run
 
 
@@ -606,6 +607,18 @@ class TerminalBase:
         """What one event it writes on its stdout, headless (a JSON line), says: {"ended": True, "error": its words, or
         None} for a turn's end; {"error": ...} for a turn that failed; {"session": its own id for the session}; None
         for anything else."""
+        return None
+    def headless_driver(self, session: str, resume: bool = False, model: Optional[str] = None,
+                        permission_mode: Optional[str] = None, cwd: Optional[str] = None) -> "Driver":
+        """A Driver (driver.py) for one process of `session` run headless, as `headless_args` started it: what to write
+        to it and what it writes means. By default the one built from `headless_message` and `headless_event`: a
+        message between turns, nothing asked."""
+        from .driver import Driver          # driver.py reads this module
+        return Driver(self)
+    def answer_message(self, ask: Dict[str, Any], choice: Dict[str, Any]) -> Optional[str]:
+        """The message that answers what it asked -- an ask its record shows (`answer_keys`' `ask`), which it holds open
+        as no request of its protocol while it runs headless (codex's plan) -- with `choice`; None: no message answers
+        it. Raises AnswerError where `choice` does not fit."""
         return None
     def answer_keys(self, ask: Dict[str, Any], choice: Dict[str, Any]) -> List[str]:
         """The keys that answer `ask` -- what it asks in its terminal ({kind: "question", questions} or {kind:

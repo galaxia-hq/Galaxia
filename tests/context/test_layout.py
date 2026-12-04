@@ -47,11 +47,13 @@ RULES = ("terminal.py", "transcript.py", "record.py", "tests")
 HAS_RULES = ("codex", "claude", "antigravity")
 #: A harness whose machine tools can go to an executor (step 23.3): its machine part, and Claude Code's stand-ins' data.
 MACHINE = {"claude": ("machine.py", "machine_tools.json"), "codex": ("machine.py",)}
+#: A harness driven headless through its own protocol (DESIGN.md, "Headless drivers"): its driver.
+DRIVER = {"claude": ("driver.py",), "codex": ("driver.py",)}
 HALVES = {".py": ("adaptor.py", "hook.py"),
           ".ts": ("adaptor.ts", "to_events.ts", "to_messages.ts", "context_manager.ts", "setup.ts")}
 #: What the harnesses share, beside their folders.
 SHARED = ("__init__.py", "base.py", "launching.py", "contract.py", "registry.py", "records.py",
-          "session_files.py", "executor.py",
+          "session_files.py", "executor.py", "driver.py",
           "DESIGN.md", "stub", "event_types.gen.ts")   # (the agent layer's event types, pi's and opencode's copy)
 PLATFORM_COMMANDS = ("platform.py", "supervised.py", "attach.py", "restart.py")   # restart.py: the platform's restart worker (step 15.1)
 TS_IMPORT = re.compile(r"""(?:^|\n)\s*import\s([^;]*?)\sfrom\s+["']([^"']+)["']""")
@@ -298,7 +300,7 @@ class FoldersTest(unittest.TestCase):
         for harness in HARNESSES:
             found = {n for n in os.listdir(os.path.join(REPO, H_DIR, FOLDER[harness])) if n != "__pycache__"}
             self.assertEqual(found, set(PARTS) | set(HALVES[EXT[harness]]) | (set(RULES) if harness in HAS_RULES else set())
-                             | set(MACHINE.get(harness, ())), harness)
+                             | set(MACHINE.get(harness, ())) | set(DRIVER.get(harness, ())), harness)
 
     def test_the_tools_reach_into_no_harness(self):
         """Of a harness's folder, the tools may read its rules alone (what a harness is: its parts' modules)."""

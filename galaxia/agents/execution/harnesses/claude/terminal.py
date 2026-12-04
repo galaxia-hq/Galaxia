@@ -148,6 +148,12 @@ class ClaudeTerminal(TerminalBase):
     def headless_message(self, text: str) -> str:
         return json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n"
 
+    def headless_driver(self, session: str, resume: bool = False, model: Optional[str] = None,
+                        permission_mode: Optional[str] = None, cwd: Optional[str] = None):
+        """Its stream-json control protocol (driver.py's StreamDriver), for a run with its DRIVER_ARGS."""
+        from .driver import StreamDriver
+        return StreamDriver(self)
+
     def headless_event(self, event: dict) -> Optional[dict]:
         """Its `result` line: the turn's end, an error unless it says success."""
         if not isinstance(event, dict) or event.get("type") != "result":

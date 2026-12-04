@@ -1,7 +1,8 @@
 """The harness plugin contract (DESIGN.md, "Step 20c": the harness, defined): what a harness Galaxia runs -- Claude
 Code, Codex, Antigravity, pi, opencode, or the user's own -- is: one plugin, its `info` (the model's HarnessInfo, data
 alone) and seven parts, each a Protocol below. VERSION says the contract's; a change to it is a versioned change, said
-here, as the policy interface's are (2: the `machine` part, step 23.3).
+here, as the policy interface's are (2: the `machine` part, step 23.3; 3: the terminal part's `headless_driver` and
+`answer_message`, a harness driven headless through its own protocol -- driver.py).
 
     launcher    how it is started: its arguments, its environment, its models, its settings      (the runtime)
     terminal    its screen and keys: its box, menus, permission prompts, answers, its rename command, headless
@@ -33,9 +34,10 @@ from galaxia.agents.model.harness import HarnessInfo
 if TYPE_CHECKING:
     from galaxia.utils.terminal.screen import Screen
 
+    from .driver import Driver
     from .launching import Launch, Run
 
-VERSION = "2"
+VERSION = "3"
 
 
 class Launcher(Protocol):
@@ -70,6 +72,9 @@ class Terminal(Protocol):
     def rename_command(self, name: str) -> Optional[str]: ...
     def headless_message(self, text: str) -> str: ...
     def headless_event(self, event: Dict[str, Any]) -> Optional[Dict[str, Any]]: ...
+    def headless_driver(self, session: str, resume: bool = False, model: Optional[str] = None,
+                        permission_mode: Optional[str] = None, cwd: Optional[str] = None) -> "Driver": ...
+    def answer_message(self, ask: Dict[str, Any], choice: Dict[str, Any]) -> Optional[str]: ...
 
 
 class Transcript(Protocol):

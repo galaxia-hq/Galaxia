@@ -149,6 +149,23 @@ class CodexTerminal(TerminalBase):
             return Box.AWAY
         return Box.HOLDS if typed_in(screen, first, end, 1).strip() else Box.EMPTY
 
+    def headless_driver(self, session: str, resume: bool = False, model: Optional[str] = None,
+                        permission_mode: Optional[str] = None, cwd: Optional[str] = None):
+        """Its app server's protocol (driver.py's AppServerDriver), for a run with its `app_server_args`."""
+        from .driver import AppServerDriver
+        return AppServerDriver(self, session, resume, model, permission_mode, cwd)
+
+    def answer_message(self, ask: dict, choice: dict) -> Optional[str]:
+        """A plan it proposes is taken, or sent back, by a message (its terminal's dialog types one): IMPLEMENT, or the
+        reader's words."""
+        if ask.get("kind") != "plan":
+            return None
+        if choice.get("plan") == "implement":
+            return IMPLEMENT
+        if choice.get("plan") == "change":
+            return one_line(choice.get("text"))
+        raise AnswerError("implement the plan or say what to change")
+
     def headless_event(self, event: dict) -> Optional[dict]:
         """`thread.started` (its thread: the session's own id), `turn.completed`, `turn.failed` and `error`."""
         kind = event.get("type") if isinstance(event, dict) else None
