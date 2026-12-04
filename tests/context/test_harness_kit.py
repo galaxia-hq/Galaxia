@@ -69,8 +69,11 @@ class SeparateTest(unittest.TestCase):
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{rel} imports {m}")
 
     #: A harness's rules, its parts' modules split from its facts.py (today's harness_kit/<h>.py) at step 20c: each the
-    #: rules before it in this order alone, of its own folder.
-    RULES = ("info", "files", "transcript", "record", "terminal")
+    #: rules before it in this order alone, of its own folder. Its driver (DESIGN.md, "Headless drivers": claude's and
+    #: codex's) is one: its terminal part's headless protocol -- what to write to the harness run headless and what its
+    #: lines mean, no I/O of its own -- reading its transcript's facts (what it asks, how a call shows), and its
+    #: terminal part's `headless_driver` hands it out; so before the terminal.
+    RULES = ("info", "files", "transcript", "record", "driver", "terminal")
 
     def test_facts_are_their_own(self):
         """Each harness's rules (RULES, its facts.py's before step 20c): the standard library, the harnesses' own base,
