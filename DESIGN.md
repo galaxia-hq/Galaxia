@@ -10098,6 +10098,84 @@ Found, for part 2:
   passes over.
 - **The stub** speaks its app server's JSON-RPC (stand_in.py's `codex_app_server`), and the Codex tests' fake runs it.
 
+#### Step 25: an agent is a Chat and an executor, the plan
+
+**The user's, 2026-12-04**, with their choices (open choices 1-4 below, settled). Builds on step 23 (the executor, machines,
+the Sandboxes app) and replaces its "a Local executor for every agent" switch.
+
+##### Summary
+
+- **An agent is a bundle of two apps**: its **Chat** (what the user talks to it in) and its **executor** (where its commands
+  and edits run). Starting an agent opens both, the executor at the agent's folder on This Mac.
+- **Each agent has its own executor** (choice 2): its commands go to the executor window attached to it, else its task's,
+  else a Local one -- so two agents of one task can run on two machines.
+- **"+" says "Agent"**, on the default harness (Settings -> General, `[start] harness`), with one small line under it to
+  start one on the other harness instead (choice 1).
+- **Settings -> Machines** replaces the Sandboxes app (choice 3): the machines listed and added there, as Apps installs
+  apps. What adds a machine (a server over SSH, a gcloud VM, a container on a machine, any command), checks its Python,
+  copies a folder in (asking before one there already) and removes what it made, moves into the machines service
+  (galaxia/core/machines, Python): the platform passes its calls through; the Settings page calls them.
+- **An app with no panel is not shown on its own** (choice 4): not as a row of the list, a tile of the rail, or in a
+  tab's map. An agent's hover card shows its Chat and its executor ("Executor · <machine> · <folder>"); a click on the
+  executor picks the machine and folder it runs on -- the agent goes on, no restart (the stand-ins learn the new folder:
+  step 23's follow-ups).
+- **Chat's info panel** starts with the agent's own section: its harness, its executor's machine and folder (Change...,
+  the same picker), and the other apps given to it -- the beginning of an agent's settings.
+
+##### 1. Settings -> Machines (the machines service, the Sandboxes app retired)
+
+| Piece | Where | What |
+|---|---|---|
+| Adding a machine, by kind | galaxia/core/machines (Python): from apps/sandboxes/sandboxes/{reach,copying,runner,kept}.py | `add` given a kind and its fields (ssh: host, user, key, port; gcloud: zone, instance, project; container: image, on which machine; command), Python checked (3.9 or later), a folder copied in (asking where one is there: a pending step the page answers), then the machine added; `remove` of what it made alone (its container by its label, Galaxia's folder there where adding made it). Its records: the service's own (sandboxes.json carried over once) |
+| The calls | interfaces/definition.json `machines.*` (1.6 has list, add, remove, port) | `machines.add` gains its kinds and a job to follow (`machines.jobs`/`machines.answer`), system tier with `machines` |
+| The page | apps/settings/panel: a Machines page beside General and Apps | the machines (This Mac first): connected or since when, Python, the agents running there; Add (the four kinds), Remove, a job's steps as it runs |
+| The Sandboxes app | apps/sandboxes | retired: its task menu's "Run commands on a machine..." goes (an agent's hover card and Chat's section do it now) |
+
+##### 2. Starting an agent: Chat + its executor
+
+- **The platform** (agents/starts.ts; relationships/access/placing.ts): `agents.create` (and what starts an agent with
+  a message) opens the executor's window at the agent's folder, on This Mac, attached to the agent, in its task -- a
+  new task of the two where the agent is in none. Every agent started from then on has one; one started before keeps
+  what it has.
+- **The routing** (relationships/access/serving.ts `executorOf`): the executor window attached to the agent; else its
+  task's; else its own Local one (as now). The `every_agent` choice and its Settings switch go: an agent has its executor
+  from its start.
+- **The start menu** (apps/sidebar's frame/starts.ts `startMenu`, list/Menus.tsx; the new tab's Launcher): one "Agent",
+  on `[start] harness` (Settings -> General: the harnesses runnable here, Claude Code by default where it runs), and a
+  small "on <the other one>" line under it. A harness not runnable here is not offered.
+
+##### 3. The list, the rail, the tabs, the hover card
+
+- **An app with no panel** (its manifest has no `[panel]`: the executor, file activity, any installed one) is left out of
+  the list's rows, the rail's tiles and a tab's map; it is still the agent's, and its task's.
+- **An agent's hover card** (apps/sidebar's popup/card.tsx) shows its Chat and its executor: "Executor · This Mac ·
+  ~/work", its state where its machine is unreachable. A click on the executor opens the machine picker: the machines
+  (Settings -> Machines'), then a folder there (the agent's folder's name under the machine's home by default); picked,
+  the executor is placed there (apps.place where it is not yet: a refusal says so otherwise), its window opened at that
+  folder and attached to the agent, the one before closed. Its running agent goes on.
+
+##### 4. Chat's info panel: the agent's section
+
+At the top of Details (apps/chat/panel's details/Details.tsx): the harness it runs on; its executor -- machine, folder,
+reachable or not -- with "Change..." (the picker above); the apps given to it (its task's windows and its group's apps,
+each with what it is), each opened from there. Later the agent's settings.
+
+##### 5. Pieces, in order
+
+| | Piece | Depends on |
+|---|---|---|
+| 25.1 | The machines service adds and removes by kind; Settings -> Machines; Sandboxes retired | -- |
+| 25.2 | An agent started with its executor; routing per agent; "+ Agent" and `[start] harness`; `every_agent` gone | -- |
+| 25.3 | Panel-less apps out of the list, rail and tabs; the hover card's Chat and executor with the picker | 25.2 (25.1 for the machines it lists) |
+| 25.4 | Chat's agent section | 25.2, 25.3's picker |
+
+##### 6. Open choices (settled by the user, 2026-12-04)
+
+1. The harness: a default in Settings, and a small override line in "+" (not asked each time).
+2. An executor per agent (not per task).
+3. Adding machines in the machines service (Python), not the platform's TypeScript.
+4. Hidden: any app with no panel (not the executor alone).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
