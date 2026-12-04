@@ -3,7 +3,7 @@
 // machines listed, each one's link as it is now, and `watch`, each one's state as it changes -- connected on its first
 // call, and again on the next once its connection has ended (the service restarted).
 import { RpcError } from "../../../../utils/rpc/client.ts";
-import type { Feed, MachinesCalls } from "../../protocols/services.ts";
+import type { Feed, MachinesCalls } from "../../interfaces/services.ts";
 import { MachinesClient } from "./machines_service_client.gen.ts";
 
 export class MachinesService implements MachinesCalls {

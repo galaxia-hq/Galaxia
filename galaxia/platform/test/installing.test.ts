@@ -19,7 +19,7 @@ import { Finding } from "../src/installer/finding.ts";
 import { FirstRun, sortedJson } from "../src/installer/first_run.ts";
 import { gitFailed, gitUrl, InstallError, Installing, SOURCE } from "../src/installer/installing.ts";
 import { Requests } from "../src/installer/requests.ts";
-import { AppError } from "../src/protocols/dispatch.ts";
+import { AppError } from "../src/interfaces/dispatch.ts";
 import { built, rootFrom } from "../src/shared/build_paths.ts";
 import { Clock } from "../src/shared/clock.ts";
 

@@ -7,8 +7,8 @@
 // (`placedThere`), saying it must be placed first: started, it would end before saying hello.
 import { randomBytes } from "node:crypto";
 import path from "node:path";
-import { appFolderOn, SDK_THERE } from "../../protocols/machines.ts";
-import type { SupervisorCalls } from "../../protocols/services.ts";
+import { appFolderOn, SDK_THERE } from "../../interfaces/machines.ts";
+import type { SupervisorCalls } from "../../interfaces/services.ts";
 import type { Serve } from "./connection.ts";
 import { Log, PYTHONS } from "./process.ts";
 import { SupervisedProcess } from "./supervised.ts";

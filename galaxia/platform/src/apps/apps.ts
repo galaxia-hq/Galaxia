@@ -38,10 +38,10 @@ import {
   type HostedApp,
   type Instance,
   type ToolResult,
-} from "../protocols/apps.ts";
-import { AppError } from "../protocols/dispatch.ts";
-import type { InstalledApps } from "../protocols/installer.ts";
-import type { AgentCalls, LogCalls, SupervisorCalls } from "../protocols/services.ts";
+} from "../interfaces/apps.ts";
+import { AppError } from "../interfaces/dispatch.ts";
+import type { InstalledApps } from "../interfaces/installer.ts";
+import type { AgentCalls, LogCalls, SupervisorCalls } from "../interfaces/services.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { Home } from "../shared/home_folder.ts";
 import type { Store } from "../shared/store.ts";
@@ -53,7 +53,7 @@ import { nativeLink } from "./backends/native_pages.ts";
 import { made, settled } from "./notices.ts";
 import { Messenger, OwnAgentsTable } from "./own_agents.ts";
 import { backendOf, Hosted, type Starts } from "./hosted.ts";
-import type { MachinesOffered } from "../protocols/machines.ts";
+import type { MachinesOffered } from "../interfaces/machines.ts";
 import { servedAs, servedFile } from "./backends/served_files.ts";
 import { Settings } from "./settings.ts";
 import { peerAnswer } from "./backends/streamed.ts";

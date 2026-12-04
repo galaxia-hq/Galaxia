@@ -27,8 +27,8 @@
 // the folders in it are open again, its actors as they are. Putting an actor or a folder in a closed folder, or making
 // one there, reopens it, and the closed folders it is in.
 import type { DatabaseSync } from "node:sqlite";
-import type { AgentCalls } from "../../protocols/services.ts";
-import type { Marks } from "../../protocols/relationships.ts";
+import type { AgentCalls } from "../../interfaces/services.ts";
+import type { Marks } from "../../interfaces/relationships.ts";
 import { cut, oneLine, quoted, textOf } from "../../shared/text.ts";
 import { agentError, FolderError } from "../errors.ts";
 import { APP, type GroupTree, type Kept, PLACED } from "./storage.ts";

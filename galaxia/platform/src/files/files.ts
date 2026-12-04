@@ -3,10 +3,10 @@
 // backend's), and the edit guard's answer. A file's live document is its editor app's own (galaxia-fileedit's). A
 // service no part imports: its answers registered with the gate, its routes with connections/http/; what it needs of
 // apps/ (the guard, a backend asked) handed in by main.ts (protocols/files.ts), so it could be a process of its own.
-import type { Calls } from "../protocols/dispatch.ts";
-import type { AppsAsked, DocsNeeds } from "../protocols/files.ts";
-import type { Routes } from "../protocols/http.ts";
-import type { AgentCalls } from "../protocols/services.ts";
+import type { Calls } from "../interfaces/dispatch.ts";
+import type { AppsAsked, DocsNeeds } from "../interfaces/files.ts";
+import type { Routes } from "../interfaces/http.ts";
+import type { AgentCalls } from "../interfaces/services.ts";
 import { answers } from "./calls.ts";
 import { addRoutes } from "./routes.ts";
 

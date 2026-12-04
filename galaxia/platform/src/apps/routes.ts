@@ -25,9 +25,9 @@
 //
 // A refusal is the page's {"error": message} with its status (an AppError's).
 import { ON_TASK, settingOf, settingValue, toDict } from "@galaxia/protocol";
-import type { AppApiRequest, Req, Res, Routes } from "../protocols/http.ts";
-import { AppError } from "../protocols/dispatch.ts";
-import type { AgentCalls } from "../protocols/services.ts";
+import type { AppApiRequest, Req, Res, Routes } from "../interfaces/http.ts";
+import { AppError } from "../interfaces/dispatch.ts";
+import type { AgentCalls } from "../interfaces/services.ts";
 import type { Clock } from "../shared/clock.ts";
 import { answer, dumps, failure, HttpError, jsonBody, notFound } from "../shared/http_answers.ts";
 import { framed as frameBytes } from "./backends/backend.ts";

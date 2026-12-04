@@ -59,7 +59,7 @@ paths = ["*.md", "**/*.md", "LICENSE"]
 platform-core = ["platform.http", "platform.dispatch", "platform.services", "platform.overview", "platform.shared", "platform.main"]
 platform-all = [
   "@platform-core", "platform.apps", "platform.relationships", "platform.agents", "platform.files",
-  "platform.tool_gateway", "platform.installer", "platform.machines",
+  "platform.mcp", "platform.installer", "platform.machines",
 ]
 # the page as every browser test loads it: the compositor, the Sidebar (the list), the platform's frame
 page = ["compositor", "app.sidebar", "@platform-core"]
@@ -80,7 +80,7 @@ agent = ["@pane", "agents.runtime", "agents.harness.stub", "agents.service", "ag
 [parts."contract.agent_api"]
 # the data, and the TypeScript generated of it (its "generated": the Python, agent_api.py, is the protocols' part's)
 paths = [
-  "galaxia/agents/protocols/agent_api.json", "galaxia/platform/src/protocols/agent_api.gen.ts",
+  "galaxia/agents/protocols/agent_api.json", "galaxia/platform/src/interfaces/agent_api.gen.ts",
   "galaxia/platform/src/connections/services/agent_service_client.gen.ts", "frontend/packages/turns/src/agent_api.gen.ts",
 ]
 
@@ -96,7 +96,7 @@ deps = ["contract.context", "utils.rpc"]
 [parts."contract.log"]
 # the data and the TypeScript generated of it (the Python client, log_client.py, is core.log's: it imports core)
 paths = [
-  "galaxia/core/log/log.json", "galaxia/platform/src/protocols/log.gen.ts", "galaxia/platform/src/connections/services/log_service_client.gen.ts",
+  "galaxia/core/log/log.json", "galaxia/platform/src/interfaces/log.gen.ts", "galaxia/platform/src/connections/services/log_service_client.gen.ts",
 ]
 
 [parts."contract.machines"]
@@ -292,7 +292,7 @@ paths = [
 ]
 
 [parts."platform.shared"]
-paths = ["galaxia/platform/src/shared/", "galaxia/platform/src/protocols/"]
+paths = ["galaxia/platform/src/shared/", "galaxia/platform/src/interfaces/"]
 
 [parts."platform.http"]
 paths = ["galaxia/platform/src/connections/http/"]
@@ -320,8 +320,9 @@ paths = ["galaxia/platform/src/agents/"]
 [parts."platform.files"]
 paths = ["galaxia/platform/src/files/"]
 
-[parts."platform.tool_gateway"]
-paths = ["galaxia/platform/src/tool_gateway/"]
+[parts."platform.mcp"]
+# agents' way to the apps' tools: MCP's transport and the routes (what an agent is given and told: platform.agents)
+paths = ["galaxia/platform/src/connections/mcp/"]
 
 [parts."platform.installer"]
 # (Galaxia's index of apps, which it reads, in the Python installer's folder until step 15.12b moves it)
@@ -614,7 +615,7 @@ why = "the test apps' panels and backends (Notepad, Scribe, Shelf, Memo, Beacon)
 
 [[tag]]
 tests = ["pw:frontend/compositor/e2e/app-node.spec.ts", "pw:frontend/compositor/e2e/app-agent.spec.ts", "pw:frontend/compositor/e2e/notices.spec.ts"]
-parts = ["fe.app", "platform.tool_gateway"]
+parts = ["fe.app", "platform.mcp", "platform.agents"]
 why = "a Node backend (Memo), an app's own agents and tools"
 
 [[tag]]
@@ -698,7 +699,7 @@ why = "the conformance suite's docs part"
 
 [[tag]]
 tests = ["py:test_platform_conformance.ConformanceTest.test_gateway"]
-parts = ["platform.tool_gateway"]
+parts = ["platform.mcp", "platform.agents"]
 why = "the conformance suite's gateway part"
 
 [[tag]]
@@ -733,7 +734,7 @@ why = "apps installed through the platform"
 
 [[tag]]
 tests = ["py:test_app_notifications", "py:test_app_contributions"]
-parts = ["platform.tool_gateway", "app.notifications"]
+parts = ["platform.mcp", "platform.agents", "app.notifications"]
 why = "an app's tools served to agents, notices"
 
 [[tag]]

@@ -19,8 +19,8 @@ import { AppProcess, BACKOFF, environment, Log } from "../src/apps/backends/proc
 import { encode, LineReader } from "../src/apps/backends/pipe.ts";
 import { Dispatch } from "../src/connections/dispatch/dispatch.ts";
 import { panelConnection } from "../src/connections/dispatch/protocol_connection.ts";
-import type { AppPlaces, Instance } from "../src/protocols/apps.ts";
-import { AppError, type Bound, type Principal, type Transport } from "../src/protocols/dispatch.ts";
+import type { AppPlaces, Instance } from "../src/interfaces/apps.ts";
+import { AppError, type Bound, type Principal, type Transport } from "../src/interfaces/dispatch.ts";
 import { Clock } from "../src/shared/clock.ts";
 import { Home } from "../src/shared/home_folder.ts";
 import { Store } from "../src/shared/store.ts";

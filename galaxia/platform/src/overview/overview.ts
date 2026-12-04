@@ -12,9 +12,9 @@
 //
 // (home.seen, POST /api/seen, is the marks': what the reader looked at.)
 import os from "node:os";
-import type { Calls } from "../protocols/dispatch.ts";
-import type { HomeParts, HomeRead, HomeView, HomeWatch } from "../protocols/overview.ts";
-import type { Routes } from "../protocols/http.ts";
+import type { Calls } from "../interfaces/dispatch.ts";
+import type { HomeParts, HomeRead, HomeView, HomeWatch } from "../interfaces/overview.ts";
+import type { Routes } from "../interfaces/http.ts";
 import type { Changes } from "../shared/changes.ts";
 import { answer, failure } from "../shared/http_answers.ts";
 import { answers } from "./calls.ts";

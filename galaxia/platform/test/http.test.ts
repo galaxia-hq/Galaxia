@@ -17,7 +17,7 @@ import { Http } from "../src/connections/http/http.ts";
 import { Dispatch } from "../src/connections/dispatch/dispatch.ts";
 import { pageConnection, panelConnection } from "../src/connections/dispatch/protocol_connection.ts";
 import type { Manifest } from "@galaxia/protocol";
-import type { Found, InstalledApps } from "../src/protocols/installer.ts";
+import type { Found, InstalledApps } from "../src/interfaces/installer.ts";
 import { Home } from "../src/shared/home_folder.ts";
 import { answer } from "../src/shared/http_answers.ts";
 

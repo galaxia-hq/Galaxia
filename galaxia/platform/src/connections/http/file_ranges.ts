@@ -8,7 +8,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import type http from "node:http";
-import type { Res } from "../../protocols/http.ts";
+import type { Res } from "../../interfaces/http.ts";
 
 export const CHUNK = 64 * 1024;
 export const MAX_RANGES = 100;

@@ -3,7 +3,7 @@
 // what is written followed as it commits (`follow`: the Python platform's hub.py's LogChanges) -- connected on its
 // first call, and again on the next once its connection has ended (the log service restarted).
 import { RpcError } from "../../../../utils/rpc/client.ts";
-import type { Feed, LogCalls } from "../../protocols/services.ts";
+import type { Feed, LogCalls } from "../../interfaces/services.ts";
 import type { Home } from "../../shared/home_folder.ts";
 import { LogClient } from "./log_service_client.gen.ts";
 

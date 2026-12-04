@@ -10,8 +10,8 @@
 //
 // A query's name it needs and does not have, or a number that is none, is no route of its own (app.py's `_not_valid`:
 // 404 "not found", as http.server's handler found none) -- once a POST's body is read (a JSON object, else 400).
-import type { DocsNeeds } from "../protocols/files.ts";
-import type { Req, Routes } from "../protocols/http.ts";
+import type { DocsNeeds } from "../interfaces/files.ts";
+import type { Req, Routes } from "../interfaces/http.ts";
 import { answer, jsonBody, notFound } from "../shared/http_answers.ts";
 import { changesOf } from "./calls.ts";
 

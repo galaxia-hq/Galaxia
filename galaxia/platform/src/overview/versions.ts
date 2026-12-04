@@ -1,7 +1,7 @@
 // A read of the home as the streams send it: whole to a stream's page first, then as the changes from the read it sent
 // before (patch.ts), each made once for every stream that sent that one (the Python server's
 // application_layer/server/sync/versions.py).
-import type { HomeRead } from "../protocols/overview.ts";
+import type { HomeRead } from "../interfaces/overview.ts";
 import { diff, type Change } from "./patch.ts";
 
 let serials = 0;

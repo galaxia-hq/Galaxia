@@ -9,9 +9,9 @@
 import http from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
-import type { Bound, Instances, Sockets } from "../../protocols/dispatch.ts";
-import type { AppApiRequest, Req, Res, Routes } from "../../protocols/http.ts";
-import type { InstalledApps } from "../../protocols/installer.ts";
+import type { Bound, Instances, Sockets } from "../../interfaces/dispatch.ts";
+import type { AppApiRequest, Req, Res, Routes } from "../../interfaces/http.ts";
+import type { InstalledApps } from "../../interfaces/installer.ts";
 import type { Built } from "../../shared/build_paths.ts";
 import type { Home } from "../../shared/home_folder.ts";
 import { dumps, failure, HttpError, send } from "../../shared/http_answers.ts";

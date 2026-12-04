@@ -33,7 +33,7 @@ import {
   type Manifest,
   type Schedule,
 } from "@galaxia/protocol";
-import type { CatalogParts, FoundChanges, InstalledApps } from "../protocols/installer.ts";
+import type { CatalogParts, FoundChanges, InstalledApps } from "../interfaces/installer.ts";
 import { dumps } from "../shared/http_answers.ts";
 import type { FirstRun } from "./first_run.ts";
 import { InstallError, type Installing } from "./installing.ts";

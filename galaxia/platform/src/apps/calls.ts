@@ -43,9 +43,9 @@
 //                                                    what the app refuses a refusal of the agent layer's kind
 //                                                    ("refused"), in its words
 import { commandOf, offers, targetOf, type GalaxiaError } from "@galaxia/protocol";
-import { instanceDict, type Instance } from "../protocols/apps.ts";
-import { AppError, Streamed, type Answer, type Bound, type CallContext } from "../protocols/dispatch.ts";
-import type { AgentCalls, CallbackAnswer } from "../protocols/services.ts";
+import { instanceDict, type Instance } from "../interfaces/apps.ts";
+import { AppError, Streamed, type Answer, type Bound, type CallContext } from "../interfaces/dispatch.ts";
+import type { AgentCalls, CallbackAnswer } from "../interfaces/services.ts";
 import type { Apps } from "./apps.ts";
 import type { Panels } from "./panels.ts";
 import { startWithAgent } from "./own_agents.ts";

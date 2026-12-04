@@ -4,13 +4,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Manifest } from "@galaxia/protocol";
-import { endpoint, ToolGateway } from "../src/tool_gateway/tool_gateway.ts";
-import { AG_TOOL_NAMES, LEAD, NAME, AgentTools, urlencode } from "../src/tool_gateway/tools.ts";
+import { endpoint, ToolGateway } from "../src/connections/mcp/agent_routes.ts";
+import { AG_TOOL_NAMES, LEAD, NAME, AgentTools, urlencode } from "../src/agents/tools.ts";
 import { Serving, type ServingParts } from "../src/relationships/access/serving.ts";
-import type { Caller, Instance, ToolResult } from "../src/protocols/apps.ts";
-import { AppError } from "../src/protocols/dispatch.ts";
-import type { ToolGatewayParts, Row } from "../src/protocols/tool_gateway.ts";
-import type { Req } from "../src/protocols/http.ts";
+import type { Caller, Instance, ToolResult } from "../src/interfaces/apps.ts";
+import { AppError } from "../src/interfaces/dispatch.ts";
+import type { ToolGatewayParts, Row } from "../src/interfaces/tool_gateway.ts";
+import type { Req } from "../src/interfaces/http.ts";
 
 const json = (v: unknown) => Buffer.from(JSON.stringify(v));
 

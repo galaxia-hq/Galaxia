@@ -12,7 +12,7 @@
 // agent layer's.
 import { truthy, whole } from "../shared/arguments.ts";
 import { asText, textOf } from "../shared/text.ts";
-import type { Marks } from "../protocols/relationships.ts";
+import type { Marks } from "../interfaces/relationships.ts";
 import type { Agents, Row } from "./agent_calls.ts";
 import { Mistake, PartlyDone } from "./errors.ts";
 import type { Lock } from "./lock.ts";

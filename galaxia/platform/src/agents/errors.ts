@@ -1,7 +1,7 @@
 // The agent layer's refusals as agents/ answers them (the Python server's apps/calls.py's `serve`: AgentAPIError's
 // kind its status -- not_found 404, refused 403, gone 410, invalid 400, any other 502; api/common.py's Errors: a
 // route's 400 {error, ...its details}), and Python's names of the errors it says in its messageOf.
-import { AppError, type Answer } from "../protocols/dispatch.ts";
+import { AppError, type Answer } from "../interfaces/dispatch.ts";
 
 /** An error of the agent service's (connections/services/'s RpcError, or a Refused of the platform's own made as
  * AgentAPI's): its

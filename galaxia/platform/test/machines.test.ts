@@ -17,9 +17,9 @@ import { placedThere } from "../src/apps/backends/on_machine.ts";
 import { Supervisor, type SupervisorAt } from "../src/connections/services/supervisor.ts";
 import { placeOn, sdkFiles, sdkFolders, sdkProtocols, tarOf } from "../src/installer/on_machine.ts";
 import { Machines } from "../src/machines/machines.ts";
-import type { CallContext } from "../src/protocols/dispatch.ts";
-import { appFolderOn, LOCAL } from "../src/protocols/machines.ts";
-import type { Feed, MachinesCalls } from "../src/protocols/services.ts";
+import type { CallContext } from "../src/interfaces/dispatch.ts";
+import { appFolderOn, LOCAL } from "../src/interfaces/machines.ts";
+import type { Feed, MachinesCalls } from "../src/interfaces/services.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const TMP = fs.realpathSync(process.env.TMPDIR || os.tmpdir());

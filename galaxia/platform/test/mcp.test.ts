@@ -2,7 +2,7 @@
 // step 23, a tool no list shows called all the same (an executor's: its translations call it).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { handle, Listings, result } from "../src/tool_gateway/mcp.ts";
+import { handle, Listings, result } from "../src/connections/mcp/mcp.ts";
 
 const json = (v: unknown) => Buffer.from(JSON.stringify(v));
 

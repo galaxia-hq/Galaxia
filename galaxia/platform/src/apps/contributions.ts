@@ -14,7 +14,7 @@
 // its values let go of. Nothing is written: an app sets them again as its backend starts (a restarted platform starts
 // it anew).
 import type { Manifest } from "@galaxia/protocol";
-import type { Instance } from "../protocols/apps.ts";
+import type { Instance } from "../interfaces/apps.ts";
 
 /** seconds between looks at the apps found, for a change of theirs (install, update) */
 export const WATCH_EVERY = 1;

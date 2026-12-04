@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { failure, type GalaxiaError } from "@galaxia/protocol";
-import type { SupervisorCalls } from "../../protocols/services.ts";
+import type { SupervisorCalls } from "../../interfaces/services.ts";
 import { Connection, g, refusal, type Serve } from "./connection.ts";
 import { AppProcess, Log, START_WAIT, STOP_WAIT, VERSION, type BackendProcess } from "./process.ts";
 

@@ -5,7 +5,7 @@
 // (galaxia-fileedit's): here none, kept in the answer for the apps' protocol 1.x, which only adds to an answer.
 import fs from "node:fs";
 import path from "node:path";
-import type { AgentCalls } from "../protocols/services.ts";
+import type { AgentCalls } from "../interfaces/services.ts";
 import { compareKeys } from "../shared/order.ts";
 import { FileRefused, fileError, homeFolder, mtimeOf, userName } from "./paths.ts";
 import { MAX_ENTRIES, resolve, SKIPPED, TEMP } from "./reads.ts";

@@ -27,10 +27,10 @@
 // one, no event of its kept.
 import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
-import type { AppInstances } from "../protocols/apps.ts";
-import type { AgentCalls } from "../protocols/services.ts";
-import type { AppSeen, AppsHost, Instance, InstanceHooks } from "../protocols/relationships.ts";
-import { AppError } from "../protocols/dispatch.ts";
+import type { AppInstances } from "../interfaces/apps.ts";
+import type { AgentCalls } from "../interfaces/services.ts";
+import type { AppSeen, AppsHost, Instance, InstanceHooks } from "../interfaces/relationships.ts";
+import { AppError } from "../interfaces/dispatch.ts";
 import { folderOf, instanceDict, instanceKey, instanceOf, LOCAL } from "./instance_keys.ts";
 import { cut, oneLine } from "../shared/text.ts";
 import { isoNow } from "../shared/clock.ts";

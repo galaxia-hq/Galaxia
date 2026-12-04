@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { panelPath, type Manifest } from "@galaxia/protocol";
-import type { Res } from "../../protocols/http.ts";
+import type { Res } from "../../interfaces/http.ts";
 import { send } from "../../shared/http_answers.ts";
 
 /** the largest request body an app's panel sends its backend (a file handed a page, as base64 in JSON) */

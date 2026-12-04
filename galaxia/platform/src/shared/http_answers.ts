@@ -2,7 +2,7 @@
 // `failure`, `not_found`, `_body`; its `Errors`: a route's failure as the page reads it -- HttpError):
 // a body, its type as given (no charset added), not kept by the browser unless said; JSON as JSON.stringify writes it.
 
-import type { Res } from "../protocols/http.ts";
+import type { Res } from "../interfaces/http.ts";
 
 export type { Res };
 

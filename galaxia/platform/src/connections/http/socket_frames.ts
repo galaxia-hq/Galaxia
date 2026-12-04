@@ -5,7 +5,7 @@
 // that is no message of the protocol's is read as {} (nothing it answers).
 import { unpack } from "@galaxia/protocol";
 import type { WebSocket } from "ws";
-import type { Connection, Transport } from "../../protocols/dispatch.ts";
+import type { Connection, Transport } from "../../interfaces/dispatch.ts";
 import { pack } from "@galaxia/protocol";
 
 type Message = Record<string, unknown>;

@@ -20,7 +20,7 @@ import {
 } from "../src/connections/dispatch/dispatch.ts";
 import { pageConnection, panelConnection } from "../src/connections/dispatch/protocol_connection.ts";
 import { ownerOf } from "../src/connections/dispatch/answered_by.ts";
-import { AppError, Streamed, type Principal, type Transport } from "../src/protocols/dispatch.ts";
+import { AppError, Streamed, type Principal, type Transport } from "../src/interfaces/dispatch.ts";
 
 const DEFINITION = path.resolve(import.meta.dirname, "../../../galaxia/platform/protocols/definition.json");
 const definition = JSON.parse(fs.readFileSync(DEFINITION, "utf8")) as {

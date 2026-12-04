@@ -11,7 +11,7 @@
 //
 // Each takes AgentAPI (`agents`) as the caller has it; none keeps anything. (The History view's layout of a group's
 // history, its export and what its model is given are Chat's backend's: apps/chat/backend/src/history/.)
-import type { AgentCalls } from "../../protocols/services.ts";
+import type { AgentCalls } from "../../interfaces/services.ts";
 import { errorName, messageOf } from "../errors.ts";
 
 type Row = Record<string, unknown>;

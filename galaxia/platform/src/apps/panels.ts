@@ -20,8 +20,8 @@
 //   deliver(...)        a handler's call the page asks of its panel -- an intent, a link to something in the app, one
 //                       of its notices clicked; 1.4, something dropped on it: whether it took it, waited for -- on the
 //                       panel's connection `conn`. AppError: no such panel
-import { AppError, type PanelLink, type PanelSide } from "../protocols/dispatch.ts";
-import type { Instance } from "../protocols/apps.ts";
+import { AppError, type PanelLink, type PanelSide } from "../interfaces/dispatch.ts";
+import type { Instance } from "../interfaces/apps.ts";
 import { full } from "./calls.ts";
 import type { Apps, Sub } from "./apps.ts";
 import { kindOfError } from "./words.ts";

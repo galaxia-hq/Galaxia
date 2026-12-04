@@ -4,7 +4,7 @@
 // tells its panels (`tell`), on each subscription's queue. A burst of rings is read once (RING_WAIT); a subscription
 // reads until it is caught up, a batch at a time (READ_BATCH); one that can't be read now (its app gone, the agent
 // layer away) waits for the next ring.
-import type { Instance } from "../protocols/apps.ts";
+import type { Instance } from "../interfaces/apps.ts";
 import { Queue } from "./backends/queue.ts";
 
 export const READ_BATCH = 500;

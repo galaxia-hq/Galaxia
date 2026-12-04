@@ -11,9 +11,9 @@
 //     starts.ts    agents.create, agents.coordinator; POST /api/sessions, /api/discard (apps/organize.py's start and
 //                  coordinator, api/sessions.py)
 //     config.ts    the system tier's `config` calls (apps/config.py)
-import type { AgentsParts } from "../protocols/agents.ts";
-import type { Calls as Dispatch } from "../protocols/dispatch.ts";
-import type { Routes } from "../protocols/http.ts";
+import type { AgentsParts } from "../interfaces/agents.ts";
+import type { Calls as Dispatch } from "../interfaces/dispatch.ts";
+import type { Routes } from "../interfaces/http.ts";
 import { Calls } from "./calls.ts";
 import { answers as configAnswers } from "./config.ts";
 import { Pane } from "./pane/pane.ts";

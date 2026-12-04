@@ -18,9 +18,9 @@ import { pairs, signature, streamRoute, yesNo } from "../src/overview/stream.ts"
 import { changesOf, homeOf, topic } from "../src/overview/topics.ts";
 import { Version } from "../src/overview/versions.ts";
 import { FIELDS, inHome } from "../src/overview/assemble.ts";
-import type { CallContext, Streamed } from "../src/protocols/dispatch.ts";
-import type { HomeParts } from "../src/protocols/overview.ts";
-import type { Req } from "../src/protocols/http.ts";
+import type { CallContext, Streamed } from "../src/interfaces/dispatch.ts";
+import type { HomeParts } from "../src/interfaces/overview.ts";
+import type { Req } from "../src/interfaces/http.ts";
 import { Changes } from "../src/shared/changes.ts";
 
 type Row = Record<string, unknown>;

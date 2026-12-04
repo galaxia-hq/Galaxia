@@ -5,8 +5,8 @@
 // found"). A part registers its routes (`add`); a request no route takes is answered 404 "not found" (`notFound`).
 import { notFound } from "../../shared/http_answers.ts";
 
-export type { Handler, Req, Res } from "../../protocols/http.ts";
-import type { Handler, Req, Res } from "../../protocols/http.ts";
+export type { Handler, Req, Res } from "../../interfaces/http.ts";
+import type { Handler, Req, Res } from "../../interfaces/http.ts";
 
 interface Route {
   methods: readonly string[];

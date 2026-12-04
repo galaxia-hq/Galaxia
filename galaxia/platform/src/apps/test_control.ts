@@ -25,8 +25,8 @@
 //                       server answers "not found")
 import fs from "node:fs";
 import { monitorEventLoopDelay } from "node:perf_hooks";
-import type { Res, Routes } from "../protocols/http.ts";
-import { AppError } from "../protocols/dispatch.ts";
+import type { Res, Routes } from "../interfaces/http.ts";
+import { AppError } from "../interfaces/dispatch.ts";
 import { answer, failure, jsonBody } from "../shared/http_answers.ts";
 import type { Home } from "../shared/home_folder.ts";
 import type { Apps } from "./apps.ts";

@@ -27,8 +27,8 @@ import type {
   Result,
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import { asText, quoted } from "../shared/text.ts";
-import { truthy } from "../shared/arguments.ts";
+import { asText, quoted } from "../../shared/text.ts";
+import { truthy } from "../../shared/arguments.ts";
 
 export const PROTOCOL = "2025-06-18"; // the version answered to a client that names none
 /** a server's name, where none is given (`handle`): its tools' names, as harnesses show them, carry it -- the apps'

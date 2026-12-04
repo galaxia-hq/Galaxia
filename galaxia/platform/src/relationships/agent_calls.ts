@@ -2,7 +2,7 @@
 // name and arguments as agent_api.json has them: who the groups are, their sessions, moves, merges and splits of
 // groups, coordinator agents' scopes, `galaxia actors`' reach. (The Python server called its AgentAPI's methods by the
 // same names.)
-import type { AgentCalls } from "../protocols/services.ts";
+import type { AgentCalls } from "../interfaces/services.ts";
 import type { Scope } from "./tree/walk.ts";
 
 export type Row = Record<string, unknown>;

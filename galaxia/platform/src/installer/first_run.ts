@@ -22,7 +22,7 @@
 //                           the failures the mark kept
 import fs from "node:fs";
 import path from "node:path";
-import type { FoundChanges } from "../protocols/installer.ts";
+import type { FoundChanges } from "../interfaces/installer.ts";
 import type { Clock } from "../shared/clock.ts";
 import { InstallError, type IndexEntry, type Installing } from "./installing.ts";
 

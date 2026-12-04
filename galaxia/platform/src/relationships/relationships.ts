@@ -15,12 +15,12 @@
 //
 // A call's mistake (a ValueError's) is "invalid" (400); the list's refusal (FolderError) "refused" (403); the agent
 // layer's refusal its kind. A route's: 400 {error} for either, with the agent layer's details; any other failure 500.
-import type { Calls, CallContext } from "../protocols/dispatch.ts";
-import { AppError } from "../protocols/dispatch.ts";
-import type { Req, Routes } from "../protocols/http.ts";
-import type { InstalledApps } from "../protocols/installer.ts";
-import type { AgentCalls, Callbacks } from "../protocols/services.ts";
-import type { AppsHost, Relationships as Offered } from "../protocols/relationships.ts";
+import type { Calls, CallContext } from "../interfaces/dispatch.ts";
+import { AppError } from "../interfaces/dispatch.ts";
+import type { Req, Routes } from "../interfaces/http.ts";
+import type { InstalledApps } from "../interfaces/installer.ts";
+import type { AgentCalls, Callbacks } from "../interfaces/services.ts";
+import type { AppsHost, Relationships as Offered } from "../interfaces/relationships.ts";
 import type { Changes } from "../shared/changes.ts";
 import { answer, HttpError, jsonBody } from "../shared/http_answers.ts";
 import { asText, textOf } from "../shared/text.ts";
@@ -42,8 +42,8 @@ import { Kept } from "./tree/storage.ts";
 import { Manage } from "./commands/groups.ts";
 import { OfGroups } from "./tree/folders_of_groups.ts";
 import type { OwnAgents } from "./apps_seen.ts";
-import type { AppInstances } from "../protocols/apps.ts";
-import type { InstanceHooks } from "../protocols/relationships.ts";
+import type { AppInstances } from "../interfaces/apps.ts";
+import type { InstanceHooks } from "../interfaces/relationships.ts";
 import { Lock } from "./lock.ts";
 import { Tree } from "./tree/walk.ts";
 import { Marks } from "./marks/marks.ts";

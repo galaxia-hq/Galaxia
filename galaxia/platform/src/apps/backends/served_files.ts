@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CAPABILITIES_DATA, strRepr, type Manifest } from "@galaxia/protocol";
-import { AppError } from "../../protocols/dispatch.ts";
+import { AppError } from "../../interfaces/dispatch.ts";
 import { mediaTypeOf } from "../../shared/media_types.ts";
 
 const realOf = (p: string): string => {

@@ -20,9 +20,9 @@
 //                                       why not, or null -- the edit guard its own edit tools are held to
 //                                       (/api/apps/guard's rule: an app it is attached to that asks `edit_guard`),
 //                                       asked by an app before it writes for an agent (an executor: step 23)
-import { AppError, type Answer, type CallContext } from "../protocols/dispatch.ts";
-import type { AgentCalls } from "../protocols/services.ts";
-import type { DocsNeeds } from "../protocols/files.ts";
+import { AppError, type Answer, type CallContext } from "../interfaces/dispatch.ts";
+import type { AgentCalls } from "../interfaces/services.ts";
+import type { DocsNeeds } from "../interfaces/files.ts";
 import { about } from "./file_kinds.ts";
 import { listing } from "./listing.ts";
 import { FileError, FileRefused } from "./paths.ts";

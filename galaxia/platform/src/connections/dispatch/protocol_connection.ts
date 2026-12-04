@@ -29,7 +29,7 @@ import {
   type PanelSide,
   type Principal,
   type Transport,
-} from "../../protocols/dispatch.ts";
+} from "../../interfaces/dispatch.ts";
 import { COMPOSITOR, Dispatch, kindOf, panelCalls, SERVED, VERSION } from "./dispatch.ts";
 
 type Message = Record<string, unknown>;

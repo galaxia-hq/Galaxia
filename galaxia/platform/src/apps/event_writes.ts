@@ -12,7 +12,7 @@
 // the platform's log). Each write is to the group its group runs under (an actor on its own's: as the group it left --
 // AgentAPI's `runs_under`). Written: `written(group, events)` told.
 import fs from "node:fs";
-import type { EventType } from "../protocols/apps.ts";
+import type { EventType } from "../interfaces/apps.ts";
 
 export const HELD_RETRY = 2; // seconds between tries of a group's held writes
 export const HELD_MAX = 1000; // the most writes held for one group: the oldest dropped past it

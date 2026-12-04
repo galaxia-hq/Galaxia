@@ -23,7 +23,7 @@
 //
 // (The Python's `open_notices`, a group's open notifications from its records read whole, is apps/' -- `Notices` keeps
 // them; its `snapshot`, for a page with no server, waits for `--out`.)
-import type { HomeParts } from "../protocols/overview.ts";
+import type { HomeParts } from "../interfaces/overview.ts";
 
 type Row = Record<string, unknown>;
 

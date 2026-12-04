@@ -43,8 +43,8 @@
 //
 // Each is `fn(c, args)`, c the gate's CallContext (its caller, its instance; a stream's cancel its signal). Every
 // call's AgentAPI refusal answered by its kind (errors.ts's `refusals`, as calls.py's `serve`).
-import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../../protocols/dispatch.ts";
-import type { AgentsParts } from "../../protocols/agents.ts";
+import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../../interfaces/dispatch.ts";
+import type { AgentsParts } from "../../interfaces/agents.ts";
 import { printedBy, terminalOutput } from "./details.ts";
 import { agentError, notFound, refusals } from "../errors.ts";
 import { guessType, saveUpload } from "../uploads.ts";

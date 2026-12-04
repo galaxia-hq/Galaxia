@@ -5,8 +5,8 @@
 // seconds to be open, then TOOL_WAIT for its answer. A refusal is an error result, as the agent reads it.
 import { randomBytes } from "node:crypto";
 import { toolOf, type Manifest } from "@galaxia/protocol";
-import { callerDict, toolError, type Caller, type Instance, type ToolResult } from "../protocols/apps.ts";
-import { AppError } from "../protocols/dispatch.ts";
+import { callerDict, toolError, type Caller, type Instance, type ToolResult } from "../interfaces/apps.ts";
+import { AppError } from "../interfaces/dispatch.ts";
 import type { Backend } from "./backends/backend.ts";
 import type { Live } from "./live.ts";
 import { g } from "./backends/connection.ts";

@@ -13,7 +13,7 @@
 // (home.seen, POST /api/seen, is the marks'.) Each is `fn(c, args)`; a stream's cancel is its call's signal. The agent
 // layer's refusal of a call answers by its kind (calls.py's `serve`: not_found 404, refused 403, gone 410, invalid
 // 400, else 502).
-import { AppError, type Answer, type CallContext, Streamed } from "../protocols/dispatch.ts";
+import { AppError, type Answer, type CallContext, Streamed } from "../interfaces/dispatch.ts";
 import { textOf } from "../shared/text.ts";
 import type { Change } from "./patch.ts";
 import { quiet } from "./patch.ts";

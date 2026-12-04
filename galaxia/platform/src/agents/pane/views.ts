@@ -8,9 +8,9 @@
 //                           read), each as it changes
 //     agents.watch_events   {page}: the agent's events as they are stored, a page at a time from a cursor
 //     agents.now            {now}: what is its own now and not an event, as the home lists it (`recordNow`)
-import { AppError, type CallContext, Streamed } from "../../protocols/dispatch.ts";
-import type { AgentsParts } from "../../protocols/agents.ts";
-import type { HomeWatch } from "../../protocols/overview.ts";
+import { AppError, type CallContext, Streamed } from "../../interfaces/dispatch.ts";
+import type { AgentsParts } from "../../interfaces/agents.ts";
+import type { HomeWatch } from "../../interfaces/overview.ts";
 import { detailOf, signature } from "./details.ts";
 import { notFound, messageOf } from "../errors.ts";
 import type { Pane } from "./pane.ts";

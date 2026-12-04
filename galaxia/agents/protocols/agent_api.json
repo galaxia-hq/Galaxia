@@ -7305,7 +7305,7 @@
     "client": false
    },
    {
-    "file": "../../platform/src/protocols/agent_api.gen.ts",
+    "file": "../../platform/src/interfaces/agent_api.gen.ts",
     "client": false
    },
    {

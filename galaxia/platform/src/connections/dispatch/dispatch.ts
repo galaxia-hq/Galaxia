@@ -26,7 +26,7 @@ import {
   type CallContext,
   type Instances,
   type Principal,
-} from "../../protocols/dispatch.ts";
+} from "../../interfaces/dispatch.ts";
 import { ownerOf } from "./answered_by.ts";
 
 export const VERSION = PROTOCOL;

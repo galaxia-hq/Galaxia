@@ -412,7 +412,7 @@
   "python": "log_client.py",
   "typescript": [
    {
-    "file": "../../platform/src/protocols/log.gen.ts",
+    "file": "../../platform/src/interfaces/log.gen.ts",
     "client": false
    },
    {

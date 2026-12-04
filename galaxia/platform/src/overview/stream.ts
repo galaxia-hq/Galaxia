@@ -17,7 +17,7 @@
 // changes}: the changes to it from the read sent before, `base` that one's `v` (versions.ts's `since`, made once for
 // every stream at that base). A page that can't make the new home from the one it has reopens the stream, which sends
 // it whole again.
-import type { Handler, Req, Res } from "../protocols/http.ts";
+import type { Handler, Req, Res } from "../interfaces/http.ts";
 import { dumps, notFound } from "../shared/http_answers.ts";
 import type { Overview } from "./overview.ts";
 import { MAX_ALSO, notReadNow, errorName } from "./overview.ts";

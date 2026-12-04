@@ -43,13 +43,13 @@ import {
   told,
   type Manifest,
 } from "@galaxia/protocol";
-import type { Instance, ToolResult } from "../protocols/apps.ts";
-import { AppError } from "../protocols/dispatch.ts";
-import type { ToolGatewayParts, Row } from "../protocols/tool_gateway.ts";
+import type { Instance, ToolResult } from "../interfaces/apps.ts";
+import { AppError } from "../interfaces/dispatch.ts";
+import type { ToolGatewayParts, Row } from "../interfaces/tool_gateway.ts";
 import { asText, textOf } from "../shared/text.ts";
 import { sortedStrings } from "../shared/order.ts";
 import { truthy } from "../shared/arguments.ts";
-import type { ListedTool } from "./mcp.ts";
+import type { ListedTool } from "../connections/mcp/mcp.ts";
 
 /** the MCP server's name: harnesses show its tools as mcp__ag-apps__<app>_<tool> */
 export const NAME = "ag-apps";

@@ -17,9 +17,9 @@ import { Pane } from "../src/agents/pane/pane.ts";
 import { guessType, saveUpload } from "../src/agents/uploads.ts";
 import { bytesOf, decimal } from "../src/shared/arguments.ts";
 import { recordNow } from "../src/agents/pane/views.ts";
-import type { AgentsParts } from "../src/protocols/agents.ts";
-import { AppError, type Bound, type CallContext, type Streamed } from "../src/protocols/dispatch.ts";
-import type { HomeWatch } from "../src/protocols/overview.ts";
+import type { AgentsParts } from "../src/interfaces/agents.ts";
+import { AppError, type Bound, type CallContext, type Streamed } from "../src/interfaces/dispatch.ts";
+import type { HomeWatch } from "../src/interfaces/overview.ts";
 
 type Row = Record<string, unknown>;
 

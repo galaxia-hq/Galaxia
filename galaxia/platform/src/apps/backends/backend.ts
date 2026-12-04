@@ -12,8 +12,8 @@
 // frames (its head's Content-Type the definition's FRAMES, each item {head, data}) -- is relayed as it comes; one that
 // names a file on disk is served by the platform itself, ranges and all, once its path is checked (served.ts).
 import { frameBytes, type GalaxiaError } from "@galaxia/protocol";
-import { AppError } from "../../protocols/dispatch.ts";
-import { callerDict, instanceDict, type Caller, type Instance, type ToolResult } from "../../protocols/apps.ts";
+import { AppError } from "../../interfaces/dispatch.ts";
+import { callerDict, instanceDict, type Caller, type Instance, type ToolResult } from "../../interfaces/apps.ts";
 import type { Connection } from "./connection.ts";
 import { CALL_WAIT, SCHEDULED_WAIT, START_WAIT, STATUS, type BackendProcess } from "./process.ts";
 

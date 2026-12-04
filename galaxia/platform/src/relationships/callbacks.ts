@@ -36,8 +36,8 @@
 // does), the apps found (`apps`), a group's open instances (`app_instances`).
 import type { Manifest } from "@galaxia/protocol";
 import { SYSTEM_SLOTS } from "@galaxia/protocol";
-import type { Callbacks } from "../protocols/services.ts";
-import type { InstalledApps } from "../protocols/installer.ts";
+import type { Callbacks } from "../interfaces/services.ts";
+import type { InstalledApps } from "../interfaces/installer.ts";
 import type { Store } from "../shared/store.ts";
 import type { Access } from "./access/access.ts";
 import { GROUP, TASK } from "./access/access.ts";

@@ -15,10 +15,10 @@
 // What it keeps: the last state the service told of each machine (`watch`, followed again with backoff while the
 // service can't be reached: no machine but the home is reachable then), and the forwards it opened, closed with it.
 import net from "node:net";
-import type { Answer, Bound } from "../protocols/dispatch.ts";
-import { AppError } from "../protocols/dispatch.ts";
-import { LOCAL, type MachineSeen, type MachinesOffered } from "../protocols/machines.ts";
-import type { MachinesCalls, SupervisorCalls } from "../protocols/services.ts";
+import type { Answer, Bound } from "../interfaces/dispatch.ts";
+import { AppError } from "../interfaces/dispatch.ts";
+import { LOCAL, type MachineSeen, type MachinesOffered } from "../interfaces/machines.ts";
+import type { MachinesCalls, SupervisorCalls } from "../interfaces/services.ts";
 
 export const PART = "machines";
 /** seconds before the service's `watch` is followed again, after the first; doubling to the second */

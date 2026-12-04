@@ -28,8 +28,8 @@ import {
   type EventDef,
   type Manifest,
 } from "@galaxia/protocol";
-import type { EventType, Instance } from "../protocols/apps.ts";
-import { AppError } from "../protocols/dispatch.ts";
+import type { EventType, Instance } from "../interfaces/apps.ts";
+import { AppError } from "../interfaces/dispatch.ts";
 
 const hostProperties = () =>
   HOST_PROPERTIES.map(([name, required, identifies]) => ({ name, required, identifies }) as EventType["properties"][0]);

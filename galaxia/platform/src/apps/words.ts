@@ -1,6 +1,6 @@
 // Words of the apps' contract: an AppError's kind as the protocol says it, and a manifest's template filled in (an
 // app's agent's name: "{app} in {folder}").
-import type { AppError } from "../protocols/dispatch.ts";
+import type { AppError } from "../interfaces/dispatch.ts";
 
 /** An AppError's kind as the protocol says it. */
 export function kindOfError(err: AppError): string {

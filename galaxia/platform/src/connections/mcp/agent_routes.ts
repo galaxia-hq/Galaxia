@@ -18,13 +18,13 @@
 // A refusal of a route is the page's {"error": message} with its status (an AppError's); the agent layer's refusal 400
 // {error, ...its details}; an actor the platform does not run, on its MCP server, a JSON-RPC error -32001 (404).
 // (Kept in memory: when each endpoint listed its tools. An agent's asking to install is the installer's.)
-import type { Callbacks } from "../protocols/services.ts";
-import type { ToolGatewayParts, Row } from "../protocols/tool_gateway.ts";
-import type { Req, Res, Routes } from "../protocols/http.ts";
-import { AppError } from "../protocols/dispatch.ts";
-import { answer, failure, HttpError, jsonBody } from "../shared/http_answers.ts";
+import type { Callbacks } from "../../interfaces/services.ts";
+import type { ToolGatewayParts, Row } from "../../interfaces/tool_gateway.ts";
+import type { Req, Res, Routes } from "../../interfaces/http.ts";
+import { AppError } from "../../interfaces/dispatch.ts";
+import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
 import { endpoint as mcpEndpoint, handle, Listings } from "./mcp.ts";
-import { actorOf, channelsOf, lead, NAME, AgentTools } from "./tools.ts";
+import { actorOf, channelsOf, lead, NAME, AgentTools } from "../../agents/tools.ts";
 
 export const PART = "tool_gateway";
 

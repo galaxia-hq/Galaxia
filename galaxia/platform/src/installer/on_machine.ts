@@ -12,9 +12,9 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { AppError } from "../protocols/dispatch.ts";
-import { appFolderOn, SDK_THERE } from "../protocols/machines.ts";
-import type { SupervisorCalls } from "../protocols/services.ts";
+import { AppError } from "../interfaces/dispatch.ts";
+import { appFolderOn, SDK_THERE } from "../interfaces/machines.ts";
+import type { SupervisorCalls } from "../interfaces/services.ts";
 
 /** seconds a copy has to be unpacked there */
 export const UNPACK_WAIT = 120;

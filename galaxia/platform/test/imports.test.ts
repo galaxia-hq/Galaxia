@@ -22,11 +22,11 @@ export const PARTS = [
   "overview",
   "agents",
   "files",
-  "tool_gateway",
+  "connections/mcp",
   "installer",
   "machines",
 ];
-const SHARED = ["protocols", "shared", "testing"];
+const SHARED = ["interfaces", "shared", "testing"];
 
 function modules(dir: string): string[] {
   const out: string[] = [];

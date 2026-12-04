@@ -29,7 +29,7 @@
 //     answer(actor, op, body)    the answer to one `galaxia actors <op>` of the list's folders' (the rest is the
 //                                agent layer's: the command asks the agent service itself)
 //     treeText(actor, where)     platform_ls (the gateway's tool), `galaxia tasks`: one place of the list
-import type { Marks } from "../../protocols/relationships.ts";
+import type { Marks } from "../../interfaces/relationships.ts";
 import { asText, textOf } from "../../shared/text.ts";
 import { truthy } from "../../shared/arguments.ts";
 import { folders, treeText } from "./ls.ts";

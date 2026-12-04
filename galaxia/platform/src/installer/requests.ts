@@ -17,8 +17,8 @@
 // (DESIGN.md's parts table put them in tool_gateway/; they are the installer's: what it installs waits on them, and
 // only its routes and calls ask or answer one.)
 import { randomBytes } from "node:crypto";
-import { AppError } from "../protocols/dispatch.ts";
-import type { InstallRequest } from "../protocols/installer.ts";
+import { AppError } from "../interfaces/dispatch.ts";
+import type { InstallRequest } from "../interfaces/installer.ts";
 import type { Clock } from "../shared/clock.ts";
 
 export const OPS = ["install", "update", "uninstall"] as const;

@@ -12,8 +12,8 @@ import { about } from "../src/files/file_kinds.ts";
 import { listing, RECENT } from "../src/files/listing.ts";
 import { FileRefused } from "../src/files/paths.ts";
 import { create, fileList, TEMP } from "../src/files/reads.ts";
-import { AppError, type CallContext } from "../src/protocols/dispatch.ts";
-import type { AgentCalls } from "../src/protocols/services.ts";
+import { AppError, type CallContext } from "../src/interfaces/dispatch.ts";
+import type { AgentCalls } from "../src/interfaces/services.ts";
 
 const TMP = fs.realpathSync(process.env.TMPDIR || (await import("node:os")).tmpdir());
 

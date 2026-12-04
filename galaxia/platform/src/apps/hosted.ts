@@ -4,10 +4,10 @@
 // machine, that machine's supervisor's (backends/on_machine.ts), refused while it is unreachable, saying so.
 import path from "node:path";
 import type { Manifest } from "@galaxia/protocol";
-import type { HostedApp, Instance } from "../protocols/apps.ts";
-import { AppError } from "../protocols/dispatch.ts";
-import { LOCAL, type MachinesOffered } from "../protocols/machines.ts";
-import type { SupervisorCalls } from "../protocols/services.ts";
+import type { HostedApp, Instance } from "../interfaces/apps.ts";
+import { AppError } from "../interfaces/dispatch.ts";
+import { LOCAL, type MachinesOffered } from "../interfaces/machines.ts";
+import type { SupervisorCalls } from "../interfaces/services.ts";
 import { Backend, type Served } from "./backends/backend.ts";
 import type { Serve } from "./backends/connection.ts";
 import { machineBackend, placedThere } from "./backends/on_machine.ts";

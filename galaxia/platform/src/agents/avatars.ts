@@ -30,7 +30,7 @@ import type { Store } from "../shared/store.ts";
 import { has as hasTable, MOVE } from "../shared/store.ts";
 import { compare, compareKeys } from "../shared/order.ts";
 import { isoMicros, nowMicros } from "../shared/clock.ts";
-import type { AvatarsOffered } from "../protocols/agents.ts";
+import type { AvatarsOffered } from "../interfaces/agents.ts";
 
 /** the part that keeps the table (DESIGN.md, step 15, section 2, rule 4) */
 export const OWNER = "agents";

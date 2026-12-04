@@ -27,9 +27,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Manifest } from "@galaxia/protocol";
-import type { OwnAgents, Instance, AppPlaces } from "../protocols/apps.ts";
-import type { AgentCalls } from "../protocols/services.ts";
-import { AppError } from "../protocols/dispatch.ts";
+import type { OwnAgents, Instance, AppPlaces } from "../interfaces/apps.ts";
+import type { AgentCalls } from "../interfaces/services.ts";
+import { AppError } from "../interfaces/dispatch.ts";
 import type { Store } from "../shared/store.ts";
 import { format } from "./words.ts";
 

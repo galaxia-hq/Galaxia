@@ -14,11 +14,11 @@
 //                                             marks; one saved, one no longer
 //
 // A caller's mistake (MarkError: a ValueError's) is a route's 400 {error}, a call's "invalid".
-import type { Calls, CallContext } from "../../protocols/dispatch.ts";
-import { AppError } from "../../protocols/dispatch.ts";
-import type { Routes, Req } from "../../protocols/http.ts";
-import type { Callbacks } from "../../protocols/services.ts";
-import type { Marks as Offered, SavedMarks } from "../../protocols/relationships.ts";
+import type { Calls, CallContext } from "../../interfaces/dispatch.ts";
+import { AppError } from "../../interfaces/dispatch.ts";
+import type { Routes, Req } from "../../interfaces/http.ts";
+import type { Callbacks } from "../../interfaces/services.ts";
+import type { Marks as Offered, SavedMarks } from "../../interfaces/relationships.ts";
 import type { Changes } from "../../shared/changes.ts";
 import { answer, HttpError, jsonBody } from "../../shared/http_answers.ts";
 import { textOf } from "../../shared/text.ts";

@@ -16,7 +16,7 @@
 // `follow`, each commit's group told to them) are apps/': on the bus, the log's changes ("log"), which the hub leaves
 // alone -- they told the Python hub's listeners alone, never its streams. With the log followed, the agent layer's
 // changes told those listeners nothing (`tell=not follows_log`): here they ring the hub alone, never the bus.
-import type { HomeWatch } from "../protocols/overview.ts";
+import type { HomeWatch } from "../interfaces/overview.ts";
 import type { Change, Changes } from "../shared/changes.ts";
 
 const UNSAFE = /[^A-Za-z0-9._-]/g;

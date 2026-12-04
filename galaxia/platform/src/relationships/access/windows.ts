@@ -24,16 +24,16 @@
 //                         as the user closes one
 //
 // A route answers an AppError {error} with its status (400 for one outside 400-599); a call, with its kind.
-import type { Bound, CallContext, Calls, Instances as GateInstances } from "../../protocols/dispatch.ts";
-import { AppError } from "../../protocols/dispatch.ts";
-import type { Req, Routes } from "../../protocols/http.ts";
-import type { Instance } from "../../protocols/relationships.ts";
+import type { Bound, CallContext, Calls, Instances as GateInstances } from "../../interfaces/dispatch.ts";
+import { AppError } from "../../interfaces/dispatch.ts";
+import type { Req, Routes } from "../../interfaces/http.ts";
+import type { Instance } from "../../interfaces/relationships.ts";
 import { answer, failure, HttpError, jsonBody } from "../../shared/http_answers.ts";
 import { textOf } from "../../shared/text.ts";
 import type { Access } from "./access.ts";
 import type { Row } from "../agent_calls.ts";
 import type { AppPolicy } from "./placing.ts";
-import { HOME_GROUP as HOME, instanceDict, type AppInstances as Instances } from "../../protocols/apps.ts";
+import { HOME_GROUP as HOME, instanceDict, type AppInstances as Instances } from "../../interfaces/apps.ts";
 import type { TaskLinks } from "./task_links.ts";
 import { appItem, type Tasks } from "../tasks.ts";
 

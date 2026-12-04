@@ -14,8 +14,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { INSTANCE_ARG, splitToolName, toolOf, type Manifest } from "@galaxia/protocol";
-import type { Instance } from "../../protocols/apps.ts";
-import { AppError } from "../../protocols/dispatch.ts";
+import type { Instance } from "../../interfaces/apps.ts";
+import { AppError } from "../../interfaces/dispatch.ts";
 import { asText, textOf } from "../../shared/text.ts";
 import { sortedStrings } from "../../shared/order.ts";
 import { truthy } from "../../shared/arguments.ts";

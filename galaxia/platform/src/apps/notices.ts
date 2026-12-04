@@ -12,7 +12,7 @@ import {
   NOTICE_WHERE_BYTES,
   SHOWS,
 } from "@galaxia/protocol";
-import { AppError } from "../protocols/dispatch.ts";
+import { AppError } from "../interfaces/dispatch.ts";
 import { dumps } from "../shared/http_answers.ts";
 
 /** `v` as JSON; TypeError: not JSON (a function, a cycle). */

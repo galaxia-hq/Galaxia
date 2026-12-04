@@ -23,7 +23,7 @@ import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { MANIFEST_FILE as FILE, tooNew, type Manifest } from "@galaxia/protocol";
 import { firstParty, loadManifest } from "@galaxia/protocol/node";
-import type { Found, FoundChanges, InstalledApps } from "../protocols/installer.ts";
+import type { Found, FoundChanges, InstalledApps } from "../interfaces/installer.ts";
 
 export const PATH_ENV = "GALAXIA_APPS_PATH";
 

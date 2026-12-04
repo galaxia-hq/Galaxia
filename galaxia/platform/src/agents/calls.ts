@@ -18,8 +18,8 @@
 //     agents.start               apps/' startAgent (attached); attach=false, an actor of the group started and sent its
 //                                first message, as the page's message_actors does
 import fs from "node:fs";
-import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../protocols/dispatch.ts";
-import type { AgentsParts } from "../protocols/agents.ts";
+import { AppError, type Answer, type Bound, type CallContext, Streamed } from "../interfaces/dispatch.ts";
+import type { AgentsParts } from "../interfaces/agents.ts";
 import { cut } from "../shared/text.ts";
 import { agentError, notReadNow, refusals } from "./errors.ts";
 import { isChat, type Pane } from "./pane/pane.ts";

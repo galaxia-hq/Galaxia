@@ -26,10 +26,10 @@
 import { placeOn, sdkFiles, sdkFolders, sdkProtocols } from "./on_machine.ts";
 import type { Manifest } from "@galaxia/protocol";
 import { truthy } from "../shared/arguments.ts";
-import { AppError, type Answer } from "../protocols/dispatch.ts";
-import type { Req, Res, Routes } from "../protocols/http.ts";
-import type { CatalogParts, Found, FoundChanges, InstallRequest, Installed } from "../protocols/installer.ts";
-import type { AgentCalls } from "../protocols/services.ts";
+import { AppError, type Answer } from "../interfaces/dispatch.ts";
+import type { Req, Res, Routes } from "../interfaces/http.ts";
+import type { CatalogParts, Found, FoundChanges, InstallRequest, Installed } from "../interfaces/installer.ts";
+import type { AgentCalls } from "../interfaces/services.ts";
 import type { Built } from "../shared/build_paths.ts";
 import type { Changes } from "../shared/changes.ts";
 import type { Clock } from "../shared/clock.ts";

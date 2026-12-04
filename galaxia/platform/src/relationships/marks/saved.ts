@@ -14,7 +14,7 @@ import type { Store } from "../../shared/store.ts";
 import { MOVE } from "../../shared/store.ts";
 import { isoNow } from "../../shared/clock.ts";
 import { MarkError } from "../errors.ts";
-import type { SavedMarks } from "../../protocols/relationships.ts";
+import type { SavedMarks } from "../../interfaces/relationships.ts";
 
 export const OWNER = "relationships";
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS saved (

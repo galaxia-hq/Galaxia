@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Built } from "../../shared/build_paths.ts";
-import type { InstalledApps } from "../../protocols/installer.ts";
+import type { InstalledApps } from "../../interfaces/installer.ts";
 import { dumps, notFound, send, type Res } from "../../shared/http_answers.ts";
 import type { Router } from "./router.ts";
 

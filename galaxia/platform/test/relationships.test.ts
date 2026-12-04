@@ -13,7 +13,7 @@ import type { Manifest } from "@galaxia/protocol";
 import { Relationships } from "../src/relationships/relationships.ts";
 import { Instances } from "../src/apps/instances.ts";
 import { Tree } from "../src/relationships/tree/walk.ts";
-import type { AppsHost, Instance } from "../src/protocols/relationships.ts";
+import type { AppsHost, Instance } from "../src/interfaces/relationships.ts";
 import { Avatars } from "../src/agents/avatars.ts";
 import { Changes } from "../src/shared/changes.ts";
 import { compare } from "../src/shared/order.ts";
