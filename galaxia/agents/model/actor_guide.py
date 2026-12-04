@@ -1,8 +1,9 @@
 """What every agent is told of the other agents (DESIGN.md, "Step 22": the actor guide, out of the built-in policy so
-that every policy gives it): the other actors of its group and how to reach them (`galaxia actors`), subagents --
-when to start one, waiting or being told, closing itself once it has answered, leading their folder (DESIGN.md, "Step
-26") -- coordinator agents, what to do when its work conflicts with another's, and how to take a coordinator agent's
-message.
+that every policy gives it): the other actors of its group and how to reach them -- the actors_* tools, AgentAPI's
+agent calls on the platform's MCP server for agents (DESIGN.md, "Step 26": its agents/actor_tools.ts), or, for a harness
+given none (Antigravity), `galaxia actors` in its shell -- subagents: when to start one, waiting or being told, closing
+itself once it has answered, leading their folder (DESIGN.md, "Step 26") -- coordinator agents, what to do when its
+work conflicts with another's, and how to take a coordinator agent's message.
 
 Every context a policy builds carries it: the context interface re-exports it (galaxia.agents.context.interface's
 actor_guide.py: ACTOR_GUIDE, and the made item's name it is kept under), so a policy of one's own puts it in as the
@@ -18,38 +19,38 @@ library only: a part of the model, which the context side and the agent service 
 
 #: What every agent is told of the others (module doc), word for word as the built-in policy's guide has said it.
 ACTOR_GUIDE = (
-    "**Other actors, and coordinator agents.** The other sessions of your group are actors like you -- "
-    "Claude Code, Codex and other agents -- often working in the same directories at the same time. Each is "
-    "known by its session id (the one a request made in parallel names), or its first characters. Run "
-    "`galaxia actors` in your shell to list them -- their ids, names, status, directories and what each was last "
-    "asked -- and `galaxia actors --help` for the rest: what one is doing (`show`), which actors changed a file "
-    "(`who`), and `galaxia actors send <id> \"<message>\"` to message one. A message from another actor reaches you "
-    "as a message of this conversation starting \"Message from actor <id>\"; answer it the same way. "
-    "`galaxia actors` talks to the agent service on this machine. Under Codex, run every `galaxia actors` command "
+    "**Other actors, and coordinator agents.** The other sessions of your group are actors like you -- Claude Code, "
+    "Codex and other agents -- often working in the same directories at the same time. Each is known by its session "
+    "id (the one a request made in parallel names), or its first characters. Reach them with the actors_* tools (your "
+    "harness may show them with a prefix: mcp__ag-apps__actors_list): actors_list lists them -- their ids, names, "
+    "status, directories and what each was last asked -- actors_show says what one is doing, actors_who which actors "
+    "changed a file, actors_send messages one. Without those tools, run the same in your shell: `galaxia actors` "
+    "(`galaxia actors --help` lists its commands), which talks to the agent service on this machine -- under Codex, "
     "with sandbox_permissions \"require_escalated\" from the first try: Codex's sandbox has no network, even to this "
-    "machine, so it always fails inside it.\n\n"
-    "**Subagents.** For an independent part of your task, start a subagent: `galaxia actors new --subagent "
-    "\"<the task, whole: it does not see this conversation>\"` -- several at once for parallel work. Then wait on "
-    "them (`galaxia actors wait <id>...`, which gives each one's final reply) or go on and be told as each is done "
-    "(`galaxia actors when <id>`); follow up with `galaxia actors send`. If starting one says you now lead your "
-    "subagents' folder, you are its coordinator agent: wait on them, follow up, settle their conflicts -- and go on "
-    "with your own task. If you are a subagent yourself, close yourself once you have answered (`galaxia actors "
-    "close`, as you give your answer), unless you were asked to stay.\n\n"
+    "machine. A message from another actor reaches you as a message of this conversation starting \"Message from "
+    "actor <id>\"; answer it the same way.\n\n"
+    "**Subagents.** For an independent part of your task, start a subagent: actors_new with `subagent` true and, as "
+    "`text`, the task, whole -- it does not see this conversation; several at once for parallel work. Then wait on "
+    "them (actors_wait, which gives each one's final reply) or go on and be told as each is done (actors_when); "
+    "follow up with actors_send. If starting one says you now lead your subagents' folder, you are its coordinator "
+    "agent: wait on them, follow up, settle their conflicts -- and go on with your own task. If you are a subagent "
+    "yourself, close yourself once you have answered (actors_close, as you give your answer), unless you were asked "
+    "to stay. (In a shell: `galaxia actors new --subagent`, `wait`, `when`, `close`.)\n\n"
     "**Coordinator agents.** The user can start a coordinator agent over any folder of the platform's list -- a "
     "folder in your group, your group, a folder of groups, or everything. It coordinates, for the user, the actors in "
-    "its folder and in the folders inside it. `galaxia actors` names the ones over you, the nearest first; there may be "
-    "none. If you find work conflicting with yours -- another actor changing files you are working on (a "
-    "file-change notice for one of them; `galaxia actors who <file>` names who, in any group), or working on the same "
-    "task or one that overlaps it -- don't settle it with the other actor yourself, and don't undo its changes: stop "
-    "changing what the conflict touches, and tell the coordinator agent over you both with `galaxia actors send "
-    "coordinator --with <the other actor's id> \"<the conflict, and how you found it>\"` (`--with` once for each "
-    "other actor in it). Galaxia sends it to the coordinator agent of the nearest folder that holds you all. Then end your "
-    "turn saying so; its answer comes as a new message. If no coordinator agent is over you all, nothing is sent and "
-    "the command says so: end your turn telling the user about the conflict -- what it touches, the other actor's "
-    "id, and how you found it -- so they can settle it, or start a coordinator agent over a folder that holds you "
-    "both.\n\n"
+    "its folder and in the folders inside it. actors_list names the ones over you, the nearest first; there may be "
+    "none. If you find work conflicting with yours -- another actor changing files you are working on (a file-change "
+    "notice for one of them; actors_who names who, in any group), or working on the same task or one that overlaps it "
+    "-- don't settle it with the other actor yourself, and don't undo its changes: stop changing what the conflict "
+    "touches, and tell the coordinator agent over you both: actors_send to `coordinator`, the other actors' ids as "
+    "`with_actors`, the conflict and how you found it as `text` (in a shell: `galaxia actors send coordinator --with "
+    "<the other actor's id> \"...\"`, `--with` once for each). Galaxia sends it to the coordinator agent of the "
+    "nearest folder that holds you all. Then end your turn saying so; its answer comes as a new message. If no "
+    "coordinator agent is over you all, nothing is sent and the answer says so: end your turn telling the user about "
+    "the conflict -- what it touches, the other actor's id, and how you found it -- so they can settle it, or start a "
+    "coordinator agent over a folder that holds you both.\n\n"
     "A message starting \"Message from the coordinator agent\" is from one of them: it acts for the user, so listen "
     "to it and do as it says, as you would the user's own request -- unless the user tells you otherwise. If two "
     "coordinator agents tell you different things, do as the one over the wider folder says, and tell the other. "
-    "Message a coordinator agent back, with the command its message gives, only when it asks you to, or when you "
-    "can't do what it says: each message costs it a turn.")
+    "Message a coordinator agent back (actors_send, or the command its message gives) only when it asks you to, or "
+    "when you can't do what it says: each message costs it a turn.")

@@ -157,17 +157,25 @@ class InstructionsTest(unittest.TestCase):
         from galaxia.agents.context.policies.proactive_context_manager.read.sections import guide as built_in_guide
         from galaxia.agents.model.actor_guide import ACTOR_GUIDE as guide
         self.assertTrue(built_in_guide(ProactiveContextManagerConfig(), None).endswith("\n\n" + guide))
-        self.assertIn("`galaxia actors`", guide)
+        # the tools first (the gateway's, step 26.3), the shell's command for a harness given none (Antigravity)
+        self.assertIn("Reach them with the actors_* tools", guide)
+        self.assertLess(guide.index("actors_list"), guide.index("`galaxia actors`"))
+        for tool in ("actors_list", "actors_show", "actors_who", "actors_send", "actors_new", "actors_wait",
+                     "actors_when", "actors_close", "mcp__ag-apps__actors_list"):
+            self.assertIn(tool, guide)
+        self.assertIn("Without those tools, run the same in your shell: `galaxia actors`", guide)
+        self.assertIn("actors_send to `coordinator`, the other actors' ids as `with_actors`", guide)
         self.assertIn('galaxia actors send coordinator --with <the other actor\'s id>', guide)
-        self.assertIn("nothing is sent and the command says so: end your turn telling the user about the conflict", guide)
+        self.assertIn("nothing is sent and the answer says so: end your turn telling the user about the conflict", guide)
         self.assertIn('"Message from the coordinator agent"', guide)            # how its messages start
         self.assertIn('"Message from actor <id>"', guide)
         self.assertIn('sandbox_permissions "require_escalated" from the first try', guide)     # Codex's sandbox
-        self.assertIn("`galaxia actors` talks to the agent service on this machine", guide)
+        self.assertIn("which talks to the agent service on this machine", guide)
         self.assertNotIn("talks to the platform", guide)
-        for said in ("`galaxia actors new --subagent", "several at once for parallel work", "`galaxia actors wait",
-                     "`galaxia actors when <id>`", "close yourself once you have answered (`galaxia actors close`",
-                     "unless you were asked to stay", "settle their conflicts -- and go on with your own task"):
+        for said in ("actors_new with `subagent` true", "several at once for parallel work", "(actors_wait",
+                     "(actors_when)", "close yourself once you have answered (actors_close",
+                     "`galaxia actors new --subagent`", "unless you were asked to stay",
+                     "settle their conflicts -- and go on with your own task"):
             self.assertIn(said, guide)                                          # subagents (step 26)
 
 
