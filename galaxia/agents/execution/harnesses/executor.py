@@ -15,14 +15,19 @@ contributions name (the platform's gateway endpoint for that agent), which route
     Where                       where a translation's paths are: the harness's own folder, on the home, and its
                                 executor's, on that executor's machine (`await Where.learn(executor, mine)`): a path
                                 the harness gives in its own folder is the same path in the executor's (`there`)
+    again(ask)                  `await ask()`, asked again while the executor's machine is lost (LOST): for a call
+                                safe to ask twice -- a `run` given its `call`, which the executor answers with the
+                                command that call started; an `output`
 
 The executor's tools are called by the relay's client of them (model_calls/machines.py's Executor: `await
 call(tool, args)` -> its answer), which the translations are given. Standard library only."""
 
+import asyncio
 import json
 import os
 import re
 import tempfile
+import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -107,6 +112,30 @@ def route(relay: str, agent: str, kind: str) -> str:
     """The relay's (`relay`, http://127.0.0.1:<port>) address of `agent`'s translation of kind `kind` ("mcp", "exec")."""
     base = f"{relay.rstrip('/')}/x/{agent}/{kind}"
     return "ws" + base[len("http"):] if kind == "exec" and base.startswith("http") else base
+
+
+#: An executor call cut off by its machine's link going (the platform's words: the backend's stream there ended), or
+#: refused while that machine is unreachable: what `again` asks again.
+LOST = re.compile(r"the other side ended|is unreachable since")
+#: How long `again` goes on asking (s), and its first pause between two asks (each doubled, to LOST_PAUSE_MOST).
+LOST_WAIT, LOST_PAUSE, LOST_PAUSE_MOST = 120.0, 1.0, 8.0
+
+
+async def again(ask: Any, wait: Optional[float] = None) -> Any:
+    """`await ask()`; asked again while its executor's machine is lost (LOST) -- a dropped link is back in seconds,
+    and a command there runs on meanwhile -- with growing pauses, for up to `wait` seconds (LOST_WAIT). Only for a call
+    safe to ask twice: a `run` given its `call` (the executor answers the command that call started, and starts no
+    other), an `output`. Past that, or for any other refusal, its error raised."""
+    deadline = time.monotonic() + (LOST_WAIT if wait is None else wait)
+    pause = LOST_PAUSE
+    while True:
+        try:
+            return await ask()
+        except ExecutorError as exc:
+            if not LOST.search(str(exc)) or time.monotonic() + pause > deadline:
+                raise
+        await asyncio.sleep(pause)
+        pause = min(pause * 2, LOST_PAUSE_MOST)
 
 
 class ExecutorError(Exception):

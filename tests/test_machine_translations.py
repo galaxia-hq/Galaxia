@@ -184,6 +184,34 @@ class StandInsTest(Supervised):
         text, _ = await tool("Bash", command="cd / && pwd")
         self.assertEqual(text, f"/\nShell cwd was reset to {self.folder}")
 
+    async def test_a_command_cut_off_with_its_machine_s_link_is_asked_again(self):
+        local, cut, going = self.local(), [], []
+
+        class Cut:                                     # its first `run` cut off: the command runs on there
+            async def call(self, tool, args):
+                if tool == "run" and not cut:
+                    cut.append(args)
+                    going.append(asyncio.ensure_future(local.call(tool, args)))
+                    await asyncio.sleep(0.3)
+                    raise ExecutorError("executor: the other side ended")
+                return await local.call(tool, args)
+        _, data, _ = claude_machine.tools_for("2.1.336")
+        s = claude_machine.StandIns(Cut(), self.machine, data["tools"])
+        with mock.patch.object(executors, "LOST_PAUSE", 0.05):
+            got = await s.call("Bash", {"command": "echo once >> n.txt; sleep 1; echo done"}, "toolu_cut")
+        await asyncio.gather(*going)
+        self.assertEqual((got["content"][0]["text"], got["isError"]), ("done", False))
+        self.assertEqual(content(self.path("n.txt")), "once\n")                     # run once
+        with mock.patch.object(executors, "LOST_WAIT", 0.2), mock.patch.object(executors, "LOST_PAUSE", 0.05):
+            class Gone:
+                async def call(self, tool, args):
+                    raise ExecutorError("Executor: machine vm is unreachable since then: its link ended")
+            s2 = claude_machine.StandIns(Gone(), self.machine, data["tools"])
+            s2.where = executors.Where(self.folder, None)
+            got = await s2.call("Bash", {"command": "true"}, "toolu_gone")         # not back in time: said so
+        self.assertTrue(got["isError"])
+        self.assertIn("is unreachable since", got["content"][0]["text"])
+
     async def test_bash_in_the_background_read_and_stopped(self):
         text, err = await self.tool("Bash", command="echo started; sleep 30", run_in_background=True)
         self.assertFalse(err)
@@ -296,7 +324,7 @@ class ExecServerTest(Supervised):
     async def asyncSetUp(self):
         self.machine.harness = "codex"
         self.machine.version = "0.169.1"
-        server = codex_machine.ExecServer(self.local(), self.machine)
+        server = self.server = codex_machine.ExecServer(self.local(), self.machine)
 
         async def ws(request):
             sock = web.WebSocketResponse()
@@ -375,6 +403,28 @@ class ExecServerTest(Supervised):
         out = b"".join(base64.b64decode(n["params"]["chunk"]) for n in self.notes
                        if n.get("method") == "process/output" and n["params"]["processId"] == "p2")
         self.assertEqual(out, (self.folder + "\ntwo\n").encode())
+
+    async def test_a_command_s_output_read_again_after_its_machine_s_link_is_back(self):
+        real, cuts = self.server.executor, []
+
+        class Cut:                                     # one `output` of its pump cut off with the link
+            async def call(self, tool, args):
+                if tool == "output" and not cuts:
+                    cuts.append(args)
+                    raise ExecutorError("executor: the other side ended")
+                return await real.call(tool, args)
+        self.server.executor = Cut()
+        await self.ws.close()                          # (a connection of its own, through Cut)
+        self.ws = await self.client.ws_connect(f"/x/{AGENT}/exec")
+        with mock.patch.object(executors, "LOST_PAUSE", 0.05):
+            await self.ask("process/start", processId="p3", argv=["/bin/bash", "-lc", "sleep 0.3; echo kept"],
+                           cwd=self.uri(), env={}, tty=False, pipeStdin=False, arg0=None)
+            exited = await self.until("process/exited", "p3")
+        self.assertEqual(len(cuts), 1)
+        self.assertEqual(exited["params"]["exitCode"], 0)
+        out = b"".join(base64.b64decode(n["params"]["chunk"]) for n in self.notes
+                       if n.get("method") == "process/output" and n["params"]["processId"] == "p3")
+        self.assertEqual(out, b"kept\n")
 
     async def test_input_written_and_a_process_terminated(self):
         await self.ask("process/start", processId="cat", argv=["cat"], cwd=self.uri(), env={}, tty=False,

@@ -18,6 +18,11 @@ supervisor does not (each command's labels say what it was started as).
     input {id, text, end?}  `text` to its stdin; `end`: its stdin closed after -> {id}
     stop {id}               its process group told to stop (TERM; KILL after STOP_WAIT s) -> {id, code}
 
+A `run` given the agent's `call` (its tool call's id) is ASKED AGAIN safely: the same call of the same agent, of the same
+command, answers the command it started -- waited for again while it runs, its answer as it was once it ended (kept KEPT_ANSWERED s)
+-- and starts no other. So a translation whose call was cut off with its machine's link (the command running on
+there) asks again once the machine is back, and gets the command's output.
+
 `output` is at most OUTPUT_MOST bytes of text; a `run` waited for shows the last OUTPUT_MOST of all it printed (`cut`
 the bytes left out before them). A command ended and read through is recorded (`executor.ran`) once (its label
 `recorded`); a foreground one's process forgotten (collected) once answered, a background one's an hour after it is
@@ -47,6 +52,7 @@ OUTPUT_MOST = 256 * 1024   # the most bytes of output one answer shows
 STOP_WAIT = 3.0            # a command told to stop: how long before it is killed
 WATCH_WAIT = 600.0         # a command left running: each `wait` for its end, again until it ends
 KEPT_EXITED = 3600.0       # a background command recorded: how long it is kept before it is collected
+KEPT_ANSWERED = 300.0      # a `run`'s answer, kept for its call asked again (module doc)
 LABEL = "executor"         # its labels' mark: {"executor": "command", ...}
 
 _CUT_LEAD = {2: 0xC0, 3: 0xE0, 4: 0xF0}
@@ -130,6 +136,8 @@ class Commands:
         self.environment = base_environment() if environment is None else dict(environment)
         self._labels: Dict[str, Dict[str, Any]] = {}          # a command's labels, as started (or as listed)
         self._recording = threading.Lock()
+        self._answered: Dict[Tuple[str, str, str, str], Tuple[float, Dict[str, Any]]] = {}   # a call's answer (module doc)
+        self._finishing = threading.Lock()
         self.bash = shutil.which("bash") or "/bin/bash"
 
     # -- the supervisor
@@ -200,6 +208,11 @@ class Commands:
         background = bool(args.get("background"))
         stdin = bool(args.get("stdin", background))
         self._sweep(here)
+        asked = self._asked(here, args, caller)
+        if asked is not None:
+            again = self._again(here, asked, timeout, background)
+            if again is not None:
+                return again
         name = f"executor-{secrets.token_hex(6)}"
         labels = {LABEL: "command", "instance": here.instance.id, "command": command[:2000], "cwd": cwd,
                   "background": background, "started": time.time(), "channel": getattr(caller, "channel", None),
@@ -215,14 +228,90 @@ class Commands:
             return {"id": name, "output": "", "next": 0, "running": True}
         code = self._call(lambda c: c.wait(name, timeout))
         if code is None:                                      # runs on: what it printed so far
+            return self._running(here, name)
+        return self._finish(here, name, code, time.monotonic() - began, asked)
+
+    def _running(self, here, name: str) -> dict:
+        """A command left running, watched from now: what it printed so far."""
+        self._watch(here, name)
+        text, end, cut = self._read(name, 0, False)
+        return {"id": name, "output": text, "next": end, "running": True, **({"cut": cut} if cut else {})}
+
+    def _finish(self, here, name: str, code: int, seconds: float, asked: Optional[Tuple[str, str, str, str]]) -> dict:
+        """A command waited for, ended: all it printed, recorded once, forgotten -> its answer (kept for its call
+        asked again; a second asker of the same call is given the first's)."""
+        with self._finishing:
+            kept = self._answered.get(asked) if asked is not None else None
+            if kept is not None:
+                return kept[1]
+            text, end, cut = self._read(name, 0, True)
+            labels = self._labels.get(name) or {"id": name}
+            with self._recording:
+                if not labels.get("recorded"):
+                    labels["recorded"] = time.time()
+                    records.ran(here, labels, code, seconds)
+            self._forget(name)
+            answer = {"id": name, "output": text, "code": code, "seconds": round(seconds, 3),
+                      **({"cut": cut} if cut else {})}
+            if asked is not None:
+                self._answered[asked] = (time.time(), answer)
+            return answer
+
+    # -- a call asked again (module doc)
+
+    @staticmethod
+    def _asked(here, args: dict, caller) -> Optional[Tuple[str, str, str, str]]:
+        """The call a `run` answers, where its agent gave one: (instance, channel, call, the command as its labels keep
+        it) -- the same call asking another command is another; else None."""
+        call, channel = args.get("call"), getattr(caller, "channel", None)
+        if isinstance(call, str) and call and isinstance(channel, str) and channel:
+            return here.instance.id, channel, call, str(args.get("command"))[:2000]
+        return None
+
+    def _again(self, here, asked: Tuple[str, str, str, str], timeout: float, background: bool) -> Optional[dict]:
+        """The answer to a call asked before, or None: a new one. Its answer kept, else the command it started still
+        kept (this backend's, or the supervisor's, listed with its labels) waited for again."""
+        now = time.time()
+        for k in [k for k, (at, _) in self._answered.items() if now - at > KEPT_ANSWERED]:
+            self._answered.pop(k, None)
+        kept = self._answered.get(asked)
+        if kept is not None:
+            return kept[1]
+        name = self._started_for(asked)
+        if name is None:
+            return None
+        if background:
             self._watch(here, name)
-            text, end, cut = self._read(name, 0, False)
-            return {"id": name, "output": text, "next": end, "running": True, **({"cut": cut} if cut else {})}
-        text, end, cut = self._read(name, 0, True)
-        seconds = time.monotonic() - began
-        records.ran(here, self._labels[name], code, seconds)
-        self._forget(name)
-        return {"id": name, "output": text, "code": code, "seconds": round(seconds, 3), **({"cut": cut} if cut else {})}
+            return {"id": name, "output": "", "next": 0, "running": True}
+        try:
+            code = self._call(lambda c: c.wait(name, timeout))
+        except GalaxiaError:
+            kept = self._answered.get(asked)               # (ended and answered under it: collected)
+            if kept is not None:
+                return kept[1]
+            raise
+        if code is None:
+            return self._running(here, name)
+        started = (self._labels.get(name) or {}).get("started")
+        return self._finish(here, name, code, now - started if isinstance(started, (int, float)) else 0.0, asked)
+
+    def _started_for(self, asked: Tuple[str, str, str, str]) -> Optional[str]:
+        def matches(labels: Dict[str, Any]) -> bool:
+            return (labels.get(LABEL) == "command" and
+                    (labels.get("instance"), labels.get("channel"), labels.get("call"), labels.get("command")) == asked)
+        for name, labels in list(self._labels.items()):
+            if matches(labels):
+                return name
+        try:
+            listed = self._call(lambda c: c.list())
+        except GalaxiaError:
+            return None
+        for p in listed:                                     # (started before this backend)
+            labels = p.get("labels") or {}
+            if matches(labels):
+                self._labels.setdefault(p["name"], {**labels, "id": p["name"]})
+                return p["name"]
+        return None
 
     def output(self, here, args: dict, caller) -> dict:
         cid, labels = self._command(here, args)

@@ -413,6 +413,25 @@ class CommandsTest(Case):
         with self.assertRaises(Refused):
             self.call("run", {"command": "true", "cwd": "/"})
 
+    def test_a_call_asked_again_answers_the_command_it_started(self):
+        # (a translation's call cut off with its machine's link, the command running on there: asked again)
+        line = "echo once >> ran.txt; sleep 1; echo done"
+        first = self.call("run", {"command": line, "timeout": 0.2, "call": "toolu_a"})
+        self.assertTrue(first["running"])
+        again = self.call("run", {"command": line, "timeout": 20, "call": "toolu_a"})
+        self.assertEqual((again["id"], again["output"], again["code"]), (first["id"], "done\n", 0))
+        third = self.call("run", {"command": line, "timeout": 20, "call": "toolu_a"})     # (its answer, kept)
+        self.assertEqual(third, again)
+        with open(os.path.join(self.folder, "ran.txt")) as fh:
+            self.assertEqual(fh.read(), "once\n")                     # started once
+        self.assertEqual(len([r for r in self.ran() if r["id"] == first["id"]]), 1)
+        other = self.call("run", {"command": line, "timeout": 20, "call": "toolu_b"})    # another call: run again
+        self.assertNotEqual(other["id"], first["id"])
+        self.assertNotEqual(self.call("run", {"command": "true", "call": "toolu_a"})["id"], first["id"])  # another
+        fake2, inst2 = self.make()                                     # another instance: its own calls
+        self.assertNotEqual(self.call("run", {"command": "true", "call": "toolu_a"}, fake=fake2, inst=inst2)["id"],
+                            first["id"])
+
     def test_one_that_runs_past_its_timeout_runs_on_and_is_stopped_with_its_group(self):
         got = self.call("run", {"command": "sleep 30 & echo $!; wait", "timeout": 0.5})
         self.assertTrue(got["running"])

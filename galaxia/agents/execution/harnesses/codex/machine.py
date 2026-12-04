@@ -32,6 +32,10 @@ no "jsonrpc" member) and makes each call the executor's:
                                    offered)
     environmentConfig/read         no layers: the executor's machine adds no configuration (its MCP servers) of its own
 
+A call cut off with the executor's machine's link -- a command's start (given a call of its own, so the executor answers
+the command it started) or a read of its output -- is asked again once the machine is back (executor.py's `again`):
+the command ran on there meanwhile.
+
 A path Codex gives in its own folder (where it was started, on the home) is the same path in the executor's folder,
 as the executor says it (executor.py's Where): not the same folder where the executor is another machine's.
 
@@ -54,7 +58,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote, unquote, urlsplit
 
 from ..base import MachineBase
-from ..executor import ExecutorError, Machine, Where, route
+from ..executor import ExecutorError, Machine, Where, again, route
 
 #: The Codex versions whose exec-server protocol this was checked against (its version is told the executor's).
 CHECKED_WITH = ("0.169.1",)
@@ -325,8 +329,9 @@ class Connection:
         env.update({str(k): str(v) for k, v in dict_of(p.get("env")).items()})
         tty = bool(p.get("tty"))
         try:
-            got = await self.call("run", command=command_of(argv), cwd=cwd, env=env or None, background=True,
-                                  stdin=tty or bool(p.get("pipeStdin")))
+            got = await again(lambda: self.call("run", command=command_of(argv), cwd=cwd, env=env or None,
+                                                background=True, stdin=tty or bool(p.get("pipeStdin")),
+                                                call=f"codex:{self.session}:{pid}"))
         except ExecutorError as exc:
             raise refused(exc, missing_as_not_found=False) from None
         proc = self.processes[pid] = Process(pid, str(got.get("id")), "pty" if tty else "stdout")
@@ -338,7 +343,7 @@ class Connection:
         after = 0
         while True:
             try:
-                got = await self.call("output", id=proc.eid, after=after, wait=PUMP_WAIT)
+                got = await again(lambda: self.call("output", id=proc.eid, after=after, wait=PUMP_WAIT))
             except ExecutorError as exc:
                 proc.failure = str(exc)
                 break

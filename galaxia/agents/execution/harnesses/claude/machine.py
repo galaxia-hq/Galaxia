@@ -33,6 +33,8 @@ version's (`--version`, asked once a command), else the newest captured, and say
     NotebookEdit  the notebook read and written whole, on what was read
     -- the read-before-write check ("File has not been read yet") and "modified since read" are the executor's sha256:
     each Read, Edit and Write keeps the file's sha256 as the agent last saw it.
+    -- a command whose call is cut off with the executor's machine's link (it runs on there) is asked again, the same
+    call, once the machine is back: its output, as the executor kept it (executor.py's `again`).
     -- "its folder" is its executor's, as the executor says it at the first call (executor.py's Where): where that is
     not the folder Claude Code was started in (an executor on another machine), a path in Claude Code's folder is the
     same path in the executor's.
@@ -61,7 +63,7 @@ import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..base import MachineBase
-from ..executor import ExecutorError, Machine, Where, route
+from ..executor import ExecutorError, Machine, Where, again, route
 from .files import STAND_IN_SERVER, STAND_INS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -367,7 +369,7 @@ class StandIns:
         wait = max(1, min(int(a.get("timeout") or WAIT), MOST_WAIT))
         marker = f"__galaxia_cwd_{secrets.token_hex(4)}__"
         wrapped = f"{command}\n__galaxia_rc=$?; printf '\\n{marker}%s' \"$PWD\"; exit $__galaxia_rc"
-        got = await self._call("run", call, command=wrapped, cwd=self.cwd, env=self.env or None, timeout=wait / 1000)
+        got = await self._run(call, command=wrapped, cwd=self.cwd, env=self.env or None, timeout=wait / 1000)
         output = str(got.get("output") or "")
         if got.get("running"):                       # past its timeout: it runs on, moved to the background
             tid = task_id()
@@ -396,6 +398,13 @@ class StandIns:
             return {"content": [{"type": "text", "text": text}], "isError": True}
         return (cut(output) + note) if output or note else "(Bash completed with no output)"
 
+    async def _run(self, call: Optional[str], **args: Any) -> Any:
+        """The executor's `run`; given Claude Code's call, asked again while the executor's machine is lost (executor.py's
+        `again`): the executor answers the command that call started -- running on there meanwhile -- not a second."""
+        if not call:
+            return await self._call("run", call, **args)
+        return await again(lambda: self._call("run", call, **args))
+
     def _task_file(self, tid: str) -> str:
         return f"{TASKS}/{self.machine.agent}/{tid}.output"
 
@@ -409,7 +418,7 @@ class StandIns:
         path = self._task_file(tid)
         folder = os.path.dirname(path)
         wrapped = f"mkdir -p {shlex.quote(folder)} && exec > {shlex.quote(path)} 2>&1 || exit 1\n{command}"
-        got = await self._call("run", call, command=wrapped, cwd=self.cwd, env=self.env or None, background=True)
+        got = await self._run(call, command=wrapped, cwd=self.cwd, env=self.env or None, background=True)
         self.tasks[tid] = Task(tid, str(got.get("id")), command, path, written=True)
         return (f"Command running in background with ID: {tid}. Output is being written to: {path}. {self._later()} "
                 f"To check interim output, use Read on that file path.")
