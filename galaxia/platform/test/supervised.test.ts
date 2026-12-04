@@ -1,7 +1,8 @@
 // An app's backend as a supervisor's process (apps/backends/supervised.ts, step 23), against a real supervisor
 // (galaxia/core/supervisor/supervisor.py, run here on a home of its own) and its client (connections/services/
 // supervisor.ts): started behind its gate, its hello read over the supervisor's `stream`, calls answered; started again
-// by the supervisor when it dies, and attached again; let go of by one platform and attached by the next.
+// by the supervisor when it dies, and attached again; let go of by one platform and attached by the next -- reattached
+// where its library takes it, else restarted.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
@@ -122,6 +123,28 @@ describe("an app's backend as a supervisor's process", () => {
       const now = backend(next);
       const [after] = await echo(now);
       assert.notEqual(after, before); // (restarted: it said its hello to the platform before)
+      await now.stop();
+      await next.collect("app-fake").catch(() => null);
+      next.close();
+    },
+  );
+
+  it(
+    "is reattached by the next platform where its library takes it: the same process, its hello again",
+    { timeout: 60_000 },
+    async () => {
+      const first = new Supervisor(at);
+      const was = backend(first, { FAKE_REATTACH: "1" });
+      const [before, , hellos] = await echo(was);
+      assert.equal(hellos, "1");
+      await was.detach();
+      first.close();
+      const next = new Supervisor(at);
+      const now = backend(next, { FAKE_REATTACH: "1" });
+      const [after, , again] = await echo(now);
+      assert.equal(after, before); // (the same process: its state kept)
+      assert.equal(again, "2"); // (Galaxia's hello again, with `reattach`)
+      assert.equal((await next.list()).find((x) => x.name === "app-fake")?.labels.reattach, true);
       await now.stop();
       await next.collect("app-fake").catch(() => null);
       next.close();

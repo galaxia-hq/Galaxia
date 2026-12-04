@@ -10,7 +10,9 @@
 // "$@"'` -- that lets it run once the platform's first message, `{}` (a message of no call, which a running backend
 // passes over), reaches its stdin: its hello then always finds the stream. What the platform knows of the process it
 // has talked to is kept in the process's labels -- the pid that said hello, and whether its library takes a reattach
-// -- so a platform started again tells the process it finds (the same pid) from one the supervisor started anew.
+// -- so a platform started again tells the process it finds (the same pid) from one the supervisor started anew: the
+// first REATTACHED (connection.ts's `reattach`: Galaxia's hello with `reattach`, the app's hello again; its state and
+// what it runs kept), or restarted where its library takes none.
 //
 //     SupervisedProcess   AppProcess's face (process.ts: connection, request, stop, conn, up), the process the
 //                         supervisor's: its stream attached, the hellos said -- the gate opened and its hello read, for
@@ -208,11 +210,21 @@ export class SupervisedProcess implements BackendProcess {
     let theirs: Record<string, unknown> | null = null;
     let error: GalaxiaError | null = null;
     if (saidBefore) {
-      // another attachment of a process that has said its hello: restarted (step 23's reattach comes with D)
-      conn.close();
-      this.log.say(`said its hello to another attachment: restarted (pid ${pid})`);
-      await this.sup.restart(this.process);
-      return false;
+      // another attachment of a process that has said its hello: a reattach where its library takes one, else
+      // restarted (an app whose library predates protocol 1.6)
+      if (listed.labels?.[TAKES] !== true) {
+        conn.close();
+        this.log.say(`its library takes no reattach: restarted (pid ${pid})`);
+        await this.sup.restart(this.process);
+        return false;
+      }
+      await Promise.race([
+        conn.reattach(mine, check).then(
+          (p) => (theirs = p),
+          (e: GalaxiaError) => (error = e),
+        ),
+        sleep(START_WAIT * 1000),
+      ]);
     } else {
       conn.send(OPEN); // (the gate opened: its hello comes after)
       await Promise.race([

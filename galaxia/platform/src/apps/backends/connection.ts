@@ -54,6 +54,8 @@ export class Connection {
   theirs: Record<string, unknown> | null = null;
   private io: Ends;
   private hello: { resolve: (m: Message) => void; reject: (e: Error) => void } | null = null;
+  /** a reattach's: what the app sends before its hello again (its attachment before's) passed over */
+  private skipping = false;
   private ends: ((why: string) => void)[] = [];
 
   constructor(io: Ends, name: string, serve: Serve) {
@@ -88,8 +90,10 @@ export class Connection {
 
   private take(m: Message): void {
     if (this.hello) {
+      if (this.skipping && !(m.hello && typeof m.hello === "object")) return; // (the attachment before's: passed over)
       const h = this.hello;
       this.hello = null;
+      this.skipping = false;
       if (!m.hello || typeof m.hello !== "object") {
         this.lost("its first message was not a hello");
         h.reject(
@@ -157,6 +161,37 @@ export class Connection {
       const theirs = m.hello as Record<string, unknown>;
       const said = check(theirs);
       this.write({ hello: { ...mine, ...(said ? { refused: said } : {}) } });
+      if (said) {
+        this.lost(said);
+        throw failed("refused", said);
+      }
+      this.theirs = theirs;
+      return theirs;
+    });
+  }
+
+  /** The hellos of a REATTACH (DESIGN.md, step 23, 6), Galaxia's side: a process that said its hello to an attachment
+   * before, attached again by a new stream -- Galaxia's hello sent first, `{"hello": {...mine, "reattach": true}}`,
+   * then the app's hello again read (whatever comes before it, the attachment before's, passed over), `check` reading
+   * it; `refused` in it, the app's refusal -> the app's hello. A GalaxiaError: refused, gone. Only an app whose first
+   * hello said `"reattach": true` is reattached (supervised.ts): any other is restarted. */
+  reattach(
+    mine: Record<string, unknown>,
+    check: (theirs: Record<string, unknown>) => string | null,
+  ): Promise<Record<string, unknown>> {
+    return new Promise<Message>((resolve, reject) => {
+      if (this.closed) return reject(failed("gone", `${this.name}: it ended before saying hello again`));
+      this.hello = { resolve, reject };
+      this.skipping = true;
+      this.ends.push(() => {
+        if (this.hello === null) return;
+        this.hello = null;
+        reject(failed("gone", `${this.name}: it ended before saying hello again`));
+      });
+      this.write({ hello: { ...mine, reattach: true } });
+    }).then((m) => {
+      const theirs = m.hello as Record<string, unknown>;
+      const said = typeof theirs.refused === "string" && theirs.refused ? theirs.refused : check(theirs);
       if (said) {
         this.lost(said);
         throw failed("refused", said);
