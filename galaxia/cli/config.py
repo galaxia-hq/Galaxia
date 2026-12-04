@@ -41,12 +41,12 @@ HEADER = '''
 # (or `--group .`) overrides it for one start. The key that detaches your terminal from the agent it is attached to
 # (`galaxia <harness>`, `galaxia attach`; the agent goes on): "ctrl-\\\\" (Ctrl-\\, the default), or "none" (every key
 # goes to the agent; closing the terminal detaches). The harness a new agent starts on where its start names none --
-# the page's "+ Agent" (Settings -> General sets it): one of [harnesses] below; none set, Claude Code where it runs,
-# else the first that runs.
+# the page's "+ Agent" (Settings -> General sets it): one of [harnesses] below by its name; none set, Galaxia's
+# default harness where it runs, else the first that runs.
 [start]
 group = "default"
 # detach_key = "ctrl-\\\\"
-# harness = "claude"
+# harness = "<one of [harnesses] below>"
 '''
 
 #: The group a run files into when neither --gatherer nor [cli] group names one
