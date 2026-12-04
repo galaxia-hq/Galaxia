@@ -209,6 +209,22 @@ section,
   align-items: center;
   font-size: 13px;
 }
+.sbx-there {
+  margin-left: 0;
+}
+.sbx-there code {
+  font-size: 12px;
+}
+.sbx-there label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.sbx-there input {
+  min-width: 240px;
+}
 .sbx-add {
   margin-top: 10px;
 }

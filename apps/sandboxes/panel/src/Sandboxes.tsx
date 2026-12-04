@@ -1,7 +1,8 @@
 // SANDBOXES' PANEL: the machines Galaxia reaches -- this Mac first, each its kind, whether it is connected and since
 // when, the tasks whose commands run there -- adding one (four kinds, a folder of this Mac copied in), removing one the
 // app added, and where a task's commands run: a machine and a folder there picked for it (opened on a task by the
-// task's menu in the list: the link task/<group>/<task>). What the backend does is a job of steps, shown as it goes.
+// task's menu in the list: the link task/<group>/<task>). What the backend does is a job of steps, shown as it goes --
+// and what a job asks, answered there (Jobs.tsx).
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   COPIED,
@@ -18,13 +19,13 @@ import {
   runningOn,
   runsOn,
   stateOf,
-  type Job,
   type Kind,
   type Machine,
   type PanelHome,
   type Place,
   type State,
 } from "./model";
+import { Jobs } from "./Jobs";
 
 /** What the panel asks of what is around it: its backend. (Esc, or the overlay's own ×, closes it.) */
 export interface PanelHost {
@@ -134,7 +135,7 @@ export function Sandboxes({
           </button>
         )}
       </section>
-      <Jobs jobs={state?.jobs || []} />
+      <Jobs jobs={state?.jobs || []} answer={(body) => act("answer", body)} />
     </main>
   );
 }
@@ -443,40 +444,5 @@ function AddForm({
         {needs.length ? <span className="sbx-need">Needs: {needs.join(", ")}</span> : null}
       </div>
     </form>
-  );
-}
-
-// ---- what the backend is doing
-
-function Jobs({ jobs }: { jobs: Job[] }) {
-  if (!jobs.length) return null;
-  return (
-    <section className="sbx-jobs" aria-label="Progress">
-      <h2>Progress</h2>
-      <ul>
-        {[...jobs].reverse().map((j) => (
-          <li key={j.id} className={`sbx-job ${j.state}`} data-job={j.what}>
-            <div className="sbx-line">
-              <b>{j.title}</b>
-              <span className="sbx-state">
-                {j.state === "running" ? "working…" : j.state === "done" ? "done" : "failed"}
-              </span>
-            </div>
-            <ol>
-              {j.steps.map((s, i) => (
-                <li key={i} className={s.state}>
-                  <span className="sbx-mark" aria-hidden="true">
-                    {s.state === "done" ? "✓" : s.state === "failed" ? "✗" : "…"}
-                  </span>
-                  {s.text}
-                  {s.said ? <span className="sbx-said"> · {s.said}</span> : null}
-                </li>
-              ))}
-            </ol>
-            {j.error ? <p className="sbx-error">{j.error}</p> : null}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

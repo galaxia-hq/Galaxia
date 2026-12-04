@@ -4,6 +4,8 @@
     GET  state            {machines, jobs}: every machine Galaxia reaches, what the app knows of those it added, its
                           jobs (sandboxes.py's Sandboxes.state)
     POST add {...}        a machine added: a job (its id and steps; followed by `state`)
+    POST answer {job, choice, folder?}   the user's answer to what a job asks (a folder there already: into it,
+                          another, or no copy)
     POST remove {name}    one the app added taken off: a job
     POST run {group, task | actor, machine, folder, replace?}   a task's commands run there: a job
     POST back {group, instance}   a task's executor window closed: its commands on this Mac again
@@ -68,6 +70,10 @@ def setup(galaxia: Any, calls: Any = None, runner: Any = None) -> Sandboxes:
     @galaxia.requests.post("add")
     def add(here, body):
         return box.add(_body(body))
+
+    @galaxia.requests.post("answer")
+    def answer(here, body):
+        return box.answer(_body(body))
 
     @galaxia.requests.post("remove")
     def remove(here, body):

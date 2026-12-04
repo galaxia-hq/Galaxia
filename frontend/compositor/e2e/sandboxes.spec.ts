@@ -2,8 +2,9 @@
 // opened from the command palette, listing this Mac; opened by a task's menu in the list on that task ("Run commands on
 // a machine…": its command answers the link to the task's place in the panel, which the list opens, the overlay shown
 // on it); its form of a new machine, each kind its fields, the backend's refusal said; and a task's commands sent to
-// this Mac's folder (an executor window there, in the task), then back. No machine is added: that is its unit tests'
-// (Docker faked) and the live check's.
+// this Mac's folder (an executor window there, in the task), then back; and what a job asks, answered (a folder there
+// already where a folder is to be copied: the backend's state stood in for). No machine is added: that is its unit
+// tests' (Docker faked) and the live check's.
 import type { FrameLocator, Page } from "@playwright/test";
 import { GATHERER, open } from "./home";
 import { atEnd, expect, test } from "./test";
@@ -120,4 +121,44 @@ test("its form of a new machine: each kind its fields, what it needs said, the b
   await expect(panel(page).locator(".sbx-error")).toContainText("the name: letters, digits");
   await form.getByRole("button", { name: "Cancel" }).click();
   await expect(form).toHaveCount(0);
+});
+
+test("a job's question answered: a folder there already, the copy sent to another", async ({ page }) => {
+  const answered: unknown[] = [];
+  const job = {
+    id: "j1",
+    what: "add",
+    machine: "vm",
+    title: "Adding vm",
+    state: "running",
+    error: "",
+    steps: [{ text: "Asking where to copy it: /home/u/work is there already", state: "doing", said: "" }],
+    started: 1,
+    ended: null,
+    result: {},
+    asking: { id: "q1", kind: "folder_there", folder: "/home/u/work", machine: "vm", from: "/Users/me/work" },
+  };
+  // (its backend's state, with a job that asks, until it is answered; the answer kept)
+  await page.context().route(/\/api\/state(\?|$)/, async (route) => {
+    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+    await route.fulfill({ json: { ...real, jobs: answered.length ? [] : [job] } });
+  });
+  await page.context().route(/\/api\/answer(\?|$)/, async (route) => {
+    answered.push(route.request().postDataJSON());
+    await route.fulfill({ json: { ...job, asking: null } });
+  });
+  await open(page);
+  await fromPalette(page);
+  const asked = panel(page).getByRole("group", { name: "Where to copy it" });
+  await expect(asked).toHaveText(/\/home\/u\/work is there already on vm\. Copy \/Users\/me\/work into it\?/);
+  await expect(asked.getByRole("button")).toHaveText(["Copy into it", "Pick another folder", "Don't copy"]);
+  await asked.getByRole("button", { name: "Pick another folder" }).click();
+  const there = asked.getByRole("button", { name: "Copy there" });
+  await expect(there).toBeDisabled();
+  await asked.getByRole("textbox", { name: "Folder there" }).fill("work-2"); // (not a full path: not yet)
+  await expect(there).toBeDisabled();
+  await asked.getByRole("textbox", { name: "Folder there" }).fill("/home/u/work-2");
+  await there.click();
+  await expect.poll(() => answered).toEqual([{ job: "j1", choice: "other", folder: "/home/u/work-2" }]);
+  await expect(asked).toHaveCount(0);
 });

@@ -3,6 +3,7 @@ import { listFrom } from "@galaxia/ui/home/list";
 import { actorOf, gathererOf, openInstanceOf } from "@galaxia/ui/home/testing";
 import {
   addBody,
+  answerBody,
   defaultFolder,
   kindOf,
   missing,
@@ -112,5 +113,14 @@ describe("the form", () => {
     expect(addBody("ssh", { name: "s", host: "box", on: "vm" })).toEqual({ kind: "ssh", name: "s", host: "box" });
     expect(missing("ssh", { name: "s" })).toEqual(["Server"]);
     expect(missing("container", {})).toEqual(["Name"]);
+  });
+
+  it("answers what a job asks: into the folder there, another (a full path there), or no copy", () => {
+    const job = { id: "j1" };
+    expect(answerBody(job, "into")).toEqual({ job: "j1", choice: "into" });
+    expect(answerBody(job, "skip")).toEqual({ job: "j1", choice: "skip" });
+    expect(answerBody(job, "other", " /home/u/w2 ")).toEqual({ job: "j1", choice: "other", folder: "/home/u/w2" });
+    expect(answerBody(job, "other", "w2")).toBeNull();
+    expect(answerBody(job, "other")).toBeNull();
   });
 });

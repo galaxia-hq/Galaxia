@@ -10,6 +10,7 @@ requests and the task menu's command on the fake Galaxia."""
 import io
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -438,6 +439,95 @@ class RunHereTest(Case):
             self.box_.run_here({"group": "g", "task": 2, "machine": "c1", "folder": "/r"})
         gate.set()
         finished(self.box_, first)
+
+
+class FolderThereTest(Case):
+    """A folder of this Mac copied onto a server or VM where something is there already at the copy's place: the user
+    asked first -- into it, another folder (asked again where that is there too), or no copy."""
+
+    def setUp(self):
+        super().setUp()
+        self.src = tempfile.mkdtemp(prefix="gx-sbx-src-")
+        self.addCleanup(shutil.rmtree, self.src, True)
+        with open(os.path.join(self.src, "hello.txt"), "w") as fh:
+            fh.write("hi\n")
+        self.dest = "/home/u/" + os.path.basename(self.src)
+        self.there = {self.dest, "/home/u/also"}                 # what is there on the VM
+
+        def answer(argv, data):
+            if argv[-1] == "-":
+                return probe_said(hostname="vm", home_dir="/home/u")
+            if any("if [ -e" in a for a in argv):              # (whether a path is there: its last word, quoted)
+                return (0, b"there\n" if shlex.split(argv[-1])[0] in self.there else b"", b"")
+            return (0, b"", b"")
+        self.box_ = self.box(answer)
+
+    def add(self):
+        return self.box_.add({"name": "vm", "kind": "gcloud", "zone": "us-central1-f", "instance": "vm-1",
+                              "project": "p-1", "folder": self.src})
+
+    def asked(self, job):
+        """What job `job` asks, once it does."""
+        import time
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            got = [j for j in self.box_.state()["jobs"] if j["id"] == job["id"]][0]
+            if got["asking"]:
+                return got["asking"]
+            self.assertEqual(got["state"], "running", got)
+            time.sleep(0.02)
+        raise AssertionError("it asked nothing")
+
+    def copies(self):
+        return [shlex.split(a[-1])[0] for a in self.runner.ran if "tar -x" in a[-1]]
+
+    def test_asked_first_another_folder_there_too_asked_again(self):
+        job = self.add()
+        asking = self.asked(job)
+        self.assertEqual((asking["kind"], asking["folder"], asking["machine"], asking["from"]),
+                         ("folder_there", self.dest, "vm", self.src))
+        self.assertEqual(self.copies(), [])                           # nothing copied while it asks
+        with self.assertRaises(Invalid):
+            self.box_.answer({"job": job["id"], "choice": "other", "folder": "relative/x"})
+        with self.assertRaises(Invalid):
+            self.box_.answer({"job": job["id"], "choice": "merge"})
+        self.box_.answer({"job": job["id"], "choice": "other", "folder": "/home/u/also"})
+        while self.asked(job)["folder"] != "/home/u/also":            # (there too: asked again)
+            pass
+        self.box_.answer({"job": job["id"], "choice": "other", "folder": "/home/u/fresh/"})
+        done = finished(self.box_, job)
+        self.assertEqual(done["state"], "done", done)
+        self.assertEqual([s["said"] for s in done["steps"] if s["text"].startswith("Asking")],
+                         ["to /home/u/also", "to /home/u/fresh"])
+        self.assertEqual(self.copies(), ["mkdir -p '/home/u/fresh' && tar -x -C '/home/u/fresh'"])
+        self.assertEqual(self.kept.read()["machines"]["vm"]["copied"]["to"], "/home/u/fresh")
+        self.assertIsNone(done["asking"])
+        with self.assertRaises(NotFound):                             # (it asks nothing now)
+            self.box_.answer({"job": job["id"], "choice": "into"})
+
+    def test_into_it_or_no_copy_as_answered(self):
+        job = self.add()
+        self.asked(job)
+        self.box_.answer({"job": job["id"], "choice": "into"})
+        self.assertEqual(finished(self.box_, job)["state"], "done")
+        self.assertEqual(self.copies(), [f"mkdir -p '{self.dest}' && tar -x -C '{self.dest}'"])
+        self.assertEqual(finished(self.box_, self.box_.remove("vm"))["state"], "done")
+        self.runner.ran.clear()
+        job = self.add()
+        self.asked(job)
+        self.box_.answer({"job": job["id"], "choice": "skip"})
+        done = finished(self.box_, job)
+        self.assertEqual(done["state"], "done", done)
+        self.assertEqual(self.copies(), [])
+        self.assertNotIn("copied", self.kept.read()["machines"]["vm"])
+        self.assertIn(("machines.add", "vm", GCLOUD + ["python3"], "~/.galaxia-node"), self.calls.calls)
+
+    def test_a_folder_not_there_copied_unasked(self):
+        self.there.clear()
+        job = finished(self.box_, self.add())
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.copies(), [f"mkdir -p '{self.dest}' && tar -x -C '{self.dest}'"])
+        self.assertFalse([s for s in job["steps"] if s["text"].startswith("Asking")])
 
 
 class CopyingTest(unittest.TestCase):

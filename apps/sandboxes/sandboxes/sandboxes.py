@@ -6,7 +6,10 @@ thread of its own and followed by the panel (`state`).
       state()              {machines, jobs}: every machine Galaxia reaches -- with what the app knows of those it added
                            -- and those it added that are not listed (an add cut off): each removable by it
       add(form)            a machine added -> a job: a container started first (kind "container"), Python tested
-                           there, a folder copied in, the machine listed (machines.add), its link watched coming up
+                           there, a folder copied in -- where a folder is there already at the copy's place, the
+                           user asked first: into it, another folder, or no copy (the job's `asking`; `answer`) -- the
+                           machine listed (machines.add), its link watched coming up
+      answer(form)         the user's answer to what a job asks: {job, choice: into | other | skip, folder}
       remove(name)         one the app added taken off -> a job: its executor windows the app opened closed, the
                            machine unlisted (machines.remove), its container deleted -- only one this app started --
                            or, where adding it made Galaxia's folder there, Galaxia stopped there and the folder deleted
@@ -45,6 +48,12 @@ CONNECT_WAIT = 120
 JOB_KEPT = 600
 #: the label a container the app starts carries: the machine's name
 LABEL = "galaxia.sandboxes"
+#: seconds a job waits for the user's answer to what it asks
+ASK_WAIT = 3600
+#: what a job asks where a folder is there already at a copy's place: the answers it takes
+CHOICES = ("into", "other", "skip")
+#: whether a path is there, as `sh -c` says it (the path its $1): "there", else nothing
+THERE = 'if [ -e "$1" ]; then echo there; fi'
 
 STOP_GALAXIA = """import json, os, shutil, signal, time
 h = os.path.expanduser({home!r})
@@ -72,6 +81,24 @@ class Job:
         self.started = time.time()
         self.ended: Optional[float] = None
         self.result: Dict[str, Any] = {}
+        self.asking: Optional[Dict[str, Any]] = None     # what it asks the user now (the panel shows it)
+        self._answer: Dict[str, Any] = {}
+        self._answered = threading.Event()
+
+    def ask(self, question: Dict[str, Any], wait: float = ASK_WAIT) -> Dict[str, Any]:
+        """`question` put to the user, the job waiting -> their answer (`answered`). Invalid: none in `wait` s."""
+        self._answer, self.asking = {}, {"id": secrets.token_hex(4), **question}
+        self._answered.clear()
+        try:
+            if not self._answered.wait(wait):
+                raise Invalid("no answer came in time")
+            return dict(self._answer)
+        finally:
+            self.asking = None
+
+    def answered(self, answer: Dict[str, Any]) -> None:
+        self._answer = dict(answer)
+        self._answered.set()
 
     def step(self, text: str) -> None:
         for s in self.steps:
@@ -94,7 +121,8 @@ class Job:
     def to_dict(self) -> Dict[str, Any]:
         return {"id": self.id, "what": self.what, "machine": self.machine, "title": self.title, "state": self.state,
                 "error": self.error, "steps": [dict(s) for s in self.steps], "started": self.started,
-                "ended": self.ended, "result": dict(self.result)}
+                "ended": self.ended, "result": dict(self.result),
+                "asking": dict(self.asking) if self.asking else None}
 
 
 def _text(form: Dict[str, Any], key: str) -> str:
@@ -238,8 +266,11 @@ class Sandboxes:
             job.said(f"Python {info['python']} on {info['hostname']}")
             record.update({"hostname": info["hostname"], "python": info["python"], "home_dir": info["home_dir"],
                            "made_home": not info["existed"]})
+            to = None
             if folder:
-                to = dest or posixpath.join(info["home_dir"], os.path.basename(folder.rstrip("/")) or "work")
+                to = self._copy_to(job, name, transport, folder, dest or posixpath.join(
+                    info["home_dir"], os.path.basename(folder.rstrip("/")) or "work"))
+            if folder and to:
                 job.step(f"Copying {folder}")
                 copied = copying.copy_in(self.runner, transport, folder, to)
                 job.said(f"{copied['files']} files ({_size(copied['bytes'])}) to {to}"
@@ -265,6 +296,48 @@ class Sandboxes:
                 job.said(f"still connecting{': ' + str(m.get('why')) if m.get('why') else ''} -- see its state above")
                 return
             self.wait(1.0)
+
+    def _copy_to(self, job: Job, name: str, transport: R.Transport, folder: str, to: str) -> Optional[str]:
+        """Where `folder` is copied on machine `name`: `to` -- or, where something is there already, what the user
+        says (the job asks): into it, another folder (asked again if that is there too), or no copy (None)."""
+        while self._is_there(transport, to):
+            job.step(f"Asking where to copy it: {to} is there already")
+            said = job.ask({"kind": "folder_there", "folder": to, "machine": name, "from": folder})
+            if said.get("choice") == "into":
+                job.said(f"into {to}")
+                return to
+            if said.get("choice") == "skip":
+                job.said("not copied")
+                return None
+            to = str(said.get("folder") or "")
+            job.said(f"to {to}")
+        return to
+
+    def _is_there(self, transport: R.Transport, path: str) -> bool:
+        """Whether something is at `path` on the transport's machine. Invalid: it could not be asked."""
+        ran = self.runner.run(R.there(transport, ["sh", "-c", THERE, "sh", path]), timeout=run.PROBE_WAIT)
+        if not ran.ok:
+            raise Invalid(f"whether {path} is there could not be asked: {ran.said()}")
+        return run.first_line(ran) == "there"
+
+    def answer(self, form: Dict[str, Any]) -> Dict[str, Any]:
+        """The user's answer to what a job asks now (its `asking`): {job, choice (CHOICES), folder: another one's full
+        path there, for "other"} -> the job."""
+        jid, choice = _text(form, "job"), _text(form, "choice")
+        with self.lock:
+            job = self.jobs.get(jid)
+        if job is None or job.asking is None:
+            raise NotFound(f"{jid or 'which job?'}: no job asks anything now")
+        if choice not in CHOICES:
+            raise Invalid(f"the answer: one of {', '.join(CHOICES)}")
+        said: Dict[str, Any] = {"choice": choice}
+        if choice == "other":
+            folder = _text(form, "folder")
+            if not folder.startswith("/"):
+                raise Invalid(f"where to copy it: a full path there, not {folder!r}")
+            said["folder"] = posixpath.normpath(folder)
+        job.answered(said)
+        return job.to_dict()
 
     @staticmethod
     def _form_kept(kind: str, form: Dict[str, Any]) -> Dict[str, Any]:

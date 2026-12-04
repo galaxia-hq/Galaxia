@@ -44,6 +44,27 @@ export interface Job {
   started: number;
   ended: number | null;
   result: Record<string, unknown>;
+  /** what it asks the user now, waiting for the answer (`answer`): a folder there already at its copy's place */
+  asking?: Asking | null;
+}
+/** What a job asks: `folder` is there already on `machine`, where the folder `from` of this Mac was to be copied. */
+export interface Asking {
+  id: string;
+  kind: "folder_there";
+  folder: string;
+  machine: string;
+  from: string;
+}
+/** An answer to what job `job` asks, as `answer` takes it: copy into the folder there, into another (its full path
+ * there: none yet, null), or not at all. */
+export function answerBody(
+  job: Pick<Job, "id">,
+  choice: "into" | "other" | "skip",
+  folder = "",
+): Record<string, string> | null {
+  if (choice !== "other") return { job: job.id, choice };
+  const f = folder.trim();
+  return f.startsWith("/") ? { job: job.id, choice, folder: f } : null;
 }
 export interface State {
   machines: Machine[];
