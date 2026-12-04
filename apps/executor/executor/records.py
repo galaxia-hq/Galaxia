@@ -15,11 +15,13 @@
   the agent's own tool call the executor's serves (the tool's `call` argument, which the translations give), else one
   of its own. A command (`run`) records none: what a command touched is file activity's to find on disk, as today.
 - **`executor.ran`**: a command, its code, how long it ran -- in the channel of the agent that ran it (none: the
-  instance's alone).
+  instance's alone). A command left running (in the background, or past its wait) told that agent too as it ends: a
+  `context_stream` note in its conversation, from "Executor" (`told`), as a harness tells its model of its own
+  background command's end.
 
 The edit guard (`guard`): before a write the executor asks the platform whether the file may be edited by its caller
-(a live document, an edit guard) -- `edits.check {path, caller}`, which phase 23.4 adds. Until then every edit is
-allowed (the platform's guards still hold for the harness's own tools, which agents use until then)."""
+(a live document, an edit guard) -- `edits.check {path, caller}` (protocol 1.6), answered by the rule the harness's own
+edit tools are held to. A platform that cannot say (one older than 1.6) lets the write be."""
 import difflib
 import secrets
 import sys
@@ -104,7 +106,7 @@ def changed_detail(old: Optional[bytes], new: bytes) -> dict:
 
 def insert(here, caller, events: Iterable[dict]) -> None:
     """`file_touched` records into the calling agent's channel (none: a call from no agent, nothing recorded). A
-    platform that refuses them -- before protocol 1.6 lets an executor insert them (phase 23.4) -- is said so once in
+    platform that refuses them -- one older than protocol 1.6, which lets an executor insert them -- is said so once in
     the log; the call itself stands."""
     events = list(events)
     if not events or not getattr(caller, "channel", None):
@@ -128,13 +130,36 @@ def ran(here, command: dict, code: Optional[int], seconds: Optional[float]) -> N
                            command.get("channel") or None)
     except GalaxiaError as exc:
         print(f"executor: executor.ran not recorded: {exc}", file=sys.stderr, flush=True)
+    if command.get("left") and command.get("channel"):
+        try:
+            here.events.insert([{"type": "context_stream", "payload": {"stream": "Executor", "author": "executor",
+                                                                        "text": told(command, code, seconds)}}],
+                               command["channel"])
+        except GalaxiaError as exc:
+            print(f"executor: a command's end not told: {exc}", file=sys.stderr, flush=True)
+
+
+def told(command: dict, code: Optional[int], seconds: Optional[float]) -> str:
+    """What the agent is told of a command it left running, as it ends: which, how it ended, after how long -- and, for
+    one its harness's translation started in the background, the command as given (its last line: what came before it
+    is the translation's own, sending its output to a file)."""
+    shown = str(command.get("command") or "").strip().split("\n")[-1][:300]
+    how = "completed" if code == 0 else "failed" if code is not None else "ended"
+    took = f", after {seconds:.0f} s" if isinstance(seconds, (int, float)) else ""
+    return (f'Background command "{shown}" {how} (exit code {code}{took}; executor command {command.get("id")}): '
+            f"read its output to see what it printed.")
 
 
 def guard(here, path: str, caller) -> Optional[str]:
-    """Why `caller` may not edit `path`, or None. The platform's answer to `edits.check {path, caller}` -- a call
-    phase 23.4 adds (answered by its live documents' and edit guards' part) -- once it has it; until then, None:
-    every edit allowed."""
-    return None
+    """Why `caller` may not edit `path`, or None: the platform's answer to `edits.check {path, caller}` (its live
+    documents' and edit guards' part). A call from no agent, or a platform that cannot say: None, the edit allowed."""
+    if here is None or caller is None or not getattr(caller, "channel", None):
+        return None
+    try:
+        said = here.edits.check(path, caller.to_dict() if hasattr(caller, "to_dict") else dict(caller))
+    except GalaxiaError:
+        return None
+    return said if isinstance(said, str) and said else None
 
 
 def guarded(here, path: str, caller) -> None:

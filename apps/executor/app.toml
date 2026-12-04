@@ -3,41 +3,30 @@
 # First party, shipped. Its backend is Python on the SDK (executor/: its package doc), so a machine needs nothing but
 # Python and the supervisor.
 #
-# NOT FOUND YET, by design. This file is app.pending.toml, not app.toml: the installer's finding (the platform's
-# installer/finding.ts, application_layer/installer/finding.py) reads <folder>/app.toml alone, so no home finds the
-# executor -- it is in no list of apps, no agent is offered its tools, nothing starts it -- until phase 23.4 wires it
-# in, renaming this file app.toml. Its tests read this file (tests/test_executor.py).
-#
-# What phase 23.4 adds here, with protocol 1.6 (today's manifest schema has neither, and a schema change regenerates
-# the platform's files, so they wait):
-#
-#   galaxia = "1.6"
-#   [executor]                 its role: it serves machine tools. Its tools are offered to no agent by name; only the
-#                              harnesses' translations (23.3) call them, routed by the platform to the executor of the
-#                              agent's task, else the agent's own Local one
-#   [capabilities]
-#   processes = true           supervisor processes of its own: the platform starts its backend through the
-#                              supervisor with `client: true` (GALAXIA_SUPERVISOR, GALAXIA_SUPERVISOR_TOKEN in its
-#                              environment), and it starts its commands as that client
-#   context = true             as today, and with 1.6 `file_touched` among what it may insert, into the calling
-#                              agent's channel (its records of what each call read and changed: executor/records.py)
-#   edits.check                (a call, not a key) the edit guard it asks before a write (records.guard)
-#   [placement]                where it can run: any machine with Python (its instance on the machine it serves)
+# Its role, [executor] (protocol 1.6): its tools are offered to no agent by name; the harnesses' translations call them,
+# the platform sending each to the executor of the agent's task, else the agent's own Local one (the platform's
+# relationships/access/serving.ts). `processes`: the platform starts its backend through its machine's supervisor with
+# `client: true` (GALAXIA_SUPERVISOR, GALAXIA_SUPERVISOR_TOKEN in its environment), and it starts its commands as that
+# client. `context`: its `file_touched` records, into the calling agent's channel (executor/records.py), and its
+# `executor.ran`. Before a write it asks the platform's edit guard (`edits.check`: records.guard).
 name = "executor"
 label = "Executor"
 version = "1"
 description = "runs agents' commands and file tools on its machine, in its folder"
 instances = "per-folder"
 access = "task"
-galaxia = "1.5"
+galaxia = "1.6"
 instructions = """The executor runs commands and reads, writes and searches files in its folder, on its machine. Paths
 outside its folder (and the temporary folder) are refused."""
 
 [backend]
 command = ["python", "-m", "executor.backend"]
 
+[executor]
+
 [capabilities]
 context = true
+processes = true
 
 [[events]]
 name = "executor.ran"

@@ -23,6 +23,7 @@ import { handle, Listings } from "../src/tool_gateway/mcp.ts";
 import { AgentTools, NAME } from "../src/tool_gateway/tools.ts";
 import { answers } from "../src/live_docs/calls.ts";
 import type { Rooms } from "../src/live_docs/rooms.ts";
+import { checkedInsert } from "../src/apps/events.ts";
 
 const tool = (name: string) => ({
   name,
@@ -257,5 +258,52 @@ describe("edits.check (live_docs/)", () => {
       /not of/,
     );
     assert.deepEqual(asked, ["g c1 /w/a.tex", "g c1 /w/a.py"]);
+  });
+});
+
+describe("an executor's file_touched (apps/events.ts)", () => {
+  it("goes into its caller's channel, its id as it gives it; refused without a channel, or from an app no executor", async () => {
+    const touched = {
+      type: "file_touched",
+      id: "file_touched:c9:read:/w/a.py",
+      payload: { call: "c9", path: "/w/a.py", how: "read", checked: true, named: true, detail: {} },
+      properties: { call_id: "c9" },
+    };
+    const i = { id: "e1e1e1e1e1e1e1e1", app: "executor", gatherer: "g", folder: "/w", title: "", data: {}, name: "" };
+    const ex = app("executor", { executor: true, events: [], capabilities: { context: true } });
+    const [out, types] = await checkedInsert(
+      ex,
+      i,
+      [touched],
+      "c1",
+      async () => true,
+      () => 1,
+    );
+    assert.equal(out[0].id, "file_touched:c9:read:/w/a.py");
+    assert.deepEqual(out[0].properties, { call_id: "c9", app: "executor", instance: i.id });
+    assert.deepEqual(types, []); // (its type the agent layer's: none declared here)
+    await assert.rejects(
+      checkedInsert(
+        ex,
+        i,
+        [touched],
+        null,
+        async () => true,
+        () => 1,
+      ),
+      /the channel of the agent/,
+    );
+    const book = app("book", { events: [], capabilities: { context: true } });
+    await assert.rejects(
+      checkedInsert(
+        book,
+        i,
+        [touched],
+        "c1",
+        async () => true,
+        () => 1,
+      ),
+      /not an event type book/,
+    );
   });
 });

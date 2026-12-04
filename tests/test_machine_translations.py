@@ -38,7 +38,7 @@ from galaxia.agents.execution.runtime import launch  # noqa: E402
 from galaxia.agents.model.agent import Agent  # noqa: E402
 from galaxia.agents.model.ports import Contributions, Executor as Given, ToolServer  # noqa: E402
 from galaxia.core.clients import supervisor as sv  # noqa: E402
-from tests.test_executor import allowing_file_touched, manifest  # noqa: E402
+from tests.test_executor import manifest  # noqa: E402
 
 WAIT = 20.0
 AGENT = "a1b2c3"
@@ -97,7 +97,7 @@ class Supervised(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(shutil.rmtree, self.folder, True)
         self.addCleanup(shutil.rmtree, self.tmp, True)
         from executor import places
-        for patch in (mock.patch.object(places, "TEMPORARY", (self.tmp,)), allowing_file_touched(),
+        for patch in (mock.patch.object(places, "TEMPORARY", (self.tmp,)),  # (file_touched: the executor's, 1.6)
                       mock.patch.object(claude_machine, "TASKS", os.path.join(self.tmp, "tasks"))):
             patch.start()
             self.addCleanup(patch.stop)

@@ -55,6 +55,63 @@
        "settings": []
       },
       {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
        "name": "file_activity",
        "label": "File activity",
        "version": "<version>",
@@ -384,6 +441,63 @@
        "open": {},
        "data": {
         "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
         "bytes": 0,
         "there": false
        },
@@ -838,6 +952,63 @@
        "settings": []
       },
       {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
        "name": "file_activity",
        "label": "File activity",
        "version": "<version>",
@@ -1192,6 +1363,7 @@
    "installed",
    [
     "beacon",
+    "executor",
     "file_activity",
     "jotter",
     "notepad",
@@ -1640,6 +1812,63 @@
        "open": {},
        "data": {
         "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
         "bytes": 0,
         "there": false
        },
@@ -2224,6 +2453,63 @@
        "settings": []
       },
       {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
        "name": "file_activity",
        "label": "File activity",
        "version": "<version>",
@@ -2555,6 +2841,63 @@
        "open": {},
        "data": {
         "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
         "bytes": 0,
         "there": false
        },
@@ -2962,6 +3305,63 @@
        "open": {},
        "data": {
         "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
         "bytes": 0,
         "there": false
        },
@@ -3381,6 +3781,63 @@
        "settings": []
       },
       {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
        "name": "file_activity",
        "label": "File activity",
        "version": "<version>",
@@ -3736,6 +4193,63 @@
        "open": {},
        "data": {
         "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
         "bytes": 0,
         "there": false
        },
@@ -4191,6 +4705,63 @@
        "open": {},
        "data": {
         "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
         "bytes": 0,
         "there": false
        },
@@ -4743,6 +5314,63 @@
        "open": {},
        "data": {
         "path": "<home>/apps/beacon/data",
+        "bytes": 0,
+        "there": false
+       },
+       "failed": null,
+       "settings": []
+      },
+      {
+       "name": "executor",
+       "label": "Executor",
+       "version": "<version>",
+       "description": "runs agents' commands and file tools on its machine, in its folder",
+       "mark": false,
+       "origin": "galaxia",
+       "kind": "",
+       "source": "",
+       "commit": "",
+       "installed_at": null,
+       "access": "task",
+       "with_agent": false,
+       "opens_with_agent": false,
+       "instances": "per-folder",
+       "on_task": "join",
+       "on_task_own": "join",
+       "on_task_can": [
+        "join",
+        "folder",
+        "no"
+       ],
+       "tools": [
+        "executor_run",
+        "executor_output",
+        "executor_input",
+        "executor_stop",
+        "executor_read",
+        "executor_write",
+        "executor_replace",
+        "executor_list",
+        "executor_stat",
+        "executor_remove",
+        "executor_move",
+        "executor_mkdir",
+        "executor_grep",
+        "executor_glob",
+        "executor_port"
+       ],
+       "tokens": "<tokens>",
+       "can": [
+        "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)",
+        "running processes of its own under its machine's supervisor, which run on while it restarts"
+       ],
+       "adds": [],
+       "own_process": true,
+       "panel": false,
+       "schedules": [],
+       "open": {},
+       "data": {
+        "path": "<home>/apps/executor/data",
         "bytes": 0,
         "there": false
        },

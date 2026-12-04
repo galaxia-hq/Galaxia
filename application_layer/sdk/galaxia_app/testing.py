@@ -28,6 +28,7 @@ What it records, as the app made each call:
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
     closed      [instance id]: the instances the app ended itself (instances.close), or closed (apps.close)
     badges      {(instance id, badge, channel): {value, tip}}: badges.set's, as they are now (1.4; taken off: gone)
+    guarded     {path: why}: (1.6) what edits.check answers of an agent's edit of a file -- set by the test
     status      {item: {text, tip}}: status.set's, as they are now (1.4; hidden: gone)
 
 The system tier's calls (definition.SYSTEM: a first party app's -- here, one whose folder is in one
@@ -103,6 +104,7 @@ class FakePlatform:
         self.attached: Dict[str, List[str]] = {}
         self.calls: List[Tuple[str, dict]] = []
         self.refused: List[Tuple[str, str]] = []
+        self.guarded: Dict[str, str] = {}             # (1.6) edits.check's refusals, by path: an edit guard's
         self.rows: List[dict] = []
         self.told: List[Tuple[str, Any]] = []
         self.notices: List[dict] = []
@@ -338,6 +340,9 @@ class FakePlatform:
                                   "properties": {**(e.get("properties") or {}), "app": self.name,
                                                  "instance": inst.id, **({"channel": channel} if channel else {})}})
             self.changed.notify_all()
+
+    def _edits_check(self, inst, args, _):
+        return self.guarded.get(args["path"])        # (1.6: why an agent's edit of it is refused, or None)
 
     def _tools_call(self, inst, args, _):
         tool = str(args["tool"])

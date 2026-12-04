@@ -30,20 +30,13 @@ from galaxia.core.clients import supervisor as sv  # noqa: E402
 from executor import backend, commands, places, records, search  # noqa: E402
 
 FOLDER = os.path.join(ROOT, "apps", "executor")
-PENDING = "app.pending.toml"
+MANIFEST = "app.toml"
 WAIT = 20.0
 
 
 def manifest() -> Manifest:
-    with open(os.path.join(FOLDER, PENDING), "rb") as fh:
-        return parse(tomllib.load(fh), FOLDER, PENDING)
-
-
-def allowing_file_touched():
-    """The platform's check as protocol 1.6 makes it for the executor (phase 23.4): `file_touched` among what it may
-    insert -- today's refuses it, as any app's type not its own."""
-    real = Manifest.may_insert
-    return mock.patch.object(Manifest, "may_insert", lambda self, t: t == "file_touched" or real(self, t))
+    with open(os.path.join(FOLDER, MANIFEST), "rb") as fh:
+        return parse(tomllib.load(fh), FOLDER, MANIFEST)
 
 
 def no_supervisor():
@@ -53,7 +46,6 @@ def no_supervisor():
 class Case(unittest.TestCase):
     supervisor = staticmethod(no_supervisor)
     environment = None
-    file_touched = True                    # the platform's check as protocol 1.6 makes it (allowing_file_touched)
 
     def backend(self):
         """A backend's setup function, its commands let go of at the test's end."""
@@ -74,8 +66,6 @@ class Case(unittest.TestCase):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-ex-tmp-"))      # the temporary folder, as it sees it:
         self.addCleanup(shutil.rmtree, self.tmp, True)                         # any other is outside its folders
         patches = [mock.patch.object(places, "TEMPORARY", (self.tmp,))]
-        if self.file_touched:
-            patches.append(allowing_file_touched())
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
@@ -228,7 +218,18 @@ class FilesTest(Case):
                 self.call("write", {"path": path, "content": "x"})
         self.assertIn("live document", str(ctx.exception))
         self.assertFalse(os.path.exists(path))
-        self.assertIsNone(records.guard(None, path, None))         # today's: none refused (phase 23.4 asks edits.check)
+        self.assertIsNone(records.guard(None, path, None))         # (no platform, no caller: none refused)
+
+    def test_the_platform_s_edit_guard_refuses_a_write_saying_why(self):
+        self.fake, self.inst = self.make()
+        path = os.path.join(self.folder, "paper.tex")
+        self.fake.guarded[path] = "LaTeX has paper.tex open: edit it there"
+        with self.assertRaises(Refused) as ctx:
+            self.call("write", {"path": path, "content": "x"})
+        self.assertIn("LaTeX has paper.tex open", str(ctx.exception))
+        self.assertFalse(os.path.exists(path))
+        self.assertIn("edits.check", [c for c, _ in self.fake.calls])
+        self.call("write", {"path": os.path.join(self.folder, "free.tex"), "content": "x"})   # (another: let be)
 
     def test_port_is_not_yet_and_a_command_needs_its_supervisor(self):
         with self.assertRaises(Refused) as ctx:
@@ -238,22 +239,17 @@ class FilesTest(Case):
             self.call("run", {"command": "true"})
 
 
-class TodayTest(Case):
-    file_touched = False                   # today's check: file_touched not its to insert
-
-    def test_without_protocol_1_6_its_records_are_refused_and_its_calls_stand(self):
-        self.fake, self.inst = self.make()
-        self.call("write", {"path": "a.txt", "content": "a"})
-        self.assertEqual(self.touched(), [])
-        self.assertEqual([c for c, _ in self.fake.refused], ["events.insert"])
-
-    def test_no_home_finds_it_until_phase_23_4(self):
-        """No app.toml (app.pending.toml until then): not among the apps Galaxia ships, each a folder of apps/ holding
-        one -- which a platform finds on every home."""
-        self.assertFalse(os.path.exists(os.path.join(FOLDER, "app.toml")))
-        shipped = os.path.join(ROOT, "apps")
-        self.assertNotIn("executor", [n for n in os.listdir(shipped)
-                                      if os.path.isfile(os.path.join(shipped, n, "app.toml"))])
+class FoundTest(Case):
+    def test_it_is_found_as_an_executor_of_protocol_1_6(self):
+        m = manifest()
+        self.assertTrue(m.executor)
+        self.assertEqual(m.galaxia, "1.6")
+        self.assertTrue(m.capabilities.processes and m.capabilities.context)
+        self.assertTrue(m.may_insert("file_touched"))
+        self.assertFalse(os.path.exists(os.path.join(FOLDER, "app.pending.toml")))
+        shipped = os.path.join(ROOT, "apps")                     # among the apps Galaxia ships: found on every home
+        self.assertIn("executor", [n for n in os.listdir(shipped)
+                                   if os.path.isfile(os.path.join(shipped, n, "app.toml"))])
 
 
 class SearchTest(Case):
@@ -422,6 +418,19 @@ class CommandsTest(Case):
         self.assertEqual(self.until_ended(reader["id"]), ("got:hello\n", 0))
         with self.assertRaises(NotFound):
             self.call("output", {"id": "executor-nope"})
+
+    def test_a_background_command_s_end_is_told_its_agent_as_it_comes(self):
+        got = self.call("run", {"command": "sleep 0.3; exit 2", "background": True, "call": "b1"})
+        deadline = time.time() + WAIT
+        while time.time() < deadline and not [r for r in self.fake.rows if r["type"] == "context_stream"]:
+            time.sleep(0.05)                                       # (none reads its output: its watch tells)
+        note = [r for r in self.fake.rows if r["type"] == "context_stream"]
+        self.assertEqual(len(note), 1)
+        self.assertEqual(note[0]["properties"]["channel"], "c1")
+        self.assertIn('Background command "sleep 0.3; exit 2" failed (exit code 2', note[0]["payload"]["text"])
+        self.assertEqual([r["code"] for r in self.ran() if r["id"] == got["id"]], [2])     # recorded once
+        self.call("run", {"command": "true"})                    # (a command waited for: told nothing)
+        self.assertEqual(len([r for r in self.fake.rows if r["type"] == "context_stream"]), 1)
 
     def test_its_output_after_the_backend_restarts(self):
         got = self.call("run", {"command": "echo one; sleep 1; echo two", "background": True})

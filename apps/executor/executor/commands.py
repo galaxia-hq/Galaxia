@@ -21,7 +21,11 @@ supervisor does not (each command's labels say what it was started as).
 `output` is at most OUTPUT_MOST bytes of text; a `run` waited for shows the last OUTPUT_MOST of all it printed (`cut`
 the bytes left out before them). A command ended and read through is recorded (`executor.ran`) once (its label
 `recorded`); a foreground one's process forgotten (collected) once answered, a background one's an hour after it is
-recorded. An id names a command of the instance asking only."""
+recorded. An id names a command of the instance asking only.
+
+A command LEFT RUNNING -- started in the background, or still running when `run` stopped waiting -- is watched
+(`_watch`: the supervisor's `wait`, on a thread of its own): its end recorded as it comes, and the agent that ran it
+told in its conversation (records.ran's note), as a harness tells its model of its own background command's end."""
 import os
 import secrets
 import shutil
@@ -41,6 +45,7 @@ MOST_WAIT = 60.0           # an `output` waits at most this long for something
 KEEP = 1 << 20             # the bytes of a command's output its ring keeps
 OUTPUT_MOST = 256 * 1024   # the most bytes of output one answer shows
 STOP_WAIT = 3.0            # a command told to stop: how long before it is killed
+WATCH_WAIT = 600.0         # a command left running: each `wait` for its end, again until it ends
 KEPT_EXITED = 3600.0       # a background command recorded: how long it is kept before it is collected
 LABEL = "executor"         # its labels' mark: {"executor": "command", ...}
 
@@ -189,9 +194,11 @@ class Commands:
         self._call(lambda c: c.start(spec))
         self._labels[name] = {**labels, "id": name}
         if background:
+            self._watch(here, name)
             return {"id": name, "output": "", "next": 0, "running": True}
         code = self._call(lambda c: c.wait(name, timeout))
         if code is None:                                      # runs on: what it printed so far
+            self._watch(here, name)
             text, end, cut = self._read(name, 0, False)
             return {"id": name, "output": text, "next": end, "running": True, **({"cut": cut} if cut else {})}
         text, end, cut = self._read(name, 0, True)
@@ -257,17 +264,38 @@ class Commands:
         return text, at - (len(blob) - used), skipped
 
     def _ended(self, here, labels: Dict[str, Any], code: int) -> None:
-        """A command ended and read through: recorded once (`executor.ran`)."""
+        """A command ended and read through: recorded once (`executor.ran`) -- one recording it, another asking waits
+        till it is (its watch and a `stop` may both see it end)."""
         with self._recording:
             if labels.get("recorded"):
                 return
             now = labels["recorded"] = time.time()
-        try:
-            self._call(lambda c: c.label(labels["id"], {"recorded": now}))
-        except GalaxiaError:
-            pass
-        started = labels.get("started")
-        records.ran(here, labels, code, now - started if isinstance(started, (int, float)) else None)
+            try:
+                self._call(lambda c: c.label(labels["id"], {"recorded": now}))
+            except GalaxiaError:
+                pass
+            started = labels.get("started")
+            records.ran(here, labels, code, now - started if isinstance(started, (int, float)) else None)
+
+    def _watch(self, here, name: str) -> None:
+        """A command left running (module doc): its end recorded as it comes -- its agent told (`left`) -- on a thread
+        of its own, waiting on the supervisor until it ends (or the supervisor or the command is gone)."""
+        labels = self._labels.get(name)
+        if labels is None:
+            return
+        labels["left"] = True
+
+        def watching() -> None:
+            while True:
+                try:
+                    code = self._call(lambda c: c.wait(name, WATCH_WAIT))
+                except GalaxiaError:
+                    return
+                if code is not None:
+                    self._ended(here, labels, code)
+                    return
+
+        threading.Thread(target=watching, name=f"executor-watch-{name}", daemon=True).start()
 
     def _forget(self, name: str) -> None:
         try:

@@ -37,10 +37,10 @@ version's (`--version`, asked once a command), else the newest captured, and say
 Not served: Monitor (its events come to the model as notices only Claude Code can send it; it is taken away with the
 other machine tools, and Bash in the background with Read does its work).
 
-**A background command's end**, which Claude Code itself tells its model (a <task-notification>), is the platform's to
-tell (the executor's `executor.ran`, put in the agent's context): the hook point is `StandIns.ended` and
-`task_notification`, which say each ended command in Claude Code's words; until something tells them (NOTIFIES), a
-background command's result says to read its output file rather than that the agent will be told.
+**A background command's end**, which Claude Code itself tells its model (a <task-notification>), is told by the
+executor (NOTIFIES): it watches each command left running and, as it ends, puts a note in the agent's conversation
+(apps/executor's commands.py `_watch`, records.py's `told`: a context_stream from "Executor"). `StandIns.ended` and
+`task_notification` say each ended command in Claude Code's words, for whatever would tell it so instead.
 """
 
 import http.server
@@ -87,7 +87,7 @@ LINES, LINE_MOST, MAX_TOKENS = 2000, 2000, 25_000
 TASKS = "/tmp/galaxia-tasks"
 #: Whether something tells the agent a background command ended (the platform, from `executor.ran`): until it does,
 #: its result says to read its output rather than wait to be told (module doc).
-NOTIFIES = False
+NOTIFIES = True            # (a background command's end told: the executor's note, its `context_stream`)
 IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 PROTOCOL = "2025-06-18"
 

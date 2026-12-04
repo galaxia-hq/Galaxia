@@ -12,7 +12,9 @@
 //                         `id` made the app's own ("<app>:<instance>:<id>": one app's ids never another's); a
 //                         context_stream's stream named for the instance it is from ("Browser · work (<id>)"); a context
 //                         event put in with no channel naming its group (`group`), for the policy to show only to that
-//                         group's agents (the home's one database)
+//                         group's agents (the home's one database); (1.6) an executor's `file_touched`, in its
+//                         caller's channel alone, its id kept as it gives it -- the harness's own records' shape
+//                         (galaxia/utils/files/touches.py's), so a call is recorded once whoever records it
 import {
   checkedEvent,
   CONTEXT_TYPES,
@@ -22,6 +24,7 @@ import {
   HOST_RECORDS,
   mayInsert,
   checkedOf,
+  EXECUTOR_TYPES,
   type EventDef,
   type Manifest,
 } from "@galaxia/protocol";
@@ -59,6 +62,8 @@ export function streamOf(stream: string, instance: Pick<Instance, "id" | "name">
 }
 
 const isContext = (t: string) => (CONTEXT_TYPES as readonly string[]).includes(t);
+/** (1.6) A type the agent layer declares that an executor puts in: not the app's own, not declared here. */
+const isExecutors = (m: Manifest, t: string) => m.executor && (EXECUTOR_TYPES as readonly string[]).includes(t);
 
 /** Python's str(e)[:120] of something not an event, near enough: its JSON. */
 const shown = (e: unknown) => {
@@ -118,7 +123,9 @@ export async function checkedInsert(
       Object.keys(own).some((k) => HOST_PROPERTY_NAMES.includes(k))
     )
       throw new AppError(`${t}: properties are an object, without the host's (${HOST_PROPERTY_NAMES.join(", ")})`);
-    if (!isContext(t)) {
+    if (isExecutors(m, t) && channel === null)
+      throw new AppError(`${t}: an executor's, put in the channel of the agent whose call it served`);
+    if (!isContext(t) && !isExecutors(m, t)) {
       const def = eventOf(m, t) as EventDef;
       const known = new Set(def.properties.map((p) => p.name));
       const extra = Object.keys(own).filter((k) => !known.has(k));
@@ -146,7 +153,7 @@ export async function checkedInsert(
       ...(typeof ev.text === "string" ? { text: ev.text } : {}),
       properties: { ...(own as object), app: name, instance: instance.id },
     };
-    if (ev.id) made.id = `${name}:${instance.id}:${String(ev.id)}`;
+    if (ev.id) made.id = isExecutors(m, t) ? String(ev.id) : `${name}:${instance.id}:${String(ev.id)}`;
     out.push(made);
   }
   return [out, [...declared.values()]];
