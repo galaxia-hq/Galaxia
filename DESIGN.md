@@ -9089,6 +9089,18 @@ again; 2c-3 the home's `tree`, recorded again. 2c-2 waits for 15.12b (`applicati
 Not changing: AgentAPI, the attachments (`apps/instances.ts`), the access rules, `serving.ts`' `executorOf` (it reads
 `Tree.taskOf`/`windowsOf`, which keep their API).
 
+**2c-1 as built** (2026-12-03). galaxia.db version 2 (`relationships/tree/nodes.ts`): `nodes`, `items`,
+`node_numbers` as planned, with a node "all" (the list's top) holding only a hidden mark. The store's steps are
+declared by their owners (`Store.migration`) and run at the platform's start (`Store.upgrade()`, in main.ts after the
+parts are built; not for `--out`, which writes nothing); one `Nodes` a store (`nodesOf`), on the held clock. `Kept`,
+`OfGroups`, `Tasks`, `Titles` and `Hiding` keep their APIs over the nodes -- `Kept`'s `changeInGroup` still edits an
+in-memory copy of the folders in groups and puts in what changed -- so every call and the home answer in the shapes
+they had, with two designed differences the re-recorded suite holds: one numbering for every folder (a folder of
+groups is a folder node with no group above it), and a task's items where the task is (an item put in a task moves
+there, one taken out stays, filing one takes its task -- the page filed a task's items together already; an app window
+in a task reads as filed in its task's folder). The live home's galaxia.db, copied and read by the code before and
+after: the same but 39 app windows in tasks, now filed with their task; 20 ms to migrate.
+
 **Step 3, Python's habits (the plan).** `shared/habits.ts`, `shared/keyed.ts`, `live_docs/paths.ts`,
 `agents/values.ts`, `apps/words.ts`' format and the three media-type tables (`apps/types.ts`, `agents/uploads.ts`,
 `live_docs/file_kinds.ts`) go, with the "not here yet" scaffolding (`shared/phases.ts`, `connections/http/routes.ts`);
