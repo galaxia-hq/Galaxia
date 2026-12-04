@@ -612,8 +612,13 @@ class Reference(unittest.TestCase):
 
     def test_every_environment_variable_read_is_listed(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(main.__file__)))
+        # (the app SDK's and the test harness's, galaxia/sdk and galaxia/testing since step 15.12b, are the
+        # application's own: an app's process and a test's read them, not the command)
+        apart = (os.path.join(root, "sdk"), os.path.join(root, "testing"))
         read = set()
         for dirpath, _, names in [*os.walk(root), *os.walk(os.path.dirname(harnesses.__file__))]:
+            if any(dirpath == a or dirpath.startswith(a + os.sep) for a in apart):
+                continue
             for name in names:
                 if name.endswith((".py", ".ts")):
                     text = open(os.path.join(dirpath, name), encoding="utf-8").read()
