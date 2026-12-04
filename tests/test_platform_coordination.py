@@ -163,6 +163,12 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn('"Message from the coordinator agent"', guide)            # how its messages start
         self.assertIn('"Message from actor <id>"', guide)
         self.assertIn('sandbox_permissions "require_escalated" from the first try', guide)     # Codex's sandbox
+        self.assertIn("`galaxia actors` talks to the agent service on this machine", guide)
+        self.assertNotIn("talks to the platform", guide)
+        for said in ("`galaxia actors new --subagent", "several at once for parallel work", "`galaxia actors wait",
+                     "`galaxia actors when <id>`", "close yourself once you have answered (`galaxia actors close`",
+                     "unless you were asked to stay", "settle their conflicts -- and go on with your own task"):
+            self.assertIn(said, guide)                                          # subagents (step 26)
 
 
 #: coordination's latest turn of an actor, as it reads it (the tests' own fake stands for it)

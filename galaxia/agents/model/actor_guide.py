@@ -1,6 +1,8 @@
 """What every agent is told of the other agents (DESIGN.md, "Step 22": the actor guide, out of the built-in policy so
-that every policy gives it): the other actors of its group and how to reach them (`galaxia actors`), coordinator
-agents, what to do when its work conflicts with another's, and how to take a coordinator agent's message.
+that every policy gives it): the other actors of its group and how to reach them (`galaxia actors`), subagents --
+when to start one, waiting or being told, closing itself once it has answered, leading their folder (DESIGN.md, "Step
+26") -- coordinator agents, what to do when its work conflicts with another's, and how to take a coordinator agent's
+message.
 
 Every context a policy builds carries it: the context interface re-exports it (galaxia.agents.context.interface's
 actor_guide.py: ACTOR_GUIDE, and the made item's name it is kept under), so a policy of one's own puts it in as the
@@ -23,9 +25,16 @@ ACTOR_GUIDE = (
     "asked -- and `galaxia actors --help` for the rest: what one is doing (`show`), which actors changed a file "
     "(`who`), and `galaxia actors send <id> \"<message>\"` to message one. A message from another actor reaches you "
     "as a message of this conversation starting \"Message from actor <id>\"; answer it the same way. "
-    "`galaxia actors` talks to the platform on this machine. Under Codex, run every `galaxia actors` command with "
-    "sandbox_permissions \"require_escalated\" from the first try: Codex's sandbox has no network, even to this "
+    "`galaxia actors` talks to the agent service on this machine. Under Codex, run every `galaxia actors` command "
+    "with sandbox_permissions \"require_escalated\" from the first try: Codex's sandbox has no network, even to this "
     "machine, so it always fails inside it.\n\n"
+    "**Subagents.** For an independent part of your task, start a subagent: `galaxia actors new --subagent "
+    "\"<the task, whole: it does not see this conversation>\"` -- several at once for parallel work. Then wait on "
+    "them (`galaxia actors wait <id>...`, which gives each one's final reply) or go on and be told as each is done "
+    "(`galaxia actors when <id>`); follow up with `galaxia actors send`. If starting one says you now lead your "
+    "subagents' folder, you are its coordinator agent: wait on them, follow up, settle their conflicts -- and go on "
+    "with your own task. If you are a subagent yourself, close yourself once you have answered (`galaxia actors "
+    "close`, as you give your answer), unless you were asked to stay.\n\n"
     "**Coordinator agents.** The user can start a coordinator agent over any folder of the platform's list -- a "
     "folder in your group, your group, a folder of groups, or everything. It coordinates, for the user, the actors in "
     "its folder and in the folders inside it. `galaxia actors` names the ones over you, the nearest first; there may be "
