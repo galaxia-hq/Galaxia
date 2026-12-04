@@ -10254,6 +10254,86 @@ Mac reachable until the service runs the new code. The service is started again 
 restart` restarts the web server and the other services it names, not the machines service), or by ending its process
 (the supervisor starts it again: `restart: always`); what runs on the machines runs on meanwhile.
 
+##### As built (25.2, 2026-12-04)
+
+**The agent layer** (5a057de6): config.toml's `[start] harness` (StartSettings.harness; written by set_defaults'
+`harness` -- one of the harnesses Galaxia has, "" for none -- shown as config's `cli.harness`; documented in the
+`[start]` template). The runtime's `start_harness` resolves it: `[start] harness` where it runs here, else Claude Code
+where it runs, else the first that runs. `start_options` says it (`start_harness`, so the home has it), `harnesses`
+puts it first as the default, and a StartSpec naming no harness ("") starts on it -- the platform's starts pass "" where
+none is named. `Started` gains `machine`: whether the new agent's harness has a machine part (Claude Code, Codex; not
+Antigravity, OpenCode or Pi). AgentAPI 10.3.
+
+**An agent started with its own executor** (eddecbda, 57d3ec99, 791c1d59). An instance may be one agent's own:
+`Instance.agent`, its channel, kept in `app_opened`'s instance (instanceDict says it only where set); apps/instances.ts
+opens a per-folder app's instance per agent for one, never another agent's or one of no one's. Where Started's
+`machine` says so, the platform opens the Local executor's window at the agent's folder, on this machine, for it alone
+(serving.ts's `openOwn`), and puts it in the agent's task -- a task of the two where it is in none (task_links.ts's
+`link`; a coordinator agent is in no task, so its own is in none). Every start does, before the agent's first message
+(which launches it, so its launch finds the executor): agents.create and POST /api/sessions (awaited before they
+answer: the "+" and a new tab's start), an app's own agent (apps.start, and agents.start attached: in the app's task),
+agents.start unattached, and a new coordinator agent. agents/starts.ts's `openExecutor(parts, session, machine?,
+folder?)` is the one function that asks -- This Mac and the agent's folder unless given -- so a start that knows
+another machine for its agent (step 26's subagent, on its starter's) passes it alone. One that cannot open is said in
+the platform's log; the agent runs its own tools then.
+
+**The executor rule** (serving.ts's `executorOf`): the agent's own executor window (by any channel its session is
+known by); else its task's executor window that is no agent's own (one the user put there); else its own Local one at
+its folder, opened on its first machine call (as before). So two agents of one task each run their machine tools in
+their own. An agent is given an executor at launch (its Contributions' `executor`: `executorApp`) when it has its own
+or its task has one; an agent started before keeps what it had -- no executor opened for it, its harness's own tools
+unless its task has an executor window.
+
+**An agent's own executor stays with it**: into a task it is put in and out of one (the two a task again: relationships'
+`taskChange`, which tree.task and tree.move go through); a task made of an agent and its executor alone counts as none,
+so tree.task's name is the task's; a discarded agent's own executor is closed (callbacks.ts's `agentDiscarded`).
+
+**`every_agent` gone** (dafd6485): Settings' Apps page's "Every agent" switch, the catalog's `every_agent`
+(CatalogParts.everyAgent), apps.choose's (the contract's definition, its generated kit, app and SDK types), placing.ts's
+`choice`; a home's app_settings.json that has the key keeps it, unread.
+
+**"+ Agent"** (eaef2ec7): the Sidebar's "+" on a group or a folder, its card's "+ actor" drop-down and an item's "+"
+(add to its task) offer one "Agent", on the default harness (its badge beside it), and under it a small line for each
+other harness that runs here, "on Codex" (frame/starts.ts's `agentItems`; a menu item's `small`). The default is
+@galaxia/ui start-rules' `defaultHarness`: the home's `start_harness`, else its `harness_default`, else the first that
+runs; `startable()` puts it first, so the directory box's and the list form's Enter start it too. **The Launcher**
+starts on the harness picked on its tab's page, else the default; the per-browser harness pick is no longer read or
+written (layout.set_start keeps the place alone): a new tab starts on the default, as "+ Agent" does; its On chip marks
+the default. **Settings -> General** (bd530db9): "New agents run on", the harnesses that run here, the default first
+(agents.harnesses), kept at once through config.defaults' new `harness`; shown where two or more run.
+
+**The page** (9a82ff68): entering a task opened every app of it as a panel, and an agent's own executor -- no
+`[panel]` -- drew a pane saying "not found" above every new agent: a task's apps with no panel are not opened now
+(remember.ts's taskAppsFound). The rest of 25.3 -- the executor's face among a task's in the list, the rail and a tab's
+map, platform_ls's "1 app(s)" -- is left to it.
+
+**Tests**: the agent layer's start ("" the home's harness, `machine`), the default's resolution and set_defaults'
+`harness` (test_local_api_agents.py, test_local_api_settings.py); the platform's executor.test.ts (the rule: own, then
+the task's that is no agent's, then the Local one; `openOwn` on a machine and folder given), own_executor.test.ts
+(relationships/ whole: opened in a task of two, a second agent's its own at the same folder, going with its agent in
+and out of a task, the named task, closed with its agent discarded), agents.test.ts (agents.create and agents.start
+open it before answering and before the first message); the Settings and Launcher panels' vitest, start-rules';
+Chromium: sidebar-starts (Agent and its small lines, the home's default Codex), new-tab, settings (General's choice),
+apps-page (no executor choice), start-usable (a real start: no executor pane), tasks, app-on-task. Conformance recorded
+again (656e585b): the new executor instances, tasks and attachments of a session made through POST /api/sessions,
+the catalog without `every_agent`, the home's `start_harness`, config's `cli.harness`.
+
+**Live check** (a scratch home -- tests/web_home.py's, the stub harness -- driven in Chromium): the group's "+" listed
+Agent, then "on Codex" small, then the apps; Agent started one in 0.13 s with its executor (`agent` its channel) open
+at its folder, attached to it, the two one task; the new actor's "+" -> "on Codex" started a second in its directory,
+in the same task, with an executor of its own at the same folder (each executor attached to both, as a task's apps
+are, each one agent's own); the task opened with the two agents side by side and no executor pane; both discarded:
+their executors closed, the task gone.
+
+**Starting an agent without an executor**, and why: `galaxia actors new` (an agent starting an actor from its shell)
+-- the agent layer starts it and sends its first message itself, and tells the platform only after (`placed`), so it
+runs its own tools unless its task has an executor window (an app's agent started so goes through apps.start, and has
+one); an agent started before 25.2; a harness with no machine part; a home whose executor app is missing or fails to
+open.
+
+**Going live**: AgentAPI 10.3 and the platform together -- a platform of now passes "" for a harness not named, which
+an agent service of 10.2 refuses -- `galaxia restart --agents --web`, and the page reloaded.
+
 #### Step 26: subagents are actors, the plan
 
 **The user's, 2026-12-03/04**, with their choices (section 9). An agent that wants a subagent starts a Galaxia actor,
