@@ -1,6 +1,8 @@
-// What connections/services/ offers the other parts (DESIGN.md, step 15, section 2: `Agents`, `Log`, the calls back's
-// registry): the agent service's calls as a part makes them, the log service's, and the calls back a part answers --
-// and (step 23) a machine's supervisor's, as apps/ starts and reaches an app's backend through it.
+// What connections/ offers the other parts besides HTTP (DESIGN.md, step 15, section 2: `Agents`, `Log`, the calls
+// back's registry): the agent service's calls as a part makes them, the log service's, and the calls back a part
+// answers -- and (step 23) a machine's supervisor's, as apps/ starts and reaches an app's backend through it; and
+// ("Step 15b", step 5: the network in connections/ alone) a port of another machine forwarded to the home
+// (connections/forwards/: PortForwarding, machines/' `machines.port`).
 import type { Duplex } from "node:stream";
 
 /** A feed's items as they come; `cancel()` when no longer wanted. */
@@ -63,4 +65,15 @@ export interface MachinesCalls {
 export interface LogCalls {
   call(op: string, args?: Record<string, unknown>): Promise<unknown>;
   feed(op: string, args?: Record<string, unknown>): Promise<Feed>;
+}
+
+/** The forwards from the home to ports of other machines (connections/forwards/forwards.ts), as machines/ opens them. */
+export interface PortForwarding {
+  /** the forward to `port` on `machine` through its supervisor `sup` -> its address on the home ("127.0.0.1:<port>"):
+   * one per machine and port, the one open already if there is one */
+  open(machine: string, port: number, sup: SupervisorCalls): Promise<string>;
+  /** a machine's forwards closed */
+  closeMachine(machine: string): void;
+  /** every forward closed */
+  close(): void;
 }

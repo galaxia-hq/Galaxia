@@ -9,16 +9,17 @@
 //     machines.remove {name}          one no longer listed: its link closed, what runs there running on
 //     machines.port {port, machine?}  a port of a machine (none named: the one the calling instance runs on) reached
 //                                     from the home -> {machine, port, address}: the home's own port itself; another
-//                                     machine's through a forward listening on the home, each connection to it a
+//                                     machine's through a forward listening on the home (connections/forwards/'s,
+//                                     handed in: the network is connections/' alone), each connection to it a
 //                                     supervisor `connect` there
 //
 // What it keeps: the last state the service told of each machine (`watch`, followed again with backoff while the
-// service can't be reached: no machine but the home is reachable then), and the forwards it opened, closed with it.
-import net from "node:net";
+// service can't be reached: no machine but the home is reachable then). A machine removed has its forwards closed;
+// the rest are closed with it.
 import type { Answer, Bound } from "../interfaces/dispatch.ts";
 import { AppError } from "../interfaces/dispatch.ts";
 import { LOCAL, type MachineSeen, type MachinesOffered } from "../interfaces/machines.ts";
-import type { MachinesCalls, SupervisorCalls } from "../interfaces/services.ts";
+import type { MachinesCalls, PortForwarding, SupervisorCalls } from "../interfaces/services.ts";
 
 export const PART = "machines";
 /** seconds before the service's `watch` is followed again, after the first; doubling to the second */
@@ -33,6 +34,8 @@ export interface MachinesParts {
   home: SupervisorCalls | null;
   /** another machine's supervisor, reached at its socket on the home (connections/services/supervisor.ts's) */
   supervisorAt(name: string): SupervisorCalls;
+  /** the forwards to other machines' ports (connections/forwards/forwards.ts's) */
+  forwards: PortForwarding;
   /** the home's folder (`local`'s) */
   folder: string;
   /** the machine an instance runs on (apps/: its `machine`; none, the home) */
@@ -47,7 +50,6 @@ export class Machines implements MachinesOffered {
   private listed = new Map<string, Row>();
   private states = new Map<string, Row>();
   private clients = new Map<string, SupervisorCalls>();
-  private forwards = new Map<string, { server: net.Server; address: string }>();
   private told: ((name: string) => void)[] = [];
   private closed = false;
   private following: { cancel(): void } | null = null;
@@ -171,39 +173,14 @@ export class Machines implements MachinesOffered {
   // -- a port
 
   /** A port of machine `name` reached from the home -> its address there: the home's own port; another machine's,
-   * a forward (one per machine and port, kept while the platform runs). AppError: unreachable, or no supervisor. */
+   * a forward through its supervisor (one per machine and port, kept while the platform runs: the forwards').
+   * AppError: unreachable, or no supervisor. */
   async port(name: string, port: number): Promise<{ machine: string; port: number; address: string }> {
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new AppError(`port: no port ${port}`, 400);
     if (name === LOCAL) return { machine: name, port, address: `127.0.0.1:${port}` };
     const why = this.unreachable(name);
     if (why !== null) throw new AppError(why, 503, "gone");
-    const key = `${name}:${port}`;
-    const had = this.forwards.get(key);
-    if (had) return { machine: name, port, address: had.address };
-    const sup = this.supervisor(name) as SupervisorCalls;
-    const server = net.createServer((client) => {
-      client.pause();
-      sup.connect({ port }).then(
-        (there) => {
-          client.pipe(there);
-          there.pipe(client);
-          client.resume();
-          const end = () => {
-            client.destroy();
-            there.destroy();
-          };
-          client.on("error", end).on("close", end);
-          there.on("error", end).on("close", end);
-        },
-        () => client.destroy(),
-      );
-    });
-    await new Promise<void>((ok, fail) => {
-      server.once("error", fail);
-      server.listen(0, "127.0.0.1", () => ok());
-    });
-    const address = `127.0.0.1:${(server.address() as net.AddressInfo).port}`;
-    this.forwards.set(key, { server, address });
+    const address = await this.p.forwards.open(name, port, this.supervisor(name) as SupervisorCalls);
     return { machine: name, port, address };
   }
 
@@ -231,11 +208,7 @@ export class Machines implements MachinesOffered {
       "machines.remove": async (_c, a) => {
         await service("remove", { name: a.name });
         this.clients.delete(String(a.name));
-        for (const [key, f] of [...this.forwards])
-          if (key.startsWith(`${String(a.name)}:`)) {
-            f.server.close();
-            this.forwards.delete(key);
-          }
+        this.p.forwards.closeMachine(String(a.name));
         await this.readList().catch(() => undefined);
         return null;
       },
@@ -250,7 +223,6 @@ export class Machines implements MachinesOffered {
   close(): void {
     this.closed = true;
     this.following?.cancel();
-    for (const f of this.forwards.values()) f.server.close();
-    this.forwards.clear();
+    this.p.forwards.close();
   }
 }

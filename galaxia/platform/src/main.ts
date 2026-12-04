@@ -5,13 +5,16 @@
 // needs.
 //
 // The parts (DESIGN.md, Step 15b): connections/ (http: HTTP and WebSockets, the page's files, each app's origin, the
-// desktop link; dispatch: every call checked once and handed to its part; services: the agent service and the log
-// service), relationships/ (titles, the list's tree and its tasks, coordinators' scopes, marks, access, which window
-// serves a call), apps/ (the apps' backends and windows, their events, notices, schedules, settings, contributions,
-// own agents, native views, the control routes), overview/ (the home assembled, its shared read, patches by topic),
-// agents/ (an agent's pane, the public agents.* calls, starts, `config`, avatars, idle agents put away), files/
-// (a folder's files read for an app's panel, what the actors changed of them, the edit guard), connections/mcp/ (agents' way to agents/' tools for the apps), installer/ (which apps are
-// installed, the catalog, the first run, the agents' requests to install).
+// desktop link; dispatch: every call checked once and handed to its part; services: the agent service, the log
+// service, the machines service, the supervisors and the jobs run by the home's; forwards: a port of another machine
+// listened for on the home -- the network is connections/' alone, and a program runs as a supervisor's job alone),
+// relationships/ (titles, the list's tree and its tasks, coordinators' scopes, marks, access, which window serves a
+// call), apps/ (the apps' backends and windows, their events, notices, schedules, settings, contributions, own agents,
+// native views, the control routes), overview/ (the home assembled, its shared read, patches by topic), agents/ (an
+// agent's pane, the public agents.* calls, starts, `config`, avatars, idle agents put away), files/ (a folder's files
+// read for an app's panel, what the actors changed of them, the edit guard), connections/mcp/ (agents' way to agents/'
+// tools for the apps), installer/ (which apps are installed, the catalog, the first run, the agents' requests to
+// install), machines/ (the machines the home reaches, each one's supervisor).
 //
 //   --home DIR            Galaxia's home (GALAXIA_HOME, else ~/.galaxia)
 //   --host H, --port N    where its page listens (127.0.0.1:4200; port 0: any free one)
@@ -59,6 +62,7 @@ import { AgentService } from "./connections/services/agent_service.ts";
 import { LogService } from "./connections/services/log_service.ts";
 import { Supervisor, supervisorFrom } from "./connections/services/supervisor.ts";
 import { MachinesService } from "./connections/services/machines_service.ts";
+import { PortForwards } from "./connections/forwards/forwards.ts";
 import { Machines, PART as MACHINES } from "./machines/machines.ts";
 import { LOCAL } from "./interfaces/machines.ts";
 import { instanceDict, Instances } from "./apps/instances.ts";
@@ -138,6 +142,7 @@ export async function build(o: {
     service: machinesService,
     home: homeSupervisor,
     supervisorAt: (name) => new Supervisor({ socket: home.machineSocket(name), token: supervised?.token ?? "" }),
+    forwards: new PortForwards(), // connections/forwards/: a port of another machine listened for on the home
     folder: home.folder,
     machineOf: (bound) => apps?.places.get(bound.id)?.machine ?? LOCAL,
     changed: () => changes.ring(null, "list"),

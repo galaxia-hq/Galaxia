@@ -23,6 +23,7 @@ export const PARTS = [
   "agents",
   "files",
   "connections/mcp",
+  "connections/forwards",
   "installer",
   "machines",
 ];

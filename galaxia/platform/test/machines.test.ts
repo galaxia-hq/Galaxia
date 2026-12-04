@@ -1,8 +1,8 @@
 // machines/ (step 23) on a fake machines service, and a real supervisor (galaxia/core/supervisor/supervisor.py, run here
 // on a home of its own) standing in for another machine's: the machines listed, each reachable or not as `watch` says;
-// machines.list, add, remove; a port of a machine reached from the home through a forward; an app's backend refused
-// on a machine that can't be reached, saying so; an app placed on a machine (installer/on_machine.ts); an instance's
-// machine in its JSON.
+// machines.list, add, remove; a port of a machine reached from the home through a forward (connections/forwards/); an
+// app's backend refused on a machine that can't be reached, saying so; an app placed on a machine
+// (installer/on_machine.ts); an instance's machine in its JSON.
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
@@ -14,6 +14,7 @@ import type { Manifest } from "@galaxia/protocol";
 import { instanceDict, instanceOf } from "../src/apps/instance_keys.ts";
 import { backendOf, Hosted, type Starts } from "../src/apps/hosted.ts";
 import { placedThere } from "../src/apps/backends/on_machine.ts";
+import { PortForwards } from "../src/connections/forwards/forwards.ts";
 import { Supervisor, type SupervisorAt } from "../src/connections/services/supervisor.ts";
 import { placeOn, sdkFiles, sdkFolders, sdkProtocols, tarOf } from "../src/installer/on_machine.ts";
 import { Machines } from "../src/machines/machines.ts";
@@ -103,6 +104,7 @@ describe("machines/: the machines as the platform sees them", () => {
       service: s,
       home: null,
       supervisorAt: () => new Supervisor(at),
+      forwards: new PortForwards(),
       folder: "/h",
       machineOf: () => LOCAL,
       changed: (name) => changed.push(name),
@@ -143,6 +145,7 @@ describe("machines/: the machines as the platform sees them", () => {
       service: s,
       home: null,
       supervisorAt: () => new Supervisor(at),
+      forwards: new PortForwards(),
       folder: "/h",
       machineOf: () => LOCAL,
       changed: () => undefined,
