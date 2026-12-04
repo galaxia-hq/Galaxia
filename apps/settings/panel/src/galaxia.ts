@@ -1,5 +1,6 @@
 // The panel's `galaxia` (the panel kit's, /_galaxia/galaxia.js: `Galaxia.connect()`), a first party app's -- its
-// system tier's calls among it (`galaxia.system`: config, manage_apps, notifications, organize, layout) -- held here
+// system tier's calls among it (`galaxia.system`: config, manage_apps, notifications, organize, layout; and the public
+// machines.list, `machines`) -- held here
 // for every part of the panel, filled once it has connected (main.tsx), or by a test with a fake's
 // (@galaxia/kit/testing's FakeGalaxia: `setGalaxia`).
 import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";

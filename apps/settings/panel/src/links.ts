@@ -1,5 +1,6 @@
 // LINKS TO A PLACE IN SETTINGS (`ag://settings/<where>`, its manifest's [[links]]): what the page opens Settings at --
-// its logo's menu ("Open Settings": `general`; "Manage apps" and a new tab's "Apps…": `apps`), a home with no model set
+// its logo's menu ("Open Settings": `general`; "Manage apps" and a new tab's "Apps…": `apps`), its machines
+// (`machines`), a home with no model set
 // (`model`: the model's box focused, the keyboard asked of the page),
 // an agent's request to install an app come in (`request/<id>`) -- and any link to it an agent writes.
 import { askRequest, reload, select, useCatalog } from "./apps/store";
@@ -33,6 +34,8 @@ export async function opened(form: string, values: Record<string, unknown>): Pro
       return;
     case "apps":
       return show("apps");
+    case "machines":
+      return show("machines");
     case "apps/<name>":
       show("apps");
       return select(String(values.name || ""), true);

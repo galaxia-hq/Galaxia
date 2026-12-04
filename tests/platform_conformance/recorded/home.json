@@ -2197,7 +2197,7 @@
        "name": "settings",
        "label": "Settings",
        "version": "<version>",
-       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "description": "Galaxia's settings, the page's look, the apps installed (installing, updating and uninstalling them, each app's settings) and the machines it reaches",
        "instances": "one",
        "access": "group",
        "on_task": "no",
@@ -2241,6 +2241,10 @@
          "about": "an installed app's details"
         },
         {
+         "form": "machines",
+         "about": "the machines Galaxia reaches, and adding one"
+        },
+        {
          "form": "request/<id>",
          "about": "an agent's request to install, update or uninstall an app, put to the user"
         }
@@ -2267,6 +2271,7 @@
         "notify": false,
         "message_actors": false,
         "context": false,
+        "machines": true,
         "chat": false,
         "home": true,
         "organize": true,
@@ -4552,7 +4557,7 @@
        "name": "settings",
        "label": "Settings",
        "version": "<version>",
-       "description": "Galaxia's settings, the page's look, and the apps installed: installing, updating and uninstalling them, each app's settings",
+       "description": "Galaxia's settings, the page's look, the apps installed (installing, updating and uninstalling them, each app's settings) and the machines it reaches",
        "instances": "one",
        "access": "group",
        "on_task": "no",
@@ -4596,6 +4601,10 @@
          "about": "an installed app's details"
         },
         {
+         "form": "machines",
+         "about": "the machines Galaxia reaches, and adding one"
+        },
+        {
          "form": "request/<id>",
          "about": "an agent's request to install, update or uninstall an app, put to the user"
         }
@@ -4622,6 +4631,7 @@
         "notify": false,
         "message_actors": false,
         "context": false,
+        "machines": true,
         "chat": false,
         "home": true,
         "organize": true,

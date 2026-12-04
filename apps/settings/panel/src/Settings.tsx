@@ -1,15 +1,17 @@
-// SETTINGS, the panel: its two parts, one shown at a time -- General (the page's look; Galaxia's settings: the
-// Gatherer's model, a new group's defaults, the harnesses it runs, config.toml itself) and Apps (the app manager) --
-// picked in its bar, or by a link to a place in it (links.ts: `ag://settings/<where>`), and the app manager's dialogs
-// over both.
+// SETTINGS, the panel: its three parts, one shown at a time -- General (the page's look; Galaxia's settings: the
+// Gatherer's model, a new group's defaults, the harnesses it runs, config.toml itself), Apps (the app manager) and
+// Machines (the machines Galaxia reaches: machines/) -- picked in its bar, or by a link to a place in it (links.ts:
+// `ag://settings/<where>`), and the app manager's dialogs over them.
 import { useEffect, type ReactNode } from "react";
 import { closeDialog, reload, select, useCatalog } from "./apps/store";
 import { AgSettings } from "./general/AgSettings";
 import { Look } from "./general/Look";
 import { useSettings } from "./general/store";
+import { MachinesPage } from "./machines/MachinesPage";
+import { again } from "./machines/store";
 import { create } from "zustand";
 
-export type Part = "general" | "apps";
+export type Part = "general" | "apps" | "machines";
 
 // The app manager (its page and dialogs, and what they are built with) loaded apart: General drawn first, without it --
 // what opening Settings waits on -- then the app manager fetched while the panel is idle, ready for its first showing.
@@ -31,10 +33,12 @@ export function appsAhead(): Promise<void> {
 /** The part shown. */
 export const useShown = create<{ part: Part }>()(() => ({ part: "general" }));
 
-/** Part `part` shown, read again: the app manager's apps (and whether any has an update), ag's settings. */
+/** Part `part` shown, read again: the app manager's apps (and whether any has an update), the machines (once their
+ * page is drawn, which reads them: machines/store.ts), ag's settings. */
 export function show(part: Part): void {
   useShown.setState({ part });
   if (part === "apps") void reload(true);
+  else if (part === "machines") again();
   else
     void useSettings
       .getState()
@@ -63,6 +67,7 @@ function Bar() {
       <div className="st-tabs" role="tablist" aria-label="Settings">
         {tab("general", "General")}
         {tab("apps", "Apps")}
+        {tab("machines", "Machines")}
       </div>
     </div>
   );
@@ -111,6 +116,10 @@ export function Settings() {
       <div className="st-body">
         {part === "general" ? (
           <General />
+        ) : part === "machines" ? (
+          <div className="st-machines" id="part-machines" role="tabpanel" aria-labelledby="nav-machines">
+            <MachinesPage />
+          </div>
         ) : (
           <div className="st-apps" id="part-apps" role="tabpanel" aria-labelledby="nav-apps">
             {parts ? <parts.AppsPage /> : null}

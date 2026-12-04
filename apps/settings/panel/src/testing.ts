@@ -7,6 +7,7 @@ import { setGalaxia, type PanelGalaxia } from "./galaxia";
 export const CAPABILITIES = {
   config: true,
   manage_apps: true,
+  machines: true,
   notifications: true,
   home: true,
   organize: true,

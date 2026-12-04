@@ -1,0 +1,75 @@
+// What Settings' Machines reads (store.ts): the machines the home reaches (machines.list, the public call), what is
+// known of each (machines.details) and the adds and removes under way (machines.jobs) -- the system tier's, the
+// machines service's own work (galaxia/core/machines/jobs.py), passed through by the platform.
+
+/** The home's own machine: never listed by the machines service. */
+export const LOCAL = "local";
+
+/** A machine as machines.list says it: the home first. */
+export interface Listed {
+  name: string;
+  reach: string[];
+  home: string;
+  state: string;
+  since: number | null;
+  why: string | null;
+  there: string | null;
+}
+
+/** What is known of a machine (machines.details): each one listed, and each added by kind and listed no more. */
+export interface Details {
+  name: string;
+  listed: boolean;
+  /** added by kind: Remove takes it away, with what adding it made */
+  made: boolean;
+  kind: string | null;
+  python: string | null;
+  hostname: string | null;
+  home_dir: string | null;
+  made_home: boolean | null;
+  added: number | null;
+  container: { name: string; host: string; image: string } | null;
+  copied: { from: string; to: string; how: string; files: number; bytes: number } | null;
+}
+
+export interface Step {
+  text: string;
+  state: "doing" | "done" | "failed";
+  said: string;
+}
+
+/** What a job asks: `folder` is there already on `machine`, where `source` (a folder of this Mac) was to be copied. */
+export interface Asking {
+  id: string;
+  kind: string;
+  folder: string;
+  machine: string;
+  source: string;
+}
+
+/** An add or a remove, as it goes. */
+export interface Job {
+  id: string;
+  what: "add" | "remove";
+  machine: string;
+  title: string;
+  state: "running" | "done" | "failed";
+  error: string;
+  steps: Step[];
+  started: number;
+  ended: number | null;
+  result: Record<string, unknown>;
+  asking: Asking | null;
+}
+
+/** A machine as the page shows it: listed (or added by kind and listed no more), with what is known of it. */
+export interface Machine extends Listed {
+  local: boolean;
+  listed: boolean;
+  made: boolean;
+  kind: string | null;
+  python: string | null;
+  hostname: string | null;
+  container: Details["container"];
+  copied: Details["copied"];
+}

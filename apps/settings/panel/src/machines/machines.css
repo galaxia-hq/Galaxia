@@ -1,0 +1,271 @@
+/* SETTINGS' MACHINES (store.ts, MachinesPage.tsx): one column -- the head and its Add, the form that adds one, what is
+   being done, then the machines, This Mac first -- on the theme's colours (@galaxia/tokens), as the Apps page's. */
+.st-machines {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--ink);
+}
+.mc-page {
+  max-width: 860px;
+  padding: 20px 26px 28px;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  display: grid;
+  gap: 12px;
+}
+.mc-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mc-head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.mc-head .mc-btn {
+  margin-left: auto;
+}
+.mc-lede {
+  margin: -8px 0 0;
+  color: var(--muted);
+}
+.mc-quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.mc-error {
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--critical) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--critical) 30%, transparent);
+  white-space: pre-wrap;
+}
+.mc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mc-btn:hover:not(:disabled) {
+  background: var(--wash);
+  border-color: var(--axis);
+}
+.mc-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.mc-btn.primary {
+  background: var(--s1);
+  border-color: var(--s1);
+  color: #fff;
+}
+.mc-btn.danger {
+  background: var(--critical);
+  border-color: var(--critical);
+  color: #fff;
+}
+.mc-btn:focus-visible,
+.mc-page input:focus-visible,
+.mc-page select:focus-visible {
+  outline: 2px solid var(--s1);
+  outline-offset: 1px;
+}
+.mc-page input,
+.mc-page select {
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  padding: 5px 8px;
+  min-width: 0;
+}
+
+/* the machines */
+.mc-rows {
+  border: 1px solid var(--grid);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.mc-row {
+  padding: 9px 12px;
+  border-top: 1px solid var(--grid);
+}
+.mc-row:first-child {
+  border-top: 0;
+}
+.mc-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.mc-line .mc-btn {
+  margin-left: auto;
+}
+.mc-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.mc-dot.on {
+  background: var(--good);
+}
+.mc-dot.wait {
+  background: var(--warning);
+}
+.mc-dot.off {
+  background: var(--critical);
+}
+.mc-name {
+  font-weight: 600;
+}
+.mc-kind {
+  color: var(--ink-2);
+}
+.mc-state {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.mc-facts {
+  margin-left: 18px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+.mc-why {
+  color: var(--critical);
+}
+.mc-ask {
+  margin: 6px 0 0 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.mc-jobs .mc-ask {
+  margin-left: 0;
+}
+.mc-ask input {
+  min-width: 240px;
+}
+
+/* adding one */
+.mc-form {
+  border: 1px solid var(--grid);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+}
+.mc-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+.mc-kinds label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.mc-kinds label.on {
+  border-color: var(--s1);
+  background: var(--selected);
+}
+.mc-kinds small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.mc-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 14px;
+}
+.mc-fields label {
+  display: grid;
+  gap: 3px;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+.mc-fields label em {
+  color: var(--muted);
+  font-style: normal;
+}
+.mc-fields small {
+  color: var(--muted);
+}
+.mc-more summary {
+  cursor: pointer;
+  color: var(--ink-2);
+}
+.mc-more[open] .mc-fields {
+  margin-top: 8px;
+}
+.mc-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.mc-need {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+/* what is being done */
+.mc-jobs {
+  border: 1px solid var(--grid);
+  border-radius: 10px;
+  padding: 4px 12px;
+}
+.mc-job {
+  padding: 6px 0;
+  border-top: 1px solid var(--grid);
+}
+.mc-job:first-child {
+  border-top: 0;
+}
+.mc-job ol {
+  list-style: none;
+  margin: 4px 0 0 18px;
+  padding: 0;
+}
+.mc-job ol li.failed,
+.mc-err {
+  color: var(--critical);
+}
+.mc-err {
+  margin: 4px 0 0 18px;
+  white-space: pre-wrap;
+}
+.mc-mark {
+  display: inline-block;
+  width: 16px;
+  color: var(--muted);
+}
+.mc-job ol li.done .mc-mark {
+  color: var(--good);
+}
+.mc-said {
+  color: var(--muted);
+}

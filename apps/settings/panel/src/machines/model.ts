@@ -1,0 +1,155 @@
+// SETTINGS' MACHINES, as plain rules (MachinesPage.tsx draws them; store.ts reads what they work on): the machines --
+// This Mac first, each in words: its kind, whether it is connected and since when, its Python, the folder copied in --
+// and the form that adds one, by its kind.
+import { LOCAL, type Details, type Job, type Listed, type Machine } from "./types";
+
+/** The machines shown: machines.list's (This Mac first, as it says them), each with what machines.details knows of
+ * it, then those added by kind and listed no more (an add cut off: Remove takes away what it made). */
+export function machinesOf(listed: Listed[], details: Details[]): Machine[] {
+  const known = new Map(details.map((d) => [d.name, d]));
+  const shown = (m: Listed, d: Details | undefined, isListed: boolean): Machine => ({
+    ...m,
+    local: m.name === LOCAL,
+    listed: isListed,
+    made: !!d?.made,
+    kind: d?.kind ?? null,
+    python: d?.python ?? null,
+    hostname: d?.hostname ?? null,
+    container: d?.container ?? null,
+    copied: d?.copied ?? null,
+  });
+  const out = listed.map((m) => shown(m, known.get(m.name), true));
+  const names = new Set(listed.map((m) => m.name));
+  for (const d of details)
+    if (!names.has(d.name))
+      out.push(
+        shown({ name: d.name, reach: [], home: "", state: "not added", since: null, why: null, there: null }, d, false),
+      );
+  return out;
+}
+
+/** A machine's name as shown: This Mac's in words. */
+export const nameOf = (m: Pick<Machine, "name">): string => (m.name === LOCAL ? "This Mac" : m.name);
+
+/** What kind of machine it is, in a few words. */
+export function kindOf(m: Machine, all: Machine[] = []): string {
+  if (m.local) return "where Galaxia runs";
+  if (m.kind === "container") {
+    const host = m.container?.host || LOCAL;
+    const on = all.find((x) => x.name === host);
+    return `a container on ${host === LOCAL ? "this Mac" : on ? nameOf(on) : host}`;
+  }
+  if (m.kind === "ssh") return "a server over SSH";
+  if (m.kind === "gcloud") return "a gcloud VM";
+  if (m.kind === "command") return "reached by a command";
+  return "added with galaxia machines add";
+}
+
+/** Whether it can run commands now. */
+export const reachable = (m: Pick<Machine, "local" | "state">): boolean => m.local || m.state === "reachable";
+
+/** When, in words: "10:42" today, "Dec 3" before. */
+export function when(t: number | null, now = new Date()): string {
+  if (!t) return "";
+  const d = new Date(t * 1000);
+  return d.toDateString() === now.toDateString()
+    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+/** A machine's state, in words. */
+export function stateOf(m: Machine, now = new Date()): string {
+  if (m.local) return "connected";
+  if (!m.listed) return "not added";
+  if (m.state === "reachable") return m.since ? `connected since ${when(m.since, now)}` : "connected";
+  if (m.state === "connecting") return "connecting…";
+  return m.since ? `unreachable since ${when(m.since, now)}` : "unreachable";
+}
+
+/** What else is known of it, in words: its Python, its image, the folder copied in, Galaxia's folder there. */
+export function factsOf(m: Machine): string[] {
+  const out: string[] = [];
+  if (m.python) out.push(m.hostname ? `Python ${m.python} on ${m.hostname}` : `Python ${m.python}`);
+  if (m.container?.image) out.push(`from ${m.container.image}`);
+  if (m.copied) out.push(`${m.copied.from} copied to ${m.copied.to}`);
+  if (!m.local && m.there) out.push(`Galaxia's folder there: ${m.there}`);
+  if (!m.local && !m.made && m.reach.length) out.push(m.reach.join(" "));
+  return out;
+}
+
+/** What removing it does, in words (asked before it is done). */
+export function removing(m: Machine, all: Machine[]): string {
+  const goes: string[] = [];
+  if (m.container) goes.push("its container is deleted");
+  else if (m.copied) goes.push(`${m.copied.to} stays there`);
+  const on = all.filter((x) => x.container?.host === m.name);
+  if (on.length) goes.push(`the containers on it stay (${on.map((x) => x.name).join(", ")})`);
+  const said = goes.join("; ");
+  return `Remove ${m.name}?${said ? ` ${said.charAt(0).toUpperCase()}${said.slice(1)}.` : ""}`;
+}
+
+/** Whether a job on machine `name` is running (its row's Remove waits). */
+export const busy = (jobs: Job[], name: string): boolean =>
+  jobs.some((j) => j.machine === name && j.state === "running");
+
+// THE FORM: a new machine, by its kind
+
+export type Kind = "ssh" | "gcloud" | "container" | "command";
+export interface Field {
+  key: string;
+  label: string;
+  optional?: boolean;
+  placeholder?: string;
+}
+export const KINDS: { kind: Kind; label: string; about: string }[] = [
+  { kind: "ssh", label: "A server", about: "over SSH, with your own keys" },
+  { kind: "gcloud", label: "A gcloud VM", about: "with gcloud compute ssh, as you're logged in" },
+  { kind: "container", label: "A container", about: "started for it, on this Mac or a machine here" },
+  { kind: "command", label: "Any command", about: "one that runs Python there, like ssh box python3" },
+];
+export const FIELDS: Record<Kind, Field[]> = {
+  ssh: [
+    { key: "host", label: "Server", placeholder: "example.com, or a name from ~/.ssh/config" },
+    { key: "user", label: "User", optional: true },
+    { key: "key", label: "Key file", optional: true, placeholder: "~/.ssh/id_ed25519" },
+    { key: "port", label: "Port", optional: true, placeholder: "22" },
+  ],
+  gcloud: [
+    { key: "zone", label: "Zone", placeholder: "us-central1-f" },
+    { key: "instance", label: "VM", placeholder: "its instance name" },
+    { key: "project", label: "Project" },
+  ],
+  container: [{ key: "image", label: "Image", optional: true, placeholder: "python:3.11-slim" }],
+  command: [{ key: "command", label: "Command", placeholder: "ssh box python3" }],
+};
+/** What of a folder is copied in, in words (the service's copying.py). */
+export const COPIED = "In a git repository: the files git tracks, and new ones it doesn't ignore. Otherwise all of it.";
+
+/** The machines a container can run on: This Mac, and each connected machine that is not a container itself. */
+export const hostsOf = (all: Machine[]): Machine[] => all.filter((m) => reachable(m) && m.kind !== "container");
+
+/** The form's values as machines.create takes them: (name, kind, {fields, folder?, to?, home?}) -- a container's
+ * machine its `on` (This Mac by default). */
+export function createArgs(
+  kind: Kind,
+  v: Record<string, string>,
+): [string, Kind, { fields: Record<string, string>; folder?: string; to?: string; home?: string }] {
+  const fields: Record<string, string> = {};
+  for (const f of FIELDS[kind]) if ((v[f.key] || "").trim()) fields[f.key] = v[f.key].trim();
+  if (kind === "container") fields.on = (v.on || "").trim() || LOCAL;
+  const options: { fields: Record<string, string>; folder?: string; to?: string; home?: string } = { fields };
+  for (const k of ["folder", "to", "home"] as const) if ((v[k] || "").trim()) options[k] = v[k].trim();
+  return [(v.name || "").trim(), kind, options];
+}
+
+/** The fields a form still needs, by their labels (none: it can be sent). */
+export function missing(kind: Kind, v: Record<string, string>): string[] {
+  const need = [{ key: "name", label: "Name" }, ...FIELDS[kind].filter((f) => !f.optional)];
+  return need.filter((f) => !(v[f.key] || "").trim()).map((f) => f.label);
+}
+
+/** Another folder there, as machines.answer takes it: a full path (none yet: null). */
+export const otherFolder = (folder: string): string | null => {
+  const f = folder.trim();
+  return f.startsWith("/") ? f : null;
+};

@@ -1,0 +1,290 @@
+// SETTINGS' MACHINES (DESIGN.md, step 25, 1): the machines Galaxia runs agents' commands on -- This Mac first, then each
+// one added: its kind, whether it is connected and since when, its Python, the folder copied in -- adding one (a server
+// over SSH, a gcloud VM, a container, any command; a folder of this Mac copied in), and removing one Galaxia added
+// (with what adding it made; one added otherwise says how to take it off). What the machines service does is a job of
+// steps, shown as it goes, and what a job asks is answered here. Its state is the store's (store.ts).
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  busy,
+  COPIED,
+  factsOf,
+  FIELDS,
+  hostsOf,
+  KINDS,
+  kindOf,
+  missing,
+  nameOf,
+  otherFolder,
+  reachable,
+  removing,
+  stateOf,
+  type Kind,
+} from "./model";
+import { add, answer, openForm, remove, showing, useMachines } from "./store";
+import { LOCAL, type Job, type Machine } from "./types";
+
+export function MachinesPage() {
+  const s = useMachines();
+  useEffect(() => {
+    showing(true);
+    return () => showing(false);
+  }, []);
+  const machines = s.machines || [];
+  return (
+    <div className="mc-page">
+      <div className="mc-head">
+        <h1>Machines</h1>
+        {!s.adding ? (
+          <button type="button" className="mc-btn primary" onClick={() => openForm(true)}>
+            Add a machine
+          </button>
+        ) : null}
+      </div>
+      <p className="mc-lede">Where agents' commands can run. Galaxia reaches each one with your own logins.</p>
+      {s.error ? (
+        <div className="mc-error" role="alert">
+          {s.error}
+        </div>
+      ) : null}
+      {s.adding ? <AddForm machines={machines} /> : null}
+      <Jobs jobs={s.jobs} />
+      {s.machines === null ? (
+        s.error ? null : (
+          <p className="mc-quiet">Loading machines…</p>
+        )
+      ) : (
+        <div className="mc-rows" aria-label="Machines">
+          {machines.map((m) => (
+            <Row key={m.name} m={m} all={machines} busy={busy(s.jobs, m.name)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- a machine
+
+function Row({ m, all, busy: working }: { m: Machine; all: Machine[]; busy: boolean }) {
+  const [asking, setAsking] = useState(false);
+  const facts = factsOf(m);
+  const dot = reachable(m) ? "on" : m.state === "connecting" ? "wait" : "off";
+  return (
+    <div className="mc-row" data-machine={m.name} data-state={m.local ? "reachable" : m.state}>
+      <div className="mc-line">
+        <span className={`mc-dot ${dot}`} aria-hidden="true" />
+        <span className="mc-name">{nameOf(m)}</span>
+        <span className="mc-kind">{kindOf(m, all)}</span>
+        <span className="mc-state">{stateOf(m)}</span>
+        {m.made && !asking ? (
+          <button type="button" className="mc-btn" disabled={working} onClick={() => setAsking(true)}>
+            Remove
+          </button>
+        ) : null}
+      </div>
+      {facts.length ? <div className="mc-facts">{facts.join(" · ")}</div> : null}
+      {!m.local && m.why && !reachable(m) && m.listed ? <div className="mc-facts mc-why">{m.why}</div> : null}
+      {!m.local && !m.made ? (
+        <div className="mc-facts">
+          To remove it: <code>galaxia machines remove {m.name}</code>
+        </div>
+      ) : null}
+      {asking ? (
+        <div className="mc-ask" role="group" aria-label={`Remove ${m.name}`}>
+          <span>{removing(m, all)}</span>
+          <button
+            type="button"
+            className="mc-btn danger"
+            onClick={() => {
+              setAsking(false);
+              void remove(m.name);
+            }}
+          >
+            Remove
+          </button>
+          <button type="button" className="mc-btn" onClick={() => setAsking(false)}>
+            Keep it
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ---- adding one
+
+function AddForm({ machines }: { machines: Machine[] }) {
+  const [kind, setKind] = useState<Kind>("ssh");
+  const [v, setV] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+  const set = (k: string, value: string) => setV((x) => ({ ...x, [k]: value }));
+  const needs = missing(kind, v);
+  const field = (
+    key: string,
+    label: string,
+    o: { placeholder?: string; optional?: boolean; hint?: ReactNode } = {},
+  ) => (
+    <label key={key}>
+      <span>
+        {label}
+        {o.optional ? <em> (optional)</em> : null}
+      </span>
+      <input
+        name={key}
+        value={v[key] || ""}
+        placeholder={o.placeholder}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(e) => set(key, e.currentTarget.value)}
+      />
+      {o.hint ? <small>{o.hint}</small> : null}
+    </label>
+  );
+  return (
+    <form
+      className="mc-form"
+      aria-label="Add a machine"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (needs.length || sending) return;
+        setSending(true);
+        void add(kind, v).finally(() => setSending(false));
+      }}
+    >
+      <div className="mc-kinds" role="radiogroup" aria-label="Kind">
+        {KINDS.map((k) => (
+          <label key={k.kind} className={kind === k.kind ? "on" : ""}>
+            <input type="radio" name="kind" checked={kind === k.kind} onChange={() => setKind(k.kind)} />
+            <b>{k.label}</b>
+            <small>{k.about}</small>
+          </label>
+        ))}
+      </div>
+      <div className="mc-fields">
+        {field("name", "Name", { placeholder: "what Galaxia calls it" })}
+        {FIELDS[kind].map((f) => field(f.key, f.label, f))}
+        {kind === "container" ? (
+          <label>
+            <span>Runs on</span>
+            <select name="on" value={v.on || LOCAL} onChange={(e) => set("on", e.currentTarget.value)}>
+              {hostsOf(machines).map((m) => (
+                <option key={m.name} value={m.name}>
+                  {nameOf(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {field("folder", "Copy a folder from this Mac", {
+          optional: true,
+          placeholder: "~/code/project",
+          hint: COPIED,
+        })}
+      </div>
+      <details className="mc-more">
+        <summary>More</summary>
+        <div className="mc-fields">
+          {field("to", "Copy it to", { optional: true, placeholder: "a full path there (your home folder there)" })}
+          {field("home", "Galaxia's folder there", { optional: true, placeholder: "~/.galaxia-node" })}
+        </div>
+      </details>
+      <p className="mc-quiet">
+        Galaxia checks that Python 3.9 or newer runs there first. It uses your own SSH keys and gcloud or Docker logins,
+        and keeps no passwords.
+      </p>
+      <div className="mc-btns">
+        <button type="submit" className="mc-btn primary" disabled={!!needs.length || sending}>
+          Add
+        </button>
+        <button type="button" className="mc-btn" onClick={() => openForm(false)}>
+          Cancel
+        </button>
+        {needs.length ? <span className="mc-need">Needs: {needs.join(", ")}</span> : null}
+      </div>
+    </form>
+  );
+}
+
+// ---- what the machines service is doing
+
+function Jobs({ jobs }: { jobs: Job[] }) {
+  if (!jobs.length) return null;
+  return (
+    <section className="mc-jobs" aria-label="Progress">
+      {[...jobs].reverse().map((j) => (
+        <div key={j.id} className={`mc-job ${j.state}`} data-job={j.what} data-machine={j.machine}>
+          <div className="mc-line">
+            <b>{j.title}</b>
+            <span className="mc-state">
+              {j.state === "running" ? "working…" : j.state === "done" ? "done" : "failed"}
+            </span>
+          </div>
+          <ol>
+            {j.steps.map((s, i) => (
+              <li key={i} className={s.state}>
+                <span className="mc-mark" aria-hidden="true">
+                  {s.state === "done" ? "✓" : s.state === "failed" ? "✗" : "…"}
+                </span>
+                {s.text}
+                {s.said ? <span className="mc-said"> · {s.said}</span> : null}
+              </li>
+            ))}
+          </ol>
+          {j.asking && j.state === "running" ? <Asked key={j.asking.id} job={j} /> : null}
+          {j.error ? <p className="mc-err">{j.error}</p> : null}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** What a job asks, answered: a folder there already where a folder of this Mac is to be copied -- into it, another
+ * folder there (its full path), or no copy. */
+function Asked({ job }: { job: Job }) {
+  const a = job.asking!;
+  const [other, setOther] = useState<string | null>(null);
+  const folder = other === null ? null : otherFolder(other);
+  return (
+    <div className="mc-ask" role="group" aria-label="Where to copy it">
+      <span>
+        <code>{a.folder}</code> is already on {a.machine}. Copy <code>{a.source}</code> into it?
+      </span>
+      {other === null ? (
+        <span className="mc-btns">
+          <button type="button" className="mc-btn primary" onClick={() => void answer(job.id, "into")}>
+            Copy into it
+          </button>
+          <button type="button" className="mc-btn" onClick={() => setOther("")}>
+            Another folder
+          </button>
+          <button type="button" className="mc-btn" onClick={() => void answer(job.id, "skip")}>
+            Don't copy
+          </button>
+        </span>
+      ) : (
+        <form
+          className="mc-btns"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (folder) void answer(job.id, "other", folder);
+          }}
+        >
+          <input
+            aria-label="Folder there"
+            value={other}
+            autoFocus
+            placeholder={`${a.folder}-2`}
+            spellCheck={false}
+            onChange={(e) => setOther(e.currentTarget.value)}
+          />
+          <button type="submit" className="mc-btn primary" disabled={!folder}>
+            Copy there
+          </button>
+          <button type="button" className="mc-btn" onClick={() => setOther(null)}>
+            Back
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
