@@ -9983,8 +9983,10 @@ Found, for part 2:
   terminal's `codex-tui/<v>` is.
 - **A failed turn** is a turn of its thread: its process goes on, the thread there to resume, `last_error` its error
   (`codex exec` exited with it, its turn not counted).
-- **Its questions**: in its default mode Codex asks none (Plan mode's `request_user_input` needs the feature flag
-  `default_mode_request_user_input`, under development) -- not turned on.
+- **Its questions**: its question tool outside Plan mode, which a client cannot switch a thread to, is the feature
+  `default_mode_request_user_input` -- under development in 0.169, turned on for its headless runs alone (the
+  launcher's HEADLESS_FEATURES; its terminal as it was). Its warning each run is a `warning` notification the driver
+  passes over.
 - **The stub** speaks its app server's JSON-RPC (stand_in.py's `codex_app_server`), and the Codex tests' fake runs it.
 
 ### Apps: the contract (protocol 1.3)

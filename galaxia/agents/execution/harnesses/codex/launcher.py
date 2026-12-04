@@ -99,6 +99,10 @@ COMPACT_LIMIT = "model_auto_compact_token_limit"        # the context size at wh
 NO_COMPACTION = 10 ** 15                                # a limit no context reaches: codex never compacts by itself
 FALLBACK_WINDOW = 272_000                               # the window codex gives a model it does not know
 NO_DAEMON = "--no-daemon"                               # codex without its shared background server
+#: Its features run headless, on where it runs off: its question tool (request_user_input) outside Plan mode, which a
+#: client cannot switch a thread to -- under development in 0.169 (its warning each run, a `warning` notification the
+#: driver passes over); without it a headless codex asks no clarifying question. Its terminal is left as it is.
+HEADLESS_FEATURES = ("--enable", "default_mode_request_user_input")
 WINDOW_SHARE = 0.9                                      # codex compacts past this share of the window, whatever the limit
 
 
@@ -461,9 +465,10 @@ class CodexLauncher(LauncherBase):
     def headless_args(self, session: str, resume: bool = False, model: Optional[str] = None,
                       permission_mode: Optional[str] = None, instructions: Optional[str] = None,
                       extra: Tuple[str, ...] = ()) -> List[str]:
-        """Its app server, driven (driver.py's AppServerDriver): the starter's options, the instructions, and `app-server`
-        -- its thread, model and permissions are given over its protocol (`thread/start`, `thread/resume`)."""
-        return [*extra, *(self.instruction_args(instructions) if instructions else []), "app-server"]
+        """Its app server, driven (driver.py's AppServerDriver): the starter's options, the instructions, the features
+        it runs with headless (HEADLESS_FEATURES), and `app-server` -- its thread, model and permissions are given over
+        its protocol (`thread/start`, `thread/resume`)."""
+        return [*extra, *(self.instruction_args(instructions) if instructions else []), *HEADLESS_FEATURES, "app-server"]
 
     def models(self, env: Optional[Dict[str, str]] = None) -> dict:
         """Its catalog (`codex debug models`, the ones it lists), and the model its config.toml names."""

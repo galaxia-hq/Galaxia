@@ -203,7 +203,8 @@ class AppServerDriverTest(unittest.TestCase):
     def test_its_app_server_is_opened_with_a_thread_of_its_model_and_permissions(self):
         h = harnesses.get("codex")
         args = h.headless_args("s1", model="gpt-x", permission_mode="auto", instructions="be brief", extra=("--enable", "x"))
-        self.assertEqual(args, ["--enable", "x", "-c", "developer_instructions=" + json.dumps("be brief"), "app-server"])
+        self.assertEqual(args, ["--enable", "x", "-c", "developer_instructions=" + json.dumps("be brief"),
+                                "--enable", "default_mode_request_user_input", "app-server"])
         self.driver()
         self.assertEqual([x["method"] for x in self.opened], ["initialize", "initialized", "thread/start"])
         self.assertEqual(self.opened[0]["params"]["capabilities"], {"experimentalApi": True})

@@ -161,6 +161,7 @@ class ExecTest(CodexBase):
         [run] = self.runs()
         self.assertEqual(run[:5], ["--group", "g", "--channel", sid, "codex"])
         self.assertEqual(run[-1], "app-server")                            # its thread, model and permissions: below
+        self.assertEqual(run[-3:-1], ["--enable", "default_mode_request_user_input"])   # its questions, headless
         self.assertEqual(os.path.realpath(run_cwd(self.logged())), os.path.realpath(self.work))
         [started] = [x for x in self.logged() if x.get("thread")]
         self.assertEqual(started["thread"], "thread/start")
