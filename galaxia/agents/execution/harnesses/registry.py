@@ -87,7 +87,8 @@ def info_of(h: Harness) -> HarnessInfo:
 def plugin_of(h: Harness) -> HarnessPlugin:
     """`h` as its plugin: its info, and each part it has -- its class's members of it (contract.py)."""
     return HarnessPlugin(info=info_of(h), launcher=h, terminal=h if h.runs_in_terminal else None, transcript=h,
-                         record=h, calls=h if h.hook else None, files=h)
+                         record=h, calls=h if h.hook else None, files=h,
+                         machine=h if h.machine_route else None)
 
 
 def get(name: HarnessName, home: Optional[str] = None) -> Optional[HarnessPlugin]:

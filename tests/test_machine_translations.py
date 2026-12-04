@@ -1,0 +1,408 @@
+"""The harnesses' machine tools translated into an executor's (DESIGN.md, "Step 23": agents' tools run by apps; phase
+23.3): Claude Code's stand-ins (harnesses/claude/machine.py) and Codex's exec-server (harnesses/codex/machine.py), each
+against the real executor app (apps/executor) on the fake Galaxia, its commands a real supervisor's on a scratch home;
+the relay's /x/<agent>/ routes (model_calls/machines.py) reaching it through an MCP endpoint as the platform's gateway
+would; and what a launch is given: the runtime's `machine_of`, the registration the relay reads, Claude Code's
+`--tools` and stand-ins' server, Codex's CODEX_EXEC_SERVER_URL; a harness without the part runs its own tools."""
+
+import asyncio
+import base64
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "apps", "executor"))
+
+import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+from aiohttp import web  # noqa: E402
+from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
+from galaxia_app import GalaxiaError  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
+
+from executor import backend  # noqa: E402
+from galaxia.agents.execution.harnesses import executor as executors, launching, registry  # noqa: E402
+from galaxia.agents.execution.harnesses.claude import machine as claude_machine  # noqa: E402
+from galaxia.agents.execution.harnesses.claude.transcript import tool_call  # noqa: E402
+from galaxia.agents.execution.harnesses.executor import ExecutorError, Machine, result_of  # noqa: E402
+from galaxia.agents.execution.model_calls import machines, relays  # noqa: E402
+from galaxia.agents.execution.model_calls.machines import Executor  # noqa: E402
+from galaxia.agents.execution.runtime import launch  # noqa: E402
+from galaxia.agents.model.agent import Agent  # noqa: E402
+from galaxia.agents.model.ports import Contributions, Executor as Given, ToolServer  # noqa: E402
+from galaxia.core.clients import supervisor as sv  # noqa: E402
+from tests.test_executor import allowing_file_touched, manifest  # noqa: E402
+
+WAIT = 20.0
+AGENT = "a1b2c3"
+
+
+def content(path, binary=False):
+    with open(path, "rb" if binary else "r") as fh:
+        return fh.read()
+
+
+def served(fake, inst, tool, args):
+    """The executor's tool called as the platform's gateway calls it: its answer MCP's result, a refusal an error
+    result in its words (tool_gateway/tools.ts's `toolError`)."""
+    try:
+        return fake.tool(inst, tool, args, "c1")
+    except GalaxiaError as exc:
+        return {"content": [{"type": "text", "text": str(exc)}], "isError": True}
+
+
+class Supervised(unittest.IsolatedAsyncioTestCase):
+    """A real supervisor on a scratch home, a client of it for the executor's backend (as test_executor's)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.home_tmp = tempfile.mkdtemp(prefix="gx-mt-")
+        cls.home = os.path.join(cls.home_tmp, "h")
+        os.makedirs(cls.home)
+        cls.proc = sv.start(cls.home, watch_stdin=True, env=dict(os.environ))
+        cls.owner = sv.connect(cls.home)
+        said = ("import os, time\nprint(os.environ['GALAXIA_SUPERVISOR'], os.environ['GALAXIA_SUPERVISOR_TOKEN'], "
+                "flush=True)\ntime.sleep(3600)")
+        cls.owner.start({"name": "executor-backend", "argv": [sys.executable, "-c", said], "env": {},
+                         "cwd": cls.home, "client": True, "output": "ring"})
+        data, end = b"", 0
+        deadline = time.time() + WAIT
+        while b"\n" not in data and time.time() < deadline:
+            got, _, end, _, _ = cls.owner.output("executor-backend", end, wait=1.0)
+            data += got
+        sock, token = data.decode().split()
+        cls.supervisor = staticmethod(lambda: sv.Client(sock, token))
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.owner.shutdown()
+        except sv.Refused:
+            pass
+        cls.owner.close()
+        cls.proc.stdin.close()
+        cls.proc.wait(10)
+        shutil.rmtree(cls.home_tmp, ignore_errors=True)
+
+    def setUp(self):
+        self.folder = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-folder-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx-mt-tmp-"))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        from executor import places
+        for patch in (mock.patch.object(places, "TEMPORARY", (self.tmp,)), allowing_file_touched(),
+                      mock.patch.object(claude_machine, "TASKS", os.path.join(self.tmp, "tasks"))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home, "LANG": "C"}
+
+        def setup(g):
+            self.addCleanup(backend.setup(g, supervisor=self.supervisor, environment=environment).close)
+        self.fake = FakeGalaxia(setup, manifest=manifest())
+        self.addCleanup(self.fake.close)
+        self.inst = self.fake.open(folder=self.folder)
+        self.fake.attach(self.inst, "c1")
+        self.machine = Machine(agent=AGENT, url="", prefix="executor_", cwd=self.folder, harness="claude")
+
+    def local(self):
+        """The executor's tools called in this process, as the gateway would call them (its MCP result read)."""
+        fake, inst = self.fake, self.inst
+
+        class Local:
+            async def call(self, tool, args):
+                args = {k: v for k, v in args.items() if v is not None}
+                return result_of(await asyncio.to_thread(served, fake, inst, tool, args))
+        return Local()
+
+    def path(self, *parts):
+        return os.path.join(self.folder, *parts)
+
+
+class StandInsTest(Supervised):
+    """Claude Code's machine tools as stand-ins: its own names and schemas, its semantics."""
+
+    def setUp(self):
+        super().setUp()
+        _, data, _ = claude_machine.tools_for("2.1.336")
+        self.s = claude_machine.StandIns(self.local(), self.machine, data["tools"])
+
+    async def tool(self, name, **args):
+        got = await self.s.call(name, args, "toolu_1")
+        text = "\n".join(c.get("text", "") for c in got["content"] if c.get("type") == "text")
+        return text, got["isError"]
+
+    async def test_its_own_names_schemas_and_descriptions(self):
+        listed = (await self.s.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))["result"]["tools"]
+        self.assertEqual([t["name"] for t in listed], ["Bash", "Read", "Edit", "Write", "NotebookEdit", "TaskStop"])
+        bash = next(t for t in listed if t["name"] == "Bash")
+        self.assertIn("run_in_background", bash["inputSchema"]["properties"])
+        self.assertTrue(bash["description"].startswith("Executes a bash command"))
+        init = await self.s.handle({"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                                    "params": {"protocolVersion": "2025-06-18"}})
+        self.assertEqual(init["result"]["protocolVersion"], "2025-06-18")
+        self.assertIsNone(await self.s.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+
+    async def test_bash_its_folder_carried_its_failures_and_its_output_cut(self):
+        os.makedirs(self.path("sub"))
+        self.assertEqual(await self.tool("Bash", command="echo hi"), ("hi", False))
+        self.assertEqual(await self.tool("Bash", command="cd sub && pwd"), (self.path("sub"), False))
+        self.assertEqual(await self.tool("Bash", command="pwd"), (self.path("sub"), False))      # carried
+        text, err = await self.tool("Bash", command="cd / && pwd")                               # outside: put back
+        self.assertEqual((text, err), (f"/\nShell cwd was reset to {self.folder}", False))
+        self.assertEqual(await self.tool("Bash", command="pwd"), (self.folder, False))
+        self.assertEqual(await self.tool("Bash", command="cd sub; echo no >&2; exit 3"), ("Exit code 3\nno", True))
+        self.assertEqual(await self.tool("Bash", command="pwd"), (self.folder, False))          # failed: stays
+        self.assertEqual(await self.tool("Bash", command="true"), ("(Bash completed with no output)", False))
+        text, _ = await self.tool("Bash", command="for i in $(seq 1 9000); do echo line$i; done")
+        self.assertIn("lines truncated] ...", text)
+        self.assertLessEqual(len(text), claude_machine.MAX_OUTPUT + 60)
+
+    async def test_bash_in_the_background_read_and_stopped(self):
+        text, err = await self.tool("Bash", command="echo started; sleep 30", run_in_background=True)
+        self.assertFalse(err)
+        tid = text.split("ID: ", 1)[1].split(".", 1)[0]
+        output = text.split("written to: ", 1)[1].split(". ", 1)[0]
+        self.assertRegex(tid, r"^b[a-z0-9]{8}$")
+        self.assertTrue(output.endswith(f"/{AGENT}/{tid}.output"))
+        deadline = time.time() + WAIT
+        while time.time() < deadline:
+            text, err = await self.tool("Read", file_path=output)
+            if "started" in text:
+                break
+            await asyncio.sleep(0.2)
+        self.assertEqual((text, err), ("1\tstarted\n2\t", False))
+        text, err = await self.tool("TaskStop", task_id=tid)
+        self.assertFalse(err)
+        self.assertTrue(json.loads(text)["message"].startswith(f"Successfully stopped task: {tid} ("))
+        self.assertEqual(await self.tool("TaskStop", task_id="bnothere1"),
+                         ("<tool_use_error>No task found with ID: bnothere1</tool_use_error>", True))
+
+    async def test_a_command_past_its_timeout_is_moved_to_the_background(self):
+        text, err = await self.tool("Bash", command="echo early; sleep 20", timeout=1500)
+        self.assertFalse(err)
+        self.assertIn("did not complete within its 2s timeout and was moved to the background (ID: ", text)
+        tid = text.split("(ID: ", 1)[1].split(")", 1)[0]
+        output = text.split("written to: ", 1)[1].split(". ", 1)[0]
+        got, _ = await self.tool("Read", file_path=output)              # what the executor keeps, read through
+        self.assertIn("1\tearly", got)
+        self.assertFalse((await self.tool("TaskStop", task_id=tid))[1])
+
+    async def test_read_numbered_its_slices_and_what_it_says_of_no_file(self):
+        with open(self.path("a.txt"), "w") as fh:
+            fh.write("one\ntwo\nthree\n")
+        self.assertEqual(await self.tool("Read", file_path=self.path("a.txt")), ("1\tone\n2\ttwo\n3\tthree\n4\t", False))
+        self.assertEqual(await self.tool("Read", file_path=self.path("a.txt"), offset=2, limit=1), ("2\ttwo", False))
+        self.assertEqual(await self.tool("Read", file_path=self.path("nope")),
+                         (f"File does not exist. Note: your current working directory is {self.folder}.", True))
+        open(self.path("empty"), "w").close()
+        self.assertEqual(await self.tool("Read", file_path=self.path("empty")), (claude_machine.EMPTY, False))
+        self.assertIn("shorter than the provided offset (9)", (await self.tool("Read", file_path=self.path("a.txt"),
+                                                                                 offset=9))[0])
+        self.assertTrue((await self.tool("Read", file_path=self.folder))[0].startswith("EISDIR"))
+        with open(self.path("long.txt"), "w") as fh:
+            fh.write("x" * 3000)
+        self.assertTrue((await self.tool("Read", file_path=self.path("long.txt")))[0].endswith("... [truncated]"))
+
+    async def test_edit_and_write_on_what_was_read(self):
+        p = self.path("f.py")
+        with open(p, "w") as fh:
+            fh.write("a = 1\nb = 1\n")
+        self.assertEqual(await self.tool("Edit", file_path=p, old_string="a = 1", new_string="a = 2"),
+                         (claude_machine.NOT_READ, True))
+        self.assertEqual(await self.tool("Write", file_path=p, content="x"), (claude_machine.NOT_READ, True))
+        await self.tool("Read", file_path=p)
+        self.assertEqual(await self.tool("Edit", file_path=p, old_string="a = 1", new_string="a = 2"),
+                         (f"The file {p} has been updated successfully.", False))
+        self.assertEqual(await self.tool("Edit", file_path=p, old_string="= 2\nb = 1", new_string="= 3\nb = 3"),
+                         (f"The file {p} has been updated successfully.", False))     # its own edit: seen as it left it
+        self.assertEqual(content(p), "a = 3\nb = 3\n")
+        text, err = await self.tool("Edit", file_path=p, old_string="= 3", new_string="= 4")
+        self.assertTrue(err)
+        self.assertTrue(text.startswith("Found 2 matches of the string to replace, but replace_all is false."))
+        self.assertEqual(await self.tool("Edit", file_path=p, old_string="zzz", new_string="y"),
+                         ("String to replace not found in file.\nString: zzz", True))
+        self.assertEqual(await self.tool("Edit", file_path=p, old_string="= 3", new_string="= 4", replace_all=True),
+                         (f"The file {p} has been updated successfully.", False))
+        with open(p, "a") as fh:                                       # changed by someone else since
+            fh.write("c = 1\n")
+        self.assertEqual(await self.tool("Edit", file_path=p, old_string="a = 4", new_string="a = 5"),
+                         (claude_machine.MODIFIED, True))
+        self.assertEqual(await self.tool("Write", file_path=p, content="new\n"), (claude_machine.MODIFIED, True))
+        await self.tool("Read", file_path=p)
+        self.assertEqual(await self.tool("Write", file_path=p, content="new\n"),
+                         (f"The file {p} has been updated successfully.", False))
+        q = self.path("made", "g.txt")
+        self.assertEqual(await self.tool("Write", file_path=q, content="hello\n"),
+                         (f"File created successfully at: {q}", False))
+        self.assertEqual(await self.tool("Edit", file_path=self.path("h.txt"), old_string="", new_string="h\n"),
+                         (f"File created successfully at: {self.path('h.txt')}", False))
+        self.assertEqual(await self.tool("Edit", file_path=p, old_string="x", new_string="x"),
+                         (claude_machine.NO_CHANGE, True))
+        text, err = await self.tool("Write", file_path="/etc/outside-galaxia-test", content="no")
+        self.assertTrue(err)
+
+    async def test_a_notebook_read_as_cells_and_a_cell_replaced(self):
+        nb = {"cells": [{"cell_type": "code", "id": "c1", "metadata": {}, "source": ["print(1)"], "outputs": [],
+                         "execution_count": None}], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+        p = self.path("n.ipynb")
+        with open(p, "w") as fh:
+            json.dump(nb, fh)
+        text, _ = await self.tool("Read", file_path=p)
+        self.assertIn('<cell id="c1">', text)
+        self.assertEqual(await self.tool("NotebookEdit", notebook_path=p, cell_id="c1", new_source="print(2)"),
+                         ("Updated cell c1 with print(2)", False))
+        self.assertEqual(json.loads(content(p))["cells"][0]["source"], ["print(2)"])
+
+    def test_chat_and_file_activity_read_a_stand_in_as_its_own_tool(self):
+        c = tool_call({"id": "t", "name": "mcp__machine__Bash", "input": {"command": "ls", "description": "list"}})
+        self.assertEqual((c.name, c.action, c.view["shape"], c.view["command"]), ("mcp__machine__Bash", "shell", "shell",
+                                                                                  "ls"))
+        e = tool_call({"id": "t", "name": "mcp__machine__Edit", "input": {"file_path": "/a", "old_string": "x",
+                                                                          "new_string": "y"}})
+        self.assertEqual((e.action, e.paths, e.view["title"]), ("edit", ["/a"], "Update"))
+        self.assertEqual(tool_call({"id": "t", "name": "mcp__other__Bash", "input": {}}).action, "other")
+
+
+class RelayRoutesTest(Supervised):
+    """The relay's /x/<agent>/ routes, for the agent a launch registered, the executor reached through an MCP endpoint
+    as the platform's gateway serves one (executor.py's Executor)."""
+
+    async def asyncSetUp(self):
+        fake, inst = self.fake, self.inst
+
+        async def gateway(request):
+            msg = await request.json()
+            name = msg["params"]["name"]
+            self.assertTrue(name.startswith("executor_"))
+            got = await asyncio.to_thread(served, fake, inst, name[len("executor_"):], msg["params"]["arguments"])
+            return web.json_response({"jsonrpc": "2.0", "id": msg["id"], "result": got})
+        gw = web.Application()
+        gw.router.add_post(f"/mcp/{AGENT}", gateway)
+        self.gateway = TestServer(gw)
+        await self.gateway.start_server()
+        self.relay_home = tempfile.mkdtemp(prefix="gx-mt-home-")
+        self.addCleanup(shutil.rmtree, self.relay_home, True)
+        from galaxia.agents.execution.model_calls.relay import make_app      # the relay itself, given the routes
+        app = make_app("http://127.0.0.1:9", lambda request: None,
+                       routes=[lambda a: machines.add_routes(a, self.relay_home)])
+        self.client = TestClient(TestServer(app))
+        await self.client.start_server()
+
+    async def asyncTearDown(self):
+        await self.client.close()
+        await self.gateway.close()
+
+    def register(self, harness):
+        m = Machine(agent=AGENT, url=str(self.gateway.make_url(f"/mcp/{AGENT}")), prefix="executor_", cwd=self.folder,
+                    harness=harness, version="2.1.336")
+        executors.register(self.relay_home, m)
+        return m
+
+    async def test_an_agent_the_relay_was_not_told_of_is_not_found(self):
+        got = await self.client.post("/x/nobody/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.assertEqual(got.status, 404)
+        self.register("claude")
+        got = await self.client.get(f"/x/{AGENT}/exec")              # Claude Code's is an MCP route, not exec
+        self.assertEqual(got.status, 404)
+
+    async def test_claude_code_s_stand_ins_through_the_relay_and_the_gateway(self):
+        self.register("claude")
+        post = lambda m: self.client.post(f"/x/{AGENT}/mcp", json=m)    # noqa: E731
+        init = await (await post({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})).json()
+        self.assertEqual(init["result"]["serverInfo"]["name"], "machine")
+        self.assertEqual((await post({"jsonrpc": "2.0", "method": "notifications/initialized"})).status, 202)
+        call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": "Bash", "arguments": {"command": "echo $((6*7)) > n.txt && cat n.txt"},
+                           "_meta": {"claudecode/toolUseId": "toolu_9"}}}
+        got = await (await post(call)).json()
+        self.assertEqual(got["result"], {"content": [{"type": "text", "text": "42"}], "isError": False})
+        read = {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                "params": {"name": "Read", "arguments": {"file_path": self.path("n.txt")}}}
+        got = await (await post(read)).json()
+        self.assertEqual(got["result"]["content"][0]["text"], "1\t42\n2\t")
+        touched = [r["payload"] for r in self.fake.rows if r["type"] == "file_touched"]
+        self.assertTrue(any(t["path"] == self.path("n.txt") and t["how"] == "read" for t in touched), touched)
+
+    async def test_the_executor_s_refusal_is_its_error(self):
+        e = Executor(str(self.gateway.make_url(f"/mcp/{AGENT}")), "executor_")
+        try:
+            with self.assertRaises(ExecutorError) as said:
+                await e.call("read", {"path": "/etc/hosts"})
+            self.assertIn("outside", str(said.exception))
+            self.assertTrue((await e.call("stat", {"path": self.folder}))["exists"])
+        finally:
+            await e.close()
+
+
+class LaunchTest(unittest.TestCase):
+    """What a launch is given where an agent has an executor."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="gx-mt-launch-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+
+    def agent(self, harness):
+        return Agent.from_session({"session_id": AGENT, "gatherer": "g", "harness": harness, "cwd": "/w"})
+
+    def test_machine_of_what_an_agent_is_given(self):
+        given = Contributions(tools=[ToolServer("ag-apps", "http://127.0.0.1:47390/mcp/" + AGENT)],
+                              executor=Given(server="ag-apps", prefix="executor_"))
+        m = launch.machine_of(given, self.agent("claude"))
+        self.assertEqual((m.agent, m.url, m.prefix, m.cwd, m.harness),
+                         (AGENT, "http://127.0.0.1:47390/mcp/" + AGENT, "executor_", "/w", "claude"))
+        self.assertEqual(m.env["GALAXIA_AGENT"], AGENT)
+        self.assertIsNone(launch.machine_of(Contributions(tools=given.tools), self.agent("claude")))
+        self.assertIsNone(launch.machine_of(Contributions(executor=given.executor), self.agent("claude")))
+
+    def test_registered_for_the_relay_as_launched(self):
+        m = Machine(agent=AGENT, url="http://x/mcp", prefix="executor_", cwd="/w", harness="codex", env={"A": "1"})
+        executors.register(self.home, m)
+        self.assertEqual(executors.registered(self.home, AGENT), m)
+        self.assertIsNone(executors.registered(self.home, "other"))
+        self.assertEqual(executors.route("http://127.0.0.1:47391", AGENT, "exec"), f"ws://127.0.0.1:47391/x/{AGENT}/exec")
+        with self.assertRaises(ValueError):
+            executors.register(self.home, Machine(agent="../x", url="", prefix="", cwd=""))
+
+    def test_claude_code_started_without_its_machine_tools_and_with_stand_ins(self):
+        h = registry.harness("claude")
+        run = launching.Run(["--session-id", AGENT, "--", "hi"], ["claude"], {}, "g", "/w",
+                            machine=Machine(agent=AGENT, url="u", prefix="executor_", cwd="/w"))
+        url = executors.route("http://127.0.0.1:47392", AGENT, h.machine_route)
+        with mock.patch.object(claude_machine, "installed_version", return_value="2.1.336"):
+            args, env, notes = h.machine_launch(run, "http://127.0.0.1:47392")
+        tools = args[args.index("--tools") + 1].split(",")
+        for own in ("Bash", "Read", "Edit", "Write", "NotebookEdit", "Monitor", "TaskStop", "EnterWorktree"):
+            self.assertNotIn(own, tools)
+        for kept in ("Agent", "Skill", "ToolSearch", "WebFetch", "WebSearch", "AskUserQuestion", "ExitPlanMode"):
+            self.assertIn(kept, tools)
+        server = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["machine"]
+        self.assertEqual((server["type"], server["url"], server["alwaysLoad"]), ("http", url, True))
+        self.assertEqual(args[args.index("--allowedTools") + 1], "mcp__machine__Read")
+        self.assertEqual(run.machine.version, "2.1.336")
+        from galaxia.agents.execution.harnesses.claude.launcher import before_prompt
+        self.assertEqual(before_prompt(["--session-id", AGENT, "--", "hi"], ["--x"]),
+                         ["--session-id", AGENT, "--x", "--", "hi"])
+        with mock.patch.object(claude_machine, "installed_version", return_value="9.9.9"):
+            _, _, notes = h.machine_launch(run, "http://127.0.0.1:47392")
+        self.assertTrue(any("9.9.9" in n and "2.1.336" in n for n in notes), notes)
+
+    def test_every_hook_server_is_given_the_routes(self):
+        argv = relays.arguments("m:H", "http://up", 47394)
+        self.assertEqual(argv[argv.index("--routes") + 1], "galaxia.agents.execution.model_calls.machines:add_routes")
+
+    def test_a_harness_without_the_part_runs_its_own(self):
+        for name in ("pi", "opencode"):
+            h = registry.harness(name)
+            self.assertIsNone(h.machine_route, name)
+            self.assertIsNone(registry.get(name).machine, name)
+        self.assertIsNotNone(registry.get("claude").machine)
+
+
+if __name__ == "__main__":
+    unittest.main()

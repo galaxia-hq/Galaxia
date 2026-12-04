@@ -39,6 +39,9 @@ from galaxia.utils.processes import running
 #: galaxia.agents.context.hook_server.hook_server, a forwarder here until step 22.5b's full restart.)
 SERVER = "galaxia.agents.execution.model_calls.relay"
 KIND = "hook_server"                   # its kind, among the supervisor's labels
+#: What a hook server serves besides its relay (its `--routes`): the translations of agents' machine tools into their
+#: executors' (machines.py: /x/<agent>/mcp, /x/<agent>/exec), for the agents a launch gave an executor.
+ROUTES = ("galaxia.agents.execution.model_calls.machines:add_routes",)
 #: The folder that holds galaxia/ (launching.py's REPO): a relay runs from it, this checkout first on its PYTHONPATH.
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 STOP_WAIT = 10.0
@@ -341,6 +344,7 @@ def arguments(hook: str, upstream: str, port: int, log_dir: str = "", options: O
         argv += ["--log-dir", log_dir]
     if trace_root:
         argv += ["--trace-root", trace_root, *[x for h in thread_headers for x in ("--thread-header", h)]]
+    argv += [x for spec in ROUTES for x in ("--routes", spec)]
     return argv + [x for k, v in (options or {}).items() for x in ("--option", f"{k}={v}")]
 
 

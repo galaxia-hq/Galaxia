@@ -42,6 +42,9 @@ terminal, the platform's chat -- runs it at once: `--session-id <id>`, `--resume
 Code would pick it (`session_args`). `--resume` with no id (Claude Code's picker) is refused: ag
 could not tell which session it opens. `--fork-session` opens a new one, claimed on its first call.
 
+A run whose machine tools go to an executor (`run.machine`) is started without them and given stand-ins served by the
+relay, its options before the `--` of its first message (machine.py's `machine_launch`).
+
 Claude Code's PermissionRequest hook is added for the run (`--settings`, beside the user's own hooks;
 the `permission_hook` setting, on by default): each permission it asks in its terminal is POSTed to
 the hook server as it is asked, which records it for the platform (model_calls/hook.py's `reported`). A
@@ -486,7 +489,18 @@ def launch(h, run: Run, settings: Dict[str, Any], home: str) -> Launch:
         notes.append("ENABLE_TOOL_SEARCH=true (the hook server forwards to Anthropic's API)")
     if HINT_HEADERS not in run.env:
         env[HINT_HEADERS] = "true"
+    if run.machine is not None:                         # its machine tools an executor's: stand-ins at the relay
+        given, set_env, said = h.machine_launch(run, server_url)
+        args = before_prompt(args, given)
+        env.update(set_env)
+        notes += said
     return Launch([*run.command, *args], env, notes, session)
+
+
+def before_prompt(args: List[str], extra: List[str]) -> List[str]:
+    """`args` with `extra` before the `--` that puts its first message, if they have one; else at their end."""
+    end = args.index("--") if "--" in args else len(args)
+    return [*args[:end], *extra, *args[end:]]
 
 
 def describe(settings: Dict[str, Any], env: Dict[str, str]) -> List[str]:

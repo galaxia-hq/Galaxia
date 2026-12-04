@@ -13,7 +13,7 @@ from ..base import (Action, AnswerError, Box, Call, CallKind, Fact, Facts, Follo
                    seconds, tool_title, typed_in)
 from ..base import AT_DENY, menu_of, permission_choice, rule
 from ..base import TranscriptBase
-from .files import TOOLS  # noqa: F401
+from .files import TOOLS, own_tool  # noqa: F401
 
 
 # ---------------------------------------------------------------- Claude Code's own text, in the user's name
@@ -646,13 +646,16 @@ def ask_of(name: str, inp) -> Optional[dict]:
 
 
 def tool_call(b: dict) -> ToolCall:
+    """A tool call as read: what it does, the file it names, how it is shown -- a stand-in of its machine tools
+    (mcp__machine__Bash, run by an executor: files.py's `own_tool`) as the tool it stands in for, its name kept."""
     name = b.get("name") or "tool"
-    action, key = TOOLS.get(name, (Action.OTHER, None))
+    own = own_tool(name)
+    action, key = TOOLS.get(own, (Action.OTHER, None))
     inp = b.get("input")
     path = inp.get(key) if key and isinstance(inp, dict) else None
-    ask = ask_of(name, inp)
+    ask = ask_of(own, inp)
     return ToolCall(b.get("id"), name, inp, action, [path] if isinstance(path, str) and path else [], ask,
-                    view=view_of(name, inp, ask), server=b.get("type") == "server_tool_use")
+                    view=view_of(own, inp, ask), server=b.get("type") == "server_tool_use")
 
 
 def view_of(name: str, inp, ask: Optional[dict] = None) -> dict:

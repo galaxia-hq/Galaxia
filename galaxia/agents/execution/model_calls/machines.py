@@ -1,0 +1,154 @@
+"""The relay's routes for agents' machine tools (DESIGN.md, "Step 23": agents' tools run by apps): where a harness whose
+agent has an executor is pointed (its machine part's `machine_launch`), each the harness's translation of its own
+machine tools into the executor's, for the agent its launch registered (harnesses/executor.py's `registered`: the
+executor's tool server, the tools' prefix, the agent's folder).
+
+    /x/<agent>/mcp     MCP's streamable HTTP, each JSON-RPC message POSTed and answered with JSON (a batch, a list):
+                       the harness's stand-ins (Claude Code's), one server an agent, kept while its registration is
+                       the same -- what it keeps (each file's sha256 as last read, its shell's folder, its background
+                       commands) is the agent's, as the harness's own process keeps it
+    /x/<agent>/exec    a WebSocket, the harness's own protocol (Codex's exec-server): a server a connection, its
+                       commands its own
+
+An agent with no registration, or whose harness has no route of that kind, is answered 404. The executor's tools are
+called through Executor, one an agent. The relay is given these routes by its command line (`--routes
+galaxia.agents.execution.model_calls.machines:add_routes`, relays.py's ROUTES): it knows HTTP alone."""
+
+import asyncio
+import itertools
+import json
+import os
+from typing import Any, Dict, Optional, Tuple
+
+from aiohttp import ClientSession, ClientTimeout, web
+
+from galaxia.agents.execution.harnesses.executor import AGENT, ExecutorError, Machine, registered, result_of
+
+#: How long a call to the executor may take at most: its longest command (600 s), and then some.
+CALL_WAIT = 900.0
+
+
+class Executor:
+    """The executor's tools, called through an MCP endpoint over HTTP (`url`, its tools named `prefix` + the tool's):
+    each `tools/call` POSTed and answered with JSON (the platform's gateway: tool_gateway/mcp.ts). `session`: an aiohttp
+    ClientSession to call with (one is made, and closed with `close`, when none is given)."""
+
+    def __init__(self, url: str, prefix: str, session: Optional[ClientSession] = None):
+        self.url, self.prefix = url, prefix
+        self._session = session
+        self._own = session is None
+        self._ids = itertools.count(1)
+
+    async def call(self, tool: str, args: Dict[str, Any]) -> Any:
+        """The executor's `tool` called with `args` (None values left out) -> its answer, its JSON read (its text where
+        it is not JSON). ExecutorError: its refusal, or no answer."""
+        message = {"jsonrpc": "2.0", "id": next(self._ids), "method": "tools/call",
+                   "params": {"name": self.prefix + tool, "arguments": {k: v for k, v in args.items() if v is not None}}}
+        if self._session is None:
+            self._session = ClientSession(timeout=ClientTimeout(total=CALL_WAIT))
+        try:
+            async with self._session.post(self.url, json=message,
+                                          headers={"Accept": "application/json, text/event-stream"}) as answer:
+                raw = await answer.read()
+                status = answer.status
+        except (OSError, asyncio.TimeoutError) as exc:
+            raise ExecutorError(f"the executor could not be reached ({type(exc).__name__}: {exc})") from None
+        except Exception as exc:  # noqa: BLE001 - aiohttp's own errors: no answer
+            raise ExecutorError(f"the executor could not be reached ({type(exc).__name__}: {exc})") from None
+        try:
+            got = json.loads(raw)
+        except ValueError:
+            raise ExecutorError(f"the executor's endpoint answered {status}, not JSON") from None
+        if not isinstance(got, dict):
+            raise ExecutorError(f"the executor's endpoint answered {status}: {str(got)[:200]}")
+        if got.get("error"):
+            error = got["error"]
+            raise ExecutorError(str(error.get("message") if isinstance(error, dict) else error))
+        return result_of(got.get("result"))
+
+    async def close(self) -> None:
+        if self._own and self._session is not None:
+            session, self._session = self._session, None
+            await session.close()
+
+
+class Machines:
+    """The routes' state for the home `home` (the relay's GALAXIA_HOME): each agent's translation and executor."""
+
+    def __init__(self, home: str):
+        self.home = home
+        self._mcp: Dict[str, Tuple[Dict[str, Any], Any, Executor]] = {}
+
+    def _machine(self, request: web.Request, kind: str) -> Tuple[Machine, Any]:
+        agent = request.match_info.get("agent", "")
+        machine = registered(self.home, agent) if AGENT.match(agent) else None
+        if machine is None:
+            raise web.HTTPNotFound(text=f"no executor for agent {agent}: its launch gave it none")
+        from galaxia.agents.execution.harnesses import registry
+        h = registry.harness(machine.harness, self.home)
+        if h is None or h.machine_route != kind:
+            raise web.HTTPNotFound(text=f"{machine.harness or 'its harness'} has no {kind} translation")
+        return machine, h
+
+    async def stand_ins(self, request: web.Request) -> Any:
+        """The agent's MCP translation: kept while its registration is the same."""
+        machine, h = self._machine(request, "mcp")
+        held = self._mcp.get(machine.agent)
+        if held is not None and held[0] == machine.as_dict():
+            return held[1]
+        if held is not None:
+            await held[2].close()
+        executor = Executor(machine.url, machine.prefix)
+        server = h.machine_server(executor, machine)
+        self._mcp[machine.agent] = (machine.as_dict(), server, executor)
+        return server
+
+    async def mcp(self, request: web.Request) -> web.StreamResponse:
+        if request.method == "DELETE":
+            return web.Response(status=200)
+        if request.method != "POST":
+            return web.Response(status=405, headers={"Allow": "POST"}, text="POST JSON-RPC messages")
+        server = await self.stand_ins(request)
+        try:
+            body = json.loads(await request.read() or b"null")
+        except ValueError:
+            return web.json_response({"jsonrpc": "2.0", "id": None,
+                                      "error": {"code": -32700, "message": "not JSON"}}, status=400)
+        if isinstance(body, list):
+            answers = [a for a in [await server.handle(m) for m in body] if a is not None]
+            return web.json_response(answers) if answers else web.Response(status=202)
+        answer = await server.handle(body)
+        return web.json_response(answer) if answer is not None else web.Response(status=202)
+
+    async def exec(self, request: web.Request) -> web.StreamResponse:
+        machine, h = self._machine(request, "exec")
+        ws = web.WebSocketResponse(max_msg_size=1 << 28, heartbeat=30)
+        await ws.prepare(request)
+        executor = Executor(machine.url, machine.prefix)
+        try:
+            await h.machine_server(executor, machine).serve(ws)
+        finally:
+            await executor.close()
+            await ws.close()
+        return ws
+
+    async def close(self) -> None:
+        for _, _, executor in self._mcp.values():
+            await executor.close()
+        self._mcp.clear()
+
+
+def add_routes(app: web.Application, home: Optional[str] = None) -> Optional[Machines]:
+    """The /x/<agent>/ routes added to the relay's `app` (before its catch-all), for the home `home` (else its
+    GALAXIA_HOME); none where it has no home."""
+    home = home or os.environ.get("GALAXIA_HOME")
+    if not home:
+        return None
+    machines = Machines(home)
+    app.router.add_route("*", "/x/{agent}/mcp", machines.mcp)
+    app.router.add_route("GET", "/x/{agent}/exec", machines.exec)
+
+    async def closing(_app):
+        await machines.close()
+    app.on_cleanup.append(closing)
+    return machines

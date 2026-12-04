@@ -18,7 +18,7 @@ only, so a harness that tries WebSockets first falls back to HTTP.
     python -m galaxia.agents.execution.model_calls.relay --hook module:attr [--option KEY=VALUE ...]
                                             [--port 4013] [--upstream http://127.0.0.1:4011]
                                             [--log-dir DIR] [--trace-root DIR [--thread-header NAME ...]]
-                                            [--path DIR ...]
+                                            [--path DIR ...] [--routes module:attr ...]
 
 `--hook` names the hook: an async callable taking a `Request` and returning a
 new JSON body or None, or a class, built with the `--option`s, whose
@@ -63,6 +63,9 @@ hook waiting on something of its own can end the wait. A URL starting
 forwarding): what the label means is the hook's to decide. `request.upstream` is
 where the request goes (its path after it), for a hook that asks the same
 endpoint something first, with the request's own headers.
+`--routes module:attr` (repeatable) names a callable given the application, which adds routes of its own, served
+before the relay's and never relayed: the hook servers the launches start are given the translations of agents'
+machine tools into their executors' (/x/<agent>/: machines.py), which the relay knows nothing of.
 A hook may answer the request itself, not relaying it, by returning an `Answer`
 (its HTTP status and JSON body): a refusal, say.
 With `--log-dir`, each request the hook changed is written there as
@@ -326,9 +329,10 @@ def input_tokens_of(raw: bytes) -> Optional[int]:
 
 
 def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
-             trace_root: Optional[str] = None, thread_headers=()) -> web.Application:
+             trace_root: Optional[str] = None, thread_headers=(), routes=()) -> web.Application:
     """The hook server as an aiohttp application forwarding to `upstream`
-    (e.g. http://127.0.0.1:4011)."""
+    (e.g. http://127.0.0.1:4011); each of `routes` (a callable given the application: `--routes`) adds its own
+    routes, served before the relay's."""
     counter = itertools.count(1)
     trace = ModelTrace(trace_root) if trace_root else None
     senders = {}                                # connection -> its process: found once, on its first request
@@ -501,6 +505,8 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
         return resp
 
     app = web.Application(client_max_size=1 << 30)
+    for add in routes:                                # a hook server's other routes (`--routes`), before its own
+        add(app)
     app.router.add_route("*", "/{tail:.*}", handle)
 
     async def closing(app):
@@ -516,9 +522,9 @@ def make_app(upstream: str, hook: Callable, log_dir: Optional[str] = None,
 
 
 def serve(hook: Callable, port: int = 4013, upstream: str = "http://127.0.0.1:4011",
-          log_dir: Optional[str] = None, trace_root: Optional[str] = None, thread_headers=()) -> None:
+          log_dir: Optional[str] = None, trace_root: Optional[str] = None, thread_headers=(), routes=()) -> None:
     """Run the hook server on 127.0.0.1:`port` until interrupted."""
-    web.run_app(make_app(upstream, hook, log_dir, trace_root, thread_headers), host="127.0.0.1", port=port,
+    web.run_app(make_app(upstream, hook, log_dir, trace_root, thread_headers, routes), host="127.0.0.1", port=port,
                 print=None)
 
 
@@ -546,14 +552,17 @@ def main(argv=None) -> int:
     ap.add_argument("--trace-root", help="trace every model call, as the model got it and its answer (trace.py)")
     ap.add_argument("--thread-header", action="append", default=[], metavar="NAME",
                     help="a request header naming the harness's thread, for the trace; the first present wins")
+    ap.add_argument("--routes", action="append", default=[], metavar="module:attr",
+                    help="a callable given the application, which adds routes of its own, served before the relay's")
     a = ap.parse_args(argv)
     stamped()                                          # its log's lines with their times
     from galaxia.core import lifeline                  # the supervisor's: it ends once that is gone
     lifeline.watch()
     options = dict(o.split("=", 1) for o in a.option)
     hook = load_hook(a.hook, options, a.path)
+    routes = [imports.load(spec, list(reversed(a.path))) for spec in a.routes]
     print(f"hook server :{a.port} -> {a.upstream}, calling {a.hook}", flush=True)
-    serve(hook, a.port, a.upstream, a.log_dir, a.trace_root, a.thread_header)
+    serve(hook, a.port, a.upstream, a.log_dir, a.trace_root, a.thread_header, routes)
     return 0
 
 

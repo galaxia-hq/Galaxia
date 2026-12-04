@@ -8,12 +8,13 @@ runtime's table (sessions.py).
                                          the environment an agent runs in, who it is there, config.toml's for a harness
     launch_group(s), channel_of(s), picks_id(harness)
                                          the group a session runs under, and the channel it is kept in
-    instructions(s), taken_tools(given, s), contributed_args(given, s)
-                                         what it is told besides its harness's own, and what it is given at launch
+    instructions(s), taken_tools(given, s), contributed_args(given, s), machine_of(given, s)
+                                         what it is told besides its harness's own, what it is given at launch, and
+                                         where its machine tools go (its executor's, where it is given one)
     trusts_folders()                     whether a terminal starts with its folder trusted
     headless_command(s, resume, own, extra), terminal_command(s, resume, fullscreen, prompt, typed_later, own, extra)
                                          its harness's arguments headless, or in a terminal (with its environment)
-    launched(s, args, env, pid)          the harness's class's launch of them, for the process it will run as: the
+    launched(s, args, env, pid, machine) the harness's class's launch of them, for the process it will run as: the
                                          command and environment it is exec'd with (drivers/later.py)
     own_ag(), ag_folder()                this Python's own ag, where its installation has one, and the folder of it
                                          alone that an agent finds first on its PATH (`galaxia actors`, until step 21)
@@ -24,6 +25,7 @@ runtime's table (sessions.py).
 """
 
 import contextlib
+import dataclasses
 import json
 import os
 import shlex
@@ -36,6 +38,7 @@ from urllib.parse import urlsplit
 
 from galaxia.agents.execution import harnesses
 from galaxia.agents.execution.harnesses import launching, stub
+from galaxia.agents.execution.harnesses.executor import Machine
 from galaxia.agents.model.ports import EDIT
 from galaxia.agents.model.agent import Agent, HarnessName
 from galaxia.agents.model.plain import as_object
@@ -285,7 +288,9 @@ def contributed_args(given: Contributions, s: Agent) -> List[str]:
     told of them, unless it has instructions of its own (a role of the agent layer's: a coordinator's); and the hook it
     is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or, given a
     url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no rules
-    for."""
+    for. Where its machine tools go (`executor`) is the launch's to apply (`machine_of`, `launched`): what its harness's
+    machine part adds -- Claude Code's `--tools` and stand-ins, Codex's CODEX_EXEC_SERVER_URL -- points it at its relay,
+    which only its launch starts."""
     h = harnesses.get(s.harness)
     if h is None:
         return []
@@ -308,6 +313,24 @@ def contributed_args(given: Contributions, s: Agent) -> List[str]:
         if command:
             out += list(h.edit_guard_args(command) or [])
     return out
+
+
+def machine_of(given: Contributions, s: Agent) -> Optional[Machine]:
+    """Where the agent `s`'s machine tools go, as what it is given says (`executor`, AgentAPI 10.1): its executor's
+    tools, called through the tool server it names (its url, the tools' prefix there), from its folder, its commands
+    told who runs them (ACTOR_VAR, PLATFORM_VAR, the home) -- for the launch to give its harness (its machine part,
+    where it has one: else the launch says in the agent's log that it runs its own, launching.py). None: none given, or
+    the tool server it names is not among its tools (said in this process's log)."""
+    if given.executor is None:
+        return None
+    server = next((t for t in given.tools if t.name == given.executor.server), None)
+    if server is None:
+        _say_once(f"an executor through the tool server {given.executor.server!r}, which is not among an agent's "
+                  f"tools: its machine tools stay its own")
+        return None
+    env = {ACTOR_VAR: s.started_as or s.id, "GALAXIA_HOME": home.HOME, **({PLATFORM_VAR: PLATFORM} if PLATFORM else {})}
+    return Machine(agent=s.id, url=server.url, prefix=given.executor.prefix, cwd=s.cwd, harness=s.harness or "",
+                   env=env)
 
 
 def trusts_folders() -> bool:
@@ -363,12 +386,15 @@ def terminal_command(s: Agent, resume: bool, fullscreen: bool, prompt: Optional[
     return args, env, first, told, untrusted
 
 
-def launched(s: Agent, args: List[str], env: Dict[str, str], pid: int) -> launching.Launch:
+def launched(s: Agent, args: List[str], env: Dict[str, str], pid: int,
+             machine: Optional[Machine] = None) -> launching.Launch:
     """The session `s` (a row) launched by its harness's class, the one launch path (launching.py's `launch`): its
     arguments `args` in the environment `env`, under its group and in its channel, for the process `pid` it will run as
     (drivers/later.py, which execs what this returns) -- its hook server started where none listens, its session
-    claimed for that process. SessionError (the launch's words) where it cannot be started."""
-    run = launching.Run(list(args), [], dict(env), launch_group(s), s.cwd, channel=channel_of(s), pid=pid)
+    claimed for that process, its machine tools given to its executor where `machine` says (`machine_of`).
+    SessionError (the launch's words) where it cannot be started."""
+    run = launching.Run(list(args), [], dict(env), launch_group(s), s.cwd, channel=channel_of(s), pid=pid,
+                        machine=dataclasses.replace(machine) if machine is not None else None)
     try:
         return launching.launch(s.harness, run, home.HOME)
     except launching.LaunchError as exc:

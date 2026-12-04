@@ -602,7 +602,7 @@ class Runner:
         its command line and notes logged; or, where it cannot be started, its process told why, which says it in its
         terminal and ends."""
         try:
-            out = launch.launched(s, args, env, pid)
+            out = launch.launched(s, args, env, pid, self.registry.machine(s))
         except SessionError as exc:
             _write(log, "".join(f"ag: {line}\n" for line in str(exc).splitlines()))
             later.fail(str(exc))
@@ -742,7 +742,7 @@ class Runner:
             raise SessionError(f"could not start its process: {exc}") from exc
         later.started()
         try:
-            out = launch.launched(s, args, env, a.pid)
+            out = launch.launched(s, args, env, a.pid, self.registry.machine(s))
         except SessionError as exc:
             log.write("".join(f"ag: {line}\n" for line in str(exc).splitlines()))
             later.fail(str(exc))

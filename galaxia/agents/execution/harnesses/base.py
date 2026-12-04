@@ -771,7 +771,39 @@ class CallsBase:
         return [s.url for s in HookServers(home).of(self.hook)]
 
 
-class Harness(LauncherBase, TerminalBase, RecordBase, TranscriptBase, FilesBase, CallsBase, InfoBase, ABC):
+class MachineBase:
+    """The base of a harness's machine part -- its own tools that touch a machine (its shell, its file tools) run by an
+    executor app instead of by itself (DESIGN.md, "Step 23"; its plugin's `machine`): what every harness has unless it
+    says otherwise -- none. A harness without one runs its own tools whatever its agent is given, and its agent's log
+    says so (galaxia/agents/execution/runtime/launch.py's `machine_of`).
+
+    A run whose machine tools go to an executor has `Run.machine` (executor.py's Machine: the agent, the tool server
+    the executor's tools are called through, their names' prefix there, where the agent works). Its harness's launch,
+    once it knows its relay, gives it `machine_launch`'s options and environment, which point it at the relay's route
+    for the agent (executor.py's `route`: <relay>/x/<agent>/<machine_route>); the relay serves that route with
+    `machine_server`'s translation, one an agent, the executor's tools called through the relay's client of them
+    (model_calls/machines.py's Executor)."""
+
+    #: How its machine tools reach an executor, where they can: "mcp" -- stand-ins in its own tools' names, schemas and
+    #: descriptions, an MCP server it is given (Claude Code's) -- or "exec", a protocol of its own for running commands
+    #: and files elsewhere (Codex's exec-server); None: they cannot, it runs its own.
+    machine_route: Optional[str] = None
+
+    def machine_launch(self, run: "Run", relay: str) -> Tuple[List[str], Dict[str, str], List[str]]:
+        """(its own options, the environment set, notes for its log) for a run whose machine tools go to an executor
+        (`run.machine`), `relay` the hook server its launch started (http://127.0.0.1:<port>), whose route for its agent
+        it is pointed at: none by default."""
+        return [], {}, []
+
+    def machine_server(self, executor: Any, machine: Any) -> Any:
+        """What serves its route for one agent (`machine`, executor.py's Machine), calling `executor` (anything with
+        `async call(tool, args)`: the relay's Executor): for "mcp", an object with `async handle(message) -> answer or None` (one JSON-RPC message of MCP's
+        streamable HTTP, answered with JSON); for "exec", one with `async serve(websocket)` (aiohttp's, one
+        connection). The relay keeps one an agent while it runs."""
+        raise NotImplementedError(f"{getattr(self, 'label', '') or 'this harness'} has no machine part")
+
+
+class Harness(LauncherBase, TerminalBase, RecordBase, TranscriptBase, FilesBase, CallsBase, MachineBase, InfoBase, ABC):
     """One harness's rules. Subclasses implement `items` and `read`; `call` says what a request
     is (None by default: the harness's calls not known). `name` is how ag and the platform name it,
     `label` how a person does. It is its parts' bases together (contract.py: a harness's class is its parts')."""

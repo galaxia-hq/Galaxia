@@ -25,6 +25,7 @@ from galaxia.agents.model.ports import NO_CONTRIBUTIONS, ContributionsProvider
 from galaxia.agents.model.agent import (NOTHING_RUNNING, Agent, RunPhase, Answered, GroupId, HarnessName, Listed,
                                          Running, SentMessage)
 from galaxia.agents.model.ask import Asked, Choice
+from galaxia.agents.execution.harnesses.executor import Machine
 from galaxia.agents.execution.runtime import actions, facts, launch, sessions
 from galaxia.agents.execution.runtime.drivers import held
 from galaxia.agents.execution.runtime.drivers.terminal import STOP_KEYS
@@ -55,6 +56,7 @@ class Sessions:
         self.contributions = contributions or NO_CONTRIBUTIONS
         self.lock = threading.Lock()                # `runners`, the table of them, alone
         self.runners: Dict[str, Runner] = {}       # each session's runner, by its id, once a command came for it
+        self.machines: Dict[str, Optional[Machine]] = {}   # where each one's machine tools go, as it last started
         self.closing = False            # the platform stopping: what ends now is kept, and no command is taken
         self.detached = False           # this process let go of its agents: the supervisor holds them on (`detach`)
         # what the supervisor held for this process's sessions while none was there (drivers/held.py): taken back
@@ -110,8 +112,15 @@ class Sessions:
     def extra_args(self, s: Agent) -> List[str]:
         """What the agent `s` is started with besides its harness's own options: what the application gives it
         (`contributions`, asked with the agent as AgentAPI's `session` gives it), as its harness takes it (launch.py's
-        `contributed_args`)."""
-        return launch.contributed_args(self.contributions.launch(s.session()), s)
+        `contributed_args`); where its machine tools go kept for its launch (`machine`)."""
+        given = self.contributions.launch(s.session())
+        self.machines[s.id] = launch.machine_of(given, s)
+        return launch.contributed_args(given, s)
+
+    def machine(self, s: Agent) -> Optional[Machine]:
+        """Where the agent `s`'s machine tools go, as what it was last given said (`extra_args`, asked as it is
+        started): its launch gives them to its executor (launch.py's `launched`); None, its own."""
+        return self.machines.get(s.id)
 
     def _row(self, session_id: str) -> Optional[Agent]:
         return agents.get(session_id)

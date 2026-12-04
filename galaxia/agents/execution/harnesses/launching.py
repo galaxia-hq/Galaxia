@@ -37,6 +37,7 @@ from galaxia.agents.settings import agents as agent_settings
 from galaxia.agents.model.settings import OWN_CLASS, HarnessSection
 
 from .base import Harness
+from .executor import Machine, register
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 #: The folder that holds galaxia/ and ag/ (the checkout, or site-packages): what a launch's own processes need on
@@ -71,6 +72,8 @@ class Run:
                                     # (/a/<channel>/); None: the session's own id
     pid: Optional[int] = None       # the process it runs as once exec'd: the run's id in its hook's URL (/r/<pid>/),
                                     # and what its session is claimed for; None in a dry run
+    machine: Optional[Machine] = None   # where its machine tools go (executor.py's): an executor app's, its harness's
+                                        # machine part pointing it at the relay's translation; None: its own
 
 
 @dataclass
@@ -416,7 +419,17 @@ def launch(name: str, run: Run, home: str, entry: Optional[Dict[str, Any]] = Non
     run.command = [os.path.expanduser(str(c)) for c in section["command"]]
     if not run.command:
         raise LaunchError(f"[harnesses.{name}] command is empty in {path}")
+    if run.machine is not None and not h.machine_route:
+        notes.append(f"its machine tools are its own: {h.label or name} has no way to give them to an executor")
+        run.machine = None
+    if run.machine is not None:
+        run.machine.harness = run.machine.harness or name
     out = h.launch(run, section, home)
+    if run.machine is not None and not run.dry_run:      # the relay told, before the harness first reaches it (it runs
+        try:                                             # once launched): as its launch left it (its version)
+            register(home, run.machine)
+        except (OSError, ValueError) as exc:
+            raise LaunchError(f"its machine tools could not be given to its executor: {exc}") from exc
     if not run.channel and out.session and run.group and h.picks_session_id:
         kept = paired_channel(home, run.group, out.session)     # a session a platform kept under its own id,
         if kept and kept != out.session:                             # resumed here: kept there still

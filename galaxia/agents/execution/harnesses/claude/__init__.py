@@ -11,6 +11,9 @@
     calls.py       its context-management side, by name: its adaptor (adaptor.py: its messages as the context
                    manager's events, and the context back as messages) and its hook (hook.py: the context manager as
                    its hook, in its hook server; its tokens counted by Anthropic's count_tokens)
+    machine.py     its machine tools run by an executor app: started without them (`--tools`), and stand-ins in their
+                   names served by the relay (/x/<agent>/mcp), their names, schemas and descriptions captured a version
+                   each (machine_tools.json)
 
 Its quirks, each in its place: it refuses `--session-id` for a session it has a record of already, even one closed
 before its first call ("Session ID ... is already in use"; record.py's `record_path`, which the runtime asks before it
@@ -26,13 +29,14 @@ from .calls import ClaudeCalls
 from .files import ClaudeFiles
 from .info import ClaudeInfo
 from .launcher import ClaudeLauncher
+from .machine import ClaudeMachine
 from .record import ClaudeRecord
 from .terminal import ClaudeTerminal
 from .transcript import ClaudeTranscript
 
 
-class Claude(ClaudeLauncher, ClaudeTerminal, ClaudeRecord, ClaudeTranscript, ClaudeFiles, ClaudeCalls, ClaudeInfo,
-             Harness):
+class Claude(ClaudeLauncher, ClaudeTerminal, ClaudeRecord, ClaudeTranscript, ClaudeFiles, ClaudeCalls, ClaudeMachine,
+             ClaudeInfo, Harness):
     """Claude Code: its parts together, each of its own module (module doc)."""
 
 

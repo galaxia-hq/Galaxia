@@ -1,7 +1,7 @@
 """The harness plugin contract (DESIGN.md, "Step 20c": the harness, defined): what a harness Galaxia runs -- Claude
 Code, Codex, Antigravity, pi, opencode, or the user's own -- is: one plugin, its `info` (the model's HarnessInfo, data
-alone) and six parts, each a Protocol below. VERSION says the contract's; a change to it is a versioned change, said
-here, as the policy interface's are.
+alone) and seven parts, each a Protocol below. VERSION says the contract's; a change to it is a versioned change, said
+here, as the policy interface's are (2: the `machine` part, step 23.3).
 
     launcher    how it is started: its arguments, its environment, its models, its settings      (the runtime)
     terminal    its screen and keys: its box, menus, permission prompts, answers, its rename command, headless
@@ -12,12 +12,17 @@ here, as the policy interface's are.
                 memory files                                                    (the hook server, runtime, coordination)
     calls       its context-management side: its adaptor, its hook, its hook servers                 (the context side)
     files       its tools that edit files, its own folders, the edit guard's paths (file activity, edit guard, view)
+    machine     its own machine tools (shell, files) run by an executor app instead: its options pointing it at the
+                relay's route for its agent, and that route's translation into the executor's tools  (the runtime, the
+                                                                                                         hook relay)
 
 Parts may be absent: a harness that runs in no terminal here has no `terminal`; pi and opencode, whose context manager
-runs inside them, no `calls`. Readers go by `info`'s flags, never by probing methods. Each part has a base with the
-common behaviour (base.py: LauncherBase, TerminalBase, TranscriptBase, RecordBase, CallsBase, FilesBase, InfoBase), so
-a harness writes only what differs; a harness's folder holds a module a part (info.py, launcher.py, terminal.py,
-transcript.py, record.py, calls.py, files.py), and its class is them together. The registry (registry.py) builds one
+runs inside them, no `calls`; one whose machine tools cannot go to an executor (Antigravity, OpenCode, Pi until it
+has one), no `machine` (`machine_route` None). Readers go by `info`'s flags, never by probing methods. Each part has a
+base with the common behaviour (base.py: LauncherBase, TerminalBase, TranscriptBase, RecordBase, CallsBase, FilesBase,
+MachineBase, InfoBase), so a harness writes only what differs; a harness's folder holds a module a part (info.py,
+launcher.py, terminal.py, transcript.py, record.py, calls.py, files.py, machine.py), and its class is them together.
+The registry (registry.py) builds one
 plugin a harness, per process, from settings."""
 
 from dataclasses import dataclass
@@ -30,7 +35,7 @@ if TYPE_CHECKING:
 
     from .launching import Launch, Run
 
-VERSION = "1"
+VERSION = "2"
 
 
 class Launcher(Protocol):
@@ -106,6 +111,13 @@ class Files(Protocol):
     def guard_refusal(self, why: str) -> str: ...
 
 
+class Machine(Protocol):
+    machine_route: Optional[str]              # "mcp" (stand-ins of its own tools) or "exec" (its own protocol)
+
+    def machine_launch(self, run: "Run", relay: str) -> Tuple[List[str], Dict[str, str], List[str]]: ...
+    def machine_server(self, executor: Any, machine: Any) -> Any: ...
+
+
 @dataclass(frozen=True)
 class HarnessPlugin:
     """One harness: its info and its parts (module doc). A part a harness has not is None."""
@@ -116,3 +128,4 @@ class HarnessPlugin:
     record: Record
     calls: Optional[Calls]
     files: Files
+    machine: Optional[Machine] = None
