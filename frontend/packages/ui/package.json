@@ -34,6 +34,7 @@
     "./home/groups": "./src/home/groups.ts",
     "./home/tasks": "./src/home/tasks.ts",
     "./home/drags": "./src/home/drags.ts",
+    "./home/executors": "./src/home/executors.ts",
     "./old-keys": "./src/old-keys.ts"
   },
   "scripts": {

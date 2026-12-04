@@ -10,7 +10,7 @@
 // key (the list's "+" says it is expanded by it).
 import type { GalaxiaPopup } from "@galaxia/kit/galaxia";
 import { galaxia } from "../frame/features";
-import type { StartBoxSaid, StartBoxTold, StartBoxWire } from "./card-wire";
+import type { ExecutorBoxSaid, ExecutorBoxWire, StartBoxSaid, StartBoxTold, StartBoxWire } from "./card-wire";
 import { buttonOf, focusBack, hungAt, type HungFrom } from "./menu-popup";
 
 /** A start box's width (the page's start boxes': 440), its popup's box's edge counted either side. */
@@ -35,13 +35,14 @@ export function popOpen(key: string, button: HTMLElement | null): void {
   button?.setAttribute("aria-expanded", key ? "true" : "false");
 }
 
-/** Box `wire` opened from `at`, its key `key`: `go(harness, dir)` what a harness chosen starts (thrown: why not, said in
- * the box); `failed(why)`, said once the box is gone (a start that failed after it closed). */
+/** Box `wire` opened from `at`, its key `key`: `go(said)` what the reader's choice starts -- a start box's harness and
+ * directory, the executor picker's machine and folder (step 25.3) -- thrown: why not, said in the box; `failed(why)`,
+ * said once the box is gone (a start that failed after it closed). */
 export function openBox(
   key: string,
   at: HungFrom,
-  wire: StartBoxWire,
-  go: (harness: string, dir: string) => Promise<unknown>,
+  wire: StartBoxWire | ExecutorBoxWire,
+  go: (said: StartBoxSaid | ExecutorBoxSaid) => Promise<unknown>,
   failed: (why: string) => void,
 ): void {
   shown?.close();
@@ -71,11 +72,11 @@ export function openBox(
         if (over) return got.close();
         got.onClose((why) => finish(String(why || "closed")));
         got.onMessage((m) => {
-          const said = m as StartBoxSaid;
-          if (!said.go || busy) return;
+          const said = m as Partial<StartBoxSaid & ExecutorBoxSaid>;
+          if (!(said.go || said.move) || busy) return;
           busy = true;
           tell({ busy: true, error: "" });
-          go(String(said.go.harness), String(said.go.dir).trim()).then(
+          go(said as StartBoxSaid | ExecutorBoxSaid).then(
             () => {
               busy = false;
               finish("started");

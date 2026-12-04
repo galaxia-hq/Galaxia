@@ -1,5 +1,6 @@
 // THE HOVER CARD's parts (Card.tsx, CardTask.tsx, CardFolder.tsx): what it is drawn from and what it calls of the page
 // (CardHost), and what each kind of card has -- a row's status, a card's own button, the tab it is open in, its name box.
+import type { ExecutorAt } from "@galaxia/ui/home/executors";
 import { useCallback, type MouseEvent, type ReactNode } from "react";
 import type { AddItem, ListHost, PageParts } from "./host";
 import type { HungFrom } from "./menu-popup";
@@ -84,6 +85,10 @@ export interface CardHost
   /** a card's "+ actor" and "+ ⋯": what each says, and a press */
   startInfo(which: "new" | "more", g: Gatherer, f: Folder | null): StartInfo | null;
   startPress(which: "new" | "more", g: Gatherer, f: Folder | null, at: HungFrom): void;
+  /** (step 25.3) an agent's executor, as the home says it (@galaxia/ui's executorOf); and a press on it in its card:
+   * the picker of where it runs, hung where the card is (`at`: the panel's to say) */
+  executor(g: Gatherer, a: Actor): ExecutorAt;
+  executorPress(g: Gatherer, a: Actor, at?: HungFrom): void;
   // -- its name box
   editIn(edit: Omit<CardEdit, "n" | "value">): void;
   editTyped(value: string): void;

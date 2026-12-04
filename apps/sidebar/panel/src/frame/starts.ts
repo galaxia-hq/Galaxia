@@ -37,7 +37,7 @@ import { listMode, setListMode } from "../list/modes";
 import { closeBox, openBox, popOpen, rowPop } from "../list/start-popup";
 import { selectApp } from "../list/task-acts";
 import type { AppManifest, Folder, Gatherer } from "../list/types";
-import type { StartBoxWire } from "../list/card-wire";
+import type { ExecutorBoxSaid, StartBoxSaid, StartBoxWire } from "../list/card-wire";
 import { el } from "../page/dom";
 import { harnessBadge, harnessName } from "../page/harness";
 import { ICONS, strokeIcon } from "../page/icons";
@@ -114,7 +114,10 @@ export function openPop(key: string, at: HungFrom, what: PopWhat): void {
   closePop();
   if (again) return;
   if ("box" in what) {
-    openBox(key, at, what.box.wire, what.box.go, (why) => say(`Not started: ${why}`));
+    const box = what.box;
+    const go = (s: StartBoxSaid | ExecutorBoxSaid) =>
+      "go" in s ? box.go(String(s.go.harness), String(s.go.dir).trim()) : Promise.resolve();
+    openBox(key, at, box.wire, go, (why) => say(`Not started: ${why}`));
     return;
   }
   const m = what.menu,

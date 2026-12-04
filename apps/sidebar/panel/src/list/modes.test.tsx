@@ -122,6 +122,7 @@ describe("the hover card", () => {
     contributionIcon: () => null,
     startInfo: () => null,
     closeAsk: () => ({ said: "closes 1 actor", where: "g" }),
+    executor: () => ({ id: "x1", machine: "local", folder: "/w/csv", via: "own" }),
   };
 
   it("says who an actor is: its name, its group and harness, what it was asked", () => {
@@ -133,6 +134,30 @@ describe("the hover card", () => {
     expect(box.querySelector(".c-nm")?.textContent).toBe("Parser");
     expect(box.querySelector(".c-sub")?.textContent).toBe("g · Harness");
     expect(box.querySelector(".c-asked")?.textContent).toBe("Askedfix the CSV");
+  });
+
+  it("an agent's: its Chat and its executor, each a button -- the executor's machine, folder and trouble (25.3)", () => {
+    const machines = [
+      { name: "local", reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/h" },
+      { name: "vm", reach: ["ssh"], home: "~/.g", state: "unreachable", since: 1000, why: "gone", there: null },
+    ];
+    const host = hostOf<CardHost>({ ctx: ctxOf({ ...home, machines }), ...parts, tilde: (p: string) => `~${p}` });
+    drawCard(boxOf(), { what: { kind: "actor", g, a: a1, shown: false }, edit: null }, host);
+    const rows = [...box.querySelectorAll(".c-parts .c-row")].map((r) => r.textContent);
+    expect(rows).toEqual(["Chat", "Executor · This Mac · ~/w/csv"]); // (This Mac's folder from the home, as ~/)
+    fireEvent.click(box.querySelector(".c-parts .c-chat")!);
+    expect(calls(host).pick).toHaveBeenCalledWith("g", "a1", expect.anything());
+    fireEvent.click(box.querySelector(".c-parts .c-exec")!);
+    expect(calls(host).executorPress).toHaveBeenCalledWith(g, a1);
+    // on a machine it cannot reach now: said so; another machine's folder as it is there
+    const far = { ...parts, executor: () => ({ id: "x2", machine: "vm", folder: "~/csv", via: "own" }) };
+    drawCard(
+      boxOf(),
+      { what: { kind: "actor", g, a: a1, shown: false }, edit: null },
+      hostOf<CardHost>({ ctx: ctxOf({ ...home, machines }), ...far }),
+    );
+    expect(box.querySelector(".c-exec")?.textContent).toBe("Executor · vm · ~/csvunreachable since 1m ago");
+    expect(box.querySelector(".c-exec .trouble")?.textContent).toBe("unreachable since 1m ago");
   });
 
   it("a folder's, live: its buttons and tree; its name box and its question stay the same elements, drawn again", () => {

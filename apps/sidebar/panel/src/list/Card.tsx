@@ -4,6 +4,7 @@
 // which card shows, where, and when (features/list/hover-card.ts's cardDraw); this draws it, each part by its key, so a box
 // in it -- a name being typed, the question a folder's × asks -- stays the same element as it is drawn again.
 import { compact, firstLine } from "@galaxia/ui/format";
+import { LOCAL, machineLabel, machineTrouble } from "@galaxia/ui/home/executors";
 import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { Html } from "../page/PageNode";
 import { FolderCard, GathererCard } from "./CardFolder";
@@ -34,6 +35,43 @@ export function Card({ m, host }: { m: CardModel; host: CardHost }) {
     case "gatherer":
       return <GathererCard key={key(w.g.name, "gatherer:")} host={host} w={w} edit={m.edit} />;
   }
+}
+
+/** (step 25.3) What an agent is made of, each a row of its card: its Chat, shown by a click; its executor -- where its
+ * commands and edits run: its machine, its folder there, what is wrong with reaching it -- a click on it the picker of
+ * another machine and folder. */
+function AgentParts({ host, g, a }: { host: CardHost; g: Gatherer; a: Actor }) {
+  const x = host.executor(g, a);
+  const trouble = machineTrouble(host.ctx.home, x.machine, host.ago);
+  const folder = x.folder ? (x.machine === LOCAL ? host.tilde(x.folder) : x.folder) : "";
+  const where = ["Executor", machineLabel(x.machine), folder].filter(Boolean).join(" · ");
+  return (
+    <div className="c-tree c-parts">
+      <button
+        className="c-row c-chat"
+        type="button"
+        title={`Show its Chat · ${host.besideKey}+click to open side by side`}
+        onClick={(ev) => {
+          host.cardHide();
+          host.pick(g.name, a.channel, ev);
+        }}
+      >
+        <Html node={host.icon("bubble", 14)} />
+        <span className="nm">Chat</span>
+      </button>
+      <button
+        className="c-row c-exec"
+        type="button"
+        data-machine={x.machine}
+        title={`Where its commands and edits run${x.via === "task" ? " (its task's executor)" : x.via === "local" ? " (this Mac, at its folder)" : ""} · click to move it to another machine or folder`}
+        onClick={() => host.executorPress(g, a)}
+      >
+        <Html node={host.icon("terminal", 14)} />
+        <span className="nm">{where}</span>
+        {trouble ? <span className="st trouble">{trouble}</span> : null}
+      </button>
+    </div>
+  );
 }
 
 /** A path's end, where it tells one actor's directory from another's. */
@@ -105,6 +143,7 @@ function ActorCard({ host, g, a, shown }: { host: CardHost; g: Gatherer; a: Acto
       {bg.length ? (
         <div className="c-bg">{`${bg.length} in background · ${bg.map((b) => b.label || b.id).join(", ")}`}</div>
       ) : null}
+      {host.snapshot ? null : <AgentParts host={host} g={g} a={a} />}
       <TabLine host={host} k={key(g.name, t === null ? a.channel : taskId(t))} />
       <div className="c-hint">{hint.join(" · ")}</div>
     </>

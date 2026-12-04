@@ -409,6 +409,11 @@ button.agent-group:hover { color: var(--ink-2); }
 .actor-card .c-row :is(.badge, .app-badge) { display: none; }
 .actor-card .c-row .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .actor-card .c-row .st { flex: none; color: var(--muted); font-size: var(--fs-label); }
+/* an agent's parts (Card.tsx's AgentParts, step 25.3): its Chat and its executor, each a row; its machine's trouble said */
+.actor-card .c-parts { margin-top: 2px; }
+.actor-card .c-parts .c-row { line-height: 18px; }   /* (whole pixels: the card's popup is as tall as the card) */
+.actor-card .c-parts .c-row > svg { flex: none; color: var(--muted); }
+.actor-card .c-row .st.trouble { color: var(--warning); }
 .actor-card .c-more { color: var(--muted); font-size: var(--fs-meta); }
 .actor-card .c-tab { color: var(--ink-2); font-size: var(--fs-meta); }   /* where it is open: the tab (features/list/CardParts.tsx's tabLine) */
 .actor-card .c-hint { color: var(--muted); font-size: var(--fs-label); border-top: 1px solid var(--grid); padding-top: 5px; margin-top: 1px; }

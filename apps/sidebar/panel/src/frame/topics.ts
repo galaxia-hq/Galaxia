@@ -5,7 +5,8 @@
 /** The home's fields the list reads: its groups, their actors and apps' notifications; what the reader keeps of them
  * (saved; the list's tree -- its folders, groups, tasks, titles and hidden marks, and where each item is --; seen); the
  * harnesses and the one a new agent starts on (step 25); the group each open app is
- * in and every open instance; the apps installed's version; where a new actor starts; whether the home is merged. */
+ * in and every open instance -- each its machine and the agent whose own it is --, and the machines (step 25.3: an
+ * agent's executor, in its card); the apps installed's version; where a new actor starts; whether the home is merged. */
 export const TOPICS = [
   "merged",
   "gatherers",
@@ -19,6 +20,7 @@ export const TOPICS = [
   "start_harness",
   "app_groups",
   "instances",
+  "machines",
   "apps_version",
   "cwd",
   "home_dir",

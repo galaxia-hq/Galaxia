@@ -293,12 +293,20 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
   // a start button: what it opens hung where the card does (the card gone as it opens: one popup at a time)
   startPress: (h, which: "new" | "more", g: string, id: number | null) => {
     const gg = G(g);
-    const at: Hung = want
-      ? { anchor: { ...want.anchor }, place: want.place }
-      : { anchor: { x: innerWidth, y: 0, w: 0, h: 0 }, place: "below" };
-    if (gg) h.startPress(which, gg, id === null ? null : folderById(g, id), at);
+    if (gg) h.startPress(which, gg, id === null ? null : folderById(g, id), hungHere());
+  },
+  // (step 25.3) an agent's executor: the picker of where it runs, hung where the card does
+  executorPress: (h, g: string, c: string) => {
+    const gg = G(g),
+      a = gg?.agents.find((x) => x.channel === c);
+    if (gg && a) h.executorPress(gg, a, hungHere());
   },
 };
+/** Where a popup opened from the card hangs: where the card does. */
+const hungHere = (): Hung =>
+  want
+    ? { anchor: { ...want.anchor }, place: want.place }
+    : { anchor: { x: innerWidth, y: 0, w: 0, h: 0 }, place: "below" };
 
 /** What the reader did in the card. */
 function said(m: CardSaid): void {

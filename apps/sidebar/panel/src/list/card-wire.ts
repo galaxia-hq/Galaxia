@@ -90,6 +90,20 @@ export interface StartBoxTold {
 }
 /** What the reader did in a start box: a harness chosen (Enter: the box's own), the directory typed. */
 export type StartBoxSaid = { go: { harness: string; dir: string } };
+/** (step 25.3) The picker of where an agent's executor runs, in the start box's popup: its machines, This Mac first --
+ * each its name as said, what is wrong with reaching it ("" none), the folder offered there, whether its executor is
+ * there now -- the one picked first, and why the panel's last try failed. */
+export interface ExecutorBoxWire {
+  kind: "executor";
+  title: string;
+  machines: { name: string; label: string; trouble: string; folder: string; now: boolean }[];
+  machine: string;
+  /** its executor's folder now, on the machine it is on */
+  folder: string;
+  error: string;
+}
+/** What the reader did in the picker: a machine and a folder there, moved to. */
+export type ExecutorBoxSaid = { move: { machine: string; folder: string } };
 /** The keys held at a press, as layout.show takes them. */
 export interface Keys {
   alt: boolean;

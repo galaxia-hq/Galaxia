@@ -134,6 +134,8 @@ export interface components {
       links: components["schemas"]["LinkForm"][];
       capabilities: components["schemas"]["Capabilities"];
       folded?: string;
+      /** @description (1.6) it has the [executor] role: its tools run agents' machine tools */
+      executor?: boolean;
       origin: string;
       folder: string | null;
       opens_with_agent: boolean;

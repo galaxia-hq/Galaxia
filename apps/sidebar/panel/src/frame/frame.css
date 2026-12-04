@@ -159,6 +159,11 @@ body.carrying {
   background: var(--wash);
   outline: none;
 }
+/* (step 25.3) the executor picker's machines: the one picked marked at its left */
+.start-box .machines button[aria-checked="true"] {
+  background: var(--wash);
+  box-shadow: inset 2px 0 0 var(--s1);
+}
 .start-box .on {
   display: flex;
   gap: 6px;

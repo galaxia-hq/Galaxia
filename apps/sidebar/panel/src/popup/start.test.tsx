@@ -1,0 +1,70 @@
+// The start box's popup page drawing the executor picker (step 25.3): its machines, This Mac first, the folder offered
+// on each and kept as typed, Move handing back the machine and folder, a refusal said.
+import { fireEvent } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { GalaxiaPopupSelf } from "@galaxia/kit/galaxia";
+import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
+import { setGalaxia } from "../frame/features";
+import type { ExecutorBoxWire } from "../list/card-wire";
+import { startBox } from "./start";
+
+/** A popup's own end of its port: what it posts kept, what the panel says handed to it by `say`. */
+function popupOf() {
+  const posted: unknown[] = [];
+  let take: ((m: unknown) => void) | null = null;
+  const self = {
+    post: (m: unknown) => void posted.push(m),
+    onMessage: (fn: (m: unknown) => void) => void (take = fn),
+  } as unknown as GalaxiaPopupSelf;
+  return { self, posted, say: (m: unknown) => take?.(m) };
+}
+
+const wire: ExecutorBoxWire = {
+  kind: "executor",
+  title: "Where Parser runs its commands · now This Mac · ~/csv",
+  machines: [
+    { name: "local", label: "This Mac", trouble: "", folder: "/Users/me/csv", now: true },
+    { name: "vm", label: "vm", trouble: "unreachable since 5m ago", folder: "~/csv", now: false },
+  ],
+  machine: "local",
+  folder: "/Users/me/csv",
+  error: "",
+};
+
+// (the keys asked of the page as it opens: granted)
+beforeAll(() => setGalaxia({ ui: { requestFocus: () => Promise.resolve() } } as unknown as GalaxiaFirstParty));
+afterEach(() => document.body.replaceChildren());
+
+describe("the executor picker", () => {
+  it("offers each machine, This Mac first, a folder on each; Move hands back the machine and folder", () => {
+    const p = popupOf();
+    startBox(p.self);
+    p.say(wire);
+    const box = document.querySelector(".start-box.executor-box")!;
+    const radios = [...box.querySelectorAll<HTMLButtonElement>("[role=radio]")];
+    expect(radios.map((r) => r.textContent)).toEqual(["This Macnow", "vmunreachable since 5m ago"]);
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    const input = box.querySelector<HTMLInputElement>("input")!;
+    expect(input.value).toBe("/Users/me/csv");
+    fireEvent.click(radios[1]);
+    expect(input.value).toBe("~/csv"); // its folder's name under that machine's home
+    expect(box.querySelector("label")?.firstChild?.textContent).toBe("Folder on vm");
+    fireEvent.change(input, { target: { value: "~/work/csv" } });
+    fireEvent.click(radios[0]);
+    expect(input.value).toBe("/Users/me/csv");
+    fireEvent.click(radios[1]);
+    expect(input.value).toBe("~/work/csv"); // as typed, kept for that machine
+    fireEvent.click(box.querySelector("button.move")!);
+    expect(p.posted).toEqual([{ move: { machine: "vm", folder: "~/work/csv" } }]);
+    // moving, then refused: said in it, Move again
+    p.say({ busy: true, error: "" });
+    expect(box.querySelector<HTMLButtonElement>("button.move")!.disabled).toBe(true);
+    p.say({ busy: false, error: "Executor: machine vm is unreachable since then" });
+    expect(box.querySelector(".err")?.textContent).toBe("Executor: machine vm is unreachable since then");
+    // nothing typed: asked which folder, nothing handed back
+    fireEvent.change(input, { target: { value: " " } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(box.querySelector(".err")?.textContent).toBe("Which folder on vm?");
+    expect(p.posted).toHaveLength(1);
+  });
+});

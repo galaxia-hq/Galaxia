@@ -31,7 +31,10 @@ import { listMode, railAt, railDrill, sameAt } from "./modes";
 import { itemNamed, nameItem } from "./naming";
 import { boxShown } from "./start-popup";
 import { addInfo, addItems, isAppItem, takeOut, APP_ITEM } from "./task-acts";
-import { appTitle, taskById, taskName } from "./tasks";
+import { actorTitle, appTitle, taskById, taskName } from "./tasks";
+import { executorOf } from "@galaxia/ui/home/executors";
+import { appNamed } from "../frame/apps";
+import { openExecutorBox } from "../frame/executors";
 import { tidyName } from "./folder-edits";
 
 export const HOVERS = matchMedia("(hover: hover)");
@@ -127,17 +130,20 @@ export function cardDraw(): void {
     cardHide();
     return;
   }
-  // a task's: in the list too -- but one shown by the keys (a row in focus) only read: its buttons are the pointer's
-  const live = !snap() && !hover.keys && (!!t || !!o || (hover.from === "rail" && (!!f || top)));
+  // a task's: in the list too -- but one shown by the keys (a row in focus) only read: its buttons are the pointer's;
+  // an agent's too (step 25.3: its Chat and its executor, each a button)
+  const live = !snap() && !hover.keys && (!!a || !!t || !!o || (hover.from === "rail" && (!!f || top)));
   const label = !live
     ? null
-    : t
-      ? `The task ${taskName(CTX, g, t)}`
-      : o
-        ? `The app ${appTitle(o)}`
-        : f
-          ? `The folder ${f.name}`
-          : `The group ${titleOf(g)}`;
+    : a
+      ? `The agent ${actorTitle(a)}`
+      : t
+        ? `The task ${taskName(CTX, g, t)}`
+        : o
+          ? `The app ${appTitle(o)}`
+          : f
+            ? `The folder ${f.name}`
+            : `The group ${titleOf(g)}`;
   if (cardOpen.key !== hover.key) cardOpen = { key: hover.key, ids: new Set() }; // another card: its tree as it starts
   const asking =
     !!f && !!folderClosing && folderClosing.from === "card" && folderClosing.g === g.name && folderClosing.id === f.id;
@@ -230,6 +236,11 @@ const CARD_HOST = (): CardHost =>
     addClosed: cardRelease,
     startInfo: (which, g, f) => L.panes.cardStart(which, g, f),
     startPress: (which, g, f, button) => L.panes.cardStartPress(which, g, f, button),
+    executor: (g, a) => executorOf(CTX, g.name, a, (app) => !!appNamed(app)?.executor),
+    executorPress: (g, a, at) => {
+      cardHide(); // (one popup at a time: the picker where the card was)
+      if (at) openExecutorBox(g, a, at);
+    },
     editIn: editInCard,
     editEnd: endCardEdit,
     editTyped: (v) => {

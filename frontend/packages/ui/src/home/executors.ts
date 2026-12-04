@@ -1,0 +1,97 @@
+// AN AGENT'S EXECUTOR as the home says it (DESIGN.md, step 25): where its commands and edits run, by the platform's
+// executor rule (relationships/access/serving.ts's `executorOf`) read off the home -- its open instances (`instances`:
+// each its app, folder, `machine` -- none: the home's -- and `agent`, the one agent whose own it is) and its machines
+// (`machines`: the home's first, then each the machines service lists; none where none other is listed). An agent's
+// executor is its own executor window; else its task's executor window that is no agent's own; else the Local one, on
+// this machine at its folder (opened on its first command). And the machines it can be moved to (the hover card's
+// picker, Chat's agent section: agents.executor), This Mac first, each its state, and the folder offered on each.
+import { appItem } from "./keys";
+import { listViews } from "./list";
+import type { Actor, Ctx, Schemas } from "./types";
+
+/** The home's own machine: This Mac. */
+export const LOCAL = "local";
+export const THIS_MAC = "This Mac";
+
+/** A machine as the home lists it (machines.list's). */
+export type MachineSeen = Schemas["MachineSeen"];
+/** An agent's executor: the instance (`id`; null for the Local one not opened yet), its machine and folder, and why
+ * it is its executor -- its own, its task's, else the Local one at its folder. */
+export interface ExecutorAt {
+  id: string | null;
+  machine: string;
+  folder: string | null;
+  via: "own" | "task" | "local";
+}
+
+/** The machines, This Mac first, then each listed (the home's `machines`; none listed: This Mac alone). */
+export function machinesOf(home: { machines?: readonly MachineSeen[] | null }): MachineSeen[] {
+  const listed = (home.machines || []).filter((m) => m.name !== LOCAL);
+  const local = (home.machines || []).find((m) => m.name === LOCAL);
+  return [
+    local || { name: LOCAL, reach: [], home: "", state: "reachable", since: null, why: null, there: null },
+    ...listed,
+  ];
+}
+/** A machine as said: This Mac, or its name. */
+export const machineLabel = (name: string | null | undefined): string => (!name || name === LOCAL ? THIS_MAC : name);
+
+/** The channels an agent is known by: its own, and the one it was started under. */
+const channelsOf = (a: Actor): string[] =>
+  [a.channel, a.session?.session_id, a.session?.started_as].filter((c): c is string => !!c);
+
+/** The agent's executor (module doc): `isExecutor` says which apps have the [executor] role (apps.list's
+ * `executor`). */
+export function executorOf(ctx: Ctx, gname: string, a: Actor, isExecutor: (app: string) => boolean): ExecutorAt {
+  const open = Object.values(ctx.home.instances || {}).filter((i) => i.gatherer === gname && isExecutor(i.app));
+  const mine = channelsOf(a);
+  const own = open.find((i) => !!i.agent && mine.includes(i.agent));
+  const at = (i: (typeof open)[number], via: ExecutorAt["via"]): ExecutorAt => ({
+    id: i.id,
+    machine: i.machine || LOCAL,
+    folder: i.folder,
+    via,
+  });
+  if (own) return at(own, "own");
+  const tasked = listViews(ctx.home).tasks[gname]?.tasked || {};
+  const task = mine.map((c) => tasked[c]).find((t) => t !== undefined);
+  const theirs = task === undefined ? undefined : open.find((i) => !i.agent && tasked[appItem(i.id)] === task);
+  if (theirs) return at(theirs, "task");
+  return { id: null, machine: LOCAL, folder: a.cwd || a.session?.cwd || null, via: "local" };
+}
+
+/** What is wrong with reaching machine `name` now, in words -- "unreachable since 10:04", "connecting", "not listed
+ * any more" -- else "" (This Mac, or reachable). `ago` says a time. */
+export function machineTrouble(
+  home: { machines?: readonly MachineSeen[] | null },
+  name: string,
+  ago: (t: number | null | undefined) => string = () => "",
+): string {
+  if (!name || name === LOCAL) return "";
+  const m = (home.machines || []).find((x) => x.name === name);
+  if (!m) return "not listed any more";
+  if (m.state === "reachable") return "";
+  if (m.state === "unreachable") return m.since ? `unreachable since ${ago(m.since)}` : "unreachable";
+  return m.state || "connecting";
+}
+
+/** The folder offered for an agent's executor on `machine`: on This Mac its own folder; on another machine its
+ * folder's name under that machine's home (`~/<name>`). */
+export function folderOn(a: Actor, machine: string): string {
+  const cwd = a.cwd || a.session?.cwd || "";
+  if (!machine || machine === LOCAL) return cwd;
+  const name = cwd.replace(/\/+$/, "").split("/").pop() || "";
+  return name ? `~/${name}` : "~";
+}
+
+/** The agents of the home whose own executor runs on machine `name` (Settings -> Machines' "agents running there"):
+ * each {group, channel}. */
+export function agentsOn(
+  home: { instances?: Record<string, { app: string; gatherer: string; machine?: string; agent?: string }> | null },
+  name: string,
+  isExecutor: (app: string) => boolean,
+): { group: string; channel: string }[] {
+  return Object.values(home.instances || {})
+    .filter((i) => !!i.agent && (i.machine || LOCAL) === name && isExecutor(i.app))
+    .map((i) => ({ group: i.gatherer, channel: i.agent as string }));
+}

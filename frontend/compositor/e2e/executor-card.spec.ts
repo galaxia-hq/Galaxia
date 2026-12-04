@@ -1,0 +1,78 @@
+// An agent's hover card (DESIGN.md, step 25.3): its Chat and its executor -- "Executor · <machine> · <folder>", its
+// machine's trouble said -- and a click on the executor the picker (the start box's popup): the machines, This Mac first,
+// then a folder there, then Move -- agents.executor, here answered by the test; a refusal said in the picker.
+import { CLAUDE, GATHERER, NOW, open } from "./home";
+import { Refused } from "./list-calls";
+import { sideBox, sideCard, side, sidebarAs } from "./sidebar";
+import { expect, test } from "./test";
+
+/** the folder the test's actors work in, as the home lists them */
+const CWD = "/w/demo";
+type Home = Record<string, unknown>;
+type Group = { name: string; agents: Record<string, unknown>[] };
+type Args = Record<string, unknown>;
+
+const MACHINES = [
+  { name: "local", reach: [], home: "/h", state: "reachable", since: null, why: null, there: "/h" },
+  { name: "box", reach: ["sh"], home: "~/.galaxia-node", state: "reachable", since: null, why: null, there: "/r/.g" },
+  {
+    name: "vm",
+    reach: ["ssh", "vm"],
+    home: "~/.galaxia-node",
+    state: "unreachable",
+    since: NOW - 300,
+    why: "its link ended",
+    there: null,
+  },
+];
+
+test("an agent's card shows its Chat and its executor; its executor picked onto another machine and folder", async ({
+  page,
+}) => {
+  const moved: Args[] = [];
+  await sidebarAs(page, {
+    home: (home: Home) => {
+      for (const g of home.gatherers as Group[]) for (const a of g.agents) a.cwd = CWD;
+      return { ...home, machines: MACHINES };
+    },
+    answers: {
+      "agents.executor": (args) => {
+        moved.push(args);
+        if (args.machine === "vm")
+          throw new Refused("gone", "Executor: machine vm is unreachable since 10:00: its link ended");
+        return { id: "e2", app: "executor", gatherer: GATHERER, folder: args.folder, machine: args.machine };
+      },
+    },
+  });
+  await open(page);
+  const row = side(page).locator("#agents .agent").filter({ hasText: CLAUDE });
+  await row.hover();
+  const card = sideCard(page);
+  await expect(card).toBeVisible();
+  // its Chat, and its executor: none of its own here (an agent from before step 25), so the Local one at its folder
+  await expect(card.locator(".c-parts .c-row")).toHaveText(["Chat", `Executor · This Mac · ${CWD}`]);
+  await card.locator(".c-parts .c-exec").click();
+  const box = sideBox(page);
+  await expect(box).toBeVisible();
+  await expect(card).toBeHidden(); // (one popup at a time: the picker where the card was)
+  await expect(box.locator(".head")).toContainText(`now This Mac · ${CWD}`);
+  const radios = box.getByRole("radio");
+  await expect(radios).toHaveText(["This Macnow", "box", /^vmunreachable since/]);
+  const folder = box.getByRole("textbox", { name: "Folder" });
+  await expect(folder).toHaveValue(CWD);
+  await expect(folder).toBeFocused(); // (the keys its own as it opens)
+  // a machine it cannot reach: refused, said in the picker, which stays
+  await radios.nth(2).click();
+  await expect(folder).toHaveValue("~/demo"); // its folder's name under that machine's home
+  await box.getByRole("button", { name: "Move" }).click();
+  await expect(box.locator(".err")).toHaveText("Executor: machine vm is unreachable since 10:00: its link ended");
+  // another, at a folder typed there: moved, the picker gone
+  await radios.nth(1).click();
+  await folder.fill("~/work/demo");
+  await folder.press("Enter");
+  await expect(box).toBeHidden();
+  expect(moved).toEqual([
+    { group: GATHERER, channel: expect.any(String), machine: "vm", folder: "~/demo" },
+    { group: GATHERER, channel: moved[0].channel, machine: "box", folder: "~/work/demo" },
+  ]);
+});

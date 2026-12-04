@@ -9,7 +9,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { lastPart } from "@galaxia/ui/start-rules";
-import type { StartBoxSaid, StartBoxTold, StartBoxWire } from "../list/card-wire";
+import type { ExecutorBoxSaid, ExecutorBoxWire, StartBoxSaid, StartBoxTold, StartBoxWire } from "../list/card-wire";
 import { takeKeys } from "./keys";
 
 const Mark = ({ html }: { html: string }) => (
@@ -95,6 +95,87 @@ function Box({ w, told, go }: { w: StartBoxWire; told: StartBoxTold; go: (said: 
   );
 }
 
+/** (step 25.3) The picker of where an agent's executor runs: its machines, This Mac first, the one picked marked (each
+ * its state, and "now" where its executor is), then the folder there -- offered per machine, as typed kept per
+ * machine -- then Move (Enter too); none typed, it asks which. */
+function ExecutorBox({ w, told, go }: { w: ExecutorBoxWire; told: StartBoxTold; go: (said: ExecutorBoxSaid) => void }) {
+  const [machine, setMachine] = useState(w.machine);
+  const [folders, setFolders] = useState<Record<string, string>>(() =>
+    Object.fromEntries(w.machines.map((m) => [m.name, m.folder])),
+  );
+  const [asked, setAsked] = useState("");
+  const [cleared, setCleared] = useState<StartBoxTold | null>(null);
+  const err = asked || (cleared === told ? "" : told.error);
+  const setErr = (why: string) => {
+    setAsked(why);
+    setCleared(told);
+  };
+  const input = useRef<HTMLInputElement>(null);
+  const on = w.machines.find((m) => m.name === machine);
+  const folder = folders[machine] ?? "";
+  const move = () => {
+    if (!folder.trim()) {
+      setErr(`Which folder on ${on?.label || machine}?`);
+      input.current?.focus();
+      return;
+    }
+    go({ move: { machine, folder: folder.trim() } });
+  };
+  return (
+    <>
+      <div className="head">{w.title}</div>
+      <div className="folders machines" role="radiogroup" aria-label="Machine">
+        <div className="lbl">Machine</div>
+        {w.machines.map((m) => (
+          <button
+            key={m.name}
+            type="button"
+            role="radio"
+            aria-checked={m.name === machine}
+            data-machine={m.name}
+            onClick={() => {
+              setMachine(m.name);
+              setErr("");
+              input.current?.focus();
+            }}
+          >
+            <span className="nm">{m.label}</span>
+            <span className="at">{[m.now ? "now" : "", m.trouble].filter(Boolean).join(" · ")}</span>
+          </button>
+        ))}
+      </div>
+      <label>
+        {`Folder on ${on?.label || machine}`}
+        <input
+          ref={input}
+          type="text"
+          value={folder}
+          spellCheck={false}
+          aria-label="Folder"
+          placeholder="/a/full/path, or ~/a/folder"
+          onChange={(ev) => {
+            setFolders({ ...folders, [machine]: ev.target.value });
+            setErr("");
+          }}
+          onKeyDown={(ev) => {
+            if (ev.key !== "Enter") return;
+            ev.preventDefault();
+            move();
+          }}
+        />
+      </label>
+      <div className="on">
+        <button type="button" className="go move" disabled={told.busy} onClick={move}>
+          {told.busy ? "Moving…" : "Move"}
+        </button>
+      </div>
+      <div className="err" role="alert">
+        {err}
+      </div>
+    </>
+  );
+}
+
 /** The box drawn from what the panel hands it, its word since (starting, why not) drawn in it; a harness chosen handed
  * back. */
 export function startBox(popup: GalaxiaPopupSelf): void {
@@ -103,21 +184,27 @@ export function startBox(popup: GalaxiaPopupSelf): void {
   node.setAttribute("role", "dialog");
   document.body.prepend(node);
   const root = createRoot(node);
-  let wire: StartBoxWire | null = null,
+  let wire: StartBoxWire | ExecutorBoxWire | null = null,
     told: StartBoxTold = { busy: false, error: "" },
     n = 0;
-  const go = (said: StartBoxSaid) => popup.post(said);
+  const go = (said: StartBoxSaid | ExecutorBoxSaid) => popup.post(said);
   popup.onMessage((m) => {
     const first = !wire;
     if (m && typeof m === "object" && "title" in m) {
-      wire = m as StartBoxWire;
+      wire = m as StartBoxWire | ExecutorBoxWire;
       told = { busy: false, error: wire.error };
       n++;
     } else told = { ...(m as StartBoxTold) };
     if (!wire) return;
-    node.setAttribute("aria-label", wire.title);
-    node.classList.toggle("alone-box", wire.alone);
-    flushSync(() => root.render(<Box key={n} w={wire!} told={told} go={go} />));
+    const w = wire;
+    node.setAttribute("aria-label", w.title);
+    node.classList.toggle("alone-box", "alone" in w && w.alone);
+    node.classList.toggle("executor-box", "kind" in w);
+    flushSync(() =>
+      root.render(
+        "kind" in w ? <ExecutorBox key={n} w={w} told={told} go={go} /> : <Box key={n} w={w} told={told} go={go} />,
+      ),
+    );
     if (first) takeKeys(() => node.querySelector<HTMLInputElement>("input")); // the keys asked of the page, its box given them
   });
 }

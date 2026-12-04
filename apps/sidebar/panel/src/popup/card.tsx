@@ -5,11 +5,12 @@
 // the pointer on it or off it, the focus in it or out, its menu open.
 import type { GalaxiaPopupSelf } from "@galaxia/kit/galaxia";
 import { tildePath } from "@galaxia/ui/highlight";
+import { executorOf } from "@galaxia/ui/home/executors";
 import { folderById } from "@galaxia/ui/home/tree";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { takeApps } from "../frame/apps";
+import { appNamed, takeApps } from "../frame/apps";
 import { Card } from "../list/Card";
 import type { CardSaid, CardWire, Keys } from "../list/card-wire";
 import type { CardHost, CardWhat } from "../list/CardParts";
@@ -142,6 +143,8 @@ export function startCard(popup: GalaxiaPopupSelf): void {
       addClosed: () => act("addClosed"),
       startInfo: (which) => w.start[which],
       startPress: (which, g, f) => act("startPress", which, g.name, f ? f.id : null),
+      executor: (g, a) => executorOf(ctx, g.name, a, (app) => !!appNamed(app)?.executor),
+      executorPress: (g, a) => act("executorPress", g.name, a.channel),
       editIn: (e) => act("editIn", e),
       editTyped: (v) => act("editTyped", v),
       editEnd: (keep) => act("editEnd", keep),
