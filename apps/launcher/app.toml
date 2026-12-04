@@ -6,7 +6,7 @@
 # page shows it in a tab showing nothing, and tells it which tab, what is typed there and where this browser starts
 # things (layout.new_tab; layout.set_draft: the tab keeps its draft; layout.set_start: the page keeps the start pick, for
 # every start box of it). It follows the home (home.watch) for the groups, their folders and the harnesses; starts an
-# actor (agents.create), files it in the folder chosen (folders.file) and sends it what was typed (agents.send); opens
+# actor (agents.create), files it in the folder chosen (tree.move) and sends it what was typed (agents.send); opens
 # an app (apps.open) or one with an agent of its own (apps.start); and has the page show what it started in this tab
 # (layout.show), or say why not (notify.say).
 name = "launcher"
@@ -21,7 +21,7 @@ slot = "new_tab"
 
 [capabilities]
 home = true            # the home followed (home.watch), the apps found (apps.list)
-organize = true        # an actor started (agents.create), filed (folders.file); an app opened (apps.open, apps.start)
+organize = true        # an actor started (agents.create), filed (tree.move); an app opened (apps.open, apps.start)
 chat = true            # its first message (agents.send)
 layout = true          # what was started shown (layout.show); the tab it draws, its draft, the start pick (layout.new_tab,
                        # layout.set_draft, layout.set_start)

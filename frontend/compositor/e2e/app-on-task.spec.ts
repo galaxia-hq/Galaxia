@@ -30,7 +30,7 @@ test('an app that opens at the agent\'s directory: "+" opens it there, above the
       if (c.call !== "apps.open" || c.group !== "") asked.push(c);
       return PASS;
     },
-    /^tasks\.|^apps\.open$/,
+    /^tree\.|^apps\.open$/,
   );
   await open(page);
   const row = taskRow(page);

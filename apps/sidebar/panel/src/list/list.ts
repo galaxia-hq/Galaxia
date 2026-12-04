@@ -98,12 +98,19 @@ async function keepChoice(name: string, choice: string) {
   if (snap()) return; // a snapshot has no server: this page only
   const asked = homesTaken; // its answer kept unless a home came meanwhile (seen.ts's takeHome)
   try {
-    const got = as<PageHome["hiding"]>(await sys().groups.hide(name, choice));
-    if (!homeSince(asked)) S().home!.hiding = got;
+    const got = as<{ hiding: PageHome["hiding"] }>(await sys().tree.hide(hideNode(name), choice));
+    if (!homeSince(asked)) S().home!.hiding = got.hiding;
   } catch (err) {
     undone(asked, { hiding: before });
     L.data.setLive(`Not saved: ${(err as Error).message}`);
   }
+}
+// The node a hidden mark is kept on, by the key the list keeps it under (home.hiding's): a group's name, or the node a
+// coordinator agent is over ("folder:<n>", "groups:<n>" -- a folder of groups --, "all")
+export function hideNode(key: string): string {
+  if (key === "all" || /^(folder|task):\d+$/.test(key)) return key;
+  const m = /^groups:(\d+)$/.exec(key);
+  return m ? `folder:${m[1]}` : `group:${key}`;
 }
 // A change the page made at once, as the reader asked, taken back when the server refused it -- unless a home came
 // since, which has what the server keeps (the stream sends a home only when it changed: without this, the page would
@@ -119,8 +126,8 @@ export const titleOf = (g: Gatherer): string => LG.titleOf(CTX, g);
 export async function keepTitle(gname: string, text: string): Promise<void> {
   const asked = homesTaken;
   try {
-    const got = as<PageHome["titles"]>(await sys().groups.title(gname, text));
-    if (!homeSince(asked)) S().home!.titles = got;
+    const got = as<{ titles: PageHome["titles"] }>(await sys().tree.rename(`group:${gname}`, text));
+    if (!homeSince(asked)) S().home!.titles = got.titles;
   } catch (err) {
     L.data.setLive(`Not named: ${(err as Error).message}`);
   }

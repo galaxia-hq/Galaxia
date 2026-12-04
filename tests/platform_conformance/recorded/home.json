@@ -1833,7 +1833,7 @@
  ],
  "home_watch_patches_make_the_home": [
   [
-   "folders.create",
+   "tree.make",
    {
     "base is the v before": true,
     "v later": true,
@@ -1904,7 +1904,7 @@
    }
   ],
   [
-   "tasks.add",
+   "tree.task",
    {
     "base is the v before": true,
     "v later": true,
@@ -1940,7 +1940,7 @@
    }
   ],
   [
-   "groups.hide",
+   "tree.hide",
    {
     "base is the v before": true,
     "v later": true,
@@ -1958,7 +1958,7 @@
    }
   ],
   [
-   "home.seen then groups.title",
+   "home.seen then tree.rename",
    {
     "base is the v before": true,
     "v later": true,
@@ -3496,38 +3496,96 @@
  ],
  "groups_and_an_instance_named_as_numbers": [
   [
-   "groups.create",
+   "tree.make",
    {
     "value": {
-     "made": {
-      "group": "10",
-      "title": "10"
-     },
+     "made": "group:10",
      "titles": {
       "g": "Desk"
      },
      "gatherer_folders": {
       "folders": [],
       "filed": {}
-     }
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "places": {},
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1
+       }
+      }
+     },
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.create",
+   "tree.make",
    {
     "value": {
-     "made": {
-      "group": "9",
-      "title": "9"
-     },
+     "made": "group:9",
      "titles": {
       "g": "Desk"
      },
      "gatherer_folders": {
       "folders": [],
       "filed": {}
-     }
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "places": {},
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1
+       }
+      }
+     },
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
@@ -3742,7 +3800,7 @@
    }
   ],
   [
-   "folders.create",
+   "tree.make",
    {
     "value": {
      "folders": {
@@ -3764,12 +3822,38 @@
        "filed": {}
       }
      },
-     "made": 2
+     "made": "folder:2",
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1
+       }
+      }
+     },
+     "titles": {
+      "g": "Desk"
+     },
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
   [
-   "tasks.add",
+   "tree.task",
    {
     "value": {
      "tasks": {
@@ -3794,15 +3878,95 @@
      },
      "now": "<time>",
      "task": 2,
-     "attached": {}
+     "attached": {},
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "titles": {
+      "g": "Desk"
+     },
+     "hiding": {
+      "g": "hidden"
+     }
     }
    }
   ],
   [
-   "groups.title",
+   "tree.rename",
    {
     "value": {
-     "g": "Title g"
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "g": "Title g"
+     },
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
@@ -3827,14 +3991,14 @@
     "type": "application/json",
     "body": {
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
   ],
   [
-   "folders.create",
+   "tree.make",
    {
     "value": {
      "folders": {
@@ -3867,12 +4031,44 @@
        "filed": {}
       }
      },
-     "made": 3
+     "made": "folder:3",
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "g": "Title g"
+     },
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
   [
-   "tasks.add",
+   "tree.task",
    {
     "value": {
      "tasks": {
@@ -3909,16 +4105,130 @@
      },
      "now": "<time>",
      "task": 3,
-     "attached": {}
+     "attached": {},
+     "folders": {
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "titles": {
+      "g": "Title g"
+     },
+     "hiding": {
+      "g": "hidden"
+     }
     }
    }
   ],
   [
-   "groups.title",
+   "tree.rename",
    {
     "value": {
-     "10": "Title 10",
-     "g": "Title g"
+     "folders": {
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "10": "Title 10",
+      "g": "Title g"
+     },
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
@@ -3949,14 +4259,14 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
   ],
   [
-   "folders.create",
+   "tree.make",
    {
     "value": {
      "folders": {
@@ -4000,12 +4310,57 @@
        "filed": {}
       }
      },
-     "made": 4
+     "made": "folder:4",
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "10": "Title 10",
+      "g": "Title g"
+     },
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
   [
-   "tasks.add",
+   "tree.task",
    {
     "value": {
      "tasks": {
@@ -4054,17 +4409,166 @@
      },
      "now": "<time>",
      "task": 4,
-     "attached": {}
+     "attached": {},
+     "folders": {
+      "9": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "In 9",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "titles": {
+      "10": "Title 10",
+      "g": "Title g"
+     },
+     "hiding": {
+      "g": "hidden"
+     }
     }
    }
   ],
   [
-   "groups.title",
+   "tree.rename",
    {
     "value": {
-     "9": "Title 9",
-     "10": "Title 10",
-     "g": "Title g"
+     "folders": {
+      "9": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "In 9",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {
+      "9": {
+       "tasks": [
+        {
+         "id": 4,
+         "name": "Task 9"
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 4,
+        "<uuid:6>": 4
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "9": "Title 9",
+      "10": "Title 10",
+      "g": "Title g"
+     },
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
@@ -4101,8 +4605,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }
@@ -4134,20 +4638,216 @@
    }
   ],
   [
-   "groups.hide",
+   "tree.hide",
    {
     "value": {
-     "9": "hidden",
-     "g": "hidden"
+     "folders": {
+      "9": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "In 9",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {
+      "9": {
+       "tasks": [
+        {
+         "id": 4,
+         "name": "Task 9"
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 4,
+        "<uuid:6>": 4
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "9": "Title 9",
+      "10": "Title 10",
+      "g": "Title g"
+     },
+     "hiding": {
+      "9": "hidden",
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.hide",
+   "tree.hide",
    {
     "value": {
-     "9": "hidden",
-     "g": "shown"
+     "folders": {
+      "9": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "In 9",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {
+      "9": {
+       "tasks": [
+        {
+         "id": 4,
+         "name": "Task 9"
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 4,
+        "<uuid:6>": 4
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "9": "Title 9",
+      "10": "Title 10",
+      "g": "Title g"
+     },
+     "hiding": {
+      "9": "hidden",
+      "g": "shown"
+     },
+     "now": "<time>"
     }
    }
   ],
@@ -4195,7 +4895,7 @@
    }
   ],
   [
-   "groups.place",
+   "tree.move",
    {
     "value": {
      "placed": {
@@ -4221,12 +4921,107 @@
        "10": 5,
        "g": 5
       }
-     }
+     },
+     "folders": {
+      "9": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "In 9",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "tasks": {
+      "9": {
+       "tasks": [
+        {
+         "id": 4,
+         "name": "Task 9"
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 4,
+        "<uuid:6>": 4
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "9": "Title 9",
+      "10": "Title 10",
+      "g": "Title g"
+     },
+     "hiding": {
+      "9": "hidden",
+      "g": "shown"
+     },
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.place",
+   "tree.move",
    {
     "value": {
      "placed": {
@@ -4255,7 +5050,102 @@
       "filed": {
        "g": 5
       }
-     }
+     },
+     "folders": {
+      "9": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "In 9",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "10": {
+       "folders": [
+        {
+         "id": 3,
+         "parent": null,
+         "name": "In 10",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      },
+      "g": {
+       "folders": [
+        {
+         "id": 1,
+         "parent": null,
+         "name": "Bench",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "In g",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "tasks": {
+      "9": {
+       "tasks": [
+        {
+         "id": 4,
+         "name": "Task 9"
+        }
+       ],
+       "tasked": {
+        "<uuid:5>": 4,
+        "<uuid:6>": 4
+       }
+      },
+      "10": {
+       "tasks": [
+        {
+         "id": 3,
+         "name": "Task 10"
+        }
+       ],
+       "tasked": {
+        "<uuid:3>": 3,
+        "<uuid:4>": 3
+       }
+      },
+      "g": {
+       "tasks": [
+        {
+         "id": 1,
+         "name": "Pair"
+        },
+        {
+         "id": 2,
+         "name": "Task g"
+        }
+       ],
+       "tasked": {
+        "c1": 1,
+        "c2": 1,
+        "<uuid:1>": 2,
+        "<uuid:2>": 2
+       }
+      }
+     },
+     "titles": {
+      "9": "Title 9",
+      "10": "Title 10",
+      "g": "Title g"
+     },
+     "hiding": {
+      "9": "hidden",
+      "g": "shown"
+     },
+     "now": "<time>"
     }
    }
   ],
@@ -4427,8 +5317,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -4631,8 +5521,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -4835,8 +5725,8 @@
       "<uuid:3>": 100
      },
      "g": {
-      "<uuid:1>": 100,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      },
      "(keys in order)": [
       "9",
@@ -4886,9 +5776,9 @@
       "<uuid:4>": 200
      },
      "g": {
-      "<uuid:1>": 100,
       "<uuid:2>": 200,
-      "c1": "<time>"
+      "c1": "<time>",
+      "<uuid:1>": 100
      }
     }
    }

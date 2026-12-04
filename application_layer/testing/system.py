@@ -6,7 +6,7 @@ terminal, transcript, history, ...), the home arranged (groups.*, agents.rename,
 
     with System(port) as s:                    # the page's connection to the platform at `port` (any server's)
         s.call("agents.send", {...})           # {"value": ...}, {"stream": id}, or {"error": kind, "message": why}
-        s.ask("groups.title", {...})           # (status, answer): 200 and its value, or the error's status (STATUS)
+        s.ask("tree.rename", {...})            # (status, answer): 200 and its value, or the error's status (STATUS)
                                                # and {"error": why, "kind": kind} -- as a route's answer was
         s.value("agents.state", {...})         # its value; AssertionError: refused
         s.item(stream)                         # a stream's next item (Panel's)

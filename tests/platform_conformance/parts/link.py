@@ -19,7 +19,7 @@ def scenario_a_new_actor_is_placed_and_listed(s):
 def scenario_what_the_platform_keeps_the_agent_layer_asks_back(s):
     """A title and a saved actor, then `galaxia actors folders` of an actor started here, as an actor asks it."""
     _, made = s.http("POST", "/api/sessions", {"gatherer": "g", "cwd": s.work, "harness": "codex"})
-    s.page("groups.title", {"group": "g", "title": "Lab"})
+    s.page("tree.rename", {"node": "group:g", "name": "Lab"})
     s.http("POST", "/api/saved", {"gatherer": "g", "channel": "c2", "saved": True})
     s.http("POST", "/api/actors/folders", {"actor": (made or {}).get("session_id")}, label="galaxia actors folders")
 

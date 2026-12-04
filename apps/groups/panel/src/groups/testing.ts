@@ -20,7 +20,7 @@ export function homeOf(home: Partial<Home> & { gatherers: Gatherer[] }): Home {
 
 export interface Played {
   host: GroupsHost;
-  /** each call made, in order: its name ("groups.own") and its arguments, as made */
+  /** each call made, in order: its name ("tree.make_group") and its arguments, as made */
   made: { call: string; args: unknown[] }[];
   follows: Follow[];
   said: string[];
@@ -47,35 +47,22 @@ export function playHost(
   } as unknown as Played;
   let now = home;
   const told = new Set<() => void>();
-  const part = (name: "groups" | "folders", calls: string[]) =>
-    Object.fromEntries(
-      calls.map((c) => {
-        const full = `${name}.${c.replace(/[A-Z]/g, (x) => "_" + x.toLowerCase())}`;
-        return [
-          c,
-          vi.fn(async (...args: unknown[]) => {
-            played.made.push({ call: full, args });
-            const a = answers[full];
-            return typeof a === "function" ? (a as (...x: unknown[]) => unknown)(...args) : (a ?? {});
-          }),
-        ];
-      }),
-    );
   const calls = {
-    groups: part("groups", [
-      "create",
-      "title",
-      "hide",
-      "movePlan",
-      "move",
-      "mergePlan",
-      "merge",
-      "own",
-      "split",
-      "alone",
-      "place",
-    ]),
-    folders: part("folders", ["create", "rename", "move", "delete", "file", "close", "reopen"]),
+    tree: Object.fromEntries(
+      ["make", "rename", "move", "task", "merge", "makeGroup", "alone", "remove", "close", "reopen", "hide"].map(
+        (c) => {
+          const full = `tree.${c.replace(/[A-Z]/g, (x) => "_" + x.toLowerCase())}`;
+          return [
+            c,
+            vi.fn(async (...args: unknown[]) => {
+              played.made.push({ call: full, args });
+              const a = answers[full];
+              return typeof a === "function" ? (a as (...x: unknown[]) => unknown)(...args) : (a ?? {});
+            }),
+          ];
+        },
+      ),
+    ),
   } as unknown as GroupsCalls;
   const kept = new Map<string, unknown>();
   played.host = {

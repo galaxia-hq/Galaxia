@@ -91,7 +91,7 @@ test("a folder's + in the Sidebar: a harness chosen from its menu starts an acto
         asked.push(a);
         return { session_id: CLAUDE_CHANNEL, gatherer: GATHERER };
       },
-      "folders.file": (a) => {
+      "tree.move": (a) => {
         filed.push(a);
         return PASS;
       },
@@ -118,7 +118,7 @@ test("a folder's + in the Sidebar: a harness chosen from its menu starts an acto
     await menuItem(page, "Claude Code").click();
     await expect.poll(() => asked).toEqual([{ group: GATHERER, cwd: "/work/demo", harness: "claude" }]);
     await expect.poll(async () => (await treeOf(page)).filed[CLAUDE_CHANNEL]).toBe(ideas); // filed there once started
-    expect(filed).toEqual([{ items: [CLAUDE_CHANNEL], folder: ideas, group: GATHERER }]);
+    expect(filed).toEqual([{ to: `folder:${ideas}`, items: [CLAUDE_CHANNEL], group: GATHERER }]);
     // where it started kept as the page's start pick; shown as a click on its row shows it, its box given the keys
     await expect
       .poll(() => held.made("layout.set_start"))
@@ -360,8 +360,8 @@ test("an actor's + in the Sidebar starts a new agent in its directory, put in a 
         asked.push({ call: "agents.create", args });
         return { session_id: "new-1", gatherer: GATHERER, harness: "codex", cwd: "/work/demo" };
       },
-      "tasks.add": (args) => {
-        asked.push({ call: "tasks.add", args });
+      "tree.task": (args) => {
+        asked.push({ call: "tree.task", args });
         return { task: 3, tasks: { [GATHERER]: { tasks: [{ id: 3, name: "" }], tasked: {} } }, attached: {} };
       },
     },
@@ -372,9 +372,9 @@ test("an actor's + in the Sidebar starts a new agent in its directory, put in a 
   await row.hover();
   await row.locator(".task-add").click();
   await menuItem(page, "Codex").click();
-  await expect.poll(() => asked.map((x) => x.call)).toEqual(["agents.create", "tasks.add"]);
+  await expect.poll(() => asked.map((x) => x.call)).toEqual(["agents.create", "tree.task"]);
   expect(asked[0].args).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
-  expect(asked[1].args).toEqual({ group: GATHERER, to: CLAUDE_CHANNEL, items: ["new-1"] });
+  expect(asked[1].args).toEqual({ group: GATHERER, items: [CLAUDE_CHANNEL, "new-1"] });
   await expect
     .poll(async () => (await held.made("layout.show")).at(-1))
     .toMatchObject({ group: GATHERER, item: "new-1", view: "files", focus: true });

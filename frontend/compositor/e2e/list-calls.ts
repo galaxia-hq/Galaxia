@@ -1,6 +1,6 @@
-// The list's calls of the platform -- the system tier's (the Sidebar's list/calls.ts: groups.*, folders.*, tasks.*,
-// agents.save, rename, close and discard, apps.rename, sleep and close, home.seen), on the Sidebar's own connection (its
-// frame's /_galaxia/ws: panel-as.ts), and the page's own (/_galaxia/ws: what the page itself makes of them, home.seen) --
+// The list's calls of the platform -- the system tier's (the Sidebar's list/calls.ts: tree.*, agents.save, rename,
+// close and discard, apps.rename, sleep and close, home.seen), on the Sidebar's own connection (its frame's
+// /_galaxia/ws: panel-as.ts), and the page's own (/_galaxia/ws: what the page itself makes of them, home.seen) --
 // taken by the test (`listCalls`): each kept as it was made, in order -- {call, ...its arguments} -- and answered with
 // what `answer` makes of it: a value (undefined: {}), PASS (passed on to the platform, its answer the page's), or
 // thrown (refused: a Refused's kind, else "refused").
@@ -21,8 +21,7 @@ export class Refused extends Error {
   }
 }
 /** The calls the list makes of the platform. */
-export const LIST_CALLS =
-  /^(groups|folders|tasks)\.|^agents\.(save|rename|close|discard)$|^apps\.(rename|sleep|close)$|^home\.seen$/;
+export const LIST_CALLS = /^tree\.|^agents\.(save|rename|close|discard)$|^apps\.(rename|sleep|close)$|^home\.seen$/;
 
 /** The list's calls named by `which` (a pattern of their names: the list's own, LIST_CALLS, by default) taken here --
  * each kept, in order, and answered with what `answer` makes of it (module doc) -- the rest passed on. */

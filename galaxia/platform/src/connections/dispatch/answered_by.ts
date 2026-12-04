@@ -22,7 +22,6 @@ const CALLS: Readonly<Record<string, string>> = {
   "apps.watch": "apps",
   "apps.handle": "apps",
   "apps.choose": "apps", // (an app's choices and settings: app_settings.json, apps/' -- as POST /api/apps/settings)
-  "groups.hide": "relationships",
 };
 
 /** a call's prefix -> the part that answers its calls (CALLS: those that are another's) */
@@ -45,9 +44,7 @@ const PREFIXES: Readonly<Record<string, string>> = {
   docs: "live_docs",
   edits: "live_docs", // (1.6: the edit guard asked before an app changes a file for an agent)
   machines: "machines", // (1.6: the machines the home reaches, machines/)
-  groups: "relationships",
-  folders: "relationships",
-  tasks: "relationships",
+  tree: "relationships", // (the list's tree: tree.*, relationships/tree/calls.ts)
   apps: "installer",
   requests: "apps",
 };

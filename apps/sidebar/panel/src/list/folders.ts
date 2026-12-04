@@ -63,28 +63,43 @@ export interface FolderAnswer {
   left?: { why: string }[];
 }
 // A folder change as the server makes it (`body`: what folderPost's callers say, as the routes had it -- {do, ...}): the
-// system tier's folders.* -- a group's folders (`gname`), or the folders of groups (null).
-function folderCall(gname: string | null, body: Record<string, unknown>) {
-  const F = sys().folders,
-    group = gname === null ? undefined : gname;
+// system tier's tree.* -- a group's folders (`gname`), or the folders of groups (null) -- each naming the tree's nodes
+// ("folder:<n>", "group:<name>"; "all", the list's top). Its `made` the folder's number, as the list keeps folders.
+async function folderCall(gname: string | null, body: Record<string, unknown>): Promise<unknown> {
+  const T = sys().tree;
   const num = (v: unknown) => (v === null || v === undefined || v === "" ? undefined : Number(v));
+  const at = (n: number | undefined) => (n !== undefined ? `folder:${n}` : gname === null ? "all" : `group:${gname}`);
+  const id = `folder:${Number(body.id)}`;
   switch (body.do) {
-    case "new":
-      return F.create(String(body.name ?? ""), given({ group, parent: num(body.parent) }));
+    case "new": {
+      const got = as<Record<string, unknown>>(
+        await T.make(String(body.name ?? ""), given({ parent: at(num(body.parent)) })),
+      );
+      return { ...got, made: typeof got.made === "string" ? Number(got.made.split(":")[1]) : got.made };
+    }
     case "rename":
-      return F.rename(Number(body.id), String(body.to ?? ""), given({ group }));
+      return T.rename(id, String(body.to ?? ""));
     case "move":
-      return F.move(Number(body.id), given({ parent: num(body.parent), group }));
+      return T.move(at(num(body.parent)), { nodes: [id] });
     case "delete":
-      return F.delete(Number(body.id), given({ group }));
-    case "file":
-      return F.file((body.channels ?? body.gatherers ?? []) as unknown[], given({ folder: num(body.folder), group }));
+      return T.remove(id);
+    case "file": {
+      const to = at(num(body.folder));
+      const named = ((body.channels ?? body.gatherers ?? []) as unknown[]).map(String);
+      // groups (a group placed in a group's folder, or the folders of groups' gatherers) are nodes, moved one by one
+      const groups = gname === null ? named.map((n) => `group:${n}`) : named.filter((c) => c.startsWith("group:"));
+      const items = gname === null ? [] : named.filter((c) => !c.startsWith("group:"));
+      let got: unknown = null;
+      if (items.length) got = await T.move(to, { items, group: gname! });
+      for (const node of groups) got = await T.move(to, { nodes: [node] });
+      return got;
+    }
     case "close":
-      return F.close(gname!, Number(body.id));
+      return T.close(id);
     case "reopen":
-      return F.reopen(gname!, Number(body.id));
+      return T.reopen(id);
   }
-  return Promise.reject(new Error(`no folder change ${String(body.do)}`));
+  throw new Error(`no folder change ${String(body.do)}`);
 }
 // The page's own copy changed as the server will change it (`change(the gatherer's tree)`), so the list shows it at
 // once; the server's answer, or the next home, has the last word (whichever is newer: seen.ts's takeHome). -> the answer,

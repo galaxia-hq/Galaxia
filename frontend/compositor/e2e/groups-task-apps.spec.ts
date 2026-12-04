@@ -91,7 +91,7 @@ test("in the home's one database, a task moved with its app is never listed in b
       state.moved = true;
       return { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB }, folders: {}, tasks: {} };
     },
-    /^groups\./,
+    /^tree\./,
   );
   await open(page);
   const demoTask = inGroup(page, GATHERER).locator(".agent.task", { hasText: CLAUDE });
@@ -108,7 +108,7 @@ test("in the home's one database, a task moved with its app is never listed in b
   );
   await drag(page, demoTask, side(page).locator("#agents .gatherer-row", { hasText: LAB })); // in the list: at once
   await labRead; // lab's apps read since the move, demo's not yet: the list drawn for it
-  expect(asked[0]).toMatchObject({ call: "groups.move", group: GATHERER, to: LAB });
+  expect(asked[0]).toMatchObject({ call: "tree.move", group: GATHERER, to: `group:${LAB}` });
   await page.waitForTimeout(200);
   expect(await rows.count()).toBe(1); // not its task in lab and its app alone in demo
 

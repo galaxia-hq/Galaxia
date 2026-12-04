@@ -191,12 +191,12 @@ describe("a connection speaking the protocol", () => {
     });
     c.receive({
       id: 11,
-      call: "groups.title",
-      args: { group: "g", title: "Lab" },
+      call: "tree.rename",
+      args: { node: "group:g", name: "Lab" },
     });
     const later = await t.next((m) => m.reply === 11);
     assert.equal(later.error, "not_found");
-    assert.match(String(later.message), /groups.title: relationships answers none here/);
+    assert.match(String(later.message), /tree.rename: relationships answers none here/);
     const asked = c.ask("intent", { kind: "open" });
     const sent = await t.next((m) => m.call === "intent");
     assert.equal(sent.id, 2); // (the platform's own ids: even)

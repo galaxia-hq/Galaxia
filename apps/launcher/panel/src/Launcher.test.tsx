@@ -121,7 +121,7 @@ beforeEach(() => {
         queued: false,
         terminal: false,
       }),
-      "folders.file": { folders: {} },
+      "tree.move": { folders: {} },
       "layout.set_start": (a: Record<string, unknown>) => void (pick = { ...pick, ...a }),
       "apps.open": { id: "i9", app: "notepad", gatherer: "demo" },
       "apps.start": {
@@ -180,13 +180,13 @@ describe("a new tab's page", () => {
       "layout.set_draft",
       "agents.create",
       "layout.set_start",
-      "folders.file",
+      "tree.move",
       "layout.set_draft",
       "layout.show",
       "agents.send",
     ]);
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo", harness: "codex" }]);
-    expect(fake.made("folders.file")).toEqual([{ items: [NEW], folder: 7, group: "demo" }]);
+    expect(fake.made("tree.move")).toEqual([{ to: "folder:7", items: [NEW], group: "demo" }]);
     expect(fake.made("layout.set_draft").pop()).toEqual({ text: "" }); // the tab's draft gone once it started
     expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files" }]);
     expect(fake.made("agents.send")).toEqual([{ channel: NEW, text: "Look at the parser", group: "demo" }]);
@@ -293,7 +293,7 @@ describe("a new tab's page", () => {
     await enter();
     // (run under the selected actor's group, in the directory of the latest active actor of any)
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/side", harness: "claude", alone: true }]);
-    expect(fake.made("folders.file")).toEqual([]);
+    expect(fake.made("tree.move")).toEqual([]);
     expect(fake.made("layout.show")).toEqual([{ group: `self:${NEW}`, item: NEW, view: "files" }]);
   });
 
@@ -304,7 +304,7 @@ describe("a new tab's page", () => {
     act(() => useLauncher.setState({ place: { g: "demo", folder: 7 } }));
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Notepad" })));
     expect(fake.made("apps.open")).toEqual([{ app: "notepad", group: "demo", folder: "~/demo" }]);
-    expect(fake.made("folders.file")).toEqual([{ items: ["app:i9"], folder: 7, group: "demo" }]);
+    expect(fake.made("tree.move")).toEqual([{ to: "folder:7", items: ["app:i9"], group: "demo" }]);
     expect(fake.made("layout.show")).toEqual([{ group: "demo", item: "app:i9" }]);
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "DocWriter" })));
     expect(fake.made("apps.start")).toEqual([{ app: "docwriter", group: "demo", cwd: "~/demo", harness: "claude" }]);

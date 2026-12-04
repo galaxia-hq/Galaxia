@@ -90,13 +90,15 @@ test("an action's answer, come late, does not undo a change the stream brought m
     page,
     async (c) => {
       const answer = await (
-        await page.request.post("/api/folders", { data: { gatherer: c.group, do: "delete", id: c.id } })
+        await page.request.post("/api/folders", {
+          data: { gatherer: GATHERER, do: "delete", id: Number(String(c.node).split(":")[1]) },
+        })
       ).json();
       await held;
       setTimeout(answered, 0);
       return answer;
     },
-    /^folders\.delete$/,
+    /^tree\.remove$/,
   );
   await open(page);
   const folder = (name: string) => side(page).locator("#agents .folder-line", { hasText: name });

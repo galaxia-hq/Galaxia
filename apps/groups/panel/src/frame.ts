@@ -78,7 +78,7 @@ export function frameHost(g: PanelGalaxia): GroupsHost {
     kept = null; // (storage off: kept for this page only)
   }
   return {
-    calls: { groups: g.system.groups, folders: g.system.folders },
+    calls: { tree: g.system.tree },
     home: () => home.home,
     onHome: (fn) => {
       told.add(fn);

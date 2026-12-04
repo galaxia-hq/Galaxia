@@ -5,7 +5,8 @@ its own system capability, a first party app's alone, the page's own (`layout`, 
 the panel's to make; checked by the one check; answered by FakeGalaxia (the Python one: the kit's and @galaxia/app's
 have their own tests). Through a real platform on a test home, as a first party panel makes them: the home read and
 followed (its open instances among it, by topic), the apps listed, what was seen; the home arranged
-(actors started and saved, groups, folders, tasks, apps opened, named, closed) as the page's routes arrange it; an
+(actors started and saved; the list's tree -- folders, groups, tasks -- by node, tree.*; apps opened, named,
+closed); an
 instance's word followed and a handler handed to its panel; a notification dismissed. The page's own calls (`where`
 "panel") are the compositor's: frontend/compositor's tests."""
 import json
@@ -187,11 +188,12 @@ class FakeTest(unittest.TestCase):
         self.assertEqual(listed["attached"], {self.inst.id: []})
         self.assertIsNone(self.shell.apps.close("g", "other"))
         self.assertEqual(self.fake.closed, ["other"])
-        self.fake.answers["tasks.add"] = lambda args: {"tasks": {}, "now": 1, "task": 2, "attached": {}}
-        self.assertEqual(self.shell.tasks.add("g", "c1", ["c2"])["task"], 2)
-        self.assertEqual(self.shell.groups.move_plan("g", "h", channels=["c1"]), {})
+        self.fake.answers["tree.task"] = lambda args: {"tasks": {}, "now": 1, "task": 2, "attached": {}}
+        self.assertEqual(self.shell.tree.task("g", ["c1", "c2"])["task"], 2)
+        self.assertEqual(self.shell.tree.move("group:h", items=["c1"], group="g", plan=True), {})
         self.assertIsNone(self.shell.apps.discard("s1"))
-        self.assertIn(("groups.move_plan", {"group": "g", "to": "h", "channels": ["c1"], "instance": self.inst.id}),
+        self.assertIn(("tree.move", {"to": "group:h", "items": ["c1"], "group": "g", "plan": True,
+                                     "instance": self.inst.id}),
                       self.fake.calls)
 
     def test_refused_without_its_capability(self):
@@ -277,7 +279,7 @@ class PlatformTest(HomeBase):
         self.value("apps.rename", {"group": "g", "id": self.inst.id, "name": "Mine"})
         got = self.changed(sid, "instance", lambda c: c.get("set", {}).get("name") == "Mine")
         self.assertTrue(all(c["kind"] in ("home", "instance") for c in got), got)   # what is followed alone
-        self.value("groups.title", {"group": "g", "title": "Gee"})
+        self.value("tree.rename", {"node": "group:g", "name": "Gee"})
         got = self.changed(sid, "home", lambda c: "titles" in c.get("set", {}))
         own = next(c for c in got if c["kind"] == "home")["set"]
         self.assertEqual((own["titles"], set(own) <= {"titles", "now"}), ({"g": "Gee"}, True))
@@ -301,32 +303,33 @@ class PlatformTest(HomeBase):
 
     # -- the home arranged
 
-    def test_groups_folders_and_tasks_as_the_page_s_routes_arrange_them(self):
-        made = self.value("folders.create", {"name": "Work", "group": "g"})
+    def test_the_list_s_tree_arranged_by_node(self):
+        made = self.value("tree.make", {"name": "Work", "parent": "group:g"})
         self.assertIn("g", made["folders"])
-        fid = made["made"]
-        self.value("folders.rename", {"id": fid, "to": "Play", "group": "g"})
-        self.value("folders.file", {"items": ["c1"], "folder": fid, "group": "g"})
+        node = made["made"]
+        fid = int(node.split(":")[1])
+        self.value("tree.rename", {"node": node, "name": "Play"})
+        self.value("tree.move", {"to": node, "items": ["c1"], "group": "g"})
         folders = self.d.get("/api/home")["folders"]["g"]
         self.assertEqual([f["name"] for f in folders["folders"]], ["Play"])
         self.assertEqual(folders["filed"], {"c1": fid})
-        self.value("folders.delete", {"id": fid, "group": "g"})
+        self.value("tree.remove", {"node": node})
         self.assertEqual(self.d.get("/api/home")["folders"].get("g", {}).get("folders", []), [])
-        top = self.value("folders.create", {"name": "Groups"})                     # a folder of groups
+        top = self.value("tree.make", {"name": "Groups"})                          # a folder of groups
         self.assertEqual([f["name"] for f in top["gatherer_folders"]["folders"]], ["Groups"])
-        self.assertEqual(self.error("folders.close", {"id": top["made"], "group": ""})["error"], "invalid")
-        self.assertEqual(self.value("groups.hide", {"group": "g", "choice": "hidden"}), {"g": "hidden"})
+        self.assertEqual(self.error("tree.close", {"node": top["made"]})["error"], "invalid")
+        self.assertEqual(self.value("tree.hide", {"node": "group:g", "choice": "hidden"})["hiding"], {"g": "hidden"})
         self.assertEqual(self.value("agents.save", {"group": "g", "channel": "c2", "saved": True}).keys(), {"g"})
-        got = self.value("tasks.add", {"group": "g", "to": "c1", "items": ["c2"], "name": "Pair"})
+        got = self.value("tree.task", {"group": "g", "items": ["c1", "c2"], "name": "Pair"})
         self.assertEqual(got["tasks"]["g"]["tasked"], {"c1": got["task"], "c2": got["task"]})
-        self.value("tasks.rename", {"group": "g", "id": got["task"], "to": "Two"})
+        self.value("tree.rename", {"node": f"task:{got['task']}", "name": "Two"})
         self.assertEqual(self.d.get("/api/home")["tasks"]["g"]["tasks"][0]["name"], "Two")
-        left = self.value("tasks.out", {"group": "g", "items": ["c2"]})["tasks"]       # (a task of one is none)
+        left = self.value("tree.move", {"to": "group:g", "items": ["c2"], "group": "g"})["tasks"]  # out: one is none
         self.assertEqual(left.get("g", {}).get("tasked", {}), {})
-        self.assertEqual(self.error("tasks.add", {"group": "g", "to": "c1", "items": ["app:" + self.inst.id],
+        self.assertEqual(self.error("tree.task", {"group": "g", "items": ["c1", "app:" + self.inst.id],
                                                   "name": 3})["error"], "invalid")      # (a name is text)
-        group = self.value("groups.create", {"name": "Second"})
-        self.assertIn(group["made"]["group"], [g["name"] for g in self.d.get("/api/home")["gatherers"]] +
+        group = self.value("tree.make", {"name": "Second", "kind": "group"})
+        self.assertIn(group["made"].split(":", 1)[1], [g["name"] for g in self.d.get("/api/home")["gatherers"]] +
                       list(self.d.get("/api/home")["titles"]))
 
     def test_an_actor_started_with_no_message(self):
@@ -372,7 +375,7 @@ class PlatformTest(HomeBase):
         self.addCleanup(pane.close)
         self.assertNotIn("home.read", pane.hello["hello"]["calls"])
         self.assertEqual(self.error("home.read", {}, p=pane)["error"], "refused")
-        self.assertEqual(self.error("groups.title", {"group": "g", "title": "x"}, p=pane)["error"], "refused")
+        self.assertEqual(self.error("tree.rename", {"node": "group:g", "name": "x"}, p=pane)["error"], "refused")
 
 
 if __name__ == "__main__":

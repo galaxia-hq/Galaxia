@@ -18,7 +18,7 @@ export interface Follow {
 }
 
 /** Galaxia's calls Groups makes: groups.* and folders.* (capability `organize`). */
-export type GroupsCalls = Pick<GalaxiaFirstParty["system"], "groups" | "folders">;
+export type GroupsCalls = Pick<GalaxiaFirstParty["system"], "tree">;
 
 export interface GroupsHost {
   /** the server's calls (the panel's galaxia.system) */

@@ -149,27 +149,60 @@
  ],
  "hidden": [
   [
-   "groups.hide",
+   "tree.hide",
    {
     "value": {
-     "g": "hidden"
+     "folders": {},
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {},
+     "hiding": {
+      "g": "hidden"
+     },
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.hide",
+   "tree.hide",
    {
     "value": {
-     "g": "hidden",
-     "quiet": "shown"
+     "folders": {},
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {},
+     "hiding": {
+      "g": "hidden",
+      "quiet": "shown"
+     },
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.hide",
+   "tree.hide",
    {
     "value": {
-     "quiet": "shown"
+     "folders": {},
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {},
+     "hiding": {
+      "quiet": "shown"
+     },
+     "now": "<time>"
     }
    }
   ],
@@ -181,10 +214,10 @@
    }
   ],
   [
-   "no group",
+   "no node",
    {
     "error": "invalid",
-    "message": "which gatherer?"
+    "message": "which node? `node`"
    }
   ],
   [

@@ -12,7 +12,7 @@
 import { appItem } from "@galaxia/ui/home/keys";
 import * as prefs from "../page/prefs";
 import { readApps } from "./apps";
-import { as, given, sys } from "./calls";
+import { as, sys } from "./calls";
 import { withOwn } from "./drag-rules";
 import { RULES } from "./drag";
 import { folderById, showFolder } from "./folders";
@@ -45,8 +45,12 @@ export async function askMove(d: Drag, g: Gatherer, id: number | null): Promise<
   const which = d.folder !== null ? { folder: d.folder } : { channels: withOwn(RULES, from, d.cs || []) };
   await mvNow(
     async () => {
-      const m =
-        as<{ moved?: Movement }>(await sys().groups.move(d.g, g.name, given({ ...which, into: id }))).moved || {};
+      const to = id !== null ? `folder:${id}` : `group:${g.name}`;
+      const asked =
+        "folder" in which
+          ? sys().tree.move(to, { nodes: [`folder:${which.folder}`] })
+          : sys().tree.move(to, { items: which.channels, group: d.g });
+      const m = as<{ moved?: Movement }>(await asked).moved || {};
       return {
         to: g.name,
         actors: m.actors || [],
@@ -68,7 +72,7 @@ export function askSplit(d: Drag): void {
   void mvNow(
     async () => {
       type Made = { group: string; actors: string[]; apps?: string[] };
-      const made = as<{ split: Made }>(await sys().groups.split(from.name, f.id)).split;
+      const made = as<{ split: Made }>(await sys().tree.makeGroup(`folder:${f.id}`, { top: true })).split;
       return { to: made.group, actors: made.actors, apps: made.apps || [], said: `${f.name} is a group of its own` };
     },
     "Not made",
@@ -85,7 +89,9 @@ export async function askMerge(name: string, g: Gatherer, id: number | null): Pr
   await mvNow(
     async () => {
       type Merged = { folder: number; actors: string[]; apps?: string[]; joined?: Record<string, string> };
-      const got = as<{ merged: Merged }>(await sys().groups.merge(name, g.name, given({ into: id })));
+      const got = as<{ merged: Merged }>(
+        await sys().tree.merge(`group:${name}`, id !== null ? `folder:${id}` : `group:${g.name}`),
+      );
       const m = got.merged;
       if (collapsed.delete(g.name)) prefs.keep(COLLAPSED_KEY, [...collapsed]);
       showFolder(g.name, id, true);
@@ -191,7 +197,7 @@ export function askAlone(d: Pick<Drag, "g" | "cs">): void {
   void mvNow(
     async () => {
       type Alone = { group: string; actors: string[]; apps?: string[] };
-      const got = as<{ alone: Alone }>(await sys().groups.alone(d.g, c!));
+      const got = as<{ alone: Alone }>(await sys().tree.alone(d.g, c!));
       return {
         to: got.alone.group,
         actors: got.alone.actors,
@@ -221,7 +227,7 @@ function openWhere(gname: string, id: number | null) {
 // shares changes, so no question -- moved within the group it is in, or an actor on its own taken back to the top
 export async function placeGroup(name: string, to: string, id: number | null): Promise<void> {
   try {
-    await sys().groups.place(name, to, given({ into: id }));
+    await sys().tree.move(!to ? "all" : id !== null ? `folder:${id}` : `group:${to}`, { nodes: [`group:${name}`] });
   } catch (err) {
     L.data.setLive(`Not moved: ${(err as Error).message}`);
     return;

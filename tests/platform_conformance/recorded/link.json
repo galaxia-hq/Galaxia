@@ -79,10 +79,21 @@
    }
   ],
   [
-   "groups.title",
+   "tree.rename",
    {
     "value": {
-     "g": "Lab"
+     "folders": {},
+     "gatherer_folders": {
+      "folders": [],
+      "filed": {}
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {
+      "g": "Lab"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],

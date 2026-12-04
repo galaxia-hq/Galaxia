@@ -295,10 +295,10 @@ test("an app in no task is a row of its own, its face lined up with the actors';
   await expect(faces).toHaveCount(3);
   const xs = await Promise.all([0, 1, 2].map(async (n) => Math.round((await faces.nth(n).boundingBox())!.x)));
   expect(new Set(xs).size).toBe(1);
-  const asked = await listCalls(page, () => PASS, /^tasks\./);
+  const asked = await listCalls(page, () => PASS, /^tree\./);
   await drag(page, app, side(page).locator("#agents .agent", { hasText: CODEX }));
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toMatchObject({ call: "tasks.add", items: ["app:n1"] });
+  expect(asked[0]).toMatchObject({ call: "tree.task", items: [expect.any(String), "app:n1"] }); // the actor's task
   await expect(taskRow(page)).toHaveCount(1); // Codex and the app: one task
   await expect(taskRow(page).locator(".t-faces .t-app")).toHaveCount(1);
   await expect(app).toHaveCount(0);

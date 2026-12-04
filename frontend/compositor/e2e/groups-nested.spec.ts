@@ -58,9 +58,9 @@ const demoBox = (page: Page) =>
     has: side(page).locator(":scope > .gatherer-row", { hasText: GATHERER }),
   });
 
-// the list's changes of groups (groups.*) answered here: each kept, as {call, ...its arguments}
+// the list's changes of the tree (tree.*) answered here: each kept, as {call, ...its arguments}
 const answering = (page: Page, json: (c: Record<string, unknown>) => Record<string, unknown>) =>
-  listCalls(page, json, /^groups\./);
+  listCalls(page, json, /^tree\./);
 
 test("a group and an actor on its own placed in a folder are drawn there, unmarked, with no group buttons", async ({
   page,
@@ -106,7 +106,7 @@ test("a group dropped on another's folder in the list merges at once: it takes t
   }));
   await open(page);
   await drag(page, groupRow(page, LAB), workLine(page));
-  await expect.poll(() => asked).toEqual([{ call: "groups.merge", group: LAB, to: GATHERER, into: WORK }]); // no plan, no question
+  await expect.poll(() => asked).toEqual([{ call: "tree.merge", node: `group:${LAB}`, into: `folder:${WORK}` }]); // no plan, no question
   await expect(question(page)).toHaveCount(0);
 });
 
@@ -154,14 +154,14 @@ test("Manage groups: a folder given a group of its own where it is, asked first"
   );
   await dialog.getByRole("button", { name: "Make a group" }).click();
   await expect(dialog).toBeHidden();
-  expect(asked).toEqual([{ call: "groups.own", group: GATHERER, folder: WORK }]);
+  expect(asked).toEqual([{ call: "tree.make_group", node: `folder:${WORK}` }]);
   await expect(panel(page)).toBeVisible(); // over the panel, which stays
 });
 
 test("Manage groups: a group inside a folder back in the group around it", async ({ page }) => {
   await home(page, { [LAB]: { in: GATHERER, folder: WORK } });
   const asked = await groupsCalls(page, (c: Asked) =>
-    c.call === "groups.merge_plan"
+    c.call === "tree.merge" && c.plan
       ? { from: LAB, to: GATHERER, into: WORK, folder: LAB, actors: 1, before: {}, apps: [] }
       : {
           merged: { group: GATHERER, folder: 60, name: LAB, actors: [], apps: [], joined: {}, from: LAB },
@@ -177,15 +177,15 @@ test("Manage groups: a group inside a folder back in the group around it", async
   await dialog.getByRole("button", { name: "Merge" }).click();
   await expect(dialog).toBeHidden();
   expect(asked).toEqual([
-    { call: "groups.merge_plan", group: LAB, to: GATHERER, into: WORK },
-    { call: "groups.merge", group: LAB, to: GATHERER, into: WORK },
+    { call: "tree.merge", node: `group:${LAB}`, into: `folder:${WORK}`, plan: true },
+    { call: "tree.merge", node: `group:${LAB}`, into: `folder:${WORK}` },
   ]);
 });
 
 test("Manage groups: an actor on its own, staying in its folder, and back in its folder's group", async ({ page }) => {
   await home(page, { [ALONE]: { in: GATHERER, folder: WORK } });
   const asked = await groupsCalls(page, (c: Asked) =>
-    c.call === "groups.move_plan"
+    c.call === "tree.move" && c.plan
       ? { actors: [ALONE.slice(5)], from: ALONE, to: GATHERER, before: {}, after: {} }
       : {
           alone: { group: "x", actors: [], apps: [] },
@@ -202,7 +202,7 @@ test("Manage groups: an actor on its own, staying in its folder, and back in its
   await expect(dialog.locator(".mv-line").first()).toContainText("staying in Work");
   await dialog.getByRole("button", { name: "On its own" }).click();
   await expect(dialog).toBeHidden();
-  expect(asked.at(-1)).toEqual({ call: "groups.alone", group: GATHERER, channel: expect.any(String), here: true });
+  expect(asked.at(-1)).toEqual({ call: "tree.alone", group: GATHERER, item: expect.any(String), here: true });
 
   await mgRow(page, ALONE_ACTOR).getByRole("button", { name: GATHERER, exact: true }).click();
   await expect(dialog.locator("h3")).toHaveText(`Join the ${GATHERER} group?`);
@@ -210,8 +210,8 @@ test("Manage groups: an actor on its own, staying in its folder, and back in its
   await dialog.getByRole("button", { name: "Join" }).click();
   await expect(dialog).toBeHidden();
   expect(asked.slice(-2)).toEqual([
-    { call: "groups.move_plan", group: ALONE, to: GATHERER, channels: [ALONE.slice(5)] },
-    { call: "groups.move", group: ALONE, to: GATHERER, channels: [ALONE.slice(5)], into: WORK },
+    { call: "tree.move", to: `folder:${WORK}`, items: [ALONE.slice(5)], group: ALONE, plan: true },
+    { call: "tree.move", to: `folder:${WORK}`, items: [ALONE.slice(5)], group: ALONE },
   ]);
 });
 
@@ -238,8 +238,8 @@ test("Manage groups folds what is under a group or a folder, and keeps it folded
 test("Manage groups: rows dragged and dropped as in the list, asking the same questions", async ({ page }) => {
   await home(page, { [LAB]: { in: GATHERER, folder: WORK } });
   const asked = await groupsCalls(page, (c: Asked) =>
-    c.call === "groups.move_plan"
-      ? { actors: c.channels, from: GATHERER, to: LAB, folder: null, before: {}, after: {} }
+    c.call === "tree.move" && c.plan
+      ? { actors: c.items, from: GATHERER, to: LAB, folder: null, before: {}, after: {} }
       : { placed: true },
   );
   await open(page);
@@ -252,7 +252,9 @@ test("Manage groups: rows dragged and dropped as in the list, asking the same qu
   await expect(dialog).toBeHidden();
   // a group inside a folder onto its group's row: moved to its top, its own group kept, nothing asked
   await mgRow(page, LAB).dragTo(mgRow(page, GATHERER));
-  await expect.poll(() => asked.at(-1)).toEqual({ call: "groups.place", group: LAB, to: GATHERER });
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual({ call: "tree.move", to: `group:${GATHERER}`, nodes: [`group:${LAB}`] });
   await expect(dialog).toBeHidden();
   // onto the outside area, over the panel's top line while it is dragged: at the list's top
   const outside = panel(page).locator(".mg-top .outside-drop");
@@ -265,7 +267,7 @@ test("Manage groups: rows dragged and dropped as in the list, asking the same qu
   await expect(outside).toHaveText("Outside every group: a group of its own");
   await outside.hover();
   await page.mouse.up();
-  await expect.poll(() => asked.at(-1)).toEqual({ call: "groups.place", group: LAB, to: "" });
+  await expect.poll(() => asked.at(-1)).toEqual({ call: "tree.move", to: "all", nodes: [`group:${LAB}`] });
   await expect(outside).toBeHidden();
 });
 
@@ -301,9 +303,9 @@ test("Manage groups opens from the settings panel, and makes folders: at the top
 }) => {
   await home(page, {});
   const asked = await groupsCalls(page, (c) =>
-    c.call === "folders.create"
-      ? { made: 90, folders: {} }
-      : { made: { group: String(c.name), title: String(c.name) } },
+    c.kind === "group"
+      ? { made: `group:${String(c.name)}`, titles: { [String(c.name)]: String(c.name) } }
+      : { made: "folder:90", folders: {} },
   );
   await open(page);
   await expect(side(page).locator("#agents .aside-head .manage-groups")).toHaveCount(0); // not in the list's head
@@ -323,12 +325,12 @@ test("Manage groups opens from the settings panel, and makes folders: at the top
   await mgRow(page, "Work").getByRole("button", { name: "New folder in Work" }).click();
   await box.fill("Drafts");
   await box.press("Enter");
-  await expect.poll(() => asked).toEqual([{ call: "folders.create", name: "Drafts", group: GATHERER, parent: WORK }]);
+  await expect.poll(() => asked).toEqual([{ call: "tree.make", name: "Drafts", parent: `folder:${WORK}` }]);
   await expect(box).toHaveCount(0);
 
   await panel(page).getByRole("button", { name: "New folder", exact: true }).click(); // at the top: a group of its own
   await expect(box).toHaveAttribute("placeholder", "Folder name (a new group)");
   await box.fill("Ideas");
   await box.press("Enter");
-  await expect.poll(() => asked.slice(1)).toEqual([{ call: "groups.create", name: "Ideas" }]);
+  await expect.poll(() => asked.slice(1)).toEqual([{ call: "tree.make", name: "Ideas", kind: "group" }]);
 });

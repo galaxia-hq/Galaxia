@@ -355,6 +355,54 @@ describe("galaxia.db's tree as nodes (version 2)", () => {
   });
 });
 
+describe("the list's tree as calls (tree.*)", () => {
+  it("makes, renames, files, tasks, moves, hides and removes, by node", async () => {
+    const { places } = platform();
+    const t = places.treeCalls;
+    const num = (node: unknown) => Number(String(node).split(":")[1]);
+    type Got = { folders: Record<string, { folders: { name: string }[]; filed: Row }>; [k: string]: unknown };
+    const paper = (await t.make({ name: "Paper", parent: "group:g" })).made as string;
+    assert.match(paper, /^folder:\d+$/);
+    const figs = (await t.make({ name: "Figs", parent: paper })).made as string;
+    const shelf = (await t.make({ name: "Shelf" })).made as string; // a folder of groups, at the top
+    assert.deepEqual((await t.rename({ node: "group:g", name: "Lab" })).titles, { g: "Lab" });
+    let got = (await t.move({ to: figs, group: "g", items: ["c1", "c2"] })) as Got;
+    assert.deepEqual(got.folders.g.filed, { c1: num(figs), c2: num(figs) });
+    got = (await t.task({ group: "g", items: ["c1", "c2"], name: "Pair" })) as Got;
+    const task = `task:${got.task}`;
+    got = (await t.move({ to: paper, nodes: [task] })) as Got; // the task, its items with it
+    assert.deepEqual(got.folders.g.filed, { c1: num(paper), c2: num(paper) });
+    assert.deepEqual(got.tasks, {
+      g: { tasks: [{ id: num(task), name: "Pair" }], tasked: { c1: num(task), c2: num(task) } },
+    });
+    got = (await t.move({ to: "group:g", group: "g", items: ["c2"] })) as Got; // out of its task, alone: the task gone
+    assert.deepEqual([got.folders.g.filed, got.tasks], [{ c1: num(paper) }, {}]);
+    got = (await t.move({ to: shelf, nodes: ["group:h"] })) as Got;
+    assert.deepEqual(got.gatherer_folders, {
+      folders: [{ id: num(shelf), parent: null, name: "Shelf" }],
+      filed: { h: num(shelf) },
+    });
+    got = (await t.move({ to: "all", nodes: ["group:h"] })) as Got;
+    assert.deepEqual((got.gatherer_folders as Row).filed, {});
+    assert.deepEqual((await t.hide({ node: paper, choice: "hidden" })).hiding, { [paper]: "hidden" });
+    got = (await t.remove({ node: figs })) as Got;
+    assert.deepEqual(
+      got.folders.g.folders.map((f) => f.name),
+      ["Paper"],
+    );
+    assert.deepEqual(
+      await t.move({ to: paper, group: "g", items: ["c1"], plan: true }),
+      {},
+      "nothing to ask in a group",
+    );
+    await assert.rejects(t.move({ to: "group:g", items: ["c1"] }), /whose items/);
+    await assert.rejects(t.move({ to: "all", nodes: [paper] }), /stays in a group/);
+    await assert.rejects(t.rename({ node: "folder:999", name: "x" }), /no folder/);
+    await assert.rejects(t.make({ name: "x", kind: "group", parent: paper }), /at the top, or in a folder of groups/);
+    await assert.rejects(t.move({ to: "nowhere", group: "g", items: ["c1"] }), /no node "nowhere"/);
+  });
+});
+
 describe("the list's tree", () => {
   it("scopes: a folder's actors and the coordinators under it; a group's, with the groups placed in it", () => {
     const { places } = platform();

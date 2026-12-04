@@ -90,9 +90,12 @@ async function makeGroup(text: string, parent: number | null) {
   gfMaking = { text, parent };
   renderAgents();
   try {
-    const got = as<{ made: { title: string } }>(await sys().groups.create(text, given({ folder: parent })));
+    const got = as<{ made: string; titles: Record<string, string> }>(
+      await sys().tree.make(text, given({ kind: "group", parent: parent === null ? undefined : `folder:${parent}` })),
+    );
+    const made = got.made.slice("group:".length);
     await L.data.loadHome();
-    L.data.setLive(`Made the group ${got.made.title}`);
+    L.data.setLive(`Made the group ${got.titles[made] || made}`);
   } catch (err) {
     L.data.setLive(`Not made: ${(err as Error).message}`);
   } finally {

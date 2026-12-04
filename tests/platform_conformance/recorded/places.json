@@ -228,7 +228,7 @@
    }
   ],
   [
-   "folders.rename",
+   "tree.rename",
    {
     "value": {
      "gatherer_folders": {
@@ -242,12 +242,32 @@
       "filed": {
        "g": 3
       }
-     }
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c1": 2
+       }
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {},
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "folders.create",
+   "tree.make",
    {
     "value": {
      "folders": {
@@ -271,7 +291,24 @@
        }
       }
      },
-     "made": 4
+     "made": "folder:4",
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {},
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ]
@@ -328,7 +365,7 @@
    }
   ],
   [
-   "tasks.rename",
+   "tree.rename",
    {
     "value": {
      "tasks": {
@@ -345,7 +382,44 @@
        }
       }
      },
-     "now": "<time>"
+     "now": "<time>",
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c1": 2,
+        "c2": 2
+       }
+      }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "titles": {},
+     "hiding": {}
     }
    }
   ],
@@ -373,10 +447,50 @@
  ],
  "titles_and_groups_by_name": [
   [
-   "groups.title",
+   "tree.rename",
    {
     "value": {
-     "g": "Lab work"
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c1": 2,
+        "c2": 2
+       }
+      }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
@@ -439,13 +553,10 @@
  ],
  "groups_moved_and_merged_planned": [
   [
-   "groups.create",
+   "tree.make",
    {
     "value": {
-     "made": {
-      "group": "Other",
-      "title": "Other"
-     },
+     "made": "group:Other",
      "titles": {
       "g": "Lab work"
      },
@@ -460,12 +571,38 @@
       "filed": {
        "g": 3
       }
-     }
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        }
+       ],
+       "filed": {
+        "c1": 2,
+        "c2": 2
+       }
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.move_plan",
+   "tree.move",
    {
     "value": {
      "actors": [
@@ -487,7 +624,7 @@
    }
   ],
   [
-   "groups.merge_plan",
+   "tree.merge",
    {
     "value": {
      "from": "Other",
@@ -504,7 +641,7 @@
    }
   ],
   [
-   "groups.move",
+   "tree.move",
    {
     "value": {
      "moved": {
@@ -537,7 +674,25 @@
        }
       }
      },
-     "tasks": {}
+     "tasks": {},
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
@@ -557,7 +712,7 @@
  ],
  "a_folder_closed_and_reopened": [
   [
-   "folders.close",
+   "tree.close",
    {
     "value": {
      "folders": {
@@ -587,12 +742,31 @@
        "why": "the platform isn't running it"
       }
      ],
-     "saved": {}
+     "saved": {},
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "folders.reopen",
+   "tree.reopen",
    {
     "value": {
      "folders": {
@@ -615,7 +789,26 @@
         "c1": 2
        }
       }
-     }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
@@ -623,14 +816,14 @@
    "no such folder",
    {
     "error": "refused",
-    "message": "no folder 999 in g"
+    "message": "no folder \"folder:999\""
    }
   ],
   [
-   "no group named",
+   "not a folder",
    {
     "error": "invalid",
-    "message": "folders.close: group is required"
+    "message": "\"group:g\" is not a folder"
    }
   ]
  ],
@@ -1110,7 +1303,7 @@
  ],
  "a_task_moves_with_its_actors": [
   [
-   "groups.move",
+   "tree.move",
    {
     "value": {
      "moved": {
@@ -1165,12 +1358,30 @@
        "filed": {}
       }
      },
-     "tasks": {}
+     "tasks": {},
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "tasks.add",
+   "tree.task",
    {
     "value": {
      "tasks": {
@@ -1189,12 +1400,72 @@
      },
      "now": "<time>",
      "task": 2,
-     "attached": {}
+     "attached": {},
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 8,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 9,
+         "parent": 8,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 5,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 7,
+         "parent": 5,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {}
     }
    }
   ],
   [
-   "groups.move",
+   "tree.move",
    {
     "value": {
      "moved": {
@@ -1263,7 +1534,25 @@
         "c1": 2
        }
       }
-     }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
@@ -1292,10 +1581,70 @@
    }
   ],
   [
-   "tasks.out",
+   "tree.move",
    {
     "value": {
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 8,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 9,
+         "parent": 8,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 5,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 7,
+         "parent": 5,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
      "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
      "now": "<time>"
     }
    }
@@ -1304,13 +1653,13 @@
    "no item to add",
    {
     "error": "invalid",
-    "message": "which actors or apps? `to`, one, and `items`, those to put in its task"
+    "message": "a task is two items or more: `items`"
    }
   ]
  ],
  "groups_split_placed_and_merged": [
   [
-   "folders.create",
+   "tree.make",
    {
     "value": {
      "folders": {
@@ -1362,12 +1711,31 @@
        "filed": {}
       }
      },
-     "made": 10
+     "made": "folder:10",
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "folders.file",
+   "tree.move",
    {
     "value": {
      "folders": {
@@ -1420,12 +1788,31 @@
         "c2": 10
        }
       }
-     }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.split",
+   "tree.make_group",
    {
     "value": {
      "split": {
@@ -1482,12 +1869,27 @@
      "tasks": {},
      "titles": {
       "g": "Lab work"
-     }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.place",
+   "tree.move",
    {
     "value": {
      "placed": {
@@ -1512,12 +1914,61 @@
       "filed": {
        "g": 3
       }
-     }
+     },
+     "folders": {
+      "g": {
+       "folders": [
+        {
+         "id": 8,
+         "parent": null,
+         "name": "a",
+         "closed": null
+        },
+        {
+         "id": 9,
+         "parent": 8,
+         "name": "b",
+         "closed": null
+        },
+        {
+         "id": 5,
+         "parent": null,
+         "name": "Drafts",
+         "closed": null
+        },
+        {
+         "id": 4,
+         "parent": null,
+         "name": "Notes",
+         "closed": null
+        },
+        {
+         "id": 2,
+         "parent": null,
+         "name": "Plots",
+         "closed": null
+        },
+        {
+         "id": 7,
+         "parent": 5,
+         "name": "Week 2",
+         "closed": null
+        }
+       ],
+       "filed": {}
+      }
+     },
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.merge_plan",
+   "tree.merge",
    {
     "value": {
      "from": "Side",
@@ -1534,7 +1985,7 @@
    }
   ],
   [
-   "groups.merge",
+   "tree.merge",
    {
     "value": {
      "merged": {
@@ -1599,12 +2050,30 @@
        }
       }
      },
-     "tasks": {}
+     "tasks": {},
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "folders.create",
+   "tree.make",
    {
     "value": {
      "folders": {
@@ -1664,12 +2133,31 @@
        }
       }
      },
-     "made": 12
+     "made": "folder:12",
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "folders.file",
+   "tree.move",
    {
     "value": {
      "folders": {
@@ -1729,12 +2217,31 @@
         "c1": 12
        }
       }
-     }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "places": {},
+     "tasks": {},
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
   [
-   "groups.own",
+   "tree.make_group",
    {
     "value": {
      "own": {
@@ -1807,7 +2314,21 @@
        "in": "g",
        "folder": null
       }
-     }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
@@ -1852,7 +2373,7 @@
    }
   ],
   [
-   "groups.alone",
+   "tree.alone",
    {
     "value": {
      "alone": {
@@ -1928,7 +2449,24 @@
        "in": "g",
        "folder": 13
       }
-     }
+     },
+     "gatherer_folders": {
+      "folders": [
+       {
+        "id": 3,
+        "parent": null,
+        "name": "Archive"
+       }
+      ],
+      "filed": {
+       "g": 3
+      }
+     },
+     "titles": {
+      "g": "Lab work"
+     },
+     "hiding": {},
+     "now": "<time>"
     }
    }
   ],
@@ -1980,15 +2518,15 @@
   [
    "merged into itself",
    {
-    "error": "refused",
-    "message": "already in g"
+    "error": "invalid",
+    "message": "a group merges into another group, not into itself"
    }
   ],
   [
    "no such folder",
    {
     "error": "refused",
-    "message": "g has no folder 999"
+    "message": "no folder \"folder:999\""
    }
   ]
  ],

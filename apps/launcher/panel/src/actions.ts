@@ -1,5 +1,5 @@
 // What the new-tab page does: ENTER starts a new actor where its line says (agents.create: in a group, or on its own,
-// in the directory, on the harness), files it in the folder chosen (folders.file), has the page show it in this tab
+// in the directory, on the harness), files it in the folder chosen (tree.move), has the page show it in this tab
 // (layout.show: the new tab's page opening something, the page puts it in its tab), and sends it what was typed, its
 // first message (agents.send) -- the tab's draft gone once it has started. Nothing is started till then: typing alone
 // leaves no actor. An APP opens in this tab instead (apps.open, filed in the folder if it is a new one), or, one that
@@ -57,7 +57,8 @@ export async function send(): Promise<void> {
   }
   const at = started.session_id;
   keep({ place: p, harness: h });
-  if (!p.alone && p.folder !== null) await G.folders.file([at], { folder: p.folder, group: g.name }).catch(() => {}); // (left at its group's top)
+  if (!p.alone && p.folder !== null)
+    await G.tree.move(`folder:${p.folder}`, { items: [at], group: g.name }).catch(() => {}); // (left at its group's top)
   set({ text: "" });
   await G.layout.setDraft("").catch(() => {});
   try {
@@ -112,7 +113,7 @@ export function openApp(app: AppFound): Promise<void> {
       };
       const at = got.session.session_id;
       keep({ place: p });
-      if (folder !== null) await G.folders.file([at], { folder, group: g.name }).catch(() => {});
+      if (folder !== null) await G.tree.move(`folder:${folder}`, { items: [at], group: g.name }).catch(() => {});
       await G.layout.show(g.name, at, { view: "files" });
       await G.layout.show(g.name, `app:${got.instance.id}`).catch(() => {}); // (its panel above it)
       return;
@@ -122,7 +123,8 @@ export function openApp(app: AppFound): Promise<void> {
     const item = `app:${inst.id}`,
       isNew = fresh(inst.id);
     keep({ place: p });
-    if (isNew && folder !== null) await G.folders.file([item], { folder, group: g.name }).catch(() => {});
+    if (isNew && folder !== null)
+      await G.tree.move(`folder:${folder}`, { items: [item], group: g.name }).catch(() => {});
     await G.layout.show(g.name, item);
   });
 }

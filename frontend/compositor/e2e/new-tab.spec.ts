@@ -78,7 +78,7 @@ async function newTabHome(page: Page, merged = false) {
   await homeStill(page);
   const list = await panelRouted(page, "sidebar"); // (and as the list follows it: the Sidebar's)
   list.change.push((h) => made(h as Home));
-  // (started, filed and its first message sent over the Launcher's own connection: agents.create, folders.file,
+  // (started, filed and its first message sent over the Launcher's own connection: agents.create, tree.move,
   // agents.send)
   const routed = await launcherAs(page, {
     home: (h) => made(h as Home),
@@ -90,7 +90,7 @@ async function newTabHome(page: Page, merged = false) {
         const gatherer = body.alone ? `self:${STARTED}` : String(body.group);
         return { session_id: STARTED, gatherer, harness: body.harness, cwd: body.cwd };
       },
-      "folders.file": (body) => {
+      "tree.move": (body) => {
         asked.push({ path: "folders", body });
         routed.again(); // (the home as it is now: the actor in its folder)
         list.again();
@@ -131,7 +131,7 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "folders", "send"]);
   expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
-  expect(asked[1].body).toEqual({ group: GATHERER, items: [STARTED], folder: FOLDER.id });
+  expect(asked[1].body).toEqual({ to: `folder:${FOLDER.id}`, items: [STARTED], group: GATHERER });
   expect(asked[2].body).toEqual({ channel: STARTED, text: "Look at the parser", group: GATHERER });
   // the home handed the Launcher as the folder and the message came (`again`): the test's home made from the server's
   // each time, the started actor in it once -- not made again on the one made before, its group's actors no records

@@ -472,78 +472,6 @@
      "config.save: text is required"
     ],
     "contributions.watch": "streams",
-    "folders.close": [
-     "invalid",
-     "folders.close: group is required"
-    ],
-    "folders.create": [
-     "invalid",
-     "folders.create: name is required"
-    ],
-    "folders.delete": [
-     "invalid",
-     "folders.delete: id is required"
-    ],
-    "folders.file": [
-     "invalid",
-     "folders.file: items is required"
-    ],
-    "folders.move": [
-     "invalid",
-     "folders.move: id is required"
-    ],
-    "folders.rename": [
-     "invalid",
-     "folders.rename: id is required"
-    ],
-    "folders.reopen": [
-     "invalid",
-     "folders.reopen: group is required"
-    ],
-    "groups.alone": [
-     "invalid",
-     "groups.alone: group is required"
-    ],
-    "groups.create": [
-     "invalid",
-     "groups.create: name is required"
-    ],
-    "groups.hide": [
-     "invalid",
-     "groups.hide: group is required"
-    ],
-    "groups.merge": [
-     "invalid",
-     "groups.merge: group is required"
-    ],
-    "groups.merge_plan": [
-     "invalid",
-     "groups.merge_plan: group is required"
-    ],
-    "groups.move": [
-     "invalid",
-     "groups.move: group is required"
-    ],
-    "groups.move_plan": [
-     "invalid",
-     "groups.move_plan: group is required"
-    ],
-    "groups.own": [
-     "invalid",
-     "groups.own: group is required"
-    ],
-    "groups.place": [
-     "invalid",
-     "groups.place: group is required"
-    ],
-    "groups.split": [
-     "invalid",
-     "groups.split: group is required"
-    ],
-    "groups.title": [
-     "invalid",
-     "groups.title: group is required"
-    ],
     "history.build": [
      "invalid",
      "history.build: channel is required"
@@ -622,17 +550,49 @@
      "not_found",
      "notify.system: no call a panel makes"
     ],
-    "tasks.add": [
+    "tree.alone": [
      "invalid",
-     "tasks.add: group is required"
+     "tree.alone: group is required"
     ],
-    "tasks.out": [
+    "tree.close": [
      "invalid",
-     "tasks.out: group is required"
+     "tree.close: node is required"
     ],
-    "tasks.rename": [
+    "tree.hide": [
      "invalid",
-     "tasks.rename: group is required"
+     "tree.hide: node is required"
+    ],
+    "tree.make": [
+     "invalid",
+     "tree.make: name is required"
+    ],
+    "tree.make_group": [
+     "invalid",
+     "tree.make_group: node is required"
+    ],
+    "tree.merge": [
+     "invalid",
+     "tree.merge: node is required"
+    ],
+    "tree.move": [
+     "invalid",
+     "tree.move: to is required"
+    ],
+    "tree.remove": [
+     "invalid",
+     "tree.remove: node is required"
+    ],
+    "tree.rename": [
+     "invalid",
+     "tree.rename: node is required"
+    ],
+    "tree.reopen": [
+     "invalid",
+     "tree.reopen: node is required"
+    ],
+    "tree.task": [
+     "invalid",
+     "tree.task: group is required"
     ],
     "ui.all_actors": [
      "not_found",

@@ -18,6 +18,21 @@ import type { Actor, Folder, Gatherer } from "./model/types";
 import { askBusy, askClose, askDraw, askOpen, namingTaken, toggle, type MoveAsk } from "./store";
 
 /** The words' context (an app's name by its manifest, and what it does with a group's instance in a merge). */
+/** The tree's node for folder `id` of group `gname` (null: the group itself, its top). */
+const nodeAt = (gname: string, id: number | null): string => (id !== null ? `folder:${id}` : `group:${gname}`);
+/** Actors (`channels`) or a folder with every actor in it (`folder`) of group `from` moved into folder `id` of group
+ * `to` (null: its top) -- `plan`: what it would do, for the reader to be asked first (tree.move). */
+function moveCall(
+  from: string,
+  to: string,
+  which: { folder: number } | { channels: string[] },
+  id: number | null,
+  plan = false,
+): Promise<unknown> {
+  const options = "folder" in which ? { nodes: [`folder:${which.folder}`] } : { items: which.channels, group: from };
+  return calls().tree.move(nodeAt(to, id), { ...options, ...(plan ? { plan: true } : {}) });
+}
+
 export const WORDS: W.Words = {
   get ctx() {
     return CTX;
@@ -100,7 +115,7 @@ export async function askMove(d: R.Drag, g: Gatherer, id: number | null): Promis
   askDraw({ title, note: "Working out who moves…" });
   let plan: W.Plan;
   try {
-    plan = (await calls().groups.movePlan(d.g, g.name, which)) as unknown as W.Plan;
+    plan = (await moveCall(d.g, g.name, which, id, true)) as unknown as W.Plan;
   } catch (err) {
     askDraw({ title, note: `Can't move: ${why(err)}` });
     return;
@@ -117,7 +132,7 @@ export async function askMove(d: R.Drag, g: Gatherer, id: number | null): Promis
     goLabel: from.alone ? "Join" : "Move",
   };
   const go = goOf(shown, "Moving…", "Not moved", async () => {
-    const got = (await calls().groups.move(d.g, g.name, given({ ...which, into: id }))) as { moved?: Moved };
+    const got = (await moveCall(d.g, g.name, which, id)) as { moved?: Moved };
     return {
       group: d.g,
       to: g.name,
@@ -159,7 +174,7 @@ export function askOwn(g: Gatherer, f: Pick<Folder, "id" | "name">, here = true)
   askOpen("A folder made a group of its own");
   const go = goOf(shown, "Making the group…", "Not made", async () => {
     type Made = { group: string; actors: string[]; apps?: string[] };
-    const got = (await (here ? calls().groups.own(g.name, f.id) : calls().groups.split(g.name, f.id))) as {
+    const got = (await calls().tree.makeGroup(`folder:${f.id}`, given({ top: !here || undefined }))) as {
       own?: Made;
       split?: Made;
     };
@@ -188,7 +203,7 @@ export async function askMerge(name: string, g: Gatherer, id: number | null, bac
   askDraw({ title, note: "Working out what moves…" });
   let plan: { folder: string; apps: W.PlanApp[] };
   try {
-    plan = (await calls().groups.mergePlan(name, g.name, given({ into: id }))) as unknown as typeof plan;
+    plan = (await calls().tree.merge(`group:${name}`, nodeAt(g.name, id), { plan: true })) as unknown as typeof plan;
   } catch (err) {
     askDraw({ title, note: `Can't merge: ${why(err)}` });
     return;
@@ -206,7 +221,7 @@ export async function askMerge(name: string, g: Gatherer, id: number | null, bac
   };
   const go = goOf(shown, "Merging…", "Not merged", async () => {
     type Merged = { folder: number; actors: string[]; apps?: string[]; joined?: Record<string, string> };
-    const m = ((await calls().groups.merge(name, g.name, given({ into: id }))) as { merged: Merged }).merged;
+    const m = ((await calls().tree.merge(`group:${name}`, nodeAt(g.name, id))) as { merged: Merged }).merged;
     return {
       group: name,
       to: g.name,
@@ -246,7 +261,7 @@ export function askAlone(d: Pick<R.Drag, "g" | "cs">, here = false): void {
   askOpen("An actor on its own");
   const go = goOf(shown, "Taking it out…", "Not taken out", async () => {
     type Alone = { group: string; actors: string[]; apps?: string[] };
-    const got = (await calls().groups.alone(d.g, c, given({ here: here || undefined }))) as { alone: Alone };
+    const got = (await calls().tree.alone(d.g, c, given({ here: here || undefined }))) as { alone: Alone };
     return {
       group: d.g,
       to: got.alone.group,
@@ -281,13 +296,13 @@ export const askAloneHere = (g: Gatherer, a: Actor): void => askAlone({ g: g.nam
 /** The group `name` put in folder `id` of group `to` ("": at the list's top), keeping its own group. */
 export const placeGroup = (name: string, to: string, id: number | null): Promise<void> =>
   now(async () => {
-    await calls().groups.place(name, to, given({ into: id }));
+    await calls().tree.move(to ? nodeAt(to, id) : "all", { nodes: [`group:${name}`] });
     return { group: name, to, open: to && id !== null ? [id] : [], said: "" };
   }, "Not moved");
 /** Folder `folder` of group `gname` put in its folder `id` (null: its top). */
 export const moveFolder = (gname: string, folder: number, id: number | null): Promise<void> =>
   now(async () => {
-    await calls().folders.move(folder, given({ parent: id, group: gname }));
+    await calls().tree.move(nodeAt(gname, id), { nodes: [`folder:${folder}`] });
     return { group: gname, to: gname, open: id === null ? [] : [id], said: "" };
   }, "Not done");
 /** Items of group `gname` put in its folder `id` (null: its top): an actor by the channel it is filed as, an app by its
@@ -300,7 +315,7 @@ export function fileItems(gname: string, items: string[], id: number | null): Pr
     .filter((c): c is string => !!c);
   if (!channels.length) return null;
   return now(async () => {
-    await calls().folders.file(channels, given({ folder: id, group: gname }));
+    await calls().tree.move(nodeAt(gname, id), { items: channels, group: gname });
     return { group: gname, to: gname, open: id === null ? [] : [id], said: "" };
   }, "Not done");
 }
@@ -334,8 +349,12 @@ export function endNaming(keep: boolean): void {
     const refused = nameRefused(text, beside, "group");
     if (refused) return host().say(refused);
     void now(async () => {
-      const got = (await calls().groups.create(text, given({ folder: n.parent }))) as { made: { title: string } };
-      return { said: `Made the group ${got.made.title}` };
+      const got = (await calls().tree.make(
+        text,
+        given({ kind: "group", parent: n.parent === null ? undefined : `folder:${n.parent}` }),
+      )) as { made: string; titles: Record<string, string> };
+      const made = got.made.slice("group:".length);
+      return { said: `Made the group ${got.titles[made] || made}` };
     }, "Not made");
     return;
   }
@@ -346,12 +365,13 @@ export function endNaming(keep: boolean): void {
   );
   if (refused) return host().say(refused);
   void now(async () => {
-    const got = (await calls().folders.create(text, given({ group: gname, parent: n.parent }))) as { made?: number };
-    if (got.made !== undefined) toggle(`f:${gname}:${got.made}`, true);
+    const got = (await calls().tree.make(text, { parent: nodeAt(gname, n.parent) })) as { made?: string };
+    const made = got.made ? Number(got.made.split(":")[1]) : null;
+    if (made !== null) toggle(`f:${gname}:${made}`, true);
     return {
       group: gname,
       to: gname,
-      open: [...(n.parent === null ? [] : [n.parent]), ...(got.made === undefined ? [] : [got.made])],
+      open: [...(n.parent === null ? [] : [n.parent]), ...(made === null ? [] : [made])],
       said: "",
     };
   }, "Not done");

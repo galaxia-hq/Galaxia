@@ -76,14 +76,14 @@ test("in the home's one database, an actor dragged onto another group moves at o
     page,
     (c) => {
       moved.channel = claude;
-      return { moved: { actors: c.channels, from: GATHERER, to: LAB }, folders: {}, tasks: {} };
+      return { moved: { actors: c.items, from: GATHERER, to: LAB }, folders: {}, tasks: {} };
     },
-    /^groups\./,
+    /^tree\./,
   ); // the list's
   const calls = await groupsCalls(page, (c) =>
-    c.call === "groups.move_plan"
+    c.call === "tree.move" && c.plan
       ? {
-          actors: c.channels,
+          actors: c.items,
           from: GATHERER,
           to: LAB,
           folder: null,
@@ -105,15 +105,18 @@ test("in the home's one database, an actor dragged onto another group moves at o
   await expect(dialog.locator(".mv-line").nth(1)).toContainText(`share context with the actors of ${LAB}`);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
-  expect(calls).toEqual([{ call: "groups.move_plan", group: GATHERER, to: LAB, channels: [claude] }]); // asked
+  const plan = { call: "tree.move", to: `group:${LAB}`, items: [claude], group: GATHERER, plan: true };
+  expect(calls).toEqual([plan]); // asked
   expect(asked).toEqual([]); // nothing moved
   await closeManage(page);
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
 
   await drag(page, row(page, CLAUDE), groupRow(page, LAB)); // in the list: by the default rule, at once
-  await expect.poll(() => asked.at(-1)).toEqual({ call: "groups.move", group: GATHERER, to: LAB, channels: [claude] });
-  expect(asked.map((b) => b.call)).toEqual(["groups.move"]);
-  expect(calls.map((c) => c.call)).toEqual(["groups.move_plan"]);
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual({ call: "tree.move", to: `group:${LAB}`, items: [claude], group: GATHERER });
+  expect(asked.map((b) => b.call)).toEqual(["tree.move"]);
+  expect(calls).toEqual([plan]);
   await expect(dialog).toBeHidden();
   await expect(inGroup(page, LAB, CLAUDE)).toBeVisible();
   await expect(inGroup(page, GATHERER, CLAUDE)).toHaveCount(0);
@@ -126,7 +129,7 @@ test("with a database per gatherer, a drop into another group is refused, as bef
     () => {
       throw new Error("not asked");
     },
-    /^(groups|folders)\./,
+    /^tree\./,
   );
   await open(page);
   await drag(page, row(page, CLAUDE), groupRow(page, LAB));
@@ -159,7 +162,7 @@ test("in the home's one database, a folder dragged outside every group is a grou
       state.split = true;
       return { split: { group: "Work", actors: [state.claude], from: GATHERER }, folders: {}, tasks: {}, titles: {} };
     },
-    /^groups\./,
+    /^tree\./,
   );
   const calls = await groupsCalls(page);
   await open(page);
@@ -184,7 +187,7 @@ test("in the home's one database, a folder dragged outside every group is a grou
     side(page).locator("#agents"),
     "Outside every group: a group of its own",
   );
-  await expect.poll(() => asked).toEqual([{ call: "groups.split", group: GATHERER, folder: 7 }]);
+  await expect.poll(() => asked).toEqual([{ call: "tree.make_group", node: "folder:7", top: true }]);
   await expect(dialog).toBeHidden();
   await expect(inGroup(page, "Work", CLAUDE)).toBeVisible();
   await expect(outside).toBeHidden();
@@ -208,7 +211,7 @@ test("in the home's one database, an actor dragged outside every group is on its
   const asked = await listCalls(
     page,
     (c) => {
-      if (c.call === "groups.alone") {
+      if (c.call === "tree.alone") {
         state.alone = true;
         return {
           alone: { group: `self:${state.claude}`, actors: [state.claude], from: GATHERER },
@@ -216,9 +219,9 @@ test("in the home's one database, an actor dragged outside every group is on its
           tasks: {},
         };
       }
-      return { actors: c.channels, from: c.group, to: c.to, folder: null, before: {}, after: {} };
+      return { actors: c.items, from: c.group, to: c.to, folder: null, before: {}, after: {} };
     },
-    /^groups\./,
+    /^tree\./,
   );
   const calls = await groupsCalls(page);
   await open(page);
@@ -235,7 +238,7 @@ test("in the home's one database, an actor dragged outside every group is on its
   await closeManage(page);
   // in the list: at once
   await dragOutside(page, row(page, CLAUDE), side(page).locator("#agents"), "Outside every group: on its own");
-  await expect.poll(() => asked).toEqual([{ call: "groups.alone", group: GATHERER, channel: state.claude }]);
+  await expect.poll(() => asked).toEqual([{ call: "tree.alone", group: GATHERER, item: state.claude }]);
   await expect(dialog).toBeHidden();
   const lone = side(page).locator("#agents .gatherer.alone");
   await expect(lone.locator(".alone-head")).toHaveCount(0); // no "own context" head
@@ -245,7 +248,7 @@ test("in the home's one database, an actor dragged outside every group is on its
   await drag(page, lone.locator(".agent", { hasText: CLAUDE }), groupRow(page, GATHERER)); // back into a group: it joins
   await expect
     .poll(() => asked.at(-1))
-    .toEqual({ call: "groups.move", group: `self:${state.claude}`, to: GATHERER, channels: [state.claude] });
+    .toEqual({ call: "tree.move", to: `group:${GATHERER}`, items: [state.claude], group: `self:${state.claude}` });
   await expect(dialog).toBeHidden();
 });
 
@@ -438,7 +441,7 @@ test("in the home's one database, an app in a folder that moves goes with it, it
       state.moved = true;
       return { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB }, folders: {}, tasks: {} };
     },
-    /^groups\./,
+    /^tree\./,
   ); // the list's
   const calls = await groupsCalls(page, () => ({
     actors: [state.claude],
@@ -460,10 +463,10 @@ test("in the home's one database, an app in a folder that moves goes with it, it
   await expect(dialog.locator("h3")).toHaveText(`Move to the ${LAB} group?`);
   await expect(dialog.locator(".mv-line").last()).toHaveText("The app Notepad (Shopping list) goes with them.");
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  expect(calls).toEqual([{ call: "groups.move_plan", group: GATHERER, to: LAB, folder: 7 }]);
+  expect(calls).toEqual([{ call: "tree.move", to: `group:${LAB}`, nodes: ["folder:7"], plan: true }]);
   await closeManage(page);
   await drag(page, side(page).locator("#agents .folder-line", { hasText: "Work" }), groupRow(page, LAB)); // in the list: at once
-  await expect.poll(() => asked.map((b) => b.call)).toEqual(["groups.move"]);
+  await expect.poll(() => asked).toEqual([{ call: "tree.move", to: `group:${LAB}`, nodes: ["folder:7"] }]);
   await expect(dialog).toBeHidden();
   await expect(frame).toHaveCount(1); // the same pane, its panel opened again for lab
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${LAB}&instance=n1`));
@@ -479,7 +482,7 @@ test("in the home's one database, a folder holding its group's only one of an ap
     () => {
       throw new Error("not asked");
     },
-    /^groups\./,
+    /^tree\./,
   );
   await open(page);
   await openWork(page);

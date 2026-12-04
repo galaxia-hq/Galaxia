@@ -67,9 +67,9 @@ test("a folder made at the list's top is a group of its own, named as typed", as
     async () => {
       await new Promise<void>((done) => (answer = done)); // held: the group's line shows meanwhile
       state.made = "Paper figures";
-      return { made: { group: "Paper_figures", title: "Paper figures" }, titles: {}, gatherer_folders: {} };
+      return { made: "group:Paper_figures", titles: { Paper_figures: "Paper figures" }, gatherer_folders: {} };
     },
-    /^groups\./,
+    /^tree\./,
   );
   await open(page);
   const button = side(page).locator("#agents .aside-head .gf-new");
@@ -90,7 +90,7 @@ test("a folder made at the list's top is a group of its own, named as typed", as
   answer();
   await expect(groupRow(page, "Paper figures")).toBeVisible();
   await expect(side(page).locator("#agents .gf-line.making")).toHaveCount(0);
-  expect(asked).toEqual([{ call: "groups.create", name: "Paper figures" }]);
+  expect(asked).toEqual([{ call: "tree.make", name: "Paper figures", kind: "group" }]);
   await expect(side(page).locator("#agents .gf-line")).toHaveCount(0); // no folder of groups made
 });
 
@@ -118,7 +118,7 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
         tasks: {},
       };
     },
-    /^groups\./,
+    /^tree\./,
   ); // the list's
   await open(page);
   const dialog = question(page);
@@ -133,15 +133,17 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
     `Its 2 actors and the 1 actor of ${LAB} will share context with each other.`,
   );
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  expect(calls).toEqual([{ call: "groups.merge_plan", group: GATHERER, to: LAB }]); // asked
+  expect(calls).toEqual([{ call: "tree.merge", node: `group:${GATHERER}`, into: `group:${LAB}`, plan: true }]); // asked
   expect(asked).toEqual([]); // nothing merged
   await closeManage(page);
   await expect(groupRow(page, GATHERER)).toBeVisible();
 
   await drag(page, groupRow(page, GATHERER), groupRow(page, LAB)); // in the list: at once
-  await expect.poll(() => asked.at(-1)).toEqual({ call: "groups.merge", group: GATHERER, to: LAB });
-  expect(asked.map((b) => b.call)).toEqual(["groups.merge"]);
-  expect(calls.map((c) => c.call)).toEqual(["groups.merge_plan"]);
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual({ call: "tree.merge", node: `group:${GATHERER}`, into: `group:${LAB}` });
+  expect(asked.map((b) => b.call)).toEqual(["tree.merge"]);
+  expect(calls).toEqual([{ call: "tree.merge", node: `group:${GATHERER}`, into: `group:${LAB}`, plan: true }]);
   await expect(dialog).toBeHidden();
   await expect(groupRow(page, GATHERER)).toHaveCount(0);
   const lab = side(page).locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: LAB }) });
@@ -158,7 +160,7 @@ test("a group is not merged into itself, nor dragged at all with a database per 
     () => {
       throw new Error("not asked");
     },
-    /^groups\./,
+    /^tree\./,
   );
   await open(page);
   await drag(page, groupRow(page, GATHERER), side(page).locator("#agents .agent", { hasText: CLAUDE })); // its own actor

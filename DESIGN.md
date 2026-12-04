@@ -9101,6 +9101,18 @@ there, one taken out stays, filing one takes its task -- the page filed a task's
 in a task reads as filed in its task's folder). The live home's galaxia.db, copied and read by the code before and
 after: the same but 39 app windows in tasks, now filed with their task; 20 ms to migrate.
 
+**2c-2 as built** (2026-12-03). The eleven `tree.*` calls in the definition's system tier, in place of the 21
+`groups.*`, `folders.*` and `tasks.*` -- the system tier is Galaxia's own apps' alone and changes in any commit, so no
+protocol version changes and none of the old calls is kept. `relationships/tree/calls.ts` (`TreeCalls`) answers them by
+the changes they stand for (calls.ts's group, folder and folders-of-groups changes, the task and title changes, marks'
+hide), so the coordinator agents' scopes and the pages' rings follow as before; each answers that change's own keys
+with the list's tree after it ({folders, gatherer_folders, places, tasks, titles, hiding, now} until 2c-3). `tree.task`
+puts its items in the first item's task, or makes one; an item leaves its task by a `tree.move` without the task's
+others. The Sidebar, Groups, the Launcher and the page call them (the Sidebar's `folderCall` and Groups' `moveCall`
+turn their requests into nodes, a made folder's node back into the number the list keeps); the SDK's `system.py`, the
+kit's and @galaxia/app's declarations generated again; the routes (/api/folders, /api/gatherer-folders, /api/tasks,
+/api/groups/manage) stay, for `galaxia groups` and the tests.
+
 **Step 3, Python's habits (the plan).** `shared/habits.ts`, `shared/keyed.ts`, `live_docs/paths.ts`,
 `agents/values.ts`, `apps/words.ts`' format and the three media-type tables (`apps/types.ts`, `agents/uploads.ts`,
 `live_docs/file_kinds.ts`) go, with the "not here yet" scaffolding (`shared/phases.ts`, `connections/http/routes.ts`);

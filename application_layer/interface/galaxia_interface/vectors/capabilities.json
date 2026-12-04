@@ -1012,13 +1012,13 @@
       "result": "allowed"
     },
     {
-      "about": "organize's: an integer where an integer is taken",
+      "about": "organize's: a string where a string is taken",
       "manifest": {"name": "probe", "label": "Probe", "capabilities": {"organize": true}},
       "first_party": true,
       "side": "backend",
       "attached": [],
-      "call": "tasks.rename",
-      "args": {"group": "g", "id": "3", "to": "x"},
+      "call": "tree.reopen",
+      "args": {"node": 3},
       "result": "invalid"
     },
     {

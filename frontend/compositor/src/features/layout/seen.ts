@@ -185,7 +185,15 @@ export async function moveHidingToServer(): Promise<void> {
     for (const name of names)
       if (!had[name])
         try {
-          state.home.hiding = (await galaxia.system.groups.hide(name, choice)) as unknown as PageHome["hiding"];
+          // the group's node (a coordinator's key, "folder:<n>" / "groups:<n>" / "all", its node's)
+          const node =
+            name === "all" || /^(folder|task):\d+$/.test(name)
+              ? name
+              : /^groups:\d+$/.test(name)
+                ? `folder:${name.slice("groups:".length)}`
+                : `group:${name}`;
+          const got = (await galaxia.system.tree.hide(node, choice)) as unknown as { hiding: PageHome["hiding"] };
+          state.home.hiding = got.hiding;
         } catch (err) {
           pageData.setLive(`Not saved: ${(err as Error).message}`);
         }

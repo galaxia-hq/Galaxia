@@ -32,8 +32,8 @@ def scenario_folders_of_groups(s):
     _, got = s.http("POST", "/api/gatherer-folders", {"do": "new", "name": "Shelf"})
     shelf = (got or {}).get("made")
     s.http("POST", "/api/gatherer-folders", {"do": "file", "gatherers": ["g"], "folder": shelf})
-    s.page("folders.rename", {"id": shelf, "to": "Archive"})
-    s.page("folders.create", {"group": "g", "name": "Notes"})
+    s.page("tree.rename", {"node": f"folder:{shelf}", "name": "Archive"})
+    s.page("tree.make", {"name": "Notes", "parent": "group:g"})
 
 
 def scenario_tasks(s):
@@ -41,14 +41,14 @@ def scenario_tasks(s):
     _, got = s.http("POST", "/api/tasks", {"gatherer": "g", "do": "add", "to": "c1", "items": ["c2"]})
     tid = (got or {}).get("task")
     s.http("POST", "/api/tasks", {"gatherer": "g", "do": "rename", "id": tid, "to": "Trip"})
-    s.page("tasks.rename", {"group": "g", "id": tid, "to": ""})
+    s.page("tree.rename", {"node": f"task:{tid}", "name": ""})
     s.http("POST", "/api/tasks", {"gatherer": "g", "do": "out", "channels": ["c2"]})
     s.http("POST", "/api/tasks", {"gatherer": "g", "do": "nope"}, label="a refusal")
 
 
 def scenario_titles_and_groups_by_name(s):
-    """A group's title (groups.title); `galaxia groups` (/api/groups/manage): list, show, rename, a mistake."""
-    s.page("groups.title", {"group": "g", "title": "  Lab   work\n"})
+    """A group's title (tree.rename); `galaxia groups` (/api/groups/manage): list, show, rename, a mistake."""
+    s.page("tree.rename", {"node": "group:g", "name": "  Lab   work\n"})
     s.http("POST", "/api/groups/manage", {"op": "list"})
     s.http("POST", "/api/groups/manage", {"op": "show", "group": "g"})
     s.http("POST", "/api/groups/manage", {"op": "rename", "group": "g", "title": "Lab", "dry_run": True})
@@ -56,23 +56,23 @@ def scenario_titles_and_groups_by_name(s):
 
 
 def scenario_groups_moved_and_merged_planned(s):
-    """A new group (groups.create); the plans of moving an actor into it and of merging it (move_plan, merge_plan)."""
-    made = s.page("groups.create", {"name": "Other"})
-    other = ((made.get("value") or {}).get("made") or {}).get("group") or "Other"
-    s.page("groups.move_plan", {"group": "g", "to": other, "channels": ["c1"]})
-    s.page("groups.merge_plan", {"group": other, "to": "g"})
-    s.page("groups.move", {"group": "g", "to": other, "channels": ["c2"]})
+    """A new group (tree.make); the plans of moving an actor into it and of merging it (tree.move, tree.merge: plan)."""
+    made = s.page("tree.make", {"name": "Other", "kind": "group"})
+    other = ((made.get("value") or {}).get("made") or "group:Other").split(":", 1)[1]
+    s.page("tree.move", {"to": f"group:{other}", "items": ["c1"], "group": "g", "plan": True})
+    s.page("tree.merge", {"node": f"group:{other}", "into": "group:g", "plan": True})
+    s.page("tree.move", {"to": f"group:{other}", "items": ["c2"], "group": "g"})
     home = s.d.get("/api/home")
     s.saw("where each actor is", sorted((g["name"], a["channel"]) for g in home["gatherers"] for a in g["agents"]))
 
 
 def scenario_a_folder_closed_and_reopened(s):
-    """folders.close: every actor in it closed (one the platform runs none of left open, said why), its folders marked
-    closed; folders.reopen; a folder of no such group's refused."""
-    s.page("folders.close", {"group": "g", "id": 2})
-    s.page("folders.reopen", {"group": "g", "id": 2})
-    s.page("folders.close", {"group": "g", "id": 999}, label="no such folder")
-    s.page("folders.close", {"id": 2}, label="no group named")
+    """tree.close: every actor in it closed (one the platform runs none of left open, said why), its folders marked
+    closed; tree.reopen; no such folder, and a node not a folder, refused."""
+    s.page("tree.close", {"node": "folder:2"})
+    s.page("tree.reopen", {"node": "folder:2"})
+    s.page("tree.close", {"node": "folder:999"}, label="no such folder")
+    s.page("tree.close", {"node": "group:g"}, label="not a folder")
 
 
 def scenario_galaxia_actors_of_an_actor(s):
@@ -93,38 +93,39 @@ def scenario_galaxia_actors_of_an_actor(s):
 
 
 def scenario_a_task_moves_with_its_actors(s):
-    """Two actors of one task (tasks.add), one moved to another group (groups.move): its task's other item with it,
+    """Two actors of one task (tree.task), one moved to another group (tree.move): its task's other item with it,
     the task the other group's; then out of it again."""
-    s.page("groups.move", {"group": "g", "to": "Other", "channels": ["c1"]})
-    s.page("tasks.add", {"group": "Other", "to": "c2", "items": ["c1"], "name": "Pair"})
-    s.page("groups.move", {"group": "Other", "to": "g", "channels": ["c1"]})
+    s.page("tree.move", {"to": "group:Other", "items": ["c1"], "group": "g"})
+    s.page("tree.task", {"group": "Other", "items": ["c2", "c1"], "name": "Pair"})
+    s.page("tree.move", {"to": "group:g", "items": ["c1"], "group": "Other"})
     s.http("POST", "/api/tasks", {"gatherer": "g", "do": "rename", "id": 2, "to": "Pair, moved"})
-    s.page("tasks.out", {"group": "g", "items": ["c2"]})
-    s.page("tasks.add", {"group": "g", "to": "c1", "items": ["c1"]}, label="no item to add")
+    s.page("tree.move", {"to": "group:g", "items": ["c2"], "group": "g"})
+    s.page("tree.task", {"group": "g", "items": ["c1", "c1"]}, label="no item to add")
 
 
 def scenario_groups_split_placed_and_merged(s):
-    """A folder made a group (groups.split), placed in another group's folder (groups.place), merged back as a folder
-    (merge_plan, merge); a folder given a group of its own where it is (groups.own) and that group made a folder of
-    its parent again (`galaxia groups folder ... parent`); an actor on its own (groups.alone), and back (groups.move); refusals."""
-    made = s.page("folders.create", {"group": "g", "name": "Side"})
+    """A folder made a group (tree.make_group, top), placed in another group's folder (tree.move), merged back as a
+    folder (tree.merge: plan, then made); a folder given a group of its own where it is (tree.make_group) and that
+    group made a folder of its parent again (`galaxia groups folder ... parent`); an actor on its own (tree.alone), and
+    back (`galaxia groups actor`); refusals."""
+    made = s.page("tree.make", {"name": "Side", "parent": "group:g"})
     side = (made.get("value") or {}).get("made")
-    s.page("folders.file", {"group": "g", "items": ["c2"], "folder": side})
-    s.page("groups.split", {"group": "g", "folder": side})
-    s.page("groups.place", {"group": "Side", "to": "g"})
-    s.page("groups.merge_plan", {"group": "Side", "to": "g"})
-    s.page("groups.merge", {"group": "Side", "to": "g"})
-    made = s.page("folders.create", {"group": "g", "name": "Own"})
+    s.page("tree.move", {"to": side, "items": ["c2"], "group": "g"})
+    s.page("tree.make_group", {"node": side, "top": True})
+    s.page("tree.move", {"to": "group:g", "nodes": ["group:Side"]})
+    s.page("tree.merge", {"node": "group:Side", "into": "group:g", "plan": True})
+    s.page("tree.merge", {"node": "group:Side", "into": "group:g"})
+    made = s.page("tree.make", {"name": "Own", "parent": "group:g"})
     own = (made.get("value") or {}).get("made")
-    s.page("folders.file", {"group": "g", "items": ["c1"], "folder": own})
-    s.page("groups.own", {"group": "g", "folder": own})
+    s.page("tree.move", {"to": own, "items": ["c1"], "group": "g"})
+    s.page("tree.make_group", {"node": own})
     s.http("POST", "/api/groups/manage", {"op": "folder", "path": "Lab work/Own", "to": "parent", "dry_run": True})
     s.http("POST", "/api/groups/manage", {"op": "folder", "path": "Lab work/Own", "to": "parent"})
-    s.page("groups.alone", {"group": "g", "channel": "c1", "here": True})
+    s.page("tree.alone", {"group": "g", "item": "c1", "here": True})
     s.http("POST", "/api/groups/manage", {"op": "list"}, label="the groups, one actor on its own")
     s.http("POST", "/api/groups/manage", {"op": "actor", "actor": "c1", "to": "folder"})
-    s.page("groups.merge", {"group": "g", "to": "g"}, label="merged into itself")
-    s.page("groups.split", {"group": "g", "folder": 999}, label="no such folder")
+    s.page("tree.merge", {"node": "group:g", "into": "group:g"}, label="merged into itself")
+    s.page("tree.make_group", {"node": "folder:999", "top": True}, label="no such folder")
 
 
 def scenario_an_instance_s_place(s):

@@ -1,16 +1,14 @@
-// PLACES (DESIGN.md, step 15, section 2): where things are -- groups' titles (titles.ts), the list's folders and the
-// folders of groups and the coordinator agents over them (folders/), tasks (tasks.ts) and what attachment follows from
-// them (task_links.ts), who may use what (access.ts) -- the only part that writes galaxia.db's `titles`, the folders'
-// tables, `coordinator_over`, `tasks`, `tasked`, `tasks_grouped`, and the one that tells the store what the agent
-// layer's changes of groups do to every part's rows (application.ts). Its answers (the Python server's
-// apps/organize.py, folders/calls.py, folders/actors.py, folders/manage.py, api/home.py's and api/sessions.py's
-// routes, application_side.py):
+// RELATIONSHIPS (DESIGN.md, step 15b): where things are -- the list's tree, one table of nodes and one of items
+// (tree/nodes.ts): the folders, the groups, the tasks, the actors and app windows in them; groups' titles and hidden
+// marks; the coordinator agents over its nodes -- what attachment follows from tasks (task_links.ts), who may use what
+// (access.ts), which window serves an agent's call (serving.ts) -- the only part that writes galaxia.db's `nodes`,
+// `items`, `node_numbers`, `tasks_grouped` and `coordinator_over`, and the one that tells the store what the agent
+// layer's changes of groups do to every part's rows (application.ts). Its answers:
 //
-//     groups.create, title, move_plan, move, merge_plan, merge, own, split, alone, place      the list's groups
-//     folders.create, rename, move, delete, file, close, reopen   a group's folders (`group`), else the folders of
-//                                                                  groups
-//     tasks.add, out, rename                                       a group's tasks, attachment following
-//     POST /api/folders, /api/gatherer-folders, /api/tasks         the same, by a body {gatherer, do, ...}
+//     tree.make, rename, move, task, merge, make_group, alone,     the list's tree, by node ("group:<name>",
+//          remove, close, reopen, hide                             "folder:<n>", "task:<n>"; tree/calls.ts)
+//     POST /api/folders, /api/gatherer-folders, /api/tasks         a group's folders, the folders of groups, a group's
+//                                                                  tasks, by a body {gatherer, do, ...} (calls.ts)
 //     POST /api/actors/<op>                                        `galaxia actors`' folders (actors.ts)
 //     POST /api/groups/manage                                      `galaxia groups` (manage.ts)
 //     application.*                                                the agent layer's asking (application.ts)
@@ -37,6 +35,7 @@ import { FolderCalls, Whole } from "./calls.ts";
 import { Coordinators } from "./coordinators.ts";
 import { Groups } from "./groups.ts";
 import { join } from "./tree/in_home.ts";
+import { TreeCalls } from "./tree/calls.ts";
 import { InGroups } from "./tree/group_folders.ts";
 import { Kept } from "./tree/storage.ts";
 import { Manage } from "./commands/groups.ts";
@@ -67,6 +66,8 @@ export class Relationships implements Offered {
   readonly groups: Groups;
   readonly whole: Whole;
   readonly folderCalls: FolderCalls;
+  /** the list's tree as the system tier's calls: tree.* (tree/calls.ts) */
+  readonly treeCalls: TreeCalls;
   readonly actors: ActorCalls;
   readonly manage: Manage;
   readonly access: Access;
@@ -148,6 +149,24 @@ export class Relationships implements Offered {
       marks: this.marks,
       whole: this.whole,
       ring,
+    });
+    this.treeCalls = new TreeCalls({
+      folders: this.folderCalls,
+      taskChange: (body) => this.taskChange(body),
+      title: (body) => this.title(body),
+      hide: (body) => this.marks.hide(body),
+      tasks: this.tasksKept,
+      nodes: () => this.kept.nodes.read(),
+      tree: async () =>
+        this.kept.oneRead(() => ({
+          folders: this.inGroups.stored(),
+          gatherer_folders: this.ofGroups.stored(),
+          places: this.inGroups.places(),
+          tasks: this.tasksKept.stored(),
+          titles: this.titlesKept.stored(),
+          hiding: this.marks.hidden.stored(),
+          now: this.now(),
+        })),
     });
     this.actors = new ActorCalls({
       agents: this.agents,
@@ -320,61 +339,20 @@ export class Relationships implements Offered {
    * connections/services/. */
   register(gate: Calls, routes: Routes, callbacks: Callbacks): void {
     this.marks.register(gate, routes, callbacks);
-    const fc = this.folderCalls;
-    const group = (doing: string) => call((a) => fc.groupChange({ do: doing, ...renamed(a, { group: "gatherer" }) }));
-    const task = (doing: string) => call((a) => this.taskChange({ do: doing, ...renamed(a, { group: "gatherer" }) }));
-    const folders = (doing: string) =>
-      call((a) => {
-        const body: Row = { do: doing, ...renamed(a, {}) };
-        if (a.group) {
-          body.gatherer = body.group;
-          delete body.group;
-          if (doing === "file") {
-            body.channels = body.items;
-            delete body.items;
-          }
-          return fc.folderChange(body);
-        }
-        if (doing === "close" || doing === "reopen")
-          throw new Mistake(`folders.${doing}: a group's folder (name its group)`);
-        if (doing === "file") {
-          body.gatherers = body.items;
-          delete body.items;
-        }
-        return fc.groupsFolderChange(body);
-      });
-    gate.answer(PART, {
-      "groups.create": call((a) => fc.groupChange({ do: "new", ...a })),
-      "groups.title": call((a) => this.title(renamed(a, { group: "gatherer" }))),
-      "groups.move_plan": group("plan"),
-      "groups.move": group("move"),
-      "groups.merge_plan": group("merge_plan"),
-      "groups.merge": group("merge"),
-      "groups.own": group("own"),
-      "groups.split": group("split"),
-      "groups.alone": group("alone"),
-      "groups.place": group("place"),
-      "folders.create": folders("new"),
-      "folders.rename": folders("rename"),
-      "folders.move": folders("move"),
-      "folders.delete": folders("delete"),
-      "folders.file": folders("file"),
-      "folders.close": folders("close"),
-      "folders.reopen": folders("reopen"),
-      "tasks.add": task("add"),
-      "tasks.out": task("out"),
-      "tasks.rename": task("rename"),
-    });
+    gate.answer(
+      PART,
+      Object.fromEntries(Object.entries(this.treeCalls.calls()).map(([name, fn]) => [name, call((a) => fn(a))])),
+    );
     routes.add(
       "POST",
       "/api/folders",
-      route((body) => fc.folderChange(body)),
+      route((body) => this.folderCalls.folderChange(body)),
       PART,
     );
     routes.add(
       "POST",
       "/api/gatherer-folders",
-      route((body) => fc.groupsFolderChange(body)),
+      route((body) => this.folderCalls.groupsFolderChange(body)),
       PART,
     );
     routes.add(
@@ -398,14 +376,6 @@ export class Relationships implements Offered {
     this.application.register(callbacks);
     this.instanceAnswers.register(gate, routes);
   }
-}
-
-/** A call's arguments as its route's body: each given, under the route's name where it has another (organize.py's
- * `_set`). */
-function renamed(a: Row, names: Record<string, string>): Row {
-  const out: Row = {};
-  for (const [k, v] of Object.entries(a)) if (v !== null && v !== undefined) out[names[k] ?? k] = v;
-  return out;
 }
 
 /** What the agent service refused, as a call says it (calls.py's `serve`): its kind's status. */

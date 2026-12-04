@@ -155,7 +155,7 @@ export async function nameItem(gname: string, k: string, value: string): Promise
     it.name = text; // shown at once; the answer confirms it
     redrawNamed();
     try {
-      takeTasks(await sys().tasks.rename(gname, it.id, text));
+      takeTasks(await sys().tree.rename(`task:${it.id}`, text));
     } catch (e) {
       it.name = got[4];
       L.data.setLive(`Not named: ${(e as Error).message}`);

@@ -101,8 +101,8 @@ describe("Manage groups", () => {
     expect(row("The lab")).toBeTruthy();
   });
 
-  it("asks before a folder gets a group of its own, then makes it through groups.own and the page follows", async () => {
-    const p = playHost(HOME, { "groups.own": { own: { group: "Work", actors: ["d1"], apps: [] } } });
+  it("asks before a folder gets a group of its own, then makes it through tree.make_group and the page follows", async () => {
+    const p = playHost(HOME, { "tree.make_group": { own: { group: "Work", actors: ["d1"], apps: [] } } });
     render(<Groups />);
     act(() => openGroups());
     fireEvent.click([...row("Work").querySelectorAll(".mg-opt")][1]);
@@ -115,7 +115,7 @@ describe("Manage groups", () => {
     expect(document.activeElement).toBe(go); // its button in focus, once there is one
     fireEvent.submit(question()!.querySelector("form")!);
     await flush();
-    expect(p.made).toEqual([{ call: "groups.own", args: ["demo", 5] }]);
+    expect(p.made).toEqual([{ call: "tree.make_group", args: ["folder:5", {}] }]);
     expect(p.follows).toEqual([{ group: "demo", to: "Work", actors: ["d1"], apps: [] }]);
     expect(p.said).toEqual(["Work is a group of its own"]);
     expect(question()).toBeNull();
@@ -124,18 +124,18 @@ describe("Manage groups", () => {
 
   it("a group inside a folder back in the group around it: the merge's plan asked, its question, then merged", async () => {
     const p = playHost(HOME, {
-      "groups.merge_plan": { folder: "lab", apps: [] },
-      "groups.merge": { merged: { folder: 60, actors: ["l1"], apps: [], joined: {} } },
+      "tree.merge": (_node: unknown, _into: unknown, o?: { plan?: boolean }) =>
+        o?.plan ? { folder: "lab", apps: [] } : { merged: { folder: 60, actors: ["l1"], apps: [], joined: {} } },
     });
     render(<Groups />);
     act(() => openGroups());
     fireEvent.click([...row("lab").querySelectorAll(".mg-opt")][0]);
     await flush();
-    expect(p.made).toEqual([{ call: "groups.merge_plan", args: ["lab", "demo", { into: 5 }] }]);
+    expect(p.made).toEqual([{ call: "tree.merge", args: ["group:lab", "folder:5", { plan: true }] }]);
     expect(question()?.querySelector("h3")?.textContent).toBe("Make lab part of demo again?");
     fireEvent.submit(question()!.querySelector("form")!);
     await flush();
-    expect(p.made.at(-1)).toEqual({ call: "groups.merge", args: ["lab", "demo", { into: 5 }] });
+    expect(p.made.at(-1)).toEqual({ call: "tree.merge", args: ["group:lab", "folder:5"] });
     expect(p.follows).toEqual([
       { group: "lab", to: "demo", actors: ["l1"], apps: [], joined: {}, open: [5, 60] }, // where it went, shown
     ]);
@@ -143,10 +143,10 @@ describe("Manage groups", () => {
 
   it("a refusal said in the question, its button there to press again; a plan refused says why", async () => {
     const p = playHost(HOME, {
-      "groups.own": () => {
+      "tree.make_group": () => {
         throw new Error("no such folder");
       },
-      "groups.move_plan": () => {
+      "tree.move": () => {
         throw new Error("not in the home's one database");
       },
     });
@@ -160,8 +160,8 @@ describe("Manage groups", () => {
     expect(p.follows).toEqual([]);
   });
 
-  it("names a new folder in a row: Enter makes it through folders.create; Esc closes the box, not the panel", async () => {
-    const p = playHost(HOME, { "folders.create": { made: 9 } });
+  it("names a new folder in a row: Enter makes it through tree.make; Esc closes the box, not the panel", async () => {
+    const p = playHost(HOME, { "tree.make": { made: "folder:9" } });
     render(<Groups />);
     act(() => openGroups());
     fireEvent.click(row("Work").querySelector(".mg-add")!);
@@ -177,12 +177,12 @@ describe("Manage groups", () => {
     fireEvent.input(again, { target: { value: "Drafts" } });
     fireEvent.keyDown(again, { key: "Enter" });
     await flush();
-    expect(p.made).toEqual([{ call: "folders.create", args: ["Drafts", { group: "demo", parent: 5 }] }]);
+    expect(p.made).toEqual([{ call: "tree.make", args: ["Drafts", { parent: "folder:5" }] }]);
     expect(p.follows).toEqual([{ group: "demo", to: "demo", open: [5, 9] }]);
   });
 
   it("refuses a folder's name one beside it has, saying why, and makes a group at the top", async () => {
-    const p = playHost(HOME, { "groups.create": { made: { group: "Ideas", title: "Ideas" } } });
+    const p = playHost(HOME, { "tree.make": { made: "group:Ideas", titles: { Ideas: "Ideas" } } });
     render(<Groups />);
     act(() => openGroups());
     fireEvent.click(row("demo").querySelector(".mg-add")!);
@@ -197,13 +197,13 @@ describe("Manage groups", () => {
     fireEvent.input(top, { target: { value: "Ideas" } });
     fireEvent.keyDown(top, { key: "Enter" });
     await flush();
-    expect(p.made).toEqual([{ call: "groups.create", args: ["Ideas", {}] }]);
+    expect(p.made).toEqual([{ call: "tree.make", args: ["Ideas", { kind: "group" }] }]);
     expect(p.said.at(-1)).toBe("Made the group Ideas");
   });
 
   it("Esc: the question on top closed first, then the panel -- by its host; while a change is under way, neither", async () => {
     let done: (v: unknown) => void = () => {};
-    const p = playHost(HOME, { "groups.own": () => new Promise((r) => (done = r)) });
+    const p = playHost(HOME, { "tree.make_group": () => new Promise((r) => (done = r)) });
     render(<Groups />);
     act(() => openGroups());
     fireEvent.click([...row("Work").querySelectorAll(".mg-opt")][1]);

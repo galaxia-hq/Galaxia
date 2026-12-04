@@ -220,7 +220,7 @@ async function addToTask(gname: string, k: string, harness: string): Promise<voi
     // started as any actor is (startSession): listed, shown in Chat -- beside the one it is added to -- its task joined
     // and its folder taken first
     await L.panes.startSession(gname, cwd, harness, async (s) => {
-      takeTasks(await sys().tasks.add(gname, to, [s.session_id]));
+      takeTasks(await sys().tree.task(gname, [to, s.session_id]));
       if (fid !== null)
         await folderPost(gname, { do: "file", channels: [s.session_id], folder: fid }, (tree) => {
           tree.filed[s.session_id] = fid;
@@ -242,7 +242,7 @@ async function addAppToTask(gname: string, k: string, name: string): Promise<voi
   await showItemsTask(g, k);
   try {
     const inst = await L.appHost.open(name, gname, (a ? L.panes.cwdOf(a) : o!.folder) || null);
-    if (!o || inst.id !== o.id) takeTasks(await sys().tasks.add(gname, LK.keptAs(CTX, g, k), [appItem(inst.id)]));
+    if (!o || inst.id !== o.id) takeTasks(await sys().tree.task(gname, [LK.keptAs(CTX, g, k), appItem(inst.id)]));
     await readApps(gname, true);
     await showIt(gname, appItem(inst.id), null); // added: its panel shown above them and selected (layout.show)
   } catch (e) {
@@ -276,7 +276,14 @@ export async function takeOut(gname: string, k: string): Promise<void> {
   const g = named(gname);
   if (!g || LK.itemTaskOf(CTX, g, k) === null) return;
   try {
-    takeTasks(await sys().tasks.out(gname, [LK.keptAs(CTX, g, k)]));
+    // out of it where it is: moved, without the task's others, into the folder the task is in
+    const fid = LK.itemFolder(CTX, g, k);
+    takeTasks(
+      await sys().tree.move(fid !== null ? `folder:${fid}` : `group:${gname}`, {
+        items: [LK.keptAs(CTX, g, k)],
+        group: gname,
+      }),
+    );
   } catch (e) {
     L.panes.paneNote(`Take it out of the task: ${(e as Error).message}`);
   }
@@ -292,13 +299,7 @@ export async function joinTask(gname: string, k: string, items: string[]): Promi
   const a = isAppItem(k) ? null : LK.actorOf(g, k);
   const fid = a ? folderOf(gname, a) : appFolder(CTX, gname, k.slice(APP_ITEM.length));
   try {
-    takeTasks(
-      await sys().tasks.add(
-        gname,
-        LK.keptAs(CTX, g, k),
-        items.map((c) => LK.keptAs(CTX, g, c)),
-      ),
-    );
+    takeTasks(await sys().tree.task(gname, [LK.keptAs(CTX, g, k), ...items.map((c) => LK.keptAs(CTX, g, c))]));
   } catch (e) {
     L.panes.paneNote(`Put in the task: ${(e as Error).message}`);
     return;

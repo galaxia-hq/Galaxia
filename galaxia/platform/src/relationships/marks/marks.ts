@@ -87,7 +87,6 @@ export class Marks implements Offered {
   register(gate: Calls, routes: Routes, callbacks: Callbacks): void {
     gate.answer(PART, {
       "agents.save": call((a) => this.save(renamed(a, { group: "gatherer" }))),
-      "groups.hide": call((a) => this.hide(renamed(a, { group: "gatherer" }))),
       "home.seen": call((a) => this.seenMarks.look(a.seen)),
     });
     routes.add(

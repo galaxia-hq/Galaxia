@@ -28,12 +28,12 @@ def scenario_seen(s):
 
 
 def scenario_hidden(s):
-    """groups.hide: hidden, shown, as its activity has it; a bad choice, no group: refused."""
-    s.page("groups.hide", {"group": "g", "choice": "hidden"})
-    s.page("groups.hide", {"group": "quiet", "choice": "shown"})
-    s.page("groups.hide", {"group": "g", "choice": ""})
-    s.page("groups.hide", {"group": "g", "choice": "gone"}, label="a bad choice")
-    s.page("groups.hide", {"group": "", "choice": "hidden"}, label="no group")
+    """tree.hide: hidden, shown, as its activity has it; a bad choice, no node: refused."""
+    s.page("tree.hide", {"node": "group:g", "choice": "hidden"})
+    s.page("tree.hide", {"node": "group:quiet", "choice": "shown"})
+    s.page("tree.hide", {"node": "group:g", "choice": ""})
+    s.page("tree.hide", {"node": "group:g", "choice": "gone"}, label="a bad choice")
+    s.page("tree.hide", {"node": "", "choice": "hidden"}, label="no node")
     s.saw("the home's hiding", s.d.get("/api/home").get("hiding"))
 
 

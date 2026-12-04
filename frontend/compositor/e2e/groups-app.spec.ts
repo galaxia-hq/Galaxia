@@ -84,10 +84,10 @@ test("a move made in Manage groups is followed by the page: its list read again,
   await twoGroups(page, moved);
   let claude = "";
   const calls = await groupsCalls(page, (c) => {
-    if (c.call === "groups.move_plan")
-      return { actors: c.channels, from: GATHERER, to: LAB, folder: null, before: {}, after: {} };
+    if (c.call === "tree.move" && c.plan)
+      return { actors: c.items, from: GATHERER, to: LAB, folder: null, before: {}, after: {} };
     moved.channel = claude;
-    return { moved: { actors: c.channels, apps: [], joined: {}, from: GATHERER, to: LAB }, folders: {}, tasks: {} };
+    return { moved: { actors: c.items, apps: [], joined: {}, from: GATHERER, to: LAB }, folders: {}, tasks: {} };
   });
   await open(page);
   claude = (await side(page).locator("#agents .agent", { hasText: CLAUDE }).getAttribute("data-key"))!.slice(
@@ -100,8 +100,8 @@ test("a move made in Manage groups is followed by the page: its list read again,
   await question(page).getByRole("button", { name: "Move" }).click();
   await expect(question(page)).toHaveCount(0);
   expect(calls).toEqual([
-    { call: "groups.move_plan", group: GATHERER, to: LAB, channels: [claude] },
-    { call: "groups.move", group: GATHERER, to: LAB, channels: [claude] },
+    { call: "tree.move", to: `group:${LAB}`, items: [claude], group: GATHERER, plan: true },
+    { call: "tree.move", to: `group:${LAB}`, items: [claude], group: GATHERER },
   ]);
   await expect(page.locator(".pane-note")).toHaveText(`Moved to the ${LAB} group`); // (notify.say)
   await expect(inGroup(page, LAB, CLAUDE)).toBeVisible(); // the list's home read again (layout.follow)

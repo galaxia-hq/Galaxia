@@ -468,54 +468,6 @@ export interface SystemContributions {
   watch(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
 }
 
-/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `folders.*`. */
-export interface SystemFolders {
-  /** a new folder named `name`: `group`'s, in its folder `parent` (none: at its top) -> {folders (every group's), made: its id}; no group, a folder of groups, in `parent` -> {gatherer_folders, made} (capability `organize`) */
-  create(name: string, options?: { group?: string; parent?: number }): Promise<JSONObject>;
-  /** the folder (of `group`; none: of groups) named `to` -> {folders} or {gatherer_folders} (capability `organize`) */
-  rename(id: number, to: string, options?: { group?: string }): Promise<JSONObject>;
-  /** the folder (of `group`; none: of groups) put in folder `parent` (none: at the top) -> {folders} or {gatherer_folders} (capability `organize`) */
-  move(id: number, options?: { parent?: number; group?: string }): Promise<JSONObject>;
-  /** the folder (of `group`; none: of groups) deleted, what was in it moved up -> {folders} or {gatherer_folders} (capability `organize`) */
-  delete(id: number, options?: { group?: string }): Promise<JSONObject>;
-  /** `items` put in folder `folder` (none: at the top): `group`'s actors, by their channels -> {folders}; no group, groups, by their names -> {gatherer_folders} (capability `organize`) */
-  file(items: unknown[], options?: { folder?: number; group?: string }): Promise<JSONObject>;
-  /** the group's folder closed: every actor in it closed, its bookmark off, its terminals ended, then it marked closed, with the folders in it -> {folders, left: the actors in it left open, saved: every one saved after} (capability `organize`) */
-  close(group: string, id: number): Promise<JSONObject>;
-  /** a closed folder of the group open again -> {folders} (capability `organize`) */
-  reopen(group: string, id: number): Promise<JSONObject>;
-}
-
-/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `groups.*`. */
-export interface SystemGroups {
-  /** a new group, `name` its title, in the folder of groups `folder` (none: at the list's top) -> {made, titles, gatherer_folders} (capability `organize`) */
-  create(name: string, options?: { folder?: number }): Promise<JSONObject>;
-  /** the user's name for the group ("": none) -> every group's (capability `organize`) */
-  title(group: string, title: string): Promise<JSONObject>;
-  /** the group kept "hidden" or "shown" in the list ("": as its activity has it) -> every group's choice (capability `organize`) */
-  hide(group: string, choice: string): Promise<JSONObject>;
-  /** what groups.move would do -- the actors and apps it moves, what moves with them -- for the user to be asked first (capability `organize`) */
-  movePlan(group: string, to: string, options?: { channels?: unknown[]; folder?: number }): Promise<JSONObject>;
-  /** actors of `group` (`channels`), or its folder `folder` with every actor in it, moved into group `to` -- its folder `into` (none: its top) -- in the home's one database -> {moved, folders, tasks} (capability `organize`) */
-  move(
-    group: string,
-    to: string,
-    options?: { channels?: unknown[]; folder?: number; into?: number },
-  ): Promise<JSONObject>;
-  /** what groups.merge would do, for the user to be asked first (capability `organize`) */
-  mergePlan(group: string, to: string, options?: { into?: number }): Promise<JSONObject>;
-  /** the group made a folder of group `to` (in its folder `into`), named after it, everything in it with it -> {merged: {folder, actors, apps, joined}, folders, tasks} (capability `organize`) */
-  merge(group: string, to: string, options?: { into?: number }): Promise<JSONObject>;
-  /** the group's folder given a group of its own, where it is -> {own: {group, actors, apps}, folders, tasks, titles, places} (capability `organize`) */
-  own(group: string, folder: number): Promise<JSONObject>;
-  /** the group's folder made a group of its own, at the list's top -> {split: {group, actors, apps}, folders, tasks, titles} (capability `organize`) */
-  split(group: string, folder: number): Promise<JSONObject>;
-  /** an actor taken out of every group, on its own -- `here`: staying in its folder -> {alone: {group, actors, apps}, folders, tasks, places} (capability `organize`) */
-  alone(group: string, channel: string, options?: { here?: boolean }): Promise<JSONObject>;
-  /** the group (an actor on its own's too) put in group `to`'s folder `into`, keeping its own group (`to` "": at the list's top) -> {placed, places, gatherer_folders} (capability `organize`) */
-  place(group: string, to: string, options?: { into?: number }): Promise<JSONObject>;
-}
-
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `history.*`. */
 export interface SystemHistory {
   /** ag asked to build the agent's history now: what its group's policy says came of it (capability `chat`) */
@@ -556,14 +508,33 @@ export interface SystemNotify {
   settle(group: string, id: string, which: string): Promise<void>;
 }
 
-/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `tasks.*`. */
-export interface SystemTasks {
-  /** items -- actors by their channels, apps' instances as "app:<id>" -- put in the task item `to` is in (in none: one made of them all, called `name`; none: named by what is in it), each agent attached to the task's apps before its agent starts -> {tasks (every group's), now, task, attached: {channel: [instance ids]}}. Refused: the coordinator agent, an app every agent of the group uses, an app that adding to a task doesn't put in one (capability `organize`) */
-  add(group: string, to: string, items: unknown[], options?: { name?: string }): Promise<JSONObject>;
-  /** items taken out of their tasks, detached from its apps -> {tasks, now} (capability `organize`) */
-  out(group: string, items: unknown[]): Promise<JSONObject>;
-  /** the task named `to` ("": by what is in it again) -> {tasks, now} (capability `organize`) */
-  rename(group: string, id: number, to: string): Promise<JSONObject>;
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `tree.*`. */
+export interface SystemTree {
+  /** a new folder named `name` under node `parent` -- a group ("group:<name>") or a folder ("folder:<n>"); none or "all": a folder of groups at the list's top -- or, `kind` "group", a new group titled `name`, at the top or in the folder of groups `parent` -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, made: its node (capability `organize`) */
+  make(name: string, options?: { parent?: string; kind?: string }): Promise<JSONObject>;
+  /** a folder's or task's name, a group's title ("": its own again) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`) */
+  rename(node: string, name: string): Promise<JSONObject>;
+  /** `items` of group `group` -- actors by their channels, app windows as "app:<id>" -- put under node `to`: in their group, filed there (a task's every item: the task with them; some of them: out of it); in another group's, moved there; in a task ("task:<n>"), joining it. Or one of `nodes`: a folder within its group, or into another group's with every actor in it; a folder of groups among those; a group into a folder of groups, or into another group's folder keeping its own context, or back at the top (`to` "all"); a task, its items with it. `plan`: what a move into another group would do, for the user to be asked first -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`) */
+  move(
+    to: string,
+    options?: { items?: unknown[]; group?: string; nodes?: unknown[]; plan?: boolean },
+  ): Promise<JSONObject>;
+  /** a task made of `items` (two or more) of group `group`, where the first of them is, called `name` (none: named by what is in it), each agent attached to its apps -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, task, attached. Refused: the coordinator agent, an app every agent of the group uses (capability `organize`) */
+  task(group: string, items: unknown[], options?: { name?: string }): Promise<JSONObject>;
+  /** the group `node` made a folder of the group node `into` is in (at `into`), named after it: everything in it shares that group's context. `plan`: what it would do, for the user to be asked first -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, merged (capability `organize`) */
+  merge(node: string, into: string, options?: { plan?: boolean }): Promise<JSONObject>;
+  /** a group's folder `node` made a group of its own, where it is (`top`: at the list's top) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, own or split (capability `organize`) */
+  makeGroup(node: string, options?: { top?: boolean }): Promise<JSONObject>;
+  /** an actor of group `group` taken out of every group, on its own (`here`: staying in its folder) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, alone (capability `organize`) */
+  alone(group: string, item: string, options?: { here?: boolean }): Promise<JSONObject>;
+  /** the folder `node` gone, what was in it moved up -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`) */
+  remove(node: string): Promise<JSONObject>;
+  /** a group's folder closed: every actor in it closed, its bookmark off, its terminals ended, then it marked closed, with the folders in it -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now}, left (the actors left open), saved (capability `organize`) */
+  close(node: string): Promise<JSONObject>;
+  /** a closed folder open again -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`) */
+  reopen(node: string): Promise<JSONObject>;
+  /** node `node` (a group, or the node a coordinator agent is over: a folder, "all") kept "hidden" or "shown" in the list ("": as its activity has it) -> what the change answered, with the list's tree after it: {folders, gatherer_folders, places, tasks, titles, hiding, now} (capability `organize`) */
+  hide(node: string, choice: string): Promise<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone, part by part. */
@@ -573,10 +544,8 @@ export interface SystemCalls {
   readonly commands: SystemCommands;
   readonly config: SystemConfig;
   readonly contributions: SystemContributions;
-  readonly folders: SystemFolders;
-  readonly groups: SystemGroups;
   readonly history: SystemHistory;
   readonly home: SystemHome;
   readonly notify: SystemNotify;
-  readonly tasks: SystemTasks;
+  readonly tree: SystemTree;
 }

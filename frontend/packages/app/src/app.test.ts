@@ -351,7 +351,7 @@ describe("one of Galaxia's own apps", () => {
       );
       assert.equal(await shell.apps.close("g", "other"), null);
       assert.deepEqual(fake.closed, ["other"]);
-      assert.deepEqual(await shell.groups.movePlan("g", "h", { channels: ["c1"] }), {});
+      assert.deepEqual(await shell.tree.move("group:h", { items: ["c1"], group: "g", plan: true }), {});
       await fake.close();
     } finally {
       delete process.env.GALAXIA_FIRST_PARTY_APPS;

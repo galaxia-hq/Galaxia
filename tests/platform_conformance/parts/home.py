@@ -38,7 +38,7 @@ def scenario_home_watch_whole_then_a_change(s):
     first = page.item(got["stream"])
     s.saw("its first item's keys", sorted(first))
     page2 = s.system()
-    page2.value("groups.title", {"group": "g", "title": "Lab"})
+    page2.value("tree.rename", {"node": "group:g", "name": "Lab"})
     second = page.item(got["stream"])
     s.saw("then", {k: (sorted(v) if isinstance(v, dict) else v) for k, v in second.items()})
     page.panel.say({"cancel": got["stream"]})
@@ -135,11 +135,11 @@ def scenario_home_watch_patches_make_the_home(s):
     first = page.item(got["stream"])
     home, v = first["home"], first["v"]
     other = s.system()
-    steps = [[("folders.create", {"group": "g", "name": "Bench"})],
+    steps = [[("tree.make", {"name": "Bench", "parent": "group:g"})],
              [("agents.save", {"group": "g", "channel": "c2", "saved": True})],
-             [("tasks.add", {"group": "g", "to": "c1", "items": ["c2"], "name": "Pair"})],
-             [("groups.hide", {"group": "g", "choice": "hidden"})],
-             [("home.seen", {"seen": [["g", "c1", 1700000000.5]]}), ("groups.title", {"group": "g", "title": "Desk"})]]
+             [("tree.task", {"group": "g", "items": ["c1", "c2"], "name": "Pair"})],
+             [("tree.hide", {"node": "group:g", "choice": "hidden"})],
+             [("home.seen", {"seen": [["g", "c1", 1700000000.5]]}), ("tree.rename", {"node": "group:g", "name": "Desk"})]]
     for calls in steps:
         for call, args in calls:
             other.value(call, args)
@@ -164,7 +164,7 @@ def scenario_home_watch_by_topics(s):
                              "hiding": first["home"].get("hiding")})
     other = s.system()
     other.value("agents.save", {"group": "g", "channel": "c1", "saved": True})     # not followed: nothing sent
-    other.value("groups.title", {"group": "g", "title": "Shelf"})                  # followed
+    other.value("tree.rename", {"node": "group:g", "name": "Shelf"})                  # followed
     item = page.item(got["stream"])
     s.saw("then", {"base is the first": item["base"] == first["v"], "changes": _without_now(item["changes"])})
     page.panel.say({"cancel": got["stream"]})
@@ -186,7 +186,7 @@ def scenario_the_page_s_stream_past_its_first(s):
         s.saw("its first events", [n for n, _ in got])
         s.saw("the other actors", [[v["gatherer"], v["channel"], sorted(v["agent"])] for n, v in got if n == "actor"])
         home = next(v for n, v in got if n == "home")
-        s.system().value("groups.title", {"group": "g", "title": "Desk"})
+        s.system().value("tree.rename", {"node": "group:g", "name": "Desk"})
         _, patch = st.next("home-patch")
         s.saw("then", {"base is the v sent": patch["base"] == home["v"], "changes": _without_now(patch["changes"])})
     with s.d.stream("/api/stream") as st:
@@ -269,7 +269,7 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
     the apps listed, `galaxia groups`, an actor's folders, apps and `platform_ls` -- every object's keys
     in the Python server's order (`_ordered`), lists in its order."""
     for name in ("10", "9"):
-        s.page("groups.create", {"name": name})
+        s.page("tree.make", {"name": name, "kind": "group"})
     made = {}
     for group in ("g", "10", "9"):
         for _ in range(2):
@@ -277,9 +277,9 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
             made.setdefault(group, []).append((got or {}).get("session_id"))
     for group in ("g", "10", "9"):
         one, other = made[group]
-        s.page("folders.create", {"group": group, "name": f"In {group}"})
-        s.page("tasks.add", {"group": group, "to": one, "items": [other], "name": f"Task {group}"})
-        s.page("groups.title", {"group": group, "title": f"Title {group}"})
+        s.page("tree.make", {"name": f"In {group}", "parent": f"group:{group}"})
+        s.page("tree.task", {"group": group, "items": [one, other], "name": f"Task {group}"})
+        s.page("tree.rename", {"node": f"group:{group}", "name": f"Title {group}"})
         s.http("POST", "/api/saved", {"gatherer": group, "channel": one, "saved": True})
         s.http("POST", "/api/seen", {"seen": [[group, one, 100]]})
     me = made["9"][0]
@@ -287,13 +287,13 @@ def scenario_groups_and_an_instance_named_as_numbers(s):
     s.http("POST", "/api/apps/rename", {"gatherer": "10", "instance": inst.id, "name": "2"})
     s.http("POST", "/api/apps/notify", {"app": "notepad", "gatherer": "10", "instance": inst.id, "title": "2",
                                         "text": "two", "key": "2"})
-    s.page("groups.hide", {"group": "9", "choice": "hidden"})
-    s.page("groups.hide", {"group": "g", "choice": "shown"})
+    s.page("tree.hide", {"node": "group:9", "choice": "hidden"})
+    s.page("tree.hide", {"node": "group:g", "choice": "shown"})
     _, got = s.http("POST", "/api/gatherer-folders", {"do": "new", "name": "Shelf"})
     s.http("POST", "/api/gatherer-folders", {"do": "file", "gatherers": ["g", "10", "9"],
                                              "folder": (got or {}).get("made")})
-    s.page("groups.place", {"group": "9", "to": "g"})
-    s.page("groups.place", {"group": "10", "to": "g"})
+    s.page("tree.move", {"to": "group:g", "nodes": ["group:9"]})
+    s.page("tree.move", {"to": "group:g", "nodes": ["group:10"]})
 
     # A group's actors in the order made: the agent layer lists them by their last activity, and two made a moment
     # apart with none tie, broken by timing (the same through either platform, which passes the order on).
