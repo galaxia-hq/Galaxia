@@ -1,10 +1,12 @@
 // What the agent said in a turn, under the user's message: a message, folded to its first line (the last whole until a
 // click folds it); a run of its thinking, drawn as one with "Thought:" before its first line; its harness's own notes
-// among them; and the turn's latest call, while it has said and thought nothing readable since.
+// among them; a subagent it started as an actor, a card (Subagent); and the turn's latest call, while it has said and
+// thought nothing readable since.
 import { firstLine } from "@galaxia/ui/format";
 import { Markdown } from "@galaxia/ui/Markdown";
 import { unplanned } from "@galaxia/ui/md";
 import { useChat } from "./context";
+import { Html } from "./Hosted";
 import { CallLabel, CallView } from "./side/CallView";
 import { foldsOf } from "./store";
 import type { Reply as ReplyData, Turn } from "./types";
@@ -18,9 +20,16 @@ export const NOTED: Record<string, string> = {
 
 const noted = (kind: string) => Object.hasOwn(NOTED, kind);
 
-/** Whether a reply is drawn: a message, a note, or thinking with something to read (encrypted thinking has nothing). */
+/** a subagent it started as an actor (the agent layer's `spawned` with `actor`: actors_new) */
+export const SUBAGENT = "subagent";
+
+/** Whether a reply is drawn: a message, a note, a subagent, or thinking with something to read (encrypted thinking has
+ * nothing). */
 export const drawn = (r: ReplyData): boolean =>
-  r.kind === "text" || noted(r.kind) || (r.kind === "thinking" && (r.texts || []).length > 0);
+  r.kind === "text" ||
+  noted(r.kind) ||
+  (r.kind === SUBAGENT && !!r.id) ||
+  (r.kind === "thinking" && (r.texts || []).length > 0);
 
 /** A message, or a run of thinking; `main`, the turn's last message: shown whole until a click folds it, which is kept
  * (store.ts's `closed`). Its id keeps its place in the turn: the last, once a message follows it, starts folded. */
@@ -28,6 +37,7 @@ export function Reply({ r, i, n, main = false }: { r: ReplyData; i: number; n: n
   const { feed, folds } = useChat();
   const id = `fl-${main ? "m" : "r"}-${n}-${i}`;
   if (noted(r.kind)) return <Noted r={r} id={id} />;
+  if (r.kind === SUBAGENT) return <Subagent r={r} id={id} />;
   const thought = r.kind !== "text",
     text = thought ? (r.texts || []).join("\n\n") : r.text || "";
   return (
@@ -61,6 +71,38 @@ function Noted({ r, id }: { r: ReplyData; id: string }) {
       </summary>
       {r.text ? <Markdown text={r.text} breaks /> : <div className="fl-none">Empty.</div>}
     </details>
+  );
+}
+
+/** A subagent the agent started, an actor of the platform's: a card naming it -- its avatar, its name (else what it was
+ * asked first, else its name as it was started) -- whose click opens its Chat (its link, ag://actors/<id>: the page
+ * opens it as a click on its row does); under it, its final reply once a wait (actors_wait) said it, folded to its first
+ * line. One no longer in the home: its name as it was started, no avatar. */
+function Subagent({ r, id }: { r: ReplyData; id: string }) {
+  const { host } = useChat();
+  const a = host.actors(null).find((x) => x.channel === r.id) ?? null;
+  const name =
+    a?.name?.text || firstLine(a?.last_user_message || "", 120) || r.name || `Actor ${String(r.id).slice(0, 8)}`;
+  return (
+    <div className="fl-sub" id={id}>
+      <a className="fl-sub-card" href={`ag://actors/${r.id}`} title={`Open ${name}`}>
+        <Html node={host.crewFace(a)} />
+        <span className="crew-body">
+          <span className="crew-from">Subagent</span>
+          <span className="fl-sub-name">{name}</span>
+        </span>
+      </a>
+      {r.text ? (
+        <details className="fl-reply noted report" id={`${id}-said`}>
+          <summary title="Show or fold its reply">
+            <span className="dot">●</span>
+            <span className="lbl">Replied:</span>
+            <span className="first">{firstLine(unplanned(r.text).replace(/`|\*\*|^#{1,6}\s+/gm, ""), 200)}</span>
+          </summary>
+          <Markdown text={r.text} />
+        </details>
+      ) : null}
+    </div>
   );
 }
 

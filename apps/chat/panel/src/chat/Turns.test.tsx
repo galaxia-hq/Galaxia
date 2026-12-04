@@ -4,8 +4,10 @@
 import { act, fireEvent } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  actorOf,
   callRunOf,
   currentOf,
+  gathererOf,
   failingOf,
   harnessInfoOf,
   homeOf,
@@ -147,6 +149,35 @@ describe("Turns", () => {
     expect(main().hasAttribute("open")).toBe(false);
     page.draw({ files: {} });
     expect(main().open).toBe(true);
+  });
+
+  it("draws a subagent it started as an actor as a card that opens it, its reply under it", () => {
+    const sub = actorOf("a1b2c3d4-0000", { avatar: "animal/owl", name: { text: "Counter", by: "user" } });
+    const t = turn(0, {
+      replies: [
+        replyOf({ kind: "subagent", id: sub.channel, name: "Count the words", text: "**42** words.\nIn a.txt." }),
+        replyOf({ kind: "subagent", id: "gone0000-1", name: "Check the links" }), // not in the home
+        replyOf({ kind: "text", text: "Done." }),
+      ],
+    });
+    const { page } = testPage([t], {
+      home: homeOf({ now: AT, gatherers: [gathererOf("g", { agents: [ACTOR, sub] })] }),
+    });
+    const node = page.draw();
+    const [card, gone] = [...node.querySelectorAll(".fl-sub")];
+    const link = card.querySelector("a.fl-sub-card")!;
+    expect(link.getAttribute("href")).toBe("ag://actors/a1b2c3d4-0000"); // (the page opens it: links.ts)
+    expect(link.querySelector(".crew-face")!.getAttribute("src")).toBe("/avatars/animal/owl.svg");
+    expect([link.querySelector(".crew-from")!.textContent, link.querySelector(".fl-sub-name")!.textContent]).toEqual([
+      "Subagent",
+      "Counter",
+    ]);
+    const said = card.querySelector("details.fl-reply")!;
+    expect(said.querySelector(".lbl")!.textContent).toBe("Replied:");
+    expect(said.querySelector(".first")!.textContent).toBe("42 words.");
+    expect(gone.querySelector(".fl-sub-name")!.textContent).toBe("Check the links"); // its name as it was started
+    expect(gone.querySelector(".crew-face.none")).not.toBeNull();
+    expect(gone.querySelector("details")).toBeNull(); // no reply yet
   });
 
   it("draws what a turn's agent thought, its notes, and its latest call while nothing followed it", () => {

@@ -338,6 +338,20 @@ export function pass(ctx: PassContext, evs: Ev[], carry: Carry | null, final: bo
         if (made && made.id) {
           agents[made.id] = made.name || "";
           if (made.later) spawned[made.id] = { n: (head.n as number) ?? null, given: false };
+          // an actor started as its subagent (actors_new): a card among the turn's replies, its reply put under it
+          if (made.actor)
+            (head.replies as Obj[]).push({ kind: "subagent", id: made.id, name: made.name || "", _o: order.length });
+        }
+        for (const w of p.waited || []) {
+          // a wait's reply (actors_wait): under the card of the subagent it is -- the latest said -- else, a subagent
+          // whose card is not drawn (none started here), as its report once
+          const start = spawned[w.id];
+          if (!start) continue;
+          const said = replyOf(start.n);
+          const k = said.findIndex((r) => r.kind === "subagent" && r.id === w.id);
+          if (k >= 0) said[k] = { ...said[k], text: w.text };
+          else if (!start.given) said.push({ kind: "report", name: agents[w.id] ?? "", text: w.text });
+          start.given = true;
         }
       } else if (p.kind === "text" && p.role === "assistant" && strip(p.text || "")) {
         (head.replies as Obj[]).push({ kind: "text", text: p.text, _o: order.length });

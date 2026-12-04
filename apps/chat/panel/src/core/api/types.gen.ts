@@ -2163,8 +2163,10 @@ export interface components {
       text?: string;
       /** @description thinking's runs; none readable when encrypted */
       texts?: string[];
-      /** @description a report's task, or the session a message came from */
+      /** @description a report's task, or the session a message came from; a subagent's name as it was started */
       name?: string | null;
+      /** @description a subagent's (kind "subagent": an actor its turn started): the actor's id */
+      id?: string;
       /** @description how many of the turn's calls came before it */
       after: number;
     };

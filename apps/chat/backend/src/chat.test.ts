@@ -179,6 +179,31 @@ describe("Chat's backend's views of agents", () => {
     assert.equal(bad, 400); // (whose group?)
   });
 
+  it("shows a subagent started as an actor as a card in its turn, the reply a later wait gave under it", async () => {
+    const call = (id: string, name: string, input: Record<string, unknown>) =>
+      log.add("tool_call", [{ kind: "call", id, name, input, view: {}, label: name, doing: "run" }]);
+    log.user("Count the words, with a subagent.");
+    call("s1", "mcp__ag-apps__actors_new", { text: "Count the words", subagent: true });
+    const spawned = { id: "a1b2c3d4", name: "Count the words", later: true, actor: true };
+    log.add("tool_output", [{ kind: "result", id: "s1", error: false, text: "{}", spawned }]);
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "Started it." }]);
+    log.user("Is it done?");
+    call("w1", "mcp__ag-apps__actors_wait", { refs: ["a1b2c3d4"] });
+    const waited = [{ id: "a1b2c3d4", text: "42 words." }];
+    log.add("tool_output", [{ kind: "result", id: "w1", error: false, text: "{}", waited }]);
+    log.add("agent_message", [{ kind: "text", role: "assistant", text: "It counted 42." }]);
+    const got = await view(await start());
+    const replies = got.turns.map((t) => (t.replies as Record<string, unknown>[]).map((r) => r.kind));
+    assert.deepEqual(replies.slice(2), [["subagent", "text"], ["text"]]); // the card where it started, none at the wait
+    assert.deepEqual((got.turns[2].replies as Record<string, unknown>[])[0], {
+      kind: "subagent",
+      id: "a1b2c3d4",
+      name: "Count the words",
+      text: "42 words.",
+      after: 1,
+    });
+  });
+
   it("watches it change, as its events are stored and its status changes", async () => {
     const fake = await start();
     const s = await fake.request(null, "GET", `chat/${AGENT}/watch`, { query: { group: "g" } });

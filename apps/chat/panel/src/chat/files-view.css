@@ -223,6 +223,14 @@
 .files .fl-reply.noted > summary .lbl { flex: none; color: var(--muted); }
 .files .fl-reply.noted[open] > summary .first { display: block; }
 .files .fl-reply.noted > .md, .files .fl-reply.noted > .fl-none { margin: 4px 0 6px 15px; }
+/* a subagent it started as an actor (Reply.tsx's Subagent): a card -- its avatar, "Subagent", its name -- a click opening its
+   Chat; under it, in the card's band, its reply folded to its first line */
+.files .fl-sub { display: flex; flex-direction: column; min-width: 0; margin: 6px 0 4px; background: var(--surface); border: 1px solid var(--ring);
+  border-radius: 8px; }
+.files .fl-sub-card { display: flex; gap: 10px; align-items: center; padding: 6px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.files .fl-sub-card:hover { background: var(--wash); }
+.files .fl-sub-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files .fl-sub > .fl-reply { margin: 0 12px 6px 48px; }   /* under the name: the card's padding, the avatar, its gap */
 .files .fl-status { display: flex; align-items: center; gap: 6px; margin: 6px 0 0 2px; color: var(--term-accent); font-size: var(--fs-ui); }
 .files .fl-status .spin { flex: none; }
 .files .fl-status .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
