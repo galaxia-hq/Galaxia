@@ -7,8 +7,8 @@ on it with the app installed, and the same home served for Playwright with Galax
 
 The platform is a black box: Galaxia's server runs in a process of its own, and a test reaches it only as anything
 else does -- over HTTP (the page's routes, the app's own origin), an app panel's connection, and, for what no such
-route gives, its control routes (below). Nothing of the server's is in the test's process, so any server -- Python's
-now, the one the server is being ported to later -- passes or fails the same tests.
+route gives, its control routes (below). Nothing of the server's is in the test's process, so any server -- the
+platform's own build, or another (`GALAXIA_TEST_SERVER`, below) -- passes or fails the same tests.
 
 ## 1. Install Galaxia
 
@@ -60,7 +60,7 @@ Three levels, from the fastest:
   `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 
 - **Against a real platform.** `HomeBase` gives each test a home of its own, removed after -- a Galaxia home,
-  `self.home`, with ag's in it, `self.ag_home` (its `ag/`), GALAXIA_HOME and GALAXIA_HOME the test's while it runs -- with
+  `self.home`, with ag's in it, `self.ag_home` (its `ag/`), GALAXIA_HOME the test's while it runs -- with
   group `g`, a Codex actor `c1` and a Claude Code actor `c2`, its model's CLIs a name on no PATH (home.py's `NO_MODEL_CLI`: what the Gatherer's
   model would do -- History's task builds, records -- fails at once, as on a machine with neither CLI; never the
   user's own `claude` or `codex`). `Platform(apps=[...])` starts a platform on it, a process of its own, with the
@@ -273,6 +273,27 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    its own) and `pickTheme` (the page's theme picked as the user picks it, in Settings: Galaxia's own app).
 
 6. Run: `GALAXIA_PYTHON=.venv/bin/python npx playwright test` (one engine: `--project=firefox`).
+
+## In the app repository's CI
+
+The app repositories' workflows (`.github/workflows/tests.yml` in each: Notes', the Browser's, ...) check Galaxia out
+beside the app, at `../galaxia`, and set it up before the app's own steps -- on Python 3.11 or newer and Node 22 with
+corepack enabled (pnpm):
+
+```sh
+pip install -e ../galaxia                    # Galaxia from its checkout (no extra: the platform is the TypeScript one)
+(cd ../galaxia && node build.mjs)            # the platform, its page, the panel kit and the shipped apps, built (the
+                                             # workspace's packages installed from its lockfile first): what tests serve
+pip install -e .
+pnpm install --frozen-lockfile
+pnpm exec playwright install --with-deps chromium firefox webkit
+```
+
+then the checks above: the Python tests, the conformance check, the panel lint (`python -m galaxia.testing.lint_panels`)
+and the browser tests (`GALAXIA_PYTHON=python pnpm e2e`). (Galaxia installed from its repository's URL, as a wheel, has
+the build in it: setup.py runs build.mjs as the wheel is made, where Node and pnpm are.) Galaxia runs its own example
+app's browser tests the same way: tests/apps/notepad, a package of its pnpm workspace for its Playwright alone (the
+browser job's app-e2e step; DESIGN.md, "Testing").
 
 ## What it does not cover
 

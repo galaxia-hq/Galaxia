@@ -110,13 +110,15 @@ def _write(root, files):
 
 
 #: A repository of its own: two Python parts (core <- svc), a contract between svc and a TypeScript part (web), a
-#: composition root (main) wiring web and docs, a black-box browser test tagged, a test helper, docs.
+#: composition root (main) wiring web and docs, a black-box browser test tagged, a test helper, docs -- and an app's
+#: browser tests (app/e2e: the app-e2e suite, as Notepad's), tagged with web.
 REPO = {
     "tests/selection/parts.toml": """
         [base]
         everything = ["pyproject.toml", "tests/selection/"]
         [base.suites]
         playwright = ["e2e/test.ts"]
+        app-e2e = ["app/playwright.config.ts"]
         [docs]
         paths = ["*.md", "**/*.md"]
         [groups]
@@ -142,6 +144,9 @@ REPO = {
         [[tag]]
         tests = ["pw:e2e/docs*.spec.ts"]
         parts = ["docs"]
+        [[tag]]
+        tests = ["pw:app/e2e/*.spec.ts"]
+        parts = ["web"]
         """,
     "pyproject.toml": "",
     "README.md": "",
@@ -164,6 +169,9 @@ REPO = {
     "e2e/home.ts": "",
     "e2e/list.spec.ts": 'import { h } from "./home.ts";\n',
     "e2e/docs.spec.ts": "",
+    "app/playwright.config.ts": "",
+    "app/e2e/notes.spec.ts": "",
+    "app/e2e/list.spec.ts": "",
     "stray.txt": "",
 }
 
@@ -177,7 +185,7 @@ class SelectorTest(unittest.TestCase):
         _write(cls.root, REPO)
         import selection.found as found
         cls._dirs = found.SPEC_DIRS
-        found.SPEC_DIRS = {"e2e": "playwright"}
+        found.SPEC_DIRS = {"e2e": "playwright", "app/e2e": "app-e2e"}
         cls.m = Map(root=cls.root, files=sorted(REPO))
         cls.s = Selector(cls.m)
 
@@ -193,7 +201,9 @@ class SelectorTest(unittest.TestCase):
     def test_the_tests_found_and_their_parts(self):
         tests = self.m.tests()
         self.assertEqual(set(tests), {"py:test_core", "py:test_svc", "node:@x/web", "pw:e2e/list.spec.ts",
-                                      "pw:e2e/docs.spec.ts"})
+                                      "pw:e2e/docs.spec.ts", "pw:app/e2e/notes.spec.ts", "pw:app/e2e/list.spec.ts"})
+        self.assertEqual((tests["pw:app/e2e/notes.spec.ts"].suite, tests["pw:app/e2e/notes.spec.ts"].run),
+                         ("app-e2e", "e2e/notes.spec.ts"))                     # (as its runner, in app/, names it)
         self.assertEqual(set(tests["py:test_core"].parts), {"core"})
         self.assertEqual(set(tests["py:test_svc"].parts), {"svc"})              # through its helper's import
         self.assertEqual(set(tests["pw:e2e/list.spec.ts"].parts), {"web", "main"})
@@ -211,6 +221,8 @@ class SelectorTest(unittest.TestCase):
 
     def test_a_suite_s_runner_selects_that_suite(self):
         self.assertEqual(self.selected("e2e/test.ts"), {"pw:e2e/list.spec.ts", "pw:e2e/docs.spec.ts"})
+        self.assertEqual(self.selected("app/playwright.config.ts"),
+                         {"pw:app/e2e/notes.spec.ts", "pw:app/e2e/list.spec.ts"})
 
     def test_a_part_selects_its_tests_and_those_of_every_part_depending_on_it(self):
         self.assertEqual(self.selected("pkg/core/store.py"), {"py:test_core", "py:test_svc"})
@@ -218,7 +230,8 @@ class SelectorTest(unittest.TestCase):
 
     def test_a_contract_selects_its_provider_s_and_consumers_tests_and_a_change_behind_it_does_not(self):
         self.assertEqual(self.selected("pkg/svc/api.json"),
-                         {"py:test_svc", "node:@x/web", "pw:e2e/list.spec.ts", "pw:e2e/docs.spec.ts"})
+                         {"py:test_svc", "node:@x/web", "pw:e2e/list.spec.ts", "pw:e2e/docs.spec.ts",
+                          "pw:app/e2e/notes.spec.ts", "pw:app/e2e/list.spec.ts"})
         self.assertNotIn("pw:e2e/list.spec.ts", self.selected("pkg/svc/serve.py"))
 
     def test_a_composition_root_is_not_reached_through_the_parts_it_wires(self):
@@ -247,6 +260,11 @@ class SelectorTest(unittest.TestCase):
         self.assertEqual((jobs["python"], jobs["browser"]), ("", "e2e/docs.spec.ts"))
         self.assertEqual(jobs["browser_projects"], "--engine chromium")
         self.assertEqual(self.s.plan([], base="b", full=True).jobs()["browser_projects"], "")   # every engine
+        self.assertEqual(jobs["app_e2e"], "")
+        jobs = self.s.plan(["app/e2e/notes.spec.ts"], base="b").jobs()                 # an app's browser test
+        self.assertEqual((jobs["browser"], jobs["app_e2e"]), ("", "e2e/notes.spec.ts"))
+        jobs = self.s.plan(["web/src/web/a.ts"], base="b").jobs()                      # its part: every one of them
+        self.assertEqual(jobs["app_e2e"], "all")
 
     def test_an_import_across_parts_not_declared_is_found(self):
         _write(self.root, {"pkg/core/back.py": "from pkg.svc import serve\n"})

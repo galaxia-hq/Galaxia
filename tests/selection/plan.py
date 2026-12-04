@@ -60,6 +60,7 @@ class Plan:
         ctx = self.chosen("context")
         node = [t.run for t in self.chosen("node")]
         specs = [t.run for t in self.chosen("playwright")]                 # (from frontend/compositor/)
+        app_specs = [t.run for t in self.chosen("app-e2e")]                # (from tests/apps/notepad/)
         engines = ENGINES_FULL if self.full else ENGINES_SELECTED
         return {
             "full": "true" if self.full else "false",
@@ -76,6 +77,9 @@ class Plan:
             "browser": ("all" if len(specs) == len(self.every("playwright")) else " ".join(specs)) if specs else "",
             "browser_projects": "" if self.full else " ".join(f"--engine {e}" for e in engines),
             "browser_engines": " ".join(engines),
+            # the example app's browser tests (tests/apps/notepad, as an app's repository runs its own), in Chromium
+            "app_e2e": ("all" if len(app_specs) == len(self.every("app-e2e")) else " ".join(app_specs))
+            if app_specs else "",
         }
 
     # ------------------------------------------------------------------ what it says

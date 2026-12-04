@@ -275,7 +275,7 @@ def main(argv=None) -> int:
     p.add_argument("--head", default="HEAD")
     p.add_argument("--full", action="store_true")
     p.add_argument("--suite", action="append",
-                   choices=["python", "context", "node", "checks", "playwright", "desktop-e2e"])
+                   choices=["python", "context", "node", "checks", "playwright", "desktop-e2e", "app-e2e"])
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--failfast", action="store_true", help="each suite stops at its first failure")
     p.add_argument("--first-failure", action="store_true", help="the run stops at the first suite that fails")

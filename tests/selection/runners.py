@@ -23,6 +23,19 @@ UNSET = ("PYTHONPATH", "GALAXIA_HOME", "GALAXIA_LOG_SOCKET", "GALAXIA_CONTEXT_SO
          "ANTHROPIC_BASE_URL", "GALAXIA_TEST_SERVER")
 
 
+#: The example app laid out as an app's own repository is (galaxia/testing/README.md): its browser tests, the app-e2e
+#: suite, run from its folder on the Playwright the workspace installs for it (pnpm-workspace.yaml).
+NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
+
+
+def free_port() -> int:
+    """A port no one listens on now, on this machine: the one the system gives a socket bound to port 0."""
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def clean_env(**extra: str) -> Dict[str, str]:
     """This environment without the live home's variables: PYTHONPATH this checkout, GALAXIA_HOME a fresh temporary
     folder (what the suite's own guard keeps as it is) -- so nothing a run starts can reach the user's own home."""
@@ -255,8 +268,8 @@ def run_plan(plan: Plan, suites: Optional[List[str]] = None, dry: bool = False, 
              runner: Optional[Runner] = None) -> int:
     """Each selected suite's tests, here, one suite after another (one heavy run at a time): the packages' checks, the
     Python suite (a platform a test starts the TypeScript one), the context side's, the repository's checks, the
-    browser tests in Chromium (`engines`) in parallel workers, the desktop app's on macOS (asked for). 1 if any
-    failed."""
+    browser tests in Chromium (`engines`) in parallel workers, the example app's (app-e2e) in Chromium, the desktop
+    app's on macOS (asked for). 1 if any failed."""
     r = runner or Runner(dry=dry, first_failure=first_failure)
     r.first_failure = first_failure
     try:
@@ -278,9 +291,10 @@ def _run_plan(plan: Plan, r: Runner, suites: Optional[List[str]], failfast: bool
     pnpm = ["corepack", "pnpm"]
     env = clean_env(PATH="/opt/homebrew/bin:" + os.environ.get("PATH", ""))
     jobs = plan.jobs()
-    want = set(suites or ["python", "context", "node", "checks", "playwright"])
+    want = set(suites or ["python", "context", "node", "checks", "playwright", "app-e2e"])
     ff = ["--failfast"] if failfast else []
-    n = {s: len(plan.chosen(s)) for s in ("python", "context", "node", "checks", "playwright", "desktop-e2e")}
+    n = {s: len(plan.chosen(s))
+         for s in ("python", "context", "node", "checks", "playwright", "desktop-e2e", "app-e2e")}
 
     def step(name: str, cmd: List[str], cwd: str = ROOT, extra: Optional[Dict[str, str]] = None, count: int = 0,
              judged=None) -> None:
@@ -294,7 +308,8 @@ def _run_plan(plan: Plan, r: Runner, suites: Optional[List[str]], failfast: bool
         filters = [f"--filter={x}" for x in names]
         for script in ("typecheck", "test", "format:check"):
             step(f"node {script}", [*pnpm, "-r", "--if-present", *filters, script], count=len(names))
-    if ("playwright" in want and jobs["browser"]) or ("python" in want and jobs["python"]):
+    if ("playwright" in want and jobs["browser"]) or ("python" in want and jobs["python"]) or \
+            ("app-e2e" in want and jobs["app_e2e"]):
         step("build", ["node", "build.mjs"])                # (the page, the apps, the platform a test starts)
     if "python" in want and jobs["python"]:
         step("python", [py, "-m", "selection", "pyrun", *ff, *jobs["python"].split()], tests_dir, count=n["python"])
@@ -319,6 +334,19 @@ def _run_plan(plan: Plan, r: Runner, suites: Optional[List[str]], failfast: bool
         step("playwright", [*pnpm, "e2e", *engines_args, "--ignore-snapshots", *(["-x"] if failfast else []), *specs],
              comp, {"GALAXIA_PYTHON": py}, count=n["playwright"],
              judged=lambda: judge(sorted(glob.glob(os.path.join(comp, "playwright-report", "*.json")))))
+    if "app-e2e" in want and jobs["app_e2e"]:
+        # The example app's browser tests, as an app's repository runs its own (its playwright.config.ts: a platform of
+        # the installed Galaxia, GALAXIA_PYTHON's, serving its test home with the app installed, at GALAXIA_E2E_PORT),
+        # in Chromium; its report judged with the quarantine (a run before's removed first: one that writes none is
+        # judged as missing its report, not by an old one).
+        report = os.path.join(NOTEPAD, "playwright-report", "app-e2e.json")
+        if not r.dry and os.path.exists(report):
+            os.remove(report)
+        specs = [] if jobs["app_e2e"] == "all" else jobs["app_e2e"].split()
+        step("app-e2e", [*pnpm, "exec", "playwright", "test", "--project", "chromium", "--reporter=list,json",
+                         *(["-x"] if failfast else []), *specs], NOTEPAD,
+             {"GALAXIA_PYTHON": py, "GALAXIA_E2E_PORT": str(free_port()), "PLAYWRIGHT_JSON_OUTPUT_NAME": report},
+             count=n["app-e2e"], judged=lambda: judge([report], "App browser tests (tests/apps/notepad)"))
     if plan.chosen("desktop-e2e") and "desktop-e2e" not in want:
         r.say(f"\n(the desktop app's browser tests selected: {n['desktop-e2e']} -- `--suite desktop-e2e` on a Mac runs "
               "them)")

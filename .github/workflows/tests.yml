@@ -22,8 +22,8 @@
 # (tests/context/) and the TypeScript plugins'; frontend -- each package's types, unit tests and formatting, and the
 # repository's checks (lint, generated files, builds); desktop -- the desktop app's types and unit tests (its browser
 # tests need a Mac and Electron: run by hand, frontend/desktop/DESIGN.md); browser -- the page's browser tests
-# (frontend/compositor/e2e/). A test in quarantine (tests/quarantine.toml) runs but fails nothing; each job's summary
-# lists how it did.
+# (frontend/compositor/e2e/), and the example app's (tests/apps/notepad/e2e/, as an app's own repository runs its own).
+# A test in quarantine (tests/quarantine.toml) runs but fails nothing; each job's summary lists how it did.
 #
 # Screenshots: Chromium's (frontend/compositor/e2e/*-snapshots/*-linux.png), checked by the browser job in full runs
 # (a pull request's selected run ignores them); the "update screenshots" input writes them anew as the run's
@@ -78,6 +78,7 @@ jobs:
       browser: ${{ steps.plan.outputs.browser }}
       browser_projects: ${{ steps.plan.outputs.browser_projects }}
       browser_engines: ${{ steps.plan.outputs.browser_engines }}
+      app_e2e: ${{ steps.plan.outputs.app_e2e }}
       resting: ${{ steps.sunday.outputs.rest }}
     steps:
       - name: This Sunday's run (December 2026 -- every other Sunday, without macOS)
@@ -241,9 +242,11 @@ jobs:
     # Playwright run, each of its workers on a platform of its own (2 on CI: the config's, by the CI variable) -- the
     # selected spec files in Chromium (--engine chromium); in full runs every one, in all three engines' projects, the
     # one run's workers shared, the Linux screenshots checked (Chromium's projects; a selected run ignores them). Or the
-    # screenshots written anew ("update screenshots": Chromium's, as an artifact).
+    # screenshots written anew ("update screenshots": Chromium's, as an artifact). And the example app's browser tests
+    # (tests/apps/notepad, the app-e2e suite: as an app's own repository runs its own, on its playwright.config.ts) in
+    # Chromium, when the plan selects them, judged apart.
     needs: plan
-    if: needs.plan.outputs.browser != '' || inputs.update_screenshots
+    if: needs.plan.outputs.browser != '' || needs.plan.outputs.app_e2e != '' || inputs.update_screenshots
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -264,6 +267,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm exec playwright install --with-deps ${{ needs.plan.outputs.browser_engines || 'chromium' }}
       - name: Browser tests
+        if: needs.plan.outputs.browser != '' || inputs.update_screenshots
         env:
           GALAXIA_PYTHON: python
           ENGINES: ${{ needs.plan.outputs.browser_projects }}
@@ -279,6 +283,23 @@ jobs:
           # shellcheck disable=SC2086
           pnpm e2e $ENGINES $snapshots $SPECS || echo "a run failed: judged below, with the quarantine"
           cd ../.. && python3 -m tests.selection judge --title "Browser tests" frontend/compositor/playwright-report/*.json
+      - name: The example app's browser tests (tests/apps/notepad)
+        # (run whether the page's passed or not: judged apart; the platform, its page and the kit built first where the
+        # page's run did not build them)
+        if: ${{ !cancelled() && needs.plan.outputs.app_e2e != '' }}
+        working-directory: tests/apps/notepad
+        env:
+          GALAXIA_PYTHON: python
+          SPECS: ${{ needs.plan.outputs.app_e2e }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/app-e2e.json
+        run: |
+          if [ "$SPECS" = "all" ]; then SPECS=""; fi
+          (cd ../../.. && node build.mjs --if-needed)
+          GALAXIA_E2E_PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+          export GALAXIA_E2E_PORT
+          # shellcheck disable=SC2086
+          pnpm exec playwright test --project chromium --reporter=list,json $SPECS || echo "a run failed: judged below, with the quarantine"
+          cd ../../.. && python3 -m tests.selection judge --title "App browser tests (tests/apps/notepad)" tests/apps/notepad/playwright-report/app-e2e.json
       - if: inputs.update_screenshots
         uses: actions/upload-artifact@v4
         with:
@@ -288,7 +309,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: frontend/compositor/playwright-report/
+          path: |
+            frontend/compositor/playwright-report/
+            tests/apps/notepad/playwright-report/
+            tests/apps/notepad/test-results/
 
   gate:
     # The one check to require: every job passed, or was skipped because the change cannot affect its tests (the plan

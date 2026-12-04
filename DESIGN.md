@@ -560,7 +560,19 @@ python -m tests.selection check | deps [PART] | replay [-n 200] [--window 45]
 
 `run` is a worker's check before landing: the change since the base it branched from, each selected suite here, one
 after another (the Python suites in the worktree's own .venv, the live home's variables unset; the browser tests in
-Chromium on the TypeScript platform; the desktop app's, `--suite desktop-e2e`, on a Mac).
+Chromium on the TypeScript platform; the example app's, `app-e2e`, in Chromium; the desktop app's, `--suite
+desktop-e2e`, on a Mac).
+
+**The example app's browser tests** (the `app-e2e` suite: tests/apps/notepad/e2e/, Notepad laid out as an app's own
+repository is, and run as one runs its own -- its playwright.config.ts starting a platform of the installed Galaxia,
+GALAXIA_PYTHON's, on the harness's test home with the app installed, galaxia/testing/README.md): `run` runs them from
+the app's folder in Chromium, GALAXIA_PYTHON the run's Python and GALAXIA_E2E_PORT a free port, after the build, their
+report judged with the quarantine (`python -m tests.selection run --suite app-e2e`); CI's browser job, in a step of
+its own after the page's, when the plan selects them (its `app_e2e` list), in Chromium in every run, judged apart.
+Their Playwright is the workspace's: tests/apps/notepad is a package of the pnpm workspace (pnpm-workspace.yaml, the
+lockfile's @playwright/test, the page's version), so the workspace's install gives it its node_modules, as an app
+repository's own install does. Until 2026-12-03 nothing ran them, and they broke unseen (the Sidebar's rows looked for
+in the page, not in its frame: b2c22155).
 
 ### The tiers
 
@@ -568,8 +580,8 @@ Chromium on the TypeScript platform; the desktop app's, `--suite desktop-e2e`, o
 |---|---|---|
 | here (`run`) | before landing | the change's selected tests |
 | here (`golive`) | before going live (update-platform.sh) | the selected tests of the commits going live, on the target, in a worktree of their own |
-| CI, selected | a pull request; a dispatch with base and head | the selected tests: Linux; the browser tests in Chromium, screenshots ignored |
-| CI, full | weekly (Sundays 05:17 UTC; in December 2026 Dec 6 and 20 alone, without macOS), or a dispatch with `full` | every test: the browser tests in all three engines, Chromium's Linux screenshots checked; the context side on macOS too |
+| CI, selected | a pull request; a dispatch with base and head | the selected tests: Linux; the browser tests in Chromium, screenshots ignored; the example app's in Chromium |
+| CI, full | weekly (Sundays 05:17 UTC; in December 2026 Dec 6 and 20 alone, without macOS), or a dispatch with `full` | every test: the browser tests in all three engines, Chromium's Linux screenshots checked; the example app's in Chromium; the context side on macOS too |
 
 Every platform a test starts is the TypeScript one (the Python server, and its CI legs -- `browser-python`, and
 `python-ts` beside a Python job on the Python server -- gone since step 15.12a). No run on a push. A newer run of the
