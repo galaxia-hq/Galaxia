@@ -344,7 +344,8 @@ class Connection:
                 "cwd": uri_of(self.cwd)}
 
     async def answer(self, method: str, p: Dict[str, Any]) -> Any:
-        if method == "initialize":
+        if method == "initialize":                # (no `capabilities`: Codex asks fs/getMetadataBatch, and
+            # environmentConfig/read, only of a server announcing them -- one to announce is one to answer)
             return {"sessionId": self.session, "environmentInfo": self.info()}
         if method == "environment/info":
             return self.info()

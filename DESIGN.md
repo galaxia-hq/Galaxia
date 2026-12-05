@@ -10025,7 +10025,26 @@ read from Claude Code's file there and mapped back (Where's new `here`), so a `c
 next. Live, with Claude Code 2.1.336 in a terminal and an executor at another folder: `!pwd` gave the executor's folder,
 `!cd sub && pwd` its sub, the next `!pwd` the same, a command with `'` in it as typed; the SessionStart hook ran here.
 The script's shape is Claude Code's, per version (as the stand-ins are): tests/test_machine_translations.py builds it as
-2.1.336 does. Codex's `!` is not looked at yet.
+2.1.336 does.
+
+**TODO: Codex's `!` (checked 2026-12-04 and 05: Codex 0.169.1, 0.174.0, 0.176.0-alpha.16).** Codex's terminal runs a
+`!` command as its app server's `thread/shellCommand` (a `userShell` command in the thread's own shell, unsandboxed).
+Given CODEX_EXEC_SERVER_URL, a thread has only a `remote` environment, and that request is refused, `local environment
+is not configured` (-32603, as `command/exec` is): the terminal then quits (`thread/shellCommand failed in TUI`).
+Nothing gives a thread a local environment beside the remote one (thread/start has no such parameter), and no Codex up
+to 0.176.0-alpha.16 changes it. So a Codex agent given an executor -- every one started since 25.2 -- quits on a `!`
+typed in its terminal. Ways out, none built: Chat runs a `!` sent to a Codex agent by its executor (the relay's
+`/x/<agent>/shell`, as Claude Code's goes), its output shown -- Codex's model sees it only if it is put in the next
+message; a `!` typed in Codex's own terminal cannot be caught (report it to OpenAI, or give a terminal Codex agent no
+executor).
+
+**Codex 0.174.0 through the translation (live, 2026-12-05).** Its exec-server protocol adds one request,
+`fs/getMetadataBatch` (`paths`, `sandbox`, `followSymlinks` -> `results`, each `Ok` or `Err`), and its own server
+announces what it serves in `initialize`'s `environmentInfo.capabilities` (`fsMetadataBatch`, `environmentConfigRead`,
+...). Codex asks for those of a server whose capabilities say so, and the translation announces none: a real 0.174.0
+app server started a thread through it (an executor app on a scratch supervisor, AGENTS.md in its folder) with the same
+requests as 0.169.1 -- 20 fs/getMetadata (12 executor `stat`s), AGENTS.md read. Announcing `fsMetadataBatch` without
+answering the batch would lose AGENTS.md: Codex, refused, looks no further.
 
 ##### 9. Open choices
 
