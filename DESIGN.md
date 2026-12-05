@@ -10570,7 +10570,8 @@ the group's to make, messaged, kept or closed -- on any harness.
 `[agents] subagents = "actors" | "harness"` (settings, read at launch): "actors" launches Claude Code with
 `--disallowedTools Agent` (as built, `Agent,Workflow`) and Codex with `-c features.multi_agent=false` (as built, and
 `-c features.multi_agent_v2.disable_native_tools=true`: section 10). agy keeps its own (no way found to turn it
-off). "harness" until the live checks (26.4) pass, then "actors".
+off). "harness" until the live checks (26.4) pass, then "actors" -- as built: "actors" is the default since they passed
+(section 10); `subagents = "harness"` keeps a harness's own subagent tools.
 
 ##### 5. What agents are told
 
@@ -10674,8 +10675,8 @@ own subagents: `--disallowedTools=Agent,Workflow`); ListAgents stays. Checked li
 a parent asked for three subagents, two answering "just the number", the third started with `stay` -- both closed by
 the agent service 2-3 s after answering, none calling actors_close, their replies whole in the parent's one wait; the
 stayed one open, then a follow-up to it answered and a follow-up to a closed one reopening it, answered and closed
-again 1-2 s after; the stayed one closed by the parent, the folder gone and the parent ordinary 0-3 s after (Claude Code:
-14 s for the first message; Codex: 20 s). The default is then "actors" (section 4).
+again 1-2 s after; the stayed one closed by the parent, the folder gone and the parent ordinary 0-3 s after (Claude
+Code: 14 s for the first message; Codex: 20 s). The default is then "actors" (section 4).
 
 ### Apps: the contract (protocol 1.3)
 

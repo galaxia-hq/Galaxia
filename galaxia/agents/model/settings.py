@@ -9,9 +9,9 @@ KEYS, the one place that maps them):
     AgentSettings     [platform] (step 21: [agents]): `trust_folders` -- an agent's terminal starts with its folder
                       trusted, unless false -- `chat`, what a message opens for an agent with no terminal open
                       (the runtime's CHAT_MODES; anything else: the runtime's default) -- and `subagents` (step 26),
-                      how an agent starts a subagent: "actors" (SUBAGENTS' first), as an actor, through the platform's
-                      tools, its harness's own subagent tool off; "harness", with its harness's own tool (anything
-                      else: DEFAULT_SUBAGENTS); read at each launch
+                      how an agent starts a subagent: "actors" (SUBAGENTS' first, the default), as an actor, through
+                      the platform's tools, its harness's own subagent tools off; "harness", with its harness's own
+                      tools (anything else: DEFAULT_SUBAGENTS); read at each launch
     StartSettings     [cli] (step 21: [start]): `group`, the group `galaxia <harness>` files a run into when none is
                       named (today's key `gatherer`; "." one per session); `detach_key`, the key that detaches a
                       terminal attached to an agent (`galaxia <harness>`, `galaxia attach`): "ctrl-\\" (DETACH_KEYS'
@@ -35,8 +35,9 @@ DEFAULT_DETACH_KEY, NO_DETACH_KEY = DETACH_KEYS
 #: launch; or the harness's own subagents, as before.
 SUBAGENTS = ("actors", "harness")
 SUBAGENTS_ACTORS, SUBAGENTS_HARNESS = SUBAGENTS
-#: How agents start subagents where the settings say nothing (or what no value of SUBAGENTS is).
-DEFAULT_SUBAGENTS = SUBAGENTS_HARNESS
+#: How agents start subagents where the settings say nothing (or what no value of SUBAGENTS is): as actors, since the
+#: live checks of step 26.4.
+DEFAULT_SUBAGENTS = SUBAGENTS_ACTORS
 #: The keys of a harness's section that name a class of the user's own: `class = "module:Class"` or "file.py:Class"
 #: (relative to the home), or `file = "file.py"` with `class = "Class"`.
 OWN_CLASS = ("class", "file")

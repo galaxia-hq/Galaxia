@@ -125,9 +125,9 @@ class ArgsTest(unittest.TestCase):
 
 
 class OwnSubagentsTest(unittest.TestCase):
-    """`[agents] subagents` (DESIGN.md, "Step 26", 4), read at each launch: "actors" leaves each harness's own subagent
-    tool out -- Claude Code's Agent, Codex's spawn_agent family (its feature multi_agent) -- Antigravity keeping its
-    own; "harness" (and no setting, or another value) leaves them be."""
+    """`[agents] subagents` (DESIGN.md, "Step 26", 4), read at each launch: "actors" (the default: no setting, or
+    another value) leaves each harness's own subagent tools out -- Claude Code's Agent and Workflow, Codex's spawn_agent
+    families -- Antigravity keeping its own; "harness" leaves them be."""
 
     def setUp(self):
         self.tmp = __import__("tempfile").TemporaryDirectory()
@@ -148,20 +148,20 @@ class OwnSubagentsTest(unittest.TestCase):
                     "codex": ["-c", "features.multi_agent=false",
                               "-c", "features.multi_agent_v2.disable_native_tools=true"],
                     "antigravity": []}
-        self.assertEqual(settings_of.agents(self.tmp.name).subagents, "harness")      # no config.toml
-        for name in expected:
-            self.assertEqual(self.own(name), [], name)
-        self.setting('[agents]\nsubagents = "actors"\n')
-        self.assertEqual(settings_of.agents(self.tmp.name).subagents, "actors")
+        self.assertEqual(settings_of.agents(self.tmp.name).subagents, "actors")       # no config.toml: the default
         for name, args in expected.items():
             self.assertEqual(self.own(name), args, name)
         self.assertEqual(self.own("unknown"), [])                                      # no rules for it
-        for other in ('subagents = "harness"', 'subagents = "both"', "subagents = 1", 'chat = "headless"'):
+        for other in ('subagents = "actors"', 'subagents = "both"', "subagents = 1", 'chat = "headless"'):
             self.setting(f"[agents]\n{other}\n")
             with self.subTest(other):
-                self.assertEqual(settings_of.agents(self.tmp.name).subagents, "harness")
-                self.assertEqual(self.own("claude"), [])
-                self.assertEqual(self.own("codex"), [])
+                self.assertEqual(settings_of.agents(self.tmp.name).subagents, "actors")
+                for name, args in expected.items():
+                    self.assertEqual(self.own(name), args, name)
+        self.setting('[agents]\nsubagents = "harness"\n')
+        self.assertEqual(settings_of.agents(self.tmp.name).subagents, "harness")
+        for name in expected:
+            self.assertEqual(self.own(name), [], name)
 
 
 class LaunchTest(SessionsBase):
