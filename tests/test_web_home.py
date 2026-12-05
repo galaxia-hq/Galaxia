@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -19,6 +20,11 @@ class WebHomeTest(unittest.TestCase):
     def setUp(self):
         self.saved = paths.TRACE_DIR, paths.HOME, platform_home.GALAXIA
         self.tmp = tempfile.TemporaryDirectory()
+        # the environment as it was, after: web_home's snapshot sets GALAXIA_STUB_HARNESS for its command line, which
+        # left in the suite's process would put the stub in every harness's place for each test after this one
+        env = unittest.mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
 
     def tearDown(self):
         paths.TRACE_DIR, paths.HOME = self.saved[:2]
