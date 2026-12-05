@@ -8,7 +8,7 @@ and git alone.
     parts_at(repo, rev)       -> it, or None where `rev` has none, or one this can't read (then by folder)
     restarts(files, parts)    -> {services: [name, ...] in SERVICES' order, why: {name: a file}, full: a file or ""}
     changed_since(repo, rev)  -> the files of the folder `repo` that differ from `rev`'s, as a copy of its files carries
-                                 them (tracked, changed or not yet committed, and those untracked but not ignored); None:
+                                 them (tracked, changed or not yet committed, and untracked but not ignored); None:
                                  `rev` unknown there
 
 WHAT RESTARTS (`restarts`): the parts each changed file is in, as the map says, against the parts each of the home's

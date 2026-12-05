@@ -33,14 +33,18 @@ def has(argv, script):
 
 
 def machine(node="22.22.2", python="3.11.2", install=0, build=0, start=0, there=False, state="running",
-            running=False):
+            running=False, backends=None):
     """The machine's side played (FakeRunner's answer): each script of servers.py answered as said -- `running`, whether
-    the home's supervisor runs there (an update)."""
+    the home's supervisor runs there (an update); `backends`, what the new copy's after_copy answers."""
+    said = {"restarted": [], "stopped": [], "failed": [], "said": []} if backends is None else backends
+
     def answer(argv, data):
         if has(argv, servers.CHECK):
             return (0, f"{node}\n{python}\n/home/me\n".encode(), b"")
         if has(argv, servers.RUNNING):
             return (0, b"running\n" if running else b"stopped\n", b"")
+        if has(argv, servers.BACKENDS):
+            return (0, ("a line before\n" + json.dumps(said) + "\n").encode(), b"")
         if has(argv, servers.INSTALL):
             return (install, b"Successfully installed" if not install else b"", b"" if not install else b"No space")
         if has(argv, servers.BUILD):
@@ -182,9 +186,53 @@ class ServeTest(Case):
 class UpdateTest(Case):
     """Serving again where its home runs: what `galaxia update` would restart for the same change (core's restarts)."""
 
-    def kept(self, s, commit="c0ffee"):
+    def kept(self, s, commit="c0ffee", backends=None):
         s.kept.put("vm", {"code": "/home/me/galaxia", "home": "~/.galaxia", "port": 4300,
-                          "address": "http://127.0.0.1:4300", "started": 1.0, "commit": commit})
+                          "address": "http://127.0.0.1:4300", "started": 1.0, "commit": commit,
+                          **({"backends": backends} if backends is not None else {})})
+
+    CODES = {"chat": {"name": "chat", "label": "Chat", "folder": "apps/chat", "command": ["node", "b.mjs"],
+                      "code": "new1"},
+             "notes": {"name": "notes", "label": "Notes", "folder": "apps/notes", "command": [], "code": ""}}
+
+    def codes(self, codes):
+        p = unittest.mock.patch.object(servers, "_shipped_codes", lambda source: codes)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def plan_sent(self):
+        return json.loads(shlex.split(self.ran(servers.BACKENDS)[0][-1])[0])
+
+    def test_an_update_restarts_the_apps_backends_whose_code_changed_there(self):
+        self.codes(self.CODES)
+        s = self.servers(machine(running=True, backends={"restarted": ["Chat's backend"], "stopped": [], "failed": [],
+                                                         "said": []}))
+        self.kept(s, backends={"chat": "old1"})
+        job = finished(self.jobs, s.serve("vm", port=4300))
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.plan_sent(), {"update": True, "old": {"chat": "old1"}, "apps": self.CODES})
+        steps = " ".join(str(x) for x in job["steps"])
+        self.assertIn("Restarting the apps' backends whose code changed", steps)
+        self.assertIn("restarted Chat's backend", steps)
+        self.assertEqual(s.record("vm")["backends"], {"chat": "new1"}, "what was copied kept, for the next update")
+
+    def test_a_backend_not_restarted_fails_the_job_its_update_kept(self):
+        self.codes(self.CODES)
+        s = self.servers(machine(running=True, backends={"restarted": [], "stopped": [], "failed": ["Chat's backend"],
+                                                         "said": []}))
+        job = finished(self.jobs, s.serve("vm", port=4300))
+        self.assertEqual(job["state"], "failed")
+        self.assertIn("Galaxia is updated there, but not every app backend: Chat's backend", job["error"])
+        self.assertEqual(s.record("vm")["backends"], {"chat": "new1"})
+
+    def test_a_start_only_keeps_the_copys_time_there(self):
+        self.codes(self.CODES)
+        s = self.servers(machine())
+        self.kept(s, backends={"chat": "old1"})
+        job = finished(self.jobs, s.serve("vm", port=4300))
+        self.assertEqual(job["state"], "done", job)
+        self.assertEqual(self.plan_sent(), {"update": False, "old": None, "apps": self.CODES})
+        self.assertNotIn("apps' backends", " ".join(str(x) for x in job["steps"]))
 
     def planned(self, plan, files=("galaxia/agents/service/handlers.py",)):
         """servers' restarts rule answering `plan` for the files changed since the commit kept, as it was asked."""
@@ -353,6 +401,93 @@ class LoginEnvTest(unittest.TestCase):
 
     def test_start_runs_galaxia_through_it(self):
         self.assertIn("-c " + shlex.quote(servers.LOGIN_ENV) + " .venv/bin/galaxia", servers.START)
+
+
+class AfterCopyTest(unittest.TestCase):
+    """core's app_backends.after_copy, as the new copy runs it there: what each running backend runs, which restart."""
+
+    def setUp(self):
+        from galaxia.core import app_backends as A
+        self.A = A
+        self.home = tempfile.mkdtemp(prefix="gx-after-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.applied = []
+        self.running = {}
+        for name, fake in (("running_backends", lambda home: self.running), ("installed_names", lambda home: set()),
+                           ("apply", lambda home, r, s, k, say: self.applied.append((r, s, k)) or [])):
+            p = unittest.mock.patch.object(A, name, fake)
+            p.start()
+            self.addCleanup(p.stop)
+        self.marker = os.path.join(self.home, "run", A.COPIED)
+
+    APPS = {"chat": {"name": "chat", "label": "Chat", "folder": "apps/chat", "command": ["node", "b.mjs"],
+                     "code": "c2"},
+            "files": {"name": "files", "label": "Files", "folder": "apps/files", "command": ["python3"], "code": "f1"}}
+
+    def proc(self, pid, started):
+        return {"process": f"app-{pid}", "pid": pid, "started": started}
+
+    def test_with_no_copy_time_kept_every_running_backend_restarts(self):
+        self.running = {"chat": self.proc(10, time.time())}
+        got = self.A.after_copy(self.home, {"update": True, "old": {"chat": "c2"}, "apps": self.APPS})
+        self.assertEqual([b["name"] for b in self.applied[0][0]], ["chat"])
+        self.assertEqual(got["restarted"], ["Chat's backend"])
+        self.assertTrue(os.path.exists(self.marker), "the copy's time kept")
+
+    def test_started_after_the_copy_before_it_runs_that_copys_code_before_it_unknown_gone_stopped(self):
+        os.makedirs(os.path.dirname(self.marker))
+        open(self.marker, "w").close()
+        os.utime(self.marker, (1000, 1000))
+        self.running = {"chat": self.proc(10, 2000),      # after: runs the old copy's c1, now c2 -> restarts
+                        "files": self.proc(11, 2000),     # after: runs f1, still f1 -> stays
+                        "old": self.proc(12, 2000)}       # its app no longer shipped -> stopped
+        got = self.A.after_copy(self.home, {"update": True, "old": {"chat": "c1", "files": "f1"}, "apps": self.APPS})
+        restarts, stops, kept = self.applied[0]
+        self.assertEqual([(b["name"], b["why"]) for b in restarts], [("chat", "its code changes")])
+        self.assertEqual([b["name"] for b in stops], ["old"])
+        self.assertEqual(kept, {"chat": {"pid": 10, "code": "c2"}, "files": {"pid": 11, "code": "f1"}})
+        self.assertEqual((got["restarted"], got["stopped"]), (["Chat's backend"], ["Old's backend"]))
+        self.assertGreater(os.stat(self.marker).st_mtime, 1000)
+        self.applied.clear()
+        self.running = {"files": self.proc(11, 500)}      # started before the copy before: unknown -> restarts
+        self.A.after_copy(self.home, {"update": True, "old": {"files": "f1"}, "apps": self.APPS})
+        self.assertEqual([(b["name"], b["why"]) for b in self.applied[0][0]],
+                         [("files", "it still runs the code of before an earlier update")])
+
+    def test_a_start_asks_the_supervisor_nothing_and_keeps_the_copys_time(self):
+        self.running = {"chat": self.proc(10, time.time())}
+        got = self.A.after_copy(self.home, {"update": False, "old": None, "apps": self.APPS})
+        self.assertEqual((self.applied, got["restarted"]), ([], []))
+        self.assertTrue(os.path.exists(self.marker))
+
+
+class WorkTreeTest(unittest.TestCase):
+    """core's WorkTree: a folder's files as a copy carries them, by the blobs git would make; an app's code from it."""
+
+    def test_its_blobs_are_gits_and_an_apps_code_follows_its_files(self):
+        import subprocess
+        from galaxia.core import app_backends as A
+        repo = tempfile.mkdtemp(prefix="gx-work-")
+        self.addCleanup(shutil.rmtree, repo, True)
+        os.makedirs(os.path.join(repo, "apps", "memo"))
+        files = {"apps/memo/app.toml": 'name = "memo"\nlabel = "Memo"\n[backend]\ncommand = ["python3", "-m", "m"]\n',
+                 "apps/memo/m.py": "print(1)\n", "README.md": "r\n"}
+        for path, text in files.items():
+            with open(os.path.join(repo, path), "w") as fh:
+                fh.write(text)
+        g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True)  # noqa: E731
+        g("init", "-q")
+        g("add", "-A")
+        g("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "one")
+        work = A.WorkTree(repo, sorted(files))
+        self.assertEqual(work.blobs, A.Tree(repo, "HEAD").blobs)
+        before = A.shipped_codes(work, None)
+        self.assertEqual((before["memo"]["label"], len(before["memo"]["code"])), ("Memo", 16))
+        self.assertEqual(before["memo"]["code"], A.code_of(A.Tree(repo, "HEAD"), before["memo"], None))
+        with open(os.path.join(repo, "apps/memo/m.py"), "w") as fh:
+            fh.write("print(2)\n")
+        self.assertNotEqual(A.shipped_codes(A.WorkTree(repo, sorted(files)), None)["memo"]["code"],
+                            before["memo"]["code"])
 
 
 class StartScriptTest(unittest.TestCase):

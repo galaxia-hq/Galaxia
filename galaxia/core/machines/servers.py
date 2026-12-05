@@ -18,11 +18,15 @@ would restart for the same change (galaxia/core/restarts.py): the files of this 
 for it, against this checkout's map of parts -- the services whose code they are in, then the platform, by `galaxia
 restart --<service> ... --web`, the agents going on. The supervisor's own code changed: refused before anything is
 copied (that is a full restart, which ends every agent there: Stop, then start it again). No commit kept for that home
-(or one this checkout no longer has): every service restarted. A home not running there: started.
+(or one this checkout no longer has): every service restarted. A home not running there: started. Then its apps'
+backends, as `galaxia update` does them (galaxia/core/app_backends.py): each app's backend code is read here off what is
+copied and kept in the record (`backends`); there, the new copy's after_copy restarts each running backend whose code
+it doesn't run (what one runs: as app_backends.json keeps it, else the code kept for the copy before if it started after
+that copy, else unknown -- it restarts), and stops one whose app is gone.
 
-KEPT in <home>/servers.json (0600): {"servers": {machine: {code, home, port, address, started, commit}}} -- `address`
-the platform's there (http://127.0.0.1:<port>, as its run/address.json says it), `commit` the checkout's here when it
-was copied. Only what it started it stops."""
+KEPT in <home>/servers.json (0600): {"servers": {machine: {code, home, port, address, started, commit, backends}}} --
+`address` the platform's there (http://127.0.0.1:<port>, as its run/address.json says it), `commit` the checkout's here
+when it was copied, `backends` {app: its backend's code} as copied. Only what it started it stops."""
 import json
 import os
 import posixpath
@@ -32,7 +36,7 @@ import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from galaxia.core import restarts as R
+from galaxia.core import app_backends as A, restarts as R
 from galaxia.utils import rpc
 
 from . import copying, kinds as K, runner as run
@@ -125,6 +129,14 @@ tail -n 20 "$h/logs/server-start.log"
 [ $code -eq 0 ] || exit $code
 python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$h/run/address.json"
 """
+#: what runs there after the start, in the new copy: its apps' backends restarted as its code needs (core's
+#: app_backends.after_copy, by the copy's own Python; $3 its plan, JSON) -> its answer, a JSON line
+BACKENDS = r"""cd "$1" || exit 1
+h=$(eval echo "$2")
+.venv/bin/python -c 'import json, sys
+from galaxia.core import app_backends as B
+print(json.dumps(B.after_copy(sys.argv[1], json.loads(sys.argv[2]))))' "$h" "$3"
+"""
 #: what stopping runs there: everything of that home stopped
 STOP = r"""cd "$1" || exit 1
 h=$(eval echo "$2")
@@ -151,6 +163,16 @@ def _version(text: str) -> Tuple[int, ...]:
         return tuple(int(x) for x in text.strip().split(".")[:3])
     except ValueError:
         return ()
+
+
+def _shipped_codes(source: str) -> Optional[Dict[str, Any]]:
+    """Each app this checkout ships, with its backend's code as a copy carries it (core's app_backends.shipped_codes
+    over the files copied, by this checkout's map of parts); None where they can't be read (no git here)."""
+    try:
+        _, files = copying.files_of(source)
+        return A.shipped_codes(A.WorkTree(source, files), R.parts_at(source, "HEAD"))
+    except Exception:  # noqa: BLE001 - unread: its backends left as they run, and said so
+        return None
 
 
 def _words(names: List[str]) -> str:
@@ -306,6 +328,9 @@ class Servers:
             job.said("it runs: an update, which restarts " + _words(what))
         else:
             job.said("it doesn't run: it starts")
+        before = self.kept.read().get(name) or {}
+        old_codes = before.get("backends") if before.get("home") == home and what else None
+        codes = _shipped_codes(source)                     # (what the copy runs: its apps' backends, by their code)
         dest = self.jobs._copy_to(job, name, transport, source, to or posixpath.join(home_dir, "galaxia"))
         if dest is None:
             raise rpc.Invalid("Galaxia was not copied there, so there is nothing to start")
@@ -327,10 +352,43 @@ class Servers:
         if not ran.ok or address is None:
             raise rpc.Invalid(f"Galaxia did not start there: {_said(ran)}")
         record = {"code": dest, "home": home, "port": port, "address": address, "started": time.time(),
-                  "commit": commit_of(source)}
+                  "commit": commit_of(source),
+                  "backends": {n: a["code"] for n, a in (codes or {}).items() if a.get("code")}}
         self.kept.put(name, record)
         job.said(f"its platform answers at {address} there")
         job.result = {"machine": name, "address": address, "home": home, "code": dest}
+        self._backends(job, transport, dest, home, bool(what), old_codes, codes)
+
+    def _backends(self, job: Any, transport: K.Transport, dest: str, home: str, update: bool,
+                  old: Optional[Dict[str, str]], codes: Optional[Dict[str, Any]]) -> None:
+        """Its apps' backends after the copy (module doc's AN UPDATE: core's app_backends.after_copy, run there by the
+        new copy): in an update, those whose code changed restarted and those whose app is gone stopped; the copy's
+        time kept there either way. rpc.Invalid: not every one done (Galaxia itself is updated, and kept so)."""
+        if update:
+            job.step("Restarting the apps' backends whose code changed")
+        plan = {"update": update and codes is not None, "old": old, "apps": codes or {}}
+        ran = self._there(transport, BACKENDS, [dest, home, json.dumps(plan)], START_WAIT)
+        got: Dict[str, Any] = {}
+        for line in reversed((ran.out or b"").decode("utf-8", "replace").strip().splitlines()):
+            try:
+                got = json.loads(line)
+                break
+            except ValueError:
+                continue
+        if not ran.ok or not isinstance(got, dict) or "failed" not in got:
+            if update:
+                raise rpc.Invalid(f"Galaxia is updated there, but its apps' backends weren't looked at: {_said(ran)}")
+            return
+        if not update:
+            return
+        if codes is None:
+            job.said("this checkout's apps couldn't be read here: their backends there were left as they run")
+            return
+        done = [f"restarted {b}" for b in got.get("restarted") or []]
+        done += [f"stopped {b}" for b in got.get("stopped") or []]
+        job.said("; ".join(done) if done else "none needed it")
+        if got.get("failed"):
+            raise rpc.Invalid("Galaxia is updated there, but not every app backend: " + ", ".join(got["failed"]))
 
     def _restarting(self, name: str, home: str, source: str) -> Tuple[List[str], str]:
         """What serving Galaxia again on `name` restarts, its home `home` running there (module doc's AN UPDATE): the
