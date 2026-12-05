@@ -25,7 +25,8 @@ export let kept: Chats | null = null;
 export function setup(galaxia: Galaxia, o: MonitorOptions = {}): void {
   const folder = galaxia.data.folder();
   folder.catch(() => {}); // (asked again by each read of it)
-  const turns = (kept = new Chats(system.of(galaxia).agents, folder, o.chats));
+  // (its cards are of the latest turn alone: an agent's earlier turns never read whole unasked)
+  const turns = (kept = new Chats(system.of(galaxia).agents, folder, { earlier: "asked", ...o.chats }));
   if (o.warm !== false) void turns.warm(); // the cards' turns kept read back as it starts with the platform
   galaxia.requests.post("cards", async (_here, body: { actors?: unknown }) => ({
     actors: await cards(turns, wanted(body?.actors)),

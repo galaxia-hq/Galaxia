@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { FakeGalaxia } from "@galaxia/app/testing";
 import { chats, setup } from "./backend.ts";
 import { clip, pyLen, pySlice, said, words } from "@galaxia/turns/text";
+import type { ChatsOptions } from "@galaxia/turns/keep";
 import type { Event, Page, PageAsk, Read } from "@galaxia/turns/types";
 
 const FOLDER = path.resolve(import.meta.dirname, "..", ".."); // apps/chat: its app.toml
@@ -112,8 +113,12 @@ const NOW = {
 describe("Chat's backend's views of agents", () => {
   let tmp: string, home: string, data: string, log: Log;
   const started: FakeGalaxia[] = [];
-  const start = async () => {
-    const fake = await FakeGalaxia.start((g) => setup(g, { chats: { saveMs: 10 } }), { folder: FOLDER, home, data });
+  const start = async (o: ChatsOptions = {}) => {
+    const fake = await FakeGalaxia.start((g) => setup(g, { chats: { saveMs: 10, ...o } }), {
+      folder: FOLDER,
+      home,
+      data,
+    });
     started.push(fake);
     const answers = fake.platform.answers;
     answers["agents.events"] = (a: PageAsk) => log.page(a);
@@ -374,6 +379,77 @@ describe("Chat's backend's views of agents", () => {
     while (!log.asked.some((a) => a.after === 7) && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
     assert.ok(log.asked.some((a) => a.after === 7)); // followed from its cursor, unasked
     assert.ok(!log.asked.some((a) => a.types !== undefined)); // no first read
+  });
+
+  it("reads a long view back as it starts with its latest turns alone: its earlier ones once one is asked for", async () => {
+    for (let k = 0; k < 40; k++) {
+      log.user(`Question ${k}.`);
+      log.add("agent_message", [{ kind: "text", role: "assistant", text: `Answer ${k}.` }]);
+    }
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const kept = path.join(data, "chats", "g", `${AGENT}.json`);
+    const bareBefore = (): number => {
+      try {
+        return (
+          (JSON.parse(fs.readFileSync(kept, "utf8")) as { carry?: { bareBefore?: number } }).carry?.bareBefore ?? 0
+        );
+      } catch {
+        return 0;
+      }
+    };
+    let fake = await start();
+    await view(fake); // (a first read: its earlier turns read after its first view, then written in its lighter form)
+    for (const until = Date.now() + 5000; !bareBefore() && Date.now() < until;) await sleep(10);
+    assert.ok(bareBefore() > 2, "kept in its lighter form: its earlier turns by their messages alone");
+    await chats!.close();
+    await fake.close();
+    started.length = 0;
+    log.asked.length = 0;
+    const cursor = log.events.length;
+    fake = await start(); // (its setup reads back what it kept: `warm`)
+    for (const until = Date.now() + 5000; !log.asked.some((a) => a.after === cursor) && Date.now() < until;)
+      await sleep(10);
+    assert.ok(log.asked.some((a) => a.after === cursor)); // followed from its cursor, unasked
+    await sleep(200);
+    const fromStart = () => log.asked.filter((a) => a.after === 0 || (a.types && a.types.length === 0));
+    assert.deepEqual(fromStart(), [], "its earlier turns not read as it starts");
+    const got = await view(fake);
+    assert.equal(got.turns_count, 42);
+    await sleep(200);
+    assert.deepEqual(fromStart(), [], "nor once its latest turns are shown");
+    const [status, early] = await fake.json(null, "GET", `chat/${AGENT}`, undefined, {
+      query: { group: "g", from: "2", to: "4" },
+    });
+    assert.equal(status, 200, JSON.stringify(early));
+    assert.ok(fromStart().length > 0, "read once one is asked for");
+    const t = (early as { turns: { n: number; text: string; replies: { text: string }[] }[] }).turns.find(
+      (x) => x.n === 2,
+    );
+    assert.deepEqual([t?.text, t?.replies.map((r) => r.text)], ["Question 0.", ["Answer 0."]]); // whole, its reply too
+  });
+
+  it("reads a first read's earlier turns only once one is asked for, as the Monitor's (`earlier: \"asked\"`)", async () => {
+    for (let k = 0; k < 40; k++) {
+      log.user(`Question ${k}.`);
+      log.add("agent_message", [{ kind: "text", role: "assistant", text: `Answer ${k}.` }]);
+    }
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // (`earlier`'s reads: the read log's from the start, then the events before the first read's, from row 1)
+    const earlier = () => log.asked.filter((a) => (a.types && a.types.length === 0) || (a.after === 0 && !a.types));
+    const fake = await start({ earlier: "asked" });
+    const got = await view(fake);
+    assert.equal(got.turns_count, 42);
+    await sleep(300);
+    assert.deepEqual(earlier(), [], "not read after its first view");
+    const [status, early] = await fake.json(null, "GET", `chat/${AGENT}`, undefined, {
+      query: { group: "g", from: "2", to: "4" },
+    });
+    assert.equal(status, 200, JSON.stringify(early));
+    assert.ok(earlier().length > 0, "read once one is asked for");
+    const t = (early as { turns: { n: number; text: string; replies: { text: string }[] }[] }).turns.find(
+      (x) => x.n === 2,
+    );
+    assert.deepEqual([t?.text, t?.replies.map((r) => r.text)], ["Question 0.", ["Answer 0."]]); // whole, its reply too
   });
 });
 

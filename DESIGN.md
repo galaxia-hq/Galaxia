@@ -2258,8 +2258,13 @@ chat_view's `_took` and `_stop_on` and of work.py's `summary` and `ok` are the b
 work.test.ts); test_chat_long.py is test_data_long.py, data.py's checks alone. **The restart**: Chat's backend
 started with the platform (`galaxia`'s, and the e2e's: `serve(warm=)`), the home read once then; what it keeps of an
 agent written in a lighter form (its earlier turns but the latest WINDOW by their messages alone, as a first read's
-bare carry: `bareBefore`), read again from the events once the view is made, an earlier turn asked for waiting on
-that one read; as it starts it reads back the latest WARM (8) views it kept and follows them from their cursors.
+bare carry: `bareBefore`), read again from the events only once an earlier turn is asked for, all who ask waiting on
+that one read; as it starts it reads back the latest WARM (8) views it kept and follows them from their cursors, their
+earlier turns left unread (2026-12-05: read at once there, the Chat's and the Monitor's backends' whole histories --
+~130 MB of the user's, 8-11 s -- kept the agent service from the page's own first reads after every update: its home
+3.4-9 s late, every tab "New tab", the executor's backend's start 11-20 s; measured live, the Monitor's backend alone
+restarted: the page's home 3.4-3.6 s, against 0.1 s). The Monitor's (ChatsOptions' `earlier: "asked"`, its cards of
+the latest turn alone) never reads them unasked, not a first read's either.
 **Measured** on a copy of the user's home (`.backup`, 3.6 GB, deleted after; session c66d4911, 169 turns, its newest
 3,000 rows held back and stored again 150 at a time; Python answering the pages as AgentAPI does, the agent's now
 made apart, as the home's follower keeps it; scratchpad/11b-events/measure3.py, real3.json): the first view, nothing
@@ -2271,8 +2276,8 @@ Node's memory 213 MB at most (heap 75 MB). **Through a live platform** (tests/pr
 turns, in a scratch home; platform_probe3.py, platform3c.json): first ever 1.03 s; warm 3-14 ms; the latest turn's
 files 0.40 s first, 0.06-0.15 s after; and after a restart, **Chat's first view 0.037 s asked as soon as the platform
 listens, 0.028 s after the home's first read, 0.032 s 15 s on, 0.071 s 2 s on** (its earlier turns being read again
-then) -- phase 2's 0.19-0.27 s, chat_view's 0.04-0.05 s. **Slower**: an earlier turn asked for within the first
-seconds after a restart waits for the earlier turns' read (2-4 s on that session); after it, 2 ms. **Different on
+then) -- phase 2's 0.19-0.27 s, chat_view's 0.04-0.05 s. **Slower**: the first earlier turn asked for after
+a restart waits for the earlier turns' read (2-4 s on that session); after it, 2 ms. **Different on
 purpose**: an edit ag's hook did not check is placed among the lines its turn and the 8 before it saw (files.py: the
 whole session's); a call's result looked for at most 2 turns after its turn's end; the turns of /api/files the view's
 (their calls' lines from no directory, where files.py's were from the session's); the Monitor's card of an agent of a

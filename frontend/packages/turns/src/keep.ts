@@ -4,8 +4,9 @@
 // cursor by agents.watch_events, with what is its own now from agents.now (the home's record: its status, its
 // runtime's queue and sends, its terminal); on disk in the app's data folder (<data>/chats/<group>/<agent>.json), so
 // that a restart reads on from the cursor kept. Every change to an agent's kept view is made in turn (one lock each):
-// a page taken in, the first read, a view made; the earlier turns are read once a view of the latest was made (`fill`),
-// apart, and taken in in turn.
+// a page taken in, the first read, a view made; the earlier turns a first read knows by their messages alone are read
+// once a view of the latest was made (`fill`), apart, and taken in in turn -- a view read back from disk's (`warm`),
+// only once one of them is asked for.
 //
 //   view(agent, group, from?, to?)   its view now: of its turns `from` to `to` (none: the latest WINDOW)
 //   watch(agent, group)              its view at once and each time it changes -- its events, its own now, or the time
@@ -61,7 +62,8 @@ export const SAVE_MS = 1000;
 export const KEPT = 32;
 export const ON_DISK = 64;
 /** How many of the views kept on disk, the latest written first, are read back and followed as the backend starts
- * (`warm`): the panes a restart shows again find theirs read. */
+ * (`warm`): the panes a restart shows again find theirs read -- their latest turns; the earlier ones read once asked
+ * for (`fill`). */
 export const WARM = 8;
 
 /** Its events' stream let go of by the view, then ended: not followed again as it ends (`#again`). */
@@ -76,6 +78,12 @@ export interface ChatsOptions {
   now?: () => number;
   idleMs?: number;
   saveMs?: number;
+  /** When a first read's earlier turns, known by their messages alone, are read whole (`#fill`): "soon" (the default)
+   * once a view of the latest was made; "asked" only once one of them is asked for (`view`'s `from`, `changes`) -- the
+   * Monitor's, whose cards are of the latest turn alone. A view read back from disk (`partial`) has its earlier turns
+   * read once asked for either way: read at once as a backend starts, many long sessions' whole histories would keep
+   * the agent service from the page's own first reads. */
+  earlier?: "soon" | "asked";
 }
 
 class Entry {
@@ -163,6 +171,7 @@ export class Chats {
   readonly #now: () => number;
   readonly #idle: number;
   readonly #save: number;
+  readonly #earlier: "soon" | "asked";
   #sweep: ReturnType<typeof setInterval> | null = null;
 
   /** `agents`: the system tier's (system.of(galaxia).agents: bound to no instance, as Chat's panels are); `folder`,
@@ -173,6 +182,7 @@ export class Chats {
     this.#now = o.now || (() => Date.now() / 1000);
     this.#idle = o.idleMs ?? IDLE_MS;
     this.#save = o.saveMs ?? SAVE_MS;
+    this.#earlier = o.earlier ?? "soon";
   }
 
   source(agent: string, group: string): Source {
@@ -401,10 +411,7 @@ export class Chats {
     for (const [g, a] of kept.slice(0, n)) {
       const e = this.#entry(decodeURIComponent(a), decodeURIComponent(g));
       out.push(e.key);
-      void this.#open(e).then(
-        () => this.#fill(e), // (read back, followed from its cursor -- its earlier turns read again)
-        () => {},
-      );
+      this.#open(e).catch(() => {}); // (read back, followed from its cursor -- its earlier turns once asked for)
     }
     return out;
   }
@@ -413,7 +420,8 @@ export class Chats {
   async view(agent: string, group: string, from?: number | null, to?: number | null): Promise<Obj> {
     const e = this.#entry(agent, group);
     await this.#open(e);
-    const k = e.view?.carry?.bareBefore;
+    const c = e.view?.carry;
+    const k = c?.bareBefore || (c?.bare ? c.heads.length : 0); // (the turns before it: their messages alone)
     if (k && from !== null && from !== undefined && from < k) await this.#filled(e); // (earlier than it kept whole)
     return this.#made(e, from, to);
   }
@@ -432,18 +440,20 @@ export class Chats {
     return got;
   }
 
-  /** The earlier turns read now: `#fill`'s, waited on. */
+  /** The earlier turns read now, asked for: `#fill`'s, waited on. */
   async #filled(e: Entry): Promise<void> {
-    this.#fill(e);
+    this.#fill(e, true);
     await e.filling;
   }
 
-  /** The earlier turns read, once a view of the latest was made (a first read's: its earlier turns by their messages
-   * alone; or a view read back in its lighter form, as soon as it is followed) -- read apart, the rest going on
-   * meanwhile, then taken in in turn. One read at a time, for all who wait on it. */
-  #fill(e: Entry): void {
+  /** The earlier turns read: once a view of the latest was made (a first read's, its earlier turns by their messages
+   * alone: unless only once asked, ChatsOptions' `earlier`), or `asked` (an earlier turn asked for -- a view read back
+   * in its lighter form's, only then) -- read apart, the rest going on meanwhile, then taken in in turn. One read at a
+   * time, for all who wait on it. */
+  #fill(e: Entry, asked = false): void {
     const v = e.view;
     if (e.filling || !(v?.bare || v?.partial)) return;
+    if (!asked && (this.#earlier === "asked" || !v.bare)) return;
     e.filling = v
       .earlier(this.source(e.agent, e.group))
       .then((got) =>
