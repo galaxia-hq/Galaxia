@@ -1,7 +1,7 @@
 // The list's view-model: what aside#agents draws, in its order, from a home and what is shown.
 import { describe, expect, it } from "vitest";
 import { buildList, type ActorRow, type FolderNode, type FoldNode, type GathererNode, type Node } from "./model";
-import type { ListView } from "./rows";
+import { ALONE_KEY, type ListView } from "./rows";
 import { appListedOf } from "../core/api/testing";
 import { actor, app, ctxOf, gatherer, viewOf } from "./testing";
 
@@ -242,6 +242,58 @@ describe("the list", () => {
     expect(buildList(ctxOf({ gatherers: [] }), viewOf()).empty).toBe(
       "No groups yet. Make one with the folder button above.",
     );
+    // closed, the coordinator over everything leaves the top for the closed line at the end, as an actor on its own
+    const shutTop = gatherer("self:c", [actor("self:c", "c", { role: "coordinator", over: "all", status: "closed" })], {
+      alone: true,
+    });
+    const closedTop = buildList(
+      ctxOf({ gatherers: [shut, live, shutTop] }),
+      viewOf({ foldOpen: { Closed: new Set([ALONE_KEY]), Saved: new Set() } }),
+    );
+    expect(closedTop.overAll).toBeNull();
+    expect(closedTop.top.map(outline)).toEqual([["self:b", ["self:b/b"]], [["2 closed", ["self:a/a", "self:c/c"]]]]);
+  });
+
+  it("lists a coordinator agent closed or saved in its node's line, as any actor -- open, at its node's top", () => {
+    const crew = actor("g", "crew", { role: "coordinator", status: "closed", last: 300 });
+    const team = actor("g", "team", { role: "coordinator", over: "folder:1", status: "closed" });
+    const shut = actor("g", "shut", { status: "closed", last: 200 });
+    const ctx = ctxOf({
+      gatherers: [gatherer("g", [crew, team, shut])],
+      folders: { g: { folders: [{ id: 1, parent: null, name: "Team" }], filed: {} } },
+    });
+    const opened = viewOf({
+      foldersOpen: new Set(["g\u00001"]),
+      foldOpen: { Closed: new Set(["g", "g\u0000f1"]), Saved: new Set() },
+    });
+    const kids = (buildList(ctx, opened).top[0] as GathererNode).kids;
+    expect(kids.map(outline)).toEqual([
+      ["g/folder:1", [["1 closed", ["g/team"]]]], // its folder's coordinator agent, closed: in the folder's closed line
+      ["2 closed", ["g/crew", "g/shut"]], // the group's, the latest first, its gold mark kept
+    ]);
+    expect((kids[1] as FoldNode).kids[0]).toMatchObject({ coordinator: true, group: "Closed" });
+    // saved, in the saved line; open again, back at the top
+    const saved = ctxOf({ gatherers: [gatherer("g", [crew, shut])], saved: { g: { crew: "2026-01-01" } } });
+    expect((buildList(saved, viewOf()).top[0] as GathererNode).kids.map(outline)).toEqual([
+      ["1 saved", []],
+      ["1 closed", []],
+    ]);
+    const back = ctxOf({ gatherers: [gatherer("g", [{ ...crew, status: "idle" }, shut])] });
+    expect((buildList(back, viewOf()).top[0] as GathererNode).kids.map(outline)).toEqual(["g/crew", ["1 closed", []]]);
+  });
+
+  it("draws a coordinator agent sharing a task with apps as that task's row, at its node's top, marked", () => {
+    const crew = actor("g", "crew", { role: "coordinator" });
+    const ctx = ctxOf(
+      {
+        gatherers: [gatherer("g", [crew, actor("g", "a1")])],
+        tasks: { g: { tasks: [{ id: 7, name: null }], tasked: { crew: 7, "app:i1": 7 } } },
+      },
+      { apps: { g: [app("g", "i1"), app("g", "i2")] } },
+    );
+    const kids = (buildList(ctx, viewOf()).top[0] as GathererNode).kids;
+    expect(kids.map(outline)).toEqual(["g/task:7", "g/a1", "g/app:i2"]); // its app with it, not on its own
+    expect(kids[0]).toMatchObject({ kind: "task", coordinator: true, what: "1 actor, 1 app" });
   });
 
   it("shows a closed folder in its parent's closed line, all it holds under it once opened", () => {

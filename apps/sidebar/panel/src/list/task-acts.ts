@@ -126,13 +126,16 @@ export async function openTask(gname: string, id: number, focus: string | null =
 }
 // "+" on an item's row, a task's (on its first item), and in a task's card: something added to the item's task -- a new
 // agent on a harness picked (addToTask), or an app, as adding it does (onTask): put in the task (addAppToTask), or opened
-// at the item's directory beside it (openAppAt) -- from its menu. addInfo: its menu's key and title, none (null) where
-// nothing can be added; addItems: its menu.
+// at the item's directory beside it (openAppAt) -- from its menu. A coordinator agent's, or its task's: apps alone, never
+// another agent in its task. addInfo: its menu's key and title, none (null) where nothing can be added; addItems: its
+// menu.
 function addWhat(g: Gatherer, k: string) {
   const a = isAppItem(k) ? null : LK.actorOf(g, k),
     o = a ? null : appInfo(g.name, k.slice(APP_ITEM.length));
-  if ((!a && !o) || (a && isCoordinator(a)) || (o && LK.groupApp(o.app))) return null;
-  const hs = snap() ? [] : L.panes.startable();
+  if ((!a && !o) || (o && LK.groupApp(o.app))) return null;
+  const id = LK.itemTaskOf(CTX, g, k),
+    crew = (!!a && isCoordinator(a)) || (id !== null && LK.taskMembers(CTX, g, id).some(isCoordinator));
+  const hs = snap() || crew ? [] : L.panes.startable();
   const apps =
     snap() || inPane()
       ? []

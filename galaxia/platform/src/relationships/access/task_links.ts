@@ -29,7 +29,7 @@
 // AN AGENT'S OWN EXECUTOR GOES WITH IT (step 25: the executor's window opened for one agent alone, its `agent`): after
 // every change of the tasks (`change`), each own executor whose agent or itself changed task is put where its agent
 // is -- in its agent's task; its agent in none, the two a task of their own again, where its agent is filed (as it
-// started); its agent the group's coordinator agent (in no task, ever), in none (`follow`). So it follows its agent
+// started) -- but a coordinator agent's, its agent in none, in none (`follow`). So it follows its agent
 // whatever moved it: the list's "+" and drags (relationships.ts's taskChange), an app attaching or detaching it
 // (`link`, `unlink`), a group's items made one task. As its group's records are read (`onLoad`), each one left apart
 // from its agent -- before this rule -- is put back so. And a task of an agent and its own executors alone is as none
@@ -44,10 +44,12 @@
 // isn't (`keptOut`), and an app opened for an actor is only opened. An app starting its own agent is one task with it
 // (`link`, from apps' own agents) whatever it says.
 //
-// A gatherer's own agent (a coordinator: AgentAPI's COORDINATOR role) is in no task, and attached to no app
-// (`attachable`, the host's check): it reaches every app without. Not a lead (step 26, leads.ts: an actor made the
-// coordinator agent of its subagents' folder while it ran, its session's row marked so: `coordinatesGroup`), which
-// keeps its task, and its place in the list, as the actor it was.
+// A gatherer's own agent (a coordinator: AgentAPI's COORDINATOR role) is attached to no app (`attachable`, the host's
+// check): it reaches every app without. It may share a task with apps -- shown together, as the reader added them to
+// it -- but never with another agent (relationships.ts's `taskChange` refuses that); in one, it is attached to none of
+// its apps all the same (`sync` passes it by). Not a lead (step 26, leads.ts: an actor made the coordinator agent of
+// its subagents' folder while it ran, its session's row marked so: `coordinatesGroup`), which keeps its task, and its
+// place in the list, as the actor it was.
 import type { Access } from "./access.ts";
 import { channelsOf, coordinatesGroup, GROUP } from "./access.ts";
 import type { Agents, Row } from "../agent_calls.ts";
@@ -120,7 +122,8 @@ export class TaskLinks {
     const attached: Record<string, string[]> = {};
     const agents = [...near].filter((y) => appOf(y) === null).sort(cmpStr);
     const apps = [...near].filter((y) => appOf(y) !== null).sort(cmpStr);
-    for (const c of agents)
+    for (const c of agents) {
+      if (await this.coordinator(c)) continue; // it reaches every app without being attached (module doc)
       for (const a of apps) {
         if (!changed.has(c) && !changed.has(a)) continue;
         const now = after[c] !== undefined && after[c] === after[a];
@@ -136,6 +139,7 @@ export class TaskLinks {
           throw err;
         }
       }
+    }
     return attached;
   }
 
@@ -155,12 +159,12 @@ export class TaskLinks {
     return [got, attached];
   }
 
-  /** Whether `item` may be put in a task: an actor that is not a gatherer's own agent, or an instance of an app whose
-   * manifest says `access = "task"` -- not one every agent of its group may use (module doc). An instance this host
-   * doesn't know, or of an app it can't find: as a task app's. */
+  /** Whether `item` may be put in a task: an actor (a gatherer's own agent too, with apps alone: module doc), or an
+   * instance of an app whose manifest says `access = "task"` -- not one every agent of its group may use (module doc).
+   * An instance this host doesn't know, or of an app it can't find: as a task app's. */
   async taskable(_gatherer: string, item: string): Promise<boolean> {
     const iid = appOf(item);
-    if (iid === null) return !(await this.coordinator(item));
+    if (iid === null) return true;
     const host = this.host();
     if (!host) return true;
     const inst = host.held(iid);
@@ -235,9 +239,9 @@ export class TaskLinks {
     return owned;
   }
 
-  /** (step 25) Each agent's own executor of `owned` put where its agent is (module doc): in its agent's task; its agent
-   * in none, the two a task of their own again, where its agent is filed; its agent the group's coordinator agent, in
-   * none. Those whose agent or itself changed task since `before` (`change`'s: the tasks before the change just made);
+  /** (step 25) Each agent's own executor of `owned` put where its agent is (module doc): in its agent's task (a
+   * coordinator agent's too, in a task of apps); its agent in none, the two a task of their own again, where its agent
+   * is filed -- a coordinator agent's, in none. Those whose agent or itself changed task since `before` (`change`'s: the tasks before the change just made);
    * `before` null: every one (`onLoad`'s) -> how many were put. */
   private follow(gatherer: string, owned: readonly OwnExecutor[], before: Record<string, number> | null): number {
     const taskOfAgent = (tasked: Record<string, number>, o: OwnExecutor) =>
@@ -248,8 +252,8 @@ export class TaskLinks {
       const its = now[o.item];
       if (before !== null && before[o.item] === its && taskOfAgent(before, o) === taskOfAgent(now, o)) continue;
       const lead = o.channels.find((c) => now[c] !== undefined);
-      if (o.coordinator ? its === undefined : lead !== undefined && now[lead] === its) continue; // where it belongs
-      if (o.coordinator) this.tasks.takeOut(gatherer, [o.item]);
+      if (lead !== undefined ? now[lead] === its : o.coordinator && its === undefined) continue; // where it belongs
+      if (lead === undefined && o.coordinator) this.tasks.takeOut(gatherer, [o.item]);
       else this.tasks.add(gatherer, lead ?? this.tasks.keptAs(o.channels), [o.item]);
       now = this.tasks.of(gatherer).tasked;
       put++;

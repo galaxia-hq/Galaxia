@@ -52,6 +52,8 @@ export interface RTask {
   kind: "task";
   key: string;
   card: string;
+  /** a coordinator agent's task (it shares one with apps alone): never dragged */
+  coordinator: boolean;
   g: Gatherer;
   t: Task;
   name: string;

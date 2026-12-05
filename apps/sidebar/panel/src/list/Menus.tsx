@@ -281,8 +281,9 @@ export function FolderAct({ cls, title, icon, run }: { cls: string; title: strin
   );
 }
 
-/** A folder's buttons, over its counts on its line while it is hovered or in focus: "+", its coordinator agent (none
- * yet), "⋯" -- a folder made in it, it renamed (F2), it deleted -- and its ×. A closed one's: rename, delete, reopen. */
+/** A folder's buttons, over its counts on its line while it is hovered or in focus: "+" (its coordinator agent too,
+ * while it has none open), "⋯" -- a folder made in it, it renamed (F2), it deleted -- and its ×. A closed one's: rename,
+ * delete, reopen. */
 export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
   const { g, f } = n;
   const rename = (
@@ -317,7 +318,6 @@ export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
   return (
     <>
       <StartPlus host={host} g={g} f={f} />
-      {n.crew ? null : <CrewButton host={host} g={g} node={`folder:${f.id}`} />}
       <RowMore host={host} k={`fmore:${g.name}:${f.id}`} name={f.name} menu={() => host.folderMore(g, f, n.crew)} />
       <FolderAct
         cls="close"
@@ -329,13 +329,13 @@ export function FolderActs({ host, n }: { host: ListHost; n: FolderNode }) {
   );
 }
 
-/** A folder of gatherers' buttons, over its line's right while it is hovered or in focus: a coordinator agent started
- * over it (in the home's one database, while it has none), a folder made in it, it renamed (F2), it deleted (what is in
- * it moves up a level). */
-export function GfActs({ host, f, crew, merged }: { host: ListHost; f: Folder; crew: boolean; merged: boolean }) {
+/** A folder of gatherers' buttons, over its line's right while it is hovered or in focus: its coordinator agent (in the
+ * home's one database) started over it while it has none, or opened while it is closed (CrewButton: none while it is
+ * open), a folder made in it, it renamed (F2), it deleted (what is in it moves up a level). */
+export function GfActs({ host, f, merged }: { host: ListHost; f: Folder; crew: boolean; merged: boolean }) {
   return (
     <>
-      {merged && !crew ? <CrewButton host={host} g={null} node={`groups:${f.id}`} /> : null}
+      {merged ? <CrewButton host={host} g={null} node={`groups:${f.id}`} /> : null}
       <FolderAct
         cls="new"
         title={`New folder in ${f.name}`}

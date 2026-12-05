@@ -67,7 +67,7 @@ const menuItem = (page: Page, text: string) =>
     .getByRole("menuitem")
     .filter({ has: popupPage(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
 /** The drop-down on a new agent's line of a "+" menu: "Harness" or "Machine". */
-const pick = (page: Page, name: "Harness" | "Machine") => sideMenu(page).getByRole("combobox", { name });
+const pick = (page: Page, name: "Harness" | "Machine") => sideMenu(page).getByRole("combobox", { name, exact: true });
 /** A drop-down's options, as said. */
 const options = (page: Page, name: "Harness" | "Machine") => pick(page, name).locator("option");
 /** A machine of Settings -> Machines, as the home lists it (machines.list's). */

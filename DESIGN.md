@@ -10291,7 +10291,7 @@ Antigravity, OpenCode or Pi). AgentAPI 10.3.
 opens a per-folder app's instance per agent for one, never another agent's or one of no one's. Where Started's
 `machine` says so, the platform opens the Local executor's window at the agent's folder, on this machine, for it alone
 (serving.ts's `openOwn`), and puts it in the agent's task -- a task of the two where it is in none (task_links.ts's
-`link`; a coordinator agent is in no task, so its own is in none). Every start does, before the agent's first message
+`link`; a coordinator agent's own is in none while its agent is in none). Every start does, before the agent's first message
 (which launches it, so its launch finds the executor): agents.create and POST /api/sessions (awaited before they
 answer: the "+" and a new tab's start), an app's own agent (apps.start, and agents.start attached: in the app's task),
 agents.start unattached, and a new coordinator agent. agents/starts.ts's `openExecutor(parts, session, machine?,
@@ -10562,7 +10562,8 @@ app with no panel is no row: a task of two stranded executors drew nothing), and
 left in were attached to it. Now, after every change of the tasks (`change`, which tree.task, tree.move, /api/tasks,
 `link` and `unlink` go through), each own executor whose agent or itself changed task is put where its agent is
 (`follow`): in its agent's task; its agent in none, the two a task of their own, made where the agent is filed
-(tasks.ts's `keptAs`); a coordinator agent's (in no task, ever), in none. relationships.ts's taskChange no longer adds
+(tasks.ts's `keptAs`); a coordinator agent's, its agent in none, in none (since a coordinator agent may share a task with
+apps, its own goes into that task with it). relationships.ts's taskChange no longer adds
 or takes out own executors itself (25.2's `ownOf` stays for the "a task of an agent and its executor is as none" name
 rule). `link` takes a task of an agent and its own executors alone as none, as 25.2 does for a task's name: an app of
 another task opened for such an agent takes it there, its executor with it -- as an agent in no task was taken before

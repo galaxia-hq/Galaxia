@@ -4,7 +4,7 @@
 import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
 import { plural } from "@galaxia/ui/format";
 import type { ListHost } from "./host";
-import { AskClose, CountChips, CrewButton, FoldMark, FolderBox, NameBox, TallyChips, useFilled } from "./Parts";
+import { AskClose, CountChips, FoldMark, FolderBox, NameBox, TallyChips, useFilled } from "./Parts";
 import type { FoldNode, FolderNode, GathererNode, GfFolderNode, Node } from "./rows";
 import { FolderActs, GathererActs, GfActs } from "./Menus";
 import { useList } from "./store";
@@ -108,8 +108,8 @@ function NewForm({ host, at }: { host: ListHost; at: string }) {
   return <div style={{ display: "contents" }} ref={ref} />;
 }
 
-/** A gatherer's box: its row -- its name, a button starting a coordinator agent while it has none, its counts, its
- * buttons over them on hover -- and, open, set in under it, its coordinator agent's row and what is in it. Its row
+/** A gatherer's box: its row -- its name, its counts, its buttons over them on hover (its coordinator agent started from
+ * its "+" menu) -- and, open, set in under it, its coordinator agent's row and what is in it. Its row
  * dragged: put in a folder of gatherers, or another group. */
 function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
   const g = n.g;
@@ -141,7 +141,6 @@ function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
           {n.renaming ? null : <span className="gname">{n.title}</span>}
         </button>
         {n.renaming ? <NameBox host={host} /> : null}
-        {host.snapshot ? null : <CrewButton host={host} g={g} node={`group:${g.name}`} />}
         <span className="fill" onClick={toggle}>
           <CountChips c={n.counts} />
           <span className="g-acts" onClick={stop}>

@@ -44,7 +44,7 @@ import { el } from "../page/dom";
 import { harnessBadge, harnessName } from "../page/harness";
 import { ICONS, strokeIcon } from "../page/icons";
 import { state } from "../page/state";
-import { agentItems, choices, pickedOr } from "./agent-line";
+import { agentItems, choices, crewItems, pickedOr } from "./agent-line";
 import { appMarkImg, appNamed, appsFound } from "./apps";
 import { galaxia } from "./features";
 import { appsOnlyKey } from "./shown";
@@ -281,8 +281,9 @@ function moreStarts(g: Gatherer, hs: string[], key: string, at: HungFrom | null 
 }
 
 /** What the list's "+" holds (a group's row's, or a folder's line's, `folder`: what it starts goes in it): everything
- * that can start there, in one menu -- a new agent (its harness and machine picked on its line), then the apps --
- * headed by where (the folder, else the group) and its directory. With nothing to start, its title says why. */
+ * that can start there, in one menu -- a new agent (its harness and machine picked on its line), the coordinator
+ * agent's line while it has none open (crewItems), then the apps -- headed by where (the folder, else the group) and
+ * its directory. With nothing to start, its title says why. */
 export function startMenu(g: Gatherer, folder: Folder | null = null): StartMenu {
   const hs = startable(),
     dir = where(g);
@@ -300,6 +301,7 @@ export function startMenu(g: Gatherer, folder: Folder | null = null): StartMenu 
         void addSession(g, p.harness, p.machine);
       },
     })),
+    ...crewItems(g, folder ? `folder:${fid}` : `group:${g.name}`, hs),
     ...(hs.length ? [{ sep: true, text: "", run: () => {} }] : []),
     ...moreStarts(g, hs, key),
   ];

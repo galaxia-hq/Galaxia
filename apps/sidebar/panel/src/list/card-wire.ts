@@ -23,6 +23,8 @@ export interface AgentPicks {
   machines: { value: string; label: string; trouble: string }[];
   harness: string;
   machine: string;
+  /** what its harness's drop-down is called (none: "Harness"): a line other than a new agent's says whose it is */
+  harnessLabel?: string;
 }
 /** What was picked on that line as it was chosen. */
 export interface AgentPicked {

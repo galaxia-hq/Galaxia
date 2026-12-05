@@ -2,10 +2,16 @@
 // draws them): the harness it runs on, the default picked to begin with (Settings -> General's), and the machine it runs
 // its commands on, This Mac picked to begin with (Settings -> Machines', as the executor picker lists them: @galaxia/ui's
 // machinesOffered) -- and what was picked on it as it was chosen. The list's "+", the hover card's "+ actor" and a task's
-// "+" each offer it (frame/starts.ts, list/task-acts.ts).
+// "+" each offer it (frame/starts.ts, list/task-acts.ts). And the coordinator agent's line of a group's or a folder's "+"
+// (crewItems): the harness's drop-down alone.
 import { ago } from "@galaxia/ui/format";
 import { LOCAL, machinesOf, machinesOffered, THIS_MAC } from "@galaxia/ui/home/executors";
 import type { AgentPicked, AgentPicks } from "../list/card-wire";
+import type { MenuItem } from "../list/host";
+import { L, snap } from "../list/link";
+import { crewAt, crewFace, CTX } from "../list/list";
+import { crewShut } from "../list/status";
+import type { Gatherer } from "../list/types";
 import { htmlOf } from "../list/menu-popup";
 import { harnessBadge, harnessName } from "../page/harness";
 import { state } from "../page/state";
@@ -36,3 +42,29 @@ export const pickedOr = (h: string, picked?: AgentPicked): AgentPicked => ({
 
 /** Whether a new agent has something to pick on its line: more than one harness, or a machine besides This Mac. */
 export const choices = (hs: string[]): boolean => hs.length > 1 || (!!state.home && machinesOf(state.home).length > 1);
+
+/** The "+" menu's line for the coordinator agent over `node` (a group's top, a folder), while the node has none open:
+ * with none, "Coordinator agent" starting one on the harness picked on its line (it runs here: no machine to pick);
+ * closed (saved too), that one opened as a click on its row in the closed line opens it -- never a second. Open, none:
+ * its row is at the node's top. */
+export function crewItems(g: Gatherer, node: string, hs: string[]): MenuItem[] {
+  if (snap()) return [];
+  const [cg, there] = crewAt(node, g);
+  if (cg && there)
+    return crewShut(CTX, cg, there) && !there.lead
+      ? [
+          {
+            mark: crewFace(there),
+            text: "Coordinator agent",
+            note: "closed · opens it",
+            run: () => L.panes.openCoordinator(g, node),
+          },
+        ]
+      : [];
+  return agentItems(hs).map(({ h, picks, ...it }) => ({
+    ...it,
+    text: "Coordinator agent",
+    picks: { ...picks, machines: [], harnessLabel: "Coordinator agent's harness" },
+    run: (_b: HTMLElement, picked?: AgentPicked) => L.panes.openCoordinator(g, node, picked?.harness || h),
+  }));
+}

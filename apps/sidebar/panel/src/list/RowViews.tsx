@@ -118,9 +118,8 @@ export function saveButton(
     </RowButton>
   );
 }
-/** An actor's bookmark; a coordinator agent has none: it is listed at its node's top whenever the node is open. */
+/** An actor's bookmark (a coordinator agent's too: saved, it is in its node's saved line once closed). */
 export function actorSave(host: RowHost, g: Gatherer, a: Actor, saved: boolean): ReactNode {
-  if (a.role === "coordinator") return null;
   return saveButton(host, saved, ["", "Save for later"], ["Unsave", "Save for later"], () =>
     host.setSaved(g.name, a, !saved),
   );
@@ -338,9 +337,15 @@ export function TaskRowView({ host, r }: { host: ListHost; r: TaskRow }) {
         </div>
       </div>
     );
-  const drag = first ? { ...drags(host, (ev) => host.dragItems(ev, g, r.items)), ...joins(host, g, first) } : {};
+  const drag =
+    first && !r.coordinator ? { ...drags(host, (ev) => host.dragItems(ev, g, r.items)), ...joins(host, g, first) } : {};
   return (
-    <div className="agent task" {...box} data-card={`${g.name}\u0000${k}`} {...drag}>
+    <div
+      className={"agent task" + (r.coordinator ? " coordinator" : "")}
+      {...box}
+      data-card={`${g.name}\u0000${k}`}
+      {...drag}
+    >
       <button
         className="a-main"
         type="button"

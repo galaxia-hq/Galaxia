@@ -8,6 +8,8 @@ import { appItem, key, taskId } from "@galaxia/ui/home/keys";
 import { askedOf } from "@galaxia/ui/envelope";
 import {
   aloneActor,
+  crewHomeOpen,
+  shutActor,
   aloneFolds,
   aloneShut,
   choiceOf,
@@ -26,7 +28,7 @@ import {
   titleOf,
   totals,
 } from "./groups";
-import { appNotices, appStatusOf, closeHow, groupOf, isCoordinator, savedAs, statusOf } from "./status";
+import { appNotices, appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
 import {
   actorTitle,
   appShown,
@@ -49,6 +51,7 @@ import {
   boxGroups,
   closedKids,
   closedSays,
+  crewBox,
   folderOf,
   folderTally,
   GF,
@@ -109,7 +112,7 @@ class Builder {
   list(): ListModel {
     const { ctx, view } = this;
     const all = ctx.home.gatherers;
-    const shown = all.filter((g) => !isHidden(ctx, g) && !isCrewHome(g)),
+    const shown = all.filter((g) => !isHidden(ctx, g) && !crewHomeOpen(ctx, g)), // one above groups: at its node
       hidden = all.filter((g) => isHidden(ctx, g));
     const top = shown.filter((g) => !placeOf(ctx, g.name)),
       visible = all.filter((g) => !isHidden(ctx, g));
@@ -195,8 +198,8 @@ class Builder {
     return hid ? "Its groups are hidden" : ctx.snapshot ? "Empty" : "Empty · drag groups here";
   }
 
-  /** A gatherer's box: its row, and, open, its coordinator agent's row then its box's rows -- folded, nothing, its
-   * coordinator agent folded away with the rest. An actor on its own: its rows alone. */
+  /** A gatherer's box: its row, and, open, its coordinator agent's row (closed, it is in its closed line) then its box's
+   * rows -- folded, nothing, its coordinator agent folded away with the rest. An actor on its own: its rows alone. */
   gathererBox(g: Gatherer): Node {
     const { ctx, view } = this;
     if (g.alone) return this.aloneBox(g);
@@ -205,7 +208,7 @@ class Builder {
     const renaming = !!view.renaming && view.renaming.g === g.name && view.renaming.c === null;
     const kids: Node[] = [];
     if (open) {
-      if (crew) kids.push(this.actorRow(g, crew, CREW_GROUP));
+      if (crew && !crewShut(ctx, g, crew)) kids.push(...this.rowsOf(g, crew, CREW_GROUP));
       kids.push(...this.boxRows(g, null));
     }
     return {
@@ -248,10 +251,8 @@ class Builder {
         says: `${list.length} ${name.toLowerCase()}`,
         title: `${shown ? "Hide" : "Show"} ${name === "Saved" ? "saved" : "closed"} actors on their own`,
         kids: shown
-          ? list.flatMap((g) => this.rowsOf(g, aloneActor(g)!, name))
-          : list
-              .filter((g) => this.inPane(g, aloneActor(g)!.channel))
-              .map((g) => this.actorRow(g, aloneActor(g)!, name)),
+          ? list.flatMap((g) => this.rowsOf(g, shutActor(g)!, name))
+          : list.filter((g) => this.inPane(g, shutActor(g)!.channel)).map((g) => this.actorRow(g, shutActor(g)!, name)),
       });
     }
     return folds.length ? [{ kind: "alone-shut", key: `${ALONE_KEY}/shut`, folds }] : [];
@@ -337,16 +338,17 @@ class Builder {
         node.empty = ctx.snapshot || closed ? "Empty" : "Empty · drag actors here or start one with +";
     } else
       node.peek = [
-        ...(crew && this.inPane(crew.g, crew.a.channel) ? [crew] : []),
+        ...(crew && crew.kind === "actor" && this.inPane(crew.g, crew.a.channel) ? [crew] : []),
         ...this.openIn(g, f.id).map((a) => this.actorRow(g, a, groupOf(ctx, g, a))),
       ];
     return [node];
   }
-  /** What a closed folder holds, all closed: its folders, then its actors, the latest first. */
+  /** What a closed folder holds, all closed: its folders, then its actors -- its coordinator agent among them -- the
+   * latest first. */
   private closedRows(g: Gatherer, id: number): Node[] {
     const { ctx } = this;
     const mine = g.agents
-      .filter((a) => !isCoordinator(a) && folderOf(ctx, g.name, a) === id)
+      .filter((a) => (isCoordinator(a) ? crewBox(a) === id : folderOf(ctx, g.name, a) === id))
       .sort((x, y) => (y.last || 0) - (x.last || 0));
     return [
       ...kidFolders(ctx, g.name, id).flatMap((f) => this.folderRows(g, f)),
@@ -381,10 +383,11 @@ class Builder {
     return out;
   }
   /** The coordinator agent's row at the top of `node` (never a face on the node's line; folded, it folds away with
-   * the rest): none while it has none -- nor for a lead (step 26), drawn where it is filed. */
-  crewRow(node: string, g: Gatherer | null = null): ActorRow | null {
+   * the rest): none while it has none, or it is closed (crewShut: listed as a closed actor is) -- nor for a lead (step
+   * 26), drawn where it is filed. */
+  crewRow(node: string, g: Gatherer | null = null): Row | null {
     const [cg, a] = crewAt(this.ctx, node, g);
-    return cg && a && !a.lead ? this.actorRow(cg, a, CREW_GROUP) : null;
+    return cg && a && !a.lead && !crewShut(this.ctx, cg, a) ? this.rowsOf(cg, a, CREW_GROUP)[0] || null : null;
   }
 
   private naming(gname: string, c: string): boolean {
@@ -461,6 +464,7 @@ class Builder {
       more: Math.max(0, open.length - 3),
       saved: all.length > 0 && all.every((a) => !!savedAs(ctx, g.name, a)),
       closable: all.some((a) => closeHow(ctx, a) === "close"),
+      coordinator: all.some(isCoordinator),
       task,
       tab: view.tab(task),
     };

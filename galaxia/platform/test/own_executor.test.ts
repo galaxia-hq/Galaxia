@@ -195,4 +195,18 @@ describe("an agent's own executor (relationships/)", () => {
     await places.links.onLoad("g");
     assert.equal(JSON.stringify(tasked()), was);
   });
+
+  it("takes a coordinator agent's own executor into the task of apps it is put in, and out of it with it", async () => {
+    const boss = { session_id: "boss", gatherer: "g", cwd: "", role: "coordinator" };
+    const { places, own, tasked, ins, home } = await agentsWithOwn(1, [boss]);
+    const four = own[own.length - 1];
+    const pad = await ins.open("pad", "g", path.join(home, "other"));
+    await places.taskChange({ gatherer: "g", do: "add", to: "boss", items: [`app:${pad.id}`] });
+    const its = tasked().boss;
+    assert.notEqual(its, undefined);
+    assert.deepEqual([tasked()[`app:${pad.id}`], tasked()[`app:${four.id}`]], [its, its], "the three a task");
+    assert.deepEqual(ins.agentsOf(pad.id), [], "it attached to none");
+    await places.taskChange({ gatherer: "g", do: "out", items: ["boss"] });
+    assert.deepEqual([tasked().boss, tasked()[`app:${four.id}`]], [undefined, undefined], "out, in none, its own too");
+  });
 });

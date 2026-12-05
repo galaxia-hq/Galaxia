@@ -83,7 +83,10 @@ export function TaskTile({ n, host }: { n: RTask; host: RailHost }) {
   const { g, t } = n,
     [cls, label] = n.status;
   const gt = titleOf(host.ctx, g);
-  const drag = n.first ? { ...drags(host, (ev) => host.dragItems(ev, g, n.items)), ...joins(host, g, n.first) } : {};
+  const drag =
+    n.first && !n.coordinator
+      ? { ...drags(host, (ev) => host.dragItems(ev, g, n.items)), ...joins(host, g, n.first) }
+      : {};
   return (
     <div
       className="r-actor r-task"

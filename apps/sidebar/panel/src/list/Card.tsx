@@ -13,7 +13,7 @@ import { askedOf } from "@galaxia/ui/envelope";
 import { titleOf } from "./groups";
 import { Face } from "./Parts";
 import { railName } from "./rail-model";
-import { isCoordinator, savedAs, statusOf } from "./status";
+import { savedAs, statusOf } from "./status";
 import { taskOf } from "./tasks";
 import type { Actor, Gatherer } from "./types";
 
@@ -103,7 +103,7 @@ function ActorCard({ host, g, a, shown }: { host: CardHost; g: Gatherer; a: Acto
           {size !== null && size !== undefined ? ` · ${compact(size)} tokens` : null}
         </span>
         {/* saved: said here, the rail's bookmark showing only while hovered */}
-        {!isCoordinator(a) && savedAs(ctx, g.name, a) ? (
+        {savedAs(ctx, g.name, a) ? (
           <span className="c-saved">
             <Html node={host.saveIcon(true)} />
             Saved

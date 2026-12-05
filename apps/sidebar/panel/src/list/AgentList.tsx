@@ -5,7 +5,6 @@ import { useList } from "./store";
 import { drops, GFS, NodeView } from "./Boxes";
 import type { ListHost } from "./host";
 import { HeadParts } from "./Head";
-import { ActorRowView } from "./RowViews";
 import type { HiddenRow, ListModel } from "./rows";
 
 export function AgentList() {
@@ -18,7 +17,7 @@ export function AgentList() {
       {model.empty ? <div className="servers">{model.empty}</div> : null}
       {model.overAll ? (
         <div className="g-kids crew-top">
-          <ActorRowView host={host} r={model.overAll} />
+          <NodeView host={host} n={model.overAll} />
         </div>
       ) : null}
       {model.top.map((n) => (

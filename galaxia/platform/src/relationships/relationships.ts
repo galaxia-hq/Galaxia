@@ -449,7 +449,8 @@ export class Relationships implements Offered {
    * were items. An app among `items` is put in the task only if that is what adding it to an actor or a task does.
    * An agent's own executor (step 25) goes with it: into the task it is put in, and out of one with it -- the two a
    * task of their own then (task_links.ts's `follow`, after every change of the tasks); an agent in a task of its own
-   * executor alone is as one in none (the task named `name`). */
+   * executor alone is as one in none (the task named `name`). A coordinator agent shares a task with apps only, never
+   * with another agent (task_links.ts). */
   async taskChange(body: Row): Promise<Row> {
     const g = textOf(body.gatherer);
     const doing = textOf(body.do);
@@ -461,8 +462,14 @@ export class Relationships implements Offered {
     if (doing === "add") {
       const named = (items as unknown[]).map(asText);
       const to = textOf(body.to);
-      for (const c of [to, ...named])
-        if (await links.coordinator(c)) throw new Mistake("the coordinator agent can't be in a task");
+      const joining = tasksKept.taskOf(g, to);
+      const agentsIn = [...new Set([...(joining === null ? [to] : tasksKept.members(g, joining)), to, ...named])].filter(
+        (x) => !!x && appOf(x) === null,
+      );
+      if (agentsIn.length > 1)
+        for (const c of agentsIn)
+          if (await links.coordinator(c))
+            throw new Mistake("the coordinator agent shares a task with apps only, never with another agent");
       if ((await links.untaskable(g, [to, ...named])).length)
         throw new Mistake("an app every agent of the group can use isn't put in a task");
       const out = links.keptOut(g, named); // an app added to an actor or a task: only one that joins it

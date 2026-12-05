@@ -147,16 +147,31 @@ export function closedSays(ctx: Ctx, g: Group, id: number | null, own: number): 
   return n || !k ? `${n} closed` : plural(k, "closed folder");
 }
 
+/** The box a coordinator agent is listed in once closed (saved too), as an actor is in its folder's: over a folder,
+ * that folder's; over its group, its group's top (null); over a node above groups, none (undefined) -- it is in a group
+ * of one of its own, in the list's closed line at its end (groups.ts's `aloneShut`). Open, it is at its node's top. */
+export function crewBox(a: Actor): number | null | undefined {
+  if (!a.over) return null;
+  const m = /^folder:(\d+)$/.exec(a.over);
+  return m ? Number(m[1]) : undefined;
+}
+/** Whether the actor is listed in box `id` (the folder; null, the gatherer's top) of `g`: one filed there -- a
+ * coordinator agent closed or saved, over it (crewBox); an open one is at its node's top, in no box. */
+export function inBox(ctx: Ctx, g: Group, a: Actor, id: number | null): boolean {
+  if (!isCoordinator(a)) return folderOf(ctx, g.name, a) === id;
+  return !isOpen(groupOf(ctx, g, a)) && crewBox(a) === id;
+}
+
 /** A box's groups: open actors, then its saved actors once closed, its other closed ones. */
 export const OPEN = "Open";
 export type BoxGroup<A extends Actor = Actor> = readonly [typeof OPEN | "Saved" | "Closed", A[]];
 /** A gatherer's or a folder's actors as its box lists them: [group, list] for each that has any -- its actors open, the
  * newest first, whatever their status; then its saved actors once closed, its other closed ones, the
- * latest active first -- its closed line there too while it holds only closed folders (closedKids). `id`: the folder;
- * null, the gatherer's top. */
+ * latest active first -- its closed line there too while it holds only closed folders (closedKids); a coordinator agent
+ * closed or saved among them, as any actor (inBox). `id`: the folder; null, the gatherer's top. */
 export function boxGroups<G extends Group>(ctx: Ctx, g: G, id: number | null): BoxGroup<ActorOf<G>>[] {
   type A = ActorOf<G>;
-  const mine = (g.agents as A[]).filter((a) => !isCoordinator(a) && folderOf(ctx, g.name, a) === id);
+  const mine = (g.agents as A[]).filter((a) => inBox(ctx, g, a, id));
   const groups = new Map(mine.map((a) => [a, groupOf(ctx, g, a)] as [A, RowGroup]));
   const latest = (x: A, y: A) => (y.last || 0) - (x.last || 0);
   const opens = mine.filter((a) => isOpen(groups.get(a)!)).sort((x, y) => (y.created || 0) - (x.created || 0));

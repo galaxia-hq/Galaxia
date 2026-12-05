@@ -2,6 +2,7 @@
 // same line, two drop-downs: the harness it runs on (the default first: Settings -> General's) and the machine it runs
 // its commands on (Settings -> Machines': This Mac first), each showing the one picked to begin with. Choosing "Agent"
 // starts it on what they say. Drawn alike in the menu's popup page (popup/menu.tsx) and in place in a card (Menus.tsx).
+// A line with no machine to pick (a coordinator agent's: it runs here) has the harness's drop-down alone.
 // A machine with something wrong in reaching it says so beside its name, as in the executor picker (@galaxia/ui's
 // ExecutorPicker); the platform says why, if it can't be used.
 import type { ButtonHTMLAttributes } from "react";
@@ -33,7 +34,7 @@ export function AgentLine({
       </button>
       <select
         className="pick harness-pick"
-        aria-label="Harness"
+        aria-label={picks.harnessLabel || "Harness"}
         title="The harness it runs on"
         value={harness}
         onChange={(ev) => setHarness(ev.target.value)}
@@ -44,19 +45,21 @@ export function AgentLine({
           </option>
         ))}
       </select>
-      <select
-        className="pick machine-pick"
-        aria-label="Machine"
-        title="The machine it runs its commands on"
-        value={machine}
-        onChange={(ev) => setMachine(ev.target.value)}
-      >
-        {picks.machines.map((m) => (
-          <option key={m.value} value={m.value}>
-            {m.trouble ? `${m.label} · ${m.trouble}` : m.label}
-          </option>
-        ))}
-      </select>
+      {picks.machines.length ? (
+        <select
+          className="pick machine-pick"
+          aria-label="Machine"
+          title="The machine it runs its commands on"
+          value={machine}
+          onChange={(ev) => setMachine(ev.target.value)}
+        >
+          {picks.machines.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.trouble ? `${m.label} · ${m.trouble}` : m.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
       {note ? <span className="at">{note}</span> : null}
     </div>
   );

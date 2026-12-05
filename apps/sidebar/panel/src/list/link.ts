@@ -102,7 +102,7 @@ export interface PanesPart {
   newForm(): Node;
   noHarness(): string;
   openActors(): At[];
-  openCoordinator(g: Gatherer | null, node: string): void;
+  openCoordinator(g: Gatherer | null, node: string, harness?: string): void;
   /** a box (railNewBox's) or a menu hung from `at` (a button, or the card's place), by its button's key: a popup of
    * the Sidebar's (frame/starts.ts) */
   openPop(key: string, at: HungFrom, what: object): void;

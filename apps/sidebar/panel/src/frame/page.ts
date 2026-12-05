@@ -54,22 +54,23 @@ const closeIn = async (k: string | null, item?: string | null): Promise<void> =>
   await galaxia.system.layout.close(group, item || id).catch(() => {});
 };
 const apps = (): AskingApp[] => appsFound() as unknown as AskingApp[];
-/** A coordinator agent's button on its node's row pressed: the one the list has over that node shown, as a click on its
- * row shows it -- else one started over the node (agents.coordinator: the first harness that runs here, in the
+/** A node's coordinator agent asked for (the list head's or a folder of groups' button, a "+" menu's "Coordinator agent"
+ * line): the one the list has over that node -- open, or closed: never a second -- shown, as a click on its row shows
+ * it; else one started over the node (agents.coordinator: on `harness`, else the first harness that runs here; in the
  * directory of the actor latest at work under it), then shown. */
-function openCoordinator(g: Gatherer | null, node: string): void {
+function openCoordinator(g: Gatherer | null, node: string, harness?: string): void {
   const [cg, there] = LG.crewAt(CTX, node, g);
   if (cg && there) {
     const answered = S.pressed(cg.name, there.channel);
     void showItem(cg.name, there.channel, null, "files").finally(answered);
     return;
   }
-  startCoordinator(g, node);
+  startCoordinator(g, node, harness);
 }
-/** One started over the node (agents.coordinator), then shown. */
-const startCoordinator = (g: Gatherer | null, node: string): void =>
+/** One started over the node (agents.coordinator), on `harness` if named, then shown. */
+const startCoordinator = (g: Gatherer | null, node: string, harness?: string): void =>
   void galaxia.system.agents
-    .coordinator(node)
+    .coordinator(node, harness ? { harness } : undefined)
     .then((s) => {
       const got = s as { gatherer?: string; session_id?: string };
       if (got.gatherer && got.session_id)
@@ -126,7 +127,7 @@ const panes: PanesPart = {
   newForm: ST.newForm,
   noHarness: ST.noHarness,
   openActors: S.openActors,
-  openCoordinator: (g, node) => openCoordinator(g as Gatherer | null, node),
+  openCoordinator: (g, node, harness) => openCoordinator(g as Gatherer | null, node, harness),
   openPop: (key, at, what) => ST.openPop(key, at, what as Parameters<typeof ST.openPop>[2]),
   openTaskBeside: (gname, k) => {
     const { id } = parseKey(k);

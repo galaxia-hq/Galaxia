@@ -69,6 +69,10 @@ export const isCoordinator = (a: Actor | null | undefined): boolean => !!a && a.
 /** Whether it is a coordinator agent over a node of the list, a lead too: what a node's coordinator agent is looked for
  * by (groups.ts's `crewAt`). */
 export const coordinates = (a: Actor | null | undefined): boolean => !!a && a.role === "coordinator";
+/** A coordinator agent closed (saved too): listed where a closed actor is (tree.ts's `inBox`), no longer at its node's
+ * top -- its node still has it: one started there opens it again, never a second. */
+export const crewShut = (ctx: Ctx, g: Group, a: Actor | null | undefined): boolean =>
+  !!a && isCoordinator(a) && !isOpen(groupOf(ctx, g, a));
 
 /** The channel the actor was saved as (saved.py's `home.saved`: its own, or the one it was started under); null: not
  * saved. */

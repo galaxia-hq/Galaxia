@@ -136,6 +136,18 @@ describe("the rail", () => {
     ]);
   });
 
+  it("lists a closed coordinator agent in its group's closed line, not at its top", () => {
+    const closed = { ...home, gatherers: [gatherer("g", [{ ...crew, status: "closed", last: 70 }, idle, shut])] };
+    const show = { folders: false, saved: false, closed: true };
+    const m = buildRail(
+      ctxOf(closed, { apps }),
+      viewOf({ foldOpen: { Closed: new Set(["g"]), Saved: new Set() } }),
+      railOf({ show }),
+    );
+    // (shut is in its folder)
+    expect(m.nodes.map(outline)).toEqual([["g:g", ["[1 closed]", "a:g/crew", "a:g/idle", "o:g/i1"]]]);
+  });
+
   it("drilled into a folder: the path over it, Up to the folder it is in, then what is in it", () => {
     const m = buildRail(ctxOf(home, { apps }), viewOf(), railOf({ at: { g: "g", f: 3 } }));
     expect(m.nodes.map(outline)).toEqual([["here:g/3", ["a:g/busy"]]]);

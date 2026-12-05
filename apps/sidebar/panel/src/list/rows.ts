@@ -122,6 +122,8 @@ export interface TaskRow {
   saved: boolean;
   /** one of its actors can be closed */
   closable: boolean;
+  /** a coordinator agent's task (it shares one with apps alone): its mark, and never dragged */
+  coordinator: boolean;
   /** its key, as the page keys a task */
   task: string;
   tab: TabAt | null;
@@ -253,7 +255,7 @@ export interface ListModel {
   /** what the list says with nothing to list */
   empty: string | null;
   /** the coordinator agent over everything, at the list's top */
-  overAll: ActorRow | null;
+  overAll: Row | null;
   /** the list's top level: its folders of gatherers and gatherers, then the actors on their own closed */
   top: Node[];
   hidden: HiddenRow[];

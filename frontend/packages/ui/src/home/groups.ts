@@ -39,18 +39,23 @@ export function gfOf(ctx: Ctx, name: string): number | null {
 export const isAloneName = (name: string | null | undefined): boolean => String(name || "").startsWith("self:");
 export const aloneActor = <G extends Group>(g: G): ActorOf<G> | undefined =>
   (g.agents as ActorOf<G>[]).find((x) => !isCoordinator(x));
-/** Once closed (saved too), an actor on its own leaves the top of the list for a line at its end. */
+/** A group of one's actor as its line at the list's end lists it: an actor on its own's, or a coordinator agent above
+ * groups' (isCrewHome), once closed. */
+export const shutActor = <G extends Group>(g: G): ActorOf<G> | undefined =>
+  aloneActor(g) || (g.agents as ActorOf<G>[]).find(isCoordinator);
+/** Once closed (saved too), an actor on its own leaves the top of the list for a line at its end -- and so does a
+ * coordinator agent above groups, leaving its node's top. */
 export function aloneShut(ctx: Ctx, g: Group): boolean {
-  const a = g.alone && aloneActor(g);
+  const a = g.alone && shutActor(g);
   return !!a && ["Saved", "Closed"].includes(groupOf(ctx, g, a));
 }
 /** [Saved | Closed, those of `gs` (each aloneShut) in it, the latest first], each with any. */
 export function aloneFolds<G extends Group>(ctx: Ctx, gs: G[]): ["Saved" | "Closed", G[]][] {
-  const latest = (x: G, y: G) => (aloneActor(y)!.last || 0) - (aloneActor(x)!.last || 0);
+  const latest = (x: G, y: G) => (shutActor(y)!.last || 0) - (shutActor(x)!.last || 0);
   return (["Saved", "Closed"] as const)
     .map((name): ["Saved" | "Closed", G[]] => [
       name,
-      gs.filter((g) => groupOf(ctx, g, aloneActor(g)!) === name).sort(latest),
+      gs.filter((g) => groupOf(ctx, g, shutActor(g)!) === name).sort(latest),
     ])
     .filter(([, list]) => list.length);
 }
@@ -60,6 +65,9 @@ export function aloneFolds<G extends Group>(ctx: Ctx, gs: G[]): ["Saved" | "Clos
 // groups is in a group of one of its own, as an actor on its own is (isCrewHome), drawn at its node.
 export const crewNode = (g: Group, a: Actor): string => a.over || `group:${g.name}`;
 export const isCrewHome = (g: Group): boolean => !!g.alone && g.agents.some(isCoordinator);
+/** A group of one holding a coordinator agent above groups that is open: drawn at its node, not as a group (a closed
+ * one is in the list's closed line at its end, aloneShut). */
+export const crewHomeOpen = (ctx: Ctx, g: Group): boolean => isCrewHome(g) && !aloneShut(ctx, g);
 /** The coordinator agent over a group itself (none: the group has none). */
 export const groupCrew = <G extends Group>(g: G): ActorOf<G> | null =>
   (g.agents as ActorOf<G>[]).find((a) => isCoordinator(a) && !a.over) || null;

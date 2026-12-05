@@ -160,6 +160,20 @@ describe("an app's instances, kept by apps/ for relationships/", () => {
     const p = await places.instances.open("pad", "g");
     await assert.rejects(places.instances.attach("g", p.id, "boss"), /is the coordinator agent/);
   });
+
+  it("puts a coordinator agent in a task with apps, attached to none of them, never with another agent", async () => {
+    const { places } = platform({ rows: [{ session_id: "boss", gatherer: "g", role: "coordinator" }] });
+    const p = await places.instances.open("pad", "g");
+    const got = await places.taskChange({ gatherer: "g", do: "add", to: "boss", items: [`app:${p.id}`] });
+    assert.deepEqual(places.tasksKept.of("g").tasked, { boss: 1, [`app:${p.id}`]: 1 }, "a task of it and the app");
+    assert.deepEqual(got.attached, {}, "it reaches every app without being attached");
+    assert.deepEqual(places.instances.agentsOf(p.id), []);
+    const another = /the coordinator agent shares a task with apps only/;
+    await assert.rejects(places.taskChange({ gatherer: "g", do: "add", to: "boss", items: ["c1"] }), another);
+    await assert.rejects(places.taskChange({ gatherer: "g", do: "add", to: `app:${p.id}`, items: ["c1"] }), another);
+    await assert.rejects(places.taskChange({ gatherer: "g", do: "add", to: "c1", items: ["boss"] }), another);
+    assert.deepEqual(places.tasksKept.of("g").tasked, { boss: 1, [`app:${p.id}`]: 1 }, "as it was");
+  });
 });
 
 describe("what the agent layer's changes of groups do to every part's rows", () => {

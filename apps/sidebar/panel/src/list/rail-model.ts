@@ -10,13 +10,14 @@ import { appItem, key, parse } from "@galaxia/ui/home/keys";
 import { askedOf } from "@galaxia/ui/envelope";
 import {
   aloneActor,
+  crewHomeOpen,
+  shutActor,
   aloneFolds,
   aloneShut,
   crewAt,
   gathererCounts,
   gfOf,
   groupCrew,
-  isCrewHome,
   isHidden,
   placedIn,
   placeOf,
@@ -24,7 +25,7 @@ import {
   type Counts,
 } from "./groups";
 import { ALONE_KEY, boxKey, folderKey, type ListView } from "./rows";
-import { appStatusOf, closeHow, groupOf, isCoordinator, savedAs, statusOf } from "./status";
+import { appStatusOf, closeHow, crewShut, groupOf, isCoordinator, savedAs, statusOf } from "./status";
 import {
   appTaskOf,
   taskActors,
@@ -45,6 +46,7 @@ import {
   closedKids,
   closedSays,
   folderById,
+  crewBox,
   folderOf,
   folderTally,
   GF,
@@ -94,7 +96,7 @@ class RailBuilder {
   rail(): RailModel {
     const { ctx, rv } = this;
     const all = ctx.home.gatherers;
-    const shown = all.filter((g) => !isHidden(ctx, g) && !isCrewHome(g)); // one above groups: at its node
+    const shown = all.filter((g) => !isHidden(ctx, g) && !crewHomeOpen(ctx, g)); // one above groups: at its node
     for (const g of shown) this.busy.set(g.name, this.busyFolders(g));
     const forget = [...rv.busyFolded].filter((k) => {
       const { group, id } = parse(k);
@@ -107,7 +109,7 @@ class RailBuilder {
     if (here) nodes.push(this.here(here.g, here.f));
     else {
       const [allG, overAll] = crewAt(ctx, "all"); // the coordinator agent over everything
-      if (allG && overAll) nodes.push(this.actor(allG, overAll));
+      if (allG && overAll && !crewShut(ctx, allG, overAll)) nodes.push(...this.rowsOf(allG, overAll)); // (its task's)
       nodes.push(
         ...this.gfLevel(
           atTop.filter((g) => !aloneShut(ctx, g)),
@@ -199,7 +201,8 @@ class RailBuilder {
     const open = !view.collapsed.has(g.name),
       crew = groupCrew(g);
     const kids: RNode[] = [];
-    if (crew && (open || this.inPane(g, crew))) kids.push(this.actor(g, crew)); // folded, it folds away as the rest
+    // folded, it folds away as the rest; closed, it is in its closed line
+    if (crew && !crewShut(ctx, g, crew) && (open || this.inPane(g, crew))) kids.push(...this.rowsOf(g, crew));
     if (!open) for (const a of g.agents) if (a !== crew && this.inPane(g, a)) kids.push(this.actor(g, a));
     if (open) kids.push(...this.box(g, null, this.viewOf(g)));
     const c = gathererCounts(ctx, g);
@@ -229,7 +232,7 @@ class RailBuilder {
     for (const [name, list] of aloneFolds(this.ctx, gs)) {
       const what = name.toLowerCase() as "saved" | "closed",
         unfolded = this.view.foldOpen[name].has(ALONE_KEY);
-      const peek = () => list.filter((g) => this.inPane(g, aloneActor(g)!)).map((g) => this.actor(g, aloneActor(g)!));
+      const peek = () => list.filter((g) => this.inPane(g, shutActor(g)!)).map((g) => this.actor(g, shutActor(g)!));
       if (!this.rv.show[what]) {
         out.push(...peek()); // its line not shown: those open in a pane, in view
         continue;
@@ -244,7 +247,7 @@ class RailBuilder {
         // its words: too wide here
         title: `${list.length} ${what}: ${unfolded ? "hide" : "show"} ${list.length === 1 ? "it" : "them"}`,
       });
-      out.push(...(unfolded ? list.flatMap((g) => this.rowsOf(g, aloneActor(g)!)) : peek()));
+      out.push(...(unfolded ? list.flatMap((g) => this.rowsOf(g, shutActor(g)!)) : peek()));
     }
     return out.length ? [{ kind: "alone", key: "alone:shut", shut: true, kids: out }] : [];
   }
@@ -319,7 +322,7 @@ class RailBuilder {
     if (!this.isOpenFolder(g.name, f.id))
       return [this.folder(g, f, false, false, true, []), ...this.openIn(g, f.id).map((a) => this.actor(g, a))];
     const mine = g.agents
-      .filter((a) => !isCoordinator(a) && folderOf(ctx, g.name, a) === f.id)
+      .filter((a) => (isCoordinator(a) ? crewBox(a) === f.id : folderOf(ctx, g.name, a) === f.id))
       .sort((x, y) => (y.last || 0) - (x.last || 0));
     const kids = [
       ...kidFolders(ctx, g.name, f.id).flatMap((k) => this.closed(g, k)),
@@ -354,8 +357,8 @@ class RailBuilder {
     let counts: RCounts | null = null;
     // its coordinator agent first -- folded, only if it is open in a pane, as the rest -- but a lead (step 26), drawn
     // where it is filed
-    const top = crew && !crew.lead && (open || this.inPane(cg, crew)) ? crew : null;
-    if (top) kids.push(this.actor(g, top));
+    const top = cg && crew && !crew.lead && !crewShut(ctx, cg, crew) && (open || this.inPane(cg, crew)) ? crew : null;
+    if (top) kids.push(...this.rowsOf(g, top));
     if (open) {
       const box = this.box(g, f ? f.id : null, v);
       kids.push(...(box.length ? box : [{ kind: "none" as const, key: "none", text: "Nothing open here" }]));
@@ -445,6 +448,7 @@ class RailBuilder {
     return {
       kind: "task",
       key: `t:${g.name}/${t.id}`,
+      coordinator: all.some(isCoordinator),
       card: key(g.name, `task:${t.id}`),
       g,
       t,

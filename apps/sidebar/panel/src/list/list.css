@@ -16,10 +16,10 @@
 .gatherer-row .act.start:is(.new-actor, .new-more) svg { display: block; pointer-events: none; }
 .gatherer-row .act.start.new-more svg { stroke-width: 2.4; }
 .gatherer-row .act.start:is(.new-actor, .new-more).busy svg { animation: term-blink 1s ease-in-out infinite; }
-/* the button starting a coordinator agent, on a group's row, a folder's buttons or the list's head, while it has none: the coordinator agents' icon (one it has is its row, always listed at its top) */
+/* the button starting a coordinator agent over the list's head or a folder of groups while it has none, or opening its closed one: the coordinator agents' icon (a group's and a folder's are in their "+" menus; one open is its row, at its node's top) */
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew { position: relative; }
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew .crew-face { width: 18px; height: 18px; display: block; pointer-events: none; }
-/* the gatherer agent's row, at the top of its gatherer: a gold line at its side, as its badge is edged */
+/* a coordinator agent's row (its task's, sharing one with apps), wherever it is listed: a gold line at its side, as its badge is edged */
 .agent.coordinator { box-shadow: inset 2px 0 0 var(--t-gatherer); }
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew .crew-face { filter: grayscale(.75); opacity: .8; }
 :is(.gatherer-row, .folder-line, .aside-head) .act.start.crew:hover .crew-face { filter: none; opacity: 1; }
