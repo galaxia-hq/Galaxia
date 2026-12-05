@@ -47,10 +47,10 @@ export interface Asking {
   source: string;
 }
 
-/** An add or a remove, as it goes. */
+/** An add or a remove -- or (step 27) a Galaxia home started or stopped on a machine -- as it goes. */
 export interface Job {
   id: string;
-  what: "add" | "remove";
+  what: "add" | "remove" | "serve" | "unserve";
   machine: string;
   title: string;
   state: "running" | "done" | "failed";
@@ -74,4 +74,16 @@ export interface Machine extends Listed {
   copied: Details["copied"];
   /** (step 25.3) the agents whose own executor runs there, each as named (none known: []) */
   agents: string[];
+}
+
+/** (step 27) A Galaxia home started on a machine (machines.servers): whether it answers now, where it is there. */
+export interface Server {
+  machine: string;
+  state: "running" | "stopped" | "unreachable";
+  code: string | null;
+  home: string | null;
+  port: number | null;
+  address: string | null;
+  started: number | null;
+  commit: string | null;
 }

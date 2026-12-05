@@ -4,7 +4,7 @@
 import { agentsOn } from "@galaxia/ui/home/executors";
 import { actorTitle } from "@galaxia/ui/home/tasks";
 import type { Actor } from "@galaxia/ui/home/types";
-import { LOCAL, type Details, type Job, type Listed, type Machine } from "./types";
+import { LOCAL, type Details, type Job, type Listed, type Machine, type Server } from "./types";
 
 /** The machines shown: machines.list's (This Mac first, as it says them), each with what machines.details knows of
  * it, then those added by kind and listed no more (an add cut off: Remove takes away what it made). */
@@ -87,6 +87,14 @@ export function agentsSaid(m: Machine): string {
   if (!n) return "No agent runs here";
   const named = m.agents.slice(0, 3).join(", ") + (n > 3 ? ` and ${n - 3} more` : "");
   return `${n === 1 ? "1 agent runs" : `${n} agents run`} here: ${named}`;
+}
+
+/** (step 27) The Galaxia home started on a machine, in words: whether it answers, its home and port there. */
+export function homeSaid(s: Server, now = new Date()): string {
+  const where = `${s.home || "~/.galaxia"}, port ${s.port || 4200}`;
+  if (s.state === "running") return `Galaxia's own home runs here (${where})`;
+  if (s.state === "stopped") return `Galaxia's own home here is stopped (${where})`;
+  return `Galaxia's own home here (${where})${s.started ? `, started ${when(s.started, now)}` : ""}: not asked now`;
 }
 
 /** The agents whose own executor runs on each machine, by its name, each as named (@galaxia/ui's `agentsOn`): of the

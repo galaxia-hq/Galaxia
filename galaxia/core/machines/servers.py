@@ -1,0 +1,311 @@
+"""A Galaxia home on a machine listed (DESIGN.md, "Step 27", 1): a main of its own there, which a window on this
+machine connects to (27.2). Each start and stop a job, as adding a machine is (jobs.py's Job: steps, what it asks).
+Standard library, galaxia.core and galaxia.utils alone.
+
+    Servers(jobs, home)
+      serve(name, home, port, to)   Galaxia started on machine `name` -> its job: Node and Python checked there, this
+                         machine's Galaxia checkout copied in (git's files, to `to`, else <its home folder>/galaxia;
+                         something there already: the job asks, as an add's copy does -- into it is an update),
+                         installed there (a venv, `pip install -e .`), its page built (`node build.mjs`), and its home
+                         `home` started (`galaxia --home <home> start --port <port>`); its address read, and kept
+      unserve(name)      -> its job: Galaxia stopped there (`galaxia --home <home> stop --all`), its record dropped;
+                         its folders stay
+      servers()          each kept, with whether its home answers now (`state`: running | stopped | unreachable)
+      record(name)       one kept, or None
+
+KEPT in <home>/servers.json (0600): {"servers": {machine: {code, home, port, address, started, commit}}} -- `address`
+the platform's there (http://127.0.0.1:<port>, as its run/address.json says it), `commit` the checkout's here when it
+was copied. Only what it started it stops."""
+import json
+import os
+import posixpath
+import subprocess
+import threading
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+from galaxia.utils import rpc
+
+from . import copying, kinds as K, runner as run
+
+FILE = "servers.json"
+#: Galaxia's home there, where none is said: the standard one, as a main's
+DEFAULT_HOME = "~/.galaxia"
+#: the platform's port there, where none is said: the standard one
+DEFAULT_PORT = 4200
+#: the oldest Node the platform runs on, and the oldest Python Galaxia's own code does
+NODE = (22, 13)
+PYTHON = (3, 11)
+#: seconds installing may take (a venv and its packages), and building the page (its workspace installed first)
+INSTALL_WAIT = 1800
+BUILD_WAIT = 1800
+#: seconds starting Galaxia there may take (its supervisor, its services, the platform answering)
+START_WAIT = 300
+#: seconds the look whether a home answers may take, and how long its answer is kept
+STATE_WAIT = 60
+STATE_KEPT = 20
+
+#: what the check runs there: Node's and Python's versions, and the user's home folder
+CHECK = r"""v=$(node --version 2>/dev/null || true)
+p=$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || true)
+printf '%s\n%s\n%s\n' "${v#v}" "$p" "$HOME"
+"""
+#: what installing runs there, in the copy ($1): its venv made (once), Galaxia installed into it
+INSTALL = r"""set -e
+cd "$1"
+[ -x .venv/bin/python ] || python3 -m venv .venv
+.venv/bin/pip install -q --disable-pip-version-check -e . 2>&1 | tail -n 20
+"""
+#: what building runs there: the workspace installed and the platform and its page built
+BUILD = r"""set -e
+cd "$1"
+node build.mjs 2>&1 | tail -n 20
+"""
+#: what starting runs there: the home started -- or, running already (an update), its platform started again on the
+#: new code (`galaxia restart` does either) --, its output to a log of its own (so nothing of it holds the connection
+#: this runs over), what it said shown, then the address it serves at
+START = r"""cd "$1" || exit 1
+h=$(eval echo "$2")
+mkdir -p "$h/logs"
+GALAXIA_HOME="$h" .venv/bin/galaxia --home "$h" restart --port "$3" --no-open </dev/null >"$h/logs/server-start.log" 2>&1
+code=$?
+tail -n 20 "$h/logs/server-start.log"
+[ $code -eq 0 ] || exit $code
+python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))))' "$h/run/address.json"
+"""
+#: what stopping runs there: everything of that home stopped
+STOP = r"""cd "$1" || exit 1
+h=$(eval echo "$2")
+GALAXIA_HOME="$h" .venv/bin/galaxia --home "$h" stop --all </dev/null 2>&1 | tail -n 20
+"""
+#: whether the home there answers: its address file, and its platform asked
+STATE = r"""h=$(eval echo "$1")
+[ -f "$h/run/address.json" ] || { echo stopped; exit 0; }
+node -e '
+const a = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const u = (a.url || a.address || "").replace(/\/$/, "");
+fetch(u + "/api/home", {signal: AbortSignal.timeout(10000)}).then(
+  (r) => console.log(r.ok ? "running " + u : "stopped"), () => console.log("stopped"));
+' "$h/run/address.json"
+"""
+
+
+def path_of(home: str) -> str:
+    return os.path.join(home, FILE)
+
+
+def _version(text: str) -> Tuple[int, ...]:
+    try:
+        return tuple(int(x) for x in text.strip().split(".")[:3])
+    except ValueError:
+        return ()
+
+
+def _said(ran: Any, most: int = 600) -> str:
+    """What a command said, its last lines: stdout and stderr both."""
+    text = ((ran.out or b"") + (ran.err or b"")).decode("utf-8", "replace").strip()
+    return text[-most:] if text else f"exit {ran.code}"
+
+
+def address_of(text: str) -> Optional[str]:
+    """The address a home's run/address.json says (its last JSON line, among what came before it) -> it, or None."""
+    for line in reversed((text or "").strip().splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            got = json.loads(line)
+        except ValueError:
+            continue
+        url = got.get("url") or got.get("address") if isinstance(got, dict) else None
+        if isinstance(url, str) and url.startswith("http"):
+            return url.rstrip("/")
+    return None
+
+
+def checkout() -> str:
+    """This machine's Galaxia checkout: the folder holding the galaxia package, with build.mjs beside it. rpc.Invalid:
+    Galaxia is installed some other way (nothing to copy)."""
+    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    if not (os.path.isfile(os.path.join(here, "build.mjs")) and os.path.isfile(os.path.join(here, "pyproject.toml"))):
+        raise rpc.Invalid("Galaxia here is not a checkout of its repository, so there is nothing to copy there")
+    return here
+
+
+def commit_of(folder: str) -> Optional[str]:
+    try:
+        got = subprocess.run(["git", "-C", folder, "rev-parse", "HEAD"], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return got.stdout.decode().strip() or None if got.returncode == 0 else None
+
+
+class Kept:
+    """<home>/servers.json, read and written whole under a lock, written atomically."""
+
+    def __init__(self, home: str):
+        self.path = path_of(home)
+        self.lock = threading.RLock()
+
+    def read(self) -> Dict[str, Dict[str, Any]]:
+        with self.lock:
+            try:
+                with open(self.path, encoding="utf-8") as fh:
+                    got = json.load(fh)
+            except (OSError, ValueError):
+                got = {}
+            servers = got.get("servers") if isinstance(got, dict) else None
+            return {str(k): dict(v) for k, v in (servers or {}).items() if isinstance(v, dict)}
+
+    def _write(self, servers: Dict[str, Dict[str, Any]]) -> None:
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        tmp = f"{self.path}.{os.getpid()}.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump({"servers": servers}, fh, indent=1, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp, self.path)
+
+    def put(self, name: str, record: Dict[str, Any]) -> None:
+        with self.lock:
+            servers = self.read()
+            servers[name] = dict(record)
+            self._write(servers)
+
+    def drop(self, name: str) -> None:
+        with self.lock:
+            servers = self.read()
+            if servers.pop(name, None) is not None:
+                self._write(servers)
+
+
+class Servers:
+    def __init__(self, jobs: Any, home: str):
+        self.jobs = jobs
+        self.kept = Kept(home)
+        self._states: Dict[Tuple[str, str, Any], Tuple[float, str]] = {}
+
+    @property
+    def runner(self) -> Any:
+        return self.jobs.runner
+
+    def _there(self, transport: K.Transport, script: str, args: List[str], timeout: float) -> Any:
+        return self.runner.run(K.there(transport, ["sh", "-c", script, "sh", *args]), timeout=timeout)
+
+    def _transport(self, name: str) -> K.Transport:
+        listed = self.jobs.listed()
+        if name not in listed:
+            raise rpc.NotFound(f"{name}: no such machine")
+        return self.jobs.transport(name, listed)
+
+    # -- starting
+
+    def serve(self, name: str, home: Optional[str] = None, port: Optional[int] = None,
+              to: Optional[str] = None) -> Dict[str, Any]:
+        """Galaxia started on machine `name` (module doc): what is said checked now (rpc.Invalid), the rest a job."""
+        transport = self._transport(name)
+        if not transport.words:
+            raise rpc.Invalid(f"{name} is this machine: its home is the one running here")
+        home = (home or "").strip() or DEFAULT_HOME
+        if not (home.startswith("/") or home.startswith("~")):
+            raise rpc.Invalid(f"Galaxia's home there: a full path (or one under ~), not {home!r}")
+        port = DEFAULT_PORT if port in (None, 0) else port
+        if not isinstance(port, int) or not 0 < port < 65536:
+            raise rpc.Invalid(f"the port there: a number from 1 to 65535, not {port!r}")
+        to = (to or "").strip()
+        if to and not to.startswith("/"):
+            raise rpc.Invalid(f"where to copy Galaxia: a full path there, not {to!r}")
+        source = checkout()
+        return self.jobs._job("serve", name, f"Starting a Galaxia home on {name}",
+                              lambda job: self._serve(job, name, transport, source, home, port, to))
+
+    def _serve(self, job: Any, name: str, transport: K.Transport, source: str, home: str, port: int,
+               to: str) -> None:
+        job.step("Checking Node and Python there")
+        ran = self._there(transport, CHECK, [], run.PROBE_WAIT)
+        if not ran.ok:
+            raise rpc.Invalid(f"{name} could not be asked: {_said(ran)}")
+        lines = (ran.out or b"").decode("utf-8", "replace").splitlines() + ["", "", ""]
+        node, python, home_dir = lines[0].strip(), lines[1].strip(), lines[2].strip()
+        if _version(node)[:2] < NODE:
+            raise rpc.Invalid(f"Node there is {node or 'not installed'}: Galaxia's platform needs "
+                              f"{'.'.join(map(str, NODE))} or newer")
+        if _version(python)[:2] < PYTHON:
+            raise rpc.Invalid(f"Python there is {python or 'not installed'}: Galaxia needs "
+                              f"{'.'.join(map(str, PYTHON))} or newer")
+        job.said(f"Node {node}, Python {python}")
+        if not home_dir.startswith("/"):
+            raise rpc.Invalid(f"{name} said no home folder ({home_dir!r})")
+        dest = self.jobs._copy_to(job, name, transport, source, to or posixpath.join(home_dir, "galaxia"))
+        if dest is None:
+            raise rpc.Invalid("Galaxia was not copied there, so there is nothing to start")
+        job.step("Copying Galaxia there")
+        copied = copying.copy_in(self.runner, transport, source, dest)
+        job.said(f"{copied['files']} files to {dest}")
+        job.step("Installing it there (a few minutes)")
+        ran = self._there(transport, INSTALL, [dest], INSTALL_WAIT)
+        if not ran.ok:
+            raise rpc.Invalid(f"installing Galaxia there failed: {_said(ran)}")
+        job.step("Building its page there (a few minutes)")
+        ran = self._there(transport, BUILD, [dest], BUILD_WAIT)
+        if not ran.ok:
+            raise rpc.Invalid(f"building Galaxia's page there failed: {_said(ran)}")
+        job.step(f"Starting its home {home}")
+        ran = self._there(transport, START, [dest, home, str(port)], START_WAIT)
+        address = address_of((ran.out or b"").decode("utf-8", "replace"))
+        if not ran.ok or address is None:
+            raise rpc.Invalid(f"Galaxia did not start there: {_said(ran)}")
+        record = {"code": dest, "home": home, "port": port, "address": address, "started": time.time(),
+                  "commit": commit_of(source)}
+        self.kept.put(name, record)
+        job.said(f"its platform answers at {address} there")
+        job.result = {"machine": name, "address": address, "home": home, "code": dest}
+
+    # -- stopping
+
+    def unserve(self, name: str) -> Dict[str, Any]:
+        record = self.kept.read().get(name)
+        if record is None:
+            raise rpc.NotFound(f"Galaxia started no home on {name}")
+        transport = self._transport(name)
+        return self.jobs._job("unserve", name, f"Stopping the Galaxia home on {name}",
+                              lambda job: self._unserve(job, name, transport, record))
+
+    def _unserve(self, job: Any, name: str, transport: K.Transport, record: Dict[str, Any]) -> None:
+        job.step(f"Stopping Galaxia there ({record.get('home')})")
+        ran = self._there(transport, STOP, [str(record.get("code")), str(record.get("home"))], START_WAIT)
+        if not ran.ok:
+            raise rpc.Invalid(f"Galaxia could not be stopped there: {_said(ran)}")
+        self.kept.drop(name)
+        job.step(f"Its folders stay on {name}: {record.get('code')} and {record.get('home')}")
+
+    # -- what is there
+
+    def record(self, name: str) -> Optional[Dict[str, Any]]:
+        return self.kept.read().get(name)
+
+    def servers(self) -> List[Dict[str, Any]]:
+        listed = self.jobs.listed()
+        out = []
+        for name, record in sorted(self.kept.read().items()):
+            m = listed.get(name)
+            state = self._state(name, record, listed) if m is not None and m.get("state") == "reachable" \
+                else "unreachable"
+            out.append({"machine": name, "state": state, **{k: record.get(k) for k in
+                                                            ("code", "home", "port", "address", "started", "commit")}})
+        return out
+
+    def _state(self, name: str, record: Dict[str, Any], listed: Dict[str, Dict[str, Any]]) -> str:
+        """Whether the home there answers: asked there, the answer kept STATE_KEPT s (a page asks often)."""
+        key = (name, str(record.get("home")), record.get("started"))
+        had = self._states.get(key)
+        if had and time.time() - had[0] < STATE_KEPT:
+            return had[1]
+        ran = self._there(self.jobs.transport(name, listed), STATE, [str(record.get("home"))], STATE_WAIT)
+        word = run.first_line(ran) if ran.ok else ""
+        state = "running" if word.startswith("running") else "stopped" if word == "stopped" else "unreachable"
+        self._states[key] = (time.time(), state)
+        return state
+
+
+__all__ = ["Servers", "Kept", "FILE", "DEFAULT_HOME", "DEFAULT_PORT", "address_of", "checkout", "path_of"]

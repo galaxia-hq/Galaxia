@@ -735,6 +735,30 @@ class SystemMachines(parts.Part):
         added, container: {name, host, image}, copied: {from, to, how, files, bytes}} (capability `manage_apps`)"""
         return self._call("machines.details", {})
 
+    def serve(
+        self,
+        name: str,
+        home: Optional[str] = None,
+        port: Optional[int] = None,
+        to: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """(step 27) a Galaxia home started on machine `name`, as the machines service does it
+        (galaxia/core/machines/servers.py) -> its job, followed by machines.jobs: Node and Python checked there,
+        this home's Galaxia checkout copied in (to `to`, else <its home folder there>/galaxia; something there
+        already: the job asks first, machines.answer -- into it is an update), installed and built there, and its
+        home `home` (~/.galaxia) started with its platform on `port` (4200) (capability `manage_apps`)"""
+        return self._call("machines.serve", {"name": name, "home": home, "port": port, "to": to})
+
+    def unserve(self, name: str) -> Dict[str, Any]:
+        """(step 27) the Galaxia home started on machine `name` stopped (everything of it) -> its job; its folders
+        stay there (capability `manage_apps`)"""
+        return self._call("machines.unserve", {"name": name})
+
+    def servers(self) -> List[Any]:
+        """(step 27) each Galaxia home started on a machine: {machine, state: running | stopped | unreachable, code,
+        home, port, address, started, commit} (capability `manage_apps`)"""
+        return self._call("machines.servers", {})
+
 
 class SystemNotify(parts.Part):
     _part = "notify"

@@ -22,6 +22,9 @@
 //     machines.answer {job, choice, folder?}   what a job asks, answered
 //     machines.details                what is known of each machine: its kind, Python, the folder copied in, whether
 //                                     Galaxia made it
+//     machines.serve {name, home?, port?, to?}   a Galaxia home started on a machine (step 27: servers.py) -> its job
+//     machines.unserve {name}         that home stopped -> its job
+//     machines.servers                each home started so, and whether it answers now
 //
 // What it keeps: the last state the service told of each machine (`watch`, followed again with backoff while the
 // service can't be reached: no machine but the home is reachable then), and the list, read again as a machine comes
@@ -248,6 +251,9 @@ export class Machines implements MachinesOffered {
       "machines.jobs": () => service("jobs", {}),
       "machines.answer": (_c, a) => service("answer", { job: a.job, choice: a.choice, ...given(a, "folder") }),
       "machines.details": () => service("details", {}),
+      "machines.serve": (_c, a) => service("serve", { name: a.name, ...given(a, "home", "port", "to") }),
+      "machines.unserve": (_c, a) => service("unserve", { name: a.name }),
+      "machines.servers": () => service("servers", {}),
     };
   }
 

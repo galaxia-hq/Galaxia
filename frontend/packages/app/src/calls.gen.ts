@@ -528,6 +528,12 @@ export interface SystemMachines {
   answer(job: string, choice: string, options?: { folder?: string }): Promise<JSONObject>;
   /** (step 25) what is known of each machine listed, and of each added by kind and listed no more: {name, listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home, added, container: {name, host, image}, copied: {from, to, how, files, bytes}} (capability `manage_apps`) */
   details(): Promise<unknown[]>;
+  /** (step 27) a Galaxia home started on machine `name`, as the machines service does it (galaxia/core/machines/servers.py) -> its job, followed by machines.jobs: Node and Python checked there, this home's Galaxia checkout copied in (to `to`, else <its home folder there>/galaxia; something there already: the job asks first, machines.answer -- into it is an update), installed and built there, and its home `home` (~/.galaxia) started with its platform on `port` (4200) (capability `manage_apps`) */
+  serve(name: string, options?: { home?: string; port?: number; to?: string }): Promise<JSONObject>;
+  /** (step 27) the Galaxia home started on machine `name` stopped (everything of it) -> its job; its folders stay there (capability `manage_apps`) */
+  unserve(name: string): Promise<JSONObject>;
+  /** (step 27) each Galaxia home started on a machine: {machine, state: running | stopped | unreachable, code, home, port, address, started, commit} (capability `manage_apps`) */
+  servers(): Promise<unknown[]>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `notify.*`. */

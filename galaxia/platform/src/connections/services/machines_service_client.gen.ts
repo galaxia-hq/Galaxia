@@ -1,11 +1,11 @@
-// machines 1.1's client and types: GENERATED from galaxia/core/machines/machines.json by
+// machines 1.2's client and types: GENERATED from galaxia/core/machines/machines.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "machines";
-export const VERSION = "1.1";
+export const VERSION = "1.2";
 
 /** a machine, as machines.json lists it */
 export interface Machine {
@@ -123,6 +123,25 @@ export interface Details {
 	copied: Record<string, unknown> | null;
 }
 
+/** a Galaxia home started on a machine (1.2; servers.py), as <home>/servers.json keeps it */
+export interface Server {
+	machine: string;
+	/** running (its platform answers), stopped (it does not) or unreachable (the machine is not, or could not be asked) */
+	state: string;
+	/** where Galaxia was copied there */
+	code: string | null;
+	/** its home there, as said (~/.galaxia) */
+	home: string | null;
+	/** its platform's port there */
+	port: number | null;
+	/** its platform's address there, as its run/address.json said it: http://127.0.0.1:<port> */
+	address: string | null;
+	/** when it was started */
+	started: number | null;
+	/** the commit of the checkout copied there */
+	commit: string | null;
+}
+
 /** add's arguments. */
 export interface AddArgs {
 	name: string;
@@ -176,6 +195,23 @@ export interface AnswerArgs {
 
 /** details's arguments. */
 export interface DetailsArgs {
+}
+
+/** serve's arguments. */
+export interface ServeArgs {
+	name: string;
+	home?: string | null;
+	port?: number | null;
+	to?: string | null;
+}
+
+/** unserve's arguments. */
+export interface UnserveArgs {
+	name: string;
+}
+
+/** servers's arguments. */
+export interface ServersArgs {
 }
 
 /** machines's ops, typed, over client.ts's RpcClient: `MachinesClient.connect(path)`, connected on its first call. A
@@ -257,6 +293,29 @@ export class MachinesClient {
 	/** What is known of each machine listed, and of each added by kind and not listed. */
 	details(args: DetailsArgs = {}, options: CallOptions = {}): Promise<Details[]> {
 		return this.rpc.call("details", args, options) as Promise<Details[]>;
+	}
+
+	/** A Galaxia home started on machine `name` (1.2; DESIGN.md, "Step 27", 1), as a job: Node (22.13 or newer) and Python
+	 * (3.11 or newer) checked there, this machine's Galaxia checkout copied in (to `to`, else <its home folder
+	 * there>/galaxia; something there already: the job asks first, as an add's copy does -- `answer`), installed and built
+	 * there, and its home `home` started (`galaxia --home <home> start --port <port>`); kept in <home>/servers.json.
+	 * Invalid: a home, port or folder not one, or Galaxia here not a checkout. not_found: no such machine.
+	 */
+	serve(args: ServeArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("serve", args, options) as Promise<Job>;
+	}
+
+	/** The Galaxia home started on machine `name` stopped (`galaxia --home <home> stop --all` there), as a job; its record
+	 * dropped, its folders left there. not_found: none was started there.
+	 */
+	unserve(args: UnserveArgs, options: CallOptions = {}): Promise<Job> {
+		return this.rpc.call("unserve", args, options) as Promise<Job>;
+	}
+
+	/** Each Galaxia home started on a machine, with whether its platform answers now (asked there, the answer kept 20 s).
+	 */
+	servers(args: ServersArgs = {}, options: CallOptions = {}): Promise<Server[]> {
+		return this.rpc.call("servers", args, options) as Promise<Server[]>;
 	}
 }
 

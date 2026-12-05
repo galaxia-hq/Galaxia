@@ -1,4 +1,4 @@
-"""machines 1.1's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
+"""machines 1.2's clients and types: GENERATED from galaxia/core/machines/machines.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -18,7 +18,7 @@ from galaxia.utils import rpc
 from galaxia.utils.rpc import aio
 
 INTERFACE = "machines"
-VERSION = "1.1"
+VERSION = "1.2"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -138,6 +138,26 @@ class Details(TypedDict):
     """the folder copied in: {from, to, how, files, bytes}"""
 
 
+class Server(TypedDict):
+    """a Galaxia home started on a machine (1.2; servers.py), as <home>/servers.json keeps it"""
+    machine: str
+    state: str
+    """running (its platform answers), stopped (it does not) or unreachable (the machine is not, or could not be asked)
+    """
+    code: Optional[str]
+    """where Galaxia was copied there"""
+    home: Optional[str]
+    """its home there, as said (~/.galaxia)"""
+    port: Optional[int]
+    """its platform's port there"""
+    address: Optional[str]
+    """its platform's address there, as its run/address.json said it: http://127.0.0.1:<port>"""
+    started: Optional[Number]
+    """when it was started"""
+    commit: Optional[str]
+    """the commit of the checkout copied there"""
+
+
 ERRORS: Dict[str, Type[rpc.Error]] = {}
 
 
@@ -196,6 +216,25 @@ class Handlers(Protocol):
 
     def details(self) -> List[Details]:
         """What is known of each machine listed, and of each added by kind and not listed."""
+        ...
+
+    def serve(self, name: str, home: Optional[str] = None, port: Optional[int] = None, to: Optional[str] = None) -> Job:
+        """A Galaxia home started on machine `name` (1.2; DESIGN.md, "Step 27", 1), as a job: Node (22.13 or newer) and
+        Python (3.11 or newer) checked there, this machine's Galaxia checkout copied in (to `to`, else <its home folder
+        there>/galaxia; something there already: the job asks first, as an add's copy does -- `answer`), installed and
+        built there, and its home `home` started (`galaxia --home <home> start --port <port>`); kept in
+        <home>/servers.json. Invalid: a home, port or folder not one, or Galaxia here not a checkout. not_found: no such
+        machine."""
+        ...
+
+    def unserve(self, name: str) -> Job:
+        """The Galaxia home started on machine `name` stopped (`galaxia --home <home> stop --all` there), as a job; its
+        record dropped, its folders left there. not_found: none was started there."""
+        ...
+
+    def servers(self) -> List[Server]:
+        """Each Galaxia home started on a machine, with whether its platform answers now (asked there, the answer kept
+        20 s)."""
         ...
 
 
@@ -260,6 +299,26 @@ class Client:
     def details(self, *, timeout: Optional[float] = None) -> List[Details]:
         """What is known of each machine listed, and of each added by kind and not listed."""
         return cast(List[Details], self.rpc.call("details", {}, timeout=timeout))
+
+    def serve(self, name: str, home: Optional[str] = None, port: Optional[int] = None, to: Optional[str] = None, *,
+              timeout: Optional[float] = None) -> Job:
+        """A Galaxia home started on machine `name` (1.2; DESIGN.md, "Step 27", 1), as a job: Node (22.13 or newer) and
+        Python (3.11 or newer) checked there, this machine's Galaxia checkout copied in (to `to`, else <its home folder
+        there>/galaxia; something there already: the job asks first, as an add's copy does -- `answer`), installed and
+        built there, and its home `home` started (`galaxia --home <home> start --port <port>`); kept in
+        <home>/servers.json. Invalid: a home, port or folder not one, or Galaxia here not a checkout. not_found: no such
+        machine."""
+        return cast(Job, self.rpc.call("serve", {"name": name, "home": home, "port": port, "to": to}, timeout=timeout))
+
+    def unserve(self, name: str, *, timeout: Optional[float] = None) -> Job:
+        """The Galaxia home started on machine `name` stopped (`galaxia --home <home> stop --all` there), as a job; its
+        record dropped, its folders left there. not_found: none was started there."""
+        return cast(Job, self.rpc.call("unserve", {"name": name}, timeout=timeout))
+
+    def servers(self, *, timeout: Optional[float] = None) -> List[Server]:
+        """Each Galaxia home started on a machine, with whether its platform answers now (asked there, the answer kept
+        20 s)."""
+        return cast(List[Server], self.rpc.call("servers", {}, timeout=timeout))
 
 
 class AsyncClient:
@@ -326,6 +385,27 @@ class AsyncClient:
     async def details(self, *, timeout: Optional[float] = None) -> List[Details]:
         """What is known of each machine listed, and of each added by kind and not listed."""
         return cast(List[Details], await self.rpc.call("details", {}, timeout=timeout))
+
+    async def serve(self, name: str, home: Optional[str] = None, port: Optional[int] = None, to: Optional[str] = None,
+                    *, timeout: Optional[float] = None) -> Job:
+        """A Galaxia home started on machine `name` (1.2; DESIGN.md, "Step 27", 1), as a job: Node (22.13 or newer) and
+        Python (3.11 or newer) checked there, this machine's Galaxia checkout copied in (to `to`, else <its home folder
+        there>/galaxia; something there already: the job asks first, as an add's copy does -- `answer`), installed and
+        built there, and its home `home` started (`galaxia --home <home> start --port <port>`); kept in
+        <home>/servers.json. Invalid: a home, port or folder not one, or Galaxia here not a checkout. not_found: no such
+        machine."""
+        return cast(Job, await self.rpc.call("serve", {"name": name, "home": home, "port": port, "to": to},
+                                                      timeout=timeout))
+
+    async def unserve(self, name: str, *, timeout: Optional[float] = None) -> Job:
+        """The Galaxia home started on machine `name` stopped (`galaxia --home <home> stop --all` there), as a job; its
+        record dropped, its folders left there. not_found: none was started there."""
+        return cast(Job, await self.rpc.call("unserve", {"name": name}, timeout=timeout))
+
+    async def servers(self, *, timeout: Optional[float] = None) -> List[Server]:
+        """Each Galaxia home started on a machine, with whether its platform answers now (asked there, the answer kept
+        20 s)."""
+        return cast(List[Server], await self.rpc.call("servers", {}, timeout=timeout))
 
 
 def connect(path: str, **options: Any) -> Client:

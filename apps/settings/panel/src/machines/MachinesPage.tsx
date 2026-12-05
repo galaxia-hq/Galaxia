@@ -1,8 +1,9 @@
 // SETTINGS' MACHINES (DESIGN.md, step 25, 1): the machines Galaxia runs agents' commands on -- This Mac first, then each
 // one added: its kind, whether it is connected and since when, its Python, the folder copied in -- adding one (a server
 // over SSH, a gcloud VM, a container, any command; a folder of this Mac copied in), and removing one Galaxia added
-// (with what adding it made; one added otherwise says how to take it off). What the machines service does is a job of
-// steps, shown as it goes, and what a job asks is answered here. Its state is the store's (store.ts).
+// (with what adding it made; one added otherwise says how to take it off); and (step 27) a Galaxia home of its own
+// started on a machine, or stopped. What the machines service does is a job of steps, shown as it goes, and what a job
+// asks is answered here. Its state is the store's (store.ts).
 import { useEffect, useState, type ReactNode } from "react";
 import {
   agentsSaid,
@@ -10,6 +11,7 @@ import {
   COPIED,
   factsOf,
   FIELDS,
+  homeSaid,
   hostsOf,
   KINDS,
   kindOf,
@@ -21,8 +23,8 @@ import {
   stateOf,
   type Kind,
 } from "./model";
-import { add, answer, openForm, remove, showing, useMachines } from "./store";
-import { LOCAL, type Job, type Machine } from "./types";
+import { add, answer, openForm, remove, serve, showing, unserve, useMachines } from "./store";
+import { LOCAL, type Job, type Machine, type Server } from "./types";
 
 export function MachinesPage() {
   const s = useMachines();
@@ -56,7 +58,7 @@ export function MachinesPage() {
       ) : (
         <div className="mc-rows" aria-label="Machines">
           {machines.map((m) => (
-            <Row key={m.name} m={m} all={machines} busy={busy(s.jobs, m.name)} />
+            <Row key={m.name} m={m} all={machines} busy={busy(s.jobs, m.name)} server={s.servers[m.name] ?? null} />
           ))}
         </div>
       )}
@@ -66,7 +68,7 @@ export function MachinesPage() {
 
 // ---- a machine
 
-function Row({ m, all, busy: working }: { m: Machine; all: Machine[]; busy: boolean }) {
+function Row({ m, all, busy: working, server }: { m: Machine; all: Machine[]; busy: boolean; server: Server | null }) {
   const [asking, setAsking] = useState(false);
   const facts = factsOf(m);
   const dot = reachable(m) ? "on" : m.state === "connecting" ? "wait" : "off";
@@ -91,6 +93,7 @@ function Row({ m, all, busy: working }: { m: Machine; all: Machine[]; busy: bool
           To remove it: <code>galaxia machines remove {m.name}</code>
         </div>
       ) : null}
+      {!m.local && m.listed ? <HomeThere m={m} server={server} busy={working} /> : null}
       {asking ? (
         <div className="mc-ask" role="group" aria-label={`Remove ${m.name}`}>
           <span>{removing(m, all)}</span>
@@ -109,6 +112,84 @@ function Row({ m, all, busy: working }: { m: Machine; all: Machine[]; busy: bool
           </button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+// ---- a Galaxia home there (step 27)
+
+/** The machine's own Galaxia home: started by Galaxia (its state, Stop), or a way to start one -- said first what it
+ * does, as it takes minutes and installs Galaxia there. */
+function HomeThere({ m, server, busy: working }: { m: Machine; server: Server | null; busy: boolean }) {
+  const [asking, setAsking] = useState<"start" | "stop" | null>(null);
+  const can = reachable(m) && !working;
+  if (server) {
+    return (
+      <div className="mc-home" data-home={server.state}>
+        <div className="mc-line">
+          <span className="mc-facts">{homeSaid(server)}</span>
+          {asking === null ? (
+            <span className="mc-btns">
+              {server.state !== "running" ? (
+                <button type="button" className="mc-btn" disabled={!can} onClick={() => void serve(m.name)}>
+                  Start it again
+                </button>
+              ) : null}
+              <button type="button" className="mc-btn" disabled={!can} onClick={() => setAsking("stop")}>
+                Stop
+              </button>
+            </span>
+          ) : null}
+        </div>
+        {asking === "stop" ? (
+          <div className="mc-ask" role="group" aria-label={`Stop Galaxia on ${m.name}`}>
+            <span>Stops everything of that home, its agents too. Its folders stay on {m.name}.</span>
+            <button
+              type="button"
+              className="mc-btn danger"
+              onClick={() => {
+                setAsking(null);
+                void unserve(m.name);
+              }}
+            >
+              Stop
+            </button>
+            <button type="button" className="mc-btn" onClick={() => setAsking(null)}>
+              Keep it
+            </button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <div className="mc-home">
+      {asking === null ? (
+        <button type="button" className="mc-btn" disabled={!can} onClick={() => setAsking("start")}>
+          Start Galaxia there
+        </button>
+      ) : (
+        <div className="mc-ask" role="group" aria-label={`Start Galaxia on ${m.name}`}>
+          <span>
+            Copies this Galaxia to <code>~/galaxia</code> on {m.name}, installs it and starts a home of its own there (
+            <code>~/.galaxia</code>). It takes a few minutes. Its first run installs the apps from GitHub, so {m.name}{" "}
+            needs access to them.
+          </span>
+          <button
+            type="button"
+            className="mc-btn primary"
+            onClick={() => {
+              setAsking(null);
+              void serve(m.name);
+            }}
+          >
+            Start
+          </button>
+          <button type="button" className="mc-btn" onClick={() => setAsking(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
     </div>
   );
 }

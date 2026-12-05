@@ -102,7 +102,7 @@ function page(answers: Record<string, unknown> = {}) {
 const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
 const made = (fake: ReturnType<typeof fakeGalaxia>, call: string) => fake.made(call);
 
-beforeEach(() => useMachines.setState({ machines: null, jobs: [], error: "", adding: false }));
+beforeEach(() => useMachines.setState({ machines: null, jobs: [], servers: {}, error: "", adding: false }));
 afterEach(() => {
   showing(false);
   cleanup();
@@ -257,5 +257,62 @@ describe("the page", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Copy there" }));
     await settle();
     expect(made(fake, "machines.answer")).toEqual([{ job: "j1", choice: "other", folder: "/root/p2" }]);
+  });
+
+  it("(step 27) starts a Galaxia home on a connected machine once asked, saying what it does", async () => {
+    const fake = page({ "machines.servers": [], "machines.serve": { ...RUNNING, what: "serve", asking: null } });
+    await settle();
+    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
+    const box = document.querySelector<HTMLElement>('.mc-row[data-machine="box"]')!;
+    // not reachable: nothing to start there now; This Mac: its home is the one running
+    expect(within(box).getByRole("button", { name: "Start Galaxia there" }).hasAttribute("disabled")).toBe(true);
+    const here = document.querySelector<HTMLElement>('.mc-row[data-machine="local"]')!;
+    expect(within(here).queryByRole("button", { name: "Start Galaxia there" })).toBeNull();
+    fireEvent.click(within(vm).getByRole("button", { name: "Start Galaxia there" }));
+    const ask = within(vm).getByRole("group", { name: "Start Galaxia on vm" });
+    expect(ask.textContent).toContain("Copies this Galaxia to ~/galaxia on vm");
+    expect(made(fake, "machines.serve")).toEqual([]);
+    fireEvent.click(within(ask).getByRole("button", { name: "Start" }));
+    await settle();
+    expect(made(fake, "machines.serve")).toEqual([{ name: "vm" }]);
+  });
+
+  it("(step 27) shows a home started there, and stops it once asked", async () => {
+    const fake = page({
+      "machines.servers": [
+        {
+          machine: "vm",
+          state: "running",
+          code: "/home/u/galaxia",
+          home: "~/.galaxia",
+          port: 4200,
+          address: "http://127.0.0.1:4200",
+          started: 1_700_000_000,
+          commit: "abc",
+        },
+      ],
+      "machines.unserve": { ...RUNNING, what: "unserve", machine: "vm", asking: null },
+    });
+    await settle();
+    const vm = document.querySelector<HTMLElement>('.mc-row[data-machine="vm"]')!;
+    expect(vm.querySelector(".mc-home")!.textContent).toContain("Galaxia's own home runs here (~/.galaxia, port 4200)");
+    expect(within(vm).queryByRole("button", { name: "Start Galaxia there" })).toBeNull();
+    fireEvent.click(within(vm).getByRole("button", { name: "Stop" }));
+    const ask = within(vm).getByRole("group", { name: "Stop Galaxia on vm" });
+    expect(ask.textContent).toContain("Its folders stay on vm");
+    fireEvent.click(within(ask).getByRole("button", { name: "Stop" }));
+    await settle();
+    expect(made(fake, "machines.unserve")).toEqual([{ name: "vm" }]);
+  });
+
+  it("(step 27) a platform without the homes' call shows the machines all the same", async () => {
+    page({
+      "machines.servers": () => {
+        throw new Error("no such call");
+      },
+    });
+    await settle();
+    expect(document.querySelectorAll(".mc-row").length).toBe(4);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

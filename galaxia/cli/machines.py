@@ -8,6 +8,12 @@ supervisor the home reaches through a link, at run/machines/<name>/supervisor.so
                                            exec -i sbx-7 python3); DIR its Galaxia folder there (~/.galaxia-node)
     galaxia machines remove NAME           no longer listed: its link closed; what runs there runs on
     galaxia machines watch                 each machine's state, then each change, until Ctrl-C
+    galaxia machines serve NAME [--home DIR] [--port N] [--to DIR]
+                                           a Galaxia home started on machine NAME (step 27): this checkout copied there
+                                           (to ~/galaxia), installed, built and started (its home ~/.galaxia, its
+                                           platform on 4200) -- each step said as it goes; run again, an update
+    galaxia machines unserve NAME          that home stopped; its folders stay
+    galaxia machines servers               each home started so, and whether it answers
 
 Through the home's machines service where the home's supervisor runs (the service started if it does not run); where
 none runs, machines.json itself, which the service reads as it starts. A machine needs nothing but Python 3.9 or newer
@@ -167,6 +173,67 @@ def watch(home: str) -> int:
 ADD_USAGE = "galaxia machines add NAME [--home DIR] [--] REACH..."
 
 
+def job(here: str, op: str, **args: Any) -> int:
+    """A job of the service's (`serve`, `unserve`) started and followed here, each step said as it comes; what it asks
+    -- Galaxia's folder there already -- answered "into" (an update of what is there)."""
+    from galaxia.utils import rpc
+    client = service(here)
+    if client is None:
+        say("no supervisor runs for this home (galaxia start)")
+        return 1
+    try:
+        got = dict(getattr(client, op)(**{k: v for k, v in args.items() if v is not None}))
+        said: Dict[int, str] = {}
+        answered = set()
+        while True:
+            now = next((dict(j) for j in client.jobs() if j["id"] == got["id"]), got)
+            for i, s in enumerate(now.get("steps") or []):
+                line = s["text"] + (f": {s['said']}" if s.get("said") else "")
+                if said.get(i) != line and (s.get("said") or i not in said):
+                    print(f"  {line}", flush=True)
+                    said[i] = line
+            asking = now.get("asking")
+            if asking and asking.get("id") not in answered:
+                answered.add(asking.get("id"))
+                print(f"  {asking.get('folder')} is there already: copying into it (an update)", flush=True)
+                client.answer(now["id"], "into")
+            if now.get("state") != "running":
+                if now.get("state") == "failed":
+                    say(now.get("error") or "failed")
+                    return 1
+                result = now.get("result") or {}
+                if result.get("address"):
+                    print(f"its platform answers at {result['address']} on {result.get('machine')}")
+                return 0
+            time.sleep(1.0)
+    except rpc.Error as exc:
+        say(exc.message)
+        return 1
+    except KeyboardInterrupt:
+        say("left: the job goes on in the machines service (galaxia machines servers)")
+        return 1
+    finally:
+        client.rpc.close()
+
+
+def servers(home: str) -> int:
+    client = service(home, start=False)
+    if client is None:
+        say("no supervisor runs for this home (galaxia start)")
+        return 1
+    try:
+        got = [dict(s) for s in client.servers()]
+    finally:
+        client.rpc.close()
+    if not got:
+        print("no Galaxia home started on a machine (galaxia machines serve NAME)")
+        return 0
+    for s in got:
+        print(f"{s['machine']}: {s['state']} -- its home {s.get('home')} at {s.get('address')} there, "
+              f"Galaxia in {s.get('code')}, started {_when(s.get('started'))}")
+    return 0
+
+
 def _add_args(words: List[str]) -> Tuple[str, str, List[str]]:
     """(NAME, DIR, REACH) of `galaxia machines add`'s words: its own options before the reach, whose words are its own
     (`docker exec -i ...`). ValueError: not so."""
@@ -205,11 +272,25 @@ def main(argv: List[str]) -> int:
         removed = sub.add_parser("remove", help="a machine no longer listed")
         removed.add_argument("name")
         sub.add_parser("watch", help="each machine's state as it changes")
+        served = sub.add_parser("serve", help="a Galaxia home started on a machine listed (step 27)")
+        served.add_argument("name")
+        served.add_argument("--home", default=None, help="its home there (default ~/.galaxia)")
+        served.add_argument("--port", type=int, default=None, help="its platform's port there (default 4200)")
+        served.add_argument("--to", default=None, help="where Galaxia is copied there (default ~/galaxia)")
+        unserved = sub.add_parser("unserve", help="the Galaxia home started on a machine stopped")
+        unserved.add_argument("name")
+        sub.add_parser("servers", help="each Galaxia home started on a machine, and whether it answers")
         args = ap.parse_args(words)
         if args.command == "remove":
             return remove(home, args.name)
         if args.command == "watch":
             return watch(home)
+        if args.command == "serve":
+            return job(home, "serve", name=args.name, home=args.home, port=args.port, to=args.to)
+        if args.command == "unserve":
+            return job(home, "unserve", name=args.name)
+        if args.command == "servers":
+            return servers(home)
         return listed(home, getattr(args, "json", False))
     except (RuntimeError, OSError, ValueError) as exc:
         say(str(exc))

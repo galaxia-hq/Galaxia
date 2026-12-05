@@ -164,6 +164,16 @@
 .mc-ask input {
   min-width: 240px;
 }
+/* (step 27) a Galaxia home of its own there */
+.mc-home {
+  margin: 6px 0 0 18px;
+}
+.mc-home > .mc-line .mc-facts {
+  margin: 0;
+}
+.mc-home .mc-ask {
+  margin-left: 0;
+}
 
 /* adding one */
 .mc-form {

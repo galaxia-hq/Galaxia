@@ -8,7 +8,9 @@ the rest (galaxia/cli/supervised.py). With no machine listed it holds nothing bu
 
 ITS INTERFACE: utils/rpc's, machines.json (its client generated beside it, machines_client.py): add, remove, list,
 state, watch (a feed: each machine's State, then each change); and (1.1) machines added and removed by kind, as jobs
-(jobs.py): create, delete, jobs, answer, details -- what it made for each kept in <home>/machines_made.json (made.py).
+(jobs.py): create, delete, jobs, answer, details -- what it made for each kept in <home>/machines_made.json (made.py);
+and (1.2, step 27) a Galaxia home started on a machine listed, as a job too (servers.py): serve, unserve, servers --
+each kept in <home>/servers.json.
 
 A MACHINE'S LINK. For each machine listed it keeps a link up (Machine): runs its `reach` -- the command that runs a
 Python 3 there, given -I -S -q -i so that it runs each line as it comes --, sends the loader and, where the machine has
@@ -47,6 +49,7 @@ from . import bundle, store
 from .jobs import Jobs
 from .made import Made
 from .runner import Runner
+from .servers import Servers
 
 NAME = "machines"                   # its name in the supervisor
 SOCKET = homes.MACHINES_SOCKET      # in the home's run/
@@ -291,6 +294,7 @@ class Machines:
             say(f"{self.made.carried} machine{'s' if self.made.carried != 1 else ''} the Sandboxes app added carried "
                 f"over into {self.made.path}")
         self.work = Jobs(self, runner or Runner(), self.made)
+        self.served = Servers(self.work, home)
 
     def _keep(self, entry: store.Entry) -> Machine:
         m = Machine(self, entry)
@@ -372,6 +376,18 @@ class Machines:
 
     def details(self) -> List[Dict[str, Any]]:
         return self.work.details()
+
+    # -- a Galaxia home on a machine (servers.py, step 27)
+
+    def serve(self, name: str, home: Optional[str] = None, port: Optional[int] = None,
+              to: Optional[str] = None) -> Dict[str, Any]:
+        return self.served.serve(name, home, port, to)
+
+    def unserve(self, name: str) -> Dict[str, Any]:
+        return self.served.unserve(name)
+
+    def servers(self) -> List[Dict[str, Any]]:
+        return self.served.servers()
 
     def state(self, name: Optional[str] = None) -> List[Dict[str, Any]]:
         with self.lock:

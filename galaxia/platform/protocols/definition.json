@@ -1722,6 +1722,30 @@
       "stream": false,
       "doc": "(step 25) what is known of each machine listed, and of each added by kind and listed no more: {name, listed, made (added by kind: machines.delete removes it), kind, python, hostname, home_dir, made_home, added, container: {name, host, image}, copied: {from, to, how, files, bytes}}"
     },
+    "machines.serve": {
+      "where": "both",
+      "params": {"name": "string", "home?": "string", "port?": "integer", "to?": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 27) a Galaxia home started on machine `name`, as the machines service does it (galaxia/core/machines/servers.py) -> its job, followed by machines.jobs: Node and Python checked there, this home's Galaxia checkout copied in (to `to`, else <its home folder there>/galaxia; something there already: the job asks first, machines.answer -- into it is an update), installed and built there, and its home `home` (~/.galaxia) started with its platform on `port` (4200)"
+    },
+    "machines.unserve": {
+      "where": "both",
+      "params": {"name": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 27) the Galaxia home started on machine `name` stopped (everything of it) -> its job; its folders stay there"
+    },
+    "machines.servers": {
+      "where": "both",
+      "params": {},
+      "returns": "array",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "(step 27) each Galaxia home started on a machine: {machine, state: running | stopped | unreachable, code, home, port, address, started, commit}"
+    },
     "update.plan": {
       "where": "both",
       "params": {"tests?": "boolean"},

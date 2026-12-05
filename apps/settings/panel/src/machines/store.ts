@@ -7,18 +7,26 @@
 import { create } from "zustand";
 import { galaxia } from "../galaxia";
 import { createArgs, machinesOf, runningOn, type Kind } from "./model";
-import type { Details, Job, Listed, Machine } from "./types";
+import type { Details, Job, Listed, Machine, Server } from "./types";
 
 interface MachinesState {
   machines: Machine[] | null;
   jobs: Job[];
+  /** (step 27) the Galaxia homes started on machines, by machine: read apart (each asked there), never waited on */
+  servers: Record<string, Server>;
   /** why they couldn't be read, or what was just refused */
   error: string;
   /** the add form shown */
   adding: boolean;
 }
 
-export const useMachines = create<MachinesState>()(() => ({ machines: null, jobs: [], error: "", adding: false }));
+export const useMachines = create<MachinesState>()(() => ({
+  machines: null,
+  jobs: [],
+  servers: {},
+  error: "",
+  adding: false,
+}));
 const set = useMachines.setState;
 
 /** How often the page reads again while a job runs, in ms. */
@@ -31,6 +39,7 @@ const said = (e: unknown): string => String((e as Error)?.message || e);
 /** Everything read again: the machines, what is known of each, the jobs -- and again in WATCH ms while one runs. */
 export async function load(): Promise<void> {
   const g = galaxia();
+  void loadServers();
   try {
     const [listed, details, jobs, running] = await Promise.all([
       g.machines.list() as Promise<unknown> as Promise<Listed[]>,
@@ -83,6 +92,39 @@ export function showing(on: boolean): void {
 /** Everything read again, if the page is shown (Settings shown again: its tab come back to). */
 export function again(): void {
   if (shown) void load();
+}
+
+/** The Galaxia homes started on machines (step 27), read apart: each is asked on its machine, which may take seconds,
+ * and nothing else waits for it. Not read: none shown (an older platform has no such call). */
+async function loadServers(): Promise<void> {
+  try {
+    const got = (await galaxia().system.machines.servers()) as unknown as Server[];
+    set({ servers: Object.fromEntries((got || []).map((s) => [s.machine, s])) });
+  } catch {
+    // (none shown)
+  }
+}
+
+/** A Galaxia home started on machine `name` (step 27): its job started, followed from then on. Refused: said. */
+export async function serve(name: string): Promise<void> {
+  try {
+    await galaxia().system.machines.serve(name);
+    set({ error: "" });
+  } catch (e) {
+    set({ error: `Couldn't start Galaxia on ${name}: ${said(e)}` });
+  }
+  await load();
+}
+
+/** The Galaxia home started on machine `name` stopped: its job started. */
+export async function unserve(name: string): Promise<void> {
+  try {
+    await galaxia().system.machines.unserve(name);
+    set({ error: "" });
+  } catch (e) {
+    set({ error: `Couldn't stop Galaxia on ${name}: ${said(e)}` });
+  }
+  await load();
 }
 
 /** A machine added, as the form says: its job started (followed from then on), the form closed. Refused: said. */
