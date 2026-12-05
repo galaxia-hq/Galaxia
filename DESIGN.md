@@ -10763,6 +10763,73 @@ stayed one open, then a follow-up to it answered and a follow-up to a closed one
 again 1-2 s after; the stayed one closed by the parent, the folder gone and the parent ordinary 0-3 s after (Claude
 Code: 14 s for the first message; Codex: 20 s). The default is then "actors" (section 4).
 
+#### Step 27: a home on a server, windows onto it, the plan
+
+**The user's, 2026-12-05.** Galaxia's home on an always-on machine (a VM), the Mac a window onto it: agents keep working
+while the Mac sleeps, and what runs on the Mac (the Browser) stays there.
+
+##### Summary
+
+- **A main** is a Galaxia home as today, on any machine: all of Galaxia's data (the four databases, the tree, layouts,
+  settings), the agent layer, and the platform's parts that decide. Starting Galaxia starts a main, as now.
+- **A window** is the platform run in a second mode on another machine, onto one main. It holds none of Galaxia's data:
+  it serves the page and each app's origin on ports of its own and passes everything to the main and back, and it holds
+  the desktop app's link there. 27.3 has it run the backends of the apps placed on its machine, their traffic staying
+  there.
+- **Settings -> Machines**: on a machine, "Start a Galaxia home there" (27.1); on one whose home runs, "Connect", which
+  opens a new window of the desktop app onto it (27.2). The Mac's own home stays in its own window.
+- **An app's own working files stay with its backend** (the user's choice): the Browser's profile in the desktop app of
+  the machine it draws on, a Terminal's shell on its machine. An app whose data should be in one place stays on the main.
+- **Not done:** two homes kept in sync -- four databases written by both, and which one runs an agent -- rejected for
+  one main that every window reads.
+
+##### 1. 27.1: a Galaxia home on a machine
+
+A job of the machines service (jobs.py's `serve`), on a machine listed:
+
+1. Node (22.13 or newer) and Python (3.11 or newer) checked there.
+2. The home's own Galaxia checkout copied in (copying.py: git's files) to `<its home folder there>/galaxia` -- something
+   there already: asked, as an add's copy asks (into it, which is an update; another folder; not copied).
+3. Installed there: `python3 -m venv .venv && .venv/bin/pip install -e .`, then `node build.mjs`.
+4. Started: `.venv/bin/galaxia --home <home> start --port <port>`, its supervisor keeping it; its address read from
+   `<home>/run/address.json`.
+5. Kept in the home's `servers.json`: `{machine: {code, home, port, address, started}}`.
+
+`unserve` stops Galaxia there (`galaxia --home <home> stop --all`) and drops the record; its folders stay, and the job
+says so. `servers` lists each record and whether its home answers now. The machines interface goes to 1.2 (serve,
+unserve, servers); the platform passes them through as machines.serve, machines.unserve and machines.servers (system
+tier, `manage_apps`); `galaxia servers list | start NAME | stop NAME`. The new home's first run installs the apps from
+git as any home's does, so the machine needs access to their repositories. Claude Code and Codex are logged in there
+once, from a Terminal of that home.
+
+##### 2. 27.2: the window
+
+`platform.mjs --window <machine>`, wired in a module of its own (main.ts stays the main's), a job of the home's
+supervisor that machines.connect starts. Its folder: `<home>/windows/<machine>/`, with its ports and its desktop token.
+
+- **Reaching the main:** forwards (connections/forwards) through that machine's supervisor to the main's page port and
+  to each app's port, the main's address and desktop token read with the servers record.
+- **Its own ports:** the page's, and one per app the main lists, kept in its own `app_ports.json`, so an app's origin
+  -- and what the browser keeps for it -- stays the same between connections.
+- **Passing on** (connections/window/): each request and socket goes to the main's page port, or to the port of the app
+  whose port it came in on. The main's origins are rewritten to the window's and back -- in Host, Origin and Referer,
+  in text bodies (JSON, server-sent events, text/*) and WebSocket text frames -- so the main needs no change.
+- **The desktop link:** the desktop app connects with the window's token, and the window opens the main's
+  `/api/desktop` with the main's, then passes messages both ways. The main hands it to each backend as it comes up, as
+  now (native_pages.ts), so a Browser's pages are drawn by this Mac's desktop app; with its backend on the main, each
+  of its messages crosses once.
+- **Opening it:** machines.connect `{name}` -> `{url, folder}`; machines.disconnect `{name}`. The desktop app keeps a
+  window per server (each its own Pages and Link, with that folder's token), opened by Connect in the page through its
+  preload; in a browser, a new tab.
+- **The main out of reach:** requests answer 502 "<machine> is not reachable now"; the page says so, and catches up when
+  the link is back.
+
+##### 3. 27.3: apps placed on the window's machine (next)
+
+The window runs the backends of the apps placed on its machine, and the main reaches them through it: their panels'
+calls, the desktop link and their files stay on that machine; agents' calls and their events cross. Designed once 27.2
+is in use.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
