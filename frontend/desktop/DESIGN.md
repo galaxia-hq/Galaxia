@@ -8,7 +8,7 @@ A throwaway prototype (an Electron shell around a test platform, kept outside th
 2026-11-04; what it showed is below.
 
 **Since the Browser became an app (2026-11-07, DESIGN.md, "Apps: the platform"):** the Browser's code is
-the Browser app's -- since 2026-11-25 a repository of its own, github.com/szeighami/galaxia-browser (its package
+the Browser app's -- since 2026-11-25 a repository of its own, github.com/galaxia-hq/galaxia-browser (its package
 `galaxia_browser/`: `core.py` was `ag_dashboard/browser.py`, `video.py` was `browser_video.py`) -- its view a panel in
 an iframe on its own origin above its actor. The app's end-to-end tests that drive it (browser, links and tasks specs)
 take it from a clone, `GALAXIA_BROWSER_APP` (e2e/apps.ts), and are skipped without one (spelling's, Notes: `GALAXIA_NOTES_APP`). What below names those files means

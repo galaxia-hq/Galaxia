@@ -180,7 +180,7 @@ standard library only: the `galaxia` object, carried over the app's stdin and st
 serves every panel (`frontend/packages/kit`'s build, in `server/panel_kit/`) -- and `testing/`, what an app's repository
 tests itself with; the page is `frontend/compositor/`. Galaxia ships only its first party apps (`apps/` at the
 repository's root, none yet: "Apps: the contract"); the apps a home starts with (Files, Notes, the Browser, the LaTeX
-editor, DocWriter, Paper news, Slack, Terminal) are repositories of their own (github.com/szeighami/galaxia-<app>),
+editor, DocWriter, Paper news, Slack, Terminal) are repositories of their own (github.com/galaxia-hq/galaxia-<app>),
 listed by Galaxia's index (`installer/index.toml`) and installed from git by a home's first run
 (`installer/first_run.py`) into Galaxia's home, `<home>/apps/`; the file editor Files and the LaTeX editor build on is a library of its own (galaxia-fileedit, its
 Python package with its panel's code inside, which an app's backend serves its panel: "The end"). How apps run in it:
@@ -915,7 +915,7 @@ repository, installed on a home's first run, from the index); galaxia-fileedit, 
 on (a library: its Python package and its panel), at a pinned version. Galaxia keeps the primitives it is built on:
 live shared documents (`galaxia.docs`), the edit guard, files served (`Response.file_at`).
 
-As built (step 2e): galaxia-fileedit (github.com/szeighami/galaxia-fileedit, private) is the Python package
+As built (step 2e): galaxia-fileedit (github.com/galaxia-hq/galaxia-fileedit, private) is the Python package
 `galaxia_fileedit` -- `FileEdit(galaxia, ...)`, importing only `galaxia_app` and `galaxia_interface`, neither a
 dependency (an app is given Galaxia's copies) -- with its panel's code inside it as package data (`panel/`: the ES
 modules, the stylesheets, CodeMirror and Yjs bundled, pdf.js's viewer; their build in `panel-src/`, Galaxia's
@@ -924,7 +924,7 @@ Playwright in three engines on its test app Filer) and its CI. An app serves the
 registers the route `fileedit/<path...>`, answering `Response.file_at` under the package's folder (a root: the app asks
 `docs`), so a panel loads `/api/fileedit/...` from its own origin; Galaxia serves no `/_galaxia/fileedit/` and no
 pdf.js. Files and LaTeX name it in their pyproject's dependencies, a git URL at a tag (`galaxia-fileedit @
-git+https://github.com/szeighami/galaxia-fileedit@v0.1.0`): installed into the app's own environment as it is
+git+https://github.com/galaxia-hq/galaxia-fileedit@v0.1.0`): installed into the app's own environment as it is
 installed (installer/venvs.py), with the user's git access, as the app itself was fetched; their CI reaches the private
 repository with a deploy key of its own (the secret GALAXIA_FILEEDIT_DEPLOY_KEY), git's `url.insteadOf` turning that URL
 into SSH for pip. The panel lint follows a library its backend serves where it is installed (`--served URL=FOLDER`)

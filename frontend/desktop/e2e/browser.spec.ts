@@ -1,5 +1,5 @@
 // Step 2 end to end (frontend/desktop/DESIGN.md): in the app, a Browser's tab is a native page kept over its panel's screen (the
-// Browser app's: github.com/szeighami/galaxia-browser, GALAXIA_BROWSER_APP's clone, e2e/apps.ts; its panel an iframe on its own origin that says where its screen is: the panel kit's
+// Browser app's: github.com/galaxia-hq/galaxia-browser, GALAXIA_BROWSER_APP's clone, e2e/apps.ts; its panel an iframe on its own origin that says where its screen is: the panel kit's
 // galaxia.ui.nativePlace); the agent's tools act on it through the app's link; a page's popup opens as a real one and hands its result
 // back; quitting the app pauses the Browser, and opening it again brings its tabs back. A real platform from this
 // checkout, a local test site.

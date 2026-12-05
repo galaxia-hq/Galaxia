@@ -17,7 +17,7 @@ the PATH):
 
 ```sh
 python -m venv .venv
-.venv/bin/pip install "galaxia @ git+https://github.com/szeighami/Galaxia"   # or: pip install -e ../Galaxia
+.venv/bin/pip install "galaxia @ git+https://github.com/galaxia-hq/Galaxia"   # or: pip install -e ../Galaxia
 ```
 
 That installs `galaxia_app` (what the app is written with, and `galaxia_interface`, the contract it is built on) and

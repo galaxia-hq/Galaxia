@@ -12,8 +12,8 @@ It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 - **The application layer** (`galaxia/platform/`, `galaxia/sdk/`, `galaxia/testing/`, `frontend/`) is the platform,
   its apps' host and the tools agents call. Galaxia comes with no app but its own, first party (apps/: parts of its screen, such as the Launcher, a new
   tab's page): its apps -- Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack
-  -- are repositories of their own (github.com/szeighami/galaxia-<app>), installed from git by a new home's first run;
-  the file editor Files and the LaTeX editor build on is a library of its own too (github.com/szeighami/galaxia-fileedit).
+  -- are repositories of their own (github.com/galaxia-hq/galaxia-<app>), installed from git by a new home's first run;
+  the file editor Files and the LaTeX editor build on is a library of its own too (github.com/galaxia-hq/galaxia-fileedit).
 
 This repository started as a copy of `actor-gatherer` and is being reorganized stage by stage (DESIGN.md, "Plan").
 From stage 8 (step 14) to step 15 ag and harness_kit were a dependency, a repository of their own

@@ -525,7 +525,7 @@ as an app whose panels are bound to none makes them: Chat's) and the panel's `ga
 ## An editor of the shared files
 
 An app that shows a folder's files and edits them with the user and its agents need not write its own editor:
-[galaxia-fileedit](https://github.com/szeighami/galaxia-fileedit) is one, a library of its own (not part of Galaxia),
+[galaxia-fileedit](https://github.com/galaxia-hq/galaxia-fileedit) is one, a library of its own (not part of Galaxia),
 on the platform's primitives: the shared files (`docs`), the edit guard (`edit_guard`), files served
 (`Response.file_at`). Its backend, `galaxia_fileedit.FileEdit(galaxia, ...)`, made in the app's `setup`, registers its
 handlers on the object -- its panel's requests (`edit/...`), its agents' file tools, the guard on their own edit tools,
@@ -601,7 +601,7 @@ records each version, which the schema test holds the definition to.
 - Galaxia comes with its own apps alone (`apps/`: Settings, the Launcher, ...). Its index
   (`galaxia/platform/index.toml`) lists the apps Settings' Apps offers -- `galaxia apps install <name>` takes one
   of them by its name -- and a new home installs those marked `default` from git on its first run. An app of the index
-  is a repository of its own (github.com/szeighami/galaxia-<app>), set up as `galaxia/testing/README.md` says:
+  is a repository of its own (github.com/galaxia-hq/galaxia-<app>), set up as `galaxia/testing/README.md` says:
   its tests, its CI against Galaxia, and its panel's lint.
 - An app with dependencies gets its own environment at `<folder>/.venv` when installed, with `galaxia_app` (and the
   interface it is built on, `galaxia_interface`) and its dependencies in it; laid out as a package, its folder is installed in it too, as `pip install -e .` installs one.

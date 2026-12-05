@@ -18,7 +18,7 @@ const CATALOG: Catalog = {
       mark: false,
       origin: "home",
       kind: "git",
-      source: "https://github.com/szeighami/galaxia-browser",
+      source: "https://github.com/galaxia-hq/galaxia-browser",
       commit: "a92852cd",
       installed_at: null,
       access: "task",
@@ -187,7 +187,7 @@ describe("the Apps page", () => {
       ...CATALOG.available[0],
       name: "paper_news",
       label: "Paper news",
-      source: "https://github.com/szeighami/galaxia-paper-news",
+      source: "https://github.com/galaxia-hq/galaxia-paper-news",
       default: true,
     };
     let state = { state: "installing", error: "" };
@@ -200,7 +200,7 @@ describe("the Apps page", () => {
     expect(within(row()).getByText("installing…")).toBeTruthy();
     expect(within(row()).getByRole("button", { name: "Installing…" }).hasAttribute("disabled")).toBe(true);
     expect(within(row()).getByText("comes with a new home")).toBeTruthy();
-    state = { state: "failed", error: "no access to https://github.com/szeighami/galaxia-paper-news: private" };
+    state = { state: "failed", error: "no access to https://github.com/galaxia-hq/galaxia-paper-news: private" };
     await act(() => reload());
     expect(row().dataset.state).toBe("failed");
     expect(within(row()).getByText(/^no access to/)).toBeTruthy();

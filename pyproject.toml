@@ -42,7 +42,7 @@ dev = [                          # what the checks need: the agent layer's types
 ]
 
 [project.urls]
-Source = "https://github.com/szeighami/Galaxia"
+Source = "https://github.com/galaxia-hq/Galaxia"
 
 [project.scripts]
 galaxia = "galaxia.cli.main:main"   # Galaxia's one command: the platform (start, stop, restart, status), its clients (actors, apps, tasks, groups), config, a harness attached

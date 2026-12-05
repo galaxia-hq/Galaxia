@@ -20,7 +20,7 @@ const BROWSER: App = {
   description: "a browser you and an agent use together",
   origin: "home",
   kind: "git",
-  source: "https://github.com/szeighami/galaxia-browser",
+  source: "https://github.com/galaxia-hq/galaxia-browser",
   commit: "a92852cd",
   access: "task",
   with_agent: true,
@@ -82,7 +82,7 @@ const NEWS: App = {
   description: "each weekday's new arXiv papers",
   origin: "index",
   kind: "git",
-  source: "https://github.com/szeighami/galaxia-paper-news",
+  source: "https://github.com/galaxia-hq/galaxia-paper-news",
   needs: "",
   default: true,
   state: "installing",
@@ -361,7 +361,7 @@ test("an app a new home installs in the background: said installing, then why it
   await expect(news.getByRole("button", { name: "Installing…" })).toBeDisabled();
   await expect(news).toContainText("comes with a new home");
   // its clone failed: why, read again as the page looks while one is being installed
-  const why = "no access to https://github.com/szeighami/galaxia-paper-news: the repository is private or gone";
+  const why = "no access to https://github.com/galaxia-hq/galaxia-paper-news: the repository is private or gone";
   state.available = state.available.map((a) => ({ ...a, state: "failed", error: why }));
   await expect(news.locator(".ap-badge.bad")).toHaveText("couldn't install");
   await expect(news.locator(".ap-desc")).toHaveText(why);
