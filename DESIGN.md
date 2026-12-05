@@ -10568,7 +10568,7 @@ the group's to make, messaged, kept or closed -- on any harness.
 ##### 4. The harnesses
 
 `[agents] subagents = "actors" | "harness"` (settings, read at launch): "actors" launches Claude Code with
-`--disallowedTools Agent` and Codex with `-c features.multi_agent=false` (as built, and
+`--disallowedTools Agent` (as built, `Agent,Workflow`) and Codex with `-c features.multi_agent=false` (as built, and
 `-c features.multi_agent_v2.disable_native_tools=true`: section 10). agy keeps its own (no way found to turn it
 off). "harness" until the live checks (26.4) pass, then "actors".
 
@@ -10653,11 +10653,27 @@ agent service's wait ended within a second, both harnesses. (5) The parent close
 folder gone, within 2 s, both. (6) A subagent the user messaged kept after its parent closed, the folder with it, both.
 (7) "How many .py files under a folder?", Claude Code on sonnet: as its own Agent 10.8 s, 4 model requests (188k
 characters of requests); as an actor subagent 10.8 s, 5 requests (287k: the subagent's context is a whole actor's).
-**Open**: a subagent closing itself is the model's to do -- 7 of the 11 untouched ones did (Claude 4 of 6, Codex 3 of 5,
-one Codex miss the shell refusal since fixed), a subagent told "answer with just the number" the likeliest to answer
-and stop; one left open keeps its folder and its lead's role until someone closes it.
-So the default stays "harness" for now. Claude Code's Workflow tool (scripts that start its own subagents) and
-ListAgents are left on.
+A subagent closing itself was the model's to do: 7 of the 11 untouched ones did (Claude 4 of 6, Codex 3 of 5, one Codex
+miss the shell refusal since fixed), a subagent told "answer with just the number" the likeliest to answer and stop,
+one left open keeping its folder and its lead's role. So (the user's choice, 2026-12-04) **the agent service closes a
+subagent once it has answered**: AgentAPI 10.7's `actors_new` `stay` (false by default) is kept in its `started_by`
+record ({by, subagent, stay}); at each look of the coordination, after the watches and the asked-for closes
+(service/actors.py's `subagents_due`), a subagent not started to stay is closed, as actors_close closes one, once it is
+done as a watch has it (not running, asking or with background work; nothing queued for it; no message delivered to it
+not taken in yet), its latest turn was opened by its starter's message (that turn's sender its `started_by`: not a
+turn the user opened from Chat, nor another's) and that turn has an answer -- stored first, so actors_wait and a watch
+read it whole, closed or not. From the records alone: each group's `started_by` records read once a process (Records'
+`starts`), a restart deciding the same; one closed so and opened again by the user (its process ended after its latest
+activity) is not closed again. A follow-up from its starter opens it again, as any message to a closed actor does (the
+runtime resumes its session), and once that is answered it is closed again; one started to stay stays open for
+follow-ups until its starter closes it (actors_close). The note under its task, the lead's words and the actor guide
+say so: a subagent need not close itself. Claude Code is launched without its Workflow tool too (scripts that start its
+own subagents: `--disallowedTools=Agent,Workflow`); ListAgents stays. Checked live (the same scratch home, a run each):
+a parent asked for three subagents, two answering "just the number", the third started with `stay` -- both closed by
+the agent service 2-3 s after answering, none calling actors_close, their replies whole in the parent's one wait; the
+stayed one open, then a follow-up to it answered and a follow-up to a closed one reopening it, answered and closed
+again 1-2 s after; the stayed one closed by the parent, the folder gone and the parent ordinary 0-3 s after (Claude Code:
+14 s for the first message; Codex: 20 s). The default is then "actors" (section 4).
 
 ### Apps: the contract (protocol 1.3)
 
