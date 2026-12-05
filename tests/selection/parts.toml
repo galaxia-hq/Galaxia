@@ -47,7 +47,8 @@ app-e2e = ["tests/apps/notepad/playwright.config.ts", "tests/apps/notepad/packag
 
 [docs]
 # Read by people, run by nothing: a change to one alone selects nothing -- but where a test reads one (checked_by).
-paths = ["*.md", "**/*.md", "LICENSE"]
+paths = ["*.md", "**/*.md", "LICENSE",
+         "assets/"]   # the README's pictures, and the script that draws its "works with" badge, run by hand
 
 [docs.checked_by]
 "DESIGN.md" = ["py:test_agent_api"]          # its section of AgentAPI's calls, held to the data
