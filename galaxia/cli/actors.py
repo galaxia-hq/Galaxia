@@ -17,14 +17,15 @@ kinds of caller"); what the platform's list keeps -- its folders, the actors sav
                                         it is from. `coordinator`: the coordinator agent of the nearest folder that holds
                                         this actor and those given --with <actor> (any group's); none: nothing sent
     galaxia actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app>]
-                       [--subagent] <message>
+                       [--subagent [--stay]] <message>
                                         a new actor in the group, started with the message: in D, on H and M, as given,
                                         else as actor A has them, else as this one; in the platform's list, in folder F
                                         (a path, made if new). --<app> (or --app <app>): the agent of a new instance of
                                         an app that starts one of its own, working with the user in that app, in the
                                         platform, on D. --subagent: a subagent of this actor's, for an independent part
                                         of its task -- where it goes, the platform's to say; made the lead of its
-                                        folder, this actor is told so
+                                        folder, this actor is told so. It is closed once it has answered; --stay: open
+                                        after its answer, for follow-ups, until closed
     galaxia actors apps                      the apps that start an agent of their own (`new --<app>`): each one's name and
                                         what it is
     galaxia actors when <actor> [--note T]   an update in this actor's conversation once the actor is done (with T, said back)
@@ -32,8 +33,9 @@ kinds of caller"); what the platform's list keeps -- its folders, the actors sav
     galaxia actors wait <actor>... [--timeout N]
                                         until each actor is done (as `when` tells it), or N seconds (600): each one's
                                         status and its whole final reply
-    galaxia actors close [<actor>]           this actor closed once its turn is over (a subagent, once it has answered);
-                                        or an actor it started -- or, a coordinator agent's, one in its scope -- now
+    galaxia actors close [<actor>]           this actor closed once its turn is over (a subagent need not: it is closed once
+                                        it has answered, unless started with --stay); or an actor it started -- or, a
+                                        coordinator agent's, one in its scope -- now
     galaxia actors save <actor> [--folder F | --no-folder]
                                         the actor saved for later, as the bookmark in the platform's list saves one;
                                         put in folder F too (made if new), or at the group's top (--no-folder)
@@ -192,7 +194,8 @@ def agent_layer(home: str, me: str, op: str, opts: argparse.Namespace, flagged: 
             if given.get("cwd"):
                 given["cwd"] = os.path.abspath(os.path.expanduser(given["cwd"]))
             return dict(client.actors_new(_words(opts.message), place=opts.folder or None,
-                                          app=opts.app or flagged or None, subagent=bool(opts.subagent), **given))
+                                          app=opts.app or flagged or None, subagent=bool(opts.subagent),
+                                          stay=bool(opts.subagent and opts.stay), **given))
         if op == "wait":                          # (its call waits as long as the wait, and then some)
             return dict(client.actors_wait(list(opts.actors), seconds=opts.timeout,
                                            timeout=max(opts.timeout, 0) + WAIT_MORE))
@@ -275,7 +278,10 @@ def parser() -> argparse.ArgumentParser:
                           "--<app> is the same)")
     new.add_argument("--subagent", action="store_true",
                      help="a subagent of yours, for an independent part of your task (several at once: parallel "
-                          "work); it closes itself once it has answered, unless you ask it to stay")
+                          "work); it is closed once it has answered, unless --stay")
+    new.add_argument("--stay", action="store_true",
+                     help="with --subagent: it stays open once it has answered, for your follow-ups, until you close "
+                          "it (`galaxia actors close <id>`)")
     new.add_argument("message", nargs="+", help="its first message (- reads it from stdin)")
     when = sub.add_parser("when", help="an update in your conversation once an actor is done")
     when.add_argument("actor")
@@ -327,7 +333,7 @@ def app_flag(argv: List[str]) -> tuple:
     knows, so any name is passed on and it says if none is one) taken out of `argv` -> (the rest, the app's name or
     None). An app's name: lower case letters, digits and _."""
     valued = {"--like", "--cwd", "--harness", "--model", "--name", "--folder", "--group", "--app", "--as"}
-    known = valued | {"--json", "--all", "--help", "-h", "--subagent"}
+    known = valued | {"--json", "--all", "--help", "-h", "--subagent", "--stay"}
     at, i = None, 0
     while i < len(argv):                                   # the command: the first word not an option's
         if argv[i] in valued:

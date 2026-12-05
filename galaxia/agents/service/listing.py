@@ -38,7 +38,7 @@ from galaxia.agents.model.agent import GroupId, Listed
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn
 from galaxia.agents import db as store
 from galaxia.agents.knowledge.agents.home import Given
-from galaxia.agents.knowledge.agents import agent_records
+from galaxia.agents.knowledge.agents import agent_records, home_reads
 from galaxia.agents.knowledge.history import calls as readings, events, parts as view_parts
 from galaxia.agents.knowledge.part import KNOWN
 from galaxia.agents.organization.part import ORGANIZED
@@ -245,6 +245,22 @@ class Records:
 
     def latest(self, group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         return latest(group, channel, cwd)
+
+    def starts(self, group: GroupId) -> Dict[str, Dict[str, Any]]:
+        return starts(group)
+
+
+def starts(group: GroupId) -> Dict[str, Dict[str, Any]]:
+    """{channel: its `started_by` record's payload} of the group's agents an agent started (knowledge's `starts_of`):
+    {by, subagent, stay} -- what coordination closes a subagent by (actors.py's `subagents_due`). {} where the group has
+    no database yet."""
+    conn = store.group_db(group)
+    if conn is None:
+        return {}
+    try:
+        return home_reads.starts_of(conn)
+    finally:
+        conn.close()
 
 
 def as_home_agents(records: List[Dict[str, Any]], rows: List[Listed], group: Optional[GroupId] = None) -> List[HomeAgent]:

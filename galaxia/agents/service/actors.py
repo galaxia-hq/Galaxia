@@ -12,7 +12,8 @@ shell, asks the agent service, each op its own call of AgentAPI's, answered as t
               else as the asker's -- or an app's actor (`--<name>`, an app that starts an agent of its own: the
               application's side's `start_app_agent`), its actor attached to it and named as asked -- who started it
               kept in its channel before its first message (a `started_by` record: knowledge's `started_by` of it),
-              and whether it is a subagent of the asker's (`subagent`: where it goes, the application's `place`)
+              and whether it is a subagent of the asker's (`subagent`: where it goes, the application's `place`) and
+              one to stay open once it has answered (`stay`)
     apps      the apps whose own agent `new --<name>` starts
     when, watches, unwatch   the watches (watches.py)
     wait      until each actor named is done, or a time given: each one's status and whole final reply (waits.py)
@@ -20,6 +21,17 @@ shell, asks the agent service, each op its own call of AgentAPI's, answered as t
               the look at the watches finds it (`close_due`), at once where it is not at work; or one the asker
               started (its `started_by`), or -- a coordinator agent's -- one its scope covers, now; the agent layer's
               close, the platform's (execution's `stop`)
+
+A SUBAGENT IS CLOSED ONCE IT HAS ANSWERED (DESIGN.md, "Step 26", 26.4: the user's choice), unless started to stay: at
+each look, after the watches (`subagents_due`), a subagent whose `started_by` record says {subagent, not stay} is
+closed, as `close` closes one, once it is done as a watch has it (not at work: not running, asking or with background
+work going on; no message on its way to it), its latest turn was opened by its starter's message (its task, or a
+follow-up: that turn's sender is its starter -- not a turn the user opened from Chat, nor a watch's news), and that turn
+has an answer (stored, so a wait and a watch read it whole). Decided from the records alone at each look (what it was
+started as is read once a process, of its group's records, and kept), so a restart of the agent service changes
+nothing. One closed so and opened again by the user (its terminal: its process ended since its latest activity) is not
+closed again; a follow-up from its starter opens it again, as any message to a closed actor does, and once that is
+answered it is closed again.
 
 The reads (`list`, `coordinators`, `show`, `who`, and the application's `reach` and `find`) are the view's
 (galaxia/agents/service/listing.py), on this one's Reacher (reach.py: who the asker is, and whom it reaches).
@@ -81,7 +93,7 @@ from galaxia.agents.execution.runtime.errors import NotAtBox
 from galaxia.agents.execution.runtime.part import RUNTIME
 from galaxia.core import home
 from galaxia.agents.model import event_types
-from galaxia.agents.model.agent import Agent, DEFAULT_HARNESS, GroupId, HarnessName, Listed
+from galaxia.agents.model.agent import Agent, DEFAULT_HARNESS, GroupId, HarnessName, Listed, RunPhase
 from galaxia.agents.model.home_agent import HomeAgent
 
 
@@ -113,6 +125,9 @@ class Coordination:
         self.leads: Set[str] = set()                       # the coordinator agents made so while they ran (`set_role`)
         self.delivered: Dict[str, float] = {}              # when each agent was last delivered a message here (`_deliver`)
         self.closing: Dict[str, float] = {}                # the agents to close once their turn is over: when each asked
+        self.subagents: Dict[str, Tuple[str, bool]] = {}   # each subagent: (its starter, started to stay), as its
+        #                                                    `started_by` record says (`_read_starts`, `new`)
+        self.starts_read: Set[str] = set()                 # the groups whose `started_by` records were read
         self.marking = threading.Lock()                    # one `_mark_roles` at a time: read, compared and put in whole
         self.thread: Optional[threading.Thread] = None
         self.records = records
@@ -264,13 +279,14 @@ class Coordination:
 
     def new(self, actor: str, text: str, cwd: Optional[str] = None, harness: Optional[str] = None,
             model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
-            group: Optional[GroupId] = None, subagent: bool = False,
+            group: Optional[GroupId] = None, subagent: bool = False, stay: bool = False,
             placed: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None, **app: bool) -> Dict[str, Any]:
         """A new actor (module doc), in the asker's group -- a coordinator agent's on its own: `group`, one its scope
         covers whole (CoordinationError for none). `app`, {<name>: True}: the actor of a new one of that app (an app
         that starts an agent of its own: `starters`), as `galaxia actors new --<name>` asks. Where in the list it goes
         is the application's (it files it, as asked). `subagent`: one of the asker's own, its `started_by` record saying
-        so (where it goes, the application said: handlers/actors.py's). `placed(its id)`: the application's records of
+        so (where it goes, the application said: handlers/actors.py's) -- and, `stay`, that it stays open once it has
+        answered (else closed then: `subagents_due`). `placed(its id)`: the application's records of
         it made -- once it is made and its `started_by` kept, before its first message, which launches it (so what the
         application gives it at launch, its executor among it, is there: DESIGN.md "Step 26") -- what it answers shown
         of it ahead of the rest."""
@@ -306,12 +322,15 @@ class Coordination:
             row = self.started.create(g, cwd or "", mode, harness=harness, model=model)
             if name:
                 threading.Thread(target=_name_it, args=(self.organization, g, row.id, name), daemon=True).start()
-        self._started_by(g, row.id, me.id, subagent)
+        self._started_by(g, row.id, me.id, subagent, stay)
+        if subagent:
+            with self.lock:
+                self.subagents[row.id] = (me.id, bool(stay))
         shown = placed(row.id) if placed is not None else None
         to = HomeAgent(id=row.id, agent=row, harness=harness, cwd=row.cwd, status=status_words.IDLE, name=name or None,
                        group=g, started_by=me.id)
         said = self.reacher.sender(sc)
-        told = messaging.as_subagent(text) if subagent else text     # (a subagent is told it is one, under its task)
+        told = messaging.as_subagent(text, stay) if subagent else text   # (a subagent is told it is one, under its task)
         self._deliver(g, to, messaging.envelope(said, told), messaging.sender_of(said, told))
         self._keep(sc.g, me.id, "new", to, text)
         if self.ring is not None:
@@ -321,12 +340,13 @@ class Coordination:
                                                                                  "label": chosen[0].label, **made}}
                                                   if made else {})}
 
-    def _started_by(self, group: GroupId, channel: str, by: str, subagent: bool = False) -> None:
+    def _started_by(self, group: GroupId, channel: str, by: str, subagent: bool = False, stay: bool = False) -> None:
         """Who started the new actor `channel` -- the agent `by` -- kept in its channel, before its first message: a
         `started_by` record (one a channel: its id the channel's), which knowledge reads as its `started_by` --
-        {by}, and `subagent` where it is one of `by`'s own."""
-        self.runtime.record(group, channel, [{"type": STARTED_BY, "id": f"{STARTED_BY}:{channel}",
-                                              "payload": {"by": by, **({"subagent": True} if subagent else {})}}])
+        {by}, and `subagent` where it is one of `by`'s own, with `stay` where it was started to stay open once it has
+        answered (what `subagents_due` closes it by)."""
+        said: Dict[str, Any] = {"by": by, **({"subagent": True, "stay": bool(stay)} if subagent else {})}
+        self.runtime.record(group, channel, [{"type": STARTED_BY, "id": f"{STARTED_BY}:{channel}", "payload": said}])
 
     def _group_for(self, sc: "reaching.Reach", group: Optional[GroupId]) -> str:
         """The group a new actor the asker starts goes in: its own -- or, a coordinator agent's on its own, `group`, one
@@ -445,6 +465,79 @@ class Coordination:
             closed.append(ch)
         return closed
 
+    def subagents_due(self, now: Optional[float] = None) -> List[str]:
+        """The subagents not started to stay whose answering turn is over (module doc, "a subagent is closed once it
+        has answered") -- closed now, as `close` closes one, after the watches were looked at (`_run`: their watchers
+        told first). -> their ids."""
+        started = self.started.list()
+        listed = {r.agent.id: r for r in started}
+        if not listed:
+            return []
+        now_in = self.organization.now()
+        group_of = {ch: now_in.get(ch) or r.agent.group for ch, r in listed.items()}
+        self._read_starts(set(group_of.values()))
+        with self.lock:
+            due = {ch: by for ch, (by, stay) in self.subagents.items()
+                   if not stay and ch in listed and listed[ch].agent.status != RunPhase.STOPPED}   # (closed, or never run)
+        by_group: Dict[str, List[str]] = {}
+        for ch in due:
+            by_group.setdefault(group_of[ch], []).append(ch)
+        t = time.time() if now is None else now
+        closed: List[str] = []
+        for g, channels in by_group.items():
+            try:
+                found = self.reacher.records.of(g, set(channels), started)
+            except Exception:  # noqa: BLE001 - looked at again next time
+                continue
+            for a in found:
+                if a.id not in due or not self._answered(g, a, listed[a.id], due[a.id], t):
+                    continue
+                try:
+                    self.started.stop(a.id)
+                except Exception:  # noqa: BLE001 - said in its log; looked at again next time
+                    continue
+                with self.lock:
+                    self.closing.pop(a.id, None)
+                closed.append(a.id)
+        return closed
+
+    def _read_starts(self, groups: Iterable[GroupId]) -> None:
+        """Who started each agent of `groups`, as their `started_by` records say (Records' `starts`), read once a
+        process a group -- its subagents kept (`subagents`), with whether each was started to stay; a group that could
+        not be read is read again at the next look."""
+        for g in groups:
+            with self.lock:
+                if g in self.starts_read:
+                    continue
+            try:
+                got = self.records.starts(g)
+            except Exception:  # noqa: BLE001 - read again next time
+                continue
+            with self.lock:
+                self.starts_read.add(g)
+                for ch, said in got.items():
+                    if said.get("subagent"):
+                        self.subagents.setdefault(ch, (str(said.get("by") or ""), bool(said.get("stay"))))
+
+    def _answered(self, group: GroupId, a: HomeAgent, r: Listed, by: str, now: float) -> bool:
+        """Whether the subagent `a` (started by `by`) has answered a turn its starter opened, and is done (module doc):
+        not at work, nothing on its way to it, not opened again by the user since it was closed, its latest turn opened
+        by its starter's message, with an answer."""
+        if a.status in watching.BUSY or a.status == status_words.CLOSED or (r.now is not None and r.now.queued):
+            return False
+        if r.agent.ended and r.agent.ended > (a.last or 0):
+            return False                         # its process ended since its latest activity: opened again by the user
+        delivered = self.delivered_at(a.id)
+        if delivered is not None and (a.last or 0) <= delivered and now - delivered < watching.WATCH_GRACE:
+            return False                         # a message on its way to it, not taken in yet
+        try:
+            turn = self.records.latest(group, a.id, a.cwd)
+        except Exception:  # noqa: BLE001 - looked at again next time
+            return False
+        if not turn.turns or not (turn.said or "").strip():
+            return False
+        return bool(by) and (turn.asked_by or {}).get("id") == by
+
     def _close(self, a: HomeAgent) -> None:
         """The agent `a` closed now, as the platform closes one (execution's `stop`: its process ended, kept to open
         again). CoordinationError for one this agent service does not run."""
@@ -550,7 +643,7 @@ class Coordination:
 
     def _run(self) -> None:
         while not self.stop.wait(watching.WATCH_CHECK):
-            for step in (self._mark_roles, self.check, self.close_due):
+            for step in (self._mark_roles, self.check, self.close_due, self.subagents_due):
                 try:
                     step()
                 except Exception:  # noqa: BLE001 - never stop looking

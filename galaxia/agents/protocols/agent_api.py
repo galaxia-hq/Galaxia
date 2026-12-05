@@ -1,4 +1,4 @@
-"""agent_api 10.6's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
+"""agent_api 10.7's clients and types: GENERATED from galaxia/agents/protocols/agent_api.json by `python -m
 galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is stale).
 
     Handlers         what a server of it implements (a Protocol): each op a method, its arguments by name
@@ -22,7 +22,7 @@ from galaxia.utils import rpc
 from galaxia.agents.model.plain import Base, new_dict, new_list, plain, typed
 
 INTERFACE = "agent_api"
-VERSION = "10.6"
+VERSION = "10.7"
 
 #: A JSON number as it came, whole or not (json.dumps writes each as it is: 0 is not 0.0)
 Number = Union[int, float]
@@ -1787,7 +1787,7 @@ class Handlers(Protocol):
     def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
                    model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
                    place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
-                   subagent: bool = False, actor: Optional[AgentId] = None) -> ActorStarted:
+                   subagent: bool = False, stay: bool = False, actor: Optional[AgentId] = None) -> ActorStarted:
         """`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in
         `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given,
         else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the
@@ -1796,8 +1796,10 @@ class Handlers(Protocol):
         instance of that app (one that starts an agent of its own: `actors_apps`). `subagent`: a subagent of the
         asker's, for an independent part of its task -- where it goes, and whether the asker is made the coordinator
         agent of its folder (a lead), the application's to say (`place`, told `subagent`); made one, the answer's `lead`
-        tells it what that means (DESIGN.md, "Step 26"). Asked as its caller: an agent, itself (an `actor` refused); the
-        platform, the agent `actor` names (service/callers.py)."""
+        tells it what that means (DESIGN.md, "Step 26"). A subagent is closed by the agent service once it has answered
+        a turn its starter opened -- not while at work, nor after a turn the user opened -- unless `stay`; a follow-up
+        from its starter opens it again (both kept in its `started_by` record). Asked as its caller: an agent, itself
+        (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
         ...
 
     def actors_apps(self, *, actor: Optional[AgentId] = None) -> AppsOffered:
@@ -2448,8 +2450,8 @@ class Client:
     def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
                    model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
                    place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
-                   subagent: bool = False, actor: Optional[AgentId] = None, timeout: Optional[float] = None
-                   ) -> ActorStarted:
+                   subagent: bool = False, stay: bool = False, actor: Optional[AgentId] = None,
+                   timeout: Optional[float] = None) -> ActorStarted:
         """`galaxia actors new <text>`: a new actor in the asker's group -- a coordinator agent's above groups: in
         `group`, or the group `place` names -- started with the message: in `cwd`, on `harness` and `model`, as given,
         else as the actor `like` names has them, else as the asker's; named `name`; put where `place` says in the
@@ -2458,9 +2460,11 @@ class Client:
         instance of that app (one that starts an agent of its own: `actors_apps`). `subagent`: a subagent of the
         asker's, for an independent part of its task -- where it goes, and whether the asker is made the coordinator
         agent of its folder (a lead), the application's to say (`place`, told `subagent`); made one, the answer's `lead`
-        tells it what that means (DESIGN.md, "Step 26"). Asked as its caller: an agent, itself (an `actor` refused); the
-        platform, the agent `actor` names (service/callers.py)."""
-        return typed(ActorStarted, self.rpc.call("actors_new", plain({"text": text, "cwd": cwd, "harness": harness, "model": model, "like": like, "name": name, "place": place, "group": group, "app": app, "subagent": subagent, "actor": actor}),
+        tells it what that means (DESIGN.md, "Step 26"). A subagent is closed by the agent service once it has answered
+        a turn its starter opened -- not while at work, nor after a turn the user opened -- unless `stay`; a follow-up
+        from its starter opens it again (both kept in its `started_by` record). Asked as its caller: an agent, itself
+        (an `actor` refused); the platform, the agent `actor` names (service/callers.py)."""
+        return typed(ActorStarted, self.rpc.call("actors_new", plain({"text": text, "cwd": cwd, "harness": harness, "model": model, "like": like, "name": name, "place": place, "group": group, "app": app, "subagent": subagent, "stay": stay, "actor": actor}),
                                                                timeout=timeout))
 
     def actors_apps(self, *, actor: Optional[AgentId] = None, timeout: Optional[float] = None) -> AppsOffered:

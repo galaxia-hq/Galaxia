@@ -1,11 +1,11 @@
-// agent_api 10.6's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
+// agent_api 10.7's client and types: GENERATED from galaxia/agents/protocols/agent_api.json by
 // `python -m galaxia.utils.rpc.generate` -- not edited by hand (`--check`, and its test, fail when it is
 // stale). Plain TypeScript over client.ts's RpcClient (Node and Bun, no dependencies).
 
 import { type CallOptions, type ClientOptions, RpcClient, type RpcFeed } from "../../../../utils/rpc/client.ts";
 
 export const INTERFACE = "agent_api";
-export const VERSION = "10.6";
+export const VERSION = "10.7";
 
 /** an agent's id: the session id its harness keeps it under (ag's channel) */
 export type AgentId = string;
@@ -1830,6 +1830,7 @@ export interface ActorsNewArgs {
 	group?: string | null;
 	app?: string | null;
 	subagent?: boolean;
+	stay?: boolean;
 	actor?: AgentId | null;
 }
 
@@ -2424,9 +2425,11 @@ export class AgentApiClient {
 	 * goes is the application's to say (its `place`, `placed`). `app`: the agent of a new instance of that app (one that
 	 * starts an agent of its own: `actors_apps`). `subagent`: a subagent of the asker's, for an independent part of its
 	 * task -- where it goes, and whether the asker is made the coordinator agent of its folder (a lead), the application's
-	 * to say (`place`, told `subagent`); made one, the answer's `lead` tells it what that means (DESIGN.md, "Step 26").
-	 * Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor` names
-	 * (service/callers.py).
+	 * to say (`place`, told `subagent`); made one, the answer's `lead` tells it what that means (DESIGN.md, "Step 26"). A
+	 * subagent is closed by the agent service once it has answered a turn its starter opened -- not while at work, nor
+	 * after a turn the user opened -- unless `stay`; a follow-up from its starter opens it again (both kept in its
+	 * `started_by` record). Asked as its caller: an agent, itself (an `actor` refused); the platform, the agent `actor`
+	 * names (service/callers.py).
 	 */
 	actors_new(args: ActorsNewArgs, options: CallOptions = {}): Promise<ActorStarted> {
 		return this.rpc.call("actors_new", args, options) as Promise<ActorStarted>;

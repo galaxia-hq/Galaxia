@@ -13,7 +13,8 @@ message delivered before there was a record of who it is from.
     unwrapped(text, sender)    a message as a list says it: by whom it is from (its Sender, knowledge's), then its words
     lead(folder)               what an actor made the coordinator agent of its subagents' folder is told, in the answer
                                to the start that made it one (DESIGN.md, "Step 26": a lead)
-    as_subagent(text)          a subagent's first message: its task, then the note telling it that it is one (SUBAGENT)
+    as_subagent(text, stay)    a subagent's first message: its task, then the note telling it that it is one (SUBAGENT,
+                               or SUBAGENT_STAYS for one started to stay)
 """
 
 import json
@@ -34,7 +35,7 @@ UPDATE_HEAD = "Update (you asked with `galaxia actors when`, watch {n}): actor {
 # What a lead is told as a subagent's start makes it one: no restart, nothing at launch (organization's roles.py `lead`)
 LEAD = ("You now lead your subagents: they are in the folder {folder}, and you are its coordinator agent. Wait on "
         "them, or be told as each is done; follow up with them; settle their conflicts -- and go on with your own "
-        "task. A subagent closes itself once it has answered, unless you ask it to stay.")
+        "task. A subagent is closed once it has answered, unless you started it with `stay`.")
 
 # What the asker is told where a new actor could not be put where the application said (`unfiled`)
 UNFILED = "It was not put where it was to go ({why}): it was started all the same, at the top of its group."
@@ -42,11 +43,15 @@ UNFILED = "It was not put where it was to go ({why}): it was started all the sam
 # What a subagent is told under its task, in its first message (`as_subagent`): that it is one, and what it does once
 # it has answered -- the actor guide's "if you are a subagent yourself" (model/actor_guide.py) then knows it
 SUBAGENT = ("(You are its subagent: it started you for this task. Your final reply is your answer: it reaches the "
-            "agent that started you, so don't also send it as a message. Unless it asks you to stay, close yourself: "
-            "call actors_close (in a shell, `galaxia actors close`) just before your final reply -- you are closed once "
-            "your turn is over, your answer given.)")
+            "agent that started you, so don't also send it as a message. Once you have answered you are closed: no "
+            "need to close yourself.)")
+# ... and one started to stay (`actors_new`'s `stay`): open after its answer, for what its starter asks next
+SUBAGENT_STAYS = ("(You are its subagent: it started you for this task, to stay -- once you have answered you stay "
+                  "open for what it asks next, until it closes you. Your final reply is your answer: it reaches the "
+                  "agent that started you, so don't also send it as a message.)")
 
-__all__ = ["ALIASES", "FROM_ACTOR", "FROM_COORDINATOR", "LEAD", "SUBAGENT", "UPDATE_HEAD", "as_subagent", "envelope",
+__all__ = ["ALIASES", "FROM_ACTOR", "FROM_COORDINATOR", "LEAD", "SUBAGENT", "SUBAGENT_STAYS", "UPDATE_HEAD",
+           "as_subagent", "envelope",
            "lead", "news", "sender_of", "unwrapped", "update"]
 
 
@@ -83,10 +88,10 @@ def news(n: int, target: str, name: Optional[str], how: str, text: str) -> Sende
     return senders.news(n, target, name, how, text)
 
 
-def as_subagent(text: str) -> str:
-    """A subagent's first message: `text`, its task, then SUBAGENT -- the words the envelope wraps and its Sender's
-    `text` alike, so what it was told is what every reader shows."""
-    return f"{text.strip()}\n\n{SUBAGENT}"
+def as_subagent(text: str, stay: bool = False) -> str:
+    """A subagent's first message: `text`, its task, then SUBAGENT (SUBAGENT_STAYS: one started to stay) -- the words
+    the envelope wraps and its Sender's `text` alike, so what it was told is what every reader shows."""
+    return f"{text.strip()}\n\n{SUBAGENT_STAYS if stay else SUBAGENT}"
 
 
 def unfiled(why: str) -> str:

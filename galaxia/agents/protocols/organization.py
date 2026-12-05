@@ -41,6 +41,11 @@ class Records(Protocol):
     def latest(self, group: GroupId, channel: str, cwd: Optional[str]) -> LatestTurn:
         ...
 
+    def starts(self, group: GroupId) -> Dict[str, Dict[str, Any]]:
+        """Who started each agent of the group that an agent started: {channel: its `started_by` record's payload --
+        {by, subagent, stay}} (step 26)."""
+        ...
+
 
 class GroupChanges(Protocol):
     """The changes of groups (groups.py's Groups): each made whole to a reader of the home, the application told."""

@@ -46,7 +46,7 @@ from galaxia.agents.protocols.agent_api import StartSpec  # noqa: E402
 from galaxia.agents.model.ports import NoApplication  # noqa: E402
 from galaxia.agents.service.handlers import AgentParts, LocalAgentAPI  # noqa: E402
 from galaxia.agents.knowledge.agents.agents import session_of  # noqa: E402
-from galaxia.agents.model.agent import Agent, Listed, Running  # noqa: E402
+from galaxia.agents.model.agent import Agent, Listed, RunPhase, Running  # noqa: E402
 from galaxia.agents.model.home_agent import HomeAgent, LatestTurn  # noqa: E402
 from test_platform_sessions import FAKE_AG, SessionsBase  # noqa: E402
 
@@ -184,8 +184,9 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn("which talks to the agent service on this machine", guide)
         self.assertNotIn("talks to the platform", guide)
         for said in ("actors_new with `subagent` true", "several at once for parallel work", "(actors_wait",
-                     "(actors_when)", "close yourself once you have answered (actors_close",
-                     "`galaxia actors new --subagent`", "unless you were asked to stay",
+                     "(actors_when)", "A subagent is closed once it has answered (a follow-up opens it again)",
+                     "start it with `stay` true to keep it open for your follow-ups", "A subagent need not close itself",
+                     "`galaxia actors new --subagent [--stay]`",
                      "settle their conflicts -- and go on with your own task"):
             self.assertIn(said, guide)                                          # subagents (step 26)
         self.assertIn("When you name an actor to the user, link it -- `[its name](ag://actors/<id>)`", guide)
@@ -445,13 +446,19 @@ class SubagentStartTest(CoordinationBase):
         self.assertIn('folder "Fix the editor"', got["lead"])
         self.assertIn("go on with your own task", got["lead"])
         new = got["actor"]["channel"]
-        self.assertEqual(self.starts[-1], ("g", new, {"by": self.a, "subagent": True}))
+        self.assertEqual(self.starts[-1], ("g", new, {"by": self.a, "subagent": True, "stay": False}))
         told = crew_senders.opened(self.until(lambda: self.messages(new))[0])["text"]
         self.assertEqual(told, crew_messages.as_subagent("Port the parser."))      # its task, then that it is a subagent
-        self.assertTrue(told.startswith("Port the parser.") and "close yourself" in told)
-        self.assertIn("call actors_close (in a shell, `galaxia actors close`) just before your final reply", told)
+        self.assertTrue(told.startswith("Port the parser."))
+        self.assertIn("Once you have answered you are closed: no need to close yourself.", told)
         self.assertIn("Your final reply is your answer: it reaches the agent that started you, so don't also send it "
                       "as a message.", told)                                 # (not answered twice: the wait has it)
+        self.assertIn("unless you started it with `stay`", got["lead"])
+        kept = self.api.actors_new("Review the parser.", subagent=True, stay=True, actor=self.a)["actor"]["channel"]
+        self.assertEqual(self.starts[-1], ("g", kept, {"by": self.a, "subagent": True, "stay": True}))
+        told = crew_senders.opened(self.until(lambda: self.messages(kept))[0])["text"]
+        self.assertEqual(told, crew_messages.as_subagent("Review the parser.", stay=True))
+        self.assertIn("to stay -- once you have answered you stay open for what it asks next", told)
         self.side.lead = None                                     # a coordinator agent's own folder: no lead made
         self.assertNotIn("lead", self.api.actors_new("Port the lexer.", subagent=True, actor=self.a))
         plain = self.api.actors_new("Write the docs.", actor=self.a)  # not a subagent: as before
@@ -751,6 +758,123 @@ class CloseTest(CoordinationBase):
         self.assertEqual(self.stopped, [self.b])
 
 
+class SubagentCloseTest(CoordinationBase):
+    """Step 26.4: a subagent is closed by the agent service once it has answered a turn its starter opened (the look's
+    `subagents_due`, after the watches), unless started to stay -- decided from its records: its `started_by` record,
+    its status, its latest turn."""
+
+    def setUp(self):
+        super().setUp()
+        self.turns, self.lasts = {}, {}                                 # each agent's latest turn, latest activity
+        p = unittest.mock.patch.object(view_actors, "starts", self._starts)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _starts(self, group):
+        return {ch: dict(said) for g, ch, said in self.starts if g == group}
+
+    def _group_agents(self, g, rows, given=None):
+        return [{**a, "last": self.lasts.get(a["channel"], a["last"])} for a in super()._group_agents(g, rows, given)]
+
+    def _latest(self, g, channel, cwd=""):
+        return self.turns.get(channel) or LatestTurn()
+
+    def answered(self, sub, by, said="Ported.", turns=1):
+        """`sub`'s latest turn opened by a message of `by` (None: the user's, from Chat), and answered `said`."""
+        self.turns[sub] = LatestTurn(turns=turns, asked="Port the parser.", said=said,
+                                     asked_by={"from": "coordinator", "id": by, "name": None} if by else None)
+
+    def started(self, text="Port the parser.", **kw):
+        sub = self.coordination.new(self.a, text, subagent=True, **kw)["actor"]["channel"]
+        self.until(lambda: self.messages(sub))                          # its first message taken: it runs
+        self.until(lambda: self.row(sub).status != RunPhase.STARTING)
+        return sub
+
+    def row(self, ch):
+        return next(r.agent for r in self.s.list() if r.agent.id == ch)
+
+    def test_closed_once_it_has_answered_its_starter_s_turn_and_its_reply_whole_in_a_wait(self):
+        sub = self.started()
+        self.assertEqual(self.coordination.subagents_due(), [])          # no turn of its yet
+        self.answered(sub, self.a, said="")
+        self.assertEqual(self.coordination.subagents_due(), [])          # its turn has no answer yet
+        self.status[sub] = status_words.RUNNING
+        self.answered(sub, self.a, said="Ported: parser.py, then its tests. " * 40)
+        self.assertEqual(self.coordination.subagents_due(), [])          # at work
+        self.status.pop(sub)                                             # its turn over, its reply stored
+        got = self.api.actors_wait([sub], seconds=2, actor=self.a)["actors"][0]
+        self.assertEqual((got["done"], got["reply"]), (True, ("Ported: parser.py, then its tests. " * 40).strip()))
+        self.assertEqual(self.coordination.subagents_due(), [sub])        # then closed, as `close` closes one
+        self.until(lambda: self.row(sub).status == RunPhase.STOPPED)
+        self.assertEqual(self.coordination.subagents_due(), [])          # once
+        self.status[sub] = status_words.CLOSED
+        got = self.api.actors_wait([sub], seconds=2, actor=self.a)["actors"][0]
+        self.assertEqual((got["status"], got["done"], got["reply"][:7]), (status_words.CLOSED, True, "Ported:"))
+
+    def test_not_while_it_asks_or_its_background_work_goes_on_nor_with_a_message_on_its_way(self):
+        sub = self.started()
+        self.answered(sub, self.a)
+        for status in (status_words.ASKING, status_words.BACKGROUND, status_words.RUNNING):
+            self.status[sub] = status
+            self.assertEqual(self.coordination.subagents_due(), [], status)
+        self.status.pop(sub)
+        self.lasts[sub] = time.time() - 5                                # not at work since a message just delivered
+        self.coordination.delivered[sub] = time.time()
+        self.assertEqual(self.coordination.subagents_due(), [])
+        self.coordination.delivered[sub] = time.time() - crew_watches.WATCH_GRACE - 1   # never taken in: done
+        self.assertEqual(self.coordination.subagents_due(), [sub])
+
+    def test_not_one_started_to_stay_nor_an_actor_not_a_subagent(self):
+        kept = self.started("Review the parser.", stay=True)
+        self.answered(kept, self.a)
+        plain = self.coordination.new(self.a, "Write the docs.")["actor"]["channel"]
+        self.until(lambda: self.messages(plain))
+        self.answered(plain, self.a)
+        self.assertEqual(self.coordination.subagents_due(), [])
+        self.assertNotEqual(self.row(kept).status, RunPhase.STOPPED)
+
+    def test_not_after_a_turn_the_user_opened_nor_another_s(self):
+        sub = self.started()
+        self.answered(sub, None)                                         # the user's message, from Chat
+        self.assertEqual(self.coordination.subagents_due(), [])
+        self.answered(sub, self.b)                                       # another actor's
+        self.assertEqual(self.coordination.subagents_due(), [])
+        self.answered(sub, self.a)
+        self.assertEqual(self.coordination.subagents_due(), [sub])
+
+    def test_a_follow_up_from_its_starter_opens_it_again_and_it_is_closed_again_once_answered(self):
+        sub = self.started()
+        self.answered(sub, self.a)
+        self.assertEqual(self.coordination.subagents_due(), [sub])
+        self.until(lambda: self.row(sub).status == RunPhase.STOPPED)
+        ended = self.row(sub).ended
+        self.lasts[sub] = ended - 1                                      # opened again by the user (its terminal):
+        self.s.terminal(sub)                                             # its process ended since its latest activity
+        self.until(lambda: self.row(sub).status != RunPhase.STOPPED)
+        self.assertEqual(self.coordination.subagents_due(), [])          # not closed again
+        self.s.stop(sub)
+        self.until(lambda: self.row(sub).status == RunPhase.STOPPED)
+        before = len(self.messages(sub))
+        self.coordination.send(self.a, sub, "And the lexer, please.")    # its starter's follow-up: opened again
+        self.until(lambda: len(self.messages(sub)) > before)
+        self.assertIn("And the lexer, please.", self.messages(sub)[-1])
+        self.until(lambda: self.row(sub).status != RunPhase.STOPPED)
+        self.lasts[sub] = time.time()
+        self.coordination.delivered[sub] = time.time() - 1               # taken in: at work since
+        self.answered(sub, self.a, said="The lexer too.", turns=2)
+        self.assertEqual(self.coordination.subagents_due(), [sub])        # answered: closed again
+
+    def test_decided_from_the_records_alone_after_a_restart(self):
+        sub = self.started()
+        kept = self.started("Review the parser.", stay=True)
+        for ch in (sub, kept):
+            self.answered(ch, self.a)
+        again = coordination.Coordination(self.s, watch=False, application=self.side, records=view_actors.Records())
+        self.assertEqual(again.subagents, {})                            # nothing in memory: read from the records
+        self.assertEqual(again.subagents_due(), [sub])
+        self.assertEqual(again.subagents, {sub: (self.a, False), kept: (self.a, True)})
+
+
 class CommandTest(CoordinationBase):
     """`galaxia actors` through the agent service, as an actor's shell runs it: the test's agent layer served where
     agents' `galaxia actors` reach the home's agent service. (No platform answers: what the command asks of one -- the
@@ -807,10 +931,14 @@ class CommandTest(CoordinationBase):
     def test_subagents_from_the_shell_started_waited_on_and_closed(self):
         """Step 26: `new --subagent` (not an app named subagent), `wait` -- each one's status and whole final reply --
         and `close`, the asker's own once its turn is over."""
+        code, out, err = self.run_cli("new", "--subagent", "--stay", "Review", "the", "parser.")
+        self.assertEqual((code, err), (0, ""))
+        kept = re.search(r"Started actor (\S+) ", out).group(1)
+        self.assertEqual(self.starts[-1], ("g", kept, {"by": self.a, "subagent": True, "stay": True}))
         code, out, err = self.run_cli("new", "--subagent", "Port", "the", "parser.")
         self.assertEqual((code, err), (0, ""))
         new = re.search(r"Started actor (\S+) ", out).group(1)
-        self.assertEqual(self.starts[-1], ("g", new, {"by": self.a, "subagent": True}))
+        self.assertEqual(self.starts[-1], ("g", new, {"by": self.a, "subagent": True, "stay": False}))
         self.status[new] = status_words.RUNNING
         code, out, err = self.run_cli("wait", self.b[:8], new[:8], "--timeout", "0.3")
         self.assertEqual((code, err), (0, ""))

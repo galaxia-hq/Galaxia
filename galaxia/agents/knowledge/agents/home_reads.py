@@ -297,6 +297,21 @@ def starters_of(conn: sqlite3.Connection) -> Dict[str, str]:
     return out
 
 
+def starts_of(conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
+    """{channel: its newest `started_by` record's payload} -- {by, subagent, stay} (step 26) -- of the channels an agent
+    started (`galaxia actors new`). None in a database with no log yet."""
+    out: Dict[str, Dict[str, Any]] = {}
+    if agent_log.CHANNEL not in agent_log.columns(conn, "events"):
+        return out
+    for ch, raw in conn.execute(f"SELECT e.{agent_log.CHANNEL}, e.payload_json FROM events e JOIN event_types t "
+                                f"ON t.event_type_id = e.event_type_id WHERE t.name = '{event_types.STARTED_BY}' "
+                                f"ORDER BY e.row_id"):
+        got = agent_log.parsed(raw)
+        if ch and isinstance(got, dict) and got.get("by"):
+            out[ch] = dict(got)
+    return out
+
+
 def read_sent(conn: sqlite3.Connection, read_id: int) -> int:
     """ag's count of all read `read_id` sent: what it returned, added up."""
     return conn.execute("SELECT coalesce(sum(e.tokens), 0) + coalesce(sum(m.tokens), 0) FROM _read_items i "

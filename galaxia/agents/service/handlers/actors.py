@@ -89,7 +89,7 @@ class ActorsCalls:
     def actors_new(self, text: str, *, cwd: Optional[str] = None, harness: Optional[str] = None,
                    model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
                    place: Optional[str] = None, group: Optional[str] = None, app: Optional[str] = None,
-                   subagent: bool = False, actor: Optional[str] = None) -> ActorStarted:
+                   subagent: bool = False, stay: bool = False, actor: Optional[str] = None) -> ActorStarted:
         """A new actor (agent_api.json's `actors_new`): where it goes the application's to say (its `place`: the group
         it starts in, and what it does with it once started -- refused, nothing started, for one the asker may not
         name), then started (coordination's `new`): made, put there (`placed`) before its first message -- which
@@ -97,7 +97,9 @@ class ActorsCalls:
         answer's actor given what the application shows of it; `placed` refused (a folder deleted meanwhile), it is
         started all the same, at its group's top, the answer's `unfiled` saying why (ActorStarted's `extra`). `subagent`: one of the asker's own, the application told
         so (`place`'s `subagent`); where its answer says it made the asker the coordinator agent of the subagent's folder
-        (`lead`: {folder}), the answer's `lead` tells the asker what that means (messages.py's `lead`)."""
+        (`lead`: {folder}), the answer's `lead` tells the asker what that means (messages.py's `lead`). `stay`: a
+        subagent that stays open once it has answered (else the agent service closes it then: coordination's
+        `subagents_due`)."""
         me = callers.asker(actor)
         coordination = self._coordination()
         application = coordination.application
@@ -126,7 +128,7 @@ class ActorsCalls:
 
             got: Dict[str, Any] = coordination.new(me, str(text or ""), cwd or None, harness or None, model or None,
                                                    like or None, name or None, group=into,
-                                                   **({"subagent": True} if subagent else {}),
+                                                   **({"subagent": True, "stay": bool(stay)} if subagent else {}),
                                                    **({"placed": placed} if then is not None else {}),
                                                    **({str(app): True} if app else {}))
             if unfiled:                                  # (started, at its group's top)
