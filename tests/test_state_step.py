@@ -276,6 +276,24 @@ class UserTurnTest(unittest.TestCase):
         ch.answered()
         self.assertIsNone(reducer.user_turn_last(ch.state.memory))
 
+    def test_with_no_call_recorded_the_turn_is_as_of_its_answer_as_last_is(self):
+        """Its calls left behind (`ag home merge` copies a group's events alone): the user's turn is active as of its
+        answer, as `last` has it -- not as of the answer's words, stored after it, nor a note stored later still. Else
+        a look taken as of `last` never reaches it, and it is Finished for good."""
+        ch = Channel()
+        ch.user("count the rows")
+        ch.part("m1")
+        ch.end("m1", "end_turn")
+        ch.add("agent_message", text="There are 42 rows.", after=0.2)
+        ch.add("tool_output", after=180.0)
+        m = ch.state.memory
+        self.assertEqual(reducer.user_turn_last(m), reducer.last(m))
+        ch.user("and the columns?")                           # a turn with no answer yet: none of `last`'s
+        self.assertLessEqual(reducer.user_turn_last(ch.state.memory), reducer.last(ch.state.memory))
+        fresh = Channel()                                     # neither a call nor an answer: its newest event
+        m = fresh.user("count the rows").memory
+        self.assertEqual(reducer.user_turn_last(m), reducer.last(m))
+
 
 class EscTest(unittest.TestCase):
     def test_esc_before_the_answer_began(self):

@@ -209,6 +209,21 @@ class FollowTest(HomeTest):
         self.reply("crew", "m4", [{"type": "text", "text": "Nothing."}], "end_turn", read)
         self.assertEqual(self.agents()["crew"]["user_turn_last"], self.agents()["crew"]["last"])
 
+    def test_the_users_turn_is_never_after_last_in_the_home(self):
+        """The home's `user_turn_last` is never later than its `last`, which the page takes a look as of: the log's
+        time of a call (its `model_call`) after the read log's for it -- as an older hook recorded them -- is the
+        read log's, so a look reaches it and Finished goes."""
+        read = self.turn("late", [user("count the rows")])           # its call, the newest it did: no answer yet
+        self.record("late", records.call_failed(read, 500, "api_error: overloaded"))
+        conn = store.group_db("g")
+        self.addCleanup(conn.close)
+        context = [row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "context"]
+        self.assertTrue(context and context[0])
+        with sqlite3.connect(context[0]) as w:                       # the read log's time a quarter second before
+            w.execute("UPDATE _reads SET read_at = strftime('%Y-%m-%dT%H:%M:%f+00:00', read_at, '-0.25 seconds')")
+        late = self.agents()["late"]
+        self.assertEqual(late["user_turn_last"], late["last"])
+
     def test_a_snapshot_resumed_reads_only_what_came_after_and_says_the_same(self):
         read = self.turn("a", [user("count the rows")])
         first = follow.Follower(keep=True)

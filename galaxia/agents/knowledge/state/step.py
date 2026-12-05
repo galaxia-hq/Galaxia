@@ -603,7 +603,8 @@ def last(m: Memory) -> Optional[float]:
 def user_turn_last(m: Memory) -> Optional[float]:
     """Its latest activity in its newest turn with a message of the user's own in it (the home's `user_turn_last`, what
     the page's Finished is measured by): its newest turn's, where that is such a turn and did something, else what the
-    newest such turn before it did last; None: none ever was (module doc). Never more than `last`."""
+    newest such turn before it did last; None: none ever was (module doc). Never more than `last`, as the log says it:
+    the home's record holds it to the home's own `last` besides (status.py's `with_state`)."""
     if users_turn(m.turn):
         got = turn_activity(m, m.turn)
         if got:
@@ -612,9 +613,10 @@ def user_turn_last(m: Memory) -> Optional[float]:
 
 
 def turn_activity(m: Memory, turn: Dict[str, Any]) -> Optional[float]:
-    """A turn's latest activity, as `last` counts it: its newest call or answer (`active`) -- its newest event, where
-    the agent's calls are not recorded (`at`)."""
-    return turn.get("active") if m.reads else turn.get("at")
+    """A turn's latest activity, as `last` counts it: its newest call or answer (`active`) -- its newest event only
+    where the agent has neither a call nor an answer recorded (`at`): one whose calls `ag home merge` left behind is
+    active as of its answer, not of its words stored after it."""
+    return turn.get("active") or (None if m.reads or m.answered else turn.get("at"))
 
 
 def _active(m: Memory, at: Optional[float]) -> None:

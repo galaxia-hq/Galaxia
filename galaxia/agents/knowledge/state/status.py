@@ -204,7 +204,10 @@ def with_state(e: Entry, state: Optional[AgentState], now: float, database: Call
                      "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
     e.running = bool(a.building) or e.status in (status_words.RUNNING, status_words.BACKGROUND)
     e.taken_back, wake = None, got.due
-    e.user_turn_last = reducer.user_turn_last(state.memory) if state is not None else None
+    mine = reducer.user_turn_last(state.memory) if state is not None else None
+    e.user_turn_last = min(mine, a.last) if mine is not None and a.last else mine   # never past `last`: the page
+    #     takes a look as of `last` (the Sidebar's seen.ts), and the log's time of a call can come after the read log's,
+    #     or the read log not have it (left behind by `ag home merge`): a look would never reach it, Finished for good
     e.stated, e.said = True, got
     h = harnesses.get(kept_agents.harness_of(a.harness))
     conn = database() if why.cut is not None and h and h.esc_takes_back else None
